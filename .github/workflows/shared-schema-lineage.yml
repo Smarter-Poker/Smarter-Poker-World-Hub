@@ -34,13 +34,14 @@ jobs:
       - name: Load the immutable canonical shared schema qualification source
         uses: actions/checkout@v4
         with:
-          repository: Smarter-Poker/Smarter-Poker-Club-Arena
-          ref: 672c582d3e9cdac3e19f8bd3ae522863cc56df71
+          repository: Smarter-Software-PIQ/Smarter-Poker-Club-Arena
+          ref: fc7aee5e75756186ed9da435b22ce4df675cc8e5
           path: shared-schema-source
           sparse-checkout: |
             supabase/bootstrap
             supabase/migrations
             scripts/schema-rebuild
+            .github/workflows
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:

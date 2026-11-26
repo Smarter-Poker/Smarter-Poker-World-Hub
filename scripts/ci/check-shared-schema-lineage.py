@@ -75,7 +75,7 @@ def validate_inputs(inventory, forward, actual):
     if any(actual[p] != digest for p, digest in expected.items()):
         raise ValueError('Historical migration bytes changed')
     new = set(actual) - set(expected)
-    if new != set(dict(ADMITTED_TRANSITIONS)) or any(actual.get(p) != digest for p, digest in ADMITTED_TRANSITIONS):
+    if new != set(dict(ADMITTED_TRANSITIONS)) - set(expected) or any(actual.get(p) != digest for p, digest in ADMITTED_TRANSITIONS):
         raise ValueError('Only exact independently qualified Hub transitions are admitted')
 
 
@@ -104,8 +104,11 @@ def extend_inventory(inventory, forward, actual, proof, report_proof=None, marke
             or any(training_cap_proof.get(key) is not True for key in TRAINING_CAP_CHECKS)):
         raise ValueError('Fresh exact PostgreSQL 17 Training journal cap qualification required')
     admitted = copy.deepcopy(inventory)
-    admitted['repositories']['hub']['files'].extend(
-        {'path': migration, 'sha256': digest} for migration, digest in ADMITTED_TRANSITIONS)
+    historical_files = admitted['repositories']['hub']['files']
+    captured_paths = {file['path'] for file in historical_files}
+    historical_files.extend(
+        {'path': migration, 'sha256': digest} for migration, digest in ADMITTED_TRANSITIONS
+        if migration not in captured_paths)
     return admitted
 
 
@@ -169,7 +172,8 @@ def main():
         subprocess.run([sys.executable, str(shared / 'scripts/schema-rebuild/check_history.py'),
                         '--checkout', str(root), '--repo', 'hub', '--inventory', str(derived),
                         '--forward', str(forward_path)], check=True, env=environment)
-    print(json.dumps({'status': 'EXACT_DML_TRANSITIONS_QUALIFIED', 'proof': proof,
+    print(json.dumps({'status': 'EXACT_TRANSITIONS_QUALIFIED', 'proof': proof,
+                      'trainingCapProof': training_cap_proof,
                       'productionDatabaseAccess': False, 'solverExecution': False}, sort_keys=True))
     return 0
 

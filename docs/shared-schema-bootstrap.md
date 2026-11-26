@@ -32,13 +32,19 @@ inventory and canonical forward list remain immutable. Unit tests and matching
 hashes alone cannot admit any transition. This check supplies no production
 database access, solver execution, M2 release authority or full-restore claim.
 
-The pinned canonical source is
-`672c582d3e9cdac3e19f8bd3ae522863cc56df71`. Its
-[full shared schema rebuild](https://github.com/Smarter-Poker/Smarter-Poker-Club-Arena/actions/runs/39863332181)
-passed using the pinned official PostgreSQL 17 platform runtime, with no
-external network or production credentials during reconstruction. That result
-qualifies the canonical source; each Hub candidate still requires its own
-lineage and exact-DML checks before protected merge.
+The current canonical source is
+`fc7aee5e75756186ed9da435b22ce4df675cc8e5`.
+Its refreshed native dump and independent catalog share one read-only
+snapshot. It captures the immutable World Hub migration source through
+`3d9f880d53f23a9a2a3634cf76c1b134cddbd596` and includes extended statistics.
+The logical restore is isolated from production and benefits from an empty
+forward manifest. The full provider-image comparison qualifies the capture;
+the separate Hub lineage run qualifies the guarded Training Diamond cap
+transition and verifies the exact historical migration bytes.
+
+The [October full shared schema rebuild](https://github.com/Smarter-Software-PIQ/Smarter-Poker-Club-Arena/actions/runs/39863332181)
+qualifies the prior snapshot. Its historical migrations and evidence remain
+available at the original immutable source revision.
 
 The schema-only snapshot records historical source/ledger differences without
 replaying financial history. Its exact forward migration is applied only in

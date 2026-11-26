@@ -35,6 +35,15 @@ class LineageAdmissionTests(unittest.TestCase):
                          original['repositories']['hub']['files'] +
                          [{'path': p, 'sha256': digest} for p, digest in lineage.ADMITTED_TRANSITIONS])
 
+    def test_refreshed_baseline_reuses_exact_historical_identity(self):
+        old_transition, digest = lineage.TRANSITIONS[0]
+        self.inventory['repositories']['hub']['files'].append({'path': old_transition, 'sha256': digest})
+        files = self.admit()['repositories']['hub']['files']
+        self.assertEqual(sum(file['path'] == old_transition for file in files), 1)
+        self.actual[old_transition] = 'b' * 64
+        with self.assertRaises(ValueError):
+            self.admit()
+
     def test_digest_requires_fresh_exact_proof(self):
         for proof in (None, [], self.report_proof[::-1], self.report_proof + self.report_proof):
             with self.assertRaises(ValueError):
