@@ -13,6 +13,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { checkSandboxAccess, isFeatureAccessible } from '../../../../src/lib/personal-assistant/contextAuthority';
 import { availabilityFailure, persistedResult } from '../../../../src/lib/personal-assistant/persistenceContract';
 import leakRecord, { leakStatusPersistenceFields, leakTypeSlug, normalizeUserLeakRow, toUserLeakPersistenceRow } from '../../../../src/lib/personal-assistant/leakRecord';
 import { readLeakStatsAggregate } from '../../../../src/lib/personal-assistant/leakStats';
@@ -20,10 +21,17 @@ import { readLeakStatsAggregate } from '../../../../src/lib/personal-assistant/l
 export const SUPPORTED_LEAK_CATALOG = leakRecord;
 
 let _supabase = null;
+export function _setSupabaseForTesting(client) {
+    _supabase = client;
+}
+
 function getSupabase() {
     if (!_supabase) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!url || !key) {
+            throw new Error('SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL are required');
+        }
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -89,8 +97,14 @@ async function readCombinedLeakCounts(userId) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
   try {
-    if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
+    if (!['GET', 'POST', 'PATCH'].includes(req.method)) {
+      res.setHeader('Allow', 'GET, POST, PATCH');
+      return res.status(405).json({ success: false, error: 'Method not allowed' });
+    }
+    if (['POST','PUT','PATCH'].includes(req.method)) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
     }
     if (req.method === 'GET') {
@@ -100,27 +114,52 @@ export default async function handler(req, res) {
     // HARDENED: March 7, 2026 · REMOVED req.query.userId fallback (IDOR vulnerability).
     // userId MUST come from JWT only. The global fetch interceptor auto-injects JWT.
     let userId = null;
-    const { status } = req.query;
-    if (status && !PATCH_STATUSES.has(String(status).trim().toLowerCase())) {
+    const rawStatus = Array.isArray(req.query.status) ? req.query.status[0] : req.query.status;
+    const status = rawStatus ? String(rawStatus).trim().toLowerCase() : null;
+    if (status && !PATCH_STATUSES.has(status)) {
       return res.status(400).json({ success: false, error: 'Unsupported leak status' });
     }
 
     // Extract userId from JWT · this is the ONLY trusted source
-    const authHeader = req.headers.authorization;
+    const authHeader = req.headers?.authorization;
     if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.replace('Bearer ', '');
-      const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
+      const { user: authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
       if (authErr || !authUser) {
         // A token was presented but is invalid/expired · tell the client to
         // refresh instead of silently serving demo data
-        return res.status(401).json({ success: false, error: 'Invalid or expired token' });
+        return res.status(authStatus || 401).json({
+          success: false,
+          error: authStatus === 503 ? 'Session verification unavailable' : 'Invalid or expired token',
+        });
       }
       userId = authUser.id;
+    } else if (req.headers?.cookie) {
+      const { user: authUser, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+      if (authStatus === 503) {
+        return res.status(503).json({
+          success: false,
+          error: 'Session verification unavailable',
+        });
+      }
+      if (authUser?.id) userId = authUser.id;
     }
 
     // Require JWT auth for write operations
     if (req.method !== 'GET' && !userId) {
       return res.status(401).json({ success: false, error: 'Authentication required or invalid token' });
+    }
+
+    if (userId) {
+      const access = await checkSandboxAccess(getSupabase(), userId);
+      if (!access?.allowed || !isFeatureAccessible(access.accessLevel, 'leak_finder_view')) {
+        return res.status(403).json({
+          success: false,
+          blocked: true,
+          contextState: access?.contextState || 'session_active_unknown',
+          accessLevel: access?.accessLevel || 'hard_block',
+          error: access?.message || 'Leak Finder is unavailable during live play.',
+        });
+      }
     }
 
     if (req.method === 'GET') {
@@ -212,7 +251,7 @@ export default async function handler(req, res) {
         }
 
         res.setHeader('Server-Timing', `leak-history;dur=${Date.now() - startedAt}`);
-        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
         // Combine both sources
         const allLeaks = [...legacyLeaks, ...trainingLeaks];
@@ -303,14 +342,16 @@ export default async function handler(req, res) {
         if (error) {
           // Fallback when the (user_id, leak_type) unique index is missing:
           // manual select → update-or-insert, still scoped to this user
-          const { data: existing } = await getSupabase()
+          const { data: existing, error: existingErr } = await getSupabase()
             .from('user_leaks')
             .select('id')
             .eq('user_id', userId)
             .eq('leak_type', leak.leak_type)
             .maybeSingle();
 
-          if (existing) {
+          if (existingErr) {
+            error = existingErr;
+          } else if (existing) {
             ({ data, error } = await getSupabase()
               .from('user_leaks')
               .update({ ...persistenceRow, updated_at: new Date().toISOString() })
@@ -469,6 +510,7 @@ export default async function handler(req, res) {
       }
     }
 
+    res.setHeader('Allow', 'GET, POST, PATCH');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
 
   } catch (err) {

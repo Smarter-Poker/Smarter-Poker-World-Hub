@@ -3,6 +3,8 @@ import { compareConversations, conversationHasCounterpart } from './messengerOrg
 // Server-side workspace selection. A page identity or URL is never membership.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ADMIN_ROLES = new Set(['owner', 'co_owner', 'admin']);
+const AGENT_ROLES = new Set(['super_agent', 'agent', 'sub_agent']);
+const STAFF_ROLES = new Set(['owner', 'co_owner', 'admin', 'super_agent', 'agent', 'sub_agent']);
 
 function fail(status, message) {
     throw Object.assign(new Error(message), { status });
@@ -59,14 +61,43 @@ export async function getMessengerClubs(db, userId) {
         .eq('membership_lifecycle_status', 'active').in('status', ['active', 'approved']), 'club_id');
     const ids = memberships.map(m => m.club_id);
     if (!ids.length) return [];
-    const clubs = await byIds(db, 'clubs', 'id,name,avatar_url', 'id', ids);
+    const clubs = await byIds(db, 'clubs', 'id,name,avatar_url,owner_id', 'id', ids);
     const socialPages = (await byIds(db, 'social_pages', 'id,name,avatar_url,linked_entity_id,linked_entity_type', 'linked_entity_id', ids))
         .filter(p => p.linked_entity_type === 'club');
-    return clubs.map(club => ({
-        id: club.id, name: club.name, avatar_url: club.avatar_url,
-        pageId: socialPages.find(p => p.linked_entity_id === club.id)?.id || null,
-        canManage: ADMIN_ROLES.has(memberships.find(m => m.club_id === club.id)?.role),
-    }));
+    const agentClubIds = memberships.filter(m => AGENT_ROLES.has(m.role)).map(m => m.club_id);
+    let activeAgentClubs = null;
+    if (agentClubIds.length) {
+        try {
+            const collected = new Set();
+            let readable = true;
+            for (const batch of idBatches(agentClubIds)) {
+                const { data: agentRows, error: agentErr } = await db.from('agents')
+                    .select('club_id,status').eq('user_id', userId).in('club_id', batch);
+                if (agentErr || !Array.isArray(agentRows)) { readable = false; break; }
+                for (const row of agentRows) {
+                    if (row.status === 'active') collected.add(row.club_id);
+                }
+            }
+            if (readable) activeAgentClubs = collected;
+        } catch {
+            activeAgentClubs = null;
+        }
+    }
+    return clubs.map(club => {
+        const rawRole = memberships.find(m => m.club_id === club.id)?.role || null;
+        const isOwner = club.owner_id === userId || rawRole === 'owner';
+        const role = isOwner ? 'owner' : rawRole;
+        const canAccessNoticeBoard = isOwner
+            || ADMIN_ROLES.has(role)
+            || (AGENT_ROLES.has(role) && (activeAgentClubs === null || activeAgentClubs.has(club.id)));
+        return {
+            id: club.id, name: club.name, avatar_url: club.avatar_url,
+            pageId: socialPages.find(p => p.linked_entity_id === club.id)?.id || null,
+            canManage: isOwner || ADMIN_ROLES.has(role),
+            canAccessNoticeBoard: canAccessNoticeBoard && STAFF_ROLES.has(role),
+            role,
+        };
+    });
 }
 
 async function accountingMap(db, ids, userId) {
@@ -74,7 +105,7 @@ async function accountingMap(db, ids, userId) {
     // The mapping is unique by audience, not by a synthetic row id.
     for (let start = 0; start < ids.length; start += 100) {
         const records = await rows(db.from('accounting_conversations')
-            .select('conversation_id,scope_id,recipient_id,sender_id,issuer_type,last_discussion_at')
+            .select('conversation_id,scope_id,recipient_id,sender_id,issuer_type,issuer_id,last_discussion_at')
             .in('conversation_id', ids.slice(start, start + 100)));
         if (records.length) {
             const conversationIds = records.map(record => record.conversation_id);
@@ -122,7 +153,54 @@ export function selectWorkspaceConversations(conversations, accounting, userId, 
             return isVisibleInvoiceThread(invoice, userId, club?.id);
         }
         return !invoice;
-    }).map(c => ({ ...c, isAccounting: accounting.has(c.id), requiresAction: accounting.get(c.id)?.requiresAction === true, clubId: club?.id || null }));
+    }).map(c => {
+        const invoice = accounting.get(c.id);
+        return { ...c, isAccounting: !!invoice, requiresAction: invoice?.requiresAction === true, clubId: club?.id || null,
+            // Who sent the documents in a thread this reader RECEIVED. Used only
+            // to merge the same issuer's per-club threads in the combined inbox.
+            ...(invoice && invoice.recipient_id === userId && invoice.issuer_id ? { accountingIssuerId: invoice.issuer_id } : {}) };
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  ONE ROW PER ISSUER IN THE COMBINED INBOX (owner, 2026-11-27)
+// ═══════════════════════════════════════════════════════════════════════════
+// A union keeps one private accounting thread per member club it bills
+// (accounting_conversations is keyed by scope). A reader who owns or runs
+// several of those clubs received one thread per club, every one titled
+// "Midway Union Accounting" (or the older "Midway Union Statements"), and the
+// main inbox and dock - which combine every club - listed all of them. The
+// owner saw four identical union rows and said: there should only be one.
+//
+// The per-club threads stay exactly as they are: each club's Invoices tab
+// still shows its own statement, and nothing about who may read what changes.
+// The combined views show ONE row per issuer: the thread that would sort first
+// (unread, then needs action, then newest), carrying the issuer's total unread
+// count and action flag so nothing waiting is hidden. Threads the reader SENT
+// are never merged - those are different recipients.
+export function collapseIssuerThreads(conversations) {
+    const sorted = [...conversations].sort((a, b) => compareConversations(a, b));
+    const byIssuer = new Map();
+    const result = [];
+    for (const conversation of sorted) {
+        const issuer = conversation.accountingIssuerId;
+        if (!issuer) { result.push({ ...conversation }); continue; }
+        const kept = byIssuer.get(issuer);
+        if (!kept) {
+            const row = { ...conversation };
+            byIssuer.set(issuer, row);
+            result.push(row);
+            continue;
+        }
+        // The producer names a thread "<issuer> Accounting"; threads opened
+        // before that was the name still say "<issuer> Statements". The row
+        // carries the current name whichever thread it opens.
+        if (/ Accounting$/.test(conversation.title || '') && !/ Accounting$/.test(kept.title || '')) kept.title = conversation.title;
+        kept.unreadCount = Number(kept.unreadCount || 0) + Number(conversation.unreadCount || 0);
+        kept.requiresAction = kept.requiresAction === true || conversation.requiresAction === true;
+    }
+    for (const conversation of result) delete conversation.accountingIssuerId;
+    return result;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -265,6 +343,18 @@ async function dockHiddenInvoiceThreadIds(db, userId, club) {
         .map(row => row.conversation_id));
 }
 
+async function noticeBoardUnreadMap(db, userId, clubs) {
+    const staffClubIds = clubs.filter(c => c.canAccessNoticeBoard !== false).map(c => c.id);
+    if (!staffClubIds.length || typeof db?.rpc !== 'function') return {};
+    try {
+        const { data, error } = await db.rpc('fn_club_notice_unread_counts', { p_user: userId, p_clubs: staffClubIds });
+        if (error || !data || typeof data !== 'object') return {};
+        return data;
+    } catch {
+        return {};
+    }
+}
+
 export async function getMessengerWorkspace(db, userId, request, internal = {}) {
     if (request.workspace === 'club' && request.folder === 'statements') {
         const inbox = await getMessengerWorkspace(db, userId, { ...request, folder: 'invoices' }, { ...internal, countsOnly: true });
@@ -275,9 +365,13 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
     if (workspace === 'dock' || workspace === 'feed') {
         // Global reconnect/inbox reads must cover each currently authorized
         // workspace, including club discussions missed while offline.
-        const feed = workspace === 'feed' ? { window: feedWindow(request.window), pinned: feedPinnedIds(request.pinnedIds),
-            attention: await feedAttentionIds(db, userId, clubs) } : null;
-        const options = { clubs, countsOnly: true, bothFolders: true,
+        const [attention, draftStates] = await Promise.all([
+            workspace === 'feed' ? feedAttentionIds(db, userId, clubs) : Promise.resolve(null),
+            rows(db.from('messenger_conversation_state').select('conversation_id,draft_text,updated_at')
+                .eq('user_id', userId).neq('draft_text', '').limit(50), 'draft conversations'),
+        ]);
+        const feed = workspace === 'feed' ? { window: feedWindow(request.window), pinned: feedPinnedIds(request.pinnedIds), attention } : null;
+        const options = { clubs, countsOnly: true, bothFolders: true, draftStates,
             ...(feed ? { feed } : { recentLimit: DOCK_RECENT_LIMIT }) };
         const workspaces = [await getMessengerWorkspace(db, userId, { workspace: 'social' }, options)];
         for (let start = 0; start < clubs.length; start += DOCK_CLUBS_AT_ONCE) {
@@ -299,7 +393,7 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
             ...conversation, dockWorkspace: { workspace: selected.workspace, clubId: selected.clubId, folder: selected.folder },
         })));
         const conversations = await enrichMessengerClubRelationships(db, userId,
-            [...new Map(combined.map(conversation => [conversation.id, conversation])).values()]);
+            collapseIssuerThreads([...new Map(combined.map(conversation => [conversation.id, conversation])).values()]));
         return { success: true, clubs, workspace: workspace === 'feed' ? 'social' : 'dock', clubId: null, folder: 'messages',
             unreadCounts: workspaces[0].unreadCounts, attentionCounts: workspaces[0].attentionCounts,
             ...(feed ? { hasOlder: workspaces.some(selected => selected.hasOlder === true), window: feed.window,
@@ -358,7 +452,90 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
     const emptyGroups = managed.filter(g => participation.some(p => p.conversation_id === g.conversation_id)
         && (!authorizeOne || g.conversation_id === resolvedId))
         .map(g => ({ conversation_id: g.conversation_id, is_group: true, unread_count: 0 }));
-    const everyThread = [...new Map([...emptyGroups, ...listed].map(c => [c.conversation_id || c.id, c])).values()];
+
+    // Empty (0-message) threads with an active server-saved draft are omitted
+    // by fn_get_user_conversations. Surface strictly message-less, authorized,
+    // non-accounting draft threads in their matching workspace (including when
+    // resolving a deep-linked or reloaded draft thread) so users never lose an
+    // unsent new-conversation draft.
+    const existingIds = new Set([...emptyGroups, ...listed].map(c => c.conversation_id || c.id));
+    const draftThreads = [];
+    const draftPreviewMap = new Map();
+    if (folder === 'messages' && !authorizeOne && !internal.unreadOnly && (!resolvedId || !existingIds.has(resolvedId))) {
+        const draftStates = Array.isArray(internal.draftStates)
+            ? internal.draftStates
+            : await rows(
+                (resolvedId
+                    ? db.from('messenger_conversation_state').select('conversation_id,draft_text,updated_at')
+                        .eq('user_id', userId).eq('conversation_id', resolvedId).neq('draft_text', '').limit(1)
+                    : db.from('messenger_conversation_state').select('conversation_id,draft_text,updated_at')
+                        .eq('user_id', userId).neq('draft_text', '').limit(50)),
+                'draft conversations',
+            );
+        const candidateDrafts = draftStates.filter(d => d && typeof d.draft_text === 'string' && d.draft_text.trim()
+            && !existingIds.has(d.conversation_id)
+            && (!resolvedId || d.conversation_id === resolvedId));
+        if (candidateDrafts.length) {
+            const candidateIds = candidateDrafts.map(d => d.conversation_id);
+            const draftParts = [];
+            const draftAccounting = [];
+            const draftMessages = [];
+            for (const batch of idBatches(candidateIds)) {
+                const [partsBatch, accountingBatch, messagesBatch] = await Promise.all([
+                    rows(db.from('social_conversation_participants').select('conversation_id,context_entity_id')
+                        .eq('user_id', userId).in('conversation_id', batch), 'draft participation'),
+                    rows(db.from('accounting_conversations').select('conversation_id')
+                        .in('conversation_id', batch), 'draft accounting'),
+                    rows(db.from('social_messages').select('conversation_id')
+                        .in('conversation_id', batch).limit(200), 'draft messages'),
+                ]);
+                draftParts.push(...partsBatch);
+                draftAccounting.push(...accountingBatch);
+                draftMessages.push(...messagesBatch);
+            }
+            const accountingIds = new Set(draftAccounting.map(a => a.conversation_id));
+            const nonEmptyIds = new Set(draftMessages.map(m => m.conversation_id));
+            const validIds = draftParts
+                .filter(p => (p.context_entity_id ?? null) === (contextId ?? null)
+                    && !accountingIds.has(p.conversation_id)
+                    && !nonEmptyIds.has(p.conversation_id))
+                .map(p => p.conversation_id);
+            if (validIds.length) {
+                const otherParts = [];
+                for (const batch of idBatches(validIds)) {
+                    otherParts.push(...await rows(db.from('social_conversation_participants').select('conversation_id,user_id')
+                        .in('conversation_id', batch).neq('user_id', userId), 'draft counterparts'));
+                }
+                const otherUserIds = [...new Set(otherParts.map(p => p.user_id).filter(Boolean))];
+                const otherProfiles = otherUserIds.length
+                    ? await byIds(db, 'profiles', 'id,username,display_name,avatar_url', 'id', otherUserIds)
+                    : [];
+                const profileById = new Map(otherProfiles.map(p => [p.id, p]));
+                const otherByConv = new Map();
+                for (const part of otherParts) {
+                    if (!otherByConv.has(part.conversation_id)) otherByConv.set(part.conversation_id, profileById.get(part.user_id) || null);
+                }
+                const draftByConv = new Map(candidateDrafts.map(d => [d.conversation_id, d]));
+                for (const convId of validIds) {
+                    const draftRow = draftByConv.get(convId);
+                    const other = otherByConv.get(convId);
+                    draftPreviewMap.set(convId, draftRow.draft_text.trim());
+                    draftThreads.push({
+                        conversation_id: convId,
+                        is_group: false,
+                        unread_count: 0,
+                        last_message_at: draftRow.updated_at || null,
+                        other_user_id: other?.id || null,
+                        other_user_username: other?.display_name || other?.username || null,
+                        other_user_avatar: other?.avatar_url || null,
+                    });
+                }
+            }
+        }
+    }
+
+    const pinnedEmptyCount = emptyGroups.length + draftThreads.length;
+    const everyThread = [...new Map([...emptyGroups, ...draftThreads, ...listed].map(c => [c.conversation_id || c.id, c])).values()];
     let unique = everyThread;
     let hasOlder = false;
     if (internal.unreadOnly && !authorizeOne) {
@@ -367,7 +544,7 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
         const sliced = feedInboxSlice(everyThread, club ? {
             window: internal.feed.window, pinned: internal.feed.pinned, attention: internal.feed.attention,
             shown: await feedInvoiceThreadIds(db, userId, club), unreadShown: !!club.pageId,
-        } : { window: internal.feed.window, pinned: internal.feed.pinned, alwaysKeep: emptyGroups.length });
+        } : { window: internal.feed.window, pinned: internal.feed.pinned, alwaysKeep: pinnedEmptyCount });
         unique = sliced.conversations;
         hasOlder = sliced.hasOlder;
     } else if (internal.recentLimit && !authorizeOne) {
@@ -378,7 +555,7 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
                 dockCandidates = everyThread.filter(c => !hiddenInvoices.has(c.conversation_id || c.id));
             }
         }
-        unique = dockInboxSlice(dockCandidates, internal.recentLimit, emptyGroups.length);
+        unique = dockInboxSlice(dockCandidates, internal.recentLimit, pinnedEmptyCount);
     }
     const ids = unique.map(c => c.conversation_id || c.id);
     const [meta, accounting] = await Promise.all([
@@ -414,6 +591,7 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
             id, title: c.title || m.group_name, is_group: !!c.is_group,
             last_message_at: accounting.get(id)?.last_message_at ?? c.last_message_at,
             last_message_preview: accounting.has(id) ? accounting.get(id).last_message_preview : m.last_message_preview,
+            ...(draftPreviewMap.has(id) ? { draftPreview: draftPreviewMap.get(id) } : {}),
             unreadCount: Number(c.unread_count || 0), last_read_at: c.last_read_at || null,
             isRequest: !!m.is_request, requestSenderId: m.request_sender_id,
             otherUser: c.other_user_id ? {
@@ -525,7 +703,13 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
         messages: club.pageId ? selectWorkspaceConversations(conversations, accounting, userId, club, 'messages') : [],
         invoices: selectWorkspaceConversations(conversations, accounting, userId, club, 'invoices'),
     } : null;
+    const noticeUnread = club && club.canAccessNoticeBoard !== false
+        ? (internal.noticeUnreadMap
+            ? Number(internal.noticeUnreadMap[club.id] || 0)
+            : Number((await noticeBoardUnreadMap(db, userId, [club]))[club.id] || 0))
+        : 0;
     return { success: true, clubs, conversations: visible, conversation, weeklySummary, unreadCounts, attentionCounts,
+        ...(club && noticeUnread > 0 ? { noticeBoardUnread: noticeUnread } : (club ? { noticeBoardUnread: 0 } : {})),
         workspace: club ? 'club' : 'social', clubId: club?.id || null, folder, ...(authorizeOne ? { authorizedOnly: true } : {}),
         ...(folders ? { folders } : {}), ...(internal.feed ? { hasOlder } : {}) };
 }
@@ -534,16 +718,19 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
 // membership. Raw participant/message counts include threads nobody can open.
 export async function getMessengerUnreadSummary(db, userId) {
     const clubs = await getMessengerClubs(db, userId);
-    const options = { clubs, countsOnly: true, unreadOnly: true };
+    const noticeUnreadMap = await noticeBoardUnreadMap(db, userId, clubs);
+    const options = { clubs, countsOnly: true, unreadOnly: true, noticeUnreadMap };
     const social = await getMessengerWorkspace(db, userId, { workspace: 'social' }, options);
-    const summary = { social: social.unreadCounts.messages, clubs: {}, total: social.unreadCounts.messages };
+    const summary = { social: social.unreadCounts.messages, clubs: {}, noticeBoard: {}, total: social.unreadCounts.messages };
     // Bound query concurrency for accounts that belong to many clubs.
     for (let start = 0; start < clubs.length; start += 4) {
         const batch = await Promise.all(clubs.slice(start, start + 4).map(club =>
             getMessengerWorkspace(db, userId, { workspace: 'club', clubId: club.id }, options)));
         for (const workspace of batch) {
+            const nbCount = Number(noticeUnreadMap[workspace.clubId] || 0);
             summary.clubs[workspace.clubId] = workspace.unreadCounts;
-            summary.total += workspace.unreadCounts.messages + workspace.unreadCounts.invoices;
+            summary.noticeBoard[workspace.clubId] = nbCount;
+            summary.total += workspace.unreadCounts.messages + workspace.unreadCounts.invoices + nbCount;
         }
     }
     return summary;

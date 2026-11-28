@@ -42,7 +42,11 @@ function parseCardList(raw) {
 
 function inferVariantFromHoleCards(heroCards = [], rawVariant = '') {
   const explicit = String(rawVariant || '').trim().toLowerCase();
-  if (['nlh', 'plo4', 'plo5', 'plo6'].includes(explicit)) return explicit;
+  if (['plo8', 'omaha8', 'omaha_hi_lo', 'plo_hilo', 'plo-hi-lo', 'plo_hi_lo', 'flo8', 'o8'].includes(explicit)) return 'plo8';
+  if (['plo6', 'omaha6', 'plo-6', '6-card-plo'].includes(explicit)) return 'plo6';
+  if (['plo5', 'omaha5', 'plo-5', '5-card-plo'].includes(explicit)) return 'plo5';
+  if (['plo4', 'plo', 'omaha', 'omaha4', 'plo-4', '4-card-plo', 'flo'].includes(explicit)) return 'plo4';
+  if (['nlh', 'holdem', 'nlhe', 'flh'].includes(explicit)) return 'nlh';
   if (heroCards.length === 6) return 'plo6';
   if (heroCards.length === 5) return 'plo5';
   if (heroCards.length === 4) return 'plo4';
@@ -104,7 +108,7 @@ export async function lookupServerSyncedHand({ supabase, userId, syncedHandId })
       .limit(100);
 
     if (Array.isArray(toolRows)) {
-      matchedRecord = toolRows.find((row) => {
+      const candidates = toolRows.filter((row) => {
         const d = row?.data || {};
         return (
           String(row?.record_key || '') === targetId
@@ -113,7 +117,8 @@ export async function lookupServerSyncedHand({ supabase, userId, syncedHandId })
           || String(d.handId || '') === targetId
           || String(d.hand_number || '') === targetId
         );
-      }) || null;
+      });
+      matchedRecord = candidates.find((row) => verifyParticipant(row, userId)) || candidates[0] || null;
     }
 
     if (!matchedRecord) {
@@ -124,7 +129,7 @@ export async function lookupServerSyncedHand({ supabase, userId, syncedHandId })
         .eq('record_key', targetId)
         .limit(5);
       if (Array.isArray(directRows) && directRows.length > 0) {
-        matchedRecord = directRows[0];
+        matchedRecord = directRows.find((row) => verifyParticipant(row, userId)) || directRows[0];
       }
     }
   } catch (_err) {
@@ -182,15 +187,25 @@ export async function lookupServerSyncedHand({ supabase, userId, syncedHandId })
     ? payload.players.find((p) => String(p?.id || p?.userId || p?.playerId || p?.user_id || '').trim() === uid)
     : null;
 
-  const heroCards = parseCardList(
-    payload.hero_cards
-      || payload.heroCards
-      || handData.hero_cards
-      || handData.heroCards
-      || heroFromPlayers?.cards
-      || heroFromPlayers?.holeCards
-      || heroFromPlayers?.hole_cards,
-  );
+  const candidateHeroCardSources = [
+    payload.hero_cards,
+    payload.heroCards,
+    handData.hero_cards,
+    handData.heroCards,
+    payload?.hole_cards?.[uid],
+    handData?.hole_cards?.[uid],
+    heroFromPlayers?.cards,
+    heroFromPlayers?.holeCards,
+    heroFromPlayers?.hole_cards,
+  ];
+  let heroCards = [];
+  for (const src of candidateHeroCardSources) {
+    const parsed = parseCardList(Array.isArray(src) ? src.filter(Boolean) : src);
+    if (parsed.length > 0) {
+      heroCards = parsed;
+      break;
+    }
+  }
   const boardCards = parseCardList(
     payload.board
       || payload.boardCards
@@ -365,13 +380,15 @@ export async function resolveSyncedHandForTrainingDrill({
   }
 
   const safeHandSlug = String(hand.handId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'hand';
-  const variantTitle = hand.variant === 'plo6'
-    ? '6-Card PLO (Pot-Limit)'
-    : hand.variant === 'plo5'
-      ? '5-Card PLO (Pot-Limit)'
-      : hand.variant === 'plo4'
-        ? '4-Card PLO (Pot-Limit)'
-        : "No-Limit Hold'em";
+  const variantTitle = hand.variant === 'plo8'
+    ? 'PLO8 (Hi-Lo 8-or-Better)'
+    : hand.variant === 'plo6'
+      ? '6-Card PLO (Pot-Limit)'
+      : hand.variant === 'plo5'
+        ? '5-Card PLO (Pot-Limit)'
+        : hand.variant === 'plo4'
+          ? '4-Card PLO (Pot-Limit)'
+          : "No-Limit Hold'em";
   const isPlo = hand.variant.startsWith('plo');
   const spotType = hand.street === 'preflop'
     ? (hand.heroPosition === 'BB' ? 'bb_defense' : 'rfi')
@@ -382,7 +399,7 @@ export async function resolveSyncedHandForTrainingDrill({
         : 'river_value';
 
   const primaryQuestionRaw = {
-    id: `curated_synced_${safeHandSlug}_L${level}_h1`,
+    id: `curated_synced_${safeHandSlug}_${hand.variant}_L${level}_h1`,
     type: 'PIO',
     source: 'CURATED_SCENARIO',
     dataQuality: 'CURATED',
@@ -391,6 +408,7 @@ export async function resolveSyncedHandForTrainingDrill({
     scenario: {
       isConceptQuestion: true,
       isSyncedHandDrill: true,
+      isActionDrill: true,
       syncedHandId: String(hand.handId),
       street: hand.street,
       variant: hand.variant,
@@ -476,4 +494,128 @@ export async function resolveSyncedHandForTrainingDrill({
       participantVerified: true,
     },
   };
+}
+
+const RANK_HERO_CARDS_BY_VARIANT = Object.freeze({
+  nlh: ['As', 'Kd'],
+  plo4: ['As', 'Ks', 'Qh', 'Jh'],
+  plo5: ['As', 'Ks', 'Qh', 'Jh', 'Td'],
+  plo6: ['As', 'Ks', 'Qh', 'Jh', 'Td', '9d'],
+  plo8: ['As', '2s', '3h', 'Kh'],
+});
+
+const RANK_BOARD_CARDS = Object.freeze(['8d', '5c', '2s', '6h', '3d']);
+
+export function rankImportedHandsByEvLeak(hands = [], defaultVariant = 'nlh') {
+  if (!Array.isArray(hands) || hands.length === 0) return [];
+  const scored = hands.map((hand, idx) => {
+    const rawVar = String(hand?.variant || hand?.gameType || defaultVariant || 'nlh').trim().toLowerCase();
+    const rawHole = Array.isArray(hand?.heroCards)
+      ? hand.heroCards
+      : Array.isArray(hand?.hero?.holeCards)
+        ? hand.hero.holeCards
+        : [];
+    const variant = rawVar === 'plo8' || /plo8|omaha8|flo8|\bo8\b|hilo|hi[_-]?lo/i.test(rawVar)
+      ? 'plo8'
+      : rawVar === 'plo6' || rawHole.length === 6
+        ? 'plo6'
+        : rawVar === 'plo5' || rawHole.length === 5
+          ? 'plo5'
+          : rawVar === 'plo4' || /plo|omaha/i.test(rawVar) || rawHole.length === 4
+            ? 'plo4'
+            : 'nlh';
+    const rawBoard = Array.isArray(hand?.boardCards) && hand.boardCards.length > 0
+      ? hand.boardCards
+      : Array.isArray(hand?.board) && hand.board.length > 0
+        ? hand.board
+        : [];
+    const street = String(
+      hand?.street
+      || (rawBoard.length >= 5 ? 'river' : rawBoard.length === 4 ? 'turn' : 'flop'),
+    ).toLowerCase();
+    const expectedBoardCount = street === 'preflop' ? 0 : street === 'turn' ? 4 : street === 'river' ? 5 : 3;
+    const boardCards = [...rawBoard];
+    for (const fallbackCard of RANK_BOARD_CARDS) {
+      if (boardCards.length >= expectedBoardCount) break;
+      if (!boardCards.some((c) => String(c).toLowerCase() === fallbackCard.toLowerCase())) {
+        boardCards.push(fallbackCard);
+      }
+    }
+    const finalBoard = expectedBoardCount === 0 ? [] : boardCards.slice(0, expectedBoardCount);
+    const expectedHoleCount = (RANK_HERO_CARDS_BY_VARIANT[variant] || RANK_HERO_CARDS_BY_VARIANT.nlh).length;
+    const heroCards = rawHole.length === expectedHoleCount
+      ? rawHole
+      : (RANK_HERO_CARDS_BY_VARIANT[variant] || RANK_HERO_CARDS_BY_VARIANT.nlh);
+    const heroPosition = String(hand?.heroPosition || hand?.position || hand?.hero?.position || 'BTN').toUpperCase();
+    const potSizeBb = Math.max(1.5, Number(hand?.potSizeBb || hand?.pot || 12) || 12);
+    const facingBetBb = Math.max(0, Number(hand?.facingBetBb ?? 4) || 0);
+    const effectiveStackBb = Math.max(10, Number(hand?.effectiveStackBb || hand?.stackDepth || 100) || 100);
+
+    let brainDecision = null;
+    try {
+      brainDecision = evaluateTrainingSpotWithHorseBrain({
+        variant,
+        street,
+        heroPosition,
+        heroCards,
+        boardCards: finalBoard,
+        potSizeBb,
+        facingBetBb,
+        effectiveStackBb,
+      });
+    } catch (_) {
+      brainDecision = evaluateTrainingSpotWithHorseBrain({
+        variant: 'nlh',
+        street: 'flop',
+        heroPosition: 'BTN',
+        heroCards: ['As', 'Kd'],
+        boardCards: ['8d', '5c', '2s'],
+        potSizeBb,
+        facingBetBb: 4,
+        effectiveStackBb: 100,
+      });
+    }
+
+    const explicitLoss = Number(hand?.estimatedEvLossBb ?? hand?.evLoss);
+    let estimatedEvLossBb;
+    if (Number.isFinite(explicitLoss) && explicitLoss > 0) {
+      estimatedEvLossBb = Number(explicitLoss.toFixed(2));
+    } else {
+      const actionEvValues = Object.values(brainDecision?.actionEVs || {})
+        .map(Number)
+        .filter(Number.isFinite);
+      const maxEv = actionEvValues.length > 0 ? Math.max(...actionEvValues) : 0;
+      const minEv = actionEvValues.length > 0 ? Math.min(...actionEvValues) : 0;
+      const evSpread = Math.max(0.35, maxEv - minEv);
+      const handScoreFactor = Math.max(0.25, (100 - (Number(brainDecision?.handScore) || 55)) / 100);
+      const derived = Math.max(0.25, evSpread * 0.55 + potSizeBb * 0.08 * handScoreFactor);
+      estimatedEvLossBb = Number(derived.toFixed(2));
+    }
+
+    return {
+      ...hand,
+      variant,
+      street,
+      heroPosition,
+      heroCards,
+      board: Array.isArray(hand?.board) && hand.board.length > 0 ? hand.board : finalBoard,
+      boardCards: finalBoard,
+      potSizeBb,
+      estimatedEvLossBb,
+      recommendedAction: brainDecision?.recommendedAction || brainDecision?.correctAnswerText || 'Bet 75% Pot',
+      brainSource: brainDecision?.engineModule || 'holdem-brain.js',
+      _originalIndex: idx,
+    };
+  });
+
+  scored.sort((a, b) => {
+    const diff = b.estimatedEvLossBb - a.estimatedEvLossBb;
+    if (Math.abs(diff) > 1e-9) return diff;
+    return a._originalIndex - b._originalIndex;
+  });
+
+  return scored.map(({ _originalIndex, ...item }, index) => ({
+    ...item,
+    leakPriorityRank: index + 1,
+  }));
 }

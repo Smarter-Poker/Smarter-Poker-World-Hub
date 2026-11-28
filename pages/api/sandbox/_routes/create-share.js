@@ -33,8 +33,11 @@ import { persistedResult, persistenceFailure } from '../../../../src/lib/persona
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!url || !key) {
+            throw new Error('SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL are required');
+        }
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -61,13 +64,13 @@ function generateShortId(length = 6) {
  * Identity comes from the Bearer token ONLY. A creator_id taken from the body
  * or the query string would let anyone revoke anyone else's link.
  */
-async function resolveUserId(supabase, req) {
+async function resolveUser(supabase, req) {
     try {
-        const { user } = await getServerUserWithFallback(req, supabase);
-        return user?.id || null;
+        const { user, status } = await getServerUserWithFallback(req, supabase);
+        return { userId: user?.id || null, authStatus: status || null };
     } catch (e) {
         console.warn('[App] Handled exception:', e?.message || e);
-        return null;
+        return { userId: null, authStatus: 503 };
     }
 }
 
@@ -91,7 +94,10 @@ function readShareId(req) {
 
 // ── POST: create ───────────────────────────────────────────────────────────
 async function handleCreate(req, res, supabase) {
-    const userId = await resolveUserId(supabase, req);
+    const { userId, authStatus } = await resolveUser(supabase, req);
+    if (authStatus === 503) {
+        return res.status(503).json({ success: false, error: 'Session verification unavailable' });
+    }
 
     const { state_json } = req.body || {};
     if (!state_json || typeof state_json !== 'object' || Array.isArray(state_json)) {
@@ -151,7 +157,10 @@ async function handleCreate(req, res, supabase) {
 
 // ── GET: list the caller's links ───────────────────────────────────────────
 async function handleList(req, res, supabase) {
-    const userId = await resolveUserId(supabase, req);
+    const { userId, authStatus } = await resolveUser(supabase, req);
+    if (authStatus === 503) {
+        return res.status(503).json({ success: false, error: 'Session verification unavailable' });
+    }
     if (!userId) {
         return res.status(401).json({ success: false, error: 'Authentication required' });
     }
@@ -198,7 +207,10 @@ async function handleList(req, res, supabase) {
 
 // ── DELETE: revoke ─────────────────────────────────────────────────────────
 async function handleRevoke(req, res, supabase) {
-    const userId = await resolveUserId(supabase, req);
+    const { userId, authStatus } = await resolveUser(supabase, req);
+    if (authStatus === 503) {
+        return res.status(503).json({ success: false, error: 'Session verification unavailable' });
+    }
     if (!userId) {
         return res.status(401).json({ success: false, error: 'Authentication required' });
     }
@@ -304,16 +316,16 @@ export default async function handler(req, res) {
   try {
       const method = req.method;
 
+      if (method !== 'POST' && method !== 'DELETE' && method !== 'PATCH' && method !== 'GET') {
+          res.setHeader('Allow', 'GET, POST, DELETE, PATCH');
+          return res.status(405).json({ success: false, error: 'Method not allowed' });
+      }
+
       // Writes (create/revoke) get the strict bucket; reads (the public view
       // beacon and the authenticated list) get the read bucket so a busy
       // shared link cannot exhaust the write budget.
       const limit = (method === 'PATCH' || method === 'GET') ? (LIMITS.read || READ_LIMIT) : LIMITS.write;
       if (!applyRateLimit(req, res, limit)) return;
-
-      if (method !== 'POST' && method !== 'DELETE' && method !== 'PATCH' && method !== 'GET') {
-          res.setHeader('Allow', 'GET, POST, DELETE, PATCH');
-          return res.status(405).json({ success: false, error: 'Method not allowed' });
-      }
 
       try {
           let supabase;
@@ -326,8 +338,16 @@ export default async function handler(req, res) {
 
           if (method === 'GET') return handleList(req, res, supabase);
           if (method === 'DELETE') return handleRevoke(req, res, supabase);
-          if (method === 'PATCH') return handleViewIncrement(req, res, supabase);
-          return handleCreate(req, res, supabase);
+          // Virtual Sandbox scenario sharing is retired (pages/sandbox/[id].js
+          // renders RetiredSharedScenario and never reads sandbox_shared_scenarios).
+          // Block unauthenticated/new writes with 410 Gone while preserving GET/DELETE
+          // for historical audit and revocation.
+          return res.status(410).json({
+              success: false,
+              retired: true,
+              code: 'SANDBOX_SHARING_RETIRED',
+              error: 'Virtual Sandbox scenario sharing is retired. Historical links can still be viewed or revoked.',
+          });
       } catch (err) {
           console.warn('[create-share] Error:', err);
           return res.status(500).json({ success: false, error: 'Internal Server Error' });

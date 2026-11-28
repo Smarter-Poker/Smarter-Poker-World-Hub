@@ -24,6 +24,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
+import { promotePendingSeoUnlock } from '../../src/components/seo/SmarterUnlockedWelcomeBanner';
 import {
     claimInvite,
     clearPendingInvite,
@@ -38,6 +39,12 @@ import {
 } from '../../src/lib/authErrors';
 import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
 import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.mjs';
+import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
+import {
+    cleanPromoTokenShape,
+    readPendingPromoSignupToken,
+    rememberPromoSignupToken,
+} from '../../src/lib/promoCampaigns/promoSignupToken.mjs';
 
 // Email-link `type` values that Supabase produces.
 // https://supabase.com/docs/reference/javascript/auth-verifyotp
@@ -107,10 +114,20 @@ export default function AuthCallback() {
             } catch (_e) {
                 /* private mode / storage disabled - the code in the URL still lands */
             }
+            const rawNext = Array.isArray(router.query.next) ? router.query.next[0] : router.query.next;
+            const rawRedirect = Array.isArray(router.query.redirect)
+                ? router.query.redirect[0]
+                : router.query.redirect;
+            const safeReturnPath = isSafeRelativePath(rawNext)
+                ? rawNext
+                : (isSafeRelativePath(rawRedirect) ? rawRedirect : null);
+            const redirectSuffix = safeReturnPath
+                ? `&redirect=${encodeURIComponent(safeReturnPath)}`
+                : '';
             // 1500ms: still long enough to read the error; was 2500ms which caused
             // the e2e/07-auth.spec.ts 8000ms timeout to expire in CI.
             setTimeout(
-                () => router.replace(`${dest}?authError=${encodeURIComponent(code)}`),
+                () => router.replace(`${dest}?authError=${encodeURIComponent(code)}${redirectSuffix}`),
                 1500
             );
         };
@@ -340,11 +357,74 @@ export default function AuthCallback() {
                 //      Email sign-up writes it at signUp; Google cannot, so a
                 //      fresh account with none gets it here. Never re-attributes
                 //      an existing player (src/lib/acquisition/firstTouch.mjs).
+                let wroteAttribution = null;
                 try {
                     const attrParam = Array.isArray(router.query.attr) ? router.query.attr[0] : router.query.attr;
                     const acquisition = attributionForNewAccount(user, window, Date.now(), attrParam || null);
                     if (acquisition) await supabase.auth.updateUser({ data: acquisition });
+                    wroteAttribution = acquisition;
                 } catch (_attrErr) { /* non-blocking */ }
+
+                // ── 6.42 SEO unlock intent & dark-social landing path persistence
+                //      for brand-new OAuth accounts (even when utm_source is absent
+                //      on iOS Safari / Google App / direct organic landings).
+                try {
+                    const oauthProvider = (user.app_metadata && user.app_metadata.provider) || '';
+                    const createdMs = Date.parse(user.created_at || '');
+                    const signedInMs = Date.parse(user.last_sign_in_at || '');
+                    const nowMs = Date.now();
+                    const isBrandNewOAuth =
+                        Boolean(oauthProvider) &&
+                        oauthProvider !== 'email' &&
+                        oauthProvider !== 'phone' &&
+                        Number.isFinite(createdMs) &&
+                        Number.isFinite(signedInMs) &&
+                        Math.abs(signedInMs - createdMs) <= 60 * 1000 &&
+                        nowMs - createdMs <= 10 * 60 * 1000 &&
+                        createdMs - nowMs <= 60 * 1000;
+
+                    if (isBrandNewOAuth) {
+                        const existingMeta = {
+                            ...(user.user_metadata || {}),
+                            ...(wroteAttribution || {}),
+                        };
+                        const ftMeta = firstTouchMetadata(window, nowMs) || {};
+                        const rawUnlock = Array.isArray(router.query.unlock) ? router.query.unlock[0] : router.query.unlock;
+                        const rawSrc = Array.isArray(router.query.src) ? router.query.src[0] : router.query.src;
+                        const candidates = {
+                            unlock_key: cleanTag(rawUnlock) || ftMeta.unlock_key || null,
+                            seo_source: cleanTag(rawSrc) || ftMeta.seo_source || null,
+                            experiment_variant: ftMeta.experiment_variant || null,
+                            acquisition_ai_engine: ftMeta.acquisition_ai_engine || null,
+                            acquisition_landing_path: ftMeta.acquisition_landing_path || null,
+                        };
+                        const seoAttrPatch = {};
+                        for (const [k, v] of Object.entries(candidates)) {
+                            if (v && !existingMeta[k]) {
+                                seoAttrPatch[k] = v;
+                            }
+                        }
+                        if (Object.keys(seoAttrPatch).length > 0) {
+                            await supabase.auth.updateUser({ data: seoAttrPatch });
+                        }
+                    }
+                } catch (_seoAttrErr) { /* non-blocking */ }
+
+                // ── 6.45 Promotional signup token persistence (Dan 2026-11-23).
+                //      Carry ?pt= into localStorage and new-account metadata so
+                //      /hub/verify-phone -> /api/sms/verify-otp grants 25 chips
+                //      for promotional signups only.
+                try {
+                    const rawQueryPt = Array.isArray(router.query.pt) ? router.query.pt[0] : router.query.pt;
+                    if (rawQueryPt) rememberPromoSignupToken(rawQueryPt);
+                    const pendingPt = cleanPromoTokenShape(rawQueryPt)
+                        || cleanPromoTokenShape(user?.user_metadata?.promo_signup_token)
+                        || readPendingPromoSignupToken();
+                    const createdAgeMs = Date.now() - Date.parse(user.created_at || '');
+                    if (pendingPt && Number.isFinite(createdAgeMs) && createdAgeMs < 30 * 24 * 60 * 60 * 1000 && !user?.user_metadata?.promo_signup_token) {
+                        await supabase.auth.updateUser({ data: { promo_signup_token: pendingPt } });
+                    }
+                } catch (_ptErr) { /* non-blocking */ }
 
                 // ── 6.5 Redeem pending promo code / referral code ──
                 // One helper for both verification doors (link here, six-digit
@@ -436,11 +516,16 @@ export default function AuthCallback() {
                     // localStorage unavailable (privacy mode) — default to /hub
                 }
 
-                // Honour an explicit ?next=/path override if it's a same-origin path
+                // Honour an explicit ?next=/path (or ?redirect=/path) override if it's a same-origin path
                 let nextPath = null;
                 const rawNext = Array.isArray(router.query.next) ? router.query.next[0] : router.query.next;
+                const rawRedirect = Array.isArray(router.query.redirect)
+                    ? router.query.redirect[0]
+                    : router.query.redirect;
                 if (isSafeRelativePath(rawNext)) {
                     nextPath = rawNext;
+                } else if (isSafeRelativePath(rawRedirect)) {
+                    nextPath = rawRedirect;
                 }
 
                 const inviteDest = inviteJoinPath;
@@ -452,8 +537,13 @@ export default function AuthCallback() {
                     || (isCommanderOrigin ? '/commander/dashboard' : null)
                     || inviteDest
                     || '/hub';
+                const canForwardNext = destination !== '/hub' && (
+                    typeof isSafeRelativePath === 'function'
+                        ? isSafeRelativePath(destination)
+                        : Boolean(nextPath || safeClubArenaPath(destination))
+                );
                 const dest = newPlayerNeedsPhone && !isCommanderOrigin
-                    ? `/hub/verify-phone?welcome=1${safeClubArenaPath(destination) ? `&next=${encodeURIComponent(destination)}` : ''}`
+                    ? `/hub/verify-phone?welcome=1${canForwardNext ? `&next=${encodeURIComponent(destination)}` : ''}`
                     : destination;
 
 
@@ -461,6 +551,10 @@ export default function AuthCallback() {
                 try {
                     if (typeof window !== 'undefined') {
                         window.sessionStorage.setItem('just_authenticated', 'true');
+                        const rawUnlock = Array.isArray(router.query.unlock) ? router.query.unlock[0] : router.query.unlock;
+                        if (typeof promotePendingSeoUnlock === 'function') {
+                            promotePendingSeoUnlock(rawUnlock);
+                        }
                     }
                 } catch (_ssErr) { /* ignore */ }
 

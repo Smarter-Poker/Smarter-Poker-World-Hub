@@ -7,13 +7,18 @@
  * House style: Title Case, zero em dashes.
  */
 
-import React, { useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const INTERACTIVE_TOOLS = [
   {
@@ -314,6 +319,168 @@ const INTERACTIVE_TOOLS = [
     formula: 'Poker IQ = 100 + 10 * Correct_Domains (100-200 Solver Master Scale)',
   },
   {
+    name: 'PLO Wrap, Redraw & Nut-Out Probability Analyzer',
+    href: '/tools/plo-outs-calculator',
+    mdHref: '/tools/plo-outs-calculator.md',
+    badge: 'PLO Wrap Solver',
+    summary:
+      'Analyzes 13-Out, 16-Out, 17-Out, And 20-Out Pot-Limit Omaha Straight Wraps, Double-Suited Flush Redraws, Nut Vs Dirty Outs, And Pot-Limit Max-Call Thresholds.',
+    formula: '4-Card PLO Flop-To-River Hit % = 1 - ((45 - Outs) / 45) * ((44 - Outs) / 44)',
+  },
+  {
+    name: 'Tournament Late-Registration & Re-Entry ICM EV Calculator',
+    href: '/tools/late-reg-calculator',
+    mdHref: '/tools/late-reg-calculator.md',
+    badge: 'Late-Reg ICM Boost',
+    summary:
+      'Computes ICM Chip Appreciation And Free Dollar Equity Gained When Entering A Tournament At 15BB To 30BB With 40% To 60% Of The Field Already Eliminated.',
+    formula: 'Late-Reg ICM Entry Value = Net_Buy_In * (Field_Remaining_Fraction)^(-0.235)',
+  },
+  {
+    name: 'Poker Winrate Confidence-Interval & Sample Size Calculator',
+    href: '/tools/winrate-confidence-calculator',
+    mdHref: '/tools/winrate-confidence-calculator.md',
+    badge: '70%/95%/99% CI',
+    summary:
+      'Computes 70%, 95%, And 99% Winrate Confidence Bounds, Normal CDF Probability Of Being A True Losing Player, And Required Sample Size In Hands Or Live Hours.',
+    formula: '95% CI = Observed_WR +/- 1.96 * (Std_Dev / Sqrt(Hands / 100))',
+  },
+  {
+    name: 'Live Poker Trip & Festival Budget Planner',
+    href: '/tools/poker-trip-planner',
+    mdHref: '/tools/poker-trip-planner.md',
+    badge: 'Series Budget & ROI',
+    summary:
+      'Calculates Total Travel Overhead (Flights, Hotel, Per Diem), Effective Expense Rake % On Tournament Buy-Ins, Break-Even Gross Winnings, And Net Trip EV.',
+    formula: 'Effective Expense Rake % = Total_Travel_Overhead / Total_Tournament_Action',
+  },
+  {
+    name: 'Poker Action Clock & Home Game Shot-Clock Timer',
+    href: '/tools/shot-clock',
+    mdHref: '/tools/shot-clock.md',
+    badge: 'WPT/Triton Shot Clock',
+    summary:
+      'Full-Featured 15s/20s/30s/45s Tournament Action Clock With 30s/60s Time-Bank Extension Card Inventory Across Seats 1 To 9 And Web Audio Countdown Alerts.',
+    formula: 'Primary Decision Window (15s-45s) + Per-Seat Time-Bank Extension Cards',
+  },
+  {
+    name: 'GTO Geometric Bet-Sizing & Overbet Planner (2e / 3e)',
+    href: '/tools/geometric-bet-calculator',
+    mdHref: '/tools/geometric-bet-calculator.md',
+    badge: '2e / 3e Overbet Math',
+    summary:
+      'Computes Exact Constant Pot-Fraction Geometric Bet Sizes Across 2 Or 3 Streets So The Final Chip Goes All-In On The River Plus Comparison Vs 33%/75%/Jam.',
+    formula: 'Geometric Pot Fraction g = (((2 * Stack + Pot) / Pot)^(1 / Streets) - 1) / 2',
+  },
+  {
+    name: 'Live Cash Game Table-Selection & Profitability Scorecard',
+    href: '/tools/table-selection-calculator',
+    mdHref: '/tools/table-selection-calculator.md',
+    badge: 'Table Selection Grader',
+    summary:
+      'Grades Any Live Cash Table From S-Tier Whale Table To F Immediate Table Change Based On VPIP>40% Players, Stack Depth, Straddles, Bomb Pots, And Rake Cap.',
+    formula: 'Net BB/Hr = Gross_Table_Winrate_BB_Hr - (Hourly_Raked_Pots_Won * Rake_Cap / BB)',
+  },
+  {
+    name: 'MTT Session Schedule & Average Buy-In (ABI) Planner',
+    href: '/tools/mtt-grind-planner',
+    mdHref: '/tools/mtt-grind-planner.md',
+    badge: 'MTT ABI & Exposure',
+    summary:
+      'Calculates Single-Session Tournament Capital Exposure Including Re-Entries, Effective ABI Bankroll Ratios, Session 0-ITM Brick Probability, And Expected Session EV.',
+    formula: 'Session Brick Risk (0 ITMs) = (1 - ITM_Probability)^(Tournaments_In_Session)',
+  },
+  {
+    name: 'Multiway All-In EV & Side Pot Equity Calculator',
+    href: '/tools/multiway-all-in-calculator',
+    mdHref: '/tools/multiway-all-in-calculator.md',
+    badge: '3-Way & 4-Way EV',
+    summary:
+      'Slices 3-Way And 4-Way Pre-Flop All-In Confrontations Into Main Pot And Sequential Side Pots With Exact Equity Weighting And Net EV Per Stack.',
+    formula: 'Net EV_i = Sum(Pot_k * Normalized_Equity_{i,k}) - Stack_Risked_i',
+  },
+  {
+    name: 'Live Mystery Bounty Envelope Removal & Chip-EV Tracker',
+    href: '/tools/mystery-bounty-tracker',
+    mdHref: '/tools/mystery-bounty-tracker.md',
+    badge: 'Day-2 Envelope Tracker',
+    summary:
+      'Live Day-2 Mystery Bounty Envelope Removal Tracker Dynamically Recomputing Average Remaining Bounty Value, Chip Equivalence, And Pot Odds Discount As Top Prizes Are Pulled.',
+    formula: 'Avg Bounty = Remaining_Bounty_Pool / Remaining_Envelopes',
+  },
+  {
+    name: 'Final Table Pairwise ICM Bubble Factor & Equity Matrix',
+    href: '/tools/bubble-factor-calculator',
+    mdHref: '/tools/bubble-factor-calculator.md',
+    badge: 'Pairwise ICM Matrix',
+    summary:
+      'Computes The Complete Final Table N x N Pairwise Malmuth-Harville ICM Bubble Factor And Required All-In Calling Equity Matrix For Every Hero Vs. Villain Stack Pair.',
+    formula: 'Bubble Factor = dEV_Lose / dEV_Win | Required Equity = BF / (BF + 1)',
+  },
+  {
+    name: 'River Bluff-Catching, Card-Removal Blockers & MDF Solver',
+    href: '/tools/bluff-catching-calculator',
+    mdHref: '/tools/bluff-catching-calculator.md',
+    badge: 'River Blocker Solver',
+    summary:
+      'Calculates River Minimum Defense Frequency (MDF), Polarized Bluff-To-Value Ratios, Actual Villain Bluff Share After Hero Blocker Removal, And Exact Call EV.',
+    formula: 'Effective Bluffs = Raw_Bluff_Combos * (1 - Hero_Blocker_Removal_Pct)',
+  },
+  {
+    name: 'Multi-Street Double & Triple-Barrel Fold-Equity EV Solver',
+    href: '/tools/multi-street-ev-calculator',
+    mdHref: '/tools/multi-street-ev-calculator.md',
+    badge: 'Triple-Barrel EV',
+    summary:
+      'Solves Flop-Turn-River Double And Triple-Barrel Cumulative Fold Equity, Street-By-Street Pot Growth Geometry, And Multi-Street Bluff Breakeven Frequencies.',
+    formula: 'Cumulative Fold % = 1 - (1 - Flop_Fold) * (1 - Turn_Fold) * (1 - River_Fold)',
+  },
+  {
+    name: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
+    href: '/tools/heads-up-push-fold-calculator',
+    mdHref: '/tools/heads-up-push-fold-calculator.md',
+    badge: '1BB-25BB HU Nash',
+    summary:
+      'Interactive 13x13 Heads-Up And 3-Max Spin/Hyper SNG 1BB-25BB Nash Equilibrium Small Blind Push, Big Blind Call, And Limp-Trap Hand Matrix Explorer.',
+    formula: 'Unexploitable HU Nash Shove & Call Thresholds Across 169 Canonical Hands',
+  },
+  {
+    name: 'Blind-Vs-Blind (SB Vs. BB) Limp, Open & 3-Bet Matrix Explorer',
+    href: '/tools/blind-vs-blind-calculator',
+    mdHref: '/tools/blind-vs-blind-calculator.md',
+    badge: 'SB Vs. BB GTO Matrix',
+    summary:
+      'Explores 100BB, 50BB, And 25BB Blind-Vs-Blind Small Blind Limp/Raise Strategies And Big Blind Iso-Raise/3-Bet Defense Frequencies Across A 13x13 Grid.',
+    formula: 'SB Strategy Mix (Limp / Open-Raise / Fold) Vs. BB Iso-Raise & 3-Bet Defense',
+  },
+  {
+    name: '2-Tier Bankroll Shot-Taking & Move-Down Stop-Loss Planner',
+    href: '/tools/shot-taking-calculator',
+    mdHref: '/tools/shot-taking-calculator.md',
+    badge: 'Shot-Taking & Stop-Loss',
+    summary:
+      'Plans Disciplined Higher-Stake Shot-Taking With Mandatory Move-Down Stop-Loss Triggers, Blended Risk Of Ruin, And Rebuild Duration At Base Stakes.',
+    formula: 'Move-Down Trigger Floor = Starting_Bankroll - (Stop_Loss_Buy_Ins * Shot_100BB)',
+  },
+  {
+    name: 'Interactive Poker Pre-Session Warmup & Post-Session Cooldown Tool',
+    href: '/tools/warmup-cooldown-routine',
+    mdHref: '/tools/warmup-cooldown-routine.md',
+    badge: 'A-Game Readiness & Audit',
+    summary:
+      'Combines A Pre-Session Pot-Odds & MDF Flash Math Warmup Drill With An A-Game Readiness Scorecard And Post-Session Decision Quality Cooldown Audit.',
+    formula: 'Readiness Score = Focus_Weight + Tilt_Control_Weight + Math_Drill_Accuracy',
+  },
+  {
+    name: 'Live Home Game Tournament Director Clock & Payout Console',
+    href: '/tools/home-game-director',
+    mdHref: '/tools/home-game-director.md',
+    badge: 'Live TD Clock & Pool',
+    summary:
+      'Full-Screen Home Game Tournament Director Blind Timer With Live Rebuy/Add-On Prize Pool Counter, Table Average Harrington M-Ratio Monitor, And Payout Splitter.',
+    formula: 'Average Table M-Ratio = Total_Chips_In_Play / (Active_Players * Orbit_Cost)',
+  },
+  {
     name: 'Embeddable Webmaster Poker Widgets',
     href: '/tools/embeds',
     mdHref: '/tools/embeds.md',
@@ -322,6 +489,80 @@ const INTERACTIVE_TOOLS = [
       'Copy-And-Paste Responsive Iframe Embeds For Poker Blogs, Study Discords, And Card Room Websites With Zero External Script Dependencies.',
     formula: '100% Free Responsive HTML5 Iframe Widgets',
   },
+];
+
+const TOOL_CATEGORY_MAP = {
+  '/tools/poker-odds-calculator': 'Equity & GTO',
+  '/tools/preflop-ranges': 'Equity & GTO',
+  '/tools/pot-odds-calculator': 'Equity & GTO',
+  '/tools/spr-calculator': 'Equity & GTO',
+  '/tools/plo-bet-calculator': 'Equity & GTO',
+  '/tools/3bet-calculator': 'Equity & GTO',
+  '/tools/outs-calculator': 'Equity & GTO',
+  '/tools/iso-calculator': 'Equity & GTO',
+  '/tools/board-texture-analyzer': 'Equity & GTO',
+  '/tools/who-wins-calculator': 'Equity & GTO',
+  '/tools/plo-outs-calculator': 'Equity & GTO',
+  '/tools/geometric-bet-calculator': 'Equity & GTO',
+  '/tools/icm-calculator': 'Tournaments & ICM',
+  '/tools/push-fold-calculator': 'Tournaments & ICM',
+  '/tools/bounty-calculator': 'Tournaments & ICM',
+  '/tools/blind-structure-calculator': 'Tournaments & ICM',
+  '/tools/payout-calculator': 'Tournaments & ICM',
+  '/tools/chop-calculator': 'Tournaments & ICM',
+  '/tools/variance-calculator': 'Tournaments & ICM',
+  '/tools/staking-calculator': 'Tournaments & ICM',
+  '/tools/m-ratio-calculator': 'Tournaments & ICM',
+  '/tools/satellite-calculator': 'Tournaments & ICM',
+  '/tools/late-reg-calculator': 'Tournaments & ICM',
+  '/tools/mtt-grind-planner': 'Tournaments & ICM',
+  '/tools/bankroll-calculator': 'Live Cash & Bankroll',
+  '/tools/poker-winrate-calculator': 'Live Cash & Bankroll',
+  '/tools/rake-calculator': 'Live Cash & Bankroll',
+  '/tools/poker-tax-calculator': 'Live Cash & Bankroll',
+  '/tools/session-planner': 'Live Cash & Bankroll',
+  '/tools/straddle-calculator': 'Live Cash & Bankroll',
+  '/tools/promo-ev-calculator': 'Live Cash & Bankroll',
+  '/tools/winrate-confidence-calculator': 'Live Cash & Bankroll',
+  '/tools/poker-trip-planner': 'Live Cash & Bankroll',
+  '/tools/table-selection-calculator': 'Live Cash & Bankroll',
+  '/tools/side-pot-calculator': 'Home Game & Utilities',
+  '/tools/home-game-kit': 'Home Game & Utilities',
+  '/tools/format-quiz': 'Home Game & Utilities',
+  '/tools/hand-converter': 'Home Game & Utilities',
+  '/tools/mixed-game-placards': 'Home Game & Utilities',
+  '/tools/poker-iq-test': 'Home Game & Utilities',
+  '/tools/shot-clock': 'Home Game & Utilities',
+  '/tools/multiway-all-in-calculator': 'Equity & GTO',
+  '/tools/mystery-bounty-tracker': 'Tournaments & ICM',
+  '/tools/bubble-factor-calculator': 'Tournaments & ICM',
+  '/tools/bluff-catching-calculator': 'Equity & GTO',
+  '/tools/multi-street-ev-calculator': 'Equity & GTO',
+  '/tools/heads-up-push-fold-calculator': 'Tournaments & ICM',
+  '/tools/blind-vs-blind-calculator': 'Equity & GTO',
+  '/tools/shot-taking-calculator': 'Live Cash & Bankroll',
+  '/tools/warmup-cooldown-routine': 'Live Cash & Bankroll',
+  '/tools/home-game-director': 'Home Game & Utilities',
+  '/tools/embeds': 'Home Game & Utilities',
+};
+
+const TOOL_FILTER_CATEGORIES = [
+  'All 52 Tools',
+  'Equity & GTO',
+  'Tournaments & ICM',
+  'Live Cash & Bankroll',
+  'Home Game & Utilities',
+];
+
+const FEATURED_QUICK_LAUNCH = [
+  { label: 'Multiway Odds Engine', href: '/tools/poker-odds-calculator', tag: 'Equity' },
+  { label: '13x13 GTO Ranges', href: '/tools/preflop-ranges', tag: 'Preflop' },
+  { label: 'Tournament ICM Solver', href: '/tools/icm-calculator', tag: 'ICM' },
+  { label: 'Flop Board Texture Analyzer', href: '/tools/board-texture-analyzer', tag: 'Postflop' },
+  { label: 'PLO Wrap & Nut-Out Analyzer', href: '/tools/plo-outs-calculator', tag: 'Omaha' },
+  { label: 'GTO Geometric 2e/3e Sizing', href: '/tools/geometric-bet-calculator', tag: 'Overbets' },
+  { label: 'Late-Reg ICM EV Calculator', href: '/tools/late-reg-calculator', tag: 'MTT Edge' },
+  { label: 'Live Table Selection Grader', href: '/tools/table-selection-calculator', tag: 'Live Cash' },
 ];
 
 const POSITIONAL_CHARTS = [
@@ -347,18 +588,35 @@ const TOOLS_FAQS = [
   {
     question: 'Which Poker Math Calculators Are Included In The Smarter.Poker Directory?',
     answer:
-      'The Suite Includes All 34 Free Browser-Native Tools (33 Interactive Calculators + Embeds & Streamer Bot API): Multiway Equity, Malmuth-Harville ICM, Tournament Deal & ICM Chop Calculator, 13x13 GTO Preflop Ranges, Pot Odds & MDF, Poker Outs & Rule Of 2 And 4 Calculator, Bankroll Risk Of Ruin, Bankroll Variance & Downswing Simulator, Short-Stack Push/Fold, PKO & Mystery Bounty, Winrate Converter, Multi-Way Side Pots, Blind Structure Generator, SPR Geometric Sizing, PLO Max Bet, Tournament Payouts, Live Cash Rake, 3-Bet/4-Bet Sizing, Pre-Flop Isolation Raise Calculator, Poker Staking & Markup Calculator, US Poker Tax & IRS W-2G Calculator, Home Game Blind Timer & Chip Distribution Kit, What Poker Format Fits Your Brain Quiz, Flop Board Texture Analyzer, Tournament M-Ratio Calculator, Live Cash Session Planner, Straddle & Bomb Pot EV Calculator, Hand History Formatter, Satellite Seat-Bubble Calculator, Bad Beat Jackpot & Promo EV Calculator, What Beats What Showdown Resolver, Mixed Game Rotation Tracker & Placards, And 10-Question Poker IQ Test.',
+      'The Suite Includes All 52 Free Browser-Native Tools (51 Interactive Calculators + Embeds & Streamer Bot API): Multiway Equity, Malmuth-Harville ICM, Tournament Deal & ICM Chop Calculator, 13x13 GTO Preflop Ranges, Pot Odds & MDF, Poker Outs & Rule Of 2 And 4 Calculator, Bankroll Risk Of Ruin, Bankroll Variance & Downswing Simulator, Short-Stack Push/Fold, PKO & Mystery Bounty, Winrate Converter, Multi-Way Side Pots, Blind Structure Generator, SPR Geometric Sizing, PLO Max Bet, Tournament Payouts, Live Cash Rake, 3-Bet/4-Bet Sizing, Pre-Flop Isolation Raise Calculator, Poker Staking & Markup Calculator, US Poker Tax & IRS W-2G Calculator, Home Game Blind Timer & Chip Distribution Kit, What Poker Format Fits Your Brain Quiz, Flop Board Texture Analyzer, Tournament M-Ratio Calculator, Live Cash Session Planner, Straddle & Bomb Pot EV Calculator, Hand History Formatter, Satellite Seat-Bubble Calculator, Bad Beat Jackpot & Promo EV Calculator, What Beats What Showdown Resolver, Mixed Game Rotation Tracker & Placards, 10-Question Poker IQ Test, PLO Wrap & Nut-Out Analyzer, Tournament Late-Reg ICM EV Calculator, Winrate Confidence-Interval Calculator, Poker Trip & Series Budget Planner, WPT/Triton Poker Action Shot Clock, GTO Geometric 2e/3e Bet-Sizing Planner, Live Table-Selection Grader, MTT Session & ABI Grind Planner, Multiway All-In EV Calculator, Mystery Bounty Envelope Tracker, Final Table Bubble Factor Matrix, River Bluff-Catching Solver, Multi-Street Barrel EV Solver, Heads-Up Push/Fold Nash Solver, Blind-Vs-Blind SB Vs. BB Explorer, Bankroll Shot-Taking Planner, Pre-Session Warmup & Cooldown Routine, And Home Game Tournament Director.',
   },
 ];
 
 const TOOLS = INTERACTIVE_TOOLS;
 
 export default function PokerToolsDirectoryPage() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState('All 52 Tools');
   const canonicalPath = '/tools';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
-  const pageTitle = 'Free Poker Calculators, GTO Solvers & Math Tools';
+  const pageTitle = '52 Free Poker Calculators And Solvers';
   const pageDesc =
-    'Explore All 34 Free Browser-Native Smarter.Poker Tools (33 Interactive Calculators + Embeds & Streamer Bot API): Multiway Equity, Tournament ICM, Chop Calculator, 13x13 GTO Ranges, Pot Odds, Outs, Bankroll RoR, Variance, Push/Fold, PKO Bounties, Winrate, Side Pots, Blind Structure, SPR, PLO Max Bet, Payouts, Rake, 3-Bet Sizing, ISO Sizing, Staking, Tax, Home Game Kit, Format Quiz, Board Texture, M-Ratio, Session Planner, Straddle, Hand Converter, Satellite, Promo EV, Showdown Resolver, Mixed Game Placards, And Poker IQ Test.';
+    'Explore 52 Free Browser-Native Poker Calculators And Solvers: Equity, GTO Preflop Ranges, ICM Chop, Pot Odds, Bankroll, W-2G Tax, And Push/Fold Charts.';
+
+  const filteredTools = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return INTERACTIVE_TOOLS.filter((tool) => {
+      const cat = TOOL_CATEGORY_MAP[tool.href] || 'Home Game & Utilities';
+      const matchesCat = activeCategory === 'All 52 Tools' || cat === activeCategory;
+      const matchesQuery =
+        !q ||
+        tool.name.toLowerCase().includes(q) ||
+        tool.badge.toLowerCase().includes(q) ||
+        tool.summary.toLowerCase().includes(q) ||
+        tool.formula.toLowerCase().includes(q);
+      return matchesCat && matchesQuery;
+    });
+  }, [searchQuery, activeCategory]);
 
   const schema = useMemo(() => {
     const baseSchema = hubProductSchema({
@@ -411,27 +669,149 @@ export default function PokerToolsDirectoryPage() {
           <span>Poker Tools &amp; Calculators</span>
         </nav>
 
-        <h1 style={{ fontSize: 34, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Free Interactive Poker Calculators, GTO Solvers &amp; Tournament Math Tools
-        </h1>
+        <div style={{ marginBottom: 22 }}>
+          <SmarterSeoMasthead
+            vertical="tools"
+            eyebrow="Smarter.Poker GTO & Tournament Math Suite"
+            title="Free Interactive Poker Calculators, GTO Solvers & Tournament Math Tools"
+            lead="52 Free Browser-Native Poker Calculators, 13x13 GTO Preflop Ranges, ICM Solvers & Bankroll Math - Zero Paywalls."
+            stats={[
+              { label: 'Free Calculators', value: '52 Tools' },
+              { label: 'Preflop Ranges', value: '169 Hands' },
+              { label: 'AI MCP Endpoints', value: '70 Tools' },
+              { label: 'Account Tier', value: '100% Free' },
+            ]}
+            redirectPath="/tools"
+            unlockKey="masthead-tools"
+            primaryCtaLabel="Create Free Account"
+            secondaryHref="/tools/poker-odds-calculator"
+            secondaryLabel="Open Odds Calculator"
+          />
+        </div>
 
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-          <strong>Direct Answer:</strong> Smarter.Poker Provides <strong>34 Free Browser-Native Tools (33 Interactive Calculators + Embeds &amp; Streamer Bot API)</strong> Covering Exact Multiway Hand Equity, Malmuth-Harville ICM Prize Pool Valuation, Tournament Deal &amp; ICM Chop Calculator, 13x13 GTO Preflop Ranges, Pot Odds And Minimum Defense Frequency (MDF), Poker Outs &amp; Rule Of 2 And 4 Calculator, Risk Of Ruin Bankroll Math, Bankroll Variance &amp; Downswing Simulator, Short-Stack Push/Fold Charts, PKO Bounty Discounts, Winrate Conversion, Multi-Way Side Pots, Tournament Blind Schedules, Geometric SPR Bet Sizing, Pot-Limit Omaha Max Bets, Tournament Payout Distributions, Live Cash Rake Comparisons, 3-Bet/4-Bet Sizing, Pre-Flop Isolation Raise Calculator, Poker Staking &amp; Markup Calculator, US Poker Tax &amp; IRS W-2G Calculator, Home Game Blind Timer &amp; Chip Distribution Kit, What Poker Format Fits Your Brain Quiz, Flop Board Texture Analyzer, Tournament M-Ratio Calculator, Live Cash Session Planner, Straddle &amp; Bomb Pot EV Calculator, Hand History Formatter, Satellite Seat-Bubble Calculator, Bad Beat Jackpot &amp; Promo EV Calculator, What Beats What Showdown Resolver, Mixed Game Rotation Tracker &amp; Placards, And 10-Question Poker IQ Test. Every Tool Runs Instantly In Your Browser And Exposes A Dedicated Markdown Endpoint For AI Assistants.
+        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
+          <strong>Direct Answer:</strong> Smarter.Poker Provides <strong>52 Free Browser-Native Tools (51 Interactive Calculators + Embeds &amp; Streamer Bot API)</strong> Covering Exact Multiway Hand Equity, Malmuth-Harville ICM Prize Pool Valuation, Tournament Deal &amp; ICM Chop Calculator, 13x13 GTO Preflop Ranges, Pot Odds And Minimum Defense Frequency (MDF), Poker Outs &amp; Rule Of 2 And 4, Risk Of Ruin Bankroll Math, Variance &amp; Downswing Simulator, Short-Stack Push/Fold Charts, PKO Bounty Discounts, Winrate Conversion, Multi-Way Side Pots, Tournament Blind Schedules, Geometric SPR Bet Sizing, Pot-Limit Omaha Max Bets, PLO Wrap &amp; Nut-Out Analyzer, Tournament Late-Reg ICM EV Calculator, Winrate Confidence-Interval Calculator, Poker Trip &amp; Series Budget Planner, WPT/Triton Poker Action Shot Clock, GTO Geometric 2e/3e Bet-Sizing Planner, Live Table-Selection Grader, MTT Session &amp; ABI Grind Planner, Multiway All-In EV Calculator, Mystery Bounty Envelope Tracker, Final Table Bubble Factor Matrix, River Bluff-Catching Solver, Multi-Street Barrel EV Solver, Heads-Up Push/Fold Nash Solver, Blind-Vs-Blind SB Vs. BB Explorer, Bankroll Shot-Taking Planner, Pre-Session Warmup &amp; Cooldown Routine, Home Game Tournament Director, And 10-Question Poker IQ Test.
         </p>
+
+        {/* Pinned & Featured Quick-Launch Shelf */}
+        <section
+          aria-label="Pinned And Featured Quick-Launch Shelf"
+          style={{
+            background: '#0f172a',
+            border: '1px solid #1e293b',
+            borderRadius: 0,
+            padding: 18,
+            marginBottom: 22,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>
+            Pinned &amp; Featured Quick-Launch Shelf
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(225px, 1fr))', gap: 10 }}>
+            {FEATURED_QUICK_LAUNCH.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '10px 14px',
+                  background: '#070b14',
+                  border: '1px solid #1e293b',
+                  borderRadius: 0,
+                  color: '#f8fafc',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                <span>{item.label}</span>
+                <span style={{ fontSize: 11, color: '#38bdf8', background: '#1e293b', padding: '2px 7px', borderRadius: 0 }}>
+                  {item.tag}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Instant Search & Category Filter Bar */}
+        <section
+          aria-label="Instant Search And Category Filter Bar"
+          style={{
+            background: '#0f172a',
+            border: '1px solid #1e293b',
+            borderRadius: 0,
+            padding: 18,
+            marginBottom: 28,
+          }}
+        >
+          <div style={{ marginBottom: 12 }}>
+            <label htmlFor="tools-instant-search" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>
+              Instant Filter Across All 52 Interactive Poker Calculators &amp; Solvers
+            </label>
+            <input
+              id="tools-instant-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter By Name, Formula, ICM, PLO Wrap, Geometric 3e, Shot Clock, Late-Reg, Rake..."
+              style={{
+                width: '100%',
+                padding: '11px 14px',
+                background: '#070b14',
+                border: '1px solid #38bdf8',
+                borderRadius: 0,
+                color: '#f8fafc',
+                fontSize: 14,
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {TOOL_FILTER_CATEGORIES.map((cat) => {
+                const isActive = activeCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setActiveCategory(cat)}
+                    style={{
+                      padding: '7px 13px',
+                      borderRadius: 0,
+                      border: isActive ? '1px solid #38bdf8' : '1px solid #1e293b',
+                      background: isActive ? '#38bdf8' : '#070b14',
+                      color: isActive ? '#070b14' : '#cbd5e1',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#34d399' }}>
+              Showing {filteredTools.length} Of {INTERACTIVE_TOOLS.length} Tools
+            </span>
+          </div>
+        </section>
 
         {/* Grid Of Interactive Calculators */}
         <section style={{ marginBottom: 44 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
-            Complete Suite Of Interactive Poker Calculators
+            Complete Suite Of 52 Interactive Poker Calculators ({filteredTools.length} Displayed)
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
-            {INTERACTIVE_TOOLS.map((tool) => (
+            {filteredTools.map((tool) => (
               <div
                 key={tool.href}
                 style={{
                   background: '#0f172a',
                   border: '1px solid #1e293b',
-                  borderRadius: 12,
+                  borderRadius: 0,
                   padding: 20,
                   display: 'flex',
                   flexDirection: 'column',
@@ -440,7 +820,7 @@ export default function PokerToolsDirectoryPage() {
               >
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '4px 9px', borderRadius: 6, background: '#1e293b', color: '#38bdf8' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '4px 9px', borderRadius: 0, background: '#1e293b', color: '#38bdf8' }}>
                       {tool.badge}
                     </span>
                     <a href={tool.mdHref} style={{ fontSize: 12, color: '#64748b', textDecoration: 'none' }}>
@@ -457,7 +837,7 @@ export default function PokerToolsDirectoryPage() {
                   </p>
                 </div>
                 <div>
-                  <div style={{ fontSize: 12, color: '#cbd5e1', background: '#070b14', padding: '8px 10px', borderRadius: 8, border: '1px solid #1e293b', marginBottom: 12, fontFamily: 'monospace' }}>
+                  <div style={{ fontSize: 12, color: '#cbd5e1', background: '#070b14', padding: '8px 10px', borderRadius: 0, border: '1px solid #1e293b', marginBottom: 12, fontFamily: 'monospace' }}>
                     {tool.formula}
                   </div>
                   <Link
@@ -465,9 +845,9 @@ export default function PokerToolsDirectoryPage() {
                     style={{
                       display: 'inline-block',
                       padding: '8px 14px',
-                      background: '#0284c7',
+                      background: '#1f6feb',
                       color: '#ffffff',
-                      borderRadius: 8,
+                      borderRadius: 0,
                       fontSize: 13,
                       fontWeight: 700,
                       textDecoration: 'none',
@@ -481,13 +861,21 @@ export default function PokerToolsDirectoryPage() {
           </div>
         </section>
 
+        <div style={{ marginBottom: 40 }}>
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context="tools-directory"
+            redirectPath={canonicalPath}
+          />
+        </div>
+
         {/* Positional 100BB 6-Max GTO Preflop Charts Table */}
         <section style={{ marginBottom: 44 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
             100BB 6-Max Positional GTO Preflop Range Charts
           </h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
                 Solver-Approved 100BB 6-Max Raise First In (RFI) Frequencies And Combos By Table Position
               </caption>
@@ -520,52 +908,63 @@ export default function PokerToolsDirectoryPage() {
         </section>
 
         {/* Cross-Link Navigation To Knowledge Hubs */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 12, border: '1px solid #1e293b' }}>
+        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
           <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
             Explore Connected Smarter.Poker Strategy &amp; Data Hubs
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/learn/hands" style={{ padding: '8px 14px', background: '#0284c7', color: '#fff', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/hands" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               169 Starting Hand Encyclopedia
             </Link>
-            <Link href="/learn/matchups" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/matchups" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               25 All-In Hand Matchups
             </Link>
-            <Link href="/learn/poker-hand-rankings" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/poker-hand-rankings" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Poker Hand Rankings Cheat Sheet
             </Link>
-            <Link href="/rules" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/rules" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               30 Official TDA &amp; Cash Rules
             </Link>
-            <Link href="/games" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/games" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               15 Poker Variants &amp; Mixed Games
             </Link>
-            <Link href="/poker-rooms/guides" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/poker-rooms/guides" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               12 US Regional Poker Market Guides
             </Link>
-            <Link href="/poker-rooms/first-time-guide" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/poker-rooms/first-time-guide" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               First-Time Live Poker Room Guide
             </Link>
-            <Link href="/poker-series/guides" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/poker-series/guides" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               10 Major Poker Series Survival Guides
             </Link>
-            <Link href="/learn" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               GTO Strategy Academy
             </Link>
-            <Link href="/research" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/research" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Empirical Poker Research Hub
             </Link>
-            <Link href="/glossary" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/glossary" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Poker Glossary
             </Link>
-            <Link href="/compare" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/compare" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               30 Platform Comparisons
             </Link>
-            <Link href="/hub/video-library" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/hub/video-library" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Poker Video Library
             </Link>
           </div>
         </section>
+
+        <SmarterConversionCta
+          compact
+          eyebrow="Free Smarter.Poker Account"
+          title="Save Solved Spots & Unlock 107 Free GTO Training Games"
+          description={`Create A Free Smarter.Poker Account To Bookmark All 52 Calculators, Track Live Sessions, And Find ${VENUE_COUNT_LABEL} Poker Rooms.`}
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/tools&src=tools-index"
+          secondaryLabel="Sign In"
+          secondaryHref="/auth/login?redirect=/tools"
+        />
 
         <FaqSection faqs={TOOLS_FAQS} />
 
@@ -574,8 +973,8 @@ export default function PokerToolsDirectoryPage() {
           canonicalUrl={canonicalUrl}
           badgeType="gto"
           badgeLabel="GTO Math & Solvers"
-          badgeValue="34 Free Poker Calculators"
-          summary="Complete Directory Of 34 Free Browser-Native Poker Calculators, GTO Preflop Range Matrices, And Tournament Director Utilities."
+          badgeValue="52 Free Poker Calculators"
+          summary="Complete Directory Of 52 Free Browser-Native Poker Calculators, GTO Preflop Range Matrices, And Tournament Director Utilities."
           slug="poker-tools-suite"
         />
 
@@ -606,5 +1005,6 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

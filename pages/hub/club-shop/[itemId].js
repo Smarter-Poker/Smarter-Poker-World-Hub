@@ -26,6 +26,7 @@ import {
 } from '../../../src/lib/store/verifiedCheckoutUrl.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../../src/lib/store/checkoutAuthorization';
 import { leaveForCheckout } from '../../../src/lib/store/leaveForCheckout.mjs';
+import { formatUsd } from '../../../src/lib/store/formatStoreMoney.mjs';
 import {
   classifyClubPurchaseRefusal,
   clubPurchaseRefusalNotice,
@@ -1135,6 +1136,16 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
       diamondPrice={item?.price}
       status={state.kind === 'ready' && itemAvailable ? 'Club Verified' : state.message}
       presentation="product"
+      header={{
+        art: 'store-club-shop',
+        title: 'Club Shop',
+        help: {
+          steps: [
+            'Review The Diamond Purchase Or Buy With Card. The Server Rechecks Price, Limits And Your Wallet Before Anything Is Charged.',
+            'Verified Club Purchases Appear In Your Marketplace Order History. Return To Club Shop To Browse More Items.',
+          ],
+        },
+      }}
       actions={
         item && state.kind !== 'auth' ? (
           <>
@@ -1163,7 +1174,7 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
                   : hasDiamondDebt
                     ? 'Card Checkout Paused'
                     : 'Card Checkout Unavailable'
-                : `Buy With Card: $${cardCharge.toFixed(2)}`}
+                : `Buy With Card: ${formatUsd(cardCharge)}`}
             </button>
           </>
         ) : (
@@ -1241,7 +1252,7 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
         )}
         {cardQuote && (
           <p>
-            Card Checkout Charges <strong>${cardCharge.toFixed(2)}</strong> For{' '}
+            Card Checkout Charges <strong>{formatUsd(cardCharge)}</strong> For{' '}
             <strong>{cardDiamonds.toLocaleString()} New Diamonds</strong>, Redeems{' '}
             <strong>{Number(item.price || 0).toLocaleString()} Diamonds</strong> For This Item, And
             Leaves A Projected <strong>{cardPurchaseBalance.toLocaleString()} Diamonds</strong> In

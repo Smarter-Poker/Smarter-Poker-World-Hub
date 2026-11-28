@@ -62,7 +62,7 @@ export const TRIVIA_MODES = {
         diamondReward: 3,
         perfectBonus: 5,
         icon: 'trophy',
-        color: '#fbbf24'
+        color: '#86daff'
     },
     rules: {
         id: 'rules',
@@ -86,7 +86,7 @@ export const TRIVIA_MODES = {
         diamondReward: 5,
         perfectBonus: 10,
         icon: 'graduation',
-        color: '#8b5cf6'
+        color: '#0ea5e9'
     },
     arcade: {
         id: 'arcade',
@@ -137,8 +137,8 @@ export const TRIVIA_MODES = {
     survival: {
         id: 'survival',
         name: 'Survival Mode',
-        description: 'Answer until you miss. Rewards stack!',
-        questionsCount: 100, // Unlimited effectively
+        description: '10 Levels • 20 Questions Per Level',
+        questionsCount: 20, // Per level (10 escalating levels)
         timeLimit: null,
         diamondCost: 10, // restored - survival pays via award_trivia_run now
         diamondReward: 1, // Per correct answer
@@ -157,7 +157,7 @@ export const TRIVIA_MODES = {
         diamondReward: 5,
         perfectBonus: 10,
         icon: 'users',
-        color: '#f97316'
+        color: '#38bdf8'
     },
     cash: {
         id: 'cash',
@@ -193,7 +193,7 @@ export const TRIVIA_MODES = {
         diamondReward: 8,
         perfectBonus: 15,
         icon: 'brain',
-        color: '#a855f7'
+        color: '#86daff'
     },
     // Standalone-route modes. These live at their own pages (mixed.js,
     // endless.js, time-attack.js, pvp.js, tournaments.js) rather than under
@@ -202,14 +202,14 @@ export const TRIVIA_MODES = {
     mixed: {
         id: 'mixed',
         name: 'Mixed Bag',
-        description: 'All Categories • Rotating Mix',
-        questionsCount: 20,
+        description: '21 Questions • 7 Rotating Categories',
+        questionsCount: 21,
         timeLimit: null,
         diamondCost: 10, // restored ccbfa17b - mixed pays via award_trivia_run now
         diamondReward: 5,
         perfectBonus: 10,
         icon: 'shuffle',
-        color: '#eab308'
+        color: '#0ea5e9'
     },
     endless: {
         id: 'endless',
@@ -221,7 +221,7 @@ export const TRIVIA_MODES = {
         diamondReward: 1,
         perfectBonus: 0,
         icon: 'infinity',
-        color: '#f43f5e'
+        color: '#ef4444'
     },
     'time-attack': {
         id: 'time-attack',
@@ -239,14 +239,14 @@ export const TRIVIA_MODES = {
     pvp: {
         id: 'pvp',
         name: 'Heads-Up',
-        description: '10 Questions • Head To Head',
-        questionsCount: 10,
+        description: '20 Questions • Head To Head',
+        questionsCount: 20,
         timeLimit: 40,
         diamondCost: 0,
         diamondReward: 0,
         perfectBonus: 0,
         icon: 'swords',
-        color: '#ec4899'
+        color: '#38bdf8'
     },
     tournaments: {
         id: 'tournaments',
@@ -258,7 +258,7 @@ export const TRIVIA_MODES = {
         diamondReward: 0,
         perfectBonus: 0,
         icon: 'trophy',
-        color: '#f59e0b'
+        color: '#86daff'
     }
 } as const;
 
@@ -438,7 +438,7 @@ export function calculateCreditedDiamonds(
 export function getDifficultyColor(difficulty: string): string {
     switch (difficulty) {
         case 'easy': return '#22c55e';
-        case 'medium': return '#fbbf24';
+        case 'medium': return '#86daff';
         case 'hard': return '#ef4444';
         default: return '#6b7280';
     }

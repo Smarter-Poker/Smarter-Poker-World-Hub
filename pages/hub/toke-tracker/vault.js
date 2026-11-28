@@ -10,7 +10,9 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
+import { useTokePrefs } from '../../../src/components/bankroll/toke/useTokePrefs';
 import PageTransition from '../../../src/components/transitions/PageTransition';
+import { TokeWorkspace } from '../../../src/components/bankroll/toke/TokeWorkspace';
 import DealerVault from '../../../src/components/bankroll/DealerVault';
 import TaxSummaryModal from '../../../src/components/bankroll/TaxSummaryModal';
 import { fetchGigs } from '../../../src/lib/bankroll/tokeSelectors';
@@ -22,9 +24,16 @@ export default function DealerVaultPage() {
     const { user } = useAvatar();
     const userId = user?.id;
     const [mounted, setMounted] = useState(false);
-    const [completedGigs, setCompletedGigs] = useState([]);
+    // Completed gigs, tagged with whose they are and whether the read failed.
+    // A failed read used to leave an empty list, so the Tax Summary said "No
+    // Completed Events" and the 1099 alerts vanished for a dealer who had
+    // dozens: an empty state that lied. It now says it could not load.
+    const [gigData, setGigData] = useState(null);
+    const gigRead = useRef(0);
+    const currentGigs = gigData?.owner === userId ? gigData : null;
+    const completedGigs = currentGigs?.gigs || [];
+    const gigStatus = !userId ? 'signed-out' : !currentGigs ? 'loading' : currentGigs.error ? 'error' : 'ready';
     const [menuOpen, setMenuOpen] = useState(false);
-    const [tokePrefs, setTokePrefs] = useState({});
     const [showTaxSummary, setShowTaxSummary] = useState(false);
 
     // The Taxes command remains useful for a new dealer with no completed
@@ -45,27 +54,25 @@ export default function DealerVaultPage() {
         );
     }, [router]);
 
-    // SSR-safe: hydrate prefs + mount flag on client only
+    // SSR-safe: mount flag on client only (preferences: useTokePrefs)
     useEffect(() => {
         setMounted(true);
-        try {
-            const stored = localStorage.getItem('toke-tracker-prefs');
-            if (stored) setTokePrefs(JSON.parse(stored));
-        } catch (e) { console.warn('[App] Handled exception:', e); }
     }, []);
 
     // Load completed gigs for 1099 threshold alerts
     const loadGigs = useCallback(async () => {
+        const read = ++gigRead.current;
         if (!userId) return;
         try {
             const gigs = await fetchGigs(userId);
-            setCompletedGigs(gigs.filter(g => g.status === 'completed'));
+            if (gigRead.current === read) setGigData({ owner: userId, gigs: gigs.filter(g => g.status === 'completed') });
         } catch (err) {
+            if (gigRead.current === read) setGigData(prev => ({ owner: userId, gigs: prev?.owner === userId ? prev.gigs : [], error: true }));
             console.warn('Error loading gigs for vault:', err);
         }
     }, [userId]);
 
-    useEffect(() => { loadGigs(); }, [loadGigs]);
+    useEffect(() => { loadGigs(); return () => { gigRead.current++; }; }, [loadGigs]);
 
     useEffect(() => {
         window.addEventListener('toke-gig-completed', loadGigs);
@@ -94,37 +101,8 @@ export default function DealerVaultPage() {
         return () => supabase.removeChannel(channel);
     }, [userId, debouncedLoadGigs]);
 
-    const updatePref = useCallback(async (key, value) => {
-        let newPrefs;
-        setTokePrefs(prev => {
-            newPrefs = { ...prev, [key]: value };
-            return newPrefs;
-        });
-        await new Promise(r => setTimeout(r, 0));
-        if (!newPrefs) return;
-        window.dispatchEvent(new CustomEvent('toke-settings-sync', { detail: newPrefs }));
-        try { localStorage.setItem('toke-tracker-prefs', JSON.stringify(newPrefs)); } catch (e) { console.warn('[App] Handled exception:', e); }
-        if (!userId) return;
-        try {
-            const { data: profile } = await supabase.from('profiles').select('settings').eq('id', userId).maybeSingle();
-            const settings = profile?.settings || {};
-            settings.tokeTracker = newPrefs;
-            const { error: err_profiles_ajgs9 } = await supabase.from('profiles').update({ settings }).eq('id', userId);
-            if (err_profiles_ajgs9) console.warn('[Supabase] Silent mutation failed in profiles:', err_profiles_ajgs9.message);
-        } catch (err) { console.warn('[TokeTracker] Pref save error:', err); }
-    }, [userId]);
-
-    useEffect(() => {
-        const handler = (e) => { if (e.detail) setTokePrefs(e.detail); };
-        window.addEventListener('toke-settings-sync', handler);
-        return () => window.removeEventListener('toke-settings-sync', handler);
-    }, []);
-
-    const menuConfig = getMenuConfig('toke-tracker', user, tokePrefs, {
-        setShiftNotifications: (v) => updatePref('shiftNotifications', v),
-        setAutoSaveShifts: (v) => updatePref('autoSaveShifts', v),
-        setDownTimerAlerts: (v) => updatePref('downTimerAlerts', v)
-    });
+    const { prefs: tokePrefs, handlers: prefHandlers } = useTokePrefs(userId);
+    const menuConfig = getMenuConfig('toke-tracker', user, tokePrefs, prefHandlers);
 
     // AEO phase 3 (2026-09-18): the head used to sit below this guard.
     // The guard is true on the server, so the branch a crawler always
@@ -151,8 +129,7 @@ export default function DealerVaultPage() {
     return (
         <PageTransition>
             {pageHead}
-            <div style={s.page}>
-                <div style={s.bgGrid} />
+            <div>
                 <UniversalHeader pageDepth={2} onMenuClick={() => setMenuOpen(true)} />
 
                 <HamburgerMenu
@@ -166,13 +143,7 @@ export default function DealerVaultPage() {
                     bottomLinks={menuConfig.bottomLinks}
                 />
 
-                <div style={s.content}>
-                    <button onClick={() => router.push('/hub/toke-tracker')} style={s.backBtn}>
-                        ← Toke Tracker
-                    </button>
-
-                    <h1 style={s.title}>Dealer Vault</h1>
-                    <p style={s.subtitle}>Secure Document Storage</p>
+                <TokeWorkspace section="vault">
 
                     <HubErrorBoundary name="Dealer Vault">
                         <DealerVault userId={userId} completedGigs={completedGigs} />
@@ -180,8 +151,8 @@ export default function DealerVaultPage() {
 
                     {/* Tax Summary Button */}
                     {completedGigs.length > 0 && (
-                        <button style={s.taxBtn} onClick={() => setShowTaxSummary(true)}>
-                            📄 Annual Tax Summary & PDF Export
+                        <button className="sd-button" onClick={() => setShowTaxSummary(true)}>
+                            Annual Tax Summary &amp; PDF Export
                         </button>
                     )}
 
@@ -189,82 +160,13 @@ export default function DealerVaultPage() {
                     {showTaxSummary && (
                         <TaxSummaryModal
                             completedGigs={completedGigs}
+                            status={gigStatus}
+                            onRetry={loadGigs}
                             onClose={closeTaxSummary}
                         />
                     )}
-                </div>
+                </TokeWorkspace>
             </div>
     </PageTransition>
     );
 }
-
-const s = {
-    page: {
-        minHeight: '100vh', paddingBottom: 70, width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box',
-        background: '#18191a',
-        position: 'relative',
-    },
-    bgGrid: {
-        position: 'fixed',
-        inset: 0,
-        backgroundImage: `
-            linear-gradient(rgba(0,212,255,0.015) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(0,212,255,0.015) 1px, transparent 1px)
-        `,
-        backgroundSize: '24px 24px',
-        pointerEvents: 'none',
-        zIndex: 0,
-    },
-    content: {
-        position: 'relative',
-        zIndex: 1,
-        maxWidth: 640,
-        margin: '0 auto',
-        padding: '12px 16px 40px',
-    },
-    backBtn: {
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 6,
-        padding: '8px 16px',
-        background: 'rgba(255,255,255,0.06)',
-        border: '1px solid rgba(255,255,255,0.12)',
-        borderRadius: 8,
-        color: '#b0b3b8',
-        fontSize: 14,
-        fontWeight: 600,
-        cursor: 'pointer',
-        marginBottom: 16,
-        transition: 'background 0.2s',
-    },
-    title: {
-        fontFamily: "var(--font-orbitron), 'Inter', sans-serif",
-        fontSize: 24,
-        fontWeight: 700,
-        letterSpacing: '0.08em',
-        color: '#e4e6eb',
-        margin: '0 0 4px',
-    },
-    subtitle: {
-        fontFamily: "'Rajdhani', 'Inter', sans-serif",
-        fontSize: 14,
-        color: '#b0b3b8',
-        letterSpacing: '0.1em',
-        textTransform: 'uppercase',
-        margin: '0 0 20px',
-    },
-    taxBtn: {
-        width: '100%',
-        padding: '14px',
-        marginTop: 20,
-        background: 'rgba(54,187,106,0.08)',
-        border: '1px dashed rgba(54,187,106,0.4)',
-        borderRadius: 10,
-        color: '#36bb6a',
-        fontSize: 15,
-        fontWeight: 700,
-        cursor: 'pointer',
-        textAlign: 'center',
-        transition: 'background 0.2s',
-    },
-};

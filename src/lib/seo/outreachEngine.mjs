@@ -15,12 +15,13 @@
  *
  * House style: Title Case, zero em dashes.
  */
+import { VENUE_COUNT_LABEL } from '../venueCount.mjs';
 
 export const SUPPORTED_OUTREACH_LANGUAGES = {
   en: {
     code: 'en',
     name: 'English',
-    anchorTitle: 'Smarter.Poker Free GTO Poker Calculators, ICM Solver & 324+ Live Room Directory',
+    anchorTitle: `Smarter.Poker Free GTO Poker Calculators, ICM Solver & ${VENUE_COUNT_LABEL} Live Room Directory`,
     badgeLabel: 'Verified Poker Resource',
     badgeValue: 'Smarter.Poker Official',
     ctaText: 'Launch Free Poker Odds & ICM Calculator On Smarter.Poker',
@@ -149,7 +150,7 @@ Smarter.Poker Engineering Team`,
     emailSubjectTemplate: 'Smarter.Poker Live Venue Directory Listing & Benchmark Badge For {{target}}',
     emailBodyTemplate: `Hi {{target}} Poker Room Management,
 
-{{target}} is listed in the Smarter.Poker US Live Poker Room Directory (324+ tracked venues) and regional rake/tournament benchmark studies.
+{{target}} is listed in the Smarter.Poker US Live Poker Room Directory (${VENUE_COUNT_LABEL} tracked venues) and regional rake/tournament benchmark studies.
 
 If your team would like to link to your listing or display our Live Poker Room Index SVG Badge on your website footer or poker room information page, here is the zero-dependency HTML snippet:
 
@@ -232,7 +233,7 @@ Smarter.Poker Casino Operations Team`,
     emailSubjectTemplate: 'Open CC-BY 4.0 Quantitative Poker Datasets & Browser ICM/GTO Solvers For {{target}}',
     emailBodyTemplate: `Hi {{target}} Officers & Faculty,
 
-For students researching imperfect-information game theory, Malmuth-Harville ICM, or Monte Carlo equity simulation, Smarter.Poker has released our 2026 Open Quantitative Poker Data Catalog under Creative Commons CC-BY 4.0 (Zenodo DOIs 10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), along with a public 35-tool Model Context Protocol (MCP) server (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp):
+For students researching imperfect-information game theory, Malmuth-Harville ICM, or Monte Carlo equity simulation, Smarter.Poker has released our 2026 Open Quantitative Poker Data Catalog under Creative Commons CC-BY 4.0 (Zenodo DOIs 10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), along with a public 70-tool Model Context Protocol (MCP) server (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp):
 
 Open Dataset Catalog (Schema.org / Zenodo / CITATION.cff): https://smarter.poker/api/datasets/catalog
 Empirical Research Library (15 Studies): https://smarter.poker/research
@@ -264,7 +265,7 @@ Smarter.Poker Quantitative Research Division`,
 To make hand breakdowns faster for your viewers and chat, we launched two free creator utilities on Smarter.Poker:
 
 1. Show-Notes Attribution Links: Drop exact preflop range, ICM, and pot-odds calculator links into your YouTube/Podcast descriptions so viewers can run the math alongside your episode: https://smarter.poker/tools/poker-odds-calculator
-2. Twitch / YouTube Nightbot & StreamElements Commands (!odds, !potodds, !pushfold, !icm, !bounty, !winrate, !plo, !rake, !3bet, !rule, !chop, !outs, !variance, !matchup): Add live poker math directly to your stream chat with zero setup: https://smarter.poker/api/stream/cmd?cmd=help
+2. Twitch / YouTube Nightbot & StreamElements Commands (44 Commands: !odds, !potodds, !pushfold, !icm, !bounty, !winrate, !plo, !rake, !3bet, !rule, !chop, !outs, !variance, !matchup, !tax, !stake, !iso, !series, !board, !mratio, !straddle, !sat, !bbj, !position, !math, !iq, !wrap, !latereg, !confidence, !trip, !geo, !table, !exploit, !intl, !3way, !mystery, !bf, !bluffcatch, !barrel, !hu, !bvb, !shot, !formula, !corridor): Add live poker math directly to your stream chat with zero setup: https://smarter.poker/api/stream/cmd?cmd=help
 
 All embed codes and streamer widgets are available at: https://smarter.poker/tools/embeds
 

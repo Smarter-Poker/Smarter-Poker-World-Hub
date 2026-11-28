@@ -2,19 +2,24 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *  INDIVIDUAL US STATE POKER LEGALITY & TAX GUIDE (/poker-rooms/states/[state])
  * ═══════════════════════════════════════════════════════════════════════════════
- * Static detail page for each of the top 15 US poker states with 2-letter code
+ * Static detail page for all 50 US states and DC with 2-letter code
  * alias support (e.g. /poker-rooms/states/nv -> nevada, /poker-rooms/states/tx -> texas),
  * regulatory overview, W-2G withholding notes, top cities, and JSON-LD schemas.
  *
  * House style: Title Case, zero em dashes.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
+import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
+import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
+import seoKitStyles from '../../../src/components/seo/SmarterSeoKit.module.css';
 import {
   US_POKER_STATES,
   STATES_AS_OF,
@@ -23,6 +28,11 @@ import {
   getStateGuideBySlug,
   stateGuidePath,
 } from '../../../src/content/guides/states';
+// Outage fallback only: the live listed set (src/lib/server/venueStats.mjs)
+// answers whenever the database can be read.
+import venueDirectorySnapshot from '../../../data/poker-venue-directory-snapshot.json';
+import { VENUE_COUNT_LABEL, listedVenueLabel } from '../../../src/lib/venueCount.mjs';
+import { getStateRooms, VENUE_STATS_REVALIDATE_S } from '../../../src/lib/server/venueStats.mjs';
 
 export async function getStaticPaths() {
   return {
@@ -34,6 +44,24 @@ export async function getStaticPaths() {
 export async function getStaticProps({ params }) {
   const stateGuide = getStateGuideBySlug(params?.state);
   if (!stateGuide) return { notFound: true };
+  if (params?.state && String(params.state).trim().toLowerCase() !== stateGuide.slug) {
+    return {
+      redirect: {
+        destination: stateGuidePath(stateGuide.slug),
+        permanent: true,
+      },
+    };
+  }
+
+  // Top rooms and the room count come from ONE read of the live listed set,
+  // the same rows /poker-rooms/states and /hub/poker-near-me/in/<state> show.
+  const { stats, count, topRooms } = await getStateRooms(stateGuide.code, {
+    fallbackVenues: venueDirectorySnapshot?.venues || [],
+    limit: 8,
+  });
+  const hasLiveStateDirectory = count > 0;
+  const topStateVenues = topRooms;
+  const stateRoomLabel = listedVenueLabel(stateGuide.code, { [String(stateGuide.code).toUpperCase()]: count });
 
   const peerStates = US_POKER_STATES.filter((s) => s.slug !== stateGuide.slug)
     .slice(0, 8)
@@ -49,13 +77,73 @@ export async function getStaticProps({ params }) {
     props: {
       stateGuide,
       peerStates,
+      hasLiveStateDirectory,
+      topStateVenues,
+      stateRoomLabel,
+      venueCountLabel: stats.label,
+      venueCountSource: stats.source,
     },
+    revalidate: VENUE_STATS_REVALIDATE_S,
   };
 }
 
-export default function USStatePokerDetailPage({ stateGuide, peerStates = [] }) {
+export default function USStatePokerDetailPage({
+  stateGuide,
+  peerStates = [],
+  hasLiveStateDirectory = false,
+  topStateVenues = [],
+  stateRoomLabel,
+  venueCountLabel = VENUE_COUNT_LABEL,
+}) {
+  const roomLabel = stateRoomLabel || listedVenueLabel(stateGuide.code);
+  const liveRoomsHref = hasLiveStateDirectory
+    ? `/hub/poker-near-me/in/${stateGuide.code.toLowerCase()}`
+    : '/hub/poker-near-me/lobby';
+  const [copiedCard, setCopiedCard] = useState('');
   const canonicalPath = stateGuidePath(stateGuide.slug);
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
+
+  const stateAssumptions = '2026 US State Gaming Commission Statutes & IRS/State Form W-2G Tax Code';
+  const discordFactSheet = `[Smarter.Poker US State Poker Law & Tax Fact Sheet: ${stateGuide.name} (${stateGuide.code})] Status: ${stateGuide.legalStatus} | Min Age: ${stateGuide.minAge} | State Tax: ${stateGuide.stateIncomeTaxRate} | Listed Rooms: ${roomLabel} | Rake Model: ${stateGuide.rakeModel} | Assumptions: ${stateAssumptions} | Source: ${canonicalUrl}`;
+  const redditFactSheet = `**${stateGuide.name} (${stateGuide.code}) - Live & Online Poker Legality, Rake & Tax Fact Sheet**\n- **Legal Cardroom Status:** ${stateGuide.legalStatus}\n- **Minimum Gaming Age:** ${stateGuide.minAge}\n- **State Income Tax / W-2G Rate:** ${stateGuide.stateIncomeTaxRate}\n- **Listed Poker Rooms:** ${roomLabel}\n- **Standard Rake Model:** ${stateGuide.rakeModel}\n- **Statutory Assumptions:** ${stateAssumptions}\n- *Source: [Smarter.Poker ${stateGuide.name} Poker Guide](${canonicalUrl})*`;
+
+  const handleCopyFactSheet = async (type, text) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setCopiedCard(type);
+        setTimeout(() => setCopiedCard(''), 2200);
+      }
+      if (typeof fetch === 'function') {
+        fetch(
+          `/api/seo/referral-stats?event=record&category=solved_spot_shares&item=state-${encodeURIComponent(stateGuide.slug)}&source=${encodeURIComponent(type)}`,
+          { method: 'POST', keepalive: true }
+        ).catch(() => {});
+      }
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const handleFollowLocalRooms = () => {
+    trackSeoFunnelEvent('seo_local_action_bar_click', {
+      vertical: 'state',
+      slug: stateGuide.slug,
+    });
+    openQuickSignup({
+      unlockKey: 'local-state-rooms',
+      source: 'local-state-action-bar',
+      redirectPath: canonicalPath,
+      eyebrow: `Free ${stateGuide.name} Poker Alerts`,
+      title: `Follow ${stateGuide.name} Poker Rooms Free`,
+      subtitle: 'Save Favorite Rooms, Get Tournament Start Reminders & Track Live Bankroll Sessions Free',
+      benefits: [
+        `Save Favorite ${stateGuide.name} Listed Poker Rooms & Quick Access`,
+        'Get Tournament Start Reminders & Series Alerts Free',
+        'Log Cash & Tournament Sessions In Free Bankroll Manager',
+      ],
+    });
+  };
 
   const jsonLd = [
     {
@@ -151,8 +239,8 @@ export default function USStatePokerDetailPage({ stateGuide, peerStates = [] }) 
               <div style={styles.metricValueEmerald}>{stateGuide.stateIncomeTaxRate}</div>
             </div>
             <div style={styles.metricCard}>
-              <div style={styles.metricLabel}>Active Live Poker Rooms</div>
-              <div style={styles.metricValueCyan}>{stateGuide.approxLiveRooms}</div>
+              <div style={styles.metricLabel}>Listed Poker Rooms</div>
+              <div style={styles.metricValueCyan}>{roomLabel}</div>
             </div>
             <div style={styles.metricCard}>
               <div style={styles.metricLabel}>Standard Rake Model</div>
@@ -161,20 +249,154 @@ export default function USStatePokerDetailPage({ stateGuide, peerStates = [] }) 
           </div>
 
           <div style={styles.quickCrossLinks}>
-            <Link href="/hub/poker-near-me" style={styles.crossBtnCyan}>
-              Find Live {stateGuide.name} Rooms Near Me
+            <Link href={liveRoomsHref} style={styles.crossBtnCyan}>
+              {hasLiveStateDirectory ? `Find Live ${stateGuide.name} Rooms Near Me` : 'Browse Live Poker Rooms Nationwide'}
             </Link>
             <Link href="/tools/rake-calculator" style={styles.crossBtnEmerald}>
               Run Cash Rake Impact Calculator
             </Link>
             <Link href={STATES_BASE_PATH} style={styles.crossBtnOutline}>
-              All 15 US State Guides
+              All 50 US States &amp; DC Guides
             </Link>
             <Link href="/poker-rooms/guides" style={styles.crossBtnOutline}>
               12 Regional City Market Guides
             </Link>
+            <button
+              type="button"
+              onClick={() => handleCopyFactSheet('discord', discordFactSheet)}
+              style={{ ...styles.crossBtnOutline, cursor: 'pointer', color: '#25c8ff', borderColor: 'rgba(37, 200, 255, 0.45)' }}
+            >
+              {copiedCard === 'discord' ? 'Copied Discord Fact Sheet!' : 'Copy Discord State Law Card'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCopyFactSheet('reddit', redditFactSheet)}
+              style={{ ...styles.crossBtnOutline, cursor: 'pointer', color: '#34d399', borderColor: 'rgba(52, 211, 153, 0.45)' }}
+            >
+              {copiedCard === 'reddit' ? 'Copied Reddit Markdown!' : 'Copy Reddit / Forum Markdown'}
+            </button>
           </div>
         </header>
+
+        {/* #SMARTERDESIGN Local Player Action Strip */}
+        <section
+          aria-label={`Follow ${stateGuide.name} Poker Rooms And Log Sessions`}
+          data-testid="local-player-action-strip"
+          className={seoKitStyles.kit}
+          style={{
+            marginBottom: '24px',
+            padding: '16px 18px',
+            background: 'linear-gradient(180deg, #111827 0%, #0b1120 100%)',
+            border: '1px solid #2563eb',
+            boxShadow: 'inset 0 1px 0 rgba(56, 189, 248, 0.35), 0 8px 20px rgba(0, 0, 0, 0.45)',
+            borderRadius: 0,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '14px 16px',
+            maxWidth: '100%',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+            <span className={seoKitStyles.eyebrowTag}>
+              Free {stateGuide.name} Player Action Bar
+            </span>
+            <h2
+              style={{
+                margin: '8px 0 4px 0',
+                fontSize: '17px',
+                fontWeight: 800,
+                color: '#f8fafc',
+                lineHeight: 1.25,
+              }}
+            >
+              Follow {stateGuide.name} Poker Rooms &amp; Log Live Sessions Free
+            </h2>
+            <p
+              style={{
+                margin: 0,
+                fontSize: '13.5px',
+                lineHeight: 1.5,
+                color: '#cbd5e1',
+              }}
+            >
+              Save Favorite Rooms, Get Tournament Start Reminders &amp; Track Live Bankroll Sessions Free.
+            </p>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '10px',
+              flex: '1 1 260px',
+              justifyContent: 'flex-start',
+              maxWidth: '100%',
+              minWidth: 0,
+            }}
+          >
+            <button
+              type="button"
+              data-testid="local-follow-rooms-cta"
+              onClick={handleFollowLocalRooms}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '44px',
+                padding: '10px 16px',
+                background: '#2563eb',
+                border: '1px solid #38bdf8',
+                borderRadius: 0,
+                color: '#ffffff',
+                fontSize: '13.5px',
+                fontWeight: 800,
+                lineHeight: 1.25,
+                textAlign: 'center',
+                whiteSpace: 'normal',
+                maxWidth: '100%',
+                boxSizing: 'border-box',
+                cursor: 'pointer',
+              }}
+            >
+              Follow {stateGuide.name} Poker Rooms Free
+            </button>
+            <Link
+              href="/hub/bankroll-manager"
+              data-testid="local-bankroll-cta"
+              onClick={() =>
+                trackSeoFunnelEvent('seo_local_action_bar_click', {
+                  vertical: 'state',
+                  slug: stateGuide.slug,
+                  action: 'bankroll',
+                })
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '44px',
+                padding: '10px 16px',
+                background: '#0b1120',
+                border: '1px solid #38bdf8',
+                borderRadius: 0,
+                color: '#38bdf8',
+                fontSize: '13.5px',
+                fontWeight: 700,
+                lineHeight: 1.25,
+                textAlign: 'center',
+                textDecoration: 'none',
+                whiteSpace: 'normal',
+                maxWidth: '100%',
+                boxSizing: 'border-box',
+              }}
+            >
+              {"Log Tonight's Session Free"}
+            </Link>
+          </div>
+        </section>
 
         {/* Regulatory & Tax Details */}
         <section aria-label="Regulatory And Tax Breakdown" style={styles.sectionPlate}>
@@ -201,6 +423,61 @@ export default function USStatePokerDetailPage({ stateGuide, peerStates = [] }) 
               </p>
             </div>
           </div>
+
+          {topStateVenues.length > 0 && (
+            <div style={{ marginTop: '20px', paddingTop: '18px', borderTop: '1px solid #2b4663' }}>
+              <h3 style={styles.h3}>Top Listed Live Poker Rooms In {stateGuide.name}</h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '10px' }}>
+                {topStateVenues.map((venue) => (
+                  <Link
+                    key={venue.id}
+                    href={`/hub/venues/${venue.id}`}
+                    style={{
+                      padding: '8px 12px',
+                      background: '#020608',
+                      border: '1px solid #2b4663',
+                      borderRadius: 0,
+                      color: '#25c8ff',
+                      textDecoration: 'none',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {venue.name}{venue.city ? ` (${venue.city})` : ''}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Contextual Internal-Link Mesh */}
+        <section aria-label={`Live Poker Resources For ${stateGuide.name}`} style={styles.sectionPlate}>
+          <h2 style={styles.h2}>Explore Live Poker &amp; Tools For {stateGuide.name}</h2>
+          <div style={styles.peerGrid}>
+            <Link href={liveRoomsHref} style={styles.peerCard}>
+              <span style={styles.peerCode}>LIVE DIRECTORY</span>
+              <span style={styles.peerName}>
+                {hasLiveStateDirectory ? `Live Poker Rooms In ${stateGuide.name}` : 'Browse Nationwide Live Poker Rooms'}
+              </span>
+              <span style={styles.peerTax}>Listed Rooms, Cash Games &amp; Schedules</span>
+            </Link>
+            <Link href={`/hub/home-games/in/${stateGuide.code.toLowerCase()}`} style={styles.peerCard}>
+              <span style={styles.peerCode}>HOME GAMES</span>
+              <span style={styles.peerName}>Home Poker Games In {stateGuide.name}</span>
+              <span style={styles.peerTax}>Public Local Games &amp; Host Schedules</span>
+            </Link>
+            <Link href="/tools/poker-tax-calculator" style={styles.peerCard}>
+              <span style={styles.peerCode}>FREE CALCULATOR</span>
+              <span style={styles.peerName}>IRS W-2G &amp; State Poker Tax Calculator</span>
+              <span style={styles.peerTax}>{stateGuide.stateIncomeTaxRate}</span>
+            </Link>
+            <Link href="/hub/tournaments/this-weekend" style={styles.peerCard}>
+              <span style={styles.peerCode}>WEEKEND SCHEDULE</span>
+              <span style={styles.peerName}>Poker Tournaments This Weekend</span>
+              <span style={styles.peerTax}>Friday To Sunday Guaranteed Events</span>
+            </Link>
+          </div>
         </section>
 
         {/* Other States */}
@@ -219,6 +496,19 @@ export default function USStatePokerDetailPage({ stateGuide, peerStates = [] }) 
           </div>
         </section>
 
+        <div style={{ marginBottom: 24 }}>
+          <SmarterConversionCta
+            eyebrow={`Free ${stateGuide.name} Poker Companion`}
+            title={`Track Live ${stateGuide.name} Poker Rooms & Sessions Free`}
+            description={`Create A Free Smarter.Poker Account To Save Favorite ${stateGuide.name} Cardrooms, Check Live Cash Games, And Log W-2G & Cash Game Results.`}
+            primaryLabel="Create Free Account"
+            primaryHref={`/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=poker-rooms-state`}
+            secondaryLabel="Sign In"
+            secondaryHref={`/auth/login?redirect=${encodeURIComponent(canonicalPath)}`}
+            highlights={['100% Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll & Tax Log']}
+          />
+        </div>
+
         {/* FAQs */}
         <section aria-label="Frequently Asked Questions" style={styles.sectionPlate}>
           <h2 style={styles.h2}>
@@ -233,6 +523,15 @@ export default function USStatePokerDetailPage({ stateGuide, peerStates = [] }) 
             ))}
           </div>
         </section>
+
+        <div style={{ margin: '24px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context={`poker-rooms-state-${stateGuide.slug}`}
+            title={`See Live ${stateGuide.name} Poker Rooms, Waitlists & Alerts Free`}
+            redirectPath={canonicalPath}
+          />
+        </div>
 
         <CitationBacklinkBox
           title={stateGuide.title}
@@ -259,7 +558,7 @@ export default function USStatePokerDetailPage({ stateGuide, peerStates = [] }) 
 const styles = {
   page: {
     minHeight: '100vh',
-    backgroundColor: '#0a0f18',
+    backgroundColor: '#071321',
     color: '#e2e8f0',
     fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
   },
@@ -290,9 +589,9 @@ const styles = {
     fontWeight: 600,
   },
   heroPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '28px',
     marginBottom: '24px',
   },
@@ -309,7 +608,7 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
@@ -319,7 +618,7 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   h1: {
@@ -342,9 +641,9 @@ const styles = {
     marginBottom: '22px',
   },
   metricCard: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   metricLabel: {
@@ -377,7 +676,7 @@ const styles = {
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnEmerald: {
@@ -386,23 +685,23 @@ const styles = {
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnOutline: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
     color: '#e2e8f0',
     fontWeight: 600,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   sectionPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '24px',
     marginBottom: '24px',
   },
@@ -418,9 +717,9 @@ const styles = {
     gap: '16px',
   },
   colBox: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '18px',
   },
   tagCyan: {
@@ -455,9 +754,9 @@ const styles = {
     gap: '12px',
   },
   peerCard: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '14px',
     textDecoration: 'none',
     display: 'flex',
@@ -484,9 +783,9 @@ const styles = {
     gap: '14px',
   },
   faqItem: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   faqQ: {

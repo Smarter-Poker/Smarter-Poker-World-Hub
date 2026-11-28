@@ -6,6 +6,10 @@
  */
 
 import SEOHead from '../../../src/components/seo/SEOHead';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
+import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
+import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -14,6 +18,7 @@ import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
 import DeepRouteSignalDeck, { DeepRouteNotice } from '../../../src/components/poker-near-me/DeepRouteSignalDeck';
 import PokerNearMeRecentRail from '../../../src/components/poker-near-me/PokerNearMeRecentRail';
@@ -48,6 +53,7 @@ import { isPublishableStreetAddress } from '../../../src/lib/poker-near-me/struc
 import { venueTitle } from '../../../src/lib/seo/venueTitle';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import {
   buildVenueFactKernel,
   buildVenuePaaQuestions,
@@ -173,10 +179,34 @@ function buildVenueSeo(venue, routeId, scheduleCount) {
 }
 
 /**
+ * Strictly authentic database-backed AggregateRating JSON-LD builder.
+ * Returns null unless ratingValue is a finite number in [1, 5] AND reviewCount
+ * is an integer >= 3. Never fabricates ratings when DB has fewer than 3 reviews.
+ */
+export function buildAuthenticVenueAggregateRating({ ratingValue, reviewCount } = {}) {
+  if (
+    !Number.isFinite(ratingValue) ||
+    ratingValue < 1 ||
+    ratingValue > 5 ||
+    !Number.isInteger(reviewCount) ||
+    reviewCount < 3
+  ) {
+    return null;
+  }
+  return {
+    '@type': 'AggregateRating',
+    ratingValue: Number(ratingValue.toFixed(2)),
+    reviewCount,
+    bestRating: 5,
+    worstRating: 1,
+  };
+}
+
+/**
  * schema.org node for the venue. Only fields present on the record are
  * emitted — no invented addresses, ratings or hours.
  */
-function buildVenueJsonLd(venue, canonical, image) {
+export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
   if (!venue || !venue.name) return null;
 
   const isCasino = venue.venue_type === 'casino';
@@ -335,6 +365,22 @@ function buildVenueJsonLd(venue, canonical, image) {
     venueNode.event = eventNodes;
   }
 
+  const resolvedRatingValue =
+    ratingStats && Number.isFinite(ratingStats.ratingValue)
+      ? ratingStats.ratingValue
+      : (Number.isFinite(venue?.avg_rating) ? venue.avg_rating : null);
+  const resolvedReviewCount =
+    ratingStats && Number.isInteger(ratingStats.reviewCount)
+      ? ratingStats.reviewCount
+      : (Number.isInteger(venue?.review_count) ? venue.review_count : null);
+  const aggregateRatingNode = buildAuthenticVenueAggregateRating({
+    ratingValue: resolvedRatingValue,
+    reviewCount: resolvedReviewCount,
+  });
+  if (aggregateRatingNode) {
+    venueNode.aggregateRating = aggregateRatingNode;
+  }
+
   const graphNodes = [venueNode, breadcrumbNode];
   if (faqNode) graphNodes.push(faqNode);
   if (speakableNode) graphNodes.push(speakableNode);
@@ -444,7 +490,7 @@ export async function getServerSideProps({ params, query, req, res }) {
   const id = String(rawId || '').trim();
   if (!id) return { notFound: true };
 
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
 
   const numericId = /^\d+$/.test(id) ? parseInt(id, 10) : null;
   let venue = null;
@@ -493,6 +539,33 @@ export async function getServerSideProps({ params, query, req, res }) {
         const qualifiedRows = qualifyVenueTournamentRows(tourRows);
         if (qualifiedRows.length > 0) {
           overrides.last_scraped = qualifiedRows[0].last_scraped ?? null;
+        }
+        // The badge and empty state read this, never the legacy last_scraped
+        // column the collector stopped writing (venueScheduleFreshness.mjs).
+        // Same derivation as /api/poker/venues so hydration does not change it.
+        overrides.schedule_freshness = describeVenueScheduleFreshness(data, qualifiedRows);
+        // Read authentic non-flagged venue_reviews aggregates for SSR JSON-LD.
+        // Fails closed (null / 0) on any error so ratings are never fabricated.
+        try {
+          const { data: reviewRows } = await supabaseServer
+            .from('venue_reviews')
+            .select('rating')
+            .eq('venue_id', String(numericId))
+            .or('is_flagged.is.null,is_flagged.eq.false')
+            .limit(1000);
+          if (Array.isArray(reviewRows) && reviewRows.length > 0) {
+            const validRatings = reviewRows
+              .map((row) => Number(row?.rating))
+              .filter((val) => Number.isFinite(val) && val >= 1 && val <= 5);
+            if (validRatings.length > 0) {
+              overrides.review_count = validRatings.length;
+              overrides.avg_rating = Number(
+                (validRatings.reduce((sum, val) => sum + val, 0) / validRatings.length).toFixed(2),
+              );
+            }
+          }
+        } catch (_) {
+          /* non-blocking: omit AggregateRating if review lookup fails */
         }
         // Narrow before it becomes a prop — see PUBLIC_VENUE_FIELDS. This is
         // the point where is_suppressed (already consumed above) and the rest
@@ -681,7 +754,7 @@ function formatDateRange(startDate, endDate) {
 function PlayerRatingDisplay({ avgRating, totalReviews, trustScore }) {
   const displayRating = totalReviews > 0 ? avgRating : (trustScore || 0);
   const displayLabel = totalReviews > 0 ? 'Player Rating' : 'Trust Score';
-  const ratingColor = displayRating >= 4 ? '#22c55e' : displayRating >= 3 ? '#d4a853' : displayRating >= 2 ? '#f59e0b' : '#ef4444';
+  const ratingColor = displayRating >= 4 ? '#22c55e' : displayRating >= 3 ? '#38bdf8' : displayRating >= 2 ? '#cbd5e1' : '#ef4444';
   const stars = [1, 2, 3, 4, 5];
   return (
     <div className="player-rating-display">
@@ -744,11 +817,11 @@ function PlayerRatingDisplay({ avgRating, totalReviews, trustScore }) {
 function VenueTypeBadge({ type }) {
   const label = VENUE_TYPE_LABELS[type] || type || 'Venue';
   const colorMap = {
-    casino: { bg: 'rgba(255, 255, 255, 0.15)', border: '#ffffff', text: '#ffffff' },
-    card_room: { bg: 'rgba(59, 130, 246, 0.15)', border: '#3b82f6', text: '#3b82f6' },
-    poker_club: { bg: 'rgba(139, 92, 246, 0.15)', border: '#8b5cf6', text: '#8b5cf6' },
-    home_game: { bg: 'rgba(212, 168, 83, 0.15)', border: '#d4a853', text: '#d4a853' },
-    charity: { bg: 'rgba(236, 72, 153, 0.15)', border: '#ec4899', text: '#ec4899' },
+    casino: { bg: 'rgba(255, 255, 255, 0.12)', border: 'rgba(148, 184, 224, 0.45)', text: '#ffffff' },
+    card_room: { bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.5)', text: '#38bdf8' },
+    poker_club: { bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.5)', text: '#7dd3fc' },
+    home_game: { bg: 'rgba(148, 184, 224, 0.14)', border: 'rgba(148, 184, 224, 0.45)', text: '#e2e8f0' },
+    charity: { bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.5)', text: '#38bdf8' },
   };
   const colors = colorMap[type] || { bg: 'rgba(255,255,255,0.1)', border: '#6b7280', text: '#9ca3af' };
 
@@ -759,11 +832,10 @@ function VenueTypeBadge({ type }) {
         .venue-type-badge {
           display: inline-block;
           padding: 4px 14px;
-          border-radius: 20px;
+          border-radius: 0;
           font-size: 12px;
           font-weight: 700;
           letter-spacing: 0.5px;
-          text-transform: uppercase;
           background: ${colors.bg};
           border: 1px solid ${colors.border};
           color: ${colors.text};
@@ -878,8 +950,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Reviews state
   const [reviews, setReviews] = useState([]);
-  const [avgRating, setAvgRating] = useState(0);
-  const [totalReviews, setTotalReviews] = useState(0);
+  const [avgRating, setAvgRating] = useState(
+    Number.isFinite(initialVenue?.avg_rating) ? initialVenue.avg_rating : 0,
+  );
+  const [totalReviews, setTotalReviews] = useState(
+    Number.isInteger(initialVenue?.review_count) ? initialVenue.review_count : 0,
+  );
+  const [stakeAlertEnabled, setStakeAlertEnabled] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [reviewForm, setReviewForm] = useState({
     rating: 0,
@@ -893,6 +970,28 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const [showPostForm, setShowPostForm] = useState(false);
   const [postContent, setPostContent] = useState('');
   const [postSubmitting, setPostSubmitting] = useState(false);
+
+  // ONE "NOT YET AVAILABLE" GROUP (2026-11-28). A venue with no reports,
+  // check-ins, reviews or observed history printed a full framed panel per
+  // empty section, and a new room's page ran past 6,000px on a phone. A
+  // section with nothing to show now hands one compact line to a shared group
+  // and keeps its real UI for when it has something. The three widgets that
+  // fetch their own data report it here; the rest are read from page state.
+  // `false` (or absent) means "has data or not known yet": only a section that
+  // has finished loading and found nothing is ever listed as unavailable.
+  const [quietWidgets, setQuietWidgets] = useState({});
+  const [reviewOpenRequest, setReviewOpenRequest] = useState(0);
+  const markQuietWidget = useCallback(function (key, value) {
+    setQuietWidgets(function (prev) {
+      if (JSON.stringify(prev[key] || false) === JSON.stringify(value || false)) return prev;
+      var next = Object.assign({}, prev);
+      next[key] = value || false;
+      return next;
+    });
+  }, []);
+  const onBestTimeAvailability = useCallback(function (empty) { markQuietWidget('bestTime', empty); }, [markQuietWidget]);
+  const onPopularTimesAvailability = useCallback(function (empty) { markQuietWidget('popularTimes', empty); }, [markQuietWidget]);
+  const onReviewsAvailability = useCallback(function (state) { markQuietWidget('reviews', state); }, [markQuietWidget]);
 
   // Account-specific permissions, never another user's claim.
   const [claimStatus, setClaimStatus] = useState(null);
@@ -1572,7 +1671,62 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       if (_ft) { fetchHeaders['Authorization'] = 'Bearer ' + _ft; hasToken = true; }
     } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
 
-    if (!hasToken) return; // Anonymous follow state saved to localStorage only (above)
+    if (!hasToken) {
+      if (newState === true) {
+        var venueName = (venue && venue.name) ? String(venue.name).trim() : 'This Poker Room';
+        var venuePath = '/hub/venues/' + venueId;
+        try {
+          var venueFollowSpot = {
+            id: ('venue-follow-' + venueId).slice(0, 80),
+            kind: 'venue-follow',
+            toolSlug: 'venue-follow',
+            toolName: 'Followed Poker Room',
+            label: venueName,
+            summaryText: venueName.slice(0, 320),
+            path: venuePath,
+            url: venuePath,
+            savedAt: new Date().toISOString(),
+          };
+          var rawSavedSpots = window.localStorage?.getItem('sp_saved_spots_v1');
+          var parsedSavedSpots = rawSavedSpots ? JSON.parse(rawSavedSpots) : [];
+          var existingSavedSpots = Array.isArray(parsedSavedSpots) ? parsedSavedSpots : [];
+          var nextSavedSpots = [
+            venueFollowSpot,
+            ...existingSavedSpots.filter(function (item) { return item && item.id !== venueFollowSpot.id; }),
+          ].slice(0, 25);
+          window.localStorage?.setItem('sp_saved_spots_v1', JSON.stringify(nextSavedSpots));
+        } catch (_) {
+          /* ignore storage restrictions */
+        }
+        trackSeoFunnelEvent('seo_venue_follow_signup_click', {
+          venueId: venueId,
+          venueName: venueName,
+        });
+        try {
+          window.dispatchEvent(
+            new CustomEvent('sp:peak-utility-pwa', {
+              detail: { unlockKey: 'venue-follow' },
+            }),
+          );
+        } catch (_) {
+          /* non-blocking */
+        }
+        openQuickSignup({
+          unlockKey: 'venue-follow',
+          eyebrow: 'Free Poker Room Alerts',
+          title: 'Save Your Followed Room & Get Live Waitlist Alerts',
+          subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Sync Followed Rooms, Live Schedules, And Claim 30-Day Free VIP + 500 Diamonds.',
+          source: 'venue-follow-button',
+          redirectPath: venuePath,
+          benefits: [
+            '100% Free Forever - Zero Credit Card Required',
+            'Sync Followed Poker Rooms & Live Tournament Schedules',
+            'Claim 30-Day Free VIP + 500 Diamonds On Phone Verify',
+          ],
+        });
+      }
+      return;
+    }
 
     var prevFollowed = isFollowed;
     var prevCount = followerCount;
@@ -1619,6 +1773,81 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       document.body.removeChild(textarea);
       setCopySuccess(true);
       setTimeout(function () { setCopySuccess(false); }, 2000);
+    }
+  };
+
+  var handleStakeAlert = function () {
+    var venueId = String(id);
+    var venueName = (venue && venue.name) ? String(venue.name).trim() : 'This Poker Room';
+    var venuePath = '/hub/venues/' + venueId;
+
+    var hasToken = false;
+    try {
+      var _pa = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}');
+      var _ft = _pa?.access_token || null;
+      if (!_ft) {
+        var sbKeys = Object.keys(localStorage || {}).filter(function (k) { return k.startsWith('sb-') && k.endsWith('-auth-token'); });
+        if (sbKeys.length > 0) _ft = JSON.parse(localStorage.getItem(sbKeys[0]) || '{}')?.access_token || null;
+      }
+      if (_ft) hasToken = true;
+    } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+
+    if (!hasToken) {
+      try {
+        var stakeAlertSpot = {
+          id: ('stake-alert-' + venueId).slice(0, 80),
+          kind: 'stake-alert',
+          toolSlug: 'stake-alert',
+          toolName: 'Live Stake Alert',
+          label: venueName + ' Live Stakes',
+          summaryText: (venueName + ' Live Stakes').slice(0, 320),
+          path: venuePath,
+          url: venuePath,
+          savedAt: new Date().toISOString(),
+        };
+        var rawSavedSpots = window.localStorage?.getItem('sp_saved_spots_v1');
+        var parsedSavedSpots = rawSavedSpots ? JSON.parse(rawSavedSpots) : [];
+        var existingSavedSpots = Array.isArray(parsedSavedSpots) ? parsedSavedSpots : [];
+        var nextSavedSpots = [
+          stakeAlertSpot,
+          ...existingSavedSpots.filter(function (item) { return item && item.id !== stakeAlertSpot.id; }),
+        ].slice(0, 25);
+        window.localStorage?.setItem('sp_saved_spots_v1', JSON.stringify(nextSavedSpots));
+      } catch (_) {
+        /* ignore storage restrictions */
+      }
+      trackSeoFunnelEvent('seo_venue_follow_signup_click', {
+        action: 'stake-alert',
+        venueId: venueId,
+      });
+      try {
+        window.dispatchEvent(
+          new CustomEvent('sp:peak-utility-pwa', {
+            detail: { unlockKey: 'venue-follow' },
+          }),
+        );
+      } catch (_) {
+        /* non-blocking */
+      }
+      openQuickSignup({
+        unlockKey: 'venue-follow',
+        eyebrow: 'Live Poker Room Alerts',
+        title: 'Get Live Stake & Waitlist Alerts For ' + venueName,
+        subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Receive Live Cash Stake Alerts, Waitlist Movement, And Claim 30-Day Free VIP + 500 Diamonds.',
+        source: 'venue-stake-alert-button',
+        redirectPath: venuePath,
+        benefits: [
+          '100% Free Forever - Zero Credit Card Required',
+          'Instant Alerts When Live Stakes & Waitlists Open',
+          'Claim 30-Day Free VIP + 500 Diamonds On Phone Verify',
+        ],
+      });
+      return;
+    }
+
+    setStakeAlertEnabled(function (prev) { return !prev; });
+    if (!isFollowed) {
+      handleFollow();
     }
   };
 
@@ -1986,7 +2215,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       update: { bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.25)', color: '#60a5fa' },
       announcement: { bg: 'rgba(0, 212, 255, 0.12)', border: 'rgba(0, 212, 255, 0.25)', color: '#00D4FF' },
       promotion: { bg: 'rgba(34, 197, 94, 0.12)', border: 'rgba(34, 197, 94, 0.25)', color: '#4ade80' },
-      result: { bg: 'rgba(139, 92, 246, 0.12)', border: 'rgba(139, 92, 246, 0.25)', color: '#a78bfa' },
+      result: { bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.25)', color: '#86daff' },
     };
     return styles[type] || styles.update;
   };
@@ -1999,7 +2228,53 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // this route does not apply the privacy filters that page does.
   var isIndexable = !!venue && venue.venue_type !== 'home_game';
   var seo = buildVenueSeo(venue, id, countSchedules(venue));
-  var venueJsonLd = isIndexable ? buildVenueJsonLd(venue, seo.canonical, seo.image) : null;
+  var venueJsonLd = isIndexable
+    ? buildVenueJsonLd(venue, seo.canonical, seo.image, {
+        ratingValue: totalReviews > 0 ? avgRating : venue?.avg_rating,
+        reviewCount: totalReviews > 0 ? totalReviews : venue?.review_count,
+      })
+    : null;
+
+  // Which sections have nothing to show right now (see quietWidgets above).
+  // A section that is open for input, carries an alert, or has any row of its
+  // own is never quiet: its real UI renders where it always has.
+  var liveGamesQuiet = liveGames.length === 0 && !showReportGame;
+  var checkinsQuiet = checkins.length === 0 && !showCheckinForm && !hasCheckedIn && !checkinConfirm && !checkinError && whosHere.total === 0;
+  var activityQuiet = activities.length === 0 && !showPostForm;
+  var reviewsQuiet = Boolean(quietWidgets.reviews);
+  var popularTimesQuiet = quietWidgets.popularTimes === true;
+  var openQuietSection = function (sectionId) {
+    setTimeout(function () {
+      var el = document.getElementById(sectionId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 300);
+  };
+  var quietRows = [
+    liveGamesQuiet && {
+      key: 'liveGames', label: 'Live Games', note: 'No Live Game Reports Yet',
+      action: { label: 'Report A Game', onClick: function () { setReportError(''); setShowReportGame(true); openQuietSection('live-games-section'); } },
+    },
+    checkinsQuiet && {
+      key: 'checkins', anchor: 'checkins-section', label: 'Check-Ins', note: 'No Check-Ins Yet Today',
+      action: { label: 'Check In', onClick: function () { setShowCheckinForm(true); openQuietSection('checkins-section'); } },
+    },
+    quietWidgets.bestTime === true && {
+      key: 'bestTime', label: 'Best Time To Go', note: 'Needs Verified Observed Activity',
+    },
+    popularTimesQuiet && {
+      key: 'popularTimes', label: 'Popular Times', note: 'Needs More Observed History',
+    },
+    reviewsQuiet && {
+      key: 'reviews', anchor: 'reviews-section', label: 'Player Reviews', note: 'No Reviews Yet',
+      action: quietWidgets.reviews && quietWidgets.reviews.canWrite
+        ? { label: 'Write A Review', onClick: function () { setReviewOpenRequest(function (n) { return n + 1; }); openQuietSection('reviews-section'); } }
+        : null,
+    },
+    activityQuiet && {
+      key: 'activity', label: 'Activity Feed', note: 'No Updates Yet',
+      action: { label: 'Post Update', onClick: function () { setShowPostForm(true); openQuietSection('activity-section'); } },
+    },
+  ].filter(Boolean);
 
   return (
     <>
@@ -2061,6 +2336,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             }}
           />
           <PokerNearMeFamilyNav />
+          <div className="smarterdesign pnm-sd-top">
+            <PnmImageHeader route="venues" title="Poker Room" heading="p" />
+          </div>
         </>
       )}
 
@@ -2106,7 +2384,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               pillInk="red"
               crest="locator"
               body={isGone ? 'This venue listing has been permanently withdrawn.' : 'This venue profile could not be opened.'}
-              detail={error?.message || 'Explore active live poker rooms and daily tournament schedules across the country.'}
+              detail={error?.message || 'Explore live poker rooms and daily tournament schedules across the country.'}
               links={[
                 { href: '/hub/poker-near-me/venues', label: 'All Poker Venues' },
                 { href: '/hub/poker-near-me/in', label: 'Browse By State' },
@@ -2131,88 +2409,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               />
             )}
 
-            {/* ============================================ */}
-            {/* MAP & DIRECTIONS SECTION                     */}
-            {/* ============================================ */}
-            {venue.latitude && venue.longitude && !locationConflict && (
-              <section className="map-section">
-                <h2 className="section-title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                  Location
-                </h2>
-                <MapSurfaceFrame
-                  eyebrow="Venue coordinates"
-                  title={venue.name + ' location'}
-                  detail={buildVenueAddress(venue) || 'Select full screen for detailed map navigation'}
-                  onLayoutChange={handleVenueMapLayoutChange}
-                >
-                  <div className="venue-map-wrapper pnm-map-stage">
-                    {(tileStatus === 'degraded' || tileStatus === 'unavailable') && (
-                      <PokerNearMePanelShell as="aside" className="pnm-map-tile-warning" bodyClassName="pnm-map-status__copy" data-map-tile-warning="true" data-map-tile-status={tileStatus} role="status">
-                        <p>Map Background Unavailable Or Incomplete. Venue Marker And Directions Remain Available.</p>
-                        <button type="button" className="pnm-map-status__action" data-map-tile-retry="true" onClick={() => mapSessionRef.current?.retryTiles()}>Retry Map Background</button>
-                        <a className="pnm-map-status__action" data-map-tile-list="true" href="/hub/poker-near-me/venues">Browse Venue List</a>
-                      </PokerNearMePanelShell>
-                    )}
-                    <div
-                      ref={mapContainerRef}
-                      className="venue-map-container pnm-leaflet-map"
-                      role="region"
-                      aria-label={venue.name + ' interactive location map'}
-                      aria-busy={!mapReady && !mapError}
-                      tabIndex={0}
-                      data-map-foundation="shared-v3"
-                      data-map-ready={mapReady ? 'true' : 'false'}
-                    />
-                    {mapError && (
-                      <div className="pnm-map-error-state" role="alert">
-                        <p>{mapError}</p>
-                        <button
-                          type="button"
-                          onClick={function () {
-                            resetPokerMapRuntime();
-                            setMapLoadAttempt(function (value) { return value + 1; });
-                          }}
-                        >Retry Map</button>
-                      </div>
-                    )}
-                  </div>
-                </MapSurfaceFrame>
-                <div className="map-actions">
-                  <button
-                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('directions'); }}
-                    className="directions-btn"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polygon points="3 11 22 2 13 21 11 13 3 11" />
-                    </svg>
-                    Get Directions
-                  </button>
-                  <button
-                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
-                    className="viewmap-btn"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z" />
-                      <line x1="8" y1="2" x2="8" y2="18" />
-                      <line x1="16" y1="6" x2="16" y2="22" />
-                    </svg>
-                    View On Map
-                  </button>
-                  {venue.address && (
-                    <span className="map-address-text">
-                      {venue.address}{venue.city ? ', ' + venue.city : ''}{venue.state ? ', ' + venue.state : ''}
-                    </span>
-                  )}
-                </div>
-              </section>
-            )}
-
             <DeepRouteSignalDeck
-              eyebrow="Venue intelligence"
+              eyebrow="Venue Intelligence"
               title={venue.name}
               description={venue.about || venue.description || venue.tagline || ('Live poker details, schedules, player signals, and room information for ' + venue.name + '.')}
               /* A LOGO IS NOT A ROOM (2026-09-29). The hero is a full bleed
@@ -2263,12 +2461,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     : 'Live feed timestamp available',
                   dateTime: bravoLiveTables.last_updated,
                 }
-                : { label: 'Venue profile record' }}
+                : { label: 'Venue Profile Record' }}
               metrics={[
                 { label: 'Location', value: [venue.city, venue.state].filter(Boolean).join(', ') || 'See venue details' },
-                { label: 'Room type', value: String(venue.venue_type || 'Poker room').replace(/_/g, ' ') },
+                { label: 'Room Type', value: String(venue.venue_type || 'Poker room').replace(/_/g, ' ') },
                 { label: 'Schedules', value: String(countSchedules(venue)) },
-                { label: 'Player rating', value: totalReviews > 0 ? avgRating.toFixed(1) + ' / 5' : 'Not yet rated' },
+                { label: 'Player Rating', value: totalReviews > 0 ? avgRating.toFixed(1) + ' / 5' : 'Not yet rated' },
               ]}
               actions={(
                 <>
@@ -2284,7 +2482,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             <PokerNearMeRecentRail currentHref={'/hub/venues/' + encodeURIComponent(String(id))} />
 
             {locationConflict && (
-              <section className="venue-location-integrity" role="status" aria-label="Venue location under review">
+              <section className="venue-location-integrity" role="status" aria-label="Venue Location Under Review">
                 <span className="venue-location-integrity__signal" aria-hidden="true" />
                 <div>
                   <strong>Location Signal Held For Review</strong>
@@ -2355,12 +2553,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 padding: '12px 14px',
                 background: 'rgba(0, 212, 255, 0.04)',
                 border: '1px solid rgba(0, 212, 255, 0.15)',
-                borderRadius: '8px',
+                borderRadius: 0,
                 fontSize: '13px',
                 lineHeight: '1.5',
                 color: '#cbd5e1'
               }}>
-                <strong style={{ color: '#00D4FF', display: 'block', marginBottom: '4px', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <strong style={{ color: '#38bdf8', display: 'block', marginBottom: '4px', fontSize: '12px', letterSpacing: '0.5px' }}>
                   Quick Overview
                 </strong>
                 <p style={{ margin: 0 }}>{buildVenueFactKernel(venue)}</p>
@@ -2394,6 +2592,18 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </svg>
                   {isFollowed ? 'Following' : 'Follow'}
                   {followerCount > 0 && <span className="follow-count">{followerCount}</span>}
+                </button>
+                <button
+                  type="button"
+                  data-testid="venue-stake-alert-btn"
+                  className={'action-btn stake-alert-btn' + (stakeAlertEnabled ? ' active' : '')}
+                  onClick={handleStakeAlert}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={stakeAlertEnabled ? '#39E9A5' : '#38bdf8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                  {stakeAlertEnabled ? 'Live Stake Alerts On' : 'Alert Me For Live Stakes'}
                 </button>
                 {venue.venue_type === 'home_game' && venue.owner_id && (getAuthUser()?.id !== venue.owner_id) && (
                   <>
@@ -2450,10 +2660,109 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               {friendNotice && (
                 <div className="venue-action-notice" role="status">
                   <span>{friendNotice}</span>
-                  <button type="button" onClick={() => setFriendNotice('')} aria-label="Dismiss friend request notice">Dismiss</button>
+                  <button type="button" onClick={() => setFriendNotice('')} aria-label="Dismiss Friend Request Notice">Dismiss</button>
                 </div>
               )}
             </PokerNearMePanelShell>
+
+            {/* ============================================ */}
+            {/* MAP & DIRECTIONS SECTION                     */}
+            {/* ============================================ */}
+            {venue.latitude && venue.longitude && !locationConflict && (
+              <section className="map-section">
+                <h2 className="section-title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  Location
+                </h2>
+                <MapSurfaceFrame
+                  eyebrow="Venue Coordinates"
+                  title={venue.name + ' location'}
+                  detail={buildVenueAddress(venue) || 'Select full screen for detailed map navigation'}
+                  onLayoutChange={handleVenueMapLayoutChange}
+                >
+                  <div className="venue-map-wrapper pnm-map-stage">
+                    {(tileStatus === 'degraded' || tileStatus === 'unavailable') && (
+                      <PokerNearMePanelShell as="aside" className="pnm-map-tile-warning" bodyClassName="pnm-map-status__copy" data-map-tile-warning="true" data-map-tile-status={tileStatus} role="status">
+                        <p>Map Background Unavailable Or Incomplete. Venue Marker And Directions Remain Available.</p>
+                        <button type="button" className="pnm-map-status__action" data-map-tile-retry="true" onClick={() => mapSessionRef.current?.retryTiles()}>Retry Map Background</button>
+                        <a className="pnm-map-status__action" data-map-tile-list="true" href="/hub/poker-near-me/venues">Browse Venue List</a>
+                      </PokerNearMePanelShell>
+                    )}
+                    <div
+                      ref={mapContainerRef}
+                      className="venue-map-container pnm-leaflet-map"
+                      role="region"
+                      aria-label={venue.name + ' interactive location map'}
+                      aria-busy={!mapReady && !mapError}
+                      tabIndex={0}
+                      data-map-foundation="shared-v3"
+                      data-map-ready={mapReady ? 'true' : 'false'}
+                    />
+                    {mapError && (
+                      <div className="pnm-map-error-state" role="alert">
+                        <p>{mapError}</p>
+                        <button
+                          type="button"
+                          onClick={function () {
+                            resetPokerMapRuntime();
+                            setMapLoadAttempt(function (value) { return value + 1; });
+                          }}
+                        >Retry Map</button>
+                      </div>
+                    )}
+                  </div>
+                </MapSurfaceFrame>
+                <div className="map-actions">
+                  <button
+                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('directions'); }}
+                    className="directions-btn"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                    </svg>
+                    Get Directions
+                  </button>
+                  <button
+                    onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
+                    className="viewmap-btn"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z" />
+                      <line x1="8" y1="2" x2="8" y2="18" />
+                      <line x1="16" y1="6" x2="16" y2="22" />
+                    </svg>
+                    View On Map
+                  </button>
+                  {venue.address && (
+                    <span className="map-address-text">
+                      {venue.address}{venue.city ? ', ' + venue.city : ''}{venue.state ? ', ' + venue.state : ''}
+                    </span>
+                  )}
+                </div>
+              </section>
+            )}
+
+            <div style={{ margin: '18px 0', display: 'grid', gap: 18 }}>
+              <SmarterAccountUnlockGate
+                variant="live-venue-intel"
+                context={`venue-${String(id || 'detail')}`}
+                title={`See Live Waitlists, Peak Hours & Seat Alerts At ${venue?.name || 'This Poker Room'} Free`}
+                redirectPath={`/hub/venues/${id || ''}`}
+              />
+              <SmarterConversionCta
+                eyebrow="Free Live Poker Room Companion"
+                title="Check In Live, Track Waitlists & Log Sessions Free"
+                description="Join Smarter.Poker Free To Check In At Live Poker Rooms, Save Favorite Venues, And Track Your Cash Game Profit."
+                primaryLabel="Create Free Account"
+                primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}&src=venue`}
+                secondaryLabel="Sign In"
+                secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}`}
+                highlights={['100% Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
+              />
+            </div>
 
             {/* ============================================ */}
             {/* BRAVO LIVE GAMES BANNER (top of page)        */}
@@ -2494,13 +2803,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             : ' Running')}
                     </span>
                     {allCountsSimulated && (
-                      <span className="bravo-live-count" style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.4)' }}
-                            title="Modeled from historical activity patterns, not a live observation">
+                      <span className="bravo-live-count" style={{ background: 'rgba(56, 189, 248,0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248,0.4)' }}
+                            title="Modeled From Historical Activity Patterns, Not A Live Observation">
                         Modeled
                       </span>
                     )}
                     {mixedCounts && (
-                      <span className="bravo-live-count" style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.4)' }}>
+                      <span className="bravo-live-count" style={{ background: 'rgba(56, 189, 248,0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248,0.4)' }}>
                         Mixed Sources
                       </span>
                     )}
@@ -2520,7 +2829,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         <div className="bravo-game-name">{g.game}</div>
                         <div className="bravo-game-stats">
                           <span className="bravo-game-tables">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={catalogOnly ? '#d8e4ec' : (allCountsSimulated || mixedCounts ? '#f59e0b' : '#4ade80')} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={catalogOnly ? '#d8e4ec' : (allCountsSimulated || mixedCounts ? '#38bdf8' : '#4ade80')} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <rect x="2" y="7" width="20" height="15" rx="2" ry="2" />
                               <path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" />
                             </svg>
@@ -2528,7 +2837,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           </span>
                           {waiting > 0 && (
                             <span className="bravo-game-waiting">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                 <circle cx="12" cy="12" r="10" />
                                 <polyline points="12 6 12 12 16 14" />
                               </svg>
@@ -2542,15 +2851,15 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
                 {waitlistOnly.length > 0 && (
                   <div style={{ padding: '8px 16px 4px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(245,158,11,0.7)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}>Waitlist Only</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(56, 189, 248,0.7)', letterSpacing: 1, marginBottom: 6 }}>Waitlist Only</div>
                     <div className="bravo-live-games-grid">
                       {waitlistOnly.map(function (g, idx) {
                         return (
-                          <div key={'wl-' + idx} className="bravo-live-game-card" style={{ borderColor: 'rgba(245,158,11,0.15)' }}>
+                          <div key={'wl-' + idx} className="bravo-live-game-card" style={{ borderColor: 'rgba(56, 189, 248,0.15)' }}>
                             <div className="bravo-game-name">{g.game}</div>
                             <div className="bravo-game-stats">
                               <span className="bravo-game-waiting">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                   <circle cx="12" cy="12" r="10" />
                                   <polyline points="12 6 12 12 16 14" />
                                 </svg>
@@ -2574,7 +2883,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <button
                     className="bravo-live-scroll-btn"
                     onClick={function () {
-                      var el = document.querySelector('.live-games-section');
+                      var el = document.querySelector('.live-games-section') || document.querySelector('[data-quiet-section="liveGames"]');
                       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }}
                   >
@@ -2597,7 +2906,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             {/* Contact & Info Section */}
-            <section className="info-section" aria-label="Venue Quick Facts and Contact Information">
+            <section className="info-section" aria-label="Venue Quick Facts And Contact Information">
               <h2 className="section-title">Contact &amp; Quick Facts</h2>
               <dl className="info-grid">
                 {/* Address */}
@@ -2612,11 +2921,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <dt className="info-label">Address</dt>
                     {venue.address && !locationConflict ? (
                       <dd className="info-value">
-                        <a href="#" onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }} className="info-link">
+                        <button
+                          type="button"
+                          onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
+                          className="info-link"
+                          style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', font: 'inherit', cursor: 'pointer' }}
+                        >
                           {venue.address}
                           {venue.city && (', ' + venue.city)}
                           {venue.state && (', ' + venue.state)}
-                        </a>
+                        </button>
                       </dd>
                     ) : (
                       <dd className="info-value">
@@ -2760,7 +3074,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
               {/* Structured Amenities & Services Comparative Matrix Table */}
               <div className="venue-amenities-matrix-wrap" style={{ marginTop: '20px', overflowX: 'auto' }}>
-                <table className="venue-amenities-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', overflow: 'hidden' }}>
+                <table className="venue-amenities-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: 0, overflow: 'hidden' }}>
                   <caption className="sr-only">
                     Venue Amenities, Stakes, And Services Matrix For {venue.name || 'Poker Venue'}
                   </caption>
@@ -2822,7 +3136,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <details key={qIdx} style={{
                       background: 'rgba(255, 255, 255, 0.03)',
                       border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: '8px',
+                      borderRadius: 0,
                       padding: '12px 14px',
                       color: '#e2e8f0'
                     }}>
@@ -2852,7 +3166,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 <div className="section-header-row">
                   <h2 className="section-title">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
-                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5C7 4 7 7 7" />
+                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5C7 4 7 7 7 7" />
                       <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5C17 4 17 7 17 7" />
                       <path d="M4 22h16" />
                       <path d="M10 22V2h4v20" />
@@ -2862,7 +3176,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </h2>
                 </div>
                 <div className="tournament-schedule-table-wrap" style={{ marginTop: '12px', overflowX: 'auto' }}>
-                  <table className="tournament-matrix-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', overflow: 'hidden' }}>
+                  <table className="tournament-matrix-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: 0, overflow: 'hidden' }}>
                     <caption className="sr-only">
                       Upcoming Poker Tournaments Schedule At {venue.name || 'This Venue'}
                     </caption>
@@ -2996,14 +3310,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* BEST TIME TO GO WIDGET                      */}
             {/* ============================================ */}
-            <BestTimeToGoWidget venueId={id} venueName={venue.name} />
+            <BestTimeToGoWidget venueId={id} venueName={venue.name} onAvailabilityChange={onBestTimeAvailability} />
 
             {/* Daily Tournaments Section */}
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <h2 className="section-title">Daily Tournament Schedule</h2>
                 <div className="schedule-table-matrix-wrap" style={{ overflowX: 'auto', marginTop: '12px' }}>
-                  <table className="daily-tournaments-matrix-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', overflow: 'hidden' }}>
+                  <table className="daily-tournaments-matrix-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: 0, overflow: 'hidden' }}>
                     <caption className="sr-only">
                       Daily Recurring Tournament Schedule At {venue.name || 'This Venue'}
                     </caption>
@@ -3058,7 +3372,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <h2 className="section-title">Daily Tournament Schedule</h2>
                 <div className="empty-tournaments">
-                  <p>{venue.schedule_read_error ? 'Tournament Schedule Could Not Be Loaded. Please Try Again.' : 'Tournament Schedule Data Is Being Collected For This Venue.'}</p>
+                  <p>{venueScheduleFreshnessCopy(venue.schedule_freshness, { readError: Boolean(venue.schedule_read_error) }).emptyMessage}</p>
                   {venue.poker_atlas_url && (
                     <a href={venue.poker_atlas_url} target="_blank" rel="noopener noreferrer" className="pa-link">
                       Check Venue Website For Current Schedule
@@ -3068,21 +3382,25 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </PokerNearMePanelShell>
             )}
 
-            {/* Last Scraped Badge */}
-            {venue.last_scraped && (
-              <div
-                className="last-scraped-badge"
-                // The date formats in the server's timezone first and the
-                // visitor's after hydration, which is not a real mismatch.
-                suppressHydrationWarning
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '4px', verticalAlign: 'middle' }}>
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-                Data Last Updated: {new Date(venue.last_scraped).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-              </div>
-            )}
+            {/* Schedule Freshness Badge: cites the collector's last verified
+                read and says plainly when it is older than
+                SCHEDULE_STALE_AFTER_DAYS (venueScheduleFreshness.mjs). */}
+            {(function () {
+              var freshnessCopy = venueScheduleFreshnessCopy(venue.schedule_freshness);
+              if (!freshnessCopy.badge) return null;
+              return (
+                <div
+                  className={'last-scraped-badge' + (freshnessCopy.isStale ? ' is-stale' : '')}
+                  data-schedule-freshness={venue.schedule_freshness ? venue.schedule_freshness.status : 'unknown'}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#86daff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '4px', verticalAlign: 'middle' }} aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                  {freshnessCopy.badge}
+                </div>
+              );
+            })()}
 
             {/* Venue News & Updates Section */}
             {venue.venue_news && venue.venue_news.length > 0 && (
@@ -3149,12 +3467,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                   </svg>
                   {venue && venue.name ? venue.name + ' Waiting List' : 'Club Commander Waiting List'}
-                  <span className="live-count-badge" style={{ background: 'rgba(76, 175, 80, 0.15)', color: '#4CAF50', borderColor: '#4CAF5040' }}>LIVE</span>
+                  <span className="live-count-badge" style={{ background: 'rgba(134, 218, 255, 0.12)', color: '#bfe6ff', borderColor: 'rgba(134, 218, 255, 0.35)' }}>Live</span>
                 </h2>
 
                 <div className="waitlist-board">
                   {waitlistData.map(function (wl, colIdx) {
-                    var tabColors = ['#ffffff', '#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#F44336', '#00BCD4'];
+                    var tabColors = ['#ffffff', '#4CAF50', '#2196F3', '#13a4ec', '#2782b0', '#F44336', '#00BCD4'];
                     var tabColor = tabColors[colIdx % tabColors.length];
                     var gameLabel = (wl.stakes || '') + ' ' + formatGameType(wl.game_type);
 
@@ -3202,7 +3520,29 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* LIVE GAMES SECTION                           */}
             {/* ============================================ */}
-            <PokerNearMePanelShell as="section" className="live-games-section venue-console-body">
+            {quietRows.length > 0 && (
+              <section className="venue-quiet-group" aria-labelledby="venue-quiet-title" data-venue-quiet-group="true">
+                <h2 id="venue-quiet-title" className="venue-quiet-group__title">Not Yet Available</h2>
+                <ul className="venue-quiet-group__list">
+                  {quietRows.map(function (row) {
+                    return (
+                      <li key={row.key} id={row.anchor || undefined} className="venue-quiet-row" data-quiet-section={row.key}>
+                        <span className="venue-quiet-row__copy">
+                          <span className="venue-quiet-row__label">{row.label}</span>
+                          <span className="venue-quiet-row__note">{row.note}</span>
+                        </span>
+                        {row.action ? (
+                          <button type="button" className="venue-quiet-row__action" onClick={row.action.onClick}>{row.action.label}</button>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {!liveGamesQuiet && (
+            <PokerNearMePanelShell as="section" className="live-games-section venue-console-body" id="live-games-section">
               <div className="section-header-row">
                 <h2 className="section-title">
                   <PokerNearMeConsoleIcon name="live-games" />
@@ -3243,7 +3583,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       <input
                         type="text"
                         className="form-input"
-                        placeholder="e.g. 1/2, 2/5"
+                        placeholder="Example: 1/2, 2/5"
                         value={reportForm.stakes}
                         onChange={function (e) { setReportForm(Object.assign({}, reportForm, { stakes: e.target.value })); }}
                         required
@@ -3287,7 +3627,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   {reportError && (
                     <div role="alert" style={{
                       background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)',
-                      borderRadius: 8, padding: '10px 14px', marginBottom: 12,
+                      borderRadius: 0, padding: '10px 14px', marginBottom: 12,
                       color: '#ef4444', fontSize: 13, fontWeight: 600,
                     }}>
                       {reportError}
@@ -3345,10 +3685,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               )}
             </PokerNearMePanelShell>
+            )}
 
             {/* ============================================ */}
             {/* CHECK-INS SECTION                            */}
             {/* ============================================ */}
+            {!checkinsQuiet && (
             <section id="checkins-section" className="checkins-section">
               <div className="section-header-row">
                 <h2 className="section-title">
@@ -3383,7 +3725,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px',
                   background: 'rgba(0,212,255,0.06)', border: '1px solid rgba(0,212,255,0.15)',
-                  borderRadius: 10, marginBottom: 12
+                  borderRadius: 0, marginBottom: 12
                 }}>
                   <div style={{ display: 'flex' }}>
                     {whosHere.people.slice(0, 4).map(function(p, i) {
@@ -3435,7 +3777,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     onClick={function() { router.push('/hub/social-media?checkin_venue=' + encodeURIComponent(venue?.name || '') + '&checkin_id=' + id); }}
                     style={{
                       background: 'rgba(0,212,255,0.15)', border: '1px solid rgba(0,212,255,0.3)',
-                      borderRadius: 6, padding: '4px 10px', color: '#00D4FF',
+                      borderRadius: 0, padding: '4px 10px', color: '#00D4FF',
                       fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap'
                     }}
                   >
@@ -3509,7 +3851,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               {checkinError && (
                 <div style={{
                   background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)',
-                  borderRadius: 8, padding: '10px 14px', marginTop: 12,
+                  borderRadius: 0, padding: '10px 14px', marginTop: 12,
                   color: '#ef4444', fontSize: 13, fontWeight: 600,
                   display: 'flex', alignItems: 'center', gap: 8
                 }}>
@@ -3518,24 +3860,25 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               )}
             </section>
+            )}
 
             {/* ============================================ */}
             {/* VENUE LEADERBOARD                           */}
             {/* ============================================ */}
             {venueLeaderboard.length > 0 && (
-              <section style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', padding: 16, marginBottom: 16 }}>
+              <section style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)', padding: 16, marginBottom: 16 }}>
                 <h3 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
                   Top Check-In Players
                 </h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {venueLeaderboard.map(function (leader, idx) {
-                    var medal = idx === 0 ? '#ffffff' : idx === 1 ? '#C0C0C0' : idx === 2 ? '#CD7F32' : 'rgba(255,255,255,0.2)';
+                    var medal = idx === 0 ? '#ffffff' : idx === 1 ? '#C0C0C0' : idx === 2 ? '#3299cd' : 'rgba(255,255,255,0.2)';
                     return (
                       <div key={leader.user_id} style={{
                         display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
-                        borderRadius: 8, background: idx < 3 ? 'rgba(245,158,11,0.06)' : 'transparent',
-                        border: idx < 3 ? '1px solid rgba(245,158,11,0.15)' : '1px solid rgba(255,255,255,0.05)'
+                        borderRadius: 0, background: idx < 3 ? 'rgba(56, 189, 248,0.06)' : 'transparent',
+                        border: idx < 3 ? '1px solid rgba(56, 189, 248,0.15)' : '1px solid rgba(255,255,255,0.05)'
                       }}>
                         <div style={{
                           width: 28, height: 28, borderRadius: '50%', background: medal,
@@ -3555,7 +3898,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           </div>
                           {leader.username && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>@{leader.username}</div>}
                         </div>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: '#f59e0b' }}>{leader.count}</div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: '#38bdf8' }}>{leader.count}</div>
                       </div>
                     );
                   })}
@@ -3567,7 +3910,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* 7-DAY ACTIVITY CHART                        */}
             {/* ============================================ */}
             {venueActivity.days.length > 0 && venueActivity.days.some(function(d) { return d.count > 0; }) && (
-              <section style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', padding: 16, marginBottom: 16 }}>
+              <section style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)', padding: 16, marginBottom: 16 }}>
                 <h3 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
                   7-Day Check-In Activity
@@ -3594,22 +3937,22 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* POPULAR HOURS (REPLACED WITH PeakHoursHeatmap) */}
             {/* ============================================ */}
-            <section style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', padding: 16, marginBottom: 16, position: 'relative' }}>
+            <section hidden={popularTimesQuiet || undefined} className="venue-popular-times" style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)', padding: 16, marginBottom: 16, position: 'relative' }}>
               <h3 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#86daff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 Popular Times Heatmap
               </h3>
               
               {!isVip ? (
                 <div style={{ position: 'relative' }}>
                   <div style={{ filter: 'blur(8px)', opacity: 0.5, pointerEvents: 'none' }}>
-                    <PeakHoursHeatmap venueId={id} />
+                    <PeakHoursHeatmap venueId={id} onAvailabilityChange={onPopularTimesAvailability} />
                   </div>
                   <div style={{
                     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
                     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 10
                   }}>
-                    <span style={{ fontSize: 32, marginBottom: 8 }}>🔒</span>
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#bdd0e2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginBottom: 8 }}><rect x="4" y="11" width="16" height="10" rx="1" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
                     <h4 style={{ color: '#fff', margin: '0 0 8px', fontSize: 16, fontWeight: 800 }}>VIP Feature</h4>
                     <p style={{ color: '#a0aec0', fontSize: 13, marginBottom: 16, textAlign: 'center', maxWidth: 220 }}>
                       Upgrade To View Peak Hour Predictions And Avoid Long Wait Lists.
@@ -3618,9 +3961,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       onClick={() => guardAction(() => {})}
                       className="peak-analytics-upgrade"
                       style={{
-                        background: 'linear-gradient(90deg, #d4a853, #b8860b)',
-                        color: '#000', border: 'none', borderRadius: 8, padding: '10px 20px',
-                        fontSize: 14, fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 15px rgba(212, 168, 83, 0.4)'
+                        background: 'linear-gradient(90deg, #2563eb, #1d4ed8)',
+                        color: '#ffffff', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: '10px 20px',
+                        fontSize: 14, fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 15px rgba(37, 99, 235, 0.35)'
                       }}
                     >
                       Unlock Peak Analytics
@@ -3629,21 +3972,22 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </div>
                 </div>
               ) : (
-                <PeakHoursHeatmap venueId={id} />
+                <PeakHoursHeatmap venueId={id} onAvailabilityChange={onPopularTimesAvailability} />
               )}
             </section>
 
             {/* ============================================ */}
             {/* REVIEWS & RATINGS SECTION (REPLACED WITH VenueReviews) */}
             {/* ============================================ */}
-            <section id="reviews-section" className="reviews-section">
-              <VenueReviews venueId={id} venueName={venue?.name} defaultOpen={showReviewForm} />
+            <section id={reviewsQuiet ? undefined : 'reviews-section'} hidden={reviewsQuiet || undefined} className="reviews-section">
+              <VenueReviews venueId={id} venueName={venue?.name} defaultOpen={showReviewForm} openFormRequest={reviewOpenRequest} onAvailabilityChange={onReviewsAvailability} />
             </section>
 
             {/* ============================================ */}
             {/* ACTIVITY FEED SECTION                        */}
             {/* ============================================ */}
-            <section className="activity-section">
+            {!activityQuiet && (
+            <section className="activity-section" id="activity-section">
               <div className="section-header-row">
                 <h2 className="section-title">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>
@@ -3663,7 +4007,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               {showPostForm && (
                 <form className="inline-form" onSubmit={handlePostActivity}>
                   <div className="form-group">
-                    <label className="form-label">What&apos;S Happening?</label>
+                    <label className="form-label">What Is Happening?</label>
                     <textarea
                       className="form-textarea"
                       rows="3"
@@ -3725,6 +4069,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               )}
             </section>
+            )}
 
             {/* ============================================ */}
             {/* PROMOTIONS SECTION                            */}
@@ -3879,7 +4224,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .cash-game-schedule-section {
           background: var(--metal-bg, #0d1117);
           border: 1px solid rgba(0, 212, 255, 0.12);
-          border-radius: 16px;
+          border-radius: 0;
           padding: 20px;
           margin: 0 16px 20px;
         }
@@ -3892,7 +4237,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .game-schedule-day {
           background: rgba(255, 255, 255, 0.02);
           border: 1px solid rgba(255, 255, 255, 0.06);
-          border-radius: 12px;
+          border-radius: 0;
           padding: 12px 16px;
           transition: all 0.2s;
         }
@@ -3934,7 +4279,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           gap: 10px;
           padding: 8px 12px;
           background: rgba(255, 255, 255, 0.03);
-          border-radius: 8px;
+          border-radius: 0;
           border: 1px solid rgba(255, 255, 255, 0.04);
           flex-wrap: wrap;
         }
@@ -3948,7 +4293,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .game-schedule-game-name {
           font-size: 14px;
           font-weight: 700;
-          color: #d4a853;
+          color: #38bdf8;
           white-space: nowrap;
         }
         .game-schedule-time {
@@ -3975,7 +4320,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .game-schedule-empty p { margin: 0 0 12px; }
         .game-schedule-delete-btn {
           padding: 4px 10px;
-          border-radius: 6px;
+          border-radius: 0;
           border: 1px solid rgba(239, 68, 68, 0.3);
           background: rgba(239, 68, 68, 0.1);
           color: #ef4444;
@@ -3995,7 +4340,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 16px;
           background: rgba(0, 212, 255, 0.04);
           border: 1px solid rgba(0, 212, 255, 0.15);
-          border-radius: 12px;
+          border-radius: 0;
         }
         .editor-subtitle {
           font-size: 14px;
@@ -4015,7 +4360,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .schedule-add-btn {
           padding: 10px 24px;
-          border-radius: 10px;
+          border-radius: 0;
           border: 1px solid rgba(0, 212, 255, 0.3);
           background: rgba(0, 212, 255, 0.12);
           color: #00D4FF;
@@ -4107,7 +4452,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 10px 24px;
           background: rgba(0, 212, 255, 0.15);
           border: 1px solid #00D4FF;
-          border-radius: 8px;
+          border-radius: 0;
           color: #00D4FF;
           font-size: 14px;
           font-weight: 600;
@@ -4169,11 +4514,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .featured-badge {
           display: inline-block;
           padding: 3px 12px;
-          border-radius: 20px;
+          border-radius: 0;
           font-size:12px;
           font-weight: 700;
           letter-spacing: 0.5px;
-          text-transform: uppercase;
           background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(0, 212, 255, 0.1));
           border: 1px solid rgba(0, 212, 255, 0.4);
           color: #00D4FF;
@@ -4183,11 +4527,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           align-items: center;
           gap: 4px;
           padding: 3px 12px;
-          border-radius: 20px;
+          border-radius: 0;
           font-size:12px;
           font-weight: 700;
           letter-spacing: 0.5px;
-          text-transform: uppercase;
           background: rgba(34, 197, 94, 0.12);
           border: 1px solid rgba(34, 197, 94, 0.3);
           color: #22c55e;
@@ -4215,6 +4558,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         /* Action Buttons */
         .action-buttons {
           display: flex;
+          flex-wrap: wrap;
           gap: 10px;
           margin-top: 20px;
         }
@@ -4246,7 +4590,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size: 12px;
           font-weight: 800;
           letter-spacing: .08em;
-          text-transform: uppercase;
           cursor: pointer;
         }
         .venue-action-notice button:focus-visible {
@@ -4258,7 +4601,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           align-items: center;
           gap: 8px;
           padding: 10px 20px;
-          border-radius: 8px;
+          border-radius: 0;
           font-size: 14px;
           font-weight: 600;
           cursor: pointer;
@@ -4280,6 +4623,22 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           border-color: #00D4FF;
           color: #00D4FF;
         }
+        .stake-alert-btn {
+          min-height: 44px;
+          background: #0b1120;
+          border: 1px solid #1e3a5f;
+          color: #38bdf8;
+        }
+        .stake-alert-btn:hover {
+          background: #2563eb;
+          border-color: #38bdf8;
+          color: #ffffff;
+        }
+        .stake-alert-btn.active {
+          background: rgba(37, 99, 235, 0.22);
+          border-color: #38bdf8;
+          color: #ffffff;
+        }
         .share-btn {
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.15);
@@ -4296,7 +4655,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           min-width: 20px;
           height: 20px;
           padding: 0 6px;
-          border-radius: 10px;
+          border-radius: 0;
           background: rgba(0, 212, 255, 0.2);
           font-size:12px;
           font-weight: 700;
@@ -4328,7 +4687,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .section-action-btn {
           flex-shrink: 0;
           padding: 8px 18px;
-          border-radius: 8px;
+          border-radius: 0;
           font-size: 13px;
           font-weight: 600;
           cursor: pointer;
@@ -4358,7 +4717,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           display: flex;
           align-items: center;
           gap: 13px;
-          border: 1px solid rgba(214, 168, 75, 0.42);
+          border: 1px solid rgba(75, 168, 214, 0.42);
           border-radius: 3px;
           background: linear-gradient(90deg, rgba(28, 21, 9, 0.96), rgba(7, 10, 14, 0.96));
           box-shadow: inset 0 1px rgba(255, 255, 255, 0.04), 0 14px 28px rgba(0, 0, 0, 0.28);
@@ -4368,16 +4727,15 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           height: 11px;
           flex: 0 0 11px;
           transform: rotate(45deg);
-          border: 1px solid #d6a84b;
+          border: 1px solid #4ba8d6;
           background: #2b210e;
-          box-shadow: 0 0 12px rgba(214, 168, 75, 0.45);
+          box-shadow: 0 0 12px rgba(75, 168, 214, 0.45);
         }
         .venue-location-integrity strong {
           display: block;
-          color: #ead29b;
+          color: #9bd0ea;
           font-size:12px;
           letter-spacing: 0.12em;
-          text-transform: uppercase;
         }
         .venue-location-integrity p {
           margin: 4px 0 0;
@@ -4397,7 +4755,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 14px 16px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 10px;
+          border-radius: 0;
           backdrop-filter: blur(12px);
           transition: border-color 0.2s;
         }
@@ -4412,7 +4770,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           align-items: center;
           justify-content: center;
           background: rgba(0, 212, 255, 0.08);
-          border-radius: 8px;
+          border-radius: 0;
         }
         .info-content {
           display: flex;
@@ -4423,8 +4781,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .info-label {
           font-size:12px;
           font-weight: 600;
-          color: #64748b;
-          text-transform: uppercase;
+          color: #9fbacc;
           letter-spacing: 0.5px;
         }
         .info-value {
@@ -4435,7 +4792,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           word-break: break-word;
         }
         .info-value.muted {
-          color: #475569;
+          color: #9fbacc;
           font-style: italic;
         }
         .info-value.has-yes {
@@ -4443,11 +4800,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .info-link {
           color: #00D4FF;
+          display: inline-flex;
+          align-items: center;
+          min-height: 44px;
           text-decoration: none;
           transition: color 0.2s;
         }
         .info-link:hover {
-          color: #e8c374;
+          color: #74c1e8;
           text-decoration: underline;
         }
 
@@ -4465,7 +4825,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .day-group {
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 12px;
+          border-radius: 0;
           overflow: hidden;
           backdrop-filter: blur(12px);
         }
@@ -4490,10 +4850,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .today-badge {
           font-size:12px;
           font-weight: 700;
-          text-transform: uppercase;
           letter-spacing: 0.5px;
           padding: 2px 10px;
-          border-radius: 10px;
+          border-radius: 0;
           background: rgba(0, 212, 255, 0.15);
           border: 1px solid rgba(0, 212, 255, 0.3);
           color: #00D4FF;
@@ -4508,7 +4867,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 10px 14px;
           background: rgba(255, 255, 255, 0.02);
           border: 1px solid rgba(255, 255, 255, 0.05);
-          border-radius: 8px;
+          border-radius: 0;
           transition: border-color 0.2s;
         }
         .schedule-card:hover {
@@ -4543,8 +4902,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           font-weight: 600;
           padding: 3px 10px;
-          border-radius: 6px;
-          text-transform: uppercase;
+          border-radius: 0;
           letter-spacing: 0.3px;
         }
         .detail-chip.game-type {
@@ -4553,9 +4911,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           border: 1px solid rgba(59, 130, 246, 0.2);
         }
         .detail-chip.format {
-          background: rgba(139, 92, 246, 0.12);
-          color: #a78bfa;
-          border: 1px solid rgba(139, 92, 246, 0.2);
+          background: rgba(56, 189, 248, 0.12);
+          color: #86daff;
+          border: 1px solid rgba(56, 189, 248, 0.2);
         }
         .detail-chip.guaranteed {
           background: rgba(34, 197, 94, 0.12);
@@ -4576,7 +4934,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 32px 24px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 12px;
+          border-radius: 0;
         }
         .empty-tournaments p {
           color: #64748b;
@@ -4600,12 +4958,19 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           margin: 12px auto 0;
           padding: 8px 16px;
           font-size: 12px;
-          color: #22c55e;
-          background: rgba(34, 197, 94, 0.06);
-          border: 1px solid rgba(34, 197, 94, 0.2);
-          border-radius: 8px;
+          /* #SmarterDesign: a data date is support text, so silver ink; green is for real success. */
+          color: #c3cfdb;
+          background: rgba(134, 218, 255, 0.05);
+          border: 1px solid rgba(170, 184, 196, 0.22);
+          border-radius: 0;
           text-align: center;
           font-weight: 500;
+        }
+        /* An out-of-date schedule is called out in white over an ice-blue rim,
+           never warning yellow or orange (#SmarterDesign palette). */
+        .last-scraped-badge.is-stale {
+          color: #ffffff;
+          border-color: rgba(116, 223, 255, 0.55);
         }
 
         /* Venue News Section */
@@ -4622,7 +4987,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .venue-news-card {
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 12px;
+          border-radius: 0;
           overflow: hidden;
           transition: border-color 0.2s, transform 0.2s;
         }
@@ -4679,7 +5044,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .inline-form {
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(0, 212, 255, 0.2);
-          border-radius: 12px;
+          border-radius: 0;
           padding: 20px;
           margin-bottom: 16px;
           display: flex;
@@ -4700,7 +5065,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size: 12px;
           font-weight: 600;
           color: #94a3b8;
-          text-transform: uppercase;
           letter-spacing: 0.5px;
         }
         .form-input,
@@ -4710,7 +5074,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 10px 14px;
           background: rgba(15, 23, 42, 0.8);
           border: 1px solid rgba(255, 255, 255, 0.1);
-          border-radius: 8px;
+          border-radius: 0;
           color: #e2e8f0;
           font-size: 14px;
           font-family: inherit;
@@ -4740,7 +5104,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 10px 24px;
           background: rgba(0, 212, 255, 0.15);
           border: 1px solid #00D4FF;
-          border-radius: 8px;
+          border-radius: 0;
           color: #00D4FF;
           font-size: 14px;
           font-weight: 600;
@@ -4764,7 +5128,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 10px 20px;
           background: transparent;
           border: 1px solid rgba(255, 255, 255, 0.12);
-          border-radius: 8px;
+          border-radius: 0;
           color: #94a3b8;
           font-size: 14px;
           font-weight: 600;
@@ -4785,14 +5149,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 40px 24px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 12px;
+          border-radius: 0;
           display: flex;
           flex-direction: column;
           align-items: center;
           gap: 12px;
         }
         .empty-section-card p {
-          color: #64748b;
+          color: #9fbacc;
           font-size: 14px;
           margin: 0;
           max-width: 360px;
@@ -4811,7 +5175,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           display: flex;
           gap: 0;
           border: 1px solid rgba(255,255,255,0.1);
-          border-radius: 12px;
+          border-radius: 0;
           overflow: hidden;
           background: rgba(10, 22, 40, 0.8);
         }
@@ -4834,7 +5198,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-weight: 800;
           color: #fff;
           letter-spacing: 0.06em;
-          text-transform: uppercase;
           text-shadow: 0 1px 3px rgba(0,0,0,0.5);
         }
         .waitlist-column-body {
@@ -4873,7 +5236,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           font-weight: 700;
           color: rgba(255,255,255,0.5);
-          text-transform: uppercase;
           letter-spacing: 0.08em;
           border-top: 1px solid rgba(255,255,255,0.08);
           background: rgba(255,255,255,0.03);
@@ -4891,9 +5253,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           color: #fff;
           font-size: 14px;
           font-weight: 700;
-          text-transform: uppercase;
           letter-spacing: 0.06em;
-          border-radius: 8px;
+          border-radius: 0;
           text-decoration: none;
           transition: all 0.2s ease;
         }
@@ -4906,7 +5267,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           color: rgba(255,255,255,0.3);
           letter-spacing: 0.06em;
-          text-transform: uppercase;
         }
 
         /* ========================================= */
@@ -4921,10 +5281,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           display: inline-block;
           margin-left: 10px;
           padding: 2px 10px;
-          border-radius: 10px;
+          border-radius: 0;
           font-size:12px;
           font-weight: 700;
-          text-transform: uppercase;
           letter-spacing: 0.3px;
           background: rgba(34, 197, 94, 0.12);
           border: 1px solid rgba(34, 197, 94, 0.25);
@@ -4940,7 +5299,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 16px 18px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(0, 212, 255, 0.15);
-          border-radius: 12px;
+          border-radius: 0;
           backdrop-filter: blur(12px);
           transition: border-color 0.2s;
         }
@@ -4958,7 +5317,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size: 13px;
           font-weight: 700;
           color: #00D4FF;
-          text-transform: uppercase;
           letter-spacing: 0.3px;
         }
         .live-game-stakes {
@@ -5024,7 +5382,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           align-items: center;
           gap: 6px;
           padding: 6px 14px;
-          border-radius: 8px;
+          border-radius: 0;
           font-size: 13px;
           font-weight: 600;
           background: rgba(34, 197, 94, 0.1);
@@ -5040,7 +5398,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 12px 16px;
           background: rgba(34, 197, 94, 0.08);
           border: 1px solid rgba(34, 197, 94, 0.2);
-          border-radius: 10px;
+          border-radius: 0;
           color: #4ade80;
           font-size: 14px;
           font-weight: 500;
@@ -5058,7 +5416,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 12px 16px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 10px;
+          border-radius: 0;
           transition: border-color 0.2s;
         }
         .checkin-item:hover {
@@ -5118,7 +5476,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 20px 24px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 12px;
+          border-radius: 0;
           margin-bottom: 16px;
         }
         .rating-overview {
@@ -5196,7 +5554,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 16px 18px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 12px;
+          border-radius: 0;
           transition: border-color 0.2s;
         }
         .review-card:hover {
@@ -5218,14 +5576,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           width: 32px;
           height: 32px;
           border-radius: 50%;
-          background: rgba(139, 92, 246, 0.15);
-          border: 1px solid rgba(139, 92, 246, 0.3);
+          background: rgba(56, 189, 248, 0.15);
+          border: 1px solid rgba(56, 189, 248, 0.3);
           display: flex;
           align-items: center;
           justify-content: center;
           font-size: 13px;
           font-weight: 700;
-          color: #a78bfa;
+          color: #86daff;
           flex-shrink: 0;
         }
         .review-name {
@@ -5272,7 +5630,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 16px 18px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 12px;
+          border-radius: 0;
           transition: border-color 0.2s;
         }
         .activity-card:hover {
@@ -5288,10 +5646,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .activity-type-badge {
           display: inline-block;
           padding: 3px 10px;
-          border-radius: 6px;
+          border-radius: 0;
           font-size:12px;
           font-weight: 700;
-          text-transform: uppercase;
           letter-spacing: 0.3px;
           border: 1px solid;
         }
@@ -5326,7 +5683,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .claim-cta-card {
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(0, 212, 255, 0.15);
-          border-radius: 12px;
+          border-radius: 0;
           padding: 28px 24px;
           text-align: center;
         }
@@ -5357,7 +5714,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 12px 28px;
           background: rgba(0, 212, 255, 0.12);
           border: 1px solid #00D4FF;
-          border-radius: 8px;
+          border-radius: 0;
           color: #00D4FF;
           font-size: 15px;
           font-weight: 700;
@@ -5377,7 +5734,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           align-items: center;
           gap: 16px;
           padding: 20px 24px;
-          border-radius: 12px;
+          border-radius: 0;
         }
         .claim-verified-card {
           background: rgba(34, 197, 94, 0.06);
@@ -5435,7 +5792,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 0 24px;
         }
         .venue-map-wrapper {
-          border-radius: 12px;
+          border-radius: 0;
           overflow: hidden;
           border: 1px solid rgba(255, 255, 255, 0.08);
         }
@@ -5458,7 +5815,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 10px 24px;
           background: rgba(0, 212, 255, 0.12);
           border: 1px solid #00D4FF;
-          border-radius: 8px;
+          border-radius: 0;
           color: #00D4FF;
           font-size: 14px;
           font-weight: 700;
@@ -5480,7 +5837,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 8px 16px;
           background: rgba(255, 255, 255, 0.04);
           border: 1px solid rgba(148, 163, 184, 0.2);
-          border-radius: 8px;
+          border-radius: 0;
           color: rgba(148, 163, 184, 0.7);
           font-size: 13px;
           font-weight: 600;
@@ -5520,7 +5877,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 16px 18px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(0, 212, 255, 0.12);
-          border-radius: 12px;
+          border-radius: 0;
           transition: border-color 0.2s;
         }
         .promo-card:hover {
@@ -5536,10 +5893,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .promo-badge {
           display: inline-block;
           padding: 3px 10px;
-          border-radius: 6px;
+          border-radius: 0;
           font-size:12px;
           font-weight: 700;
-          text-transform: uppercase;
           letter-spacing: 0.3px;
           background: rgba(74, 222, 128, 0.15);
           border: 1px solid rgba(74, 222, 128, 0.3);
@@ -5582,7 +5938,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 14px 18px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 12px;
+          border-radius: 0;
           text-decoration: none;
           transition: all 0.2s;
           cursor: pointer;
@@ -5602,7 +5958,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           font-weight: 700;
           color: #00D4FF;
-          text-transform: uppercase;
           letter-spacing: 0.5px;
         }
         .related-series-name {
@@ -5659,7 +6014,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 14px 18px;
           background: rgba(15, 23, 42, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 12px;
+          border-radius: 0;
           text-decoration: none;
           transition: all 0.2s;
           cursor: pointer;
@@ -5687,8 +6042,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .nearby-venue-type {
           font-size:12px;
           font-weight: 600;
-          color: #64748b;
-          text-transform: uppercase;
+          color: #9fbacc;
           letter-spacing: 0.3px;
         }
         .nearby-venue-distance {
@@ -5714,7 +6068,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         .bravo-live-banner > * {
           background: linear-gradient(135deg, rgba(34, 197, 94, 0.08) 0%, rgba(0, 212, 255, 0.06) 100%);
           border: 1px solid rgba(34, 197, 94, 0.25);
-          border-radius: 16px;
+          border-radius: 0;
           box-shadow: 0 0 24px rgba(34, 197, 94, 0.08), 0 4px 16px rgba(0, 0, 0, 0.3);
         }
         .bravo-live-banner {
@@ -5726,7 +6080,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 16px 20px 12px;
           background: linear-gradient(135deg, rgba(34, 197, 94, 0.10) 0%, rgba(0, 212, 255, 0.06) 100%);
           border: 1px solid rgba(34, 197, 94, 0.28);
-          border-radius: 16px 16px 0 0;
+          border-radius: 0 16px 0 0;
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -5758,7 +6112,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           color: #4ade80;
           margin: 0;
           letter-spacing: 0.3px;
-          text-transform: uppercase;
         }
         .bravo-live-count {
           font-size: 13px;
@@ -5767,7 +6120,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           background: rgba(34, 197, 94, 0.2);
           border: 1px solid rgba(34, 197, 94, 0.35);
           padding: 4px 12px;
-          border-radius: 20px;
+          border-radius: 0;
           letter-spacing: 0.3px;
         }
         .bravo-live-updated {
@@ -5788,7 +6141,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 10px 14px;
           background: rgba(34, 197, 94, 0.06);
           border: 1px solid rgba(34, 197, 94, 0.15);
-          border-radius: 10px;
+          border-radius: 0;
           transition: all 0.2s;
         }
         .bravo-live-game-card:hover {
@@ -5802,7 +6155,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-weight: 700;
           color: #f1f5f9;
           margin-bottom: 6px;
-          text-transform: uppercase;
           letter-spacing: 0.2px;
           line-height: 1.3;
         }
@@ -5826,7 +6178,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           gap: 4px;
           font-size: 12px;
           font-weight: 600;
-          color: #f59e0b;
+          color: #38bdf8;
         }
         .bravo-live-footer {
           padding: 10px 16px;
@@ -5842,7 +6194,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size:12px;
           color: rgba(255, 255, 255, 0.35);
           letter-spacing: 0.3px;
-          text-transform: uppercase;
           font-weight: 600;
         }
         .bravo-live-scroll-btn {
@@ -5856,7 +6207,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           padding: 6px 14px;
           background: rgba(0, 212, 255, 0.12);
           border: 1px solid rgba(0, 212, 255, 0.25);
-          border-radius: 8px;
+          border-radius: 0;
           color: #00D4FF;
           font-size: 12px;
           font-weight: 700;

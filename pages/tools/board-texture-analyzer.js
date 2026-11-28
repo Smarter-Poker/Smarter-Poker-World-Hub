@@ -16,8 +16,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderBoardTextureAnalyzerMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const RANK_VALUES = {
@@ -213,6 +219,11 @@ export default function BoardTextureAnalyzerPage() {
       setScenario(String(q.scenario));
     }
   }, [router.isReady, router.query]);
+
+  useSolvedSpotUrlSync({
+    flop: `${card1.rank}${card1.suit}${card2.rank}${card2.suit}${card3.rank}${card3.suit}`,
+    scenario,
+  });
 
   const analysis = useMemo(() => {
     const cards = [card1, card2, card3];
@@ -435,7 +446,7 @@ export default function BoardTextureAnalyzerPage() {
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#f2b84b',
+                color: '#38bdf8',
                 background: '#101a20',
                 border: '1px solid #334155',
                 borderRadius: '2px',
@@ -453,9 +464,19 @@ export default function BoardTextureAnalyzerPage() {
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> Optimal Flop Continuation Betting Is Dictated By <strong>Range Advantage</strong> (Overall Equity Across All Combos) And <strong>Nut Advantage</strong> (Concentration Of Top Sets, Two Pairs, And Straights). Static High-Card Boards Favor High-Frequency <strong>33% Small Range Bets</strong>, While Dynamic Connected Two-Tone Boards Demand <strong>66%-75% Polarized Bets</strong> Or High Check Frequencies.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> Optimal Flop Continuation Betting Is Dictated By <strong>Range Advantage</strong> (Overall Equity Across All Combos) And <strong>Nut Advantage</strong> (Concentration Of Top Sets, Two Pairs, And Straights). Static High-Card Boards Favor High-Frequency <strong>33% Small Range Bets</strong>, While Dynamic Connected Two-Tone Boards Demand <strong>66%-75% Polarized Bets</strong> Or High Check Frequencies.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Flop Board Texture And C-Bet Analyzer"
+              toolPath={canonicalPath}
+              summaryText={`Flop ${analysis.flopString} (${analysis.suitTexture}, Connectedness ${analysis.connectedness}/100): ${analysis.strategyLabel} (${analysis.smallBetPct}% Small / ${analysis.bigBetPct}% Big / ${analysis.checkPct}% Check)`}
+              presets={PRESET_BOARDS}
+              onSelectPreset={applyPreset}
+              activePresetId={analysis.flopString}
+            />
+          </>
         )}
 
         <section
@@ -596,7 +617,7 @@ export default function BoardTextureAnalyzerPage() {
                 padding: 12,
               }}
             >
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#f2b84b', marginBottom: 8 }}>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 8 }}>
                 Pre-Flop Scenario
                 <select
                   value={scenario}
@@ -637,11 +658,11 @@ export default function BoardTextureAnalyzerPage() {
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Recommended GTO C-Bet Strategy
               </div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#f2b84b', marginTop: 6 }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: '#38bdf8', marginTop: 6 }}>
                 {analysis.strategyLabel}
               </div>
               <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 4 }}>
@@ -692,6 +713,26 @@ export default function BoardTextureAnalyzerPage() {
           </div>
         </section>
 
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="board-texture-analyzer"
+              toolName="Flop Board Texture & C-Bet Analyzer"
+              eyebrow="Free Texture Cloud Sync"
+              title="Save This Flop Texture & C-Bet Analysis Free"
+              description="Store Flop Connectedness Scores, Suit Textures & GTO C-Bet Frequency Splits In Your Free Account."
+              ctaLabel="Save Flop Analysis Free"
+              summaryText={`Flop ${analysis.flopString} (${analysis.suitTexture}, Connectedness ${analysis.connectedness}/100): ${analysis.strategyLabel} (${analysis.smallBetPct}% Small / ${analysis.bigBetPct}% Big / ${analysis.checkPct}% Check)`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-board-texture-analyzer"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
+
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
@@ -717,7 +758,7 @@ export default function BoardTextureAnalyzerPage() {
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.archetype}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.connectedness}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.advantage}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.strategy}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.strategy}</td>
                     <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.turnPlan}</td>
                   </tr>
                 ))}
@@ -735,7 +776,7 @@ export default function BoardTextureAnalyzerPage() {
             <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               SPR &amp; Geometric Bet Sizing Calculator
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Pot Odds &amp; MDF Calculator
             </Link>
             <Link href="/tools/outs-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -745,13 +786,24 @@ export default function BoardTextureAnalyzerPage() {
               13x13 GTO Preflop Range Matrix
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 34 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save Flop C-Bet Textures & Drill Postflop GTO Free"
+              description="Bookmark Board Texture Solutions And Practice Flop Continuation Betting In 107 Free GTO Games."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/board-texture-analyzer&src=board-texture"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/board-texture-analyzer"
+            />
+
             <FaqSection faqs={BOARD_TEXTURE_FAQS} />
 
             <CitationBacklinkBox
@@ -797,5 +849,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

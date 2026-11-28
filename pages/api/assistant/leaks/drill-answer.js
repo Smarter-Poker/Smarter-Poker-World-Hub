@@ -7,13 +7,21 @@
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { checkSandboxAccess, isFeatureAccessible } from '../../../../src/lib/personal-assistant/contextAuthority';
 import { openDrillBatch, gradeDrillAnswer } from '../../../../src/lib/personal-assistant/drillTelemetry';
 
 let _supabase = null;
+export function _setSupabaseForTesting(client) {
+  _supabase = client;
+}
+
 function getSupabase() {
   if (!_supabase) {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) {
+      throw new Error('SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL are required');
+    }
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -22,16 +30,35 @@ function getSupabase() {
 const LEAK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/;
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
   if (!applyRateLimit(req, res, LIMITS.write || { max: 30, windowMs: 60_000 })) return;
-  if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method not allowed' });
   if (Number(req.headers['content-length'] || 0) > 12_000) {
     return res.status(413).json({ success: false, error: 'Request too large' });
   }
 
   try {
     const supabase = getSupabase();
-    const { user, error: authError } = await getServerUserWithFallback(req, supabase);
+    const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, supabase);
+    if (authStatus === 503) {
+      return res.status(503).json({ success: false, error: 'Session verification unavailable' });
+    }
     if (authError || !user) return res.status(401).json({ success: false, error: 'Authentication required' });
+
+    const contextAccess = await checkSandboxAccess(supabase, user.id);
+    if (!contextAccess?.allowed || !isFeatureAccessible(contextAccess.accessLevel, 'leak_finder_detect')) {
+      return res.status(403).json({
+        success: false,
+        blocked: true,
+        contextState: contextAccess?.contextState || 'session_active_unknown',
+        accessLevel: contextAccess?.accessLevel || 'hard_block',
+        error: contextAccess?.message || 'Solver drill grading is unavailable during live play or post-session cooldown.',
+      });
+    }
 
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const leakId = typeof body.leakId === 'string' ? body.leakId.trim() : '';
@@ -99,16 +126,21 @@ export default async function handler(req, res) {
       return res.status(503).json({ success: false, error: 'Could not lock this answer. Please retry.' });
     }
 
+    const answer = data.answer || {};
+    const lockedCorrect = answer.correct === true;
+    const lockedTimedOut = answer.timed_out === true;
+    const lockedSelected = lockedTimedOut ? '__timeout__' : (answer.selected_answer || graded.selectedAnswer);
+
     const { error: eventError } = await supabase.rpc('fn_training_cache_record_event', {
       p_event_type: 'answered',
       p_event_key: `leak-drill:${batch.batchId}:${questionId}`,
       p_question_id: question.question_id,
       p_user_id: user.id,
-      p_is_correct: graded.correct,
+      p_is_correct: lockedCorrect,
       p_metadata: {
         consumer: 'verified-leak-drill',
         batchId: batch.batchId,
-        selectedAnswer: graded.timedOut ? '__timeout__' : graded.selectedAnswer,
+        selectedAnswer: lockedSelected,
         policyChecksum: question.policy_checksum,
       },
       p_occurred_at: new Date().toISOString(),
@@ -119,17 +151,16 @@ export default async function handler(req, res) {
       return res.status(503).json({ success: false, error: 'Could not finalize this answer. Please retry.' });
     }
 
-    const answer = data.answer || {};
     return res.status(200).json({
       success: true,
       idempotent: data.idempotent === true,
       result: {
-        correct: answer.correct === true,
+        correct: lockedCorrect,
         selectedAnswer: answer.selected_answer || null,
         correctAnswer: answer.correct_answer || graded.correctAnswer,
         explanation: answer.explanation || null,
         classification: answer.classification || null,
-        timedOut: answer.timed_out === true,
+        timedOut: lockedTimedOut,
       },
     });
   } catch (error) {

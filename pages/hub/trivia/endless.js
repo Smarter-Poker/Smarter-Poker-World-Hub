@@ -12,6 +12,7 @@
  */
 
 import SEOHead from '../../../src/components/seo/SEOHead';
+import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -20,17 +21,21 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
+import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_ENDLESS } from '../../../src/config/triviaIntroArt.mjs';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import DiamondEngine from '../../../src/services/DiamondEngine';
-import GameCostPopup from '../../../src/components/gates/GameCostPopup';
 import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { playHeartbeat, closeHeartbeatAudio } from '../../../src/lib/heartbeatAudio';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaAnswerOption from '../../../src/components/trivia/TriviaAnswerOption';
+import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
+import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
+import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
+import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
@@ -41,6 +46,7 @@ import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionB
 import { getAccessToken } from '../../../src/lib/authUtils';
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
 import {
     createAccountOperationScope,
@@ -100,6 +106,11 @@ export default function EndlessModePage() {
     const [currentIndex, setCurrentIndex] = useState(0);
     // TRAIN-WIRE-TRIVIA-HOOK-4 — selectedAnswer/showResult managed by shared hook
     const currentQuestion = questions[currentIndex];
+    useEffect(() => {
+        if (gameState === 'playing' && questions.length > 0) {
+            preloadTriviaDeckAhead(questions, currentIndex, 2);
+        }
+    }, [gameState, questions, currentIndex]);
     const trivia = useTriviaQuestion(currentQuestion);
     // TRAIN-WIRE-TRIVIA-TIMER-4 — shared shot-clock hook (autoResumeOnVisible=false: explicit Resume UI)
     const timer = useTriviaTimer({
@@ -224,6 +235,7 @@ export default function EndlessModePage() {
         screenShake: true,  // Screen shake effect
         intensity: 'high'   // 'low', 'medium', 'high'
     });
+    const settingsLoadedRef = useRef(false);
 
     const startTimeRef = useRef(null);
     const [gameDurationSec, setGameDurationSec] = useState(0);
@@ -351,6 +363,7 @@ export default function EndlessModePage() {
                     setSettings(prev => ({ ...prev, ...parsed }));
                 }
             } catch (e) { console.warn("[endless.js]", e); }
+            settingsLoadedRef.current = true;
 
             // Questions are dealt by the server when a game starts - nothing
             // to preload here.
@@ -419,7 +432,9 @@ export default function EndlessModePage() {
     // Save settings to localStorage when changed. Merges into whatever the
     // settings page stored so this page never clobbers keys it doesn't own
     // (difficulty / timerEnabled / hintsEnabled live in the same object).
+    // Guarded by settingsLoadedRef so initial default state never wipes saved prefs.
     useEffect(() => {
+        if (!settingsLoadedRef.current) return;
         try {
             let existing = {};
             try { existing = JSON.parse(localStorage.getItem('trivia_settings') || '{}') || {}; } catch (e) { existing = {}; }
@@ -1318,6 +1333,7 @@ export default function EndlessModePage() {
                     gameover: highScoreProjectionPending ? 'Retry' : 'Final',
                 }[gameState] || balanceLabel;
 
+    const endlessCostLabel = isVip ? 'VIP Free' : `${formatTriviaDisplayNumber(GAME_ENTRY_COST)} Diamonds`;
     const primaryAction = showOutOfDiamonds
         ? { label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }
         : isPaused
@@ -1328,7 +1344,7 @@ export default function EndlessModePage() {
                     ? 'Sign In To Play'
                     : serverRun.hasRecoverableSession
                         ? 'Resume Endless Run'
-                        : loadError ? 'Try Again' : 'Start Endless Trivia',
+                        : loadError ? 'Try Again' : `Start Endless (${endlessCostLabel})`,
                 onClick: !userId
                     ? () => router.push('/auth/login?redirect=/hub/trivia/endless')
                     : serverRun.hasRecoverableSession ? resumeServerRun : startGame,
@@ -1344,14 +1360,22 @@ export default function EndlessModePage() {
                 : gameState === 'gameover'
                     ? highScoreProjectionPending
                         ? { label: isLoading ? 'Retrying Record Projection' : 'Retry Record Projection', onClick: retryHighScoreProjection, disabled: isLoading }
-                        : { label: 'Play Again', onClick: playAgain }
+                        : { label: `Play Again (${endlessCostLabel})`, onClick: playAgain }
                     : null;
 
     const secondaryAction = showOutOfDiamonds
         ? { label: 'Close', onClick: () => setShowOutOfDiamonds(false) }
-        : gameState === 'gameover'
-            ? { label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') }
+        : (gameState === 'ready' || gameState === 'gameover')
+            ? { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') }
             : null;
+
+    useTriviaKeyboardControls({
+        enabled: gameState === 'playing' && Boolean(currentQuestion) && !showOutOfDiamonds,
+        optionCount: currentQuestion?.options?.length || 0,
+        canSelect: gameState === 'playing' && Boolean(currentQuestion) && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
+        canAdvance: false,
+        onSelectOption: gradeAnswer,
+    });
 
     const accountBoundaryPending = shouldGateAccountOwnedRender({
         loading: authLoading,
@@ -1363,11 +1387,12 @@ export default function EndlessModePage() {
             <TriviaErrorBoundary pageName="Endless Mode">
                 <>
                     <SEOHead title="Endless Trivia - Keep The Streak Alive" description="Endless Poker Trivia On Smarter.Poker: enter a server-verified run, answer until the third miss, use limited lifelines, and review the final settlement receipt." canonical="/hub/trivia/endless" />
-                    <div className="trivia-challenge-page trivia-challenge-page--endless" data-trivia-family="challenge" data-trivia-surface="endless" data-game-state="loading">
+                    <HubPageSummarySchema page="trivia-endless" />
+                    <div className="smarterdesign trivia-challenge-page trivia-challenge-page--endless" data-trivia-family="challenge" data-trivia-surface="endless" data-game-state="loading">
                         <UniversalHeader pageDepth={2} />
                         <PageTransition>
                             <main className="trivia-challenge-shell" aria-labelledby="endless-trivia-title">
-                                <TriviaConsole className="trivia-challenge-console" eyebrow="Three Miss Challenge" title="Endless Trivia" titleId="endless-trivia-title" subtitle="Keep The Streak Alive" pill="Loading" aria-labelledby="endless-trivia-title" secondaryAction={{ label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') }}>
+                                <TriviaConsole className="trivia-challenge-console" eyebrow="Three Miss Challenge" title="Endless Trivia" titleAs="h1" titleId="endless-trivia-title" subtitle="Keep The Streak Alive" pill="Loading" headerAction={<TriviaHelpButton ariaLabel="Endless Trivia Help" eyebrow="Three Miss Challenge" title="About Endless Trivia" subtitle="Rules, Entry Cost And Lifelines"><HubPageSummary page="trivia-endless" /></TriviaHelpButton>} aria-labelledby="endless-trivia-title" secondaryAction={{ label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') }}>
                                     <section className="trivia-challenge-intro phase9-intro-layout" aria-label="Loading Account Run">
                                         <ResponsiveModeArt art={TRIVIA_INTRO_ART_ENDLESS} priority />
                                         <p className="trivia-challenge-notice" role="status">Loading The Authoritative Run For This Account</p>
@@ -1377,7 +1402,6 @@ export default function EndlessModePage() {
                         </PageTransition>
                     </div>
                 </>
-                <HubPageSummary page="trivia-endless" as="h1" />
             </TriviaErrorBoundary>
         );
     }
@@ -1390,9 +1414,10 @@ export default function EndlessModePage() {
                     description="Endless Poker Trivia On Smarter.Poker: enter a server-verified run, answer until the third miss, use limited lifelines, and review the final settlement receipt."
                     canonical="/hub/trivia/endless"
                 />
+                <HubPageSummarySchema page="trivia-endless" />
 
                 <div
-                    className="trivia-challenge-page trivia-challenge-page--endless"
+                    className="smarterdesign trivia-challenge-page trivia-challenge-page--endless"
                     data-trivia-family="challenge"
                     data-trivia-surface="endless"
                     data-game-state={gameState}
@@ -1400,24 +1425,26 @@ export default function EndlessModePage() {
                 >
                     <UniversalHeader pageDepth={2} />
 
-                    {userId && !isVip && (
-                        <GameCostPopup
-                            userId={userId}
-                            featureKey="trivia_endless"
-                            isVip={isVip}
-                            cost={GAME_ENTRY_COST}
-                        />
-                    )}
-
                     <PageTransition>
                         <main className="trivia-challenge-shell" aria-labelledby="endless-trivia-title">
                             <TriviaConsole
                                 className="trivia-challenge-console"
                                 eyebrow="Three Miss Challenge"
                                 title="Endless Trivia"
+                                titleAs="h1"
                                 titleId="endless-trivia-title"
                                 subtitle="Keep The Streak Alive"
                                 pill={stateLabel}
+                                headerAction={(
+                                    <TriviaHelpButton
+                                        ariaLabel="Endless Trivia Help"
+                                        eyebrow="Three Miss Challenge"
+                                        title="About Endless Trivia"
+                                        subtitle="Rules, Entry Cost And Lifelines"
+                                    >
+                                        <HubPageSummary page="trivia-endless" />
+                                    </TriviaHelpButton>
+                                )}
                                 aria-labelledby="endless-trivia-title"
                                 primaryAction={primaryAction}
                                 secondaryAction={secondaryAction}
@@ -1433,6 +1460,12 @@ export default function EndlessModePage() {
                                             Each Game Costs {formatTriviaDisplayNumber(GAME_ENTRY_COST)} Diamonds.
                                             Get More Diamonds Or Upgrade To VIP For Unlimited Access.
                                         </p>
+                                        <VipUpgradePrompt
+                                            accountId={userId}
+                                            enabled={showOutOfDiamonds}
+                                            title="Play Unlimited With VIP"
+                                            copy="VIP Members Play Every Trivia Mode Free."
+                                        />
                                     </section>
                                 )}
 
@@ -1478,18 +1511,18 @@ export default function EndlessModePage() {
                                             </div>
                                             <div className="trivia-challenge-stat">
                                                 <dt>Entry</dt>
-                                                <dd>{isVip ? 'VIP Included' : `${formatTriviaDisplayNumber(GAME_ENTRY_COST)} Diamonds`}</dd>
+                                                <dd>{endlessCostLabel}</dd>
                                             </div>
                                             <div className="trivia-challenge-stat">
                                                 <dt>Daily Reward Cap</dt>
                                                 <dd>{formatTriviaDisplayNumber(DAILY_DIAMOND_CAP)}</dd>
                                             </div>
                                         </dl>
-                                        {userId && !isVip && (
+                                        {userId && (
                                             <ul className="tc-rows" aria-label="Your Balance">
                                                 <li className="tc-row">
                                                     <span className="tc-row__label">Your Balance</span>
-                                                    <span className="tc-row__value tc-ink--gold">{formatTriviaDisplayNumber(userDiamonds)} Diamonds</span>
+                                                    <span className="tc-row__value tc-ink--cyan">{formatTriviaDisplayNumber(userDiamonds)} Diamonds</span>
                                                 </li>
                                             </ul>
                                         )}
@@ -1615,12 +1648,11 @@ export default function EndlessModePage() {
                                                         type="button"
                                                         role="switch"
                                                         aria-labelledby="endless-audio-label"
-                                                        aria-checked={!reduceMotion && settings.audio}
-                                                        disabled={reduceMotion}
+                                                        aria-checked={settings.audio}
                                                         className="trivia-challenge-switch"
                                                         onClick={() => triviaAudio.setMuted(settings.audio)}
                                                     >
-                                                        {reduceMotion ? 'Reduced' : settings.audio ? 'On' : 'Off'}
+                                                        {settings.audio ? 'On' : 'Off'}
                                                     </button>
                                                 </div>
                                                 <div className="trivia-challenge-setting">
@@ -1670,13 +1702,20 @@ export default function EndlessModePage() {
                                             </section>
                                         )}
 
-                                        <p className="trivia-challenge-progress-label">
-                                            Question {formatTriviaDisplayNumber(currentIndex + 1)}
-                                            {' | '}
-                                            {toTitleCase(String(currentQuestion.category || 'Mixed').replaceAll('_', ' '))}
-                                        </p>
+                                        <div className="trivia-play-topbar">
+                                            <div className="trivia-play-topbar__row">
+                                                <span className="trivia-play-topbar__count trivia-challenge-progress-label">
+                                                    Question {formatTriviaDisplayNumber(currentIndex + 1)} Of {formatTriviaDisplayNumber(questions.length)}
+                                                </span>
+                                            </div>
+                                            <TriviaQuestionProgress
+                                                total={questions.length}
+                                                currentIndex={currentIndex}
+                                                label={`Question ${currentIndex + 1} Of ${questions.length}`}
+                                            />
+                                        </div>
                                         <h2 id="endless-question-title" className="trivia-challenge-question">
-                                            {toTitleCase(currentQuestion.question)}
+                                            <TriviaCardText text={currentQuestion.question} formatText={toTitleCase} structured />
                                         </h2>
 
                                         <div className="trivia-challenge-options">
@@ -1687,6 +1726,8 @@ export default function EndlessModePage() {
                                                     key={index}
                                                     index={index}
                                                     option={toTitleCase(option)}
+                                                    rawOption={option}
+                                                    formatText={toTitleCase}
                                                     selectedAnswer={trivia.selectedAnswer}
                                                     correctIndex={verdict ? verdict.correctDisplayIndex : null}
                                                     showResult={trivia.showResult}
@@ -1721,7 +1762,10 @@ export default function EndlessModePage() {
                                         {trivia.showResult && currentQuestion?.id != null && (
                                             <div className="trivia-challenge-report">
                                                 <ReportQuestionButton
+                                                    key={currentQuestion.id}
                                                     questionId={currentQuestion.id}
+                                                    sessionId={serverRun.sessionId}
+                                                    accountId={userId}
                                                     userToken={accessToken}
                                                 />
                                             </div>
@@ -1807,9 +1851,6 @@ export default function EndlessModePage() {
                     </PageTransition>
                 </div>
             </>
-          {/* Server rendered: measured on production this page returned
-              only chrome to a crawler (AEO phase 3, 2026-09-17). */}
-          <HubPageSummary page="trivia-endless" as="h1" />
         </TriviaErrorBoundary>
     );
 }

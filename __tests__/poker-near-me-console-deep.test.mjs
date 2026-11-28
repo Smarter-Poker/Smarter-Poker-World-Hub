@@ -33,6 +33,7 @@ function seriesHydrationFixture() {
     'next/router': { useRouter: () => ({ isReady: false, query: {}, push() {}, replace() {} }) }, 'next/dynamic': () => empty,
     '../../src/components/ui/FullScreenPageOverlay': frame, '../../src/components/ui/UniversalHeader': empty,
     '../../src/components/poker-near-me/PokerNearMeFamilyNav': empty, '../../src/components/seo/HubPageSummary': empty,
+    '../../src/components/poker-near-me/PnmImageHeader': empty,
     '../../src/components/ui/HamburgerMenu': empty, '../../src/config/hamburgerMenus': { getMenuConfig: () => ({}) },
     '../../src/hooks/useVenueRealtime': empty, '../../src/lib/geoUtils': { resolveEntityCoordinates: () => null, haversineDistance: () => 0 },
     'swr': () => ({ data: null, error: null, isValidating: false, mutate() {} }),
@@ -42,6 +43,7 @@ function seriesHydrationFixture() {
     '../../src/lib/seo/hubPageSchema': { datasetSchema: () => [], faqSchema: () => [], breadcrumbSchema: () => null },
     '../../src/components/seo/SEOHead': { __esModule: true, default: empty, normalizeJsonLdGraph: (graph) => graph },
     '../../src/components/seo/FaqSection': empty,
+    '../../src/components/seo/SmarterAccountUnlockGate': empty,
   };
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
@@ -104,12 +106,12 @@ test('actual Series restores favorites after mount and refreshes every status at
     try {
       await renderer.act(async () => { tree = renderer.create(React.createElement(Page, props)); });
       assert.equal(tree.root.findByProps({ 'aria-label': 'Favorite series' }).props['aria-pressed'], 'true');
-      assert.match(JSON.stringify(tree.toJSON()), /LIVE NOW/);
+      assert.match(JSON.stringify(tree.toJSON()), /"Live Now"/);
       assert.match(JSON.stringify(tree.toJSON()), /Boundary Event/);
       const midnight = [...timers].find(([, timer]) => timer.ms === 60000); assert.ok(midnight, 'existing local-midnight refresh remains scheduled');
       clock('2026-10-12T00:00:01Z'); timers.delete(midnight[0]);
       await renderer.act(async () => midnight[1].fn());
-      assert.doesNotMatch(JSON.stringify(tree.toJSON()), /LIVE NOW/);
+      assert.doesNotMatch(JSON.stringify(tree.toJSON()), /"Live Now"/);
       assert.doesNotMatch(JSON.stringify(tree.toJSON()), /Boundary Event/, 'expired event preview advances with the same clock');
       const subtitle = tree.root.findByProps({ className: 'pnm-subtitle' });
       assert.match(subtitle.children.join(''), /0 Live Now/, 'memoized count changes with the same midnight clock');
@@ -125,7 +127,7 @@ test('venue map and premium actions retain full painted touch targets', () => {
   const owner = css.match(/body\.world-poker-near-me \.map-actions :is\(\.directions-btn, \.viewmap-btn\),\s*body\.world-poker-near-me \.peak-analytics-upgrade \{([^}]+)\}/);
   assert.ok(owner, 'both map actions and the premium overlay share the painted control owner');
   assert.match(owner[1], /min-height: 52px/);
-  assert.match(owner[1], /button-secondary\.png/);
+  assert.match(owner[1], /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
   assert.match(owner[1], /max-width: 100%/);
   assert.match(read('pages/hub/venues/[id].js'), /className="peak-analytics-upgrade"/);
 });
@@ -180,10 +182,12 @@ test('venue schedule and live report states use complete painted panels without 
   assert.match(page, /<PokerNearMePanelShell as="section" className="live-games-section venue-console-body"/);
   assert.match(page, /onSubmit=\{handleReportGame\}/);
   assert.match(page, /disabled=\{reportSubmitting \|\| !reportForm.stakes.trim\(\)\}/);
-  assert.match(page, /venue.schedule_read_error \? 'Tournament Schedule Could Not Be Loaded/);
+  // 2026-11-28: the read-error branch moved into venueScheduleFreshnessCopy
+  // (pinned in poker-near-me-venue-schedule-freshness.test.mjs).
+  assert.match(page, /venueScheduleFreshnessCopy\(venue\.schedule_freshness, \{ readError: Boolean\(venue\.schedule_read_error\) \}\)\.emptyMessage/);
   const css = read('src/styles/worlds/poker-near-me-console-deep.css');
-  assert.match(css, /\.venue-console-body[\s\S]*button-primary\.png/);
-  assert.match(css, /\.venue-console-body[\s\S]*utility-well\.webp/);
+  assert.match(css, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
+  assert.match(css, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
 });
 
 test('observed intelligence carries painted rails in loading, empty and populated states', () => {
@@ -345,9 +349,9 @@ test('the series directory row is painted, not a CSS card', () => {
   assert.doesNotMatch(page, /\.tour-card-premium:hover/);
   assert.match(page, /body\.world-poker-near-me \.pnc-panel\.tour-card-premium \{[\s\S]*?background-image: none !important/);
   assert.match(page, /body\.world-poker-near-me \.pnc-panel\.tour-card-premium \{[\s\S]*?border-radius: 0 !important/);
-  assert.match(page, /painted-controls-v1\/button-primary\.png/);
-  assert.match(page, /painted-controls-v1\/button-secondary\.png/);
-  assert.doesNotMatch(page, /\.tour-action-btn\.primary \{\s*background: linear-gradient/);
+  assert.match(page, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
+  assert.match(page, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
+  assert.doesNotMatch(page, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
 });
 
 test('the save control clears the room-type label and meets the target floor', () => {
@@ -398,8 +402,8 @@ test('the series detail page is on the painted chassis, not on glass cards', () 
   const closed = (page.match(/<\/PokerNearMePanelShell>/g) || []).length;
   assert.equal(opened, closed);
   assert.ok(opened >= 6, 'expected at least six painted panels, found ' + opened);
-  assert.match(page, /painted-controls-v1\/button-primary\.png/);
-  assert.match(page, /painted-controls-v1\/button-secondary\.png/);
+  assert.match(page, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
+  assert.match(page, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
   // A missing series keeps the branch it already had.
   assert.match(page, /title="Series Not Found"/);
   assert.match(page, /noindex=\{true\}/);
@@ -428,4 +432,49 @@ test('the deep surfaces keep their routes, canonicals and crawlable links', () =
   assert.match(tour, /canonical=\{seo\.canonical\}/);
   assert.match(tour, /jsonLd=\{tourSchema/);
   assert.match(tour, /PokerNearMeFamilyNav/);
+});
+
+test('the deep-route breadcrumb is one tidy line with its separator inline (2026-11-28)', () => {
+  const css = read('src/styles/worlds/poker-near-me.css');
+  // The separator leads the item it introduces, so it is never stranded on a
+  // line below the words it followed.
+  assert.match(css, /\.pnm-deep-deck__breadcrumbs li \+ li::before \{[^}]*content: '\/';/);
+  assert.doesNotMatch(css, /\.pnm-deep-deck__breadcrumbs li:not\(:last-child\)::after/);
+  assert.match(css, /\.pnm-deep-deck__breadcrumbs ol \{[^}]*flex-wrap: wrap;/);
+  assert.match(css, /\.pnm-deep-deck__breadcrumbs li \{[^}]*letter-spacing: 0;[^}]*text-transform: none;/);
+  assert.match(css, /\.pnm-deep-deck__breadcrumbs :is\(a, \[aria-current='page'\]\) \{[^}]*min-height: 44px;[^}]*text-overflow: ellipsis;/);
+  assert.match(css, /\.pnm-deep-deck__breadcrumbs li \{[^}]*max-width: 100%;/, 'one item never runs past the line');
+});
+
+test('empty venue sections fold into one Not Yet Available group and keep their real UI (2026-11-28)', () => {
+  const page = read('pages/hub/venues/[id].js');
+  assert.match(page, /<h2 id="venue-quiet-title" className="venue-quiet-group__title">Not Yet Available<\/h2>/);
+  assert.match(page, /\{!liveGamesQuiet && \(\s*<PokerNearMePanelShell as="section" className="live-games-section venue-console-body" id="live-games-section">/);
+  assert.match(page, /\{!checkinsQuiet && \(\s*<section id="checkins-section" className="checkins-section">/);
+  assert.match(page, /\{!activityQuiet && \(\s*<section className="activity-section" id="activity-section">/);
+  assert.match(page, /<section id=\{reviewsQuiet \? undefined : 'reviews-section'\} hidden=\{reviewsQuiet \|\| undefined\}/);
+  assert.match(page, /<BestTimeToGoWidget venueId=\{id\} venueName=\{venue.name\} onAvailabilityChange=\{onBestTimeAvailability\} \/>/);
+  assert.equal((page.match(/<PeakHoursHeatmap venueId=\{id\} onAvailabilityChange=\{onPopularTimesAvailability\} \/>/g) || []).length, 2);
+  // A quiet row that took the section's anchor still answers ?action= links.
+  assert.match(page, /key: 'checkins', anchor: 'checkins-section'/);
+  assert.match(page, /key: 'reviews', anchor: 'reviews-section'/);
+  // Each action opens the section's own form; nothing is rebuilt in the row.
+  assert.match(page, /setReportError\(''\); setShowReportGame\(true\)/);
+  assert.match(page, /setShowCheckinForm\(true\); openQuietSection\('checkins-section'\)/);
+  assert.match(page, /setReviewOpenRequest\(function \(n\) \{ return n \+ 1; \}\)/);
+  // A section open for input is never folded away.
+  assert.match(page, /var checkinsQuiet = checkins.length === 0 && !showCheckinForm && !hasCheckedIn/);
+  assert.match(page, /var liveGamesQuiet = liveGames.length === 0 && !showReportGame;/);
+  const widget = read('src/components/poker-near-me/BestTimeToGoWidget.jsx');
+  assert.match(widget, /if \(isEmpty\) \{\s*if \(onAvailabilityChange\) return null;/);
+  const heat = read('src/components/poker/PeakHoursHeatmap.js');
+  assert.match(heat, /if \(!onAvailabilityChange \|\| loading \|\| !allowed\) return;/, 'a gated read is never reported as empty');
+  const reviews = read('src/components/poker/VenueReviews.js');
+  assert.match(reviews, /if \(openFormRequest\) \{ setShowForm\(true\); setError\(''\); \}/);
+  assert.match(reviews, /onAvailabilityChange\(reviewsQuiet \? \{ canWrite \} : false\)/);
+  const css = read('src/styles/worlds/poker-near-me-console-deep.css');
+  assert.match(css, /\.venue-quiet-group \{[^}]*chrome-readout\.webp/);
+  assert.match(css, /\.venue-quiet-row__action \{[^}]*min-height: 44px;[^}]*chrome-row\.webp/);
+  assert.match(css, /\.venue-page section\[hidden\] \{\s*display: none !important;/);
+  assert.doesNotMatch(page, /\u{1F512}/u, 'no emoji in the VIP lock');
 });

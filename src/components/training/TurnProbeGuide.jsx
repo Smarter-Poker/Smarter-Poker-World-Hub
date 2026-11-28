@@ -18,13 +18,13 @@ const PROBE_SPOTS = [
     sizing: '66% pot - go bigger OOP since you need fold equity. Small bets don\'t accomplish enough.',
     bestHands: 'Ax for value, flush draws turned into semi-bluffs, complete air with blockers.',
     avoid: 'Don\'t lead into PFRs who only check back nutted hands for deception.' },
-  { spot: 'Scare Card Turn Probe', board: 'Q♥9♦6♣ → A♠', color: '#f59e0b', icon: '⌁',
+  { spot: 'Scare Card Turn Probe', board: 'Q♥9♦6♣ → A♠', color: '#86daff', icon: '⌁',
     freq: '45-55%',
     why: 'The ace is a great scare card to probe. If PFR checked flop, they likely don\'t have an ace.',
     sizing: '50-66% pot - represent the ace. Your bet tells a believable story.',
     bestHands: 'Any ace (obviously), but also total air. The ace gives you a great bluffing card.',
     avoid: 'Don\'t overbluff. If villain check-called flop, they might have called with Ax.' },
-  { spot: 'Flush Draw Completing Turn', board: 'T♥7♥3♦ → 2♥', color: '#8b5cf6', icon: '·',
+  { spot: 'Flush Draw Completing Turn', board: 'T♥7♥3♦ → 2♥', color: '#86daff', icon: '·',
     freq: '40-50%',
     why: 'Third heart arrives. If you have any heart, you can represent the flush. PFR fears this card.',
     sizing: '75% pot - go big to represent the flush. Small bets are suspicious on flush-completing turns.',
@@ -70,7 +70,7 @@ export default function TurnProbeGuide() {
         </div>
         <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, textAlign: 'center', marginBottom: 10 }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Board</div>
-          <div style={{ fontSize: 15, fontWeight: 700, fontFamily: 'monospace', color: '#e2e8f0' }}>{spot.board}</div>
+          <div style={{ fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', color: '#e2e8f0' }}>{spot.board}</div>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{spot.why}</p>
         <div style={{ display: 'grid', gap: 8 }}>

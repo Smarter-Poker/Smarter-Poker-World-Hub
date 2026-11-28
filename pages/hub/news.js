@@ -19,6 +19,7 @@ import dynamic from 'next/dynamic';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 
 // AEO phase 3 (2026-09-17). The page already emits an ItemList of the
 // headlines on screen; this is the page itself, which had nothing.
@@ -35,12 +36,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePersistedFilters } from '../../src/hooks/usePersistedFilters';
+import useNearViewport from '../../src/hooks/useNearViewport';
 import { useYouTubeErrorManager, YouTubeErrorOverlay } from '../../src/hooks/useYouTubeErrorManager';
 import { getYouTubeVideoId } from '../../src/lib/socialHelpers';
 import useSWR, { SWRConfig } from 'swr';
 import { originFrom } from '../../src/lib/poker-near-me/seriesSeo.mjs';
 import { swrFallback, catalogueCacheHeaders } from '../../src/lib/seo/swrFallback.mjs';
-import { supabase } from '../../src/lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 // confetti loaded lazily on first use
 let _confetti = null;
@@ -58,6 +59,9 @@ import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import { getNewsPreferences, updateNewsPreferences } from '../../src/services/newsPreferences';
 import { getNewsBookmarks, addNewsBookmark, removeNewsBookmark } from '../../src/services/newsBookmarks';
 import LiveWireStyles from '../../src/components/news/LiveWireStyles';
+import NewsSmarterDesignStyles from '../../src/components/news/NewsSmarterDesignStyles';
+import BankrollImageHeader from '../../src/components/bankroll/BankrollImageHeader';
+import MagazineNewsstandBanner from '../../src/components/magazine/MagazineNewsstandBanner';
 import {
     ConsoleCopy,
     ConsoleDataRow,
@@ -136,13 +140,13 @@ function formatViews(num) {
     return num.toString();
 }
 
-// Fallback images for different categories - using reliable poker images
+// First-party CSP-compliant Smarter.Poker Vanguard fallback art (HTTP 200 guaranteed, zero 3rd-party CDN dependency)
 const FALLBACK_IMAGES = {
-    tournament: 'https://images.pexels.com/photos/1871508/pexels-photo-1871508.jpeg?auto=compress&cs=tinysrgb&w=400',
-    strategy: 'https://images.pexels.com/photos/279009/pexels-photo-279009.jpeg?auto=compress&cs=tinysrgb&w=400',
-    industry: 'https://images.pexels.com/photos/3279691/pexels-photo-3279691.jpeg?auto=compress&cs=tinysrgb&w=400',
-    news: 'https://images.pexels.com/photos/6664248/pexels-photo-6664248.jpeg?auto=compress&cs=tinysrgb&w=400',
-    online: 'https://images.pexels.com/photos/4254890/pexels-photo-4254890.jpeg?auto=compress&cs=tinysrgb&w=400'
+    tournament: '/api/news/email-image?fallback=1&m=thumb',
+    strategy: '/api/news/email-image?fallback=1&m=thumb',
+    industry: '/api/news/email-image?fallback=1&m=thumb',
+    news: '/api/news/email-image?fallback=1&m=thumb',
+    online: '/api/news/email-image?fallback=1&m=thumb'
 };
 
 // NewsBox, VideoCard, ReelCard, MSPTBox, SourcePlaceholderBox — extracted to src/components/news/
@@ -152,7 +156,10 @@ const VALID_SOURCES = ['PokerNews', 'MSPT', 'Card Player', 'WSOP', 'Poker.org', 
 // Sections reachable via ?tab= (hamburger menu deep links). 'bookmarks' and 'later'
 // are reached via ?filter= instead and are handled separately.
 const SECTION_TABS = ['news', 'reels', 'videos', 'events'];
-const NAV_SECTION_TABS = [...SECTION_TABS, 'later'];
+// The rail ends with Magazine (owner, 2026-11-27: the magazine lives behind its
+// own tab, not at the top of the page). Read Later is still a section, reached
+// from the menu as ?filter=later and the clock on each story.
+const NAV_SECTION_TABS = [...SECTION_TABS, 'magazine'];
 
 // Uniform electric blue source names and selected source chips
 const SOURCE_COLORS = {
@@ -234,9 +241,29 @@ export async function getServerSideProps({ req, res }) {
   return { props: { fallback: { ...firstPage, ...sourceBoxes } } };
 }
 
+// REFRESH POLICY (Dan, 2026-11-27): "THIS PAGE SHOULD NOT AUTO REFRESH, IT
+// SHOULD ONLY REFRESH WHEN SOMEONE NAVIGATES TO IT, OR EVERY 15 MINUTES WHEN
+// LEFT 'OPEN'". Every feed on the page loads on arrival and then once every
+// 15 minutes while the tab is visible; returning focus or a reconnect does not
+// reload it, and the old live INSERT subscription (which reloaded the feed on
+// every new article) is gone. The story list itself is refreshed from page 0
+// on the same 15-minute clock (see NEWS_REFRESH_MS in NewsHub).
+const NEWS_REFRESH_MS = 15 * 60 * 1000;
+// The MSPT box shows its six newest items; the rest are one tap away in the feed.
+const MSPT_SIDEBAR_ITEMS = 6;
+// Below this scroll depth the reader is reading; a refresh waits behind the
+// "N New Stories" key instead of reordering the list under them.
+const NEWS_READING_DEPTH_PX = 400;
+const NEWS_REFRESH_POLICY = {
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    refreshInterval: NEWS_REFRESH_MS,
+    refreshWhenHidden: false,
+};
+
 export default function NewsHubPage({ fallback }) {
   return (
-    <SWRConfig value={{ fallback: fallback || {} }}>
+    <SWRConfig value={{ fallback: fallback || {}, ...NEWS_REFRESH_POLICY }}>
       <NewsHub />
     </SWRConfig>
   );
@@ -321,7 +348,7 @@ function NewsHub() {
     });
 
     const activeTab = filters.activeTab;
-    const activeSection = [...NAV_SECTION_TABS, 'bookmarks'].includes(filters.activeSection)
+    const activeSection = [...NAV_SECTION_TABS, 'bookmarks', 'later'].includes(filters.activeSection)
         ? filters.activeSection
         : 'news';
     // Bookmarks is a filtered News view, not a sixth rail destination.
@@ -342,6 +369,18 @@ function NewsHub() {
         else if (section !== 'news') query.tab = section;
 
         router.replace({ pathname: router.pathname, query }, undefined, { shallow: true });
+    };
+
+    // "All MSPT Stories": open the News section filtered to MSPT and bring
+    // the search row into view so the filter is visible and easy to clear.
+    const showAllMspt = () => {
+        selectSection('news');
+        setSearchQuery('MSPT');
+        if (typeof window !== 'undefined') {
+            window.requestAnimationFrame(() => {
+                document.querySelector('.search-view-row')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        }
     };
 
     const handleSectionKeyDown = (event, section) => {
@@ -420,25 +459,33 @@ function NewsHub() {
         }));
     }, [rawSourceBoxes]);
 
+    // Side feeds load only when they are about to be seen: videos with the
+    // Videos tab, reels with the Reels tab or when the reels preview nears the
+    // screen, and the sidebar widgets (MSPT, Player Of The Year, Events) as the
+    // sidebar approaches. On a wide screen the sidebar is in view at once, so
+    // it loads at once; on a phone it sits below the feed and waits.
+    const [sidebarRef, sidebarNear] = useNearViewport();
+    const [reelsPreviewRef, reelsPreviewNear] = useNearViewport();
+
     // Videos feed — backs the ?tab=videos section. Real data only; an empty list
     // renders the section's own empty state rather than fabricated placeholders.
-    const { data: videosData, error: videosError, isLoading: videosLoading, mutate: refreshVideos } = useSWR('/api/news/videos?limit=20', fetchNewsJson);
+    const { data: videosData, error: videosError, isLoading: videosLoading, mutate: refreshVideos } = useSWR(activeSection === 'videos' ? '/api/news/videos?limit=20' : null, fetchNewsJson);
     const videos = (videosData?.success && Array.isArray(videosData.data)) ? videosData.data : [];
 
-    const { data: reelsData, error: reelsError, isLoading: reelsLoading, mutate: refreshReels } = useSWR('/api/news/reels?limit=20&sort=recent', fetchNewsJson);
+    const { data: reelsData, error: reelsError, isLoading: reelsLoading, mutate: refreshReels } = useSWR((activeSection === 'reels' || reelsPreviewNear) ? '/api/news/reels?limit=20&sort=recent' : null, fetchNewsJson);
     const reels = (reelsData?.success && reelsData.data?.length) ? reelsData.data : [];
 
-    const { data: leaderboardData, error: leaderboardError, isLoading: leaderboardLoading } = useSWR('/api/news/leaderboard?limit=5', fetchNewsJson);
+    const { data: leaderboardData, error: leaderboardError, isLoading: leaderboardLoading } = useSWR(sidebarNear ? '/api/news/leaderboard?limit=5' : null, fetchNewsJson);
     const leaderboard = (leaderboardData?.success && Array.isArray(leaderboardData.data)) ? leaderboardData.data : [];
 
     const eventsKey = nearbyLocation
         ? `/api/news/events?limit=25&radius=100&lat=${encodeURIComponent(nearbyLocation.lat)}&lng=${encodeURIComponent(nearbyLocation.lng)}`
         : '/api/news/events?limit=25';
-    const { data: eventsData, error: eventsError, isLoading: eventsLoading, mutate: refreshEvents } = useSWR(eventsKey, fetchNewsJson);
+    const { data: eventsData, error: eventsError, isLoading: eventsLoading, mutate: refreshEvents } = useSWR((activeSection === 'events' || sidebarNear) ? eventsKey : null, fetchNewsJson);
     const events = (eventsData?.success && eventsData.data?.length) ? eventsData.data : [];
     const sidebarEvents = events.slice(0, 3);
 
-    const { data: msptData } = useSWR('/api/news/articles?search=MSPT&limit=10', fetchNewsJson);
+    const { data: msptData } = useSWR(sidebarNear ? '/api/news/articles?search=MSPT&limit=10' : null, fetchNewsJson);
     const msptNews = (msptData?.success && msptData.data?.length)
         ? msptData.data.map(a => ({ id: a.id, title: a.title, source_url: a.source_url || null, published_at: a.published_at, prize_pool: a.prize_pool || null }))
         : FALLBACK_MSPT;
@@ -733,7 +780,7 @@ function NewsHub() {
         if (router.query.tab !== tabDeepLinkConsumed.current) {
             tabDeepLinkConsumed.current = router.query.tab;
             const tab = String(router.query.tab || '');
-            if (SECTION_TABS.includes(tab)) setFilter('activeSection', tab);
+            if (NAV_SECTION_TABS.includes(tab)) setFilter('activeSection', tab);
         }
         if (router.query.filter !== filterDeepLinkConsumed.current) {
             filterDeepLinkConsumed.current = router.query.filter;
@@ -865,30 +912,46 @@ function NewsHub() {
     }, [reelViewerOpen]);
 
 
-    // ═══════════════════════════════════════════════════════════════════════════
-    // TIER 3 REALTIME: News Updates — revalidate SWR directly on INSERT
-    // ═══════════════════════════════════════════════════════════════════════════
+    // 15-MINUTE REFRESH (Dan, 2026-11-27; replaces the live INSERT subscription).
     // refreshNewsFeed (not the raw SWR mutate): with offset pagination a plain
-    // revalidate would only refresh whichever page is currently in the SWR key, so
-    // an INSERT would never surface while the reader is deep in the feed.
+    // revalidate would only refresh whichever page is currently in the SWR key.
+    // A hidden tab waits; the next tick after it is visible again refreshes it.
+    //
+    // A READER IS NEVER MOVED. Near the top of the page the list refreshes in
+    // place. Further down, the first page is checked in the background and, if
+    // it holds stories the reader has not been shown, a "N New Stories" key
+    // appears under the header; tapping it scrolls up and brings them in. The
+    // list under someone reading is never reordered by the clock.
     const refreshNewsRef = useRef(null);
     refreshNewsRef.current = refreshNewsFeed;
+    const newsParamsRef = useRef('');
+    newsParamsRef.current = newsParams.toString();
+    const loadedIdsRef = useRef([]);
+    loadedIdsRef.current = loadedNews.map(a => a?.id).filter(Boolean);
+    const [newStoriesWaiting, setNewStoriesWaiting] = useState(0);
     useEffect(() => {
-        const newsChannel = supabase
-            .channel(`news-live-${Date.now()}`)
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'poker_news'
-            }, () => {
+        let cancelled = false;
+        const timer = setInterval(async () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            if (typeof window === 'undefined' || window.scrollY < NEWS_READING_DEPTH_PX) {
                 refreshNewsRef.current?.();
-            })
-            .subscribe();
-
-        return () => {
-            supabase.removeChannel(newsChannel);
-        };
+                return;
+            }
+            const firstPage = new URLSearchParams(newsParamsRef.current);
+            firstPage.set('offset', '0');
+            const res = await fetchNewsJson(`/api/news/articles?${firstPage}`).catch(() => null);
+            if (cancelled || !res || res.success !== true || !Array.isArray(res.data)) return;
+            const known = new Set(loadedIdsRef.current);
+            const fresh = res.data.filter(a => a?.id && !known.has(a.id)).length;
+            if (fresh > 0) setNewStoriesWaiting(fresh);
+        }, NEWS_REFRESH_MS);
+        return () => { cancelled = true; clearInterval(timer); };
     }, []);
+    const showNewStories = () => {
+        setNewStoriesWaiting(0);
+        if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+        refreshNewsRef.current?.();
+    };
 
     // Load preferences and bookmarks from Supabase on mount
     useEffect(() => {
@@ -1439,7 +1502,7 @@ function NewsHub() {
                 block below already documents. */}
             <SEOHead
                 title="Poker News: Headlines, Results And Strategy"
-                description="The Latest Poker News On Smarter.Poker: Tournament Results, Industry Updates And Strategy Articles Gathered Hourly From Top Sources And Read In One Place. Free To Read."
+                description="Latest Poker News On Smarter.Poker: Tournament Results, Industry Updates, And Strategy Articles Gathered Hourly From Top Sources. Free To Read."
                 canonical="/hub/news"
                 jsonLd={NEWS_SCHEMA}
             />
@@ -1478,8 +1541,9 @@ function NewsHub() {
                 the point of this page. The exit animation is unaffected. */}
             <PageTransition disableInitialAnimation>
                 
-                <div className="news-hub live-wire">
+                <div className="news-hub live-wire smarterdesign">
                     <LiveWireStyles />
+                    <NewsSmarterDesignStyles />
                     {/* Scroll Progress Bar */}
                     <div className="scroll-progress" style={{ width: `${scrollProgress}%` }} />
                     <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} />
@@ -1542,24 +1606,39 @@ function NewsHub() {
                     <div className="layout">
                         {/* Left Column - News Boxes */}
                         <main className="main-content">
-                            <div className="news-desk-masthead">
-                                <div className="news-desk-title-group">
-                                    <span className="live-pulse" aria-hidden="true" />
-                                    <div>
-                                        <div className="news-desk-kicker">
-                                            Live Desk · {filteredNews.length} Stories Moving
-                                            {newArticleCount > 0 ? ` · ${newArticleCount} new` : ''}
-                                        </div>
-                                        <h1 className="news-desk-title">Live Intelligence Wire</h1>
-                                    </div>
-                                </div>
-                                {lastRefreshed && (
-                                    <div className="news-desk-freshness">
-                                        <span>Updated {hasMounted ? timeAgo(lastRefreshed) : ''}</span>
-                                        <button type="button" onClick={() => refreshNewsFeed()}>Refresh</button>
-                                    </div>
+                            {/* #SMARTERDESIGN image header (Dan, 2026-11-27): one steel
+                                rim, the newspaper seal in its chrome circle, the page
+                                name in live white lettering, the press scene on the
+                                right and the one painted chrome "?" in the corner. The
+                                explanations that used to sit on the page live behind
+                                the "?". */}
+                            <BankrollImageHeader
+                                art="news"
+                                section="news"
+                                title="Poker News"
+                                titleId="news-page-title"
+                                className="news-image-header"
+                                seal={false}
+                                parentBelow
+                                parent={(
+                                    <span className="news-desk-kicker">
+                                        <span>Live Intelligence Wire</span>
+                                        <span>{`· ${filteredNews.length} Stories`}</span>
+                                        {newArticleCount > 0 ? <span>{`· ${newArticleCount} New`}</span> : null}
+                                        {lastRefreshed && hasMounted ? <span>{`· Updated ${timeAgo(lastRefreshed)}`}</span> : null}
+                                    </span>
                                 )}
-                            </div>
+                                helpContent={(
+                                    <>
+                                        <p>Headlines Are Gathered Every Hour From Seven Poker Outlets, Each Shown As A Source Chip Below. Open A Story To Read It Here.</p>
+                                        <p>Use The Tabs For News, Reels, Videos, Events And The Smarter.Poker Magazine. Tap A Source To Show Only Its Stories, Or Several Sources At Once. Clear Removes Every Source Filter.</p>
+                                        <p>Story Signal Counts The Stories Shown. Latest Puts The Newest First; Most Read Ranks Stories By Reader Views.</p>
+                                        <p>The Bookmark And Clock On Each Story Save It To Bookmarks Or Read Later; Open Either From The Menu. Saved Stories Sync When You Are Signed In.</p>
+                                        <p>Events Lists Upcoming Tournaments; Allow Location To Sort Them By Distance. Location Is Used Once And Never Stored.</p>
+                                        <p>The Page Loads The Latest Stories When You Open It, Then Checks Again Every 15 Minutes While It Stays Open.</p>
+                                    </>
+                                )}
+                            />
 
                             {/* Existing sections, surfaced in the approved Live Wire tab rail. */}
                             <div className="section-tabs" role="tablist" aria-label="News sections">
@@ -1609,18 +1688,24 @@ function NewsHub() {
                                 </button>
                                 <button
                                     role="tab"
-                                    ref={(node) => { sectionTabRefs.current.later = node; }}
-                                    aria-selected={navActiveSection === 'later'}
-                                    tabIndex={navActiveSection === 'later' ? 0 : -1}
-                                    className={`section-tab ${navActiveSection === 'later' ? 'active' : ''}`}
-                                    onClick={() => selectSection('later')}
-                                    onKeyDown={(event) => handleSectionKeyDown(event, 'later')}
+                                    ref={(node) => { sectionTabRefs.current.magazine = node; }}
+                                    aria-selected={navActiveSection === 'magazine'}
+                                    tabIndex={navActiveSection === 'magazine' ? 0 : -1}
+                                    className={`section-tab ${navActiveSection === 'magazine' ? 'active' : ''}`}
+                                    onClick={() => selectSection('magazine')}
+                                    onKeyDown={(event) => handleSectionKeyDown(event, 'magazine')}
                                 >
-                                    <Clock size={14} /> Read Later
+                                    <Newspaper size={14} /> Magazine
                                 </button>
                             </div>
 
                             {/* Breaking News Ticker */}
+                            {newStoriesWaiting > 0 && (
+                                <button type="button" className="news-new-stories sd-button sd-primary" onClick={showNewStories}>
+                                    {newStoriesWaiting} New {newStoriesWaiting === 1 ? 'Story' : 'Stories'}
+                                </button>
+                            )}
+
                             {breakingNews && (
                                 <div
                                     className="breaking-ticker"
@@ -1647,6 +1732,9 @@ function NewsHub() {
                                 <div className="bookmark-notice" role="status">{bookmarkNotice}</div>
                             )}
 
+                            {/* Story filters only apply to stories; the Magazine tab has none. */}
+                            {activeSection !== 'magazine' && (
+                            <>
                             {/* Source Filter Chips */}
                             <div className="source-filters">
                                 {VALID_SOURCES.map(src => (
@@ -1797,6 +1885,9 @@ function NewsHub() {
                                     </div>
                                     <button type="button" onClick={() => refreshNewsFeed()}>Try Again</button>
                                 </div>
+                            )}
+
+                            </>
                             )}
 
                             {/* Phase 5: Reading Stats Bar */}
@@ -1967,7 +2058,7 @@ function NewsHub() {
                                                                             <span style={{ color: SOURCE_COLORS[article.source_name] || '#00d4ff' }}>{article.source_name || 'Source'}</span>
                                                                             <span>•</span>
                                                                             <span>{hasMounted ? timeAgo(article.published_at) : ''}</span>
-                                                                            {article.category && <span className="category-pill" style={{ background: `rgba(${article.category === 'tournament' ? '251,191,36' : article.category === 'strategy' ? '124,58,237' : article.category === 'industry' ? '34,197,94' : '59,130,246'}, 0.2)`, color: article.category === 'tournament' ? '#fbbf24' : article.category === 'strategy' ? '#a78bfa' : article.category === 'industry' ? '#22c55e' : '#3b82f6' }}>{article.category}</span>}
+                                                                            {article.category && <span className="category-pill" style={{ background: `rgba(${article.category === 'tournament' ? '251,191,36' : article.category === 'strategy' ? '124,58,237' : article.category === 'industry' ? '34,197,94' : '59,130,246'}, 0.2)`, color: article.category === 'tournament' ? '#86daff' : article.category === 'strategy' ? '#a78bfa' : article.category === 'industry' ? '#22c55e' : '#3b82f6' }}>{article.category}</span>}
                                                                             {(article.views || 0) > 0 && <><span>•</span><span><Eye size={10} /> {formatViews(article.views)}</span></>}
                                                                         </div>
                                                                     </div>
@@ -2027,20 +2118,18 @@ function NewsHub() {
                                     </section>
 
                                     {/* CLUB ARENA NEWS REELS PREVIEW START */}
-                                    <VideoLibraryConsole
-                                        as="section"
+                                    <div ref={reelsPreviewRef} className="news-reels-preview-anchor" aria-hidden="true" />
+                                    <section
                                         className="news-reels-console news-reels-console--preview"
-                                        eyebrow="News Desk"
-                                        title="Poker Reels"
-                                        titleAs="h2"
-                                        subtitle="Fresh Short Form Poker"
-                                        pill={reels.length > 0 ? `${reels.length} Live` : 'Daily'}
-                                        pillInk="blue"
-                                        foot="foot"
+                                        aria-labelledby="news-reels-preview-title"
                                         aria-busy={hasMounted && reelsLoading}
                                     >
+                                        <div className="news-reels-console__head">
+                                            <h2 className="section-title" id="news-reels-preview-title">Poker Reels</h2>
+                                            <span className="news-reels-console__count">{reels.length > 0 ? `${reels.length} Live` : 'Daily'}</span>
+                                        </div>
                                         <div className="news-reels-console__intro">
-                                            <ConsoleCopy>Real Poker Clips Selected From The Live Reels Feed.</ConsoleCopy>
+                                            <p className="news-reels-console__copy">Real Poker Clips Selected From The Live Reels Feed.</p>
                                             <button
                                                 type="button"
                                                 className="news-reels-console__text-action"
@@ -2075,43 +2164,47 @@ function NewsHub() {
                                                 </div>
                                             </div>
                                         ) : hasMounted && reelsLoading ? (
-                                            <ConsoleCopy align="center" role="status">Loading Reels...</ConsoleCopy>
+                                            <p className="news-reels-console__copy news-reels-console__copy--center" role="status">Loading Reels...</p>
                                         ) : reelsError ? (
                                             <div className="news-reels-console__state" role="alert">
-                                                <ConsoleCopy align="center">Reels Are Temporarily Unavailable.</ConsoleCopy>
+                                                <p className="news-reels-console__copy news-reels-console__copy--center">Reels Are Temporarily Unavailable.</p>
                                                 <button type="button" onClick={() => refreshReels()}>Retry Reels</button>
                                             </div>
                                         ) : (
-                                            <ConsoleCopy align="center" role="status">No Reels Available Yet. Check Back Soon.</ConsoleCopy>
+                                            <p className="news-reels-console__copy news-reels-console__copy--center" role="status">No Reels Available Yet. Check Back Soon.</p>
                                         )}
-                                    </VideoLibraryConsole>
+                                    </section>
                                     {/* CLUB ARENA NEWS REELS PREVIEW END */}
                                 </>
                             )}
                             
+                            {activeSection === 'magazine' && (
+                                <section className="news-magazine-section" aria-label="Smarter.Poker Magazine">
+                                    <MagazineNewsstandBanner variant="news" />
+                                </section>
+                            )}
+
                             {activeSection === 'reels' && (
                                 /* CLUB ARENA NEWS REELS FULL START */
-                                <VideoLibraryConsole
-                                    as="section"
+                                <section
                                     className="news-reels-console news-reels-console--full"
-                                    eyebrow="News Desk"
-                                    title="Poker Reels"
-                                    titleAs="h2"
-                                    subtitle="Short Form Poker Updated Daily"
-                                    pill={reels.length > 0 ? `${reels.length} Live` : 'Reels'}
-                                    pillInk="blue"
-                                    foot="foot"
+                                    aria-labelledby="news-reels-full-title"
                                     aria-busy={hasMounted && reelsLoading}
                                 >
+                                    <div className="news-reels-console__head">
+                                        <h2 className="section-title" id="news-reels-full-title">Poker Reels</h2>
+                                        <span className="news-reels-console__count">{reels.length > 0 ? `${reels.length} Live` : 'Reels'}</span>
+                                    </div>
+                                    <p className="section-desc">Short Form Poker, Updated Daily.</p>
                                     {hasMounted && reelsLoading ? (
-                                        <ConsoleCopy align="center" role="status">Loading Reels...</ConsoleCopy>
+                                        <p className="news-reels-console__copy news-reels-console__copy--center" role="status">Loading Reels...</p>
                                     ) : reelsError ? (
                                         <div className="news-reels-console__state" role="alert">
-                                            <ConsoleCopy align="center">Reels Are Temporarily Unavailable.</ConsoleCopy>
+                                            <p className="news-reels-console__copy news-reels-console__copy--center">Reels Are Temporarily Unavailable.</p>
                                             <button type="button" onClick={() => refreshReels()}>Retry Reels</button>
                                         </div>
                                     ) : reels.length === 0 ? (
-                                        <ConsoleCopy align="center" role="status">No Reels Available Yet. Check Back Soon.</ConsoleCopy>
+                                        <p className="news-reels-console__copy news-reels-console__copy--center" role="status">No Reels Available Yet. Check Back Soon.</p>
                                     ) : (
                                         <div className="news-reels-console__grid" role="list">
                                             {reels.map((reel, idx) => (
@@ -2124,7 +2217,7 @@ function NewsHub() {
                                             ))}
                                         </div>
                                     )}
-                                </VideoLibraryConsole>
+                                </section>
                                 /* CLUB ARENA NEWS REELS FULL END */
                             )}
 
@@ -2196,7 +2289,7 @@ function NewsHub() {
                                                 {(event.buy_in || event.guarantee) && (
                                                     <div className="event-meta" style={{ textAlign: 'right' }}>
                                                         {event.buy_in && <div className="buy-in" style={{ color: '#22c55e', fontWeight: 'bold' }}>{event.buy_in}</div>}
-                                                        {event.guarantee && <div className="guarantee" style={{ color: '#fbbf24', fontSize: '12px' }}>{event.guarantee}</div>}
+                                                        {event.guarantee && <div className="guarantee" style={{ color: '#86daff', fontSize: '12px' }}>{event.guarantee}</div>}
                                                     </div>
                                                 )}
                                                 {event.registration_url && (
@@ -2271,15 +2364,22 @@ function NewsHub() {
                                     </div>
                                 </section>
                             )}
+                            <div style={{ margin: '24px 0' }}>
+                                <SmarterAccountUnlockGate
+                                    variant="editorial-wire"
+                                    context="hub-news"
+                                    redirectPath="/hub/news"
+                                />
+                            </div>
                         </main>
 
                         {/* Right Sidebar */}
-                        <aside className="sidebar" aria-label="News intelligence">
+                        <aside className="sidebar" aria-label="News intelligence" ref={sidebarRef}>
                             {/* MSPT News & Updates - Dedicated Box */}
                             <div className="widget mspt">
                                 <h4><Trophy size={14} /> MSPT News & Updates{msptNews[0]?.is_fallback && <span className="sample-tag">Sample</span>}</h4>
                                 <ul className="mspt-list">
-                                    {msptNews.map((item) => {
+                                    {msptNews.slice(0, MSPT_SIDEBAR_ITEMS).map((item) => {
                                         const clickable = !!(item.source_url && item.source_url !== '#');
                                         // Route through openArticle so MSPT items get the same
                                         // reader modal, read-state, and view tracking as the feed
@@ -2305,6 +2405,11 @@ function NewsHub() {
                                         );
                                     })}
                                 </ul>
+                                {msptNews.length > MSPT_SIDEBAR_ITEMS && !msptNews[0]?.is_fallback && (
+                                    <button type="button" className="mspt-more sd-button" onClick={showAllMspt}>
+                                        All MSPT Stories
+                                    </button>
+                                )}
                                 <a
                                     href="https://msptpoker.com"
                                     target="_blank"
@@ -2347,6 +2452,35 @@ function NewsHub() {
                                 </ul>
                             </div>
 
+                            {/* Phase 3: Reading History Widget — most recently read first
+                                (readArticles is append-ordered, so reverse = recency order) */}
+                            {readArticles.length > 0 && (
+                                <div className="widget reading-history">
+                                    <h4><Eye size={14} /> Recently Read</h4>
+                                    <ul className="history-list">
+                                        {[...readArticles].reverse()
+                                            .map(id => news.find(a => a.id === id))
+                                            .filter(Boolean)
+                                            .slice(0, 5)
+                                            .map(a => (
+                                                <li
+                                                    key={a.id}
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    onClick={() => openArticle(a)}
+                                                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openArticle(a); } }}
+                                                >
+                                                    <CheckCircle size={10} style={{ color: '#22c55e', flexShrink: 0 }} />
+                                                    <span>{a.title?.slice(0, 50)}{a.title?.length > 50 ? '...' : ''}</span>
+                                                </li>
+                                            ))}
+                                    </ul>
+                                </div>
+                            )}
+                            {/* Desktop: these three stay docked in view while the feed scrolls.
+                                At 1000px and below the dock dissolves (display: contents) and
+                                they join the sidebar grid as before. */}
+                            <div className="sidebar-dock">
                             {/* Player of the Year */}
                             <div className="widget leaderboard">
                                 <h4>
@@ -2370,7 +2504,7 @@ function NewsHub() {
                                     </>
                                 ) : (
                                     <div className="widget-empty" role="status">
-                                        {leaderboardLoading ? 'Loading current standings…' : leaderboardError ? 'Standings are temporarily unavailable.' : 'Licensed GPI standings are not connected yet.'}
+                                        {(leaderboardLoading || !leaderboardData) && !leaderboardError ? 'Loading Current Standings…' : leaderboardError ? 'Standings are temporarily unavailable.' : 'Licensed GPI standings are not connected yet.'}
                                     </div>
                                 )}
                             </div>
@@ -2400,7 +2534,7 @@ function NewsHub() {
                                         ))}
                                     </ul>
                                     {eventsLoading && <div className="widget-empty" role="status">Loading Tournaments…</div>}
-                                    {!eventsLoading && !eventsError && sidebarEvents.length === 0 && (
+                                    {eventsData && !eventsLoading && !eventsError && sidebarEvents.length === 0 && (
                                         <div className="widget-empty">No Tournaments found{nearbyLocation ? ' within 100 miles' : ''}.</div>
                                     )}
                                     {eventsError && <div className="widget-empty">Tournament Feed Is Temporarily Unavailable.</div>}
@@ -2433,32 +2567,8 @@ function NewsHub() {
                                 )}
                                 {subscribeError && <div className="error" role="alert">{subscribeError}</div>}
                             </div>
+                            </div>
 
-                            {/* Phase 3: Reading History Widget — most recently read first
-                                (readArticles is append-ordered, so reverse = recency order) */}
-                            {readArticles.length > 0 && (
-                                <div className="widget reading-history">
-                                    <h4><Eye size={14} /> Recently Read</h4>
-                                    <ul className="history-list">
-                                        {[...readArticles].reverse()
-                                            .map(id => news.find(a => a.id === id))
-                                            .filter(Boolean)
-                                            .slice(0, 5)
-                                            .map(a => (
-                                                <li
-                                                    key={a.id}
-                                                    role="button"
-                                                    tabIndex={0}
-                                                    onClick={() => openArticle(a)}
-                                                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openArticle(a); } }}
-                                                >
-                                                    <CheckCircle size={10} style={{ color: '#22c55e', flexShrink: 0 }} />
-                                                    <span>{a.title?.slice(0, 50)}{a.title?.length > 50 ? '...' : ''}</span>
-                                                </li>
-                                            ))}
-                                    </ul>
-                                </div>
-                            )}
                         </aside>
                     </div>
 
@@ -2626,10 +2736,10 @@ function NewsHub() {
                     .bookmark-notice {
                         padding: 8px 12px;
                         margin-bottom: 10px;
-                        background: rgba(251, 191, 36, 0.1);
-                        border: 1px solid rgba(251, 191, 36, 0.35);
+                        background: rgba(134, 218, 255, 0.1);
+                        border: 1px solid rgba(134, 218, 255, 0.35);
                         border-radius: 10px;
-                        color: #fbbf24;
+                        color: #86daff;
                         font-size: 12px;
                         font-weight: 600;
                         text-align: center;
@@ -2946,8 +3056,8 @@ function NewsHub() {
                         width: 18px;
                         height: 18px;
                         border-radius: 50%;
-                        background: rgba(251, 146, 60, 0.18);
-                        color: #fb923c;
+                        background: rgba(134, 218, 255, 0.18);
+                        color: #86daff;
                         z-index: 2;
                     }
                     .news-list-item {
@@ -3053,7 +3163,7 @@ function NewsHub() {
                         flex-shrink: 0;
                     }
                     .rank.rank-medal.medal-1 {
-                        background: linear-gradient(135deg, #fbbf24, #d97706);
+                        background: linear-gradient(135deg, #86daff, #d97706);
                         color: #1a1c1e;
                     }
                     .rank.rank-medal.medal-2 {
@@ -3488,6 +3598,33 @@ function NewsHub() {
                     .news-reels-console {
                         width: 100%;
                         margin-block: 18px 28px;
+                    }
+
+                    .news-reels-console__head {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 12px;
+                    }
+
+                    .news-reels-console__count {
+                        color: #86daff;
+                        font-size: 13px;
+                        font-weight: 800;
+                        letter-spacing: 0.06em;
+                        white-space: nowrap;
+                    }
+
+                    .news-reels-console__copy {
+                        margin: 0;
+                        color: #bdd0e2;
+                        font-size: 14px;
+                        line-height: 1.4;
+                    }
+
+                    .news-reels-console__copy--center {
+                        padding: 24px 0;
+                        text-align: center;
                     }
 
                     .news-reels-console__intro,

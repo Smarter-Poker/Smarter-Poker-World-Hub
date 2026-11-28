@@ -279,9 +279,9 @@ const styles = {
         background: 'rgba(0,0,0,0.8)',
         padding: '8px 12px',
         borderRadius: 4,
-        color: '#FFD700',
+        color: '#86daff',
         fontSize: 12,
-        fontFamily: 'monospace',
+        fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     },
     readyFullScreen: {
         width: '100%',

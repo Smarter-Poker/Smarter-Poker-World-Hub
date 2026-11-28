@@ -1,5 +1,12 @@
-import CanonicalTrainingRedirect from '../../../src/components/training/CanonicalTrainingRedirect';
+import TrainingGameEntry from '../../../src/components/training/TrainingGameEntry';
 
 export default function MixedStrategyLabPage() {
-  return <CanonicalTrainingRedirect title="Mixed Strategy Lab" description="Opening the authored mixed-strategy game. The retired preview used an illustrative curve that was not solver output." href="/hub/training/arena/mixed-strategy-lab?level=1&source=mixed-strategy-lab" action="Continue To Mixed Strategy Training" />;
+  return (
+    <TrainingGameEntry
+      title="Mixed Strategy Lab"
+      description="Practice Choosing Actions In Spots Where More Than One Play Can Work."
+      gameId="mixed-strategy-lab"
+      gameHref="/hub/training/arena/mixed-strategy-lab?level=1&source=mixed-strategy-lab"
+    />
+  );
 }

@@ -1,5 +1,12 @@
-import CanonicalTrainingRedirect from '../../../src/components/training/CanonicalTrainingRedirect';
+import TrainingGameEntry from '../../../src/components/training/TrainingGameEntry';
 
 export default function FrequencyLockingPage() {
-  return <CanonicalTrainingRedirect title="Frequency Math" description="Opening the authored mixed-frequency curriculum. Resetting a control no longer records a perfect answer." href="/hub/training/arena/adv-005?level=1&source=frequency-locking" action="Continue To Frequency Math" />;
+  return (
+    <TrainingGameEntry
+      title="Frequency Math"
+      description="Practice Choosing How Often To Take Each Action."
+      gameId="adv-005"
+      gameHref="/hub/training/arena/adv-005?level=1&source=frequency-locking"
+    />
+  );
 }

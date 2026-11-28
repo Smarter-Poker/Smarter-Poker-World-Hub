@@ -312,13 +312,13 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
             const state = getRunningState(alert.venue_name, alert.game_type);
             const running = state === 'live';
             const estimated = state === 'estimated';
-            const dot = running ? '#4ade80' : estimated ? '#fbbf24' : '#64748b';
+            const dot = running ? '#4ade80' : estimated ? '#bfe6ff' : '#64748b';
             return (
               <div key={alert.id} style={{
                 display: 'flex', alignItems: 'center', gap: 12,
                 padding: '10px 12px', borderRadius: 10,
-                background: running ? 'rgba(34,197,94,0.06)' : estimated ? 'rgba(251,191,36,0.05)' : 'rgba(255,255,255,0.03)',
-                border: running ? '1px solid rgba(34,197,94,0.15)' : estimated ? '1px solid rgba(251,191,36,0.15)' : '1px solid transparent',
+                background: running ? 'rgba(34,197,94,0.06)' : estimated ? 'rgba(191,230,255,0.05)' : 'rgba(255,255,255,0.03)',
+                border: running ? '1px solid rgba(34,197,94,0.15)' : estimated ? '1px solid rgba(191,230,255,0.15)' : '1px solid transparent',
               }}>
                 <div style={{
                   width: 8, height: 8, borderRadius: '50%',
@@ -334,13 +334,13 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
                       <span style={{
                         fontSize: 12, color: '#4ade80', fontWeight: 700,
                         background: 'rgba(34,197,94,0.15)', padding: '1px 6px', borderRadius: 4,
-                      }}>LIVE NOW</span>
+                      }}>Live Now</span>
                     )}
                     {estimated && (
                       <span style={{
-                        fontSize: 12, color: '#fbbf24', fontWeight: 700,
-                        background: 'rgba(251,191,36,0.12)', padding: '1px 6px', borderRadius: 4,
-                      }} title="Modelled from historical activity, not a live count">LIKELY RUNNING (EST.)</span>
+                        fontSize: 12, color: '#bfe6ff', fontWeight: 700,
+                        background: 'rgba(191,230,255,0.12)', padding: '1px 6px', borderRadius: 4,
+                      }} title="Modelled from historical activity, not a live count">Likely Running, Estimated</span>
                     )}
                   </div>
                 </div>
@@ -364,8 +364,7 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
       {!liveLoading && liveGameTypes.length > 0 && (
         <div style={{ marginTop: 16 }}>
           <div style={{
-            fontSize: 12, fontWeight: 700, color: 'rgba(200,214,229,0.5)',
-            textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8,
+            fontSize: 12, fontWeight: 700, color: '#9fbacc', letterSpacing: '0.5px', marginBottom: 8,
           }}>
             {hasObservedGames ? 'Popular Games Running Now' : 'Popular Games - Estimated Activity'}
           </div>
@@ -373,12 +372,12 @@ export default function VenueGameAlerts({ userId, venues = [] }) {
             {liveGameTypes.map(({ game, count, estimated }) => (
               <div key={game} style={{
                 padding: '4px 10px', borderRadius: 6, fontSize: 12,
-                background: estimated ? 'rgba(251,191,36,0.07)' : 'rgba(0,212,255,0.08)',
-                border: `1px solid ${estimated ? 'rgba(251,191,36,0.18)' : 'rgba(0,212,255,0.15)'}`,
+                background: estimated ? 'rgba(191,230,255,0.07)' : 'rgba(0,212,255,0.08)',
+                border: `1px solid ${estimated ? 'rgba(191,230,255,0.18)' : 'rgba(0,212,255,0.15)'}`,
                 color: '#94a3b8', cursor: 'default',
               }} title={estimated ? 'Estimated from historical activity' : 'Reported table count'}>
                 {game}{' '}
-                <span style={{ color: estimated ? '#fbbf24' : '#00d4ff', fontWeight: 600 }}>
+                <span style={{ color: estimated ? '#bfe6ff' : '#00d4ff', fontWeight: 600 }}>
                   ({count}{estimated ? ' est.' : ''})
                 </span>
               </div>

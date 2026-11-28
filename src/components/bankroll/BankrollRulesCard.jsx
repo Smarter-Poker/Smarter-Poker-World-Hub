@@ -1,12 +1,16 @@
+import BankrollHeaderAdd from './BankrollHeaderAdd';
 /**
  * BANKROLL RULES CARD
  * Displays pre-made + custom bankroll rules that users can toggle on/off
  * Includes "Add Custom Rule" functionality
  */
 
+import { GRADIENTS, METAL } from './metalStyles';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import toast from '../../stores/toastStore';
+import { BANKROLL_RULE_UPSERT } from '../../lib/bankroll/naturalKeys.mjs';
+import { formatCurrency } from '../../lib/bankroll/currencyUtils';
 
 const PREMADE_RULES = [
   {
@@ -14,7 +18,7 @@ const PREMADE_RULES = [
     label: 'Session Stop-Loss',
     description: 'Alert When Session Loss Exceeds This Amount',
     defaultValue: 500,
-    format: (v) => `$${v.toLocaleString()}`,
+    format: (v, displayEUR) => formatCurrency(v, displayEUR),
     unit: '$',
   },
   {
@@ -22,7 +26,7 @@ const PREMADE_RULES = [
     label: 'Daily Stop-Loss',
     description: 'Alert When Total Daily Loss Exceeds This Amount',
     defaultValue: 1000,
-    format: (v) => `$${v.toLocaleString()}`,
+    format: (v, displayEUR) => formatCurrency(v, displayEUR),
     unit: '$',
   },
   {
@@ -38,7 +42,7 @@ const PREMADE_RULES = [
     label: 'Session Win Goal',
     description: 'Notify When Session Profit Reaches This Amount',
     defaultValue: 1000,
-    format: (v) => `$${v.toLocaleString()}`,
+    format: (v, displayEUR) => formatCurrency(v, displayEUR),
     unit: '$',
   },
   {
@@ -46,7 +50,7 @@ const PREMADE_RULES = [
     label: 'Monthly Stop-Loss',
     description: 'Alert When Monthly Loss Exceeds This Amount',
     defaultValue: 5000,
-    format: (v) => `$${v.toLocaleString()}`,
+    format: (v, displayEUR) => formatCurrency(v, displayEUR),
     unit: '$',
   },
   {
@@ -59,10 +63,11 @@ const PREMADE_RULES = [
   },
 ];
 
-export default function BankrollRulesCard({ userId }) {
+export default function BankrollRulesCard({ userId, displayEUR = false }) {
   const [rules, setRules] = useState({}); // { rule_type: { id, value, is_active, label, description, unit } }
   const [customRules, setCustomRules] = useState([]); // custom rules from DB
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [editingRule, setEditingRule] = useState(null);
   const [editValue, setEditValue] = useState('');
 
@@ -98,7 +103,13 @@ export default function BankrollRulesCard({ userId }) {
       });
       setRules(ruleMap);
       setCustomRules(customs);
-    } catch (err) { console.warn('[App] Handled exception:', err?.message || err); } finally {
+      setLoadFailed(false);
+    } catch (err) {
+      // A failed read used to draw every rule switched off, which is not what
+      // the player has set. Say it failed and offer a retry instead.
+      console.warn('[BankrollRules] Load error:', err?.message || err);
+      setLoadFailed(true);
+    } finally {
       setIsLoading(false);
     }
   };
@@ -121,13 +132,15 @@ export default function BankrollRulesCard({ userId }) {
       } else {
         const { data, error } = await supabase
           .from('bankroll_rules')
-          .insert({
+          // The page also creates the default rules on open; a plain insert
+          // racing that (or a stale list) hit the (user_id, rule_type) key.
+          .upsert({
             user_id: userId,
             rule_type: premadeRule.rule_type,
             value: premadeRule.defaultValue,
             is_active: true,
             is_strict: false,
-          })
+          }, BANKROLL_RULE_UPSERT)
           .select()
           .maybeSingle();
         if (error) throw error;
@@ -178,13 +191,15 @@ export default function BankrollRulesCard({ userId }) {
       } else {
         const { data, error } = await supabase
           .from('bankroll_rules')
-          .insert({
+          // The page also creates the default rules on open; a plain insert
+          // racing that (or a stale list) hit the (user_id, rule_type) key.
+          .upsert({
             user_id: userId,
             rule_type: premadeRule.rule_type,
             value: newValue,
             is_active: true,
             is_strict: false,
-          })
+          }, BANKROLL_RULE_UPSERT)
           .select()
           .maybeSingle();
         if (error) throw error;
@@ -282,12 +297,24 @@ export default function BankrollRulesCard({ userId }) {
     const u = rule.unit || '$';
     if (u === '%') return `${rule.value}%`;
     if (u === 'hrs') return `${rule.value} hrs`;
-    return `$${Number(rule.value).toLocaleString()}`;
+    return formatCurrency(Number(rule.value), displayEUR);
   };
+
+  if (!isLoading && loadFailed) {
+    return (
+      <div className="sd-panel" style={styles.container}>
+        <h3 style={styles.title}>Bankroll Rules</h3>
+        <div role="alert" style={{ padding: 20, textAlign: 'center', color: '#b6c9dd', fontSize: 14, display: 'grid', gap: 12, justifyItems: 'center' }}>
+          Could Not Load Your Rules. Check Your Connection.
+          <button type="button" style={styles.addRuleBtn} onClick={loadRules}>Try Again</button>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
-      <div style={styles.container}>
+      <div className="sd-panel" style={styles.container}>
         <h3 style={styles.title}>Bankroll Rules</h3>
         <div style={{ padding: 20, textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontSize: 14 }}>
           Loading Rules...
@@ -297,7 +324,7 @@ export default function BankrollRulesCard({ userId }) {
   }
 
   return (
-    <div style={styles.container}>
+    <div className="sd-panel" style={styles.container}>
       <h3 style={styles.title}>Bankroll Rules</h3>
       <p style={styles.subtitle}>Toggle Rules On Or Off. Tap The Value To Customize.</p>
       <div style={styles.ruleList}>
@@ -318,6 +345,10 @@ export default function BankrollRulesCard({ userId }) {
                   <span style={styles.ruleDesc}>{premade.description}</span>
                 </div>
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isActive}
+                  aria-label={premade.label}
                   onClick={() => handleToggle(premade)}
                   style={{
                     ...styles.toggle,
@@ -336,22 +367,28 @@ export default function BankrollRulesCard({ userId }) {
                     <div style={styles.editRow}>
                       <input
                         type="number"
+                        inputMode="decimal"
+                        min="0"
+                        aria-label={premade.label + ' Value'}
                         value={editValue}
                         onChange={(e) => setEditValue(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleSaveValue(premade); }}
                         style={styles.editInput}
                         autoFocus
                         placeholder={String(currentValue)}
                       />
                       <span style={styles.editUnit}>{premade.unit}</span>
-                      <button style={styles.saveBtn} onClick={() => handleSaveValue(premade)}>Save</button>
-                      <button style={styles.cancelBtn} onClick={() => { setEditingRule(null); setEditValue(''); }}>✕</button>
+                      <button type="button" style={styles.saveBtn} onClick={() => handleSaveValue(premade)}>Save</button>
+                      <button type="button" aria-label="Cancel" style={styles.cancelBtn} onClick={() => { setEditingRule(null); setEditValue(''); }}>✕</button>
                     </div>
                   ) : (
                     <button
+                      type="button"
+                      aria-label={'Change ' + premade.label + ', Now ' + premade.format(currentValue, displayEUR)}
                       style={styles.valueBtn}
                       onClick={() => { setEditingRule(premade.rule_type); setEditValue(String(currentValue)); }}
                     >
-                      {premade.format(currentValue)} ✎
+                      {premade.format(currentValue, displayEUR)} ✎
                     </button>
                   )}
                 </div>
@@ -363,8 +400,8 @@ export default function BankrollRulesCard({ userId }) {
         {/* Custom Rules */}
         {customRules.length > 0 && (
           <>
-            <div style={{ margin: '12px 0 4px', borderTop: '1px solid #4a4b4c', paddingTop: 12 }}>
-              <span style={{ fontSize: 14, fontWeight: 600, color: '#b0b3b8', textTransform: 'uppercase', letterSpacing: 0.5 }}>Custom Rules</span>
+            <div style={{ margin: '12px 0 4px', borderTop: '1px solid #41617b', paddingTop: 12 }}>
+              <span style={{ fontSize: 14, fontWeight: 600, color: '#b6c9dd', textTransform: 'uppercase', letterSpacing: 0.5 }}>Custom Rules</span>
             </div>
             {customRules.map((cr) => {
               const isEditing = editingRule === cr.id;
@@ -380,13 +417,18 @@ export default function BankrollRulesCard({ userId }) {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <button
+                        type="button"
                         onClick={() => handleDeleteCustom(cr)}
-                        style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: 14, cursor: 'pointer', padding: '2px 4px' }}
-                        title="Delete Rule"
+                        style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: 14, cursor: 'pointer', padding: '2px 4px', minHeight: 44 }}
+                        aria-label={'Delete ' + (cr.label || 'Custom Rule')}
                       >
-                        🗑
+                        Delete
                       </button>
                       <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!!cr.is_active}
+                        aria-label={cr.label || 'Custom Rule'}
                         onClick={() => handleToggleCustom(cr)}
                         style={{
                           ...styles.toggle,
@@ -406,6 +448,9 @@ export default function BankrollRulesCard({ userId }) {
                         <div style={styles.editRow}>
                           <input
                             type="number"
+                            inputMode="decimal"
+                            min="0"
+                            aria-label={(cr.label || 'Custom Rule') + ' Value'}
                             value={editValue}
                             onChange={(e) => setEditValue(e.target.value)}
                             style={styles.editInput}
@@ -413,11 +458,13 @@ export default function BankrollRulesCard({ userId }) {
                             placeholder={String(cr.value)}
                           />
                           <span style={styles.editUnit}>{cr.unit || '$'}</span>
-                          <button style={styles.saveBtn} onClick={() => handleSaveCustomValue(cr)}>Save</button>
-                          <button style={styles.cancelBtn} onClick={() => { setEditingRule(null); setEditValue(''); }}>✕</button>
+                          <button type="button" style={styles.saveBtn} onClick={() => handleSaveCustomValue(cr)}>Save</button>
+                          <button type="button" aria-label="Cancel" style={styles.cancelBtn} onClick={() => { setEditingRule(null); setEditValue(''); }}>✕</button>
                         </div>
                       ) : (
                         <button
+                          type="button"
+                          aria-label={'Change ' + (cr.label || 'Custom Rule') + ', Now ' + formatCustomValue(cr)}
                           style={styles.valueBtn}
                           onClick={() => { setEditingRule(cr.id); setEditValue(String(cr.value)); }}
                         >
@@ -435,23 +482,29 @@ export default function BankrollRulesCard({ userId }) {
 
       {/* Add Custom Rule Button / Form */}
       {!showAddForm ? (
-        <button
-          onClick={() => setShowAddForm(true)}
-          style={styles.addRuleBtn}
-        >
-          + Add Custom Rule
-        </button>
+        <BankrollHeaderAdd label="Add Custom Rule" onClick={() => setShowAddForm(true)}>
+            <button
+              onClick={() => setShowAddForm(true)}
+              style={styles.addRuleBtn}
+            >
+              + Add Custom Rule
+            </button>
+        </BankrollHeaderAdd>
       ) : (
         <div style={styles.addForm}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <span style={{ fontSize: 14, fontWeight: 600, color: '#e4e6eb' }}>New Custom Rule</span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: '#edf6ff' }}>New Custom Rule</span>
             <button
+              type="button"
+              aria-label="Close New Custom Rule"
               onClick={() => { setShowAddForm(false); setNewLabel(''); setNewDescription(''); setNewValue(''); setNewUnit('$'); }}
-              style={{ background: 'none', border: 'none', color: '#b0b3b8', fontSize: 16, cursor: 'pointer' }}
+              style={{ background: 'none', border: 'none', color: '#b6c9dd', fontSize: 16, cursor: 'pointer' }}
             >✕</button>
           </div>
           <input
             type="text"
+            aria-label="Rule Name"
+            maxLength={60}
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
             placeholder="Rule Name (e.g. Weekly Loss Limit)"
@@ -459,6 +512,8 @@ export default function BankrollRulesCard({ userId }) {
           />
           <input
             type="text"
+            aria-label="Rule Description"
+            maxLength={160}
             value={newDescription}
             onChange={(e) => setNewDescription(e.target.value)}
             placeholder="Description (optional)"
@@ -467,12 +522,16 @@ export default function BankrollRulesCard({ userId }) {
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <input
               type="number"
+              inputMode="decimal"
+              min="0"
+              aria-label="Threshold Value"
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
               placeholder="Threshold Value"
               style={{ ...styles.formInput, flex: 1 }}
             />
             <select
+              aria-label="Threshold Unit"
               value={newUnit}
               onChange={(e) => setNewUnit(e.target.value)}
               style={styles.formSelect}
@@ -483,6 +542,7 @@ export default function BankrollRulesCard({ userId }) {
             </select>
           </div>
           <button
+            type="button"
             onClick={handleAddCustomRule}
             disabled={isSaving}
             style={{
@@ -505,20 +565,16 @@ export default function BankrollRulesCard({ userId }) {
 const styles = {
   container: {
     marginBottom: 24,
-    padding: 16,
-    background: '#242526',
-    border: '2px solid #3a3b3c',
-    borderRadius: 10,
   },
   title: {
     fontSize: 14,
     fontWeight: 600,
-    color: '#e4e6eb',
+    color: '#edf6ff',
     margin: '0 0 4px',
   },
   subtitle: {
     fontSize: 14,
-    color: '#b0b3b8',
+    color: '#b6c9dd',
     margin: '0 0 14px',
   },
   ruleList: {
@@ -528,9 +584,9 @@ const styles = {
   },
   ruleItem: {
     padding: 12,
-    background: '#3a3b3c',
+    background: '#22394e',
     borderRadius: 8,
-    border: '2px solid #4a4b4c',
+    border: '2px solid #41617b',
     transition: 'opacity 0.2s',
   },
   ruleTop: {
@@ -548,11 +604,11 @@ const styles = {
   ruleLabel: {
     fontSize: 14,
     fontWeight: 600,
-    color: '#e4e6eb',
+    color: '#edf6ff',
   },
   ruleDesc: {
     fontSize: 14,
-    color: '#b0b3b8',
+    color: '#b6c9dd',
   },
   toggle: {
     width: 40,
@@ -575,12 +631,12 @@ const styles = {
   ruleValueRow: {
     marginTop: 8,
     paddingTop: 8,
-    borderTop: '1px solid #4a4b4c',
+    borderTop: '1px solid #41617b',
   },
   valueBtn: {
     background: 'none',
     border: 'none',
-    color: '#2374e1',
+    color: '#92cfff',
     fontSize: 14,
     fontWeight: 600,
     cursor: 'pointer',
@@ -594,22 +650,22 @@ const styles = {
   editInput: {
     width: 80,
     padding: '4px 8px',
-    background: '#18191a',
-    border: '2px solid #4a4b4c',
+    background: '#081320',
+    border: '2px solid #41617b',
     borderRadius: 4,
-    color: '#e4e6eb',
+    color: '#edf6ff',
     fontSize: 14,
   },
   editUnit: {
     fontSize: 14,
-    color: '#b0b3b8',
+    color: '#b6c9dd',
   },
   saveBtn: {
     padding: '4px 10px',
-    background: '#2374e1',
-    border: 'none',
+    background: GRADIENTS.cyanAction,
+    border: `1px solid ${METAL.highlight}`,
     borderRadius: 4,
-    color: '#fff',
+    color: '#edf6ff',
     fontSize: 14,
     fontWeight: 600,
     cursor: 'pointer',
@@ -617,7 +673,7 @@ const styles = {
   cancelBtn: {
     background: 'none',
     border: 'none',
-    color: '#b0b3b8',
+    color: '#b6c9dd',
     fontSize: 14,
     cursor: 'pointer',
     padding: '2px 4px',
@@ -627,9 +683,9 @@ const styles = {
     marginTop: 12,
     padding: '12px 16px',
     background: 'transparent',
-    border: '1px dashed #4a4b4c',
+    border: '1px dashed #41617b',
     borderRadius: 8,
-    color: '#2374e1',
+    color: '#92cfff',
     fontSize: 14,
     fontWeight: 600,
     cursor: 'pointer',
@@ -638,7 +694,7 @@ const styles = {
   addForm: {
     marginTop: 12,
     padding: 14,
-    background: '#3a3b3c',
+    background: '#22394e',
     border: '2px solid rgba(255,255,255,0.15)',
     borderRadius: 8,
     outline: '3px solid rgba(255,255,255,0.3)',
@@ -647,20 +703,20 @@ const styles = {
   formInput: {
     width: '100%',
     padding: '10px 12px',
-    background: '#18191a',
-    border: '2px solid #4a4b4c',
+    background: '#081320',
+    border: '2px solid #41617b',
     borderRadius: 6,
-    color: '#e4e6eb',
+    color: '#edf6ff',
     fontSize: 14,
     outline: 'none',
     boxSizing: 'border-box',
   },
   formSelect: {
     padding: '10px 12px',
-    background: '#18191a',
-    border: '2px solid #4a4b4c',
+    background: '#081320',
+    border: '2px solid #41617b',
     borderRadius: 6,
-    color: '#e4e6eb',
+    color: '#edf6ff',
     fontSize: 14,
     outline: 'none',
     minWidth: 80,

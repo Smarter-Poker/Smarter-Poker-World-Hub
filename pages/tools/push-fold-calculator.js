@@ -14,8 +14,13 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const POSITION_SHOVE_BENCHMARKS = [
   { position: 'Under The Gun (UTG - 8-Max)', bb15: '13.8%', bb12: '16.5%', bb10: '19.4%', bb8: '23.6%', bb5: '31.2%', keyHands: '55+, ATs+, KQs, AJo+' },
@@ -156,20 +161,24 @@ export default function PushFoldCalculatorPage({
         ['Push/Fold Short-Stack Calculator', canonicalPath],
       ],
       faqs: PUSH_FOLD_CALCULATOR_FAQS,
-      steps: [
-        {
-          name: 'Enter Effective Stack Size In Big Blinds (BB)',
-          text: 'Input The Effective Short Stack Depth Between 2 BB And 25 BB To Compute Risk-To-Reward Ratios.',
-        },
-        {
-          name: 'Select Table Position And Ante Structure',
-          text: 'Choose Your Seat From Under The Gun (UTG) Through Small Blind (SB) And Set The Table Ante Percentage.',
-        },
-        {
-          name: 'Review Nash Equilibrium Shove And Call Ranges',
-          text: 'Inspect The Recommended Open-Shove Percentage, Combo Count, M-Ratio, And Big Blind Calling Threshold.',
-        },
-      ],
+      howTo: {
+        name: 'How To Calculate Short-Stack Push/Fold Nash Equilibrium Ranges',
+        description: pageDesc,
+        steps: [
+          {
+            name: 'Enter Effective Stack Size In Big Blinds (BB)',
+            text: 'Input The Effective Short Stack Depth Between 2 BB And 25 BB To Compute Risk-To-Reward Ratios.',
+          },
+          {
+            name: 'Select Table Position And Ante Structure',
+            text: 'Choose Your Seat From Under The Gun (UTG) Through Small Blind (SB) And Set The Table Ante Percentage.',
+          },
+          {
+            name: 'Review Nash Equilibrium Shove And Call Ranges',
+            text: 'Inspect The Recommended Open-Shove Percentage, Combo Count, M-Ratio, And Big Blind Calling Threshold.',
+          },
+        ],
+      },
     });
   }, [pageDesc]);
 
@@ -195,9 +204,26 @@ export default function PushFoldCalculatorPage({
           Poker Push/Fold Short-Stack Chart &amp; Nash Equilibrium Calculator
         </h1>
 
-        <p style={{ fontSize: 17, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
+        <p style={{ fontSize: 17, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
           Short-Stack Push/Fold Strategy Governs Tournament Play Below 15 Big Blinds Where Open-Shoving Maximizes Fold Equity And Eliminates Postflop Positional Disadvantage. Enter Your Effective Stack Depth, Table Position, And Ante Structure Below To Compute Exact Chip-EV Nash Equilibrium Shoving Frequencies, Big Blind Calling Thresholds, And Dead-Money Risk/Reward Metrics.
         </p>
+
+        <CalculatorShareAndPresets
+          toolTitle="Poker Push/Fold Short-Stack Chart Calculator"
+          toolPath={canonicalPath}
+          summaryText={`${metrics.safeBb} BB At ${metrics.posKey} (${metrics.safeAnte}% Ante): Nash Shove = ${metrics.shovePct}% (${metrics.combosShoved} Combos) | BB Call = ${metrics.callPct}%`}
+          presets={[
+            { id: 'p_10bb_btn', label: '10 BB Button Steal With Big Blind Ante (12.5%)', stack: 10, pos: 'BTN', ante: 12.5 },
+            { id: 'p_8bb_sb', label: '8 BB Small Blind Vs Big Blind Battle', stack: 8, pos: 'SB', ante: 12.5 },
+            { id: 'p_12bb_co', label: '12 BB Cutoff Late-Position Shove', stack: 12, pos: 'CO', ante: 12.5 },
+            { id: 'p_6bb_utg', label: '6 BB Under The Gun Emergency Jam', stack: 6, pos: 'UTG', ante: 12.5 },
+          ]}
+          onSelectPreset={(p) => {
+            setStackBb(p.stack);
+            setPosition(p.pos);
+            setAntePct(p.ante);
+          }}
+        />
 
         {/* Interactive Calculator Grid */}
         <section style={{
@@ -206,7 +232,7 @@ export default function PushFoldCalculatorPage({
           gap: 20,
           marginBottom: 36,
         }}>
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 12, padding: 24 }}>
+          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
             <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
               1. Short-Stack Spot Inputs (BB, Seat &amp; Antes)
             </h2>
@@ -228,7 +254,7 @@ export default function PushFoldCalculatorPage({
                   padding: '10px 12px',
                   background: '#070b14',
                   border: '1px solid #334155',
-                  borderRadius: 8,
+                  borderRadius: 0,
                   color: '#f8fafc',
                   fontSize: 16,
                   fontWeight: 700,
@@ -249,7 +275,7 @@ export default function PushFoldCalculatorPage({
                   padding: '10px 12px',
                   background: '#070b14',
                   border: '1px solid #334155',
-                  borderRadius: 8,
+                  borderRadius: 0,
                   color: '#f8fafc',
                   fontSize: 16,
                   fontWeight: 700,
@@ -281,7 +307,7 @@ export default function PushFoldCalculatorPage({
                   padding: '10px 12px',
                   background: '#070b14',
                   border: '1px solid #334155',
-                  borderRadius: 8,
+                  borderRadius: 0,
                   color: '#f8fafc',
                   fontSize: 16,
                   fontWeight: 700,
@@ -290,13 +316,13 @@ export default function PushFoldCalculatorPage({
             </div>
           </div>
 
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 12, padding: 24 }}>
+          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
             <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
               2. Nash Equilibrium Push/Fold Output ({metrics.safeBb} BB At {metrics.posKey})
             </h2>
             <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9, color: '#cbd5e1', fontSize: 15 }}>
               <li><strong>Optimal Nash Shove Frequency:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{metrics.shovePct}%</span> ({metrics.combosShoved} Of 1,326 Combos)</li>
-              <li><strong>Big Blind Nash Call Frequency:</strong> <span style={{ color: '#f59e0b', fontWeight: 700 }}>{metrics.callPct}%</span> ({metrics.playersLeft} Players Left To Act)</li>
+              <li><strong>Big Blind Nash Call Frequency:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.callPct}%</span> ({metrics.playersLeft} Players Left To Act)</li>
               <li><strong>Uncontested Dead Money In Pot:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.deadMoneyBb} BB</span> (M-Ratio: {metrics.mRatio})</li>
               <li><strong>Risk-To-Reward Ratio:</strong> {metrics.riskRewardRatio} : 1 ({metrics.foldEquityNeededIfZeroEq}% Zero-Equity Fold Threshold)</li>
               <li><strong>Recommended Shove Range Tier:</strong> <span style={{ color: '#f8fafc', fontWeight: 600 }}>{metrics.tierRecommendation}</span></li>
@@ -304,13 +330,31 @@ export default function PushFoldCalculatorPage({
           </div>
         </section>
 
+        <div style={{ marginBottom: 32 }}>
+          <SmarterCalculatorSaveBar
+            toolSlug="push-fold-calculator"
+            toolName="Push/Fold Short-Stack Calculator"
+            eyebrow="Free Push/Fold Cloud Sync"
+            title="Save This Short-Stack Push/Fold Spot Free"
+            description="Sync 2BB To 25BB Nash Shove Ranges, Calling Thresholds & M-Ratios Across Phone & Desktop."
+            ctaLabel="Save Push/Fold Spot Free"
+            summaryText={`${metrics.safeBb} BB At ${metrics.posKey} (${metrics.safeAnte}% Ante): Nash Shove ${metrics.shovePct}% (${metrics.combosShoved} Combos), BB Call ${metrics.callPct}%`}
+            redirectPath={canonicalPath}
+          />
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context="tools-push-fold-calculator"
+            redirectPath={canonicalPath}
+          />
+        </div>
+
         {/* Reference Table 1: Positional Nash Shove Frequencies */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
             Nash Equilibrium Open-Shove Percentages By Position &amp; Stack Depth
           </h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
                 Chip-EV Nash Equilibrium Shoving Frequencies With 12.5% Big Blind Ante Across 8-Max Table Positions
               </caption>
@@ -333,7 +377,7 @@ export default function PushFoldCalculatorPage({
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.bb12}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.bb10}</td>
                     <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.bb8}</td>
-                    <td style={{ padding: '10px 14px', color: '#f59e0b', fontWeight: 700 }}>{row.bb5}</td>
+                    <td style={{ padding: '10px 14px', color: '#e2e8f0', fontWeight: 700 }}>{row.bb5}</td>
                     <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.keyHands}</td>
                   </tr>
                 ))}
@@ -348,7 +392,7 @@ export default function PushFoldCalculatorPage({
             Sklansky-Chubukov Numbers &amp; 10BB Push/Call Hand Group Matrix
           </h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
                 Comparison Of Unexploitable Small-Blind Shove Thresholds And Big-Blind Calling Actions At 10 Big Blinds
               </caption>
@@ -368,7 +412,7 @@ export default function PushFoldCalculatorPage({
                     <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{item.sklanskyChubukov}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{item.nash10bbSb}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{item.nash10bbBtn}</td>
-                    <td style={{ padding: '10px 14px', color: '#f59e0b', fontWeight: 700 }}>{item.callVs10bbBtn}</td>
+                    <td style={{ padding: '10px 14px', color: '#e2e8f0', fontWeight: 700 }}>{item.callVs10bbBtn}</td>
                   </tr>
                 ))}
               </tbody>
@@ -377,31 +421,42 @@ export default function PushFoldCalculatorPage({
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 12, border: '1px solid #1e293b' }}>
+        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
           <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
             Related Smarter.Poker Calculators &amp; Strategy Guides
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#0284c7', color: '#fff', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Multiway Equity Calculator
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Tournament ICM Calculator
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               13x13 GTO Preflop Ranges
             </Link>
-            <Link href="/learn/hands" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/hands" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               169 Starting Hand Guides
             </Link>
           </div>
         </section>
+
+        <SmarterConversionCta
+          eyebrow="Free Smarter.Poker Account"
+          title="Save Your Push/Fold Spots & Drill Short-Stack ICM Free"
+          description="Bookmark 3BB To 20BB Nash Equilibrium Ranges, Drill Short-Stack Final Table Spots In 107 Free GTO Games, And Track Tournament Results."
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/tools/push-fold-calculator&src=push-fold"
+          secondaryLabel="Sign In"
+          secondaryHref="/auth/login?redirect=/tools/push-fold-calculator"
+          highlights={['100% Free Forever', '107 GTO Drills', 'Short-Stack ICM']}
+        />
 
         <FaqSection faqs={PUSH_FOLD_CALCULATOR_FAQS} />
 
@@ -446,6 +501,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       initialStackBb: Number(query?.stackBb) || 10,

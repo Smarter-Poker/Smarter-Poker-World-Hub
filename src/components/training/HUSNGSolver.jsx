@@ -17,7 +17,7 @@ const STACK_DEPTHS = [
     openRange: '~55% from SB, ~40% from BB defense',
     notes: 'Start incorporating open-shoves with hands like A2-A9, KT+, suited connectors.',
     pushRange: 'Shove any pocket pair, A2+, K8+, Q9+, JTs from SB' },
-  { bb: 10, label: '10bb', phase: 'Push/Fold', color: '#f59e0b', icon: '●',
+  { bb: 10, label: '10bb', phase: 'Push/Fold', color: '#86daff', icon: '●',
     strategy: 'Primarily push or fold. Open-raising is rarely correct at 10bb.',
     openRange: 'N/A - push or fold',
     notes: 'The Nash push/fold zone. Every hand is either a shove or a fold from SB.',
@@ -87,7 +87,7 @@ export default function HUSNGSolver() {
             {[
               { label: 'PUSH RANGE (SB)', value: depth.pushRange, color: '#ef4444' },
               { label: 'OPEN RANGE', value: depth.openRange, color: '#3b82f6' },
-              { label: 'NOTES', value: depth.notes, color: '#f59e0b' },
+              { label: 'NOTES', value: depth.notes, color: '#86daff' },
             ].map((item, i) => (
               <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, borderLeft: `3px solid ${item.color}` }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: item.color }}>{item.label}</div>
@@ -110,9 +110,9 @@ export default function HUSNGSolver() {
           {NASH_CHART.map((row, i) => (
             <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr', padding: '5px 12px',
               borderBottom: '1px solid rgba(255,255,255,0.03)', background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
-              <span style={{ fontSize: 12, color: '#e2e8f0', fontFamily: 'monospace', fontWeight: 700 }}>{row.hand}</span>
+              <span style={{ fontSize: 12, color: '#e2e8f0', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontWeight: 700 }}>{row.hand}</span>
               {[row.sb10, row.bb10, row.sb7, row.bb7].map((v, j) => (
-                <span key={j} style={{ fontSize: 12, fontWeight: 700, fontFamily: 'monospace',
+                <span key={j} style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                   color: v === 'PUSH' ? '#ef4444' : v === 'CALL' ? '#22c55e' : '#64748b' }}>{v}</span>
               ))}
             </div>

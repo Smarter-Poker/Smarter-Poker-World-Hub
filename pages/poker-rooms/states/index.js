@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
- *  TOP 15 US STATE POKER LEGALITY, TAX & ROOM DIRECTORY HUB (/poker-rooms/states)
+ *  ALL 50 US STATES & DC POKER LEGALITY, TAX & ROOM DIRECTORY HUB (/poker-rooms/states)
  * ═══════════════════════════════════════════════════════════════════════════════
  * Interactive directory covering the top 15 US poker states with legal age,
  * state income tax rates, rake models, W-2G withholding rules, and regulated
@@ -14,6 +14,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import {
   US_POKER_STATES,
@@ -22,15 +23,28 @@ import {
   STATES_URL,
   stateGuidePath,
 } from '../../../src/content/guides/states';
+import { LISTED_VENUES_BY_STATE, listedVenueCount } from '../../../src/lib/venueCount.mjs';
+import { getVenueStats, VENUE_STATS_REVALIDATE_S } from '../../../src/lib/server/venueStats.mjs';
 
-const DIRECTORY_FAQS = [
+// Listed Rooms per state come from the live listed set at ISR time, the same
+// rows each state page and /hub/poker-near-me/in/<state> read. The snapshot
+// in venueCount.mjs answers only when the database cannot.
+export async function getStaticProps() {
+  const stats = await getVenueStats();
+  return {
+    props: { byState: { ...stats.byState }, venueCountSource: stats.source },
+    revalidate: VENUE_STATS_REVALIDATE_S,
+  };
+}
+
+const directoryFaqs = (byState) => [
   {
     q: 'Which Major US Poker States Have 0% State Income Tax On Poker Winnings?',
     a: 'Nevada, Texas, And Florida All Levy 0.0% State Individual Income Tax On Cash Game And Poker Tournament Winnings, Making Las Vegas, Houston/Dallas/Austin, And South Florida/Tampa The Three Most Tax-Advantaged Bases For Poker Players.',
   },
   {
     q: 'Which US States Allow Playing Live Poker At Age 18+',
-    a: 'Licensed Pari-Mutuel Cardrooms In Florida (25+ Venues), Most Private Membership Social Poker Clubs In Texas And Ohio, And Select Non-Alcohol Tribal Poker Rooms Such As Turning Stone In New York Legally Admit Players Age 18 And Older.',
+    a: `Licensed Pari-Mutuel Cardrooms In Florida (${listedVenueCount('FL', byState)} Listed Rooms), Most Private Membership Social Poker Clubs In Texas And Ohio, And Select Non-Alcohol Tribal Poker Rooms Such As Turning Stone In New York Legally Admit Players Age 18 And Older.`,
   },
   {
     q: 'Which US States Have Regulated Real-Money Online Poker?',
@@ -42,7 +56,8 @@ const DIRECTORY_FAQS = [
   },
 ];
 
-export default function USStatePokerDirectoryPage() {
+export default function USStatePokerDirectoryPage({ byState = LISTED_VENUES_BY_STATE }) {
+  const DIRECTORY_FAQS = useMemo(() => directoryFaqs(byState), [byState]);
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredStates = useMemo(() => {
@@ -65,7 +80,7 @@ export default function USStatePokerDirectoryPage() {
       '@id': `${STATES_URL}#collection`,
       name: 'US State Poker Legality, Tax Rates, Rake & Room Directory Hub',
       description:
-        'Complete Guide To Live And Online Poker Across The Top 15 US States: Legal Age (18+ Vs 21+), State Income Tax Rates, W-2G Rules, Rake Models, And Active Cardrooms.',
+        'Live And Online Poker Laws Across All 50 US States & DC: Legal Age (18+ Vs 21+), State Tax Rates, W-2G Rules, Rake Models, And Active Cardrooms.',
       url: STATES_URL,
       inLanguage: 'en-US',
       dateModified: STATES_AS_OF,
@@ -113,7 +128,7 @@ export default function USStatePokerDirectoryPage() {
     <div style={styles.page}>
       <SEOHead
         title="US State Poker Laws, Taxes And Cardrooms"
-        description="Complete Guide To Live And Online Poker Across The Top 15 US States: Legal Age (18+ Vs 21+), State Income Tax Rates, W-2G Rules, Rake Models, And Active Cardrooms."
+        description="Live And Online Poker Laws Across All 50 US States & DC: Legal Age (18+ Vs 21+), State Tax Rates, W-2G Rules, Rake Models, And Active Cardrooms."
         canonical={STATES_BASE_PATH}
         jsonLd={jsonLd}
       />
@@ -135,7 +150,7 @@ export default function USStatePokerDirectoryPage() {
 
         <header style={styles.heroPlate}>
           <div style={styles.badgeRow}>
-            <span style={styles.cyanBadge}>TOP 15 US POKER JURISDICTIONS</span>
+            <span style={styles.cyanBadge}>ALL 50 US STATES &amp; DC JURISDICTIONS</span>
             <span style={styles.emeraldBadge}>LEGAL AGE, TAX RATES, RAKE &amp; W-2G RULES</span>
           </div>
 
@@ -146,13 +161,13 @@ export default function USStatePokerDirectoryPage() {
           <p style={styles.lead}>
             <strong>Direct Answer:</strong> Live And Online Poker Regulations Vary Dramatically Across US State Lines:
             <strong> Nevada, Texas, And Florida Offer 0% State Income Tax</strong>;
-            <strong> California Operates 85+ Rooms On A Flat Per-Flop Collection Drop</strong>;
+            <strong> California Card Rooms Charge A Flat Per-Hand Collection Drop</strong>;
             <strong> Texas Social Clubs Charge $0 Pot Rake And Hourly Seat Time</strong>; And
             <strong> Nevada, New Jersey, Michigan, And Pennsylvania Share Regulated Multi-State Online Poker Liquidity</strong>.
           </p>
 
           <div style={styles.quickCrossLinks}>
-            <Link href="/hub/poker-near-me" style={styles.crossBtnCyan}>
+            <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnCyan}>
               Find Live Poker Rooms Near Me
             </Link>
             <Link href="/poker-rooms/guides" style={styles.crossBtnEmerald}>
@@ -187,7 +202,7 @@ export default function USStatePokerDirectoryPage() {
         {/* Master Comparison Table */}
         <section aria-label="Master US State Poker Comparison Table" style={styles.tablePlate}>
           <div style={styles.sectionHeader}>
-            <h2 style={styles.h2}>Master Comparison Of Top 15 US Poker States</h2>
+            <h2 style={styles.h2}>Master Comparison Of All 50 US States &amp; DC Poker Laws</h2>
             <span style={styles.asOfText}>
               Showing {filteredStates.length} Of {US_POKER_STATES.length} States
             </span>
@@ -200,7 +215,7 @@ export default function USStatePokerDirectoryPage() {
                   <th style={styles.th}>State</th>
                   <th style={styles.th}>Min Age</th>
                   <th style={styles.th}>State Income Tax</th>
-                  <th style={styles.th}>Active Live Rooms</th>
+                  <th style={styles.th}>Listed Rooms</th>
                   <th style={styles.th}>Typical Rake Model</th>
                   <th style={styles.th}>Full State Guide</th>
                 </tr>
@@ -215,7 +230,7 @@ export default function USStatePokerDirectoryPage() {
                     </td>
                     <td style={styles.tdCyan}>{s.minAge}</td>
                     <td style={styles.tdEmerald}>{s.stateIncomeTaxRate}</td>
-                    <td style={styles.tdCell}>{s.approxLiveRooms}</td>
+                    <td style={styles.tdCell}>{listedVenueCount(s.code, byState)}</td>
                     <td style={styles.tdCell}>{s.rakeModel}</td>
                     <td style={styles.tdAction}>
                       <Link href={stateGuidePath(s.slug)} style={styles.guideLink}>
@@ -268,7 +283,7 @@ export default function USStatePokerDirectoryPage() {
                   <Link href={stateGuidePath(s.slug)} style={styles.readGuideLink}>
                     View {s.name} Laws &amp; Tax Guide
                   </Link>
-                  <Link href="/hub/poker-near-me" style={styles.toolLink}>
+                  <Link href="/hub/poker-near-me/lobby" style={styles.toolLink}>
                     Live Rooms
                   </Link>
                 </div>
@@ -290,13 +305,22 @@ export default function USStatePokerDirectoryPage() {
           </div>
         </section>
 
+        <div style={{ margin: '24px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context={"poker-rooms-states-index"}
+            title={"Unlock Live Poker Room Waitlists & Legal Cardrooms In Every State"}
+            redirectPath={STATES_BASE_PATH}
+          />
+        </div>
+
         <CitationBacklinkBox
           title="US State Poker Legality, Tax Rates, Rake & Room Directory Hub"
           canonicalUrl={STATES_URL}
           badgeType="research"
           badgeLabel="15-State Regulatory Index"
           badgeValue="Laws, Taxes & Rake Models"
-          summary="Complete Guide To Live And Online Poker Across The Top 15 US States: Legal Age (18+ Vs 21+), State Income Tax Rates, W-2G Rules, Rake Models, And Active Cardrooms."
+          summary="Live And Online Poker Laws Across All 50 US States & DC: Legal Age (18+ Vs 21+), State Tax Rates, W-2G Rules, Rake Models, And Active Cardrooms."
           publishedYear="2026"
           slug="us-state-poker-laws-directory"
         />
@@ -315,7 +339,7 @@ export default function USStatePokerDirectoryPage() {
 const styles = {
   page: {
     minHeight: '100vh',
-    backgroundColor: '#0a0f18',
+    backgroundColor: '#071321',
     color: '#e2e8f0',
     fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
   },
@@ -346,9 +370,9 @@ const styles = {
     fontWeight: 600,
   },
   heroPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '28px',
     marginBottom: '24px',
   },
@@ -365,7 +389,7 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
@@ -375,7 +399,7 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   h1: {
@@ -402,7 +426,7 @@ const styles = {
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnEmerald: {
@@ -411,23 +435,23 @@ const styles = {
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnOutline: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
     color: '#e2e8f0',
     fontWeight: 600,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   filterPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '20px',
     marginBottom: '24px',
   },
@@ -440,18 +464,18 @@ const styles = {
   },
   searchInput: {
     width: '100%',
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '11px 14px',
     color: '#f8fafc',
     fontSize: '14px',
     boxSizing: 'border-box',
   },
   tablePlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '22px',
     marginBottom: '28px',
   },
@@ -480,7 +504,7 @@ const styles = {
     fontSize: '13.5px',
   },
   trHead: {
-    backgroundColor: '#0a0f18',
+    backgroundColor: '#071321',
     borderBottom: '2px solid #00d4ff',
     textAlign: 'left',
   },
@@ -491,7 +515,7 @@ const styles = {
     fontSize: '12px',
   },
   trBody: {
-    borderBottom: '1px solid #1e293b',
+    borderBottom: '1px solid #2b4663',
   },
   tdTitle: {
     padding: '12px',
@@ -530,14 +554,14 @@ const styles = {
   },
   cardGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))',
     gap: '16px',
     marginTop: '16px',
   },
   cardPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '20px',
     display: 'flex',
     flexDirection: 'column',
@@ -553,10 +577,10 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     color: '#00d4ff',
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
     padding: '3px 8px',
-    borderRadius: '4px',
+    borderRadius: 0,
   },
   cardTaxBadge: {
     fontSize: '11px',
@@ -574,9 +598,9 @@ const styles = {
     textDecoration: 'none',
   },
   metaBox: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '10px 12px',
     fontSize: '12.5px',
     color: '#cbd5e1',
@@ -593,7 +617,7 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderTop: '1px solid #1e293b',
+    borderTop: '1px solid #2b4663',
     paddingTop: '12px',
   },
   readGuideLink: {
@@ -614,9 +638,9 @@ const styles = {
     marginTop: '16px',
   },
   faqItem: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   faqQ: {

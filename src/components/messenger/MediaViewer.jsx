@@ -16,6 +16,7 @@ import {
     MIN_SCALE, clampScale, clampOffset, nextIndex, offsetForScaleAbout,
     pinchScale, pointerDistance, pointerMidpoint, swipeIntent, toggleScale,
 } from '../../lib/messenger/viewerGestures.mjs';
+import { videoPreviewUrl } from '../../lib/messenger/messageMedia.mjs';
 
 export const ATTACHMENT_ATTRIBUTE = 'data-message-attachment';
 
@@ -28,22 +29,26 @@ export function galleryFromDocument(scope) {
         .filter(Boolean);
 }
 
-export default function MediaViewer({ url, label = 'Photo', onClose }) {
+export default function MediaViewer({ url, kind = 'image', label = 'Photo', onClose }) {
+    const isVideo = kind === 'video';
     const gallery = useMemo(() => {
+        if (isVideo) return [url];
         const found = galleryFromDocument();
         return found.includes(url) ? found : [url];
-    }, [url]);
+    }, [url, isVideo]);
     const [index, setIndex] = useState(() => Math.max(0, gallery.indexOf(url)));
     const [scale, setScale] = useState(MIN_SCALE);
     const [offset, setOffset] = useState({ x: 0, y: 0 });
     const [natural, setNatural] = useState(null);
+    const [failed, setFailed] = useState(false);
     const frame = useRef(null);
     const pointers = useRef(new Map());
     const pinch = useRef(null);
     const drag = useRef(null);
     const current = gallery[index] || url;
 
-    const reset = useCallback(() => { setScale(MIN_SCALE); setOffset({ x: 0, y: 0 }); setNatural(null); }, []);
+    const reset = useCallback(() => { setScale(MIN_SCALE); setOffset({ x: 0, y: 0 }); setNatural(null); setFailed(false); }, []);
+    useEffect(() => { setFailed(false); }, [current]);
     const go = useCallback(step => {
         setIndex(previous => {
             const next = nextIndex(previous, step, gallery.length);
@@ -144,34 +149,66 @@ export default function MediaViewer({ url, label = 'Photo', onClose }) {
             <div
                 ref={frame}
                 onClick={event => event.stopPropagation()}
-                onDoubleClick={event => {
+                onDoubleClick={isVideo ? undefined : (event => {
                     event.stopPropagation();
                     const target = toggleScale(scale);
                     settle(target, target === MIN_SCALE ? { x: 0, y: 0 } : offset);
-                }}
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
-                onWheel={onWheel}
+                })}
+                onPointerDown={isVideo ? undefined : onPointerDown}
+                onPointerMove={isVideo ? undefined : onPointerMove}
+                onPointerUp={isVideo ? undefined : onPointerUp}
+                onPointerCancel={isVideo ? undefined : onPointerUp}
+                onWheel={isVideo ? undefined : onWheel}
                 style={{
                     width: '100%', height: '100%', display: 'flex', alignItems: 'center',
-                    justifyContent: 'center', overflow: 'hidden', touchAction: 'none',
+                    justifyContent: 'center', overflow: 'hidden', touchAction: isVideo ? 'auto' : 'none',
                 }}
             >
-                <img
-                    key={current}
-                    src={current}
-                    alt={label}
-                    draggable={false}
-                    onLoad={event => setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
-                    style={{
-                        maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8,
-                        transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-                        transition: pinch.current || drag.current ? 'none' : 'transform 160ms ease-out',
-                        cursor: scale > MIN_SCALE ? 'grab' : 'zoom-in', userSelect: 'none',
-                    }}
-                />
+                {failed ? (
+                    <a
+                        href={current}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={event => event.stopPropagation()}
+                        style={{
+                            color: 'white', textDecoration: 'none', padding: '14px 20px',
+                            borderRadius: 12, border: '1px solid rgba(255,255,255,0.28)',
+                            background: 'rgba(255,255,255,0.1)', fontSize: 14, fontWeight: 600,
+                        }}
+                    >
+                        {isVideo ? 'Unable To Load Video · Tap To Open Original' : 'Unable To Load Photo · Tap To Open Original'}
+                    </a>
+                ) : isVideo ? (
+                    <video
+                        key={current}
+                        src={videoPreviewUrl(current) || current}
+                        controls
+                        autoPlay
+                        playsInline
+                        preload="metadata"
+                        onError={() => setFailed(true)}
+                        onClick={event => event.stopPropagation()}
+                        style={{
+                            maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8,
+                            background: '#000',
+                        }}
+                    />
+                ) : (
+                    <img
+                        key={current}
+                        src={current}
+                        alt={label}
+                        draggable={false}
+                        onLoad={event => setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
+                        onError={() => setFailed(true)}
+                        style={{
+                            maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8,
+                            transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+                            transition: pinch.current || drag.current ? 'none' : 'transform 160ms ease-out',
+                            cursor: scale > MIN_SCALE ? 'grab' : 'zoom-in', userSelect: 'none',
+                        }}
+                    />
+                )}
             </div>
             {gallery.length > 1 && (
                 <>
@@ -187,16 +224,29 @@ export default function MediaViewer({ url, label = 'Photo', onClose }) {
                     }}>{index + 1} / {gallery.length}</div>
                 </>
             )}
-            <button
-                type="button"
-                aria-label="Close Photo"
-                onClick={event => { event.stopPropagation(); onClose?.(); }}
-                style={{
-                    position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12,
-                    width: 44, height: 44, borderRadius: '50%', border: 'none', cursor: 'pointer',
-                    background: 'rgba(255,255,255,0.14)', color: 'white', fontSize: 22, lineHeight: 1,
-                }}
-            >×</button>
+            {isVideo ? (
+                <button
+                    type="button"
+                    aria-label="Close Video"
+                    onClick={event => { event.stopPropagation(); onClose?.(); }}
+                    style={{
+                        position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12,
+                        width: 44, height: 44, borderRadius: '50%', border: 'none', cursor: 'pointer',
+                        background: 'rgba(255,255,255,0.14)', color: 'white', fontSize: 22, lineHeight: 1,
+                    }}
+                >×</button>
+            ) : (
+                <button
+                    type="button"
+                    aria-label="Close Photo"
+                    onClick={event => { event.stopPropagation(); onClose?.(); }}
+                    style={{
+                        position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12,
+                        width: 44, height: 44, borderRadius: '50%', border: 'none', cursor: 'pointer',
+                        background: 'rgba(255,255,255,0.14)', color: 'white', fontSize: 22, lineHeight: 1,
+                    }}
+                >×</button>
+            )}
         </div>,
         document.body,
     );

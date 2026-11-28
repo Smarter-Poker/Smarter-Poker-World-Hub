@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { fetchShared } from '../../lib/poker-near-me/sharedGet';
 import dynamic from 'next/dynamic';
 import { supabase } from '../../lib/supabase';
 import { haversineMiles, timeAgo, getHeatLevel, parseMinStake, getVenueLogoUrl, getVenueLogoFallback, estimateWaitTime, saveFilters, loadFilters, isStaleData, getInitialsColor } from './pnm-utils';
@@ -38,6 +39,9 @@ function decodeHtmlEntities(str) {
 const VenueMap = dynamic(() => import('./VenueMap'), { ssr: false });
 
 const LIVE_REFRESH_MS = 2 * 60 * 1000; // 2 minutes
+// Realtime-triggered refetches never run more often than the live-tables
+// API's CDN window (s-maxage=60).
+const LIVE_REALTIME_FLOOR_MS = 60 * 1000;
 const COLLAPSE_THRESHOLD = 5; // Show first N games, collapse rest
 const STALE_THRESHOLD_MS = 3 * 60 * 60 * 1000;
 
@@ -129,9 +133,9 @@ function SourceBadge({ source, dataMode }) {
             <span style={{
                 fontSize: 12, letterSpacing: '0.3px', color: '#d8e4ec',
                 background: 'rgba(170,184,196,0.1)', border: '1px solid rgba(170,184,196,0.28)',
-                padding: '2px 6px', borderRadius: 4, fontWeight: 800, textTransform: 'uppercase',
+                padding: '2px 6px', borderRadius: 4, fontWeight: 800,
             }} title="Game listing only; current table count is unknown">
-                CATALOG
+                Catalog
             </span>
         );
     }
@@ -145,9 +149,8 @@ function SourceBadge({ source, dataMode }) {
                 padding: '2px 6px',
                 borderRadius: 4,
                 fontWeight: 800,
-                textTransform: 'uppercase',
             }} title="Modeled from qualified saved observations, not a current live report">
-                ESTIMATED
+                Estimated
             </span>
         );
     }
@@ -156,7 +159,7 @@ function SourceBadge({ source, dataMode }) {
             <span style={{
                 fontSize: 12, letterSpacing: '0.3px', color: LGF_ADVISORY.inkSoft,
                 background: LGF_ADVISORY.well, border: `1px solid ${LGF_ADVISORY.edge}`,
-                padding: '2px 6px', borderRadius: 4, fontWeight: 800, textTransform: 'uppercase',
+                padding: '2px 6px', borderRadius: 4, fontWeight: 800,
             }} title="Observed and modeled rows are shown together">
                 OBSERVED + ESTIMATED
             </span>
@@ -171,9 +174,8 @@ function SourceBadge({ source, dataMode }) {
             padding: '2px 6px',
             borderRadius: 4,
             fontWeight: 800,
-            textTransform: 'uppercase',
         }}>
-            {isLive ? 'LIVE OBSERVED' : (source === 'catalog' ? 'CATALOG' : 'NO CURRENT DATA')}
+            {isLive ? 'Live Observed' : (source === 'catalog' ? 'Catalog' : 'No Current Data')}
         </span>
     );
 }
@@ -370,7 +372,7 @@ function LiveGamesFeed({
     const [expandedBreakdowns, setExpandedBreakdowns] = useState({});
     
     const debounceTimerRef = useRef(null);
-    const busEmitDebounceRef = useRef(null);
+    const lastLiveFetchAtRef = useRef(0);
     const countdownRef = useRef(null);
     // FIX: locationAppliedRef was used in handleResetFilters (line 699) but never declared.
     // Without this, handleResetFilters() throws a ReferenceError in strict mode / React 18.
@@ -384,6 +386,7 @@ function LiveGamesFeed({
 
     // ─── FETCH LIVE DATA ───
     const fetchGlobalLiveData = useCallback(async (isRealtimeEvent = false) => {
+        lastLiveFetchAtRef.current = Date.now();
         if (!isRealtimeEvent) setLiveLoading(true);
         if (isRealtimeEvent) setIsRefreshing(true);
         const preserveFreshnessQualifiedCache = () => {
@@ -416,7 +419,8 @@ function LiveGamesFeed({
             // CDN answer keeps the feed at most one minute behind, which is
             // already the API's own freshness contract. Realtime events trigger
             // this contracted fetch instead of bypassing provenance checks.
-            const res = await fetch('/api/poker/live-tables');
+            // Coalesced with the page's own mount read of the same feed.
+            const res = await fetchShared('/api/poker/live-tables');
             if (res.ok) {
                 const json = await res.json();
                 const mapping = {};
@@ -560,20 +564,29 @@ function LiveGamesFeed({
                 // Never merge raw realtime rows directly into UI state. That bypassed
                 // batch selection, staleness, and provenance rules and could promote a
                 // simulator insert to a live observation. Re-fetch the contracted API.
-                if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-                debounceTimerRef.current = setTimeout(() => fetchGlobalLiveData(true), 2000);
-                // Notify rest of platform (Game Trends & Heatmaps) of instantaneous change via EventBus
-                // DEBOUNCED: Prevents DDOSing companion API routes during rapid batch mutations
-                if (busEmitDebounceRef.current) clearTimeout(busEmitDebounceRef.current);
-                busEmitDebounceRef.current = setTimeout(() => {
-                    busEmit.dataMutated('live_tables');
-                }, 1500);
+                // REQUEST FLOOD FIX (2026-11-28): this was a 2-second DEBOUNCE, so a
+                // steady trickle of row events (a modelled-history publish writes
+                // rows continuously) refetched every few seconds for as long as the
+                // trickle lasted, and every refetch re-announced live_tables to the
+                // heatmap. It is now a THROTTLE: at most one refetch per
+                // LIVE_REALTIME_FLOOR_MS (the API's own s-maxage, so a sooner fetch
+                // only returns the same cached answer), and a pending refetch is
+                // never pushed back by later events. fetchGlobalLiveData announces
+                // live_tables itself once the new data is in, so the event no
+                // longer announces it a second time.
+                if (debounceTimerRef.current) return;
+                const sinceLast = Date.now() - lastLiveFetchAtRef.current;
+                const wait = Math.max(2000, LIVE_REALTIME_FLOOR_MS - sinceLast);
+                debounceTimerRef.current = setTimeout(() => {
+                    debounceTimerRef.current = null;
+                    fetchGlobalLiveData(true);
+                }, wait);
             })
             .subscribe();
 
         return () => { 
             if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-            if (busEmitDebounceRef.current) clearTimeout(busEmitDebounceRef.current);
+            debounceTimerRef.current = null;
             if (liveChannel) supabase.removeChannel(liveChannel);
         };
     }, [fetchGlobalLiveData]);
@@ -857,7 +870,7 @@ function LiveGamesFeed({
         return (
             <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(255,255,255,0.04)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, paddingBottom: 5, borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(224,232,240,0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Game Breakdown</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(224,232,240,0.7)', letterSpacing: '0.5px' }}>Game Breakdown</span>
                 </div>
                 {displayGames.map((g, i) => {
                     if (!g || typeof g.game !== 'string') return null;
@@ -1058,7 +1071,7 @@ function LiveGamesFeed({
                                 </h3>
                                 <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 3 }}>
                                     {(v.city || v.state) && (
-                                        <span style={{ fontSize: 12, color: 'rgba(200,214,229,0.5)' }}>
+                                        <span style={{ fontSize: 12, color: '#9fbacc' }}>
                                             {[v.city, v.state].filter(Boolean).join(', ')}
                                         </span>
                                     )}
@@ -1094,27 +1107,27 @@ function LiveGamesFeed({
                         {/* Catalog room capacity is not live activity. Live rows keep
                             the running badge; catalog rows keep the count unknown. */}
                         {isCatalog ? (
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px', background: 'rgba(170,184,196,0.1)', color: '#d8e4ec', border: '1px solid rgba(170,184,196,0.28)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(170,184,196,0.1)', color: '#d8e4ec', border: '1px solid rgba(170,184,196,0.28)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                                 Games Listed, Live Count Unknown
                             </span>
                         ) : v._hasPublishedActivity && isModelled ? (
                             /* Modelled counts: no pulsing "live" dot, no "Running" claim. */
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px', background: LGF_ADVISORY.well, color: LGF_ADVISORY.ink, border: `1px solid ${LGF_ADVISORY.edge}`, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: LGF_ADVISORY.well, color: LGF_ADVISORY.ink, border: `1px solid ${LGF_ADVISORY.edge}`, display: 'inline-flex', alignItems: 'center', gap: 5 }}
                                 title="Modeled from qualified saved observations, not a current live report">
                                 {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'} Estimated
                             </span>
                         ) : v._hasPublishedActivity && isMixed ? (
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px', background: LGF_ADVISORY.well, color: LGF_ADVISORY.inkSoft, border: `1px solid ${LGF_ADVISORY.edge}`, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: LGF_ADVISORY.well, color: LGF_ADVISORY.inkSoft, border: `1px solid ${LGF_ADVISORY.edge}`, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                                 {v.totalTables} Tables Observed + Estimated
                             </span>
                         ) : v._isLive ? (
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px', background: 'rgba(34,197,94,0.15)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.35)', boxShadow: '0 0 12px rgba(34,197,94,0.2)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(34,197,94,0.15)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.35)', boxShadow: '0 0 12px rgba(34,197,94,0.2)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4ade80', boxShadow: '0 0 8px #4ade80', animation: 'lgf-pulse 1.5s ease-in-out infinite' }} />
                                 {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'} Running
                             </span>
                         ) : (
                             v.totalTables > 0 && (
-                                <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px', background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.18)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.18)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                                     {v.totalTables} {v.totalTables !== 1 ? 'Tables' : 'Table'}
                                 </span>
                             )
@@ -1124,7 +1137,7 @@ function LiveGamesFeed({
                             computed for every live venue in mergedVenues and then never rendered —
                             players_waiting only surfaced inside the collapsed per-game breakdown. */}
                         {v._isLive && v.totalWait > 0 && (
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
+                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
                                 {v.totalWait} Waiting{v.waitEstimate && v.waitEstimate.label ? ` - ${v.waitEstimate.label}` : ''}
                             </span>
                         )}
@@ -1132,13 +1145,13 @@ function LiveGamesFeed({
                         {/* WIRING FIX: checkinCounts was passed by both call sites and never read,
                             so the Live tab showed no check-in signal at all. */}
                         {checkinCount > 0 && (
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px', background: 'rgba(110,231,239,0.12)', color: '#6ee7ef', border: '1px solid rgba(110,231,239,0.28)' }}>
+                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(110,231,239,0.12)', color: '#6ee7ef', border: '1px solid rgba(110,231,239,0.28)' }}>
                                 {checkinCount} Here Today
                             </span>
                         )}
 
                         {!v._hasPublishedActivity && !isCatalog && (
-                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, background: LGF_ADVISORY.well, color: LGF_ADVISORY.ink, border: `1px solid ${LGF_ADVISORY.edge}`, textTransform: 'uppercase' }}>
+                            <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, background: LGF_ADVISORY.well, color: LGF_ADVISORY.ink, border: `1px solid ${LGF_ADVISORY.edge}` }}>
                                 {v.is_stale
                                     ? 'No Current Data'
                                     : v.data_mode === 'live'
@@ -1176,11 +1189,11 @@ function LiveGamesFeed({
                                when we have it, otherwise say plainly that we have no data. */
                             <div style={{ padding: '8px 0', marginTop: 4 }}>
                                 {Array.isArray(v.stakes_cash) && v.stakes_cash.length > 0 ? (
-                                    <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.8)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                    <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.8)', letterSpacing: '0.5px' }}>
                                         Stakes Played {v.stakes_cash.slice(0, 4).join('  ')}
                                     </span>
                                 ) : (
-                                    <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                    <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.5px' }}>
                                         No Live Game Data
                                     </span>
                                 )}
@@ -1251,9 +1264,9 @@ function LiveGamesFeed({
                     {v.last_updated && (() => {
                         const staleInfo = isStaleData(v.last_updated);
                         return (
-                            <div style={{ marginTop: 6, fontSize: 12, color: staleInfo.stale ? LGF_CAUTION.inkSoft : 'rgba(200,214,229,0.25)', textAlign: 'right', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6 }}
+                            <div style={{ marginTop: 6, fontSize: 12, color: staleInfo.stale ? LGF_CAUTION.inkSoft : '#9fbacc', textAlign: 'right', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6 }}
                                 title={new Date(v.last_updated).toLocaleString()}>
-                                {staleInfo.stale && (<span style={{ fontSize: 12, padding: '1px 5px', borderRadius: 3, background: LGF_CAUTION.well, color: LGF_CAUTION.ink, border: `1px solid ${LGF_CAUTION.edge}`, fontWeight: 700, textTransform: 'uppercase' }}>STALE</span>)}
+                                {staleInfo.stale && (<span style={{ fontSize: 12, padding: '1px 5px', borderRadius: 3, background: LGF_CAUTION.well, color: LGF_CAUTION.ink, border: `1px solid ${LGF_CAUTION.edge}`, fontWeight: 700 }}>Stale</span>)}
                                 Updated {staleInfo.age}
                             </div>
                         );
@@ -1355,7 +1368,7 @@ function LiveGamesFeed({
                     <button
                         onClick={() => fetchGlobalLiveData(true)}
                         disabled={isRefreshing}
-                        style={{ flexShrink: 0, background: LGF_CAUTION.well, border: `1px solid ${LGF_CAUTION.edge}`, borderRadius: 7, padding: '5px 10px', color: LGF_CAUTION.ink, fontSize: 12, fontWeight: 700, cursor: isRefreshing ? 'wait' : 'pointer', fontFamily: 'inherit' }}
+                        style={{ flexShrink: 0, background: LGF_CAUTION.well, border: `1px solid ${LGF_CAUTION.edge}`, borderRadius: 7, minHeight: 44, minWidth: 64, padding: '0 14px', color: LGF_CAUTION.ink, fontSize: 12, fontWeight: 700, cursor: isRefreshing ? 'wait' : 'pointer', fontFamily: 'inherit' }}
                     >
                         {isRefreshing ? 'Retrying...' : 'Retry'}
                     </button>
@@ -1428,7 +1441,7 @@ function LiveGamesFeed({
                 <section className="pnm-live-map-module">
                     <button type="button" className="pnm-live-map-toggle" onClick={() => setMapExpanded(!mapExpanded)} aria-expanded={mapExpanded} aria-controls="pnm-live-games-map">
                         <span>Live Games Map</span>
-                        <small>{mapExpanded ? 'Collapse map' : 'Open map'}</small>
+                        <small>{mapExpanded ? 'Collapse Map' : 'Open Map'}</small>
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" style={{ transform: mapExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.3s' }}><polyline points="6 9 12 15 18 9" /></svg>
                     </button>
                     {mapExpanded && (
@@ -1438,7 +1451,7 @@ function LiveGamesFeed({
                                 userLocation={effectiveLocation}
                                 radiusMiles={filterRadius}
                                 mapEyebrow="Cash game signal grid"
-                                mapTitle="Where games usually run"
+                                mapTitle="Where Games Usually Run"
                                 mapDetail={globalStats.dataMode === 'live'
                                     ? 'Current verified reports · select a room for table details'
                                     : 'Historical estimates are labeled · select a room for source details'}
@@ -1510,7 +1523,7 @@ function LiveGamesFeed({
                                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg>
                                 </div>
                                 <p style={{ fontSize: 16, fontWeight: 700, color: '#e0e8f0', margin: '0 0 4px' }}>No Games In This Area</p>
-                                <p style={{ fontSize: 13, color: 'rgba(200,214,229,0.5)', marginBottom: 16 }}>Try Expanding Your Filters Or Search Radius.</p>
+                                <p style={{ fontSize: 13, color: '#9fbacc', marginBottom: 16 }}>Try Expanding Your Filters Or Search Radius.</p>
                                 <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                                     <button onClick={handleResetFilters} style={{ padding: '8px 16px', borderRadius: 8, background: 'rgba(110,231,239,0.1)', border: '1px solid rgba(110,231,239,0.3)', color: '#6ee7ef', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                                         Reset Filters

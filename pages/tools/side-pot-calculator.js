@@ -14,7 +14,13 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const SIDE_POT_BENCHMARKS = [
   {
@@ -71,6 +77,24 @@ export default function SidePotCalculatorPage({
 }) {
   const [stacks, setStacks] = useState(initialStacks);
   const [deadMoney, setDeadMoney] = useState(initialDeadMoney);
+
+  useSolvedSpotUrlSync(
+    {
+      stacks: stacks.join(','),
+      deadMoney,
+    },
+    {
+      stacks: (v) => {
+        const parsed = String(v)
+          .split(',')
+          .map((n) => Math.max(10, Math.round(Number(n) || 0)))
+          .filter((n) => n >= 10)
+          .slice(0, 9);
+        if (parsed.length >= 2) setStacks(parsed);
+      },
+      deadMoney: (v) => setDeadMoney(Math.max(0, Math.round(Number(v) || 0))),
+    }
+  );
 
   const updateStack = (index, val) => {
     const next = [...stacks];
@@ -152,20 +176,24 @@ export default function SidePotCalculatorPage({
         ['Side Pot Calculator', canonicalPath],
       ],
       faqs: SIDE_POT_CALCULATOR_FAQS,
-      steps: [
-        {
-          name: 'Enter All-In Chip Commitments For Each Player',
-          text: 'Input The Total Chips Committed By Up To 9 All-In Or Calling Players.',
-        },
-        {
-          name: 'Add Dead Money From Folded Blinds Or Antes',
-          text: 'Enter Any Dead Chips From Folded Players Or Big Blind Antes That Belong In The Main Pot.',
-        },
-        {
-          name: 'Review Main Pot, Side Pots, And Uncalled Returns',
-          text: 'Inspect The Exact Chip Total And Eligible Contenders For The Main Pot And Every Sequential Side Pot.',
-        },
-      ],
+      howTo: {
+        name: 'How To Calculate Multi-Way All-In Main And Side Pots',
+        description: pageDesc,
+        steps: [
+          {
+            name: 'Enter All-In Chip Commitments For Each Player',
+            text: 'Input The Total Chips Committed By Up To 9 All-In Or Calling Players.',
+          },
+          {
+            name: 'Add Dead Money From Folded Blinds Or Antes',
+            text: 'Enter Any Dead Chips From Folded Players Or Big Blind Antes That Belong In The Main Pot.',
+          },
+          {
+            name: 'Review Main Pot, Side Pots, And Uncalled Returns',
+            text: 'Inspect The Exact Chip Total And Eligible Contenders For The Main Pot And Every Sequential Side Pot.',
+          },
+        ],
+      },
     });
   }, [pageDesc]);
 
@@ -191,9 +219,24 @@ export default function SidePotCalculatorPage({
           Poker Side Pot &amp; Multi-Way All-In Payout Calculator
         </h1>
 
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
+        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
           <strong>Direct Answer:</strong> In Any Multi-Way All-In Poker Hand, No Player May Win More Chips From An Opponent Than The Exact Stack Amount That Player Risked. Contributions Up To The Shortest All-In Stack Form The <strong>Main Pot</strong> (Plus All Dead Blinds, Antes, And Folded Bets), While Deeper Stacks Are Sliced Into Sequential <strong>Side Pots</strong> Contested Only By Players Who Covered Those Tiers.
         </p>
+
+        <CalculatorShareAndPresets
+          toolTitle="Poker Side Pot And Multi-Way All-In Payout Calculator"
+          toolPath={canonicalPath}
+          summaryText={`${stacks.length}-Way All-In (${metrics.totalPotInPlay.toLocaleString('en-US')} Total Chips, ${metrics.safeDead} Dead): ${metrics.contestedPotCount} Contested Pots | Uncalled Return: ${metrics.uncalledReturn.toLocaleString('en-US')}`}
+          presets={[
+            { id: 'p_3way_classic', label: '3-Way All-In (2,000 / 5,000 / 9,000 + 300 Dead)', stacks: [2000, 5000, 9000], dead: 300 },
+            { id: 'p_4way_even_top', label: '4-Way Equal Top Stacks (1,500 / 4,000 / 10,000 / 10,000)', stacks: [1500, 4000, 10000, 10000], dead: 450 },
+            { id: 'p_5way_chaos', label: '5-Way Final Table All-In (1,000 / 1,800 / 2,500 / 4,000 / 6,000)', stacks: [1000, 1800, 2500, 4000, 6000], dead: 250 },
+          ]}
+          onSelectPreset={(p) => {
+            setStacks(p.stacks);
+            setDeadMoney(p.dead);
+          }}
+        />
 
         {/* Interactive Side Pot Builder */}
         <section
@@ -201,7 +244,7 @@ export default function SidePotCalculatorPage({
           style={{
             background: '#0f172a',
             border: '1px solid #1e293b',
-            borderRadius: 14,
+            borderRadius: 0,
             padding: 24,
             marginBottom: 36,
           }}
@@ -216,9 +259,9 @@ export default function SidePotCalculatorPage({
               disabled={stacks.length >= 9}
               style={{
                 padding: '8px 14px',
-                borderRadius: 8,
+                borderRadius: 0,
                 border: '1px solid #38bdf8',
-                background: '#0284c7',
+                background: '#1f6feb',
                 color: '#ffffff',
                 fontSize: 13,
                 fontWeight: 700,
@@ -231,7 +274,7 @@ export default function SidePotCalculatorPage({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 20 }}>
             {stacks.map((amt, idx) => (
-              <div key={`player-stack-${idx}`} style={{ background: '#070b14', padding: 12, borderRadius: 10, border: '1px solid #1e293b' }}>
+              <div key={`player-stack-${idx}`} style={{ background: '#070b14', padding: 12, borderRadius: 0, border: '1px solid #1e293b' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                   <span style={{ fontSize: 13, fontWeight: 700, color: '#cbd5e1' }}>Player {idx + 1} Commitment</span>
                   {stacks.length > 2 && (
@@ -254,7 +297,7 @@ export default function SidePotCalculatorPage({
                   style={{
                     width: '100%',
                     padding: '8px 10px',
-                    borderRadius: 8,
+                    borderRadius: 0,
                     border: '1px solid #334155',
                     background: '#0f172a',
                     color: '#f8fafc',
@@ -265,7 +308,7 @@ export default function SidePotCalculatorPage({
               </div>
             ))}
 
-            <div style={{ background: '#070b14', padding: 12, borderRadius: 10, border: '1px solid #38bdf8' }}>
+            <div style={{ background: '#070b14', padding: 12, borderRadius: 0, border: '1px solid #38bdf8' }}>
               <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>
                 Dead Money (Folded Blinds &amp; Antes)
                 <input
@@ -278,7 +321,7 @@ export default function SidePotCalculatorPage({
                     width: '100%',
                     marginTop: 6,
                     padding: '8px 10px',
-                    borderRadius: 8,
+                    borderRadius: 0,
                     border: '1px solid #334155',
                     background: '#0f172a',
                     color: '#f8fafc',
@@ -292,7 +335,7 @@ export default function SidePotCalculatorPage({
 
           {/* Summary KPI Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 10, border: '1px solid #1e293b' }}>
+            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Total Chips Committed
               </div>
@@ -304,7 +347,7 @@ export default function SidePotCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 10, border: '1px solid #1e293b' }}>
+            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Contested Pots Created
               </div>
@@ -316,11 +359,11 @@ export default function SidePotCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 10, border: '1px solid #1e293b' }}>
+            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Uncalled Overbet Return
               </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f59e0b', marginTop: 4 }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 {metrics.uncalledReturn.toLocaleString('en-US')} Chips
               </div>
               <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
@@ -331,7 +374,7 @@ export default function SidePotCalculatorPage({
 
           {/* Step-by-Step Pot Breakdown Table */}
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#070b14', borderRadius: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#070b14', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
                 Exact Step-By-Step Main Pot And Side Pot Breakdown For Active Commitments
               </caption>
@@ -348,7 +391,7 @@ export default function SidePotCalculatorPage({
               <tbody>
                 {metrics.pots.map((pot) => (
                   <tr key={pot.tier} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: pot.isUncalled ? '#f59e0b' : '#f8fafc' }}>
+                    <td style={{ padding: '10px 14px', fontWeight: 700, color: pot.isUncalled ? '#38bdf8' : '#f8fafc' }}>
                       {pot.tier}
                     </td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
@@ -373,13 +416,31 @@ export default function SidePotCalculatorPage({
           </div>
         </section>
 
+        <div style={{ marginBottom: 32 }}>
+          <SmarterCalculatorSaveBar
+            toolSlug="side-pot-calculator"
+            toolName="Side Pot & Multi-Way All-In Calculator"
+            eyebrow="Free Side Pot Cloud Sync"
+            title="Save This Multi-Way Side Pot Breakdown Free"
+            description="Keep Main Pot Splits, Contested Side Pots & Uncalled Chip Returns Saved In Your Free Library."
+            ctaLabel="Save Side Pot Free"
+            summaryText={`${stacks.length}-Way All-In (${metrics.totalPotInPlay.toLocaleString('en-US')} Total Chips, ${metrics.safeDead} Dead): ${metrics.contestedPotCount} Contested Pots | Uncalled Return: ${metrics.uncalledReturn.toLocaleString('en-US')}`}
+            redirectPath={canonicalPath}
+          />
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context="tools-side-pot-calculator"
+            redirectPath={canonicalPath}
+          />
+        </div>
+
         {/* Reference Table: Standard Multi-Way Side Pot Scenarios */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
             Standard Multi-Way All-In Side Pot Reference Examples
           </h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
                 Pre-Computed Main Pot And Side Pot Allocations Under Official TDA Poker Rules
               </caption>
@@ -398,7 +459,7 @@ export default function SidePotCalculatorPage({
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.mainPot}</td>
                     <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.sidePot1}</td>
-                    <td style={{ padding: '10px 14px', color: '#f59e0b' }}>{row.sidePot2}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8' }}>{row.sidePot2}</td>
                     <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.ruleNote}</td>
                   </tr>
                 ))}
@@ -408,31 +469,42 @@ export default function SidePotCalculatorPage({
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 12, border: '1px solid #1e293b' }}>
+        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
           <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
             Related Smarter.Poker Calculators &amp; Tournament Tools
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#0284c7', color: '#fff', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               All Poker Calculators
             </Link>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Multiway Equity Calculator
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Tournament ICM Calculator
             </Link>
-            <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Blind Structure Generator
             </Link>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               SPR &amp; Geometric Sizing
             </Link>
-            <Link href="/hub/commander/home-games" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/hub/commander/home-games" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Host A Home Game
             </Link>
           </div>
         </section>
+
+        <SmarterConversionCta
+          compact
+          eyebrow="Free Smarter.Poker Account"
+          title="Save Multiway Side Pot Splits & Host Faster Free"
+          description="Bookmark All-In Payout Splits, Run Cleaner Live Games, And Unlock 107 Free GTO Training Games."
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/tools/side-pot-calculator&src=side-pot"
+          secondaryLabel="Sign In"
+          secondaryHref="/auth/login?redirect=/tools/side-pot-calculator"
+        />
 
         <FaqSection faqs={SIDE_POT_CALCULATOR_FAQS} />
 
@@ -484,6 +556,7 @@ export async function getServerSideProps({ req, res, query }) {
         .slice(0, 9)
     : [2500, 6000, 12000, 12000];
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       initialStacks: parsedStacks.length >= 2 ? parsedStacks : [2500, 6000, 12000, 12000],

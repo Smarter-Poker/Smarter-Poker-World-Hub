@@ -9,6 +9,8 @@ import {
   withTrainingSessionDifficulty,
 } from '../src/lib/training/sessionConfigContract.mjs';
 import { isCustomTrainerConfig } from '../src/lib/training/trainerConfigMode.mjs';
+import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
+import { resolvePresetForGame } from '../src/lib/training/trainingPresets.mjs';
 
 const ROOT = process.cwd();
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -68,6 +70,22 @@ test('normalization preserves custom trainer fields without misclassifying prefe
   assert.equal(isCustomTrainerConfig(custom), true);
 });
 
+test('every catalog preset keeps signed catalog delivery with its default opponent seat', () => {
+  assert.equal(TRAINING_LIBRARY.length, 107);
+  for (const game of TRAINING_LIBRARY) {
+    const config = normalizeTrainingSessionConfig({
+      ...resolvePresetForGame(game),
+      configType: 'catalog-preset',
+    });
+    assert.ok(config.villainPosition);
+    assert.equal(isCustomTrainerConfig(config), false, game.id);
+    assert.equal(isCustomTrainerConfig({ ...config, isCustomTrainer: true }), true, game.id);
+  }
+  const arena = read('pages/hub/training/arena/[gameId].js');
+  assert.match(arena, /if \(!startsWithPreset\) return customLaunch\.config/);
+  assert.match(arena, /\.\.\.resolvePresetForGame\(game\),\s*\.\.\.customLaunch\.config,\s*configType: 'catalog-preset'/);
+});
+
 test('direct difficulty selection always produces an engine-visible config', () => {
   const direct = withTrainingSessionDifficulty(null, 'expert', {
     timer: 'quick',
@@ -113,9 +131,9 @@ test('all setup and launch boundaries consume the shared contract', () => {
   assert.match(setup, /title="Target Street"/);
   assert.match(setup, /targetStreet,/);
 
-  assert.match(hub, /const sessionConfig = normalizeTrainingSessionConfig\(prefs\)/);
-  assert.match(hub, /scope: sessionConfig\.scope/);
-  assert.match(hub, /targetStreet: sessionConfig\.targetStreet/);
+  assert.doesNotMatch(hub, /SessionSetupModal|GodModeArena/);
+  assert.match(hub, /query.targetStreet = focus.targetStreet/);
+  assert.match(hub, /query.hands = String\(focus.questionsCount\)/);
   assert.match(multiTable, /normalizeTrainingSessionConfig\(\{/);
   assert.match(multiTable, /scope: router\.query\.scope/);
   assert.match(multiTable, /targetStreet: router\.query\.targetStreet/);

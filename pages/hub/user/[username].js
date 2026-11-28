@@ -13,6 +13,7 @@ import { useState, useEffect, useRef } from 'react';
 import React from 'react';
 import { usePersistedState } from '../../../src/hooks/usePersistedState';
 import { supabase } from '../../../src/lib/supabase';
+import { fetchVisiblePostCount } from '../../../src/lib/socialPostCount';
 import { OWNER_ONLY_PROFILE_COLUMNS } from '../../../src/lib/profileColumns';
 import { loadPublicProfile } from '../../../src/lib/publicProfile';
 import { emitCacheInvalidation, onCacheInvalidation } from '../../../src/lib/cacheSync';
@@ -2285,10 +2286,7 @@ export default function UserProfilePage() {
       if (!profile?.id) return;
       const sid = socialIdRef.current || profile.id;
       // Re-fetch post count
-      supabase
-        .from('social_posts')
-        .select('id', { count: 'exact', head: true })
-        .eq('author_id', sid)
+      fetchVisiblePostCount(supabase, sid)
         .then(({ count }) => {
           if (count != null) setStats((prev) => ({ ...prev, posts: count }));
         });
@@ -2546,22 +2544,33 @@ export default function UserProfilePage() {
         // ═══════════════════════════════════════════════════════════
         // PARALLEL BATCH 1: Friendship + Stats (all independent)
         // ═══════════════════════════════════════════════════════════
+        // FRIENDSHIPS ARE READ ONLY BY A SIGNED-IN VIEWER (2026-11-26).
+        // `friendships` grants SELECT to authenticated and nothing to anon, so a
+        // signed-out visitor or a crawler opening a profile was refused twice
+        // per open (76 `permission denied for table friendships` in a day).
+        // The friend count comes from profiles.friends_count either way; a
+        // signed-out visitor's friends grid was always empty.
+        const NO_FRIEND_ROWS = Promise.resolve({ data: [], count: null, error: null });
         const batch1Promises = [
           // FRIEND COUNT: Two-direction queries (matches Friends API pattern exactly)
           // Query 1: friendships where profile is the sender
-          supabase
-            .from('friendships')
-            .select('friend_id', { count: 'exact' })
-            .eq('user_id', socialId)
-            .eq('status', 'accepted')
-            .limit(20),
+          user
+            ? supabase
+                .from('friendships')
+                .select('friend_id', { count: 'exact' })
+                .eq('user_id', socialId)
+                .eq('status', 'accepted')
+                .limit(20)
+            : NO_FRIEND_ROWS,
           // Query 2: friendships where profile is the receiver
-          supabase
-            .from('friendships')
-            .select('user_id', { count: 'exact' })
-            .eq('friend_id', socialId)
-            .eq('status', 'accepted')
-            .limit(20),
+          user
+            ? supabase
+                .from('friendships')
+                .select('user_id', { count: 'exact' })
+                .eq('friend_id', socialId)
+                .eq('status', 'accepted')
+                .limit(20)
+            : NO_FRIEND_ROWS,
           supabase
             .from('social_follows')
             .select('*', { count: 'exact', head: true })
@@ -2570,10 +2579,7 @@ export default function UserProfilePage() {
             .from('social_follows')
             .select('*', { count: 'exact', head: true })
             .eq('following_id', socialId),
-          supabase
-            .from('social_posts')
-            .select('id', { count: 'exact', head: true })
-            .eq('author_id', socialId),
+          fetchVisiblePostCount(supabase, socialId),
         ];
 
         // Friendship status checks (only if logged in)
@@ -3054,10 +3060,7 @@ export default function UserProfilePage() {
               .eq('author_id', sid)
               .order('created_at', { ascending: false })
               .limit(20),
-            supabase
-              .from('social_posts')
-              .select('id', { count: 'exact', head: true })
-              .eq('author_id', sid),
+            fetchVisiblePostCount(supabase, sid),
             supabase
               .from('social_follows')
               .select('*', { count: 'exact', head: true })

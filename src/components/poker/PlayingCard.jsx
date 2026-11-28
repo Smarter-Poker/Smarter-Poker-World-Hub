@@ -147,9 +147,10 @@ function buildAltText(parts, faceDown) {
   return `${rankLabel} of ${suitLabel}`;
 }
 
-function buildSrc(parts, { faceDown, cardBack, optimized }) {
+function buildSrc(parts, { faceDown, cardBack, optimized, arena }) {
   if (faceDown) return `/cards/back.webp`;
   if (!parts) return `/cards/back.webp`;
+  if (arena) return `/hub/club-arena/cards/4color/${parts.suit}_${parts.rank}.webp`;
   const base = optimized ? '/cards/optimized' : '/cards';
   return `${base}/${parts.suit}_${parts.rank}.png`;
 }
@@ -174,6 +175,7 @@ const PlayingCard = React.memo(function PlayingCard({
   width,
   faceDown = false,
   cardBack = 'blue',
+  arena = false,
   highlighted = false,
   dimmed = false,
   optimized = false,
@@ -205,7 +207,7 @@ const PlayingCard = React.memo(function PlayingCard({
     ...(style || {}),
   };
 
-  const src = buildSrc(parts, { faceDown: isFaceDown, cardBack, optimized });
+  const src = buildSrc(parts, { faceDown: isFaceDown, cardBack, optimized, arena });
 
   const onKey = (e) => {
     if (typeof onClick !== 'function') return;
@@ -243,6 +245,29 @@ const PlayingCard = React.memo(function PlayingCard({
 export default PlayingCard;
 
 // ─── Named helpers (re-exported for convenience) ────────────────────────────
+
+const ARENA_DECK_SUITS = ['spades', 'hearts', 'diamonds', 'clubs'];
+const ARENA_DECK_RANKS = ['a', 'k', 'q', 'j', '10', '9', '8', '7', '6', '5', '4', '3', '2'];
+let arenaDeckPreloaded = false;
+
+export function preloadArenaDeckCards() {
+  if (typeof window === 'undefined' || arenaDeckPreloaded) return;
+  arenaDeckPreloaded = true;
+  const run = () => {
+    for (const suit of ARENA_DECK_SUITS) {
+      for (const rank of ARENA_DECK_RANKS) {
+        const img = new window.Image();
+        img.decoding = 'async';
+        img.src = `/hub/club-arena/cards/4color/${suit}_${rank}.webp`;
+      }
+    }
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(run, { timeout: 1200 });
+  } else {
+    window.setTimeout(run, 180);
+  }
+}
 
 
 

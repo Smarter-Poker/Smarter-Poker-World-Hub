@@ -29,6 +29,21 @@ import { POKER_VARIANTS, GAMES_AS_OF, gameVariantPath } from '../src/content/gam
 import { POKER_MARKET_GUIDES, MARKET_GUIDES_AS_OF, marketGuidePath } from '../src/content/guides/markets';
 import { HAND_MATCHUPS, MATCHUPS_AS_OF, matchupPath } from '../src/content/learn/matchups';
 import { SERIES_GUIDES, SERIES_GUIDES_AS_OF, seriesGuidePath } from '../src/content/guides/seriesGuides';
+import { POKER_POSITIONS, POSITIONS_AS_OF, positionPath } from '../src/content/learn/positions';
+import { POKER_STAKES, STAKES_AS_OF, stakePath } from '../src/content/learn/stakes';
+import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF, famousHandPath } from '../src/content/learn/famousHands';
+import { POKER_ROADMAPS, ROADMAPS_AS_OF, roadmapPath } from '../src/content/learn/roadmaps';
+import { US_POKER_STATES, STATES_AS_OF, stateGuidePath } from '../src/content/guides/states';
+import { PLAYER_ARCHETYPES, PLAYER_TYPES_AS_OF, playerTypePath } from '../src/content/learn/playerTypes';
+import { BOARD_TEXTURES, BOARD_TEXTURES_AS_OF, boardTexturePath } from '../src/content/learn/boardTextures';
+import { INTERNATIONAL_POKER_GUIDES, INTERNATIONAL_GUIDES_AS_OF, internationalGuidePath } from '../src/content/guides/internationalMarkets';
+import { POKER_FORMULAS, FORMULAS_AS_OF, formulaPath } from '../src/content/learn/formulas';
+import { TOURNAMENT_STAGES, TOURNAMENT_STAGES_AS_OF, tournamentStagePath } from '../src/content/learn/tournamentStages';
+import { POKER_LEAKS, LEAKS_AS_OF, leakPath } from '../src/content/learn/leaks';
+import { HUD_STATS, HUD_STATS_AS_OF, hudStatPath } from '../src/content/learn/hudStats';
+import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../src/content/authors';
+import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../src/content/guides/corridors';
+import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../src/content/guides/byGame';
 
 const SITE_URL = 'https://smarter.poker';
 const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -60,6 +75,34 @@ const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
 const learnPages = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
   { path: '/learn/poker-hand-rankings', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/poker-math', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/cheat-sheets', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/online-vs-live-poker', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/live-poker-tells', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/mental-game', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/poker-as-a-business', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/formulas', priority: '0.85', changefreq: 'monthly', lastmod: FORMULAS_AS_OF },
+  ...POKER_FORMULAS.map((f) => ({ path: formulaPath(f.slug), priority: '0.8', changefreq: 'monthly', lastmod: FORMULAS_AS_OF })),
+  { path: '/learn/tournament-stages', priority: '0.85', changefreq: 'monthly', lastmod: TOURNAMENT_STAGES_AS_OF },
+  ...TOURNAMENT_STAGES.map((s) => ({ path: tournamentStagePath(s.slug), priority: '0.8', changefreq: 'monthly', lastmod: TOURNAMENT_STAGES_AS_OF })),
+  { path: '/learn/leaks', priority: '0.85', changefreq: 'monthly', lastmod: LEAKS_AS_OF },
+  ...POKER_LEAKS.map((l) => ({ path: leakPath(l.slug), priority: '0.8', changefreq: 'monthly', lastmod: LEAKS_AS_OF })),
+  { path: '/learn/hud-stats', priority: '0.85', changefreq: 'monthly', lastmod: HUD_STATS_AS_OF },
+  ...HUD_STATS.map((h) => ({ path: hudStatPath(h.slug), priority: '0.8', changefreq: 'monthly', lastmod: HUD_STATS_AS_OF })),
+  { path: '/learn/poker-myths-debunked', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/format-migration-guide', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/positions', priority: '0.85', changefreq: 'monthly', lastmod: POSITIONS_AS_OF },
+  ...POKER_POSITIONS.map((p) => ({ path: positionPath(p.slug), priority: '0.8', changefreq: 'monthly', lastmod: POSITIONS_AS_OF })),
+  { path: '/learn/stakes', priority: '0.85', changefreq: 'monthly', lastmod: STAKES_AS_OF },
+  ...POKER_STAKES.map((s) => ({ path: stakePath(s.slug), priority: '0.8', changefreq: 'monthly', lastmod: STAKES_AS_OF })),
+  { path: '/learn/famous-hands', priority: '0.85', changefreq: 'monthly', lastmod: FAMOUS_HANDS_AS_OF },
+  ...FAMOUS_HANDS.map((fh) => ({ path: famousHandPath(fh.slug), priority: '0.8', changefreq: 'monthly', lastmod: FAMOUS_HANDS_AS_OF })),
+  { path: '/learn/roadmaps', priority: '0.85', changefreq: 'monthly', lastmod: ROADMAPS_AS_OF },
+  ...POKER_ROADMAPS.map((rm) => ({ path: roadmapPath(rm.slug), priority: '0.8', changefreq: 'monthly', lastmod: ROADMAPS_AS_OF })),
+  { path: '/learn/player-types', priority: '0.85', changefreq: 'monthly', lastmod: PLAYER_TYPES_AS_OF },
+  ...PLAYER_ARCHETYPES.map((a) => ({ path: playerTypePath(a.slug), priority: '0.8', changefreq: 'monthly', lastmod: PLAYER_TYPES_AS_OF })),
+  { path: '/learn/board-textures', priority: '0.85', changefreq: 'monthly', lastmod: BOARD_TEXTURES_AS_OF },
+  ...BOARD_TEXTURES.map((b) => ({ path: boardTexturePath(b.slug), priority: '0.8', changefreq: 'monthly', lastmod: BOARD_TEXTURES_AS_OF })),
   { path: '/learn/hands', priority: '0.8', changefreq: 'monthly' },
   { path: '/learn/matchups', priority: '0.85', changefreq: 'monthly', lastmod: MATCHUPS_AS_OF },
   ...HAND_MATCHUPS.map((m) => ({ path: matchupPath(m.slug), priority: '0.8', changefreq: 'monthly', lastmod: MATCHUPS_AS_OF })),
@@ -71,6 +114,8 @@ const learnPages = [
 
 const researchPages = [
   { path: '/research', priority: '0.85', changefreq: 'monthly' },
+  { path: '/research/annual-state-of-poker-2026', priority: '0.9', changefreq: 'monthly' },
+  { path: '/research/benchmarks', priority: '0.85', changefreq: 'monthly' },
   ...RESEARCH_REPORTS.map((r) => ({ path: `/research/${r.slug}`, priority: '0.8', changefreq: 'monthly', lastmod: r.updated })),
   ...VIDEO_LIBRARY_PLAYERS.map((p) => ({ path: p.path, priority: '0.75', changefreq: 'weekly' })),
   { path: '/rules', priority: '0.85', changefreq: 'monthly', lastmod: RULES_AS_OF },
@@ -79,6 +124,17 @@ const researchPages = [
   ...POKER_VARIANTS.map((v) => ({ path: gameVariantPath(v.slug), priority: '0.8', changefreq: 'monthly', lastmod: GAMES_AS_OF })),
   { path: '/poker-rooms/guides', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
   { path: '/poker-rooms/first-time-guide', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
+  { path: '/poker-rooms/comps-and-tipping-guide', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
+  { path: '/poker-rooms/security-and-disputes-guide', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
+  { path: '/poker-rooms/seasonal-calendar', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
+  { path: '/poker-rooms/corridors', priority: '0.85', changefreq: 'monthly', lastmod: CORRIDORS_AS_OF },
+  ...POKER_TRAVEL_CORRIDORS.map((c) => ({ path: corridorGuidePath(c.slug), priority: '0.8', changefreq: 'monthly', lastmod: CORRIDORS_AS_OF })),
+  { path: '/poker-rooms/by-game', priority: '0.85', changefreq: 'monthly', lastmod: BY_GAME_AS_OF },
+  ...POKER_ROOMS_BY_GAME.map((g) => ({ path: byGameGuidePath(g.slug), priority: '0.8', changefreq: 'monthly', lastmod: BY_GAME_AS_OF })),
+  { path: '/poker-rooms/states', priority: '0.85', changefreq: 'monthly', lastmod: STATES_AS_OF },
+  ...US_POKER_STATES.map((s) => ({ path: stateGuidePath(s.slug), priority: '0.8', changefreq: 'monthly', lastmod: STATES_AS_OF })),
+  { path: '/poker-rooms/international', priority: '0.85', changefreq: 'monthly', lastmod: INTERNATIONAL_GUIDES_AS_OF },
+  ...INTERNATIONAL_POKER_GUIDES.map((g) => ({ path: internationalGuidePath(g.slug), priority: '0.8', changefreq: 'monthly', lastmod: INTERNATIONAL_GUIDES_AS_OF })),
   ...POKER_MARKET_GUIDES.map((m) => ({ path: marketGuidePath(m.slug), priority: '0.8', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF })),
   { path: '/poker-series/guides', priority: '0.85', changefreq: 'monthly', lastmod: SERIES_GUIDES_AS_OF },
   ...SERIES_GUIDES.map((g) => ({ path: seriesGuidePath(g.slug), priority: '0.8', changefreq: 'monthly', lastmod: SERIES_GUIDES_AS_OF })),
@@ -116,6 +172,10 @@ const staticPages = [
   // and "who makes Club Commander" (AEO phase 2, 2026-09-17).
   { path: '/about', priority: '0.8', changefreq: 'monthly' },
   { path: '/press', priority: '0.8', changefreq: 'monthly' },
+  { path: '/facts', priority: '0.85', changefreq: 'monthly' },
+  { path: '/authors', priority: '0.8', changefreq: 'monthly', lastmod: AUTHORS_AS_OF },
+  ...EDITORIAL_AUTHORS.map((a) => ({ path: authorPath(a.slug), priority: '0.75', changefreq: 'monthly', lastmod: AUTHORS_AS_OF })),
+  { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/search', priority: '0.8', changefreq: 'weekly' },
   { path: '/verification-methodology', priority: '0.7', changefreq: 'monthly' },
   { path: '/editorial-standards', priority: '0.75', changefreq: 'monthly' },
@@ -135,6 +195,10 @@ const staticPages = [
   { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/news', priority: '0.9', changefreq: 'hourly' },
+  { path: '/hub/wire', priority: '0.85', changefreq: 'weekly' },
+  { path: '/hub/magazine', priority: '0.85', changefreq: 'monthly' },
+  { path: '/hub/magazine/poker-rooms', priority: '0.8', changefreq: 'monthly' },
+  { path: '/hub/magazine/table-tent', priority: '0.75', changefreq: 'monthly' },
   { path: '/hub/video-library', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/video-library/channels', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/video-library/players', priority: '0.8', changefreq: 'weekly' },
@@ -151,6 +215,7 @@ const staticPages = [
   { path: '/hub/vip-membership/compare', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/install', priority: '0.7', changefreq: 'monthly' },
   { path: '/hub/personal-assistant', priority: '0.85', changefreq: 'weekly' },
+  { path: '/hub/personal-assistant/review', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/personal-assistant/leaks', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/personal-assistant/sandbox', priority: '0.7', changefreq: 'monthly' },
   { path: '/hub/merch-store', priority: '0.7', changefreq: 'weekly' },
@@ -184,6 +249,34 @@ const staticPages = [
   { path: '/tools/iso-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/home-game-kit', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/format-quiz', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/board-texture-analyzer', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/m-ratio-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/session-planner', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/straddle-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/hand-converter', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/satellite-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/promo-ev-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/who-wins-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/mixed-game-placards', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/poker-iq-test', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/plo-outs-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/late-reg-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/winrate-confidence-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/poker-trip-planner', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/shot-clock', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/geometric-bet-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/table-selection-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/mtt-grind-planner', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/multiway-all-in-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/mystery-bounty-tracker', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/bubble-factor-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/bluff-catching-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/multi-street-ev-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/heads-up-push-fold-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/blind-vs-blind-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/shot-taking-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/warmup-cooldown-routine', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/home-game-director', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/preflop-ranges', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/embeds', priority: '0.8', changefreq: 'monthly' },
   { path: '/freerolls', priority: '0.9', changefreq: 'daily' },
@@ -260,8 +353,7 @@ const staticPages = [
 
   // A ROUTE THAT ONLY REDIRECTS IS NOT A PAGE (AEO phase 3, 2026-09-17).
   // /hub/training/analyzer is getServerSideProps returning a 307 to the
-  // hand-history upload, and /hub/training/play-mode renders
-  // CanonicalTrainingRedirect and sends the reader into the arena. A crawler
+  // hand-history upload, and /hub/training/play-mode redirects into the arena. A crawler
   // that follows a sitemap entry to a redirect learns the destination it
   // could have reached anyway, and spends a fetch to do it.
   // Hub — Training sub-pages
@@ -715,13 +807,27 @@ function sitemapLastmodLine(lastmod) {
   return `    <lastmod>${new Date(time).toISOString()}</lastmod>\n`;
 }
 
-import { sendSitemapXmlResponse } from '../src/lib/seo/sitemapBuilders.mjs';
+import {
+  sendSitemapXmlResponse,
+  buildWireEditionUrls,
+  buildMagazineIssueUrls,
+} from '../src/lib/seo/sitemapBuilders.mjs';
+import { createClient } from '../src/lib/supabaseServerClient';
 
 export async function getServerSideProps({ req, res }) {
-  const [homeGameUrls, pokerVenueUrls, pokerEventDetailUrls] = await Promise.all([
+  let supabase = null;
+  try {
+    supabase = createClient();
+  } catch {
+    supabase = null;
+  }
+
+  const [homeGameUrls, pokerVenueUrls, pokerEventDetailUrls, wireEditionUrls, magazineIssueUrls] = await Promise.all([
     buildHomeGameUrls(),
     buildPokerVenueUrls(),
     buildPokerEventDetailUrls(),
+    buildWireEditionUrls(supabase),
+    buildMagazineIssueUrls(supabase),
   ]);
   // A page the release gate is currently redirecting is not a page. The
   // gate is read here, from the same functions the pages read, so the
@@ -746,6 +852,8 @@ export async function getServerSideProps({ req, res }) {
     ...homeGameUrls,
     ...pokerVenueUrls,
     ...pokerEventDetailUrls,
+    ...wireEditionUrls,
+    ...magazineIssueUrls,
   ]);
 
   res.setHeader('Content-Type', 'text/xml');

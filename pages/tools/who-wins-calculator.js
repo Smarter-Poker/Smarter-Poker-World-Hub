@@ -17,8 +17,15 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderWhoWinsCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const RANK_VALS = {
   A: 14,
@@ -306,6 +313,12 @@ export default function WhoWinsCalculatorPage() {
     if (q.p2) setP2Input(String(q.p2));
   }, [router.isReady, router.query]);
 
+  useSolvedSpotUrlSync({
+    board: boardInput,
+    p1: p1Input,
+    p2: p2Input,
+  });
+
   const showdown = useMemo(() => {
     const boardCards = parseCardList(boardInput).slice(0, 5);
     const p1Cards = parseCardList(p1Input).slice(0, 2);
@@ -326,7 +339,7 @@ export default function WhoWinsCalculatorPage() {
     const p2HandStr = best2.cards.map((c) => c.display).join(' ');
 
     let winnerBanner = 'Exact Split Pot Chop';
-    let winnerColor = '#f2b84b';
+    let winnerColor = '#38bdf8';
     let rulingExplanation = `Both Players Play Identical 5-Card Ranks (${best1.categoryName}). Under Official TDA Rules, Only The Best 5 Cards Count And The Pot Is Split Equally.`;
 
     if (cmp > 0) {
@@ -434,7 +447,7 @@ export default function WhoWinsCalculatorPage() {
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#f2b84b',
+                color: '#38bdf8',
                 background: '#101a20',
                 border: '1px solid #334155',
                 borderRadius: '2px',
@@ -452,9 +465,26 @@ export default function WhoWinsCalculatorPage() {
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> In Texas Holdem, Only The <strong>Best 5 Cards Out Of 7</strong> Count At Showdown. A 6th Or 7th Card Never Breaks A Tie, Suits Have Equal Rank, And Pairing The Board Higher Than Your Pocket Pair <strong>Counterfeits</strong> Your Lower Pair So The Highest Single Kicker Wins.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> In Texas Holdem, Only The <strong>Best 5 Cards Out Of 7</strong> Count At Showdown. A 6th Or 7th Card Never Breaks A Tie, Suits Have Equal Rank, And Pairing The Board Higher Than Your Pocket Pair <strong>Counterfeits</strong> Your Lower Pair So The Highest Single Kicker Wins.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="What Beats What? Hold'em Showdown Resolver"
+              toolPath={canonicalPath}
+              summaryText={`Board [${boardInput}] | P1 (${p1Input}) Vs P2 (${p2Input}): ${showdown.winnerBanner}`}
+              presets={[
+                { id: 'counterfeit_2p', label: 'Counterfeited Two Pair (Ks Kd 9h 9c 2s: As 4d Vs 7h 7c)', board: 'Ks Kd 9h 9c 2s', p1: 'As 4d', p2: '7h 7c' },
+                { id: '5card_chop', label: '5-Card Kicker Split Pot (As Kd Qc Jd 2h: Ah 8s Vs Ac 6d)', board: 'As Kd Qc Jd 2h', p1: 'Ah 8s', p2: 'Ac 6d' },
+                { id: 'flush_kicker', label: '6-Card Flush Tie-Breaker (As Ks 9s 4s 2d: Qs 3h Vs Js Tc)', board: 'As Ks 9s 4s 2d', p1: 'Qs 3h', p2: 'Js Tc' },
+              ]}
+              onSelectPreset={(p) => {
+                setBoardInput(p.board);
+                setP1Input(p.p1);
+                setP2Input(p.p2);
+              }}
+            />
+          </>
         )}
 
         <section
@@ -536,7 +566,7 @@ export default function WhoWinsCalculatorPage() {
                     borderRadius: '2px',
                     border: '1px solid #334155',
                     background: '#020608',
-                    color: '#f2b84b',
+                    color: '#38bdf8',
                     fontSize: 15,
                     fontWeight: 700,
                   }}
@@ -630,7 +660,7 @@ export default function WhoWinsCalculatorPage() {
               </div>
 
               <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#f2b84b', marginBottom: 4 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>
                   Plain-English Floor Ruling &amp; Kicker Explanation
                 </div>
                 <div style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
@@ -644,6 +674,26 @@ export default function WhoWinsCalculatorPage() {
             </div>
           )}
         </section>
+
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="who-wins-calculator"
+              toolName="Showdown & Kicker Resolver"
+              eyebrow="Free Showdown Cloud Sync"
+              title="Save This Showdown & Kicker Ruling Free"
+              description="Save 7-Card Hand Rulings, Split-Pot Checks & Tricky Kicker Disputes To Your Free Cloud Library."
+              ctaLabel="Save Showdown Spot Free"
+              summaryText={`Board [${boardInput}] | P1 (${p1Input}) Vs P2 (${p2Input}): ${showdown.winnerBanner}`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-who-wins-calculator"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
 
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
@@ -686,7 +736,7 @@ export default function WhoWinsCalculatorPage() {
             <Link href="/learn/poker-hand-rankings" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Official Poker Hand Rankings Cheat Sheet
             </Link>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Multiway Poker Odds Calculator
             </Link>
             <Link href="/tools/side-pot-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -696,13 +746,24 @@ export default function WhoWinsCalculatorPage() {
               30 Official TDA Floor Rulings
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 34 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Master Showdown Rules & Unlock 107 Free GTO Games"
+              description={`Create A Free Smarter.Poker Account To Drill Hand Strength, Track Sessions, And Find ${VENUE_COUNT_LABEL} Live Poker Rooms.`}
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/who-wins-calculator&src=who-wins"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/who-wins-calculator"
+            />
+
             <FaqSection faqs={WHO_WINS_FAQS} />
 
             <CitationBacklinkBox
@@ -749,5 +810,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

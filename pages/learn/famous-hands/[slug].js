@@ -10,12 +10,13 @@
  * House style: Title Case, zero em dashes.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
   FAMOUS_HANDS,
   FAMOUS_HANDS_AS_OF,
@@ -55,8 +56,31 @@ export async function getStaticProps({ params }) {
 }
 
 export default function FamousHandDetailPage({ hand, peerHands = [] }) {
+  const [copiedCard, setCopiedCard] = useState('');
   const canonicalPath = famousHandPath(hand.slug);
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
+
+  const solverAssumptions = '52-Card Deck Combinatorial & Minimum Defense Frequency (MDF) Analysis; Exact Known Televised Hole Cards & Board Runout';
+  const discordFactSheet = `[Smarter.Poker Historic Hand Solver Breakdown: ${hand.title} (${hand.year} ${hand.event})] Hero: ${hand.heroPlayer} | Opponent: ${hand.villainPlayer} | Board: ${hand.boardRunout} | Pot: ${hand.potSize} | Verdict: ${hand.solverVerdict} | Assumptions: ${solverAssumptions} | Full Guide: ${canonicalUrl}`;
+  const redditFactSheet = `**${hand.title} (${hand.year} ${hand.event}) - GTO Solver Breakdown**\n- **Hero Holding:** ${hand.heroPlayer}\n- **Opposing Holding:** ${hand.villainPlayer}\n- **Board Runout:** ${hand.boardRunout}\n- **Pot / Stakes:** ${hand.potSize}\n- **Solver Verdict:** ${hand.solverVerdict}\n- **Methodology & Assumptions:** ${solverAssumptions}\n- *Source: [Smarter.Poker Historic Hand Analysis](${canonicalUrl})*`;
+
+  const handleCopyFactSheet = async (type, text) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setCopiedCard(type);
+        setTimeout(() => setCopiedCard(''), 2200);
+      }
+      if (typeof fetch === 'function') {
+        fetch(
+          `/api/seo/referral-stats?event=record&category=solved_spot_shares&item=famous-hand-${encodeURIComponent(hand.slug)}&source=${encodeURIComponent(type)}`,
+          { method: 'POST', keepalive: true }
+        ).catch(() => {});
+      }
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
 
   const jsonLd = [
     {
@@ -162,22 +186,49 @@ export default function FamousHandDetailPage({ hand, peerHands = [] }) {
             </div>
           </div>
 
-          <div style={styles.quickCrossLinks}>
-            <Link
-              href={`/tools/poker-odds-calculator?hand1=${encodeURIComponent(hand.heroHandCode)}&hand2=${encodeURIComponent(hand.villainHandCode)}`}
-              style={styles.crossBtnCyan}
-            >
-              Simulate {hand.heroHandCode} Vs {hand.villainHandCode} In Odds Calculator
-            </Link>
-            <Link href="/tools/pot-odds-calculator" style={styles.crossBtnEmerald}>
-              Pot Odds &amp; MDF Solver
-            </Link>
-            <Link href={FAMOUS_HANDS_BASE_PATH} style={styles.crossBtnOutline}>
-              All 12 Famous Poker Hands
-            </Link>
-            <Link href="/learn/matchups" style={styles.crossBtnOutline}>
-              25 All-In Hand Matchups
-            </Link>
+          <div style={{ marginTop: 14, padding: '14px 16px', background: '#071321', border: '1px solid #2b4663', borderRadius: 0 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.06em', marginBottom: 8 }}>
+              INTERACTIVE CALCULATORS FOR THIS SPOT
+            </div>
+            <div style={styles.quickCrossLinks}>
+              <Link
+                href={`/tools/poker-odds-calculator?hand1=${encodeURIComponent(hand.heroHandCode)}&hand2=${encodeURIComponent(hand.villainHandCode)}`}
+                rel="nofollow"
+                prefetch={false}
+                style={styles.crossBtnCyan}
+              >
+                Simulate {hand.heroHandCode} Vs {hand.villainHandCode} In Odds Calculator
+              </Link>
+              <Link href="/tools/geometric-bet-calculator" style={styles.crossBtnEmerald}>
+                Geometric 3-Street Bet &amp; Overbet Calculator
+              </Link>
+              <Link href="/tools/pot-odds-calculator" style={styles.crossBtnOutline}>
+                Pot Odds &amp; MDF Solver
+              </Link>
+              <Link href="/tools/board-texture-analyzer" style={styles.crossBtnOutline}>
+                Flop Board Texture Analyzer
+              </Link>
+              <Link href={FAMOUS_HANDS_BASE_PATH} style={styles.crossBtnOutline}>
+                All 12 Famous Poker Hands
+              </Link>
+              <Link href="/learn/matchups" style={styles.crossBtnOutline}>
+                25 All-In Hand Matchups
+              </Link>
+              <button
+                type="button"
+                onClick={() => handleCopyFactSheet('discord', discordFactSheet)}
+                style={{ ...styles.crossBtnOutline, cursor: 'pointer', color: '#38bdf8', borderColor: 'rgba(37, 200, 255, 0.45)' }}
+              >
+                {copiedCard === 'discord' ? 'Copied Discord Fact Sheet!' : 'Copy Discord Hand Fact Sheet'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCopyFactSheet('reddit', redditFactSheet)}
+                style={{ ...styles.crossBtnOutline, cursor: 'pointer', color: '#34d399', borderColor: 'rgba(52, 211, 153, 0.45)' }}
+              >
+                {copiedCard === 'reddit' ? 'Copied Reddit Markdown!' : 'Copy Reddit / Forum Markdown'}
+              </button>
+            </div>
           </div>
         </header>
 
@@ -222,6 +273,13 @@ export default function FamousHandDetailPage({ hand, peerHands = [] }) {
             ))}
           </div>
         </section>
+        <SmarterAccountUnlockGate
+          variant="study-deck"
+          context={`learn-famous-hand-${hand.slug}`}
+          title="Unlock Interactive Street-By-Street Solver Replay & Study Deck Free"
+          redirectPath={canonicalPath}
+        />
+
 
         {/* FAQs */}
         <section aria-label="Frequently Asked Questions" style={styles.sectionPlate}>
@@ -263,8 +321,8 @@ export default function FamousHandDetailPage({ hand, peerHands = [] }) {
 const styles = {
   page: {
     minHeight: '100vh',
-    backgroundColor: '#0a0f18',
-    color: '#e2e8f0',
+    backgroundColor: '#071321',
+    color: '#f2f7ff',
     fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
   },
   container: {
@@ -278,25 +336,25 @@ const styles = {
     flexWrap: 'wrap',
     gap: '8px',
     fontSize: '13px',
-    color: '#94a3b8',
+    color: '#bdd0e2',
     marginBottom: '20px',
   },
   crumbLink: {
-    color: '#00d4ff',
+    color: '#38bdf8',
     textDecoration: 'none',
     fontWeight: 600,
   },
   crumbSep: {
-    color: '#475569',
+    color: '#2b4663',
   },
   crumbCurrent: {
-    color: '#e2e8f0',
+    color: '#f2f7ff',
     fontWeight: 600,
   },
   heroPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '28px',
     marginBottom: '24px',
   },
@@ -308,12 +366,12 @@ const styles = {
   },
   cyanBadge: {
     backgroundColor: 'rgba(0, 212, 255, 0.12)',
-    border: '1px solid #00d4ff',
-    color: '#00d4ff',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
@@ -323,20 +381,20 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   h1: {
     fontSize: '30px',
     fontWeight: 800,
-    color: '#f8fafc',
+    color: '#f2f7ff',
     margin: '0 0 14px',
     lineHeight: 1.2,
   },
   lead: {
     fontSize: '15.5px',
     lineHeight: 1.65,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: '0 0 22px',
   },
   metricsGrid: {
@@ -346,22 +404,22 @@ const styles = {
     marginBottom: '22px',
   },
   metricCard: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   metricLabel: {
     fontSize: '12px',
     fontWeight: 600,
-    color: '#94a3b8',
+    color: '#bdd0e2',
     textTransform: 'uppercase',
     marginBottom: '6px',
   },
   metricValueCyan: {
     fontSize: '16px',
     fontWeight: 800,
-    color: '#00d4ff',
+    color: '#38bdf8',
   },
   metricValueEmerald: {
     fontSize: '16px',
@@ -374,44 +432,44 @@ const styles = {
     gap: '10px',
   },
   crossBtnCyan: {
-    backgroundColor: '#00d4ff',
-    color: '#0a0f18',
+    backgroundColor: '#38bdf8',
+    color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnEmerald: {
     backgroundColor: '#10b981',
-    color: '#0a0f18',
+    color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnOutline: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    color: '#e2e8f0',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    color: '#f2f7ff',
     fontWeight: 600,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   sectionPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '24px',
     marginBottom: '24px',
   },
   h2: {
     fontSize: '21px',
     fontWeight: 800,
-    color: '#f8fafc',
+    color: '#f2f7ff',
     margin: '0 0 12px',
   },
   streetList: {
@@ -419,22 +477,22 @@ const styles = {
     gap: '12px',
   },
   streetCard: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   streetBadge: {
     display: 'inline-block',
     fontSize: '11px',
     fontWeight: 800,
-    color: '#00d4ff',
+    color: '#38bdf8',
     marginBottom: '6px',
   },
   streetText: {
     fontSize: '14px',
     lineHeight: 1.65,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: 0,
   },
   verdictBanner: {
@@ -448,12 +506,12 @@ const styles = {
     fontSize: '11.5px',
     fontWeight: 800,
     padding: '5px 12px',
-    borderRadius: '4px',
+    borderRadius: 0,
   },
   bodyText: {
     fontSize: '14.5px',
     lineHeight: 1.7,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: 0,
   },
   peerGrid: {
@@ -462,9 +520,9 @@ const styles = {
     gap: '12px',
   },
   peerCard: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '14px',
     textDecoration: 'none',
     display: 'flex',
@@ -474,12 +532,12 @@ const styles = {
   peerCode: {
     fontSize: '11.5px',
     fontWeight: 700,
-    color: '#00d4ff',
+    color: '#38bdf8',
   },
   peerName: {
     fontSize: '14px',
     fontWeight: 700,
-    color: '#f8fafc',
+    color: '#f2f7ff',
   },
   peerVerdict: {
     fontSize: '12px',
@@ -491,21 +549,21 @@ const styles = {
     gap: '14px',
   },
   faqItem: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   faqQ: {
     fontSize: '15.5px',
     fontWeight: 700,
-    color: '#00d4ff',
+    color: '#38bdf8',
     margin: '0 0 8px',
   },
   faqA: {
     fontSize: '14px',
     lineHeight: 1.6,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: 0,
   },
 };

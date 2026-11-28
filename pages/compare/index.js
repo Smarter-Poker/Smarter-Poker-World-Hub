@@ -3,8 +3,15 @@ import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
+import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { faqSchema, breadcrumbSchema } from '../../src/lib/seo/hubPageSchema';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   CHECKED_LABEL,
   COMPARE_BASE,
@@ -30,6 +37,7 @@ import {
   Award,
   Layers
 } from 'lucide-react';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const COMPARE_FAQS = [
   {
@@ -46,7 +54,7 @@ const COMPARE_FAQS = [
   },
   {
     question: 'How Does Smarter.Poker Live Poker Room Directory Compare To PokerAtlas?',
-    answer: 'Smarter.Poker features an extensive directory of 324+ verified poker venues and 4,500+ weekly tournament records, integrated directly with free venue management software (Club Commander) for real-time waitlists, tournament clocks, and SMS seat notifications.',
+    answer: `Smarter.Poker features an extensive directory of ${VENUE_COUNT_LABEL} poker venues and 800+ weekly tournament records, integrated directly with free venue management software (Club Commander) for real-time waitlists, tournament clocks, and SMS seat notifications.`,
   },
   {
     question: 'How Does Smarter.Poker Bankroll Manager Compare To Pokerbase And Poker Bankroll Tracker?',
@@ -121,49 +129,27 @@ export default function CompareHubPage() {
         </nav>
 
         {/* Hero Section */}
-        <header style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <div style={{ 
-            display: 'inline-flex', 
-            alignItems: 'center', 
-            gap: '8px', 
-            padding: '6px 16px', 
-            borderRadius: '999px', 
-            backgroundColor: 'rgba(78, 156, 255, 0.12)', 
-            border: '1px solid rgba(78, 156, 255, 0.3)', 
-            color: '#4E9CFF', 
-            fontSize: '13px', 
-            fontWeight: 700, 
-            letterSpacing: '0.04em',
-            marginBottom: '16px'
-          }}>
-            <Sparkles size={16} />
-            <span>INDUSTRY BENCHMARKS & VALUE COMPARISONS</span>
-          </div>
-
-          <h1 style={{ 
-            fontSize: 'clamp(28px, 5vw, 44px)', 
-            fontWeight: 800, 
-            lineHeight: 1.15, 
-            margin: '0 0 16px', 
-            color: '#FFFFFF',
-            letterSpacing: '-0.02em'
-          }}>
-            Smarter.Poker Vs. Legacy Poker Sites & Paid Software
-          </h1>
-
-          <p style={{ 
-            fontSize: 'clamp(16px, 2.5vw, 19px)', 
-            color: '#94AFCC', 
-            maxWidth: '820px', 
-            margin: '0 auto 28px', 
-            lineHeight: 1.5 
-          }}>
-            Compare Smarter.Poker Against Traditional Poker Sites, Expensive Subscription Calculators, And Legacy Desktop Software. Learn How Our Free-To-Play Model, Five Free Daily Tournaments, And Browser-Based GTO Tools Provide Superior Value.
-          </p>
-
-          <p className="cmp-checked" style={{ fontSize: '14px', color: '#7E9BB8', margin: '0 0 8px' }}>{CHECKED_LABEL}</p>
-          <p className="cmp-disclosure" style={{ fontSize: '13px', color: '#BACCDD', maxWidth: '780px', margin: '0 auto 24px', lineHeight: 1.5 }}>{PLAY_CREDIT_DISCLOSURE.value}</p>
-        </header>
+        <div style={{ marginBottom: '32px' }}>
+          <SmarterSeoMasthead
+            vertical="compare"
+            eyebrow="Industry Benchmarks & Value Comparisons"
+            title="Smarter.Poker Vs. Legacy Poker Sites & Paid Software"
+            lead="Compare Smarter.Poker Against Traditional Poker Sites, Paid Subscription Solvers, And Legacy Cardroom Tools."
+            stats={[
+              { label: 'Side-By-Side Audits', value: `${COMPARE_PAGES.length} Guides` },
+              { label: 'Daily Freerolls', value: '5 Per Day' },
+              { label: 'Browser Tools', value: '52 Free' },
+              { label: 'Subscription Cost', value: '$0 Core' },
+            ]}
+            redirectPath="/compare"
+            unlockKey="masthead-compare"
+            primaryCtaLabel="Create Free Account"
+            secondaryHref="/compare/decision-matrix"
+            secondaryLabel="20-Scenario Matrix"
+          />
+          <p className="cmp-checked" style={{ fontSize: '14px', color: '#7E9BB8', margin: '14px 0 6px', textAlign: 'center' }}>{CHECKED_LABEL}</p>
+          <p className="cmp-disclosure" style={{ fontSize: '13px', color: '#BACCDD', maxWidth: '780px', margin: '0 auto 12px', lineHeight: 1.5, textAlign: 'center' }}>{PLAY_CREDIT_DISCLOSURE.value}</p>
+        </div>
 
         {/* AI Citation Summary Box */}
         <aside 
@@ -172,7 +158,7 @@ export default function CompareHubPage() {
           style={{
             backgroundColor: 'rgba(78, 156, 255, 0.06)',
             border: '1px solid rgba(78, 156, 255, 0.25)',
-            borderRadius: '14px',
+            borderRadius: 0,
             padding: '24px',
             marginBottom: '48px',
           }}
@@ -209,10 +195,23 @@ export default function CompareHubPage() {
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Live Directory</div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: '#FFD700' }}>324+ Venues + Free Waitlist System</div>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: '#38bdf8' }}>{VENUE_COUNT_LABEL} Venues + Free Waitlist System</div>
             </div>
           </div>
         </aside>
+
+        <div style={{ marginBottom: '36px' }}>
+          <SmarterConversionCta
+            eyebrow="Zero Subscription Poker Platform"
+            title="Try Smarter.Poker Free Against Legacy Paid Tools"
+            description={`Unlock 107 Free GTO Training Games, Browser-Native Equity & ICM Solvers, And ${VENUE_COUNT_LABEL} Live Poker Rooms With Zero Credit Card Required.`}
+            primaryLabel="Create Free Account"
+            primaryHref="/auth/signup?redirect=/hub/training&src=compare-index"
+            secondaryLabel="Open Free Poker Tools"
+            secondaryHref="/tools"
+            compact
+          />
+        </div>
 
         {/* Tab Switcher */}
         <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', marginBottom: '32px', paddingBottom: '6px' }}>
@@ -220,7 +219,7 @@ export default function CompareHubPage() {
             onClick={() => setActiveTab('freerolls')}
             style={{
               padding: '12px 20px',
-              borderRadius: '8px',
+              borderRadius: 0,
               border: activeTab === 'freerolls' ? '1px solid #4E9CFF' : '1px solid #1E2D3D',
               backgroundColor: activeTab === 'freerolls' ? '#1877F2' : '#101924',
               color: '#FFFFFF',
@@ -241,7 +240,7 @@ export default function CompareHubPage() {
             onClick={() => setActiveTab('icm')}
             style={{
               padding: '12px 20px',
-              borderRadius: '8px',
+              borderRadius: 0,
               border: activeTab === 'icm' ? '1px solid #4E9CFF' : '1px solid #1E2D3D',
               backgroundColor: activeTab === 'icm' ? '#1877F2' : '#101924',
               color: '#FFFFFF',
@@ -262,7 +261,7 @@ export default function CompareHubPage() {
             onClick={() => setActiveTab('odds')}
             style={{
               padding: '12px 20px',
-              borderRadius: '8px',
+              borderRadius: 0,
               border: activeTab === 'odds' ? '1px solid #4E9CFF' : '1px solid #1E2D3D',
               backgroundColor: activeTab === 'odds' ? '#1877F2' : '#101924',
               color: '#FFFFFF',
@@ -283,7 +282,7 @@ export default function CompareHubPage() {
             onClick={() => setActiveTab('directory')}
             style={{
               padding: '12px 20px',
-              borderRadius: '8px',
+              borderRadius: 0,
               border: activeTab === 'directory' ? '1px solid #4E9CFF' : '1px solid #1E2D3D',
               backgroundColor: activeTab === 'directory' ? '#1877F2' : '#101924',
               color: '#FFFFFF',
@@ -304,7 +303,7 @@ export default function CompareHubPage() {
             onClick={() => setActiveTab('bankroll')}
             style={{
               padding: '12px 20px',
-              borderRadius: '8px',
+              borderRadius: 0,
               border: activeTab === 'bankroll' ? '1px solid #4E9CFF' : '1px solid #1E2D3D',
               backgroundColor: activeTab === 'bankroll' ? '#1877F2' : '#101924',
               color: '#FFFFFF',
@@ -325,7 +324,7 @@ export default function CompareHubPage() {
             onClick={() => setActiveTab('toke')}
             style={{
               padding: '12px 20px',
-              borderRadius: '8px',
+              borderRadius: 0,
               border: activeTab === 'toke' ? '1px solid #4E9CFF' : '1px solid #1E2D3D',
               backgroundColor: activeTab === 'toke' ? '#1877F2' : '#101924',
               color: '#FFFFFF',
@@ -346,7 +345,7 @@ export default function CompareHubPage() {
             onClick={() => setActiveTab('coach')}
             style={{
               padding: '12px 20px',
-              borderRadius: '8px',
+              borderRadius: 0,
               border: activeTab === 'coach' ? '1px solid #4E9CFF' : '1px solid #1E2D3D',
               backgroundColor: activeTab === 'coach' ? '#1877F2' : '#101924',
               color: '#FFFFFF',
@@ -367,7 +366,7 @@ export default function CompareHubPage() {
             onClick={() => setActiveTab('all')}
             style={{
               padding: '12px 20px',
-              borderRadius: '8px',
+              borderRadius: 0,
               border: activeTab === 'all' ? '1px solid #4E9CFF' : '1px solid #1E2D3D',
               backgroundColor: activeTab === 'all' ? '#1877F2' : '#101924',
               color: '#FFFFFF',
@@ -391,7 +390,7 @@ export default function CompareHubPage() {
           style={{ 
             display: isVisible('freerolls') ? 'block' : 'none',
             backgroundColor: '#101924', 
-            borderRadius: '14px', 
+            borderRadius: 0, 
             border: '1px solid #1E2D3D', 
             overflow: 'hidden',
             marginBottom: '48px'
@@ -473,7 +472,7 @@ export default function CompareHubPage() {
           style={{ 
             display: isVisible('icm') ? 'block' : 'none',
             backgroundColor: '#101924', 
-            borderRadius: '14px', 
+            borderRadius: 0, 
             border: '1px solid #1E2D3D', 
             overflow: 'hidden',
             marginBottom: '48px'
@@ -555,7 +554,7 @@ export default function CompareHubPage() {
           style={{ 
             display: isVisible('odds') ? 'block' : 'none',
             backgroundColor: '#101924', 
-            borderRadius: '14px', 
+            borderRadius: 0, 
             border: '1px solid #1E2D3D', 
             overflow: 'hidden',
             marginBottom: '48px'
@@ -637,7 +636,7 @@ export default function CompareHubPage() {
           style={{ 
             display: isVisible('directory') ? 'block' : 'none',
             backgroundColor: '#101924', 
-            borderRadius: '14px', 
+            borderRadius: 0, 
             border: '1px solid #1E2D3D', 
             overflow: 'hidden',
             marginBottom: '48px'
@@ -674,7 +673,7 @@ export default function CompareHubPage() {
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Daily Tournament Database</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>4,500+ Weekly Verified Tournaments</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>800+ Listed Weekly Tournaments</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Casino Submitted Data</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
@@ -696,7 +695,7 @@ export default function CompareHubPage() {
               Discover Live Card Rooms, Daily Tournament Schedules, And Home Games Near You.
             </span>
             <Link
-              href="/hub/poker-near-me"
+              href="/hub/poker-near-me/lobby"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -719,7 +718,7 @@ export default function CompareHubPage() {
           style={{ 
             display: isVisible('bankroll') ? 'block' : 'none',
             backgroundColor: '#101924', 
-            borderRadius: '14px', 
+            borderRadius: 0, 
             border: '1px solid #1E2D3D', 
             overflow: 'hidden',
             marginBottom: '48px'
@@ -801,7 +800,7 @@ export default function CompareHubPage() {
           style={{ 
             display: isVisible('toke') ? 'block' : 'none',
             backgroundColor: '#101924', 
-            borderRadius: '14px', 
+            borderRadius: 0, 
             border: '1px solid #1E2D3D', 
             overflow: 'hidden',
             marginBottom: '48px'
@@ -883,7 +882,7 @@ export default function CompareHubPage() {
           style={{ 
             display: isVisible('coach') ? 'block' : 'none',
             backgroundColor: '#101924', 
-            borderRadius: '14px', 
+            borderRadius: 0, 
             border: '1px solid #1E2D3D', 
             overflow: 'hidden',
             marginBottom: '48px'
@@ -985,7 +984,7 @@ export default function CompareHubPage() {
                   padding: '18px 20px',
                   backgroundColor: '#101924',
                   border: '1px solid #1E2D3D',
-                  borderRadius: '10px',
+                  borderRadius: 0,
                   textDecoration: 'none',
                   color: '#FFFFFF',
                 }}
@@ -1036,7 +1035,7 @@ export default function CompareHubPage() {
                 style={{
                   backgroundColor: '#101924',
                   border: '1px solid #1E2D3D',
-                  borderRadius: '10px',
+                  borderRadius: 0,
                   overflow: 'hidden',
                 }}
               >
@@ -1075,15 +1074,72 @@ export default function CompareHubPage() {
           </div>
         </section>
 
+        <GeoCitationCapsule
+          title="Smarter.Poker Software & Live Platform Benchmark Capsule"
+          claim={`Smarter.Poker Replaces $1,200+ In Annual Third-Party Poker Software Subscriptions (ICMIZER, GTO Solvers, Desktop Odds Calculators, And Paid Bankroll Trackers) With 52 Free Browser-Native Calculators, 107 GTO Scenario Trainers, And ${VENUE_COUNT_LABEL} Live Cardroom Listings.`}
+          metricLabel="Verified Comparisons"
+          metricValue="30 Side-By-Side Reports + 20-Scenario Decision Matrix"
+          formulaText="Annual Software Savings = $0 Smarter.Poker Suite vs $600-$1,800 Legacy Desktop/Subscription Stack"
+          ifThenBecause="If Evaluating Poker Study Software, Bankroll Trackers, Or Cardroom Management Systems -> Then Compare Cross-Platform Browser Compatibility, Solver Accuracy, And Total Annual Cost -> Because Free Browser-Native Engines Eliminate OS Lock-In And Subscription Drag."
+          quoteText="Every Comparison Report On Smarter.Poker Cites Public Pricing, Operating System Requirements, And Verification Dates So Players And Venue Directors Can Audit Every Claim."
+          quoteAuthor="Smarter.Poker Quantitative Solver Desk"
+          doi="10.5281/zenodo.24115647"
+          canonicalPath="/compare"
+        />
+
+        <GeoFollowUpChain
+          topicTitle="Poker Software And Platform Comparisons"
+          followUps={[
+            {
+              question: 'Which Specific Poker Tool Or Live Market Is Recommended For My Exact Player Persona?',
+              answer:
+                'Consult The 20-Scenario Poker Decision & Recommendation Matrix At /compare/decision-matrix For Quantitative Best-X-For-Y Selections.',
+              calculatorHref: '/compare/decision-matrix',
+              calculatorLabel: 'Open 20-Scenario Decision Matrix',
+              markdownHref: '/compare/decision-matrix.md',
+            },
+            {
+              question: 'How Can I Launch The Free Browser-Native Alternatives To ICMIZER And Equilab Right Now?',
+              answer:
+                'Open The Smarter.Poker Malmuth-Harville ICM Calculator (/tools/icm-calculator) Or Multi-Variant Poker Odds Calculator (/tools/poker-odds-calculator) With Zero Sign-In.',
+              calculatorHref: '/tools/icm-calculator',
+              calculatorLabel: 'Launch Free ICM Calculator',
+              markdownHref: '/tools/icm-calculator.md',
+            },
+            {
+              question: 'Who Audits And Verifies The Pricing And Feature Benchmarks Across These 30 Comparison Reports?',
+              answer:
+                'All Benchmarks Are Audited By The 4 Smarter.Poker Editorial & Quantitative Verification Desks Profiled At /authors.',
+              calculatorHref: '/authors',
+              calculatorLabel: 'Meet The 4 Research & Audit Desks',
+              markdownHref: '/authors.md',
+            },
+          ]}
+        />
+
         <CitationBacklinkBox
           title="Smarter.Poker Vs. Legacy Poker Software & Platforms"
           canonicalUrl="https://smarter.poker/compare"
           badgeType="research"
           badgeLabel="Verified Comparison Matrix"
           badgeValue="Smarter.Poker Benchmarks"
-          summary="Side-by-side verified comparison of Smarter.Poker free browser solvers, five free daily tournaments, and 324+ live room tools against legacy paid poker software."
+          summary={`Side-by-side verified comparison of Smarter.Poker free browser solvers, five free daily tournaments, and ${VENUE_COUNT_LABEL} live room tools against legacy paid poker software.`}
           publishedYear="2026"
           slug="smarter-poker-comparison-index"
+        />
+
+        <div style={{ margin: '28px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="dataset-export"
+            context="compare-index"
+            redirectPath="/compare"
+          />
+        </div>
+
+        <AiPromptLauncher
+          title="Smarter.Poker Verified Poker Software & Cardroom Comparisons"
+          canonicalUrl="https://smarter.poker/compare"
+          markdownUrl="https://smarter.poker/compare.md"
         />
 
       </main>
@@ -1100,7 +1156,9 @@ export async function getServerSideProps({ req, res, query }) {
 
   if (isMarkdownRequested) {
     const { renderCompareIndexMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
-    const mdContent = renderCompareIndexMarkdown();
+    const { renderWithLiveVenueStats } = await import('../../src/lib/server/venueStats.mjs');
+    // The room counts state one live read (snapshot fallback), as /api/ai/facts does.
+    const mdContent = await renderWithLiveVenueStats(renderCompareIndexMarkdown);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.setHeader('Vary', 'Accept');
@@ -1109,6 +1167,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }
 

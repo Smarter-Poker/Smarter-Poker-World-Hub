@@ -13,6 +13,26 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipStripePriceMismatch } from '../../../src/lib/store/vipStripePrice.mjs';
 import {
+  VIP_INTRO_CHECKOUT_LIMITS,
+  VIP_INTRO_OFFER,
+  vipIntroCouponMismatch,
+  vipIntroCouponParams,
+  vipIntroOfferAppliesToPlan,
+} from '../../../src/lib/store/vipIntroOffer.mjs';
+import {
+  consumeVipIntroCheckoutAllowance,
+  resolveVipIntroOffer,
+} from '../../../src/lib/store/vipIntroEligibility';
+import {
+  VIP_COMEBACK_CHECKOUT_LIMITS,
+  VIP_COMEBACK_CHECKOUT_SCOPE,
+  VIP_COMEBACK_OFFER,
+  vipComebackCouponMismatch,
+  vipComebackCouponParams,
+  vipComebackOfferAppliesToPlan,
+} from '../../../src/lib/store/vipComebackOffer.mjs';
+import { resolveVipComebackOffer } from '../../../src/lib/store/vipComebackEligibility';
+import {
   BLOCKING_RECURRING_VIP_STATUSES,
   STRIPE_VIP_AUTHORITY,
   classifyStripeCheckoutSessionForVip,
@@ -162,6 +182,100 @@ const VIP_SUBSCRIPTION_PLANS = {
        an idempotent settlement, and it is being done as its own change. Until
        then the storefront must not offer a card button for lifetime. */
 };
+
+/**
+ * Return the verified one-time Stripe coupon that turns the first $20 monthly
+ * invoice into $1, creating it when this Stripe account does not have it yet.
+ * Returns null when the coupon exists but is not exactly that reduction: a
+ * coupon somebody edited must stop the sale rather than change the price.
+ */
+async function ensureVipIntroCoupon() {
+  let coupon = null;
+  try {
+    coupon = await stripe.coupons.retrieve(VIP_INTRO_OFFER.couponId);
+  } catch (error) {
+    if (error?.code !== 'resource_missing' && error?.statusCode !== 404) throw error;
+    try {
+      coupon = await stripe.coupons.create(vipIntroCouponParams());
+    } catch (createError) {
+      // Two first checkouts can race to create it. The loser reads the winner's.
+      if (createError?.code !== 'resource_already_exists') throw createError;
+      coupon = await stripe.coupons.retrieve(VIP_INTRO_OFFER.couponId);
+    }
+  }
+  const mismatch = vipIntroCouponMismatch(coupon);
+  if (mismatch) {
+    console.warn('[Checkout] VIP first-month coupon failed verification:', mismatch);
+    return null;
+  }
+  return coupon;
+}
+
+/**
+ * The comeback price's one-time $10 coupon, verified exactly like the $1
+ * coupon above: created on first use, and a coupon that is not exactly a
+ * one-time $10 USD reduction stops the sale (null) instead of changing it.
+ */
+async function ensureVipComebackCoupon() {
+  let coupon = null;
+  try {
+    coupon = await stripe.coupons.retrieve(VIP_COMEBACK_OFFER.couponId);
+  } catch (error) {
+    if (error?.code !== 'resource_missing' && error?.statusCode !== 404) throw error;
+    try {
+      coupon = await stripe.coupons.create(vipComebackCouponParams());
+    } catch (createError) {
+      if (createError?.code !== 'resource_already_exists') throw createError;
+      coupon = await stripe.coupons.retrieve(VIP_COMEBACK_OFFER.couponId);
+    }
+  }
+  const mismatch = vipComebackCouponMismatch(coupon);
+  if (mismatch) {
+    console.warn('[Checkout] VIP comeback coupon failed verification:', mismatch);
+    return null;
+  }
+  return coupon;
+}
+
+/* Why an account that reviewed the comeback price is not getting it. Each is
+   a 409: the member reviews the regular price and confirms again. */
+const VIP_COMEBACK_REFUSALS = Object.freeze({
+  offer_off: Object.freeze({
+    code: 'VIP_COMEBACK_OFFER_ENDED',
+    message:
+      'The Welcome Back Price Is Not Available Right Now. VIP Monthly Is $20/Month. Review And Confirm Again.',
+  }),
+  verify_contact: Object.freeze({
+    code: 'VIP_COMEBACK_VERIFY_CONTACT',
+    message:
+      'Verify Your Email Address To Unlock The Welcome Back Price. Until Then VIP Monthly Is $20/Month. Review And Confirm Again.',
+  }),
+  default: Object.freeze({
+    code: 'VIP_COMEBACK_OFFER_USED',
+    message:
+      'The Welcome Back Price Is Not Available For This Account. VIP Monthly Is $20/Month. Review And Confirm Again.',
+  }),
+});
+
+/* Why an account that reviewed the $1 first month is not getting it. Each is
+   a 409: the member reviews the regular price and confirms again. */
+const VIP_INTRO_REFUSALS = Object.freeze({
+  offer_off: Object.freeze({
+    code: 'VIP_INTRO_OFFER_ENDED',
+    message:
+      'The $1 First Month Is Not Available Right Now. VIP Monthly Is $20/Month. Review And Confirm Again.',
+  }),
+  verify_contact: Object.freeze({
+    code: 'VIP_INTRO_VERIFY_CONTACT',
+    message:
+      'Verify Your Email Address To Unlock The $1 First Month. Until Then VIP Monthly Is $20/Month. Review And Confirm Again.',
+  }),
+  default: Object.freeze({
+    code: 'VIP_INTRO_OFFER_USED',
+    message:
+      'The $1 First Month Is For First-Time Subscribers. VIP Monthly Is $20/Month For This Account. Review And Confirm Again.',
+  }),
+});
 
 /**
  * Resolve a client plan key ('monthly' | 'yearly', with an optional 'vip-'
@@ -359,24 +473,51 @@ function isCheckoutOfferConfirmationShape(type, offer) {
   }
 
   if (type === 'subscription') {
+    /* `introCents` is present only when the $1 first month applies (see
+       src/lib/store/vipIntroOffer.mjs). It is the amount due today;
+       `unitCents` stays the price of every renewal. An offer without the key
+       is the regular price, so the two can never be confused for each other. */
+    const subscriptionOfferKeys = [
+      'version',
+      'accountId',
+      'type',
+      'currency',
+      'plan',
+      'interval',
+      'quantity',
+      'unitCents',
+      'totalCents',
+    ];
+    /* `comebackCents` is the same idea for the comeback price
+       (vipComebackOffer.mjs). The two are never on one offer. */
+    const hasIntro = Object.prototype.hasOwnProperty.call(offer, 'introCents');
+    const hasComeback = Object.prototype.hasOwnProperty.call(offer, 'comebackCents');
+    if (hasIntro && hasComeback) return false;
     return (
-      hasExactObjectKeys(offer, [
-        'version',
-        'accountId',
-        'type',
-        'currency',
-        'plan',
-        'interval',
-        'quantity',
-        'unitCents',
-        'totalCents',
-      ]) &&
+      hasExactObjectKeys(
+        offer,
+        hasIntro
+          ? [...subscriptionOfferKeys, 'introCents']
+          : hasComeback
+            ? [...subscriptionOfferKeys, 'comebackCents']
+            : subscriptionOfferKeys
+      ) &&
       ['monthly', 'yearly'].includes(offer.plan) &&
       offer.interval === (offer.plan === 'monthly' ? 'month' : 'year') &&
       offer.quantity === 1 &&
       Number.isSafeInteger(offer.unitCents) &&
       offer.unitCents > 0 &&
-      offer.totalCents === offer.unitCents
+      (hasIntro
+        ? offer.plan === VIP_INTRO_OFFER.plan &&
+          offer.introCents === VIP_INTRO_OFFER.firstPeriodCents &&
+          offer.unitCents === VIP_INTRO_OFFER.regularCents &&
+          offer.totalCents === offer.introCents
+        : hasComeback
+          ? offer.plan === VIP_COMEBACK_OFFER.plan &&
+            offer.comebackCents === VIP_COMEBACK_OFFER.firstPeriodCents &&
+            offer.unitCents === VIP_COMEBACK_OFFER.regularCents &&
+            offer.totalCents === offer.comebackCents
+          : offer.totalCents === offer.unitCents)
     );
   }
 
@@ -527,6 +668,13 @@ function buildCheckoutOffer(type, preparedCheckout, accountId) {
       unitCents: plan.unitAmount,
       totalCents: plan.unitAmount,
     };
+    if (preparedCheckout?.intro) {
+      offer.introCents = preparedCheckout.intro.firstPeriodCents;
+      offer.totalCents = preparedCheckout.intro.firstPeriodCents;
+    } else if (preparedCheckout?.comeback) {
+      offer.comebackCents = preparedCheckout.comeback.firstPeriodCents;
+      offer.totalCents = preparedCheckout.comeback.firstPeriodCents;
+    }
     return isCheckoutOfferConfirmationShape(type, offer) ? offer : null;
   }
 
@@ -591,6 +739,14 @@ function computeCheckoutIntentHash(type, preparedCheckout, redemptionIntent = nu
       plan: preparedCheckout.plan.key,
       unitAmount: preparedCheckout.plan.unitAmount,
       interval: preparedCheckout.plan.interval,
+      // Present only for the $1 first month, so a regular-price intent hashes
+      // exactly as it did before the offer existed.
+      ...(preparedCheckout.intro
+        ? { introCents: preparedCheckout.intro.firstPeriodCents }
+        : {}),
+      ...(preparedCheckout.comeback
+        ? { comebackCents: preparedCheckout.comeback.firstPeriodCents }
+        : {}),
     };
   } else if (type === 'vip_lifetime') {
     // No interval: a lifetime term is a price, not a rate.
@@ -1786,6 +1942,130 @@ export default async function handler(req, res) {
         }
         throw inputError;
       }
+      /* THE $1 FIRST MONTH (Dan, 2026-11-26). Decided here, on the server,
+         before the offer is built: the offer the member confirmed must name
+         the same amount due today that Stripe will charge.
+
+         resolveVipIntroOffer is the ONE decision (off switch, first Card
+         subscription, verified contact) that the membership status route also
+         reads, so what a member is shown and what they are charged cannot
+         disagree. An answer that could not be read is unknown, and unknown
+         stops the checkout - it never falls through to either price. */
+      if (type === 'subscription' && vipIntroOfferAppliesToPlan(preparedCheckout.plan)) {
+        const introDecision = await resolveVipIntroOffer(getSupabase(), user);
+        const confirmedIntro = Boolean(
+          rawOfferConfirmation &&
+            Object.prototype.hasOwnProperty.call(rawOfferConfirmation, 'introCents')
+        );
+        if (introDecision.eligible === null) {
+          const switchUnknown = introDecision.reason === 'switch_unknown';
+          return res.status(503).json({
+            success: false,
+            retryable: true,
+            error: {
+              code: switchUnknown ? 'VIP_INTRO_OFFER_UNAVAILABLE' : 'VIP_ELIGIBILITY_UNAVAILABLE',
+              message: switchUnknown
+                ? 'The VIP First Month Offer Could Not Be Verified. Please Try Again.'
+                : 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
+            },
+          });
+        }
+        if (introDecision.eligible === true) {
+          const introCoupon = await ensureVipIntroCoupon();
+          if (!introCoupon) {
+            return res.status(503).json({
+              success: false,
+              error: {
+                code: 'SUBSCRIPTIONS_NOT_CONFIGURED',
+                message: 'VIP subscriptions are not available right now. Please contact support.',
+              },
+            });
+          }
+          preparedCheckout.intro = {
+            firstPeriodCents: VIP_INTRO_OFFER.firstPeriodCents,
+            couponId: introCoupon.id,
+          };
+          if (!confirmedIntro) {
+            /* A page loaded before the offer existed still confirms $20. It is
+               never charged $20 here: every first month is $1, so the member
+               is told to reload and confirm the price they are owed. */
+            return res.status(409).json({
+              success: false,
+              error: {
+                code: 'VIP_INTRO_OFFER_AVAILABLE',
+                message:
+                  'Your First VIP Month Is $1, Then $20/Month. Refresh This Page To Review The Current Offer And Confirm Again.',
+              },
+            });
+          }
+        } else {
+          /* THE COMEBACK PRICE (vipComebackOffer.mjs). Decided only once the
+             $1 first month is ruled out, so the two are never combined. Same
+             shape as the $1 month: one server decision, unknown stops the
+             checkout, and the member must have confirmed the price Stripe is
+             about to charge. */
+          const comebackDecision = vipComebackOfferAppliesToPlan(preparedCheckout.plan)
+            ? await resolveVipComebackOffer(getSupabase(), user)
+            : { eligible: false, reason: 'plan' };
+          const confirmedComeback = Boolean(
+            rawOfferConfirmation &&
+              Object.prototype.hasOwnProperty.call(rawOfferConfirmation, 'comebackCents')
+          );
+          if (comebackDecision.eligible === null) {
+            const switchUnknown = comebackDecision.reason === 'switch_unknown';
+            return res.status(503).json({
+              success: false,
+              retryable: true,
+              error: {
+                code: switchUnknown
+                  ? 'VIP_COMEBACK_OFFER_UNAVAILABLE'
+                  : 'VIP_ELIGIBILITY_UNAVAILABLE',
+                message: switchUnknown
+                  ? 'The VIP Welcome Back Price Could Not Be Verified. Please Try Again.'
+                  : 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
+              },
+            });
+          }
+          if (comebackDecision.eligible === true) {
+            const comebackCoupon = await ensureVipComebackCoupon();
+            if (!comebackCoupon) {
+              return res.status(503).json({
+                success: false,
+                error: {
+                  code: 'SUBSCRIPTIONS_NOT_CONFIGURED',
+                  message: 'VIP subscriptions are not available right now. Please contact support.',
+                },
+              });
+            }
+            preparedCheckout.comeback = {
+              firstPeriodCents: VIP_COMEBACK_OFFER.firstPeriodCents,
+              couponId: comebackCoupon.id,
+            };
+            if (!confirmedComeback) {
+              return res.status(409).json({
+                success: false,
+                error: {
+                  code: 'VIP_COMEBACK_OFFER_AVAILABLE',
+                  message:
+                    'Welcome Back: Your First VIP Month Is $10, Then $20/Month. Refresh This Page To Review The Current Offer And Confirm Again.',
+                },
+              });
+            }
+          } else if (confirmedComeback) {
+            const refusal =
+              VIP_COMEBACK_REFUSALS[comebackDecision.reason] || VIP_COMEBACK_REFUSALS.default;
+            return res.status(409).json({ success: false, error: refusal });
+          }
+          if (confirmedIntro) {
+            /* The member reviewed $1 and this account does not get $1. Say
+               why, and make them confirm the regular price before anything is
+               charged. A confirmation without `introCents` falls through to
+               the ordinary $20 checkout below. */
+            const refusal = VIP_INTRO_REFUSALS[introDecision.reason] || VIP_INTRO_REFUSALS.default;
+            return res.status(409).json({ success: false, error: refusal });
+          }
+        }
+      }
       let checkoutOffer = buildCheckoutOffer(type, preparedCheckout, user.id);
       if (!checkoutOffer) {
         return res.status(503).json({
@@ -2165,6 +2445,41 @@ export default async function handler(req, res) {
               message: 'A VIP subscription checkout is already open for this account.',
             },
           });
+        }
+
+        /* CARD-TESTING LIMIT. A $1 charge is what stolen-card testers look
+           for, so the number of NEW $1 Checkout Sessions one account (and one
+           network) may open in a day is bounded by the durable limiter. A
+           request that is only re-reading its own open session
+           (`matchingSession`) opens nothing and is not counted. This runs
+           before the claim so a refusal leaves no claim behind. */
+        if ((preparedCheckout.intro || preparedCheckout.comeback) && !matchingSession) {
+          const allowance = preparedCheckout.comeback
+            ? await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req, {
+                scope: VIP_COMEBACK_CHECKOUT_SCOPE,
+                limits: VIP_COMEBACK_CHECKOUT_LIMITS,
+              })
+            : await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+          if (allowance === 'unavailable') {
+            return res.status(503).json({
+              success: false,
+              retryable: true,
+              error: {
+                code: 'CHECKOUT_PROTECTION_UNAVAILABLE',
+                message: 'Checkout Protection Is Temporarily Unavailable. Please Try Again.',
+              },
+            });
+          }
+          if (allowance !== 'allowed') {
+            res.setHeader('Retry-After', String(VIP_INTRO_CHECKOUT_LIMITS.account.windowSeconds));
+            return res.status(429).json({
+              success: false,
+              error: {
+                code: 'VIP_INTRO_CHECKOUT_LIMIT',
+                message: 'Too Many VIP Checkout Attempts Today. Please Try Again Tomorrow.',
+              },
+            });
+          }
         }
 
         const { data: claim, error: claimError } = await getSupabase().rpc(
@@ -2556,6 +2871,20 @@ export default async function handler(req, res) {
           ];
         }
 
+        if (preparedCheckout.intro) {
+          /* The regular recurring price above is untouched. A one-time coupon
+             takes the FIRST invoice to $1; every renewal bills the full price
+             with no further action, and the subscription the webhook verifies
+             is the ordinary monthly one. */
+          sessionConfig.discounts = [{ coupon: preparedCheckout.intro.couponId }];
+          sessionConfig.metadata.vip_intro_offer = VIP_INTRO_OFFER.metadataValue;
+        } else if (preparedCheckout.comeback) {
+          /* Same mechanism for the comeback price: the regular recurring price
+             with a one-time coupon, so only the first invoice is reduced. */
+          sessionConfig.discounts = [{ coupon: preparedCheckout.comeback.couponId }];
+          sessionConfig.metadata.vip_comeback_offer = VIP_COMEBACK_OFFER.metadataValue;
+        }
+
         sessionConfig.metadata.vip_tier = vipTier;
         // Propagate metadata onto the subscription object itself so renewal
         // webhooks (customer.subscription.updated) can see the tier: session
@@ -2567,6 +2896,12 @@ export default async function handler(req, res) {
             vip_tier: vipTier,
             checkout_request_id: checkoutRequestId,
             checkout_intent_hash: checkoutIntentHash,
+            ...(preparedCheckout.intro
+              ? { vip_intro_offer: VIP_INTRO_OFFER.metadataValue }
+              : {}),
+            ...(preparedCheckout.comeback
+              ? { vip_comeback_offer: VIP_COMEBACK_OFFER.metadataValue }
+              : {}),
           },
         };
       } else if (type === 'vip_lifetime') {

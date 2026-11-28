@@ -113,6 +113,9 @@ _legacy_sql/
 !/__tests__/diamond-store-phase-5.test.mjs
 !/__tests__/diamond-store-phase-6.test.mjs
 !/__tests__/diamond-store-v3.test.mjs
+!/__tests__/diamond-store-smarterdesign.test.mjs
+!/__tests__/format-store-money.test.mjs
+!/__tests__/smarterdesign-standard.test.mjs
 !/__tests__/club-shop-atomic-commerce.test.mjs
 !/__tests__/club-shop-manage-tools.test.mjs
 !/__tests__/club-shop-operator-repairs.test.mjs
@@ -187,3 +190,14 @@ _legacy_sql/
 /eslint-plugin-smarter-poker/
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
+!/__tests__/vip-first-month-one-dollar.test.mjs
+!/__tests__/vip-intro-knowledge.test.mjs
+!/__tests__/vip-complimentary-term-does-not-block-card.test.mjs
+!/supabase/migrations/20261127074620_vip_complimentary_term_does_not_block_card_subscription.sql
+!/__tests__/vip-lifecycle-notices.test.mjs
+!/__tests__/vip-failed-renewal-revokes.test.mjs
+!/supabase/migrations/20261127171926_vip_failed_renewal_revokes_card_vip.sql
+!/__tests__/vip-first-month-hardening.test.mjs
+!/__tests__/vip-one-first-month-per-card.test.mjs
+!/__tests__/vip-comeback-price.test.mjs
+!/__tests__/vip-phone-offer-first.test.mjs

@@ -1,6 +1,6 @@
 /**
  * DAILY TOURNAMENTS - Find poker tournaments happening today
- * Live data from venue_daily_tournaments — 324+ venues, 4,500+ records
+ * Live data from venue_daily_tournaments — VENUE_COUNT_LABEL venues, several thousand served rows
  */
 
 import SEOHead, { normalizeJsonLdGraph } from '../../src/components/seo/SEOHead';
@@ -17,6 +17,7 @@ import { sourceVerificationTime } from '../../src/lib/poker-near-me/scheduleTemp
 import useVenueRealtime from '../../src/hooks/useVenueRealtime';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import { PokerNearMeConsoleIcon } from '../../src/components/poker-near-me/PokerNearMeConsole';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
@@ -25,11 +26,13 @@ import { homeGameUrl } from '../../src/lib/home-games/urls';
 import { buildDailyTournamentSchema, serializePokerJsonLd } from '../../src/lib/poker-near-me/structuredData';
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hubPageSchema';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const DAILY_TOURNAMENTS_FAQS = [
     {
         question: 'How Many Daily Poker Tournaments Are Tracked On Smarter.Poker?',
-        answer: 'Smarter.Poker Tracks Over 4,500 Recurring Weekly Live Poker Tournaments Across 324+ Verified Casino Poker Rooms And Licensed Cardrooms In North America.',
+        answer: `Smarter.Poker Tracks 800+ Live Poker Tournaments A Week Across ${VENUE_COUNT_LABEL} Casino Poker Rooms And Licensed Cardrooms In The United States.`,
     },
     {
         question: 'Can I Filter Daily Poker Tournaments By Day Of Week And Buy-In?',
@@ -51,14 +54,14 @@ const POPULAR_STATES = [
 ];
 
 const VENUE_TYPES = [
-    { label: 'All venues', value: '' },
+    { label: 'All Venues', value: '' },
     { label: 'Casinos', value: 'Casino' },
-    { label: 'Card rooms', value: 'Card Room' },
+    { label: 'Card Rooms', value: 'Card Room' },
     { label: 'Charity', value: 'Charity' },
 ];
 
 const BUYIN_RANGES = [
-    { label: 'All buy-ins', min: null, max: null },
+    { label: 'All Buy-Ins', min: null, max: null },
     { label: 'Under $50', min: null, max: 50 },
     { label: '$50 - $100', min: 50, max: 100 },
     { label: '$100 - $200', min: 100, max: 200 },
@@ -425,7 +428,7 @@ export default function DailyTournaments() {
                         datasetSchema({
                             path: '/hub/daily-tournaments',
                             name: 'Smarter.Poker Daily Live Poker Tournaments Directory Dataset',
-                            description: 'Recurring Weekly Live Poker Tournament Schedules Across 324+ North American Cardrooms Including Buy-Ins, Starting Stacks, Blind Levels, And Guarantees.',
+                            description: `Recurring Weekly Live Poker Tournament Schedules Across ${VENUE_COUNT_LABEL} US Cardrooms Including Buy-Ins, Starting Stacks, Blind Levels, And Guarantees.`,
                             keywords: ['Daily Poker Tournaments', 'Live Poker Schedules', 'Casino Poker Tournaments', 'Guaranteed Poker Prize Pools'],
                             variableMeasured: ['Tournament Buy-In', 'Guaranteed Prize Pool', 'Starting Chip Stack', 'Blind Level Duration'],
                         }),
@@ -460,10 +463,12 @@ export default function DailyTournaments() {
 
                 {/* Page Header — Title left, Search right */}
                 <main aria-labelledby="daily-tournaments-heading">
+                <div className="smarterdesign pnm-sd-top">
+                    <PnmImageHeader route="daily-tournaments" titleId="daily-tournaments-heading" />
+                </div>
                 <div className="dt-header">
                     <div className="dt-header-left">
-                        <h1 id="daily-tournaments-heading"><span className="white">DAILY</span> <span className="gold">TOURNAMENTS</span></h1>
-                        <span className="subtitle">{stats.total || 0} TOURNAMENTS AT {stats.venueCount || new Set((swrData?.tournaments || []).map(t => t.venue_name)).size || '...'} VENUES</span>
+                        <span className="subtitle">{stats.total || 0} Tournaments At {stats.venueCount || new Set((swrData?.tournaments || []).map(t => t.venue_name)).size || '...'} Venues</span>
                         <div className={`dt-source-state dt-source-state--${scheduleState}`} role="status" aria-live="polite" data-source-state={scheduleState}>
                             <span className="dt-source-state__signal" aria-hidden="true" />
                             <span>{scheduleStatusLabel}</span>
@@ -690,6 +695,13 @@ export default function DailyTournaments() {
 
                     
                 </div>
+                <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+                    <SmarterAccountUnlockGate
+                        variant="live-venue-intel"
+                        context="daily-tournaments"
+                        redirectPath="/hub/daily-tournaments"
+                    />
+                </div>
                 <FaqSection faqs={DAILY_TOURNAMENTS_FAQS} />
                 </main>
 
@@ -811,7 +823,7 @@ export default function DailyTournaments() {
                         inset: 0;
                         background:
                             radial-gradient(ellipse at 20% 20%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
-                            radial-gradient(ellipse at 80% 80%, rgba(139, 92, 246, 0.1) 0%, transparent 50%),
+                            radial-gradient(ellipse at 80% 80%, rgba(79,156,255, 0.1) 0%, transparent 50%),
                             radial-gradient(ellipse at 50% 50%, rgba(6, 182, 212, 0.08) 0%, transparent 60%),
                             linear-gradient(180deg, #030712 0%, #0a1628 30%, #0f172a 50%, #0a1628 70%, #030712 100%);
                         z-index: -2;
@@ -871,7 +883,6 @@ export default function DailyTournaments() {
                         font-weight: 700;
                         margin: 0;
                         letter-spacing: 2px;
-                        text-transform: uppercase;
                         text-shadow: 0 0 20px rgba(0,212,255,0.3);
                     }
                     .dt-header .white { color: #fff; }
@@ -895,7 +906,6 @@ export default function DailyTournaments() {
                         font-size: 12px;
                         font-weight: 700;
                         letter-spacing: 0.055em;
-                        text-transform: uppercase;
                     }
                     .dt-source-state__signal {
                         width: 7px;
@@ -910,8 +920,8 @@ export default function DailyTournaments() {
                     }
                     .dt-source-state--degraded .dt-source-state__signal,
                     .dt-source-state--error .dt-source-state__signal {
-                        background: #f4b942;
-                        box-shadow: 0 0 10px rgba(244, 185, 66, 0.62);
+                        background: #46b7f0;
+                        box-shadow: 0 0 10px rgba(70, 183, 240, 0.62);
                     }
                     .dt-source-state time {
                         color: #aeb9c8;
@@ -950,7 +960,6 @@ export default function DailyTournaments() {
                         cursor: pointer;
                         transition: all 0.2s;
                         white-space: nowrap;
-                        text-transform: uppercase;
                         letter-spacing: 0.5px;
                     }
                     .day-today-dot {
@@ -1124,7 +1133,6 @@ export default function DailyTournaments() {
                         font-weight: 600;
                         color: #aeb9c8;
                         padding: 4px 0;
-                        text-transform: uppercase;
                     }
                     .cal-grid {
                         display: grid;
@@ -1235,14 +1243,14 @@ export default function DailyTournaments() {
                         color: #3b82f6;
                     }
                     .time-icon.afternoon {
-                        background: rgba(245,158,11,0.2);
-                        border-color: rgba(245,158,11,0.4);
-                        color: #f59e0b;
+                        background: rgba(159,216,255,0.2);
+                        border-color: rgba(159,216,255,0.4);
+                        color: #38bdf8;
                     }
                     .time-icon.evening {
-                        background: rgba(139,92,246,0.2);
-                        border-color: rgba(139,92,246,0.4);
-                        color: #8b5cf6;
+                        background: rgba(79,156,255,0.2);
+                        border-color: rgba(79,156,255,0.4);
+                        color: #4f9cff;
                     }
                     .time-count {
                         margin-left: auto;
@@ -1458,8 +1466,8 @@ function TournamentCard({ tournament }) {
                     color: #f87171;
                 }
                 .tag.format {
-                    background: rgba(139, 92, 246, 0.2);
-                    color: #a78bfa;
+                    background: rgba(79,156,255, 0.2);
+                    color: #9fd3ff;
                 }
                 .tag.guaranteed {
                     background: rgba(34, 197, 94, 0.2);

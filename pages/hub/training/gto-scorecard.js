@@ -1,16 +1,12 @@
-import CanonicalTrainingRedirect from '../../../src/components/training/CanonicalTrainingRedirect';
+export async function getServerSideProps() {
+  return {
+    redirect: {
+      destination: '/hub/training/gto-reports',
+      permanent: false,
+    },
+  };
+}
 
-export default function GTOScorecardRedirect() {
-  return (
-    <CanonicalTrainingRedirect
-      title="GTO Scorecard"
-      description="Open your authenticated training report. Scores, formats, position results, classifications, and EV loss are calculated only from recorded training decisions."
-      href="/hub/training/gto-reports"
-      eyebrow="Verified Player History"
-      action="Open GTO Reports"
-      shellClassName="sp-training-intelligence sp-training-intelligence--scorecard"
-      headerClassName="sp-intelligence-header"
-      mainClassName="sp-intelligence-main"
-    />
-  );
+export default function GtoScorecardRedirect() {
+  return null;
 }

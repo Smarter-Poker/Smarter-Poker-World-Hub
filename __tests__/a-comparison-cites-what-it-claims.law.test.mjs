@@ -93,6 +93,14 @@ const EXPECTED_SLUGS = [
   'wynn-vs-venetian-poker-las-vegas',
   'borgata-vs-parx-poker',
   'best-poker-rooms-in-florida',
+  'plo4-vs-plo5',
+  'smarter-poker-vs-gto-wizard',
+  'smarter-poker-vs-pokeratlas',
+  'smarter-poker-vs-bravo-poker-live',
+  'smarter-poker-vs-poker-bankroll-tracker',
+  'smarter-poker-vs-hendon-mob',
+  'smarter-poker-vs-pokercode',
+  'smarter-poker-vs-cardschat',
 ];
 
 /** Other names a product goes by in running copy. */
@@ -116,6 +124,9 @@ const ALIASES = {
   parx: ['Parx Casino', 'Parx'],
   seminoleHardRock: ['Seminole Hard Rock Hollywood'],
   bestbetJax: ['Bestbet Jacksonville'],
+  hendonMob: ['Hendon Mob'],
+  pokercode: ['Pokercode'],
+  cardschat: ['CardsChat'],
 };
 
 const allFacts = () =>

@@ -145,7 +145,7 @@ function GeoLockScreen({ venue, userLocation, distanceMiles, onClose, noCoords =
                 }
             </p>
             {tooFar && (
-                <p style={{ fontSize: 12, color: 'rgba(200,214,229,0.4)', margin: '0 0 20px' }}>
+                <p style={{ fontSize: 12, color: '#9fbacc', margin: '0 0 20px' }}>
                     Required: Within {GEO_RADIUS_MILES} Mile · Your Distance: {distanceMiles.toFixed(2)} Mi
                 </p>
             )}
@@ -430,7 +430,7 @@ export default function ReportGameModal({
     // ─── Render: Venue Selector ───────────────────────────────────────────────
     const renderVenueSelector = () => (
         <div style={{ marginBottom: 20, position: 'relative' }}>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'rgba(110,231,239,0.8)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'rgba(110,231,239,0.8)', letterSpacing: '0.08em', marginBottom: 8 }}>
                 Select Venue *
             </label>
             <div style={{ position: 'relative' }}>
@@ -490,12 +490,12 @@ export default function ReportGameModal({
                             >
                                 <div>
                                     <div style={{ fontWeight: 600, color: '#fff' }}>{v.name}</div>
-                                    <div style={{ fontSize: 12, color: 'rgba(200,214,229,0.45)', marginTop: 1 }}>
+                                    <div style={{ fontSize: 12, color: '#9fbacc', marginTop: 1 }}>
                                         {[v.city, v.state].filter(Boolean).join(', ')}
                                     </div>
                                 </div>
                                 {dist !== null && dist < 9999 && (
-                                    <span style={{ fontSize: 12, color: dist <= GEO_RADIUS_MILES ? '#22c55e' : 'rgba(200,214,229,0.35)', fontWeight: 600, flexShrink: 0, marginLeft: 8 }}>
+                                    <span style={{ fontSize: 12, color: dist <= GEO_RADIUS_MILES ? '#22c55e' : '#9fbacc', fontWeight: 600, flexShrink: 0, marginLeft: 8 }}>
                                         {dist < 0.1 ? '<0.1 mi' : `${dist.toFixed(1)} mi`}
                                     </span>
                                 )}
@@ -514,7 +514,7 @@ export default function ReportGameModal({
                 }}>
                     <div>
                         <div style={{ fontSize: 13, fontWeight: 700, color: '#6ee7ef' }}>{selectedVenue.name}</div>
-                        <div style={{ fontSize: 12, color: 'rgba(200,214,229,0.45)' }}>
+                        <div style={{ fontSize: 12, color: '#9fbacc' }}>
                             {[selectedVenue.city, selectedVenue.state].filter(Boolean).join(', ')}
                             {distanceMiles < 9999 && ` · ${distanceMiles.toFixed(2)} mi away`}
                         </div>
@@ -537,7 +537,7 @@ export default function ReportGameModal({
         }}>
             <div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: '#6ee7ef' }}>{activeVenue.name}</div>
-                <div style={{ fontSize: 12, color: 'rgba(200,214,229,0.5)', marginTop: 2 }}>
+                <div style={{ fontSize: 12, color: '#9fbacc', marginTop: 2 }}>
                     {[activeVenue.city, activeVenue.state].filter(Boolean).join(', ')}
                     {userLocation && distanceMiles < 9999 && (
                         <span style={{ marginLeft: 8, color: distanceMiles <= GEO_RADIUS_MILES ? '#22c55e' : '#ef4444', fontWeight: 600 }}>
@@ -586,7 +586,7 @@ export default function ReportGameModal({
                 <div style={{ paddingTop: 4 }}>
                     {/* Overall Rating */}
                     <div style={{ marginBottom: 16 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.07em', marginBottom: 8 }}>
                             Overall Rating *
                         </div>
                         <StarRow rating={reviewForm.rating} size={28} onChange={val => handleReviewChange('rating', val)} />
@@ -597,7 +597,7 @@ export default function ReportGameModal({
 
                     {/* Category Ratings */}
                     <div style={{ marginBottom: 16 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.07em', marginBottom: 10 }}>
                             Category Ratings (Optional)
                         </div>
                         {REVIEW_CATEGORIES.map(cat => (
@@ -619,7 +619,7 @@ export default function ReportGameModal({
 
                     {/* Review Text */}
                     <div style={{ marginBottom: 4 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.07em', marginBottom: 8 }}>
                             Your Review *
                         </div>
                         <textarea
@@ -671,16 +671,18 @@ export default function ReportGameModal({
                         <h2 id="rgm-title" style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#fff', letterSpacing: '-0.02em' }}>
                             Report Live Game
                         </h2>
-                        <p style={{ margin: '3px 0 0', fontSize: 12, color: 'rgba(110,231,239,0.6)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                        <p style={{ margin: '3px 0 0', fontSize: 12, color: 'rgba(110,231,239,0.6)', fontWeight: 600, letterSpacing: '0.08em' }}>
                             Geo-Verified · Members Only
                         </p>
                     </div>
                     <button type="button" className="sp-icon-btn" onClick={onClose} aria-label="Close report game dialog" style={{ '--sp-btn-size': '44px',
                         background: 'transparent', border: 0,
-                        borderRadius: 0, width: 44, height: 44, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: '#9fb0bf', cursor: 'pointer', touchAction: 'manipulation',
+                        borderRadius: 0, minWidth: 44, minHeight: 44, padding: '0 10px', gap: 6, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        color: '#f2f7ff', font: '700 15px/1 var(--font-rajdhani), Rajdhani, Inter, system-ui, sans-serif',
+                        cursor: 'pointer', touchAction: 'manipulation', boxSizing: 'border-box',
                     }}>
                         <PokerNearMeConsoleIcon name="close" />
+                        <span>Close</span>
                     </button>
                 </div>
 
@@ -737,7 +739,7 @@ export default function ReportGameModal({
                                 </div>
                                 {gameForm.stakes === 'custom' && (
                                     <input
-                                        type="text" placeholder="e.g., 3/6, 20/40"
+                                        type="text" placeholder="Like 3/6 Or 20/40"
                                         value={gameForm.customStakes}
                                         onChange={e => handleGameChange('customStakes', e.target.value)}
                                         style={inputStyle}
@@ -786,7 +788,7 @@ export default function ReportGameModal({
                                     onChange={e => handleGameChange('notes', e.target.value)}
                                     placeholder="Any additional details about the game..."
                                     rows={2}
-                                    style={{ ...inputStyle, aspectRatio: 'auto', minHeight: 118, padding: '14px 7%', resize: 'vertical', backgroundImage: "url('/images/pnm-console/painted-panels-v1/panel-mid.png')", backgroundSize: '100% auto', backgroundRepeat: 'repeat-y', backgroundPosition: 'top center', backgroundColor: '#020507' }}
+                                    style={{ ...inputStyle, aspectRatio: 'auto', minHeight: 118, padding: '12px 14px', resize: 'vertical' }}
                                 />
                             </div>
 
@@ -826,7 +828,7 @@ export default function ReportGameModal({
                         </form>
                     ) : (
                         /* ── No venue selected yet ── */
-                        <div style={{ textAlign: 'center', padding: '20px 0 8px', color: 'rgba(200,214,229,0.4)', fontSize: 13 }}>
+                        <div style={{ textAlign: 'center', padding: '20px 0 8px', color: '#9fbacc', fontSize: 13 }}>
                             Search And Select A Venue Above To Begin.
                         </div>
                     )}
@@ -836,7 +838,7 @@ export default function ReportGameModal({
             {/* ── Scoped CSS ── */}
             <style dangerouslySetInnerHTML={{ __html: `
                 .rgm-scrim { position: fixed; inset: 0; z-index: 10000; background: #000308; display: flex; align-items: center; justify-content: center; padding: 16px; padding-top: max(env(safe-area-inset-top, 0px), 16px); box-sizing: border-box; }
-                .rgm-panel { position: relative; background: #020507 url('/images/pnm-console/painted-panels-v1/panel-mid.png') top center / 100% auto repeat-y; border: 0; border-radius: 0; width: 100%; max-width: 500px; max-height: 92dvh; overflow: auto; outline: none; box-shadow: none; animation: rgm-slideUp 0.28s cubic-bezier(0.34,1.56,0.64,1); box-sizing: border-box; }
+                .rgm-panel { position: relative; background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) padding-box; border: 5px solid transparent; border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch; border-radius: 0; width: 100%; max-width: 500px; max-height: 92dvh; overflow: auto; outline: none; box-shadow: none; animation: rgm-slideUp 0.28s cubic-bezier(0.34,1.56,0.64,1); box-sizing: border-box; }
                 .rgm-handle { display: none; }
                 .rgm-panel input, .rgm-panel select, .rgm-panel textarea { min-height: 44px; }
                 .rgm-panel button { min-height: 44px; touch-action: manipulation; }
@@ -865,7 +867,7 @@ export default function ReportGameModal({
 // ─── Shared micro-styles ──────────────────────────────────────────────────────
 const labelStyle = {
     display: 'block', fontSize: 12, fontWeight: 600,
-    color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.5)',
     letterSpacing: '0.07em', marginBottom: 7,
 };
 
@@ -873,12 +875,13 @@ const labelStyle = {
 // The box carries the long well's own ratio, so the painted caps are never
 // stretched and never letterboxed inside a taller field.
 const inputStyle = {
-    width: '100%', aspectRatio: '1829 / 313', minHeight: 48,
-    padding: '0 7%', boxSizing: 'border-box',
-    backgroundColor: 'transparent',
-    backgroundImage: "url('/images/pnm-console/painted-controls-v1/search-well.webp')",
-    backgroundPosition: 'center', backgroundRepeat: 'no-repeat', backgroundSize: 'contain',
-    border: 0, borderRadius: 0, color: '#eef5fb', fontSize: 16, fontFamily: 'inherit',
+    width: '100%', minHeight: 48,
+    padding: '0 14px', boxSizing: 'border-box',
+    // #SMARTERDESIGN (2026-11-27): one chrome well, not the painted long well.
+    background: '#06111d padding-box',
+    border: '3px solid transparent',
+    borderImage: "url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch",
+    borderRadius: 0, color: '#eef5fb', fontSize: 16, fontFamily: 'inherit',
 };
 
 const selectStyle = {
@@ -889,12 +892,13 @@ const chipStyle = (active) => ({
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
     minWidth: 96, minHeight: 44, padding: '0 14px', boxSizing: 'border-box',
     borderRadius: 0, fontSize: 13, fontWeight: 800, letterSpacing: '0.04em',
-    border: 0,
-    backgroundColor: 'transparent',
-    backgroundImage: active
-        ? "url('/images/pnm-console/painted-controls-v1/button-primary.png')"
-        : "url('/images/pnm-console/painted-controls-v1/button-secondary.png')",
-    backgroundPosition: 'center', backgroundRepeat: 'no-repeat', backgroundSize: 'contain',
-    color: active ? '#f5fbff' : '#b7c6d2',
+    border: '3px solid transparent',
+    borderImage: active
+        ? "url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch"
+        : "url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch",
+    background: active
+        ? 'linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box'
+        : 'linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box',
+    color: active ? '#ffffff' : '#f2f7ff',
     cursor: 'pointer', fontFamily: 'inherit',
 });

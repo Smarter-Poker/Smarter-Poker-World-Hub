@@ -120,7 +120,7 @@ export default function HandMatrixViewer() {
       {/* Color Mode */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
         {[
-          { id: 'combined', label: 'Combined', color: '#8b5cf6' },
+          { id: 'combined', label: 'Combined', color: '#86daff' },
           { id: 'raise', label: 'Raise/Open', color: '#ef4444' },
           { id: 'call', label: 'Call', color: '#22c55e' },
         ].map(m => (
@@ -163,7 +163,7 @@ export default function HandMatrixViewer() {
         {[
           { color: '#dc2626', label: 'Raise 80%+' },
           { color: '#ef4444', label: 'Raise 50%+' },
-          { color: '#f97316', label: 'Raise 20%+' },
+          { color: '#86daff', label: 'Raise 20%+' },
           { color: '#22c55e', label: 'Call 80%+' },
           { color: '#4ade80', label: 'Call 50%+' },
           { color: '#86efac', label: 'Call 20%+' },
@@ -181,7 +181,7 @@ export default function HandMatrixViewer() {
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
           style={{ background: 'rgba(0,0,0,0.4)', borderRadius: 10, padding: 12, border: '1px solid rgba(255,255,255,0.1)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 18, fontWeight: 800, color: '#e2e8f0', fontFamily: 'monospace' }}>{hoveredCell.label}</span>
+            <span style={{ fontSize: 18, fontWeight: 800, color: '#e2e8f0', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{hoveredCell.label}</span>
             <span style={{ fontSize: 12, color: '#64748b' }}>{hoveredCell.isPair ? 'Pair (6 combos)' : hoveredCell.isSuited ? 'Suited (4 combos)' : 'Offsuit (12 combos)'}</span>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>

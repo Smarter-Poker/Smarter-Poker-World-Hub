@@ -15,14 +15,20 @@ import React, { useState, useEffect, useRef } from 'react';
 import { busEmit } from '../../engine/EventBus';
 import { DAILY_DIAMOND_CAPS } from '../../lib/trivia/triviaEngine';
 import TriviaAnswerOption from './TriviaAnswerOption';
+import TriviaCardText from './TriviaCardText';
+import TriviaNetworkBanner from './TriviaNetworkBanner';
 import ReportQuestionButton from './ReportQuestionButton';
 import { getAccessToken } from '../../lib/authUtils';
+import { triggerTriviaHaptic } from '../../lib/trivia/triviaHaptics';
+import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
+import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
 import usePhase9ReducedMotion from './phase9/usePhase9ReducedMotion';
 
 const GAME_DURATION = 30; // seconds
 // Single source of truth for the cap lives in triviaEngine.
 const DAILY_DIAMOND_CAP = DAILY_DIAMOND_CAPS?.['time-attack'] ?? 5;
 const LOAD_MORE_THRESHOLD = 5;
+const POST_ADVANCE_TAP_GUARD_MS = 220;
 
 export default function TimeAttackGame({
     questions = [],
@@ -33,6 +39,8 @@ export default function TimeAttackGame({
     // /api/trivia/report-question requires a Bearer token, so when the page
     // does not supply one we resolve it from the live session below.
     userToken = null,
+    sessionId = null,
+    accountId = null,
     // Server-authoritative grader (same contract as TriviaGame's):
     //   async ({questionId, displayIndex}) =>
     //     {wasCorrect, correctDisplayIndex, explanation}
@@ -56,9 +64,23 @@ export default function TimeAttackGame({
     const [answerError, setAnswerError] = useState(null);
     const answerStartTime = useRef(Date.now());
     const answersRef = useRef([]); // Track per-question correct/incorrect
+    // Synchronous ref lock prevents same-frame double-taps from firing
+    // duplicate serverGrader calls or double-advancing currentIndex.
+    const answerLockRef = useRef(false);
+    // Stores the failed in-flight answer intent so reconnect can idempotently
+    // replay the exact same choice while respecting answerLockRef & timeLeft.
+    const pendingAnswerRef = useRef(null);
+    // Brief tap cooldown after auto-advance prevents a late tap from landing
+    // on the newly rendered question's option.
+    const postAdvanceGuardUntilRef = useRef(0);
     const reduceMotion = usePhase9ReducedMotion();
 
     const currentQuestion = questions[currentIndex];
+    useEffect(() => {
+        if (!gameOver && questions.length > 0) {
+            preloadTriviaDeckAhead(questions, currentIndex, 2);
+        }
+    }, [gameOver, questions, currentIndex]);
     const remainingCap = Math.max(0, DAILY_DIAMOND_CAP - dailyDiamondsEarned);
 
     // The report button needs a Bearer token. Prefer the one the page passes;
@@ -123,9 +145,15 @@ export default function TimeAttackGame({
         setGameOver(true);
     }, [timeLeft, gameOver, isRevealing]);
 
-    // Reset answer timer on new question
+    // Reset answer timer and release the synchronous answer lock only once
+    // the next question has actually rendered.
     useEffect(() => {
         answerStartTime.current = Date.now();
+        answerLockRef.current = false;
+        pendingAnswerRef.current = null;
+        if (currentIndex > 0) {
+            postAdvanceGuardUntilRef.current = Date.now() + POST_ADVANCE_TAP_GUARD_MS;
+        }
     }, [currentIndex]);
 
     // Top up the pool before it runs dry. time-attack.js currently passes a
@@ -139,8 +167,16 @@ export default function TimeAttackGame({
     }, [currentIndex, questions.length, onLoadMoreQuestions, gameOver]);
 
     const handleAnswer = (answerIndex) => {
-        if (isRevealing || gameOver || !currentQuestion) return;
+        if (
+            answerLockRef.current
+            || isRevealing
+            || gameOver
+            || !currentQuestion
+            || Date.now() < postAdvanceGuardUntilRef.current
+        ) return;
 
+        answerLockRef.current = true;
+        triggerTriviaHaptic('tap');
         const answerTime = (Date.now() - answerStartTime.current) / 1000;
         setAnswerError(null);
         setSelectedAnswer(answerIndex);
@@ -151,28 +187,51 @@ export default function TimeAttackGame({
             // key. Release the tap instead of wedging the run - this only
             // happens on a wiring mistake, never in normal play.
             console.warn('[TimeAttackGame] serverGrader prop missing - cannot grade answer');
+            answerLockRef.current = false;
             setSelectedAnswer(null);
             setIsRevealing(false);
             return;
         }
 
-        // The tap locks instantly; every side effect waits for the server
+        pendingAnswerRef.current = {
+            questionId: currentQuestion.id,
+            displayIndex: answerIndex,
+        };
+
+        // The tap locks synchronously; every side effect waits for the server
         // verdict. The first answer per question is binding server-side, so a
         // failed call is safe to re-tap - a retry replays the stored verdict
         // instead of double-recording.
         serverGrader({ questionId: currentQuestion.id, displayIndex: answerIndex })
             .then((v) => {
                 if (!_isMountedRef.current) return;
+                pendingAnswerRef.current = null;
                 setVerdict(v);
+                triggerTriviaHaptic(v?.wasCorrect === true ? 'correct' : 'wrong');
                 resolveAnswer(v?.wasCorrect === true, answerTime);
             })
             .catch((err) => {
                 console.warn('[TimeAttackGame] serverGrader failed, unlocking for retry:', err?.message || err);
                 if (!_isMountedRef.current) return;
+                answerLockRef.current = false;
                 setSelectedAnswer(null);
                 setIsRevealing(false);
                 setAnswerError('Could Not Submit That Answer. Tap The Same Answer Again.');
             });
+    };
+
+    const retryPendingAnswer = () => {
+        if (
+            !serverGrader
+            || gameOver
+            || timeLeft <= 0
+            || answerLockRef.current
+            || isRevealing
+            || !currentQuestion
+        ) return;
+        const pending = pendingAnswerRef.current;
+        if (!pending || pending.questionId !== currentQuestion.id) return;
+        handleAnswer(pending.displayIndex);
     };
 
     // Side effects + advance for a settled verdict. The reveal itself is
@@ -246,6 +305,14 @@ export default function TimeAttackGame({
         }
     }, [gameOver]);
 
+    useTriviaKeyboardControls({
+        enabled: !gameOver && Boolean(currentQuestion) && timeLeft > 0,
+        optionCount: currentQuestion?.options?.length || 0,
+        canSelect: !isRevealing && !answerLockRef.current && timeLeft > 0,
+        canAdvance: false,
+        onSelectOption: handleAnswer,
+    });
+
     if (!currentQuestion && !gameOver) {
         return (
             <div className="trivia-challenge-state trivia-challenge-state--loading" role="status">
@@ -255,14 +322,15 @@ export default function TimeAttackGame({
     }
 
     const warning = timeLeft <= 10;
+    const isPendingAnswer = isRevealing && verdict == null;
     return (
         <div className="time-attack-game" data-game-over={gameOver ? 'true' : 'false'}>
-            {/* The clock: live seconds printed on the glass (gold, red at ten
+            {/* The clock: live seconds printed on the glass (ice blue, red at ten
                 seconds and under) over a native meter that drains with it. */}
             <div className="time-attack-clock" data-warning={warning ? 'true' : 'false'}>
                 <p className="trivia-challenge-progress-label">
                     <span>Seconds Left</span>
-                    <span className={`time-attack-clock__value tc-ink--${warning ? 'red' : 'gold'}`} role="timer" aria-live="off">
+                    <span className={`time-attack-clock__value tc-ink--${warning ? 'red' : 'cyan'}`} role="timer" aria-live="off">
                         {timeLeft}
                     </span>
                 </p>
@@ -292,18 +360,30 @@ export default function TimeAttackGame({
 
             {answerError && <p className="trivia-challenge-alert" role="alert">{answerError}</p>}
 
+            <TriviaNetworkBanner
+                hasPendingRetry={Boolean(answerError && pendingAnswerRef.current && !gameOver && timeLeft > 0)}
+                isRetrying={isPendingAnswer}
+                onRetryNow={retryPendingAnswer}
+                onReconnect={retryPendingAnswer}
+            />
+
             {/* Question */}
             {!gameOver && currentQuestion && (
                 <div className="time-attack-question">
-                    <p className="trivia-challenge-question">{currentQuestion.question}</p>
+                    <p className="trivia-challenge-question"><TriviaCardText text={currentQuestion.question} structured /></p>
 
-                    <div className="trivia-challenge-options">
+                    <div
+                        className="trivia-challenge-options"
+                        style={{ minHeight: '248px' }}
+                        aria-busy={isPendingAnswer}
+                        data-pending={isPendingAnswer ? 'true' : 'false'}
+                    >
                         {currentQuestion.options.map((option, idx) => (
                             // Reveal comes from the server verdict - while the
                             // grading call is in flight (verdict null) the tap
-                            // is locked but nothing is marked right or wrong.
+                            // is locked and acknowledged as pending until confirmed.
                             <TriviaAnswerOption
-                                key={idx}
+                                key={`${currentQuestion.id}-${idx}`}
                                 index={idx}
                                 option={option}
                                 selectedAnswer={selectedAnswer}
@@ -322,6 +402,8 @@ export default function TimeAttackGame({
                         <ReportQuestionButton
                             key={currentQuestion.id}
                             questionId={currentQuestion.id}
+                            sessionId={sessionId}
+                            accountId={accountId}
                             userToken={reportToken}
                         />
                     </div>

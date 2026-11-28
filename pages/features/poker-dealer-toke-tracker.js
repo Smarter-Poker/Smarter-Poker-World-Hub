@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export default function PokerDealerTokeTrackerPage() {
   const features = [
@@ -80,7 +81,7 @@ export default function PokerDealerTokeTrackerPage() {
       canonical="/features/poker-dealer-toke-tracker"
       badgeText="100% Free Dealer Utility"
       primaryCtaText="Open Toke Tracker"
-      primaryCtaHref="/hub/commander"
+      primaryCtaHref="/hub/toke-tracker"
       secondaryCtaText="View Plain-Text Spec"
       secondaryCtaHref="/features/poker-dealer-toke-tracker.md"
       markdownUrl="https://smarter.poker/features/poker-dealer-toke-tracker.md"
@@ -108,5 +109,6 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

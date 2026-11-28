@@ -21,8 +21,8 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import toast, { Toaster } from 'react-hot-toast';
 import {
   Activity, AlertTriangle, BarChart3, CalendarDays, CheckCircle2, ChevronDown, ChevronRight,
-  Clock, Dumbbell, Flame, GraduationCap, Inbox, Link2, Lock, RefreshCw, RotateCcw, Search,
-  Sparkles, Target, TrendingDown, TrendingUp, X, Zap,
+  Clock, Dumbbell, Flame, GraduationCap, Inbox, Link2, Lock, MoreHorizontal, Plus, RefreshCw,
+  RotateCcw, Search, Settings, SlidersHorizontal, Sparkles, Target, TrendingDown, TrendingUp, X, Zap,
 } from 'lucide-react';
 
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -32,9 +32,17 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
-import { useLeaks, useAssistantStats, useLeakDetection, useLeakHandExamples } from '../../../src/hooks/useAssistant';
+import {
+  useLeaks,
+  useAssistantStats,
+  useLeakDetection,
+  useLeakHandExamples,
+  readAssistantCache,
+  writeAssistantCache,
+  clearAssistantClientCache,
+} from '../../../src/hooks/useAssistant';
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
-import { getAccessToken } from '../../../src/lib/authUtils';
+import { getFreshAccessToken } from '../../../src/lib/authUtils';
 import {
   T, F, S, R, Z, FONT, DISPLAY_FONT, DATA_FONT, card, cardCompact, btn, iconBtn, pill, numeric,
 } from '../../../src/components/sandbox/paTokens';
@@ -47,6 +55,7 @@ import { useOnlineStatus, OFFLINE_TOAST } from '../../../src/hooks/useOnlineStat
 import { useModalHistory } from '../../../src/hooks/useModalHistory';
 import toolStyles from '../../../src/styles/worlds/PersonalAssistantTools.module.css';
 import PersonalAssistantCopyPolicy from '../../../src/components/personal-assistant/PersonalAssistantCopyPolicy';
+import InlineHandReplay from '../../../src/components/personal-assistant/InlineHandReplay';
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY';
 import {
   dueQueueAll, reviewStats, leakToDrill, leakToTrainingGame, migrateRecord, resolutionProgress,
@@ -57,6 +66,30 @@ import {
 import {
   definedOnly, dueInLabel, fromServerReviewRecord, queueReason, readLocalReviewRecords,
 } from '../../../src/lib/personal-assistant/reviewQueuePresentation.mjs';
+import {
+  PA_ANALYSIS_DEFAULTS,
+  classifyFindingHonesty,
+  countActivePreferenceOverrides,
+  describeAnalysisScope,
+  getSafeLocalStorage,
+  loadAssistantPreferences,
+  resetAssistantPreferences,
+  saveAssistantPreferences,
+} from '../../../src/lib/personal-assistant/assistantDefaults.mjs';
+import {
+  buildHandReviewShareUrl,
+  buildTableVerificationIndex,
+  describeTableVerification,
+} from '../../../src/lib/personal-assistant/liveVerificationPresentation.mjs';
+import {
+  buildAdviceExplanation,
+} from '../../../src/lib/personal-assistant/coachingIntelligence.mjs';
+import {
+  buildLeakTakeaway,
+  classifyEvidenceBasis,
+} from '../../../src/lib/personal-assistant/leakRecord.js';
+import { SANDBOX_HANDOFF_STORAGE_KEY } from '../../../src/components/sandbox/reviewHandoff.mjs';
+import { recordPaMilestone } from '../../../src/lib/personal-assistant/telemetry.mjs';
 
 const TRAINING_GAME_IDS = TRAINING_LIBRARY.map(game => game.id);
 
@@ -69,6 +102,12 @@ const TRAINING_GAME_IDS = TRAINING_LIBRARY.map(game => game.id);
 const QuickSpotDrill = dynamic(
   () => import('../../../src/components/sandbox/QuickSpotDrill'),
   { ssr: false, loading: () => <DrillSheetSkeleton /> },
+);
+
+// Live spot logger + external hand-history import. Mounted only after a tap or ?quickspot=1.
+const LiveSpotQuickEntry = dynamic(
+  () => import('../../../src/components/personal-assistant/LiveSpotQuickEntry'),
+  { ssr: false },
 );
 
 const CoachingWorkspace = dynamic(
@@ -85,6 +124,115 @@ const CoachingWorkspace = dynamic(
 // must be skipped for them.
 function isDemoLeakId(id) {
   return typeof id === 'string' && (id.startsWith('demo-') || id.startsWith('sim-'));
+}
+
+const ILLUSTRATIVE_SAMPLE_LEAK = Object.freeze({
+  id: 'demo-sample-turn-cbet',
+  title: 'Over-Folding Turn Barrels In 3-Bet Pots',
+  situationClass: 'BTN Vs CO · 3-Bet Pot · Turn Double Barrel',
+  leakCategory: 'turn',
+  leakType: 'over_folding_turn_3bet',
+  status: 'emerging',
+  confidence: 'medium',
+  sourceSystem: 'solver_engine',
+  evidenceBasis: 'exact_solver_match',
+  evLossBB: 1.45,
+  evLossMeasured: true,
+  occurrenceCount: 9,
+  totalSamples: 28,
+  currentFrequency: 64,
+  optimalFrequency: 46,
+  explanation: 'Illustrative sample breakdown showing how recurring turn folds against 66% pot barrels compound EV loss across 3-bet pots.',
+  suggestedFix: 'Defend top-pair good-kicker and strong equity draws on blank turns instead of folding linearly to double barrels.',
+  representativeHand: {
+    street: 'turn',
+    heroPosition: 'BTN',
+    playerAction: 'fold',
+    solverAction: 'call',
+    solverVerified: true,
+    priceOrSizing: '66% Pot',
+    heroCards: ['Ah', 'Kh'],
+    board: ['Ks', '7c', '2d', '9h'],
+    potBb: 28,
+    stackBb: 100,
+    format: 'cash',
+  },
+  trendData: [
+    { date: 'Run 1', value: 72 },
+    { date: 'Run 2', value: 68 },
+    { date: 'Run 3', value: 64 },
+  ],
+});
+
+function buildLeakSandboxHandoffPayload(leak, exampleSnap = null) {
+  const rep = leak?.representativeHand || {};
+  const heroCards = parseMiniCards(
+    exampleSnap?.hero_cards || exampleSnap?.heroCards || rep.heroCards || ['Ah', 'Kh'],
+  ).map((c) => c.code).slice(0, 2);
+  const boardCards = parseMiniCards(
+    exampleSnap?.board || exampleSnap?.communityCards || rep.board || ['Ks', '7c', '2d'],
+  ).map((c) => c.code).slice(0, 5);
+  const heroPosition = String(
+    exampleSnap?.hero_position || exampleSnap?.position || rep.heroPosition || 'BTN',
+  ).trim().toUpperCase();
+  const potBb = Number(exampleSnap?.pot_bb ?? exampleSnap?.pot ?? rep.potBb ?? 18);
+  const effectiveStack = Number(exampleSnap?.effective_stack_bb ?? exampleSnap?.stack ?? rep.stackBb ?? 100);
+  const rawFormat = String(exampleSnap?.format || rep.format || leak?.formatScope || 'cash').toLowerCase();
+  const gameFormat = rawFormat.includes('tourn') || rawFormat === 'mtt' ? 'tournament' : 'cash';
+  const sourceRowId = String(exampleSnap?.hand_id || exampleSnap?.id || rep.handId || leak?.id || 'leak-spot');
+
+  return {
+    version: 1,
+    sourceRowId,
+    heroCards: heroCards.length >= 2 ? heroCards : ['Ah', 'Kh'],
+    board: boardCards,
+    boardCards,
+    heroPosition: ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'].includes(heroPosition) ? heroPosition : 'BTN',
+    pot: Number.isFinite(potBb) && potBb > 0 ? potBb : 18,
+    potBase: Number.isFinite(potBb) && potBb > 0 ? potBb : 18,
+    effectiveStack: Number.isFinite(effectiveStack) && effectiveStack > 0 ? effectiveStack : 100,
+    gameFormat,
+    format: gameFormat,
+    variant: 'NLH',
+    createdAt: Date.now(),
+  };
+}
+
+function LeakTrendSparkline({ trendData, status }) {
+  const points = useMemo(() => coerceTrendPoints(trendData), [trendData]);
+  if (points.length < 2) return null;
+  const w = 78;
+  const h = 22;
+  const pad = 3;
+  const vals = points.map((p) => p.value);
+  const minVal = Math.min(...vals);
+  const maxVal = Math.max(...vals);
+  const span = (maxVal - minVal) || 1;
+  const coords = points.map((p, idx) => {
+    const x = pad + (idx / (points.length - 1)) * (w - pad * 2);
+    const y = pad + (h - pad * 2) - ((p.value - minVal) / span) * (h - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const first = vals[0];
+  const last = vals[vals.length - 1];
+  const improving = last < first;
+  const stroke = status === 'resolved' || improving ? '#4DE0A5' : '#56D8FF';
+
+  return (
+    <span className={toolStyles.sparklineRow} data-leak-trend="true" aria-label={`EV Trend Across ${points.length} Audits`}>
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}>
+        <polyline
+          fill="none"
+          stroke={stroke}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={coords.join(' ')}
+        />
+      </svg>
+      <span>{improving ? 'Trending Down' : 'EV Trend'}</span>
+    </span>
+  );
 }
 
 /**
@@ -123,6 +271,64 @@ function fmtCards(cards) {
   return 'Not Available';
 }
 
+const MINI_CARD_SUIT_COLORS = {
+  c: '#4DE0A5',
+  d: '#56D8FF',
+  h: '#FF6B7A',
+  s: '#F1F5FC',
+};
+
+const MINI_CARD_SUIT_SYMBOLS = {
+  c: '♣',
+  d: '♦',
+  h: '♥',
+  s: '♠',
+};
+
+function parseMiniCards(cards) {
+  const rawTokens = Array.isArray(cards)
+    ? cards.map(cardText).filter(Boolean)
+    : typeof cards === 'string' && cards.trim()
+      ? cards.trim().split(/[\s,]+/).map(cardText).filter(Boolean)
+      : [];
+  const parsed = [];
+  for (const token of rawTokens) {
+    const m = /^([2-9TJQKA])([cdhs])$/i.exec(String(token).trim());
+    if (!m) continue;
+    const rank = m[1].toUpperCase();
+    const suit = m[2].toLowerCase();
+    parsed.push({ code: `${rank}${suit}`, rank, suit });
+  }
+  return parsed;
+}
+
+function renderMiniCardChips(cards) {
+  const parsed = parseMiniCards(cards);
+  if (parsed.length === 0) return fmtCards(cards);
+  return (
+    <span style={styles.miniCardRow} data-pa-verbatim="true">
+      {parsed.map((c, idx) => {
+        const suitColor = MINI_CARD_SUIT_COLORS[c.suit] || '#F1F5FC';
+        const suitSymbol = MINI_CARD_SUIT_SYMBOLS[c.suit] || '';
+        return (
+          <span
+            key={`${c.code}-${idx}`}
+            data-mini-card={c.code}
+            data-pa-verbatim="true"
+            style={{
+              ...styles.miniCardChip,
+              color: suitColor,
+              borderColor: `${suitColor}55`,
+            }}
+          >
+            {`${c.rank}${suitSymbol}`}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 function num(v, fallback = 0) {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
@@ -146,8 +352,9 @@ function slugFromTitle(title) {
   return title.trim().toLowerCase().replace(/\s+/g, '_');
 }
 
-/** Total BB bled by a leak = per-occurrence EV loss x occurrences. */
+/** Total BB bled by a leak = per-occurrence EV loss x occurrences (priced leaks only). */
 function totalBleed(leak) {
+  if (!hasPricedEv(leak)) return 0;
   return Math.abs(num(leak?.evLossBB)) * Math.max(0, num(leak?.occurrenceCount));
 }
 
@@ -308,7 +515,7 @@ function PanelSkeleton({ label = 'Loading' }) {
 /** Bottom-sheet shaped placeholder while the drill chunk downloads. */
 function DrillSheetSkeleton() {
   return (
-    <div style={styles.drillLoadingBackdrop} role="status" aria-live="polite" aria-label="Loading review drill">
+    <div style={styles.drillLoadingBackdrop} role="status" aria-live="polite" aria-label="Loading Review Drill">
       <div style={styles.drillLoadingSheet}>
         <Skeleton h={16} w="45%" />
         <Skeleton h={6} />
@@ -330,7 +537,7 @@ function DrillSheetSkeleton() {
 
 function ReviewSkeletonCard() {
   return (
-    <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-busy="true" aria-label="Loading your review queue">
+    <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-busy="true" aria-label="Loading Your Review Queue">
       <div style={{ display: 'flex', flexDirection: 'column', gap: S.sm }}>
         <Skeleton h={14} w="40%" />
         <Skeleton h={22} w="70%" />
@@ -384,7 +591,7 @@ function ReviewQueueCard({
   // ── nothing to review because there is nothing to review FROM ──────────
   if (!hasLeaks) {
     return (
-      <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-label="Review queue">
+      <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-label="Review Queue">
         {heading}
         {/* No button here on purpose: the detection control sits immediately
             below, and two identical buttons a thumb apart reads as a bug. */}
@@ -392,8 +599,8 @@ function ReviewQueueCard({
           {isDetecting
             ? 'Detection is running · anything it finds will be waiting here as a scheduled review.'
             : isDemo
-              ? 'Reviews start on your own hands. Run leak detection below and each leak found becomes a scheduled, repeating drill.'
-              : 'No review queue yet. Run leak detection below and each leak found becomes a scheduled, repeating drill.'}
+              ? 'Reviews Start On Your Own Hands. Run Leak Detection Above And Each Leak Found Becomes A Scheduled, Repeating Drill.'
+              : 'No Review Queue Yet. Run Leak Detection Above And Each Leak Found Becomes A Scheduled, Repeating Drill.'}
         </p>
         {errorNote}
       </section>
@@ -407,7 +614,7 @@ function ReviewQueueCard({
   if (!top) {
     const nextLabel = dueInLabel(stats?.nextDueAt, nowMs);
     return (
-      <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-label="Review queue">
+      <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-label="Review Queue">
         {heading}
         <p style={styles.reviewCaughtUp}>
           <CheckCircle2 size={18} strokeWidth={2} color={T.success} aria-hidden="true" />
@@ -430,14 +637,14 @@ function ReviewQueueCard({
   const total = Math.max(list.length, Math.floor(num(queueTotal)) || 0);
 
   return (
-    <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-label="Review queue">
+    <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-label="Review Queue">
       {heading}
 
       {/* `queue` is capped at MAX_QUEUE for the session, but the count states
           the REAL total · exactly ten due leaks must not read as "10+". */}
       <p style={styles.reviewCount}>
         <span style={{ ...numeric, color: T.accent, fontWeight: 800 }}>{total}</span>
-        {' '}leak{total === 1 ? '' : 's'} Ready To Drill
+        {` ${total === 1 ? 'Leak' : 'Leaks'} Ready To Drill`}
       </p>
 
       <div style={styles.reviewTop}>
@@ -540,24 +747,39 @@ function SourceBadge({ source }) {
 // TREND CHART · responsive SVG, no fixed pixel width, tap-to-read points
 // ═══════════════════════════════════════════════════════════════════════════
 
-function TrendStatTiles({ current, optimal, color }) {
+function isRatioMetricLeak(leakType) {
+  const slug = String(leakType || '').trim().toLowerCase();
+  return (
+    slug === 'passive_postflop'
+    || slug === 'over_aggressive_postflop'
+    || slug.endsWith('_passive_postflop_facts')
+    || slug.endsWith('_over_aggressive_postflop_facts')
+  );
+}
+
+function TrendStatTiles({ current, optimal, color, isRatio = false }) {
+  const fmtStat = (v) => {
+    if (!Number.isFinite(v)) return 'Not Available';
+    return isRatio ? v.toFixed(2) : `${v.toFixed(0)}%`;
+  };
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: S.sm }}>
       <div style={styles.miniTile}>
         <span style={styles.miniTileLabel}>You</span>
-        <span style={{ ...styles.miniTileValue, color }}>{Number.isFinite(current) ? `${current.toFixed(0)}%` : 'Not Available'}</span>
+        <span style={{ ...styles.miniTileValue, color }}>{fmtStat(current)}</span>
       </div>
       <div style={styles.miniTile}>
         <span style={styles.miniTileLabel}>Optimal</span>
-        <span style={{ ...styles.miniTileValue, color: T.success }}>{Number.isFinite(optimal) ? `${optimal.toFixed(0)}%` : 'Not Available'}</span>
+        <span style={{ ...styles.miniTileValue, color: T.success }}>{fmtStat(optimal)}</span>
       </div>
     </div>
   );
 }
 
-function TrendChart({ data, optimal, current, status }) {
+function TrendChart({ data, optimal, current, status, leakType = null, isRatio: isRatioProp = false }) {
   const points = useMemo(() => coerceTrendPoints(data), [data]);
   const [activeIdx, setActiveIdx] = useState(null);
+  const isRatio = Boolean(isRatioProp || isRatioMetricLeak(leakType));
 
   const meta = statusMeta(status);
   const lineColor = meta.color;
@@ -568,10 +790,12 @@ function TrendChart({ data, optimal, current, status }) {
 
   const header = (
     <div style={styles.trendHeader}>
-      <span style={styles.trendHeaderLabel}>Frequency Vs Optimal</span>
+      <span style={styles.trendHeaderLabel}>{isRatio ? 'Aggression Factor Vs Optimal' : 'Frequency Vs Optimal'}</span>
       {deltaPts !== null && (
         <span style={{ ...pill(meta.tone), ...numeric }}>
-          {Math.abs(deltaPts).toFixed(1)} Pts {deltaPts >= 0 ? 'above' : 'below'} Optimal
+          {isRatio
+            ? `${Math.abs(deltaPts).toFixed(2)} ${deltaPts >= 0 ? 'above' : 'below'} Optimal`
+            : `${Math.abs(deltaPts).toFixed(1)} Pts ${deltaPts >= 0 ? 'above' : 'below'} Optimal`}
         </span>
       )}
     </div>
@@ -585,7 +809,7 @@ function TrendChart({ data, optimal, current, status }) {
           <p style={styles.trendEmptyText}>
             Not Enough History Yet · This Leak Needs At Least Two Detection Runs To Plot A Trend.
           </p>
-          <TrendStatTiles current={currentVal} optimal={optimalVal} color={lineColor} />
+          <TrendStatTiles current={currentVal} optimal={optimalVal} color={lineColor} isRatio={isRatio} />
         </div>
       </div>
     );
@@ -600,8 +824,12 @@ function TrendChart({ data, optimal, current, status }) {
 
   const values = points.map(p => p.value);
   const bounds = optimalVal === null ? values : values.concat([optimalVal]);
-  const minVal = Math.min(...bounds) - 5;
-  const maxVal = Math.max(...bounds) + 5;
+  const minVal = isRatio
+    ? Math.max(0, Math.min(...bounds) - 0.5)
+    : Math.max(0, Math.min(...bounds) - 5);
+  const maxVal = isRatio
+    ? Math.max(minVal + 1, Math.max(...bounds) + 0.5)
+    : Math.max(minVal + 5, Math.max(...bounds) + 5);
   const range = (maxVal - minVal) || 1;
 
   const getY = (val) => padding.top + chartHeight - ((num(val) - minVal) / range) * chartHeight;
@@ -625,8 +853,16 @@ function TrendChart({ data, optimal, current, status }) {
         viewBox={`0 0 ${width} ${height}`}
         style={{ display: 'block', width: '100%', height: 'auto', maxWidth: '100%' }}
         role="img"
-        aria-label={`Frequency trend from ${points[0].date} to ${points[points.length - 1].date}. Latest ${points[points.length - 1].value} percent.`}
+        aria-label={isRatio
+          ? `Aggression factor trend from ${points[0].date} to ${points[points.length - 1].date}. Latest ${points[points.length - 1].value.toFixed(2)}.`
+          : `Frequency trend from ${points[0].date} to ${points[points.length - 1].date}. Latest ${points[points.length - 1].value.toFixed(1)} percent.`}
       >
+        <defs>
+          <linearGradient id={`trend-area-grad-${status || 'emerging'}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={lineColor} stopOpacity="0.34" />
+            <stop offset="100%" stopColor={lineColor} stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
         {[0, 25, 50, 75, 100].map(pct => {
           const y = padding.top + (pct / 100) * chartHeight;
           return (
@@ -645,38 +881,67 @@ function TrendChart({ data, optimal, current, status }) {
           />
         )}
 
-        {areaPath && <path d={areaPath} fill={`${lineColor}22`} />}
+        {areaPath && <path d={areaPath} fill={`url(#trend-area-grad-${status || 'emerging'})`} />}
         {linePath && (
           <path d={linePath} fill="none" stroke={lineColor} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
         )}
 
-        {points.map((p, i) => (
-          <circle
-            key={`${p.date}-${i}`}
-            cx={getX(i)} cy={getY(p.value)}
-            r={activeIdx === i ? 7 : 5}
-            fill={activeIdx === i ? '#FFFFFF' : lineColor}
-            stroke={lineColor}
-            strokeWidth="2"
-          />
-        ))}
+        {points.map((p, i) => {
+          const cx = getX(i);
+          const cy = getY(p.value);
+          const isPointActive = activeIdx === i;
+          return (
+            <g
+              key={`${p.date}-${i}`}
+              onClick={() => setActiveIdx(isPointActive ? null : i)}
+              style={{ cursor: 'pointer' }}
+            >
+              {isPointActive && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={11}
+                  fill="none"
+                  stroke={lineColor}
+                  strokeOpacity="0.36"
+                  strokeWidth="3"
+                />
+              )}
+              <circle
+                cx={cx}
+                cy={cy}
+                r={isPointActive ? 7 : 5}
+                fill={isPointActive ? '#FFFFFF' : lineColor}
+                stroke={lineColor}
+                strokeWidth="2"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveIdx(isPointActive ? null : i);
+                }}
+                style={{ cursor: 'pointer' }}
+              />
+            </g>
+          );
+        })}
       </svg>
 
       {/* Axis + scale info as HTML so font sizes stay in CSS pixels */}
       <div style={styles.trendScaleRow}>
         <span style={styles.trendScaleText}>
-          Range {minVal.toFixed(0)}%-{maxVal.toFixed(0)}%
+          {isRatio
+            ? `Range ${minVal.toFixed(1)}-${maxVal.toFixed(1)}`
+            : `Range ${minVal.toFixed(0)}%-${maxVal.toFixed(0)}%`}
         </span>
         {optimalVal !== null && (
           <span style={styles.trendScaleText}>
             <span aria-hidden="true" style={{ display: 'inline-block', width: 14, borderTop: `2px dashed ${T.success}`, marginRight: 6, verticalAlign: 'middle' }} />
-            Optimal {optimalVal.toFixed(0)}%
+            {isRatio ? `Optimal ${optimalVal.toFixed(2)}` : `Optimal ${optimalVal.toFixed(0)}%`}
           </span>
         )}
       </div>
 
       {/* Tap-to-read points (no hover-only information) */}
-      <div style={styles.trendPointRow} data-hscroll="true" role="group" aria-label="Trend data points">
+      <div style={styles.trendPointRow} data-hscroll="true" role="group" aria-label="Trend Data Points">
         {points.map((p, i) => (
           <button
             key={`btn-${p.date}-${i}`}
@@ -690,7 +955,7 @@ function TrendChart({ data, optimal, current, status }) {
               background: activeIdx === i ? `${lineColor}22` : T.surface2,
             }}
           >
-            <span style={styles.trendPointValue}>{p.value.toFixed(0)}%</span>
+            <span style={styles.trendPointValue}>{isRatio ? p.value.toFixed(2) : `${p.value.toFixed(0)}%`}</span>
             <span style={styles.trendPointDate}>{shortPointLabel(p.date)}</span>
           </button>
         ))}
@@ -698,7 +963,9 @@ function TrendChart({ data, optimal, current, status }) {
 
       <p style={styles.trendCaption} aria-live="polite">
         {active
-          ? `${active.date}: you played this spot at ${active.value.toFixed(1)}%${optimalVal !== null ? ` (optimal ${optimalVal.toFixed(0)}%)` : ''}.`
+          ? (isRatio
+              ? `${active.date}: your aggression factor was ${active.value.toFixed(2)}${optimalVal !== null ? ` (optimal ${optimalVal.toFixed(2)})` : ''}.`
+              : `${active.date}: you played this spot at ${active.value.toFixed(1)}%${optimalVal !== null ? ` (optimal ${optimalVal.toFixed(0)}%)` : ''}.`)
           : points.length < 2
             ? 'Only one detection run so far · run detection again to see a trend line.'
             : 'Tap a point to read that period.'}
@@ -726,11 +993,11 @@ function BleedSummary({ leaks, isDemo }) {
   const restBb = total - top.reduce((s, i) => s + i.bb, 0);
 
   return (
-    <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-label="EV bleed summary">
+    <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-label="EV Bleed Summary">
       <h2 style={styles.bleedHeadline}>
-        {isDemo ? 'Sample data: ' : 'You are bleeding '}
+        {isDemo ? 'Sample Data: ' : 'You Are Bleeding '}
         <span style={{ ...numeric, color: T.danger, fontWeight: 800 }}>~{total.toFixed(1)} BB</span>
-        {' '}across {leaks.length} Active leak{leaks.length === 1 ? '' : 's'}
+        {` Across ${leaks.length} Active ${leaks.length === 1 ? 'Leak' : 'Leaks'}`}
       </h2>
       <p style={styles.bleedSub}>Ranked By Total EV Lost (Per-Occurrence Loss X Occurrences).</p>
 
@@ -801,8 +1068,8 @@ function AuditReceipt({ result }) {
       <div className={toolStyles.auditReceiptHeader}>
         <span className={toolStyles.auditReceiptSeal} aria-hidden="true">
           {sync.available === false || sync.persisted === false || result.persisted === false
-            ? <AlertTriangle size={20} strokeWidth={2} />
-            : <CheckCircle2 size={20} strokeWidth={2} />}
+            ? <AlertTriangle size={20} strokeWidth={2} aria-hidden="true" />
+            : <CheckCircle2 size={20} strokeWidth={2} aria-hidden="true" />}
         </span>
         <span>
           <strong id="audit-receipt-title">Deterministic Audit Receipt</strong>
@@ -840,6 +1107,21 @@ function AuditReceipt({ result }) {
       {progress.coverage && (
         <p className={toolStyles.auditReceiptNote}>
           Coverage Funnel · {num(progress.coverage.scanned).toLocaleString()} Scanned → {num(progress.coverage.eligible).toLocaleString()} Eligible → {num(progress.coverage.privateCardsAvailable).toLocaleString()} Private Cards Available → {num(progress.coverage.heroDecisions).toLocaleString()} Hero Decisions → {num(progress.coverage.exactSolverMatches).toLocaleString()} Exact Solver Matches → {num(progress.coverage.unpriced).toLocaleString()} Unpriced → {num(progress.coverage.leaks).toLocaleString()} Leaks
+        </p>
+      )}
+      {(result.caHandFactsSummary || progress.caHandFactsSummary) && (() => {
+        const facts = result.caHandFactsSummary || progress.caHandFactsSummary;
+        const stacks = facts.tournamentByStack || {};
+        return (
+          <p className={toolStyles.auditReceiptNote}>
+            Format Coverage · {num(facts.cashHands).toLocaleString()} Cash NLH Hands · {num(facts.tournamentHands).toLocaleString()} Tournament NLH Hands ({num(stacks.short).toLocaleString()} Short, {num(stacks.mid).toLocaleString()} Mid, {num(stacks.deep).toLocaleString()} Deep)
+            {num(facts.excludedUnsupportedHands) > 0 ? ` · ${num(facts.excludedUnsupportedHands).toLocaleString()} Non-NLH Excluded` : ''}
+          </p>
+        );
+      })()}
+      {(sync.incrementalStop === true || progress.incrementalStop === true) && (
+        <p className={toolStyles.auditReceiptNote} data-tone="success">
+          Incremental Watermark Sync · Stopped At Previously Audited Hands. Use Full Re-Audit To Re-Check Older History.
         </p>
       )}
       {result.evidencePartial && (
@@ -891,6 +1173,7 @@ function progressLabel(progress) {
 function LeakCardProgress({ progress }) {
   if (!progress || !progress.started) return null;
   const tone = progressTone(progress);
+  const ratio = Math.max(0, Math.min(100, num(progress.percent))) / 100;
   return (
     <span style={styles.leakCardProgress}>
       <span
@@ -901,7 +1184,10 @@ function LeakCardProgress({ progress }) {
         aria-valuenow={progress.percent}
         aria-label={`Fix progress ${progress.percent} percent`}
       >
-        <span style={{ ...styles.progressFill, width: `${progress.percent}%`, background: tone }} />
+        <span
+          className="leak-progress-fill"
+          style={{ ...styles.progressFill, transform: `scaleX(${ratio})`, background: tone }}
+        />
       </span>
       <span style={{ ...styles.leakCardProgressLabel, color: progress.retired ? T.success : T.textMuted }}>
         {progressLabel(progress)}
@@ -910,13 +1196,198 @@ function LeakCardProgress({ progress }) {
   );
 }
 
-function LeakCard({ leak, onOpen, onReview, selected, demo, progress }) {
+/**
+ * Live-play proof badge. "Verified Fixed Live" renders ONLY for confirmed_fixed_at_tables;
+ * drill mastery alone never produces it. Spans only, so it is valid inside a <button>.
+ */
+function TableVerificationBadges({ verification, showDelta = true }) {
+  const view = describeTableVerification(verification);
+  if (!view) return null;
+  return (
+    <>
+      <span style={pill(view.tone)} data-table-verification={view.kind}>{view.label}</span>
+      {showDelta && view.delta && (
+        <span style={{ ...pill('neutral'), fontVariantNumeric: 'tabular-nums' }}>{view.delta}</span>
+      )}
+    </>
+  );
+}
+
+const shareCheckRow = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: S.sm,
+  minHeight: 44,
+  color: T.text,
+  fontSize: F.bodySm,
+  cursor: 'pointer',
+};
+
+/**
+ * Read-only hand review link. Villain names are never placed in the URL, hole cards only when
+ * the player ticks the box, and the link never points at the retired /sandbox/[id] route.
+ */
+function ShareReviewControl({ hand }) {
+  const [anonymize, setAnonymize] = useState(true);
+  const [includeHole, setIncludeHole] = useState(false);
+
+  const share = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const url = buildHandReviewShareUrl({
+      origin: window.location.origin,
+      ...hand,
+      anonymize,
+      includeHoleCards: includeHole,
+    });
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        toast.success('Review Link Copied');
+        return;
+      }
+    } catch (e) {
+      /* fall through to the share sheet */
+    }
+    try {
+      if (navigator?.share) {
+        await navigator.share({ title: 'Poker Hand Review', url });
+        return;
+      }
+    } catch (e) {
+      return; // dismissed
+    }
+    toast(
+      <span>
+        Copy This Link: <span data-pa-verbatim="true">{url}</span>
+      </span>,
+    );
+  }, [hand, anonymize, includeHole]);
+
+  return (
+    <details className="pa-disclosure" data-share-review="true">
+      <summary>
+        <span>Share Review</span>
+        <small style={{ fontSize: 12 }}>Read-Only Link</small>
+      </summary>
+      <div className="pa-disclosure-body" style={{ display: 'grid', gap: S.xs }}>
+        <label style={shareCheckRow}>
+          <input
+            type="checkbox"
+            checked={anonymize}
+            onChange={(event) => setAnonymize(event.target.checked)}
+            style={{ width: 22, height: 22, flex: '0 0 22px', accentColor: '#087cfa' }}
+          />
+          <span>Anonymize Villain Names</span>
+        </label>
+        <label style={shareCheckRow}>
+          <input
+            type="checkbox"
+            checked={includeHole}
+            onChange={(event) => setIncludeHole(event.target.checked)}
+            style={{ width: 22, height: 22, flex: '0 0 22px', accentColor: '#087cfa' }}
+          />
+          <span>Include My Hole Cards</span>
+        </label>
+        {includeHole && (
+          <p style={{ margin: 0, color: T.warn, fontSize: F.caption, lineHeight: 1.45 }}>
+            Anyone With This Link Will See Your Hole Cards.
+          </p>
+        )}
+        <button type="button" className="pa-btn" style={btn('secondary', { block: true })} onClick={share}>
+          Copy Review Link
+        </button>
+      </div>
+    </details>
+  );
+}
+
+const EVIDENCE_BASIS_META = {
+  exact_solver_match: { label: 'Exact Solver Match', tone: 'accent' },
+  chart: { label: 'Chart', tone: 'purple' },
+  deterministic_rule: { label: 'Deterministic Rule', tone: 'warn' },
+  general_coaching: { label: 'General Coaching', tone: 'neutral' },
+};
+
+function evidenceBasisMeta(basis) {
+  const key = String(basis || '').trim().toLowerCase();
+  return {
+    key: EVIDENCE_BASIS_META[key] ? key : 'general_coaching',
+    ...(EVIDENCE_BASIS_META[key] || EVIDENCE_BASIS_META.general_coaching),
+  };
+}
+
+function titleCaseTokens(value) {
+  return String(value ?? '')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .replace(/\b[a-z]/g, letter => letter.toUpperCase());
+}
+
+function LeakCard({
+  leak,
+  onOpen,
+  onReview,
+  onPractice,
+  onOpenOnTable,
+  onOpenOverflow,
+  onClaimReward,
+  rewardClaimed = false,
+  claimingReward = false,
+  isDue = false,
+  selected,
+  demo,
+  progress,
+}) {
   const priced = hasPricedEv(leak);
   const ev = priced ? Math.abs(Number(leak.evLossBB)) : 0;
   const occ = Math.max(0, num(leak.occurrenceCount));
   const total = ev * occ;
-  const meta = statusMeta(leak.status);
   const lowConfidence = leak.confidence === 'low';
+  const honesty = classifyFindingHonesty(leak, progress);
+  const advice = useMemo(
+    () => leak?.adviceExplanation || buildAdviceExplanation(leak, [], TRAINING_GAME_IDS),
+    [leak],
+  );
+  const takeaway = leak?.takeaway || advice?.takeaway || buildLeakTakeaway(leak);
+  const basis = evidenceBasisMeta(leak?.evidenceBasis || advice?.evidenceBasis || classifyEvidenceBasis(leak));
+  const repHand = leak?.representativeHand || advice?.representativeHand || {};
+  const sampleCounts = leak?.sampleCounts || advice?.sampleCounts || {};
+  const opportunities = Math.max(occ, num(sampleCounts.opportunities || leak?.totalSamples));
+  const mistakes = num(sampleCounts.mistakes || occ);
+  const isVerifiedFixed = leak?.tableVerification?.status === 'confirmed_fixed_at_tables';
+
+  const repNoteParts = [
+    repHand.street ? titleCaseTokens(repHand.street) : null,
+    repHand.heroPosition || null,
+    repHand.playerAction ? `You: ${titleCaseTokens(repHand.playerAction)}` : null,
+    repHand.solverVerified && repHand.solverAction ? `Solver: ${titleCaseTokens(repHand.solverAction)}` : null,
+    repHand.priceOrSizing ? titleCaseTokens(repHand.priceOrSizing) : null,
+    repHand.handId ? `Hand ${String(repHand.handId).slice(0, 8)}` : null,
+  ].filter(Boolean);
+
+  const primaryLabel = (isVerifiedFixed && !rewardClaimed && onClaimReward)
+    ? (claimingReward ? 'Claiming…' : 'Claim 25 Diamonds')
+    : isDue
+      ? 'Drill Now'
+      : onPractice
+        ? 'Practice This'
+        : 'Review Hand';
+
+  const handlePrimaryClick = () => {
+    if (isVerifiedFixed && !rewardClaimed && onClaimReward) {
+      onClaimReward(leak);
+      return;
+    }
+    if (onPractice) {
+      onPractice(leak);
+      return;
+    }
+    if (onReview) {
+      onReview(leak);
+      return;
+    }
+    onOpen?.(leak);
+  };
 
   return (
     <li
@@ -931,31 +1402,51 @@ function LeakCard({ leak, onOpen, onReview, selected, demo, progress }) {
         type="button"
         className="leak-card pa-btn"
         onClick={() => onOpen(leak)}
-        aria-label={`${leak.title}. ${meta.label}. ${priced ? `${ev.toFixed(2)} BB lost per occurrence` : 'EV unpriced'} over ${occ} spots. Open details.`}
+        aria-label={`${leak.title}. ${basis.label}. ${honesty.label}. ${priced ? `${ev.toFixed(2)} BB lost per occurrence` : 'EV unpriced'} over ${occ} spots. Open details.`}
         style={styles.leakCardBody}
       >
         <span style={styles.leakCardHeader}>
           <span style={styles.leakCardTitle}>{leak.title}</span>
-          <ChevronRight size={18} strokeWidth={2} aria-hidden="true" style={{ color: T.textMuted, flexShrink: 0 }} />
+          <span style={pill(basis.tone)} data-evidence-basis={basis.key}>{basis.label}</span>
+        </span>
+
+        {/* Rule of 1+1: plain-English finding first */}
+        <span style={styles.leakCardFinding}>
+          {takeaway?.whatYouAreDoing || leak.explanation || leak.situationClass || honesty.detail}
+        </span>
+
+        {/* Representative hand & context note */}
+        <span style={styles.leakCardSituation}>
+          {repNoteParts.length > 0
+            ? `Representative Spot: ${repNoteParts.join(' · ')}`
+            : (leak.situationClass || honesty.detail)}
         </span>
 
         <span style={styles.leakCardMetrics}>
           <span style={styles.leakCardEv}>{priced ? `-${ev.toFixed(2)} BB` : 'Unpriced'}</span>
-          <span style={styles.leakCardMetricDim}>{priced ? 'per spot' : 'no EV claim'}</span>
-          <span style={styles.leakCardMetricDim}>{occ} spot{occ === 1 ? '' : 's'}</span>
-          <span style={styles.leakCardMetricStrong}>{priced ? `~${total.toFixed(1)} BB total` : 'Training signal'}</span>
+          <span style={styles.leakCardMetricDim}>{priced ? 'Per Spot' : 'No EV Claim'}</span>
+          <span style={styles.leakCardMetricDim}>
+            {`${mistakes} ${mistakes === 1 ? 'Mistake' : 'Mistakes'} / ${opportunities} ${opportunities === 1 ? 'Spot' : 'Spots'}`}
+          </span>
+          <span style={styles.leakCardMetricStrong}>{priced ? `~${total.toFixed(1)} BB Total` : 'Training Signal'}</span>
         </span>
 
         <LeakCardProgress progress={progress} />
 
+        <LeakTrendSparkline trendData={leak.trendData} status={leak.status} />
+
         <span style={styles.leakCardBadges}>
+          <span style={pill(honesty.tone)}>{honesty.label}</span>
+          {(leak.status === 'resolved' || isVerifiedFixed) && (
+            <span className={toolStyles.verifiedFixedBadge} data-verified-fixed-badge="true">
+              <CheckCircle2 size={12} strokeWidth={2.5} aria-hidden="true" />
+              <span>Verified Fixed In Live Play</span>
+            </span>
+          )}
+          <TableVerificationBadges verification={leak.tableVerification} />
           <LeakStatusBadge status={leak.status} />
           {leak.sourceSystem && <SourceBadge source={leak.sourceSystem} />}
           <ConfidenceBadge confidence={leak.confidence} />
-        </span>
-
-        <span style={styles.leakCardSituation}>
-          Situation: {leak.situationClass || 'Not specified'}
         </span>
 
         {lowConfidence && (
@@ -966,16 +1457,41 @@ function LeakCard({ leak, onOpen, onReview, selected, demo, progress }) {
         )}
       </button>
 
-      {onReview && (
-        <button
-          type="button"
-          className="pa-btn"
-          onClick={() => onReview(leak)}
-          style={{ ...btn('secondary', { block: true }), color: T.accent, borderColor: 'rgba(99,231,255,0.45)' }}
-        >
-          <Target size={18} strokeWidth={2} aria-hidden="true" />
-          Open Hand Review
-        </button>
+      {(onPractice || onReview || onOpenOnTable || onOpenOverflow) && (
+        <div style={styles.onePlusOneBar}>
+          <button
+            type="button"
+            className="pa-btn"
+            disabled={claimingReward}
+            onClick={handlePrimaryClick}
+            style={{ ...btn('primary'), flex: '1 1 auto', minWidth: 0, minHeight: 44 }}
+          >
+            <Target size={16} strokeWidth={2} aria-hidden="true" />
+            <span>{primaryLabel}</span>
+          </button>
+          {onOpenOnTable && (
+            <button
+              type="button"
+              className="pa-btn"
+              data-open-on-table="true"
+              onClick={() => onOpenOnTable(leak)}
+              style={{ ...btn('secondary'), minHeight: 44, whiteSpace: 'nowrap' }}
+            >
+              <span>Open On Table</span>
+            </button>
+          )}
+          {onOpenOverflow && (
+            <button
+              type="button"
+              className="pa-btn"
+              aria-label={`More Actions For ${leak.title}`}
+              onClick={() => onOpenOverflow(leak)}
+              style={styles.overflowIconBtn}
+            >
+              <MoreHorizontal size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       )}
     </li>
   );
@@ -1010,8 +1526,8 @@ function AutoGuidanceToggle({ value, onChange }) {
           {value ? 'Highlighting the top suggested fix automatically.' : 'Suggesting one fix at a time.'}
         </span>
       </span>
-      <span aria-hidden="true" style={{ ...styles.switchTrack, background: value ? T.accent : T.surface3 }}>
-        <span style={{ ...styles.switchKnob, transform: value ? 'translateX(18px)' : 'translateX(0)' }} />
+      <span aria-hidden="true" className="leak-switch-track" style={{ ...styles.switchTrack, background: value ? T.accent : T.surface3 }}>
+        <span className="leak-switch-knob" style={{ ...styles.switchKnob, transform: value ? 'translateX(18px)' : 'translateX(0)' }} />
       </span>
     </button>
   );
@@ -1078,7 +1594,14 @@ function ResolutionProgressSection({ record }) {
         aria-valuenow={progress.percent}
         aria-label={`Progress to resolution: ${progress.percent} percent`}
       >
-        <span style={{ ...styles.progressFill, width: `${progress.percent}%`, background: tone }} />
+        <span
+          className="leak-progress-fill"
+          style={{
+            ...styles.progressFill,
+            transform: `scaleX(${Math.max(0, Math.min(100, num(progress.percent))) / 100})`,
+            background: tone,
+          }}
+        />
       </span>
 
       <p style={styles.progressStageCopy}>{STAGE_COPY[progress.stage] || STAGE_COPY['not-started']}</p>
@@ -1137,7 +1660,7 @@ function ResolutionProgressSection({ record }) {
 }
 
 function LeakDetail({
-  leak, onOpenHandReview, onReviewExample, onStartReview, onTrainDrills,
+  leak, onOpenHandReview, onReviewExample, onOpenOnTable, onStartReview, onTrainDrills,
   onMarkResolved, onReopen, isResolving, reviewRecord,
 }) {
   const isDemoLeak = isDemoLeakId(leak?.id);
@@ -1177,14 +1700,42 @@ function LeakDetail({
 
   const resolvedWhen = relativeDate(leak.resolvedAt);
   const trackingSince = relativeDate(leak.firstDetected);
+  const detailHonesty = classifyFindingHonesty(leak, {
+    retired: Boolean(
+      reviewRecord?.retired
+      || reviewRecord?.lastOutcome?.remediationMastered
+      || reviewRecord?.remediationMastered
+      || leak.remediationMastered,
+    ),
+  });
+  const detailAdvice = leak.adviceExplanation || buildAdviceExplanation(leak, [], TRAINING_GAME_IDS);
+  const detailTakeaway = leak.takeaway || detailAdvice?.takeaway || buildLeakTakeaway(leak);
+  const detailBasis = evidenceBasisMeta(leak.evidenceBasis || detailAdvice?.evidenceBasis || classifyEvidenceBasis(leak));
+  const detailRepHand = leak.representativeHand || detailAdvice?.representativeHand || {};
+  const detailSamples = leak.sampleCounts || detailAdvice?.sampleCounts || {};
+  const detailOpportunities = Math.max(occ, num(detailSamples.opportunities || leak.totalSamples));
+  const detailMistakes = num(detailSamples.mistakes || occ);
 
   return (
     <div>
       {/* Badges */}
       <div style={styles.detailBadges}>
+        <span style={pill(detailBasis.tone)} data-evidence-basis={detailBasis.key}>
+          {detailBasis.label}
+        </span>
+        {(leak.status === 'resolved' || leak?.tableVerification?.status === 'confirmed_fixed_at_tables') && (
+          <span className={toolStyles.verifiedFixedBadge} data-verified-fixed-badge="true">
+            <CheckCircle2 size={12} strokeWidth={2.5} aria-hidden="true" />
+            <span>Verified Fixed In Live Play</span>
+          </span>
+        )}
         <LeakStatusBadge status={leak.status} />
         {leak.sourceSystem && <SourceBadge source={leak.sourceSystem} />}
         <ConfidenceBadge confidence={leak.confidence} />
+        <span style={pill(detailHonesty.tone)} title={detailHonesty.detail}>
+          {detailHonesty.label}
+        </span>
+        <TableVerificationBadges verification={leak.tableVerification} />
       </div>
 
       {(trackingSince || resolvedWhen) && (
@@ -1194,6 +1745,58 @@ function LeakDetail({
           {trackingSince ? `Tracking since ${trackingSince}` : null}
         </p>
       )}
+
+      {/* Inspectable Finding & Evidence Basis Summary */}
+      <section style={styles.detailSection} aria-label="Finding And Evidence Basis" data-testid="leak-detail-evidence-summary">
+        <h3 style={styles.detailSectionTitle}>Finding &amp; Evidence Basis</h3>
+        <p style={{ ...styles.detailBody, color: T.text, fontWeight: 600, marginBottom: S.xs }}>
+          {detailTakeaway?.whatYouAreDoing || leak.explanation || 'Recurring strategic deviation detected.'}
+        </p>
+        {detailTakeaway?.whatToDoNextTime && (
+          <p style={{ ...styles.detailBody, marginBottom: S.sm }}>
+            Next Time: {detailTakeaway.whatToDoNextTime}
+          </p>
+        )}
+        <dl style={styles.evidenceSummaryGrid}>
+          <div style={styles.evidenceSummaryRow}>
+            <dt style={styles.evidenceSummaryLabel}>Evidence Basis</dt>
+            <dd style={styles.evidenceSummaryValue}>
+              {detailBasis.label} (<span data-pa-verbatim="true">{detailBasis.key}</span>)
+            </dd>
+          </div>
+          <div style={styles.evidenceSummaryRow}>
+            <dt style={styles.evidenceSummaryLabel}>Street &amp; Position</dt>
+            <dd style={styles.evidenceSummaryValue}>
+              {titleCaseTokens(detailRepHand.street || (['preflop', 'flop', 'turn', 'river'].includes(String(leak.leakCategory || '').toLowerCase()) ? leak.leakCategory : 'All Streets'))} · {detailRepHand.heroPosition || 'All Positions'}
+            </dd>
+          </div>
+          <div style={styles.evidenceSummaryRow}>
+            <dt style={styles.evidenceSummaryLabel}>Decision</dt>
+            <dd style={styles.evidenceSummaryValue}>
+              {detailRepHand.playerAction ? `Played ${titleCaseTokens(detailRepHand.playerAction)}` : 'Pattern Aggregate'}
+              {detailRepHand.solverVerified && detailRepHand.solverAction ? ` · Optimal ${titleCaseTokens(detailRepHand.solverAction)}` : ''}
+            </dd>
+          </div>
+          <div style={styles.evidenceSummaryRow}>
+            <dt style={styles.evidenceSummaryLabel}>Price Or Sizing</dt>
+            <dd style={styles.evidenceSummaryValue}>
+              {titleCaseTokens(detailRepHand.priceOrSizing || detailRepHand.spotType || 'General')}
+            </dd>
+          </div>
+          <div style={styles.evidenceSummaryRow}>
+            <dt style={styles.evidenceSummaryLabel}>Sample &amp; Opportunities</dt>
+            <dd style={styles.evidenceSummaryValue}>
+              {`${detailMistakes} ${detailMistakes === 1 ? 'Mistake' : 'Mistakes'} / ${detailOpportunities} Eligible ${detailOpportunities === 1 ? 'Spot' : 'Spots'}${detailSamples.minRequiredSamples ? ` (Min ${detailSamples.minRequiredSamples})` : ''}`}
+            </dd>
+          </div>
+          {detailRepHand.handId && (
+            <div style={styles.evidenceSummaryRow}>
+              <dt style={styles.evidenceSummaryLabel}>Representative Hand</dt>
+              <dd style={styles.evidenceSummaryValue} data-pa-verbatim="true">{detailRepHand.handId}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
 
       {/* Stat tiles */}
       <div style={styles.statTileGrid}>
@@ -1218,6 +1821,7 @@ function LeakDetail({
             optimal={leak.optimalFrequency}
             current={leak.currentFrequency}
             status={leak.status}
+            leakType={leak.leakType}
           />
         </LeakErrorBoundary>
         {leak.frequencyIsEstimated && (
@@ -1226,7 +1830,7 @@ function LeakDetail({
       </section>
 
       {/* How to fix it · the Grok-generated suggestion detect.js persists */}
-      <section style={styles.detailSection} aria-label="How to fix it">
+      <section style={styles.detailSection} aria-label="How To Fix It">
         <h3 style={styles.detailSectionTitle}>
           <Sparkles size={16} strokeWidth={2} aria-hidden="true" style={{ color: T.purple, marginRight: 6, verticalAlign: '-2px' }} />
           How To Fix It
@@ -1238,7 +1842,7 @@ function LeakDetail({
       </section>
 
       {/* Why it's leaking EV */}
-      <section style={styles.detailSection} aria-label="Why it is leaking EV">
+      <section style={styles.detailSection} aria-label="Why It Is Leaking EV">
         <h3 style={styles.detailSectionTitle}>Why It{"'"}s Leaking EV</h3>
         <p style={styles.detailBody}>{leak.whyLeakingEv || leak.explanation || 'No explanation recorded for this leak.'}</p>
         {leak.explanation && leak.whyLeakingEv && leak.explanation !== leak.whyLeakingEv && (
@@ -1248,7 +1852,7 @@ function LeakDetail({
 
       {/* Example hands · one tap into the exact spot */}
       {!isDemoLeak && (
-        <section style={styles.detailSection} aria-label="Recent example hands">
+        <section style={styles.detailSection} aria-label="Recent Example Hands">
           <h3 style={styles.detailSectionTitle}>Recent Example Hands</h3>
           {examplesLoading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: S.sm }} aria-busy="true">
@@ -1270,8 +1874,8 @@ function LeakDetail({
               {examples.map((ex) => {
                 const snap = ex?.snapshot || {};
                 return (
+                  <div key={ex.id} style={{ display: 'flex', flexDirection: 'column', gap: S.xs }}>
                   <button
-                    key={ex.id}
                     type="button"
                     className="leak-card pa-btn"
                     onClick={() => onReviewExample(leak, ex)}
@@ -1279,17 +1883,38 @@ function LeakDetail({
                     aria-label={`Review this hand: ${fmtCards(snap.hero_cards)} on ${fmtCards(snap.board)}`}
                   >
                     <span style={styles.exampleLine1}>
-                      <span style={styles.exampleCards}>{fmtCards(snap.hero_cards)}</span>
+                      <span style={styles.exampleCards}>{renderMiniCardChips(snap.hero_cards)}</span>
                       <span style={styles.exampleEv}>
                         {Number.isFinite(Number(ex.evLoss)) ? `-${Math.abs(Number(ex.evLoss)).toFixed(2)} BB` : 'Not Available'}
                       </span>
                     </span>
                     <span style={styles.exampleLine2}>
-                      <span style={styles.exampleBoard}>Board: {fmtCards(snap.board)}</span>
+                      <span style={styles.exampleBoard}>Board: {renderMiniCardChips(snap.board)}</span>
                       <span style={pill('accent')}>{String(snap.street || '?').toUpperCase()}</span>
                       <ChevronRight size={16} strokeWidth={2} aria-hidden="true" style={{ color: T.textMuted, marginLeft: 'auto' }} />
                     </span>
                   </button>
+                  {onOpenOnTable && (
+                    <button
+                      type="button"
+                      className="pa-btn"
+                      data-open-on-table="true"
+                      style={{ ...btn('secondary', { block: true }), minHeight: 44 }}
+                      onClick={() => onOpenOnTable(leak, snap)}
+                    >
+                      <span>Open On Table</span>
+                    </button>
+                  )}
+                  <ShareReviewControl
+                    hand={{
+                      street: snap.street,
+                      position: snap.hero_position || snap.position,
+                      board: snap.board,
+                      heroCards: snap.hero_cards,
+                      title: leak.title,
+                    }}
+                  />
+                  </div>
                 );
               })}
             </div>
@@ -1298,7 +1923,7 @@ function LeakDetail({
       )}
 
       {/* Suggested fixes */}
-      <section aria-label="Suggested fixes">
+      <section aria-label="Suggested Fixes">
         <h3 style={styles.detailSectionTitle}>Suggested Fixes</h3>
         <div style={styles.fixGrid}>
           <div style={styles.fixCard}>
@@ -1310,8 +1935,15 @@ function LeakDetail({
             <p style={styles.fixText}>
               Run A Focused Batch. Eligible Solver Leaks Lock Every Answer On The Server; Other Signals Stay Clearly Practice-Only.
             </p>
-            <button type="button" className="pa-btn" style={btn('success', { block: true })} onClick={() => onStartReview?.(leak)}>
-              Start Corrective Review
+            <button
+              type="button"
+              className="pa-btn"
+              style={btn('success', { block: true })}
+              disabled={isDemoLeakId(leak.id)}
+              title={isDemoLeakId(leak.id) ? 'Sign In And Run A Leak Audit To Start Verified Reviews.' : undefined}
+              onClick={() => onStartReview?.(leak)}
+            >
+              {isDemoLeakId(leak.id) ? 'Run Audit To Unlock Review' : 'Start Corrective Review'}
             </button>
           </div>
 
@@ -1348,7 +1980,7 @@ function LeakDetail({
       </section>
 
       {/* Resolve / reopen */}
-      <section style={{ marginTop: S.lg }} aria-label="Leak status">
+      <section style={{ marginTop: S.lg }} aria-label="Leak Status">
         {leak.status === 'resolved' ? (
           <>
             <button
@@ -1457,7 +2089,46 @@ export default function LeakFinderPage() {
   const { guardAction, hasAccess: paHasAccess, UpgradePopup } = useFeatureGate('personal_assistant');
 
   const [tab, setTab] = useState('leaks');
+  const [progressSubsection, setProgressSubsection] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [addHandsOpen, setAddHandsOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [overflowLeakId, setOverflowLeakId] = useState(null);
+  const [quickChip, setQuickChip] = useState('all');
+  const [sampleLeakPreviewOpen, setSampleLeakPreviewOpen] = useState(false);
+  const [claimedLeakRewards, setClaimedLeakRewards] = useState({});
+  const [claimingLeakRewardId, setClaimingLeakRewardId] = useState(null);
   const [showMenu, setShowMenu] = useState(false);
+
+  const handleOpenLeakOnTable = useCallback((leak, exampleSnap = null) => {
+    const payload = buildLeakSandboxHandoffPayload(leak, exampleSnap);
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem(SANDBOX_HANDOFF_STORAGE_KEY, JSON.stringify(payload));
+      }
+    } catch {
+      /* sandbox still receives fromReview param */
+    }
+    recordPaMilestone('leak_opened_on_table', { surface: 'leaks', format: payload.gameFormat });
+    router.push(`/hub/personal-assistant/sandbox?fromReview=${encodeURIComponent(payload.sourceRowId)}`);
+  }, [router]);
+  const [liveSpotOpen, setLiveSpotOpen] = useState(false);
+  const [liveSpotTab, setLiveSpotTab] = useState('spot');
+  const closeLiveSpot = useCallback(() => setLiveSpotOpen(false), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const closeAddHands = useCallback(() => setAddHandsOpen(false), []);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const closeOverflowLeak = useCallback(() => setOverflowLeakId(null), []);
+  useModalHistory(liveSpotOpen, closeLiveSpot);
+  useModalHistory(settingsOpen, closeSettings);
+  useModalHistory(addHandsOpen, closeAddHands);
+  useModalHistory(filtersOpen, closeFilters);
+  useModalHistory(Boolean(overflowLeakId), closeOverflowLeak);
+  const openLiveSpot = useCallback((nextTab = 'spot') => {
+    if (!guardAction()) return;
+    setLiveSpotTab(nextTab === 'paste' ? 'paste' : 'spot');
+    setLiveSpotOpen(true);
+  }, [guardAction]);
   const [selectedLeakId, setSelectedLeakId] = useState(null);
 
   // Back closes the menu, then the leak sheet, before it leaves the route.
@@ -1470,11 +2141,115 @@ export default function LeakFinderPage() {
   const [detectStep, setDetectStep] = useState(0);
   const [detectSlow, setDetectSlow] = useState(false);
 
-  const [sortMode, setSortMode] = useState('impact');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortMode, setSortMode] = useState(PA_ANALYSIS_DEFAULTS.sortMode);
+  const [statusFilter, setStatusFilter] = useState(PA_ANALYSIS_DEFAULTS.statusFilter);
+  const [formatFilter, setFormatFilter] = useState(PA_ANALYSIS_DEFAULTS.format);
+  const [practiceLength, setPracticeLength] = useState(PA_ANALYSIS_DEFAULTS.practiceLength);
+  const [practiceDifficulty, setPracticeDifficulty] = useState(PA_ANALYSIS_DEFAULTS.practiceDifficulty);
   const [query, setQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [pastOpen, setPastOpen] = useState(false);
+
+  const prevQueryHydrationRef = useRef({ format: null, status: null, tab: null, view: null, settings: null, searchTerm: null });
+
+  // Account-scoped saved analysis preferences (wait for auth hydration; preserve explicit URL ?format= and ?status=).
+  useEffect(() => {
+    if (authInitializing) return;
+    const saved = loadAssistantPreferences(getSafeLocalStorage(), userId);
+    setSortMode(saved.sortMode);
+    const rawUrlStatus = Array.isArray(router.query?.status) ? router.query.status[0] : router.query?.status;
+    const urlStatus = String(rawUrlStatus || '').trim().toLowerCase();
+    const hasExplicitUrlStatus = router.isReady && ['persistent', 'emerging', 'improving', 'all', 'fixed', 'resolved', 'due'].includes(urlStatus);
+    if (!hasExplicitUrlStatus) {
+      setStatusFilter(saved.statusFilter);
+    }
+    setPracticeLength(saved.practiceLength);
+    setPracticeDifficulty(saved.practiceDifficulty);
+    const rawUrlFmt = Array.isArray(router.query?.format) ? router.query.format[0] : router.query?.format;
+    const urlFmt = String(rawUrlFmt || '').trim().toLowerCase();
+    const hasExplicitUrlFmt = router.isReady && (urlFmt === 'cash' || urlFmt === 'tournament' || urlFmt === 'mtt' || urlFmt === 'all');
+    if (!hasExplicitUrlFmt) {
+      setFormatFilter(saved.format);
+    }
+  }, [authInitializing, userId, router.isReady]);
+
+  const persistPrefs = useCallback((patch) => {
+    const storage = getSafeLocalStorage();
+    if (!storage) return;
+    saveAssistantPreferences(storage, userId, {
+      format: formatFilter,
+      sortMode,
+      statusFilter,
+      practiceLength,
+      practiceDifficulty,
+      ...patch,
+    });
+  }, [userId, formatFilter, sortMode, statusFilter, practiceLength, practiceDifficulty]);
+
+  const updateSortMode = useCallback((nextSort) => {
+    setSortMode(nextSort);
+    persistPrefs({ sortMode: nextSort });
+  }, [persistPrefs]);
+
+  const updateFormatFilter = useCallback((nextFormat) => {
+    setFormatFilter(nextFormat);
+    persistPrefs({ format: nextFormat });
+    if (router.isReady && router.query?.format) {
+      prevQueryHydrationRef.current.format = null;
+      const { format: _removed, ...restQuery } = router.query;
+      router.replace({ pathname: router.pathname, query: restQuery }, undefined, { shallow: true });
+    }
+  }, [persistPrefs, router]);
+
+  const updateStatusFilter = useCallback((nextStatus) => {
+    setStatusFilter(nextStatus);
+    persistPrefs({ statusFilter: nextStatus });
+  }, [persistPrefs]);
+
+  const updatePracticeLength = useCallback((nextLengthRaw) => {
+    const nextLength = Number(nextLengthRaw) || PA_ANALYSIS_DEFAULTS.practiceLength;
+    setPracticeLength(nextLength);
+    persistPrefs({ practiceLength: nextLength });
+  }, [persistPrefs]);
+
+  const updatePracticeDifficulty = useCallback((nextDifficulty) => {
+    setPracticeDifficulty(nextDifficulty);
+    persistPrefs({ practiceDifficulty: nextDifficulty });
+  }, [persistPrefs]);
+
+  const handleResetAnalysisSettings = useCallback(() => {
+    const storage = getSafeLocalStorage();
+    const defaults = storage
+      ? resetAssistantPreferences(storage, userId)
+      : PA_ANALYSIS_DEFAULTS;
+    setSortMode(defaults.sortMode);
+    setFormatFilter(defaults.format);
+    setStatusFilter(defaults.statusFilter);
+    setPracticeLength(defaults.practiceLength);
+    setPracticeDifficulty(defaults.practiceDifficulty);
+    setQuickChip('all');
+    setQuery('');
+    if (router.isReady && (router.query?.format || router.query?.street || router.query?.position || router.query?.leakType)) {
+      prevQueryHydrationRef.current.format = null;
+      prevQueryHydrationRef.current.searchTerm = null;
+      const { format: _f, street: _s, position: _p, leakType: _l, ...restQuery } = router.query;
+      router.replace({ pathname: router.pathname, query: restQuery }, undefined, { shallow: true });
+    }
+    toast.success('Analysis Settings Reset To Defaults');
+  }, [userId, router]);
+
+  const activeSettingsOverrides = countActivePreferenceOverrides({
+    format: formatFilter,
+    sortMode,
+    statusFilter,
+    practiceLength,
+    practiceDifficulty,
+  });
+  const activeScopeSummary = describeAnalysisScope({
+    format: formatFilter,
+    sortMode,
+    statusFilter,
+  });
 
   const {
     leaks: fetchedLeaks,
@@ -1496,12 +2271,112 @@ export default function LeakFinderPage() {
     userId,
     ready: !authInitializing,
   });
-  const { runDetection, isDetecting, detectionResult, detectionProgress, auditJob, error: detectionError } = useLeakDetection();
+  const { runDetection, isDetecting, detectionResult, detectionProgress, auditJob, error: detectionError } = useLeakDetection({
+    userId,
+    ready: !authInitializing,
+  });
+
+  // Live-play verification lives on the coaching snapshot, not on the leaks list. It is optional
+  // enrichment: when it is missing or fails, no badge renders (never a guessed claim).
+  const [coachingSnapshot, setCoachingSnapshot] = useState(null);
+  const [coachingPayload, setCoachingPayload] = useState(null);
+  const [initialEvidenceLeakId, setInitialEvidenceLeakId] = useState(null);
+  const requestCoachingSnapshot = useAbortableFetch();
+  const coachingSnapshotRequestIdRef = useRef(0);
+  useEffect(() => () => { coachingSnapshotRequestIdRef.current += 1; }, []);
+
+  const fetchCoachingSnapshot = useCallback(async () => {
+    const requestId = ++coachingSnapshotRequestIdRef.current;
+    if (authInitializing) return;
+    if (!userId) {
+      clearAssistantClientCache();
+      setCoachingSnapshot(null);
+      setCoachingPayload(null);
+      return;
+    }
+    const cached = readAssistantCache(userId, 'coaching');
+    if (cached) {
+      setCoachingPayload(cached);
+      if (cached?.snapshot) setCoachingSnapshot(cached.snapshot);
+    }
+    try {
+      const accessToken = await getFreshAccessToken();
+      if (!accessToken) {
+        if (requestId === coachingSnapshotRequestIdRef.current) {
+          clearAssistantClientCache(userId);
+          setCoachingSnapshot(null);
+          setCoachingPayload(null);
+        }
+        return;
+      }
+      const res = await requestCoachingSnapshot('/api/assistant/coaching', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (requestId !== coachingSnapshotRequestIdRef.current) return;
+      const json = await res.json().catch(() => null);
+      if (requestId !== coachingSnapshotRequestIdRef.current) return;
+      if (res.ok && json?.success) {
+        writeAssistantCache(userId, 'coaching', json);
+        setCoachingPayload(json);
+        if (json?.snapshot) setCoachingSnapshot(json.snapshot);
+      }
+    } catch (e) {
+      if (isAbortError(e)) return;
+      console.warn('[LeakFinder] coaching snapshot unavailable:', e?.message || e);
+    }
+  }, [authInitializing, userId, requestCoachingSnapshot]);
+
+  useEffect(() => {
+    fetchCoachingSnapshot();
+    if (typeof window === 'undefined') return undefined;
+    const handleInvalidateAndRefresh = () => {
+      clearAssistantClientCache(userId);
+      fetchCoachingSnapshot();
+    };
+    window.addEventListener('pa-data-updated', handleInvalidateAndRefresh);
+    window.addEventListener('pa-leak-review-updated', handleInvalidateAndRefresh);
+    return () => {
+      window.removeEventListener('pa-data-updated', handleInvalidateAndRefresh);
+      window.removeEventListener('pa-leak-review-updated', handleInvalidateAndRefresh);
+    };
+  }, [fetchCoachingSnapshot, userId]);
+
+  const tableVerificationIndex = useMemo(
+    () => buildTableVerificationIndex(coachingSnapshot),
+    [coachingSnapshot],
+  );
+
+  const coachingAdviceIndex = useMemo(() => {
+    const map = new Map();
+    const snapLeaks = Array.isArray(coachingSnapshot?.leaks) ? coachingSnapshot.leaks : [];
+    const snapPriorities = Array.isArray(coachingSnapshot?.priorities) ? coachingSnapshot.priorities : [];
+    for (const item of [...snapPriorities, ...snapLeaks]) {
+      const id = String(item?.id ?? item?.leakId ?? '').trim();
+      if (!id) continue;
+      map.set(id, item);
+    }
+    return map;
+  }, [coachingSnapshot]);
 
   const safeLeaks = useMemo(() => (Array.isArray(fetchedLeaks) ? fetchedLeaks : []), [fetchedLeaks]);
   const leaks = useMemo(
-    () => safeLeaks.filter(Boolean).map(normaliseLeak),
-    [safeLeaks],
+    () => safeLeaks.filter(Boolean).map((raw) => {
+      const normalized = normaliseLeak(raw);
+      if (isDemoLeakId(normalized.id)) return normalized;
+      const verification = normalized.tableVerification || tableVerificationIndex.get(String(normalized.id)) || null;
+      const coachingItem = coachingAdviceIndex.get(String(normalized.id)) || null;
+      return {
+        ...normalized,
+        ...(verification ? { tableVerification: verification } : {}),
+        ...(coachingItem?.evidenceBasis ? { evidenceBasis: coachingItem.evidenceBasis } : {}),
+        ...(coachingItem?.takeaway ? { takeaway: coachingItem.takeaway } : {}),
+        ...(coachingItem?.representativeHand ? { representativeHand: coachingItem.representativeHand } : {}),
+        ...(coachingItem?.sampleCounts ? { sampleCounts: coachingItem.sampleCounts } : {}),
+        ...(coachingItem?.practiceTarget ? { practiceTarget: coachingItem.practiceTarget } : {}),
+      };
+    }),
+    [safeLeaks, tableVerificationIndex, coachingAdviceIndex],
   );
 
   const activeLeaks = useMemo(() => leaks.filter(l => l.status !== 'resolved'), [leaks]);
@@ -1546,10 +2421,17 @@ export default function LeakFinderPage() {
 
   const fetchCoachAccuracy = useCallback(async () => {
     const requestId = ++coachRequestIdRef.current;
+    if (authInitializing) return;
+    if (!userId) {
+      setCoachAccuracy(null);
+      setCoachError(null);
+      setCoachLoading(false);
+      return;
+    }
     setCoachLoading(true);
     setCoachError(null);
     try {
-      const accessToken = getAccessToken();
+      const accessToken = await getFreshAccessToken();
       if (!accessToken) {
         setCoachAccuracy(null);
         return;
@@ -1577,7 +2459,7 @@ export default function LeakFinderPage() {
     } finally {
       if (requestId === coachRequestIdRef.current) setCoachLoading(false);
     }
-  }, [requestCoachAccuracy]);
+  }, [authInitializing, userId, requestCoachAccuracy]);
 
   useEffect(() => {
     fetchCoachAccuracy();
@@ -1591,7 +2473,7 @@ export default function LeakFinderPage() {
   // The pool includes the onboarding samples so an example card can open too.
   const selectablePool = useMemo(() => {
     const onboarding = Array.isArray(onboardingLeaks) ? onboardingLeaks : [];
-    return leaks.concat(onboarding.filter(Boolean).map(normaliseLeak));
+    return leaks.concat(onboarding.filter(Boolean).map(normaliseLeak), [normaliseLeak(ILLUSTRATIVE_SAMPLE_LEAK)]);
   }, [leaks, onboardingLeaks]);
 
   const selectedLeak = useMemo(
@@ -1601,24 +2483,250 @@ export default function LeakFinderPage() {
     [selectablePool, selectedLeakId],
   );
 
+  const overflowLeak = useMemo(
+    () => (overflowLeakId == null
+      ? null
+      : selectablePool.find(l => String(l.id) === String(overflowLeakId)) || null),
+    [selectablePool, overflowLeakId],
+  );
+
   useEffect(() => {
     if (selectedLeakId == null || leaksLoading) return;
     if (!selectablePool.some(l => String(l.id) === String(selectedLeakId))) setSelectedLeakId(null);
   }, [selectedLeakId, selectablePool, leaksLoading]);
 
-  // Deep link: /hub/personal-assistant/leaks?leak=<id>
-  const deepLinkedRef = useRef(false);
   useEffect(() => {
-    if (deepLinkedRef.current || !router.isReady || leaksLoading) return;
-    const raw = router.query?.leak;
+    if (overflowLeakId == null || leaksLoading) return;
+    if (!selectablePool.some(l => String(l.id) === String(overflowLeakId))) setOverflowLeakId(null);
+  }, [overflowLeakId, selectablePool, leaksLoading]);
+
+  // Deep link: /hub/personal-assistant/leaks?hand=<uuid> (or legacy /hub/jarvis JSON summary)
+  const [linkedClubHand, setLinkedClubHand] = useState(null);
+  const [linkedHandAudit, setLinkedHandAudit] = useState(null);
+  const [linkedHandLoading, setLinkedHandLoading] = useState(false);
+  const [linkedHandError, setLinkedHandError] = useState(null);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const raw = router.query?.hand ?? router.query?.handId;
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    if (!value) {
+      setLinkedClubHand(null);
+      setLinkedHandAudit(null);
+      setLinkedHandError(null);
+      return;
+    }
+    const trimmed = String(value).trim();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) {
+      setLinkedClubHand({ id: trimmed, label: `Hand ${trimmed.slice(0, 8)}` });
+      setTab('leaks');
+      return;
+    }
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        const candidateId = parsed && typeof parsed.id === 'string' ? parsed.id.trim() : '';
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidateId)) {
+          const tableLabel = parsed.table ? `${parsed.table}` : `Hand ${candidateId.slice(0, 8)}`;
+          const stakesLabel = parsed.stakes ? ` (${parsed.stakes})` : '';
+          setLinkedClubHand({ id: candidateId, label: `${tableLabel}${stakesLabel}` });
+          setTab('leaks');
+          return;
+        }
+      } catch (_) {
+        // Ignore malformed legacy payload.
+      }
+    }
+    setLinkedClubHand(null);
+    setLinkedHandAudit(null);
+    setLinkedHandError(null);
+  }, [router.isReady, router.query?.hand, router.query?.handId]);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const rawFmt = Array.isArray(router.query?.format) ? router.query.format[0] : router.query?.format;
+    const fmt = String(rawFmt || '').trim().toLowerCase();
+    const normalizedFmt = fmt === 'mtt' ? 'tournament' : fmt;
+    const rawStatus = Array.isArray(router.query?.status) ? router.query.status[0] : router.query?.status;
+    const nextStatus = String(rawStatus || '').trim().toLowerCase();
+    const rawTab = Array.isArray(router.query?.tab) ? router.query.tab[0] : router.query?.tab;
+    const nextTab = String(rawTab || '').trim().toLowerCase();
+    const rawView = Array.isArray(router.query?.view) ? router.query.view[0] : router.query?.view;
+    const nextView = String(rawView || '').trim().toLowerCase();
+    const rawSettings = Array.isArray(router.query?.settings) ? router.query.settings[0] : router.query?.settings;
+    const nextSettings = String(rawSettings || '').trim().toLowerCase();
+    const rawStreet = Array.isArray(router.query?.street) ? router.query.street[0] : router.query?.street;
+    const rawPos = Array.isArray(router.query?.position) ? router.query.position[0] : router.query?.position;
+    const rawLeakType = Array.isArray(router.query?.leakType) ? router.query.leakType[0] : router.query?.leakType;
+    const searchTerm = [rawLeakType, rawPos, rawStreet]
+      .map(v => String(v || '').trim().replace(/_/g, ' '))
+      .filter(Boolean)
+      .join(' ');
+    const prev = prevQueryHydrationRef.current;
+
+    if ((normalizedFmt === 'cash' || normalizedFmt === 'tournament' || normalizedFmt === 'all') && normalizedFmt !== prev.format) {
+      setFormatFilter(normalizedFmt);
+    } else if (!normalizedFmt && prev.format) {
+      setFormatFilter('all');
+    }
+
+    if (nextStatus !== prev.status) {
+      if (nextStatus === 'fixed' || nextStatus === 'resolved') {
+        setQuickChip('fixed');
+      } else if (nextStatus === 'due') {
+        setQuickChip('due');
+      } else if (['persistent', 'emerging', 'improving', 'all'].includes(nextStatus)) {
+        setQuickChip('all');
+        setStatusFilter(nextStatus);
+      } else if (!nextStatus && prev.status) {
+        setQuickChip('all');
+      }
+    }
+
+    if ((nextSettings === '1' || nextSettings === 'true' || nextView === 'data') && (nextSettings !== prev.settings || nextView !== prev.view)) {
+      setSettingsOpen(true);
+      const nextQuery = { ...router.query };
+      delete nextQuery.settings;
+      if (nextView === 'data') delete nextQuery.view;
+      router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
+    }
+
+    if (['evidence', 'timeline', 'goals', 'report'].includes(nextView) && nextView !== prev.view) {
+      setTab('progress');
+      setProgressSubsection(nextView);
+    } else if (nextView === 'coach' && nextView !== prev.view) {
+      setTab('plan');
+    } else if ((nextTab === 'plan' || nextTab === 'coaching') && nextTab !== prev.tab) {
+      setTab('plan');
+    } else if ((nextTab === 'progress' || nextTab === 'insights') && nextTab !== prev.tab) {
+      setTab('progress');
+    } else if (nextTab === 'leaks' && nextTab !== prev.tab) {
+      setTab('leaks');
+    } else if (!nextTab && !nextView && (prev.tab || prev.view)) {
+      setTab('leaks');
+    }
+
+    if (searchTerm && searchTerm !== prev.searchTerm) {
+      setQuery(searchTerm);
+    } else if (!searchTerm && prev.searchTerm) {
+      setQuery('');
+    }
+    prevQueryHydrationRef.current = {
+      format: normalizedFmt || null,
+      status: nextStatus || null,
+      tab: nextTab || null,
+      view: nextView || null,
+      settings: nextSettings || null,
+      searchTerm: searchTerm || null,
+    };
+  }, [router.isReady, router.query?.format, router.query?.status, router.query?.tab, router.query?.view, router.query?.settings, router.query?.street, router.query?.position, router.query?.leakType]);
+
+  const fetchLinkedHandAudit = useCallback(async (handId, { method = 'GET', signal } = {}) => {
+    const token = await getFreshAccessToken();
+    if (!token) throw new Error('Sign In To Audit This Club Arena Hand.');
+    const url = method === 'POST'
+      ? '/api/assistant/leaks/hand-audit'
+      : `/api/assistant/leaks/hand-audit?hand=${encodeURIComponent(handId)}`;
+    const response = await fetch(url, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(method === 'POST' ? { body: JSON.stringify({ handId }) } : {}),
+      signal,
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload?.success) {
+      const err = new Error(payload?.error || `Hand Audit Failed With HTTP ${response.status}.`);
+      err.status = response.status;
+      err.code = payload?.code || null;
+      throw err;
+    }
+    return payload;
+  }, []);
+
+  // Automatically load and audit the exact linked Club Arena hand whenever the
+  // URL's ?hand=<uuid> changes (including switching between two linked hands in
+  // an already-open Personal Assistant tab). Aborts stale in-flight requests.
+  useEffect(() => {
+    const handId = linkedClubHand?.id;
+    if (!handId || !userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(handId)) {
+      setLinkedHandAudit(null);
+      setLinkedHandError(null);
+      setLinkedHandLoading(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setLinkedHandAudit(null);
+    setLinkedHandError(null);
+    setLinkedHandLoading(true);
+    fetchLinkedHandAudit(handId, { method: 'GET', signal: controller.signal })
+      .then((payload) => {
+        if (!controller.signal.aborted) setLinkedHandAudit(payload);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+        setLinkedHandError(err?.message || 'Could Not Audit This Club Arena Hand.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLinkedHandLoading(false);
+      });
+    return () => controller.abort();
+  }, [fetchLinkedHandAudit, linkedClubHand?.id, userId]);
+
+  const linkedPostAbortRef = useRef(null);
+  const linkedPostSeqRef = useRef(0);
+
+  useEffect(() => () => {
+    try { linkedPostAbortRef.current?.abort(); } catch (_) { /* noop */ }
+  }, [linkedClubHand?.id]);
+
+  const handleAuditLinkedHand = useCallback(async () => {
+    const handId = linkedClubHand?.id;
+    if (!handId || !userId) return;
+    if (!requireOnline()) return;
+    try { linkedPostAbortRef.current?.abort(); } catch (_) { /* noop */ }
+    const controller = new AbortController();
+    linkedPostAbortRef.current = controller;
+    const seq = ++linkedPostSeqRef.current;
+    setLinkedHandLoading(true);
+    setLinkedHandError(null);
+    try {
+      const payload = await fetchLinkedHandAudit(handId, { method: 'POST', signal: controller.signal });
+      if (controller.signal.aborted || seq !== linkedPostSeqRef.current) return;
+      setLinkedHandAudit(payload);
+      if (payload.persisted) {
+        refetchLeaks();
+        refetchStats?.();
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('pa-data-updated'));
+      } else if (payload.supported !== false && payload.audited !== false) {
+        const warnMsg = payload.persistenceWarning || 'Hand Audit Completed, But Decision Evidence Could Not Be Saved. Retry To Persist.';
+        setLinkedHandError(warnMsg);
+        toast.error(warnMsg);
+      }
+    } catch (err) {
+      if (controller.signal.aborted || isAbortError(err) || seq !== linkedPostSeqRef.current) return;
+      setLinkedHandError(err?.message || 'Could Not Persist Hand Audit.');
+    } finally {
+      if (!controller.signal.aborted && seq === linkedPostSeqRef.current) setLinkedHandLoading(false);
+    }
+  }, [fetchLinkedHandAudit, linkedClubHand?.id, refetchLeaks, refetchStats, requireOnline, userId]);
+
+  // Deep link: /hub/personal-assistant/leaks?leak=<id> or ?leakId=<id>
+  const deepLinkedTargetRef = useRef(null);
+  useEffect(() => {
+    if (!router.isReady || leaksLoading) return;
+    const raw = router.query?.leak ?? router.query?.leakId;
     const target = Array.isArray(raw) ? raw[0] : raw;
-    if (!target) { deepLinkedRef.current = true; return; }
+    if (!target) { deepLinkedTargetRef.current = null; return; }
+    if (deepLinkedTargetRef.current === String(target)) return;
     const match = selectablePool.find(l => String(l.id) === String(target));
     if (match) {
       setSelectedLeakId(match.id);
-      deepLinkedRef.current = true;
+      deepLinkedTargetRef.current = String(target);
     } else if (selectablePool.length > 0) {
-      deepLinkedRef.current = true;
+      deepLinkedTargetRef.current = String(target);
     }
   }, [router.isReady, router.query, selectablePool, leaksLoading]);
 
@@ -1637,13 +2745,20 @@ export default function LeakFinderPage() {
     return () => clearTimeout(t);
   }, [detectionSummary]);
 
-  const handleRunDetection = useCallback(async () => {
+  const executeDetection = useCallback(async ({ fullRescan = false } = {}) => {
     if (!requireOnline()) return;
+    if (!userId) {
+      setDetectionSummary({
+        type: 'info',
+        text: 'Sign In To Audit Your Club Arena Hands And Detect Leaks.',
+      });
+      return;
+    }
     haptic('medium');
     setDetectionSummary(null);
     let result;
     try {
-      result = await runDetection();
+      result = await runDetection({ fullRescan });
     } catch (e) {
       setDetectionSummary({ type: 'error', text: friendlyDetectionError(e?.message || e) });
       return;
@@ -1664,12 +2779,41 @@ export default function LeakFinderPage() {
       }
       setDetectionSummary({
         type: result.partial ? 'info' : 'success',
-        text: `Analysed ${num(result.handsAnalyzed).toLocaleString()} Hands · Scanned ${num(result.auditProgress?.handsScanned ?? result.clubArenaSync?.handsFound).toLocaleString()} Club Arena Hands · Re-Audited ${num(result.auditProgress?.handsAudited ?? result.clubArenaSync?.handsAudited).toLocaleString()} · Graded ${num(result.solverDecisionsAnalyzed).toLocaleString()} Solver Decisions · ${found} Leak${found === 1 ? '' : 's'} Found.${result.partial ? ' Some follow-up evidence could not be synchronized and will be retried.' : ''}`,
+        text: `Analyzed ${num(result.handsAnalyzed).toLocaleString()} Hands · Scanned ${num(result.auditProgress?.handsScanned ?? result.clubArenaSync?.handsFound).toLocaleString()} Club Arena Hands · Re-Audited ${num(result.auditProgress?.handsAudited ?? result.clubArenaSync?.handsAudited).toLocaleString()} · Graded ${num(result.solverDecisionsAnalyzed).toLocaleString()} Solver Decisions · ${found} Leak${found === 1 ? '' : 's'} Found.${result.partial ? ' Some follow-up evidence could not be synchronized and will be retried.' : ''}`,
       });
     } else {
       setDetectionSummary({ type: 'error', text: friendlyDetectionError(result?.error) });
     }
-  }, [runDetection, requireOnline, haptic]);
+  }, [runDetection, requireOnline, haptic, userId]);
+
+  const handleRunDetection = useCallback(async () => {
+    if (!requireOnline()) return;
+    return executeDetection({ fullRescan: false });
+  }, [requireOnline, executeDetection]);
+
+  const handleFullRescan = useCallback(async () => {
+    if (!requireOnline()) return;
+    return executeDetection({ fullRescan: true });
+  }, [requireOnline, executeDetection]);
+
+  // One-click Analyze My Play handoff from Personal Assistant Home (?autorun=1).
+  // Waits for auth hydration, respects ?hand= & active jobs, checks entitlement,
+  // coordinates with autoDetectRef, and clears the query param so reload never duplicates.
+  const autorunTriggeredRef = useRef(false);
+  useEffect(() => {
+    if (!router.isReady || authInitializing || autorunTriggeredRef.current) return;
+    const rawAuto = Array.isArray(router.query?.autorun) ? router.query.autorun[0] : router.query?.autorun;
+    if (String(rawAuto || '') !== '1') return;
+    autorunTriggeredRef.current = true;
+    const { autorun: _removed, ...restQuery } = router.query;
+    router.replace({ pathname: router.pathname, query: restQuery }, undefined, { shallow: true });
+    if (!userId) return;
+    if (router.query?.hand || router.query?.handId) return;
+    if (isDetecting || auditJob?.status === 'queued' || auditJob?.status === 'running') return;
+    if (!guardAction()) return;
+    autoDetectRef.current = userId;
+    handleRunDetection();
+  }, [router, authInitializing, userId, isDetecting, auditJob?.status, guardAction, handleRunDetection]);
 
   const announcedAuditRef = useRef(null);
   useEffect(() => {
@@ -1717,18 +2861,20 @@ export default function LeakFinderPage() {
 
   useEffect(() => {
     const COOLDOWN_MS = 24 * 60 * 60 * 1000;
-    const KEY = 'pa-auto-detect-last';
-
-    if (autoDetectRef.current) return;                  // once per mount
     if (!paHasAccess || !userId) return;                // entitled + signed in
-    if (leaksLoading || isDetecting) return;            // let loads settle
+    const KEY = `pa-auto-detect-last:${userId}`;
+
+    if (autoDetectRef.current === userId) return;       // once per mount per account
+    if (leaksLoading || leaksError || isDetecting) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (auditJob?.status === 'queued' || auditJob?.status === 'running') return;
     if (leaksAreDemo) return;                           // sample data is not "no leaks"
     if (leaks.length > 0) return;                       // already has real leaks
 
     const last = Number(safeStorage.get(KEY, '0'));
     if (Number.isFinite(last) && last > 0 && Date.now() - last < COOLDOWN_MS) return;
 
-    autoDetectRef.current = true;
+    autoDetectRef.current = userId;
     setAutoDetecting(true);
     (async () => {
       try {
@@ -1740,7 +2886,7 @@ export default function LeakFinderPage() {
         setAutoDetecting(false);
       }
     })();
-  }, [paHasAccess, userId, leaksLoading, isDetecting, leaksAreDemo, leaks.length, runDetection]);
+  }, [paHasAccess, userId, leaksLoading, leaksError, isDetecting, auditJob?.status, leaksAreDemo, leaks.length, runDetection]);
 
   const celebrate = useCallback(async () => {
     if (reduceMotion) return;
@@ -1789,44 +2935,124 @@ export default function LeakFinderPage() {
     }
   }, [updateLeakStatus]);
 
-  const handleOpenHandReview = useCallback((leak) => {
+  const handleOpenHandReview = useCallback((leak = undefined) => {
     if (!guardAction()) return;
-    const target = leak || selectedLeak;
-    if (!target) return;
-    router.push('/hub/training/hand-history-upload?source=personal-assistant-leaks');
+    const target = leak === undefined ? selectedLeak : leak;
+    const leakParam = target?.id ? `&leak=${encodeURIComponent(String(target.id))}` : '';
+    router.push(`/hub/training/hand-history-upload?source=personal-assistant-leaks${leakParam}`);
   }, [guardAction, router, selectedLeak]);
 
   /**
-   * A saved example snapshot is not enough to recreate a legal decision tree.
-   * Send the player to the audited importer instead of serializing a browser-
-   * authored hand into a route that could appear authoritative.
+   * Open the real persisted Club Arena hand when this example points at a
+   * Club Arena hand UUID (Club Arena Hand History enforces owner RLS). For
+   * external or non-UUID hands, send the player to the audited importer
+   * instead of serializing a browser-authored hand into a retired route.
    */
-  const handleReviewExample = useCallback(() => {
+  const handleReviewExample = useCallback((_leak, example) => {
     if (!guardAction()) return;
-    router.push('/hub/training/hand-history-upload?source=personal-assistant-leak-example');
-  }, [guardAction, router]);
+    const rawHandId = String(example?.handId ?? example?.hand_history_id ?? '')
+      .replace(/^club-arena:/, '')
+      .trim();
+    const leakId = _leak?.id ?? selectedLeak?.id ?? null;
+    const leakParam = leakId ? `&leak=${encodeURIComponent(String(leakId))}` : '';
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawHandId)) {
+      const targetUrl = `/hub/club-arena/hand-history?hand=${encodeURIComponent(rawHandId)}&source=personal-assistant${leakParam}`;
+      // /hub/club-arena/* is a reverse-proxy rewrite to Club Arena's static app,
+      // not a Next.js page bundle - use full document navigation.
+      if (typeof window !== 'undefined') window.location.assign(targetUrl);
+      else router.push(targetUrl);
+      return;
+    }
+    router.push(`/hub/training/hand-history-upload?source=personal-assistant-leak-example${leakParam}`);
+  }, [guardAction, router, selectedLeak?.id]);
 
   const handleTrainDrills = useCallback((leak) => {
     if (!guardAction()) return;
-    const target = leak || selectedLeak;
-    if (!target) return;
+    const target = leak === null ? null : (leak || selectedLeak);
+    if (!target) {
+      router.push({ pathname: '/hub/training', query: { from: 'leak-finder', returnTo: '/hub/personal-assistant/leaks' } });
+      return;
+    }
     const exactGame = leakToTrainingGame(target, TRAINING_GAME_IDS);
+    const drillParams = leakToDrill(target) || {};
+    const repHand = target?.representativeHand || target?.adviceExplanation?.representativeHand || {};
     const q = { from: 'leak-finder' };
     const focus = exactGame || target?.recommendedDrill || target?.leakType || slugFromTitle(target?.title);
     if (exactGame) q.autoLaunch = exactGame;
     else if (focus) q.focus = focus;
-    if (target?.leakCategory) q.category = target.leakCategory;
-    if (target?.id != null) q.leak = String(target.id);
+
+    const rawCat = String(target?.leakCategory || '').trim().toLowerCase();
+    const streetCandidate = String(
+      repHand.street
+      || drillParams.street
+      || target?.street
+      || (['preflop', 'flop', 'turn', 'river'].includes(rawCat) ? rawCat : '')
+      || '',
+    ).trim().toLowerCase();
+    if (['preflop', 'flop', 'turn', 'river'].includes(streetCandidate)) {
+      q.street = streetCandidate;
+    } else if (target?.leakCategory && !['live_play', 'training'].includes(rawCat)) {
+      q.category = target.leakCategory;
+    }
+
+    const posCandidate = String(
+      repHand.heroPosition
+      || repHand.position
+      || drillParams.position
+      || target?.heroPosition
+      || target?.position
+      || '',
+    ).trim().toUpperCase();
+    if (['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'].includes(posCandidate)) {
+      q.position = posCandidate;
+    }
+
+    const rawFormat = String(
+      target?.formatScope
+      || drillParams.gameType
+      || (formatFilter !== 'all' ? formatFilter : '')
+      || '',
+    ).trim().toLowerCase();
+    if (rawFormat === 'tournament' || rawFormat === 'mtt' || rawFormat === 'tournament_nlh') {
+      q.format = 'mtt';
+    } else if (rawFormat === 'cash' || rawFormat === 'cash_game' || rawFormat === 'cash_nlh') {
+      q.format = 'cash';
+    }
+
+    if (target?.id != null) {
+      q.leak = String(target.id);
+      q.returnTo = `/hub/personal-assistant/leaks?leak=${encodeURIComponent(String(target.id))}`;
+    } else {
+      q.returnTo = '/hub/personal-assistant/leaks';
+    }
     router.push({ pathname: '/hub/training', query: q });
-  }, [guardAction, router, selectedLeak]);
+  }, [formatFilter, guardAction, router, selectedLeak]);
 
   const handleShareLeak = useCallback(async (leak) => {
     if (!leak || typeof window === 'undefined') return;
-    const url = `${window.location.origin}/hub/personal-assistant/leaks?leak=${encodeURIComponent(leak.id)}`;
+    const rep = leak.representativeHand || leak.adviceExplanation?.representativeHand || {};
+    const rawCat = String(leak.leakCategory || '').trim().toLowerCase();
+    const resolvedFormatLabel = leak.formatScope === 'tournament'
+      ? 'Tournament NLH'
+      : leak.formatScope === 'cash'
+        ? 'Cash NLH'
+        : 'Smarter.Poker Leak Review';
+    const url = buildHandReviewShareUrl({
+      origin: window.location.origin,
+      street: rep.street || (['preflop', 'flop', 'turn', 'river'].includes(rawCat) ? rawCat : null),
+      position: rep.heroPosition || rep.position || null,
+      board: rep.board || null,
+      heroCards: rep.heroCards || null,
+      stakes: rep.stakes || null,
+      formatLabel: resolvedFormatLabel,
+      title: leak.title || leak.situationClass || 'Poker Leak Review',
+      anonymize: true,
+      includeHoleCards: false,
+    });
     try {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
-        toast.success('Link copied');
+        toast.success('Read-Only Review Link Copied');
         return;
       }
     } catch (e) {
@@ -1878,10 +3104,18 @@ export default function LeakFinderPage() {
 
   const fetchReviewSchedule = useCallback(async () => {
     const requestId = ++reviewRequestIdRef.current;
+    if (authInitializing) return;
+    if (!userId) {
+      setReviewServerRecords([]);
+      setReviewError(null);
+      setReviewLoading(false);
+      setReviewLoaded(true);
+      return;
+    }
     setReviewLoading(true);
     setReviewError(null);
     try {
-      const accessToken = getAccessToken();
+      const accessToken = await getFreshAccessToken();
       if (!accessToken) {
         // Signed out: the local fallback is the whole schedule. Not an error.
         setReviewServerRecords([]);
@@ -1916,9 +3150,73 @@ export default function LeakFinderPage() {
         setReviewLoaded(true);
       }
     }
-  }, [requestReviewSchedule]);
+  }, [authInitializing, userId, requestReviewSchedule]);
 
   useEffect(() => { fetchReviewSchedule(); }, [fetchReviewSchedule, userId]);
+
+  const refresh = useCallback(() => {
+    clearAssistantClientCache(userId);
+    refreshLocalReviews();
+    setReviewNowMs(Date.now());
+    refetchLeaks?.();
+    refetchStats?.();
+    fetchCoachingSnapshot();
+  }, [userId, refreshLocalReviews, refetchLeaks, refetchStats, fetchCoachingSnapshot]);
+
+  // Consume short-lived Training Arena mastery sync receipt written before returning to Leak Finder.
+  useEffect(() => {
+    if (authInitializing || typeof window === 'undefined') return;
+    let raw = null;
+    try {
+      raw = window.sessionStorage?.getItem('pa_arena_review_receipt_v1') || null;
+      if (raw) window.sessionStorage.removeItem('pa_arena_review_receipt_v1');
+    } catch (_) {
+      return;
+    }
+    if (!raw) return;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (_) {
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object') return;
+    const savedAt = Number(parsed.savedAt);
+    const MAX_RECEIPT_AGE_MS = 10 * 60 * 1000;
+    if (!Number.isFinite(savedAt) || (Date.now() - savedAt) > MAX_RECEIPT_AGE_MS || (Date.now() - savedAt) < -60000) {
+      return;
+    }
+
+    // Force-bypass stale SWR cache and refresh review schedule, leaks, stats, and coaching snapshot.
+    clearAssistantClientCache(userId);
+    fetchReviewSchedule();
+    refresh();
+
+    let intervalDays = parsed.intervalDays;
+    if ((intervalDays === undefined || intervalDays === null) && parsed.nextReviewAt) {
+      const nextMs = new Date(parsed.nextReviewAt).getTime();
+      if (Number.isFinite(nextMs)) {
+        intervalDays = Math.max(0, Math.round((nextMs - Date.now()) / 86400000));
+      }
+    }
+
+    setReviewReceipt({
+      status: 'done',
+      source: 'arena',
+      verified: true,
+      masterySynced: parsed.masterySynced !== false,
+      leakId: parsed.leakId || null,
+      gameId: parsed.gameId || null,
+      accuracy: Number.isFinite(Number(parsed.accuracy)) ? Number(parsed.accuracy) : null,
+      correct: Number.isFinite(Number(parsed.correct)) ? Number(parsed.correct) : null,
+      total: Number.isFinite(Number(parsed.total)) ? Number(parsed.total) : null,
+      newStatus: parsed.newStatus || null,
+      nextReviewAt: parsed.nextReviewAt || null,
+      intervalDays: Number.isFinite(Number(intervalDays)) ? Number(intervalDays) : 1,
+      remediationMastered: parsed.remediationMastered === true || parsed.newStatus === 'mastered',
+    });
+    toast.success('Training Mastery Synced');
+  }, [authInitializing, router.asPath, userId, fetchReviewSchedule, refresh]);
 
   // A finished review updates both stores; re-read them rather than guessing.
   useEffect(() => {
@@ -2002,11 +3300,18 @@ export default function LeakFinderPage() {
     }
   }, [reviewRecords, reviewableLeaks, reviewNowMs]);
 
+  const reviewTriggerRef = useRef(null);
+  const [reviewAnnouncement, setReviewAnnouncement] = useState('');
+
   const handleStartReview = useCallback((entry) => {
     if (!guardAction()) return;
     const target = entry || reviewQueue[0];
     const targetLeak = target?.leak || (target?.id != null ? target : null);
     if (!targetLeak) return;
+    if (targetLeak.id && isDemoLeakId(targetLeak.id)) {
+      toast.error('Sign In And Run A Leak Audit To Start Verified Reviews.');
+      return;
+    }
     const params = target.drill || leakToDrill(targetLeak);
     if (!params) {
       // No street can be inferred, so a drill would serve unrelated spots.
@@ -2014,12 +3319,17 @@ export default function LeakFinderPage() {
       handleOpenHandReview(targetLeak);
       return;
     }
+    reviewTriggerRef.current = typeof document !== 'undefined' ? document.activeElement : null;
+    setReviewAnnouncement('Corrective Review Session Opened');
     setReviewReceipt(null);
+    const resolvedLeakId = target.practiceOnly
+      ? null
+      : (target.leakId !== undefined ? target.leakId : targetLeak.id);
     setReviewSession({
-      leakId: String(target.leakId ?? targetLeak.id),
-      params,
+      leakId: resolvedLeakId != null && String(resolvedLeakId).trim() !== '' ? String(resolvedLeakId) : null,
+      params: { ...params, limit: String(practiceLength) },
     });
-  }, [guardAction, reviewQueue, handleOpenHandReview]);
+  }, [guardAction, reviewQueue, handleOpenHandReview, practiceLength]);
 
   const handleReviewComplete = useCallback((receipt) => {
     if (!receipt || receipt.status !== 'done') return;
@@ -2031,16 +3341,180 @@ export default function LeakFinderPage() {
 
   const closeReviewSession = useCallback(() => {
     setReviewSession(null);
+    setReviewAnnouncement('Corrective Review Session Closed');
     refreshLocalReviews();
     setReviewNowMs(Date.now());
     fetchReviewSchedule();
+    try {
+      reviewTriggerRef.current?.focus?.();
+    } catch (_) {}
   }, [refreshLocalReviews, fetchReviewSchedule]);
+  useModalHistory(Boolean(reviewSession), closeReviewSession);
+
+  // Start the corrective drill for an audited linked hand (shared by the Drill This Spot button
+  // and the ?hand=<id>&drill=1 deep link used by the Last Session Recap).
+  const launchLinkedHandDrill = useCallback((audit) => {
+    const action = audit?.trainingAction;
+    if (!action) return;
+    const matched = action.leakId
+      ? selectablePool.find(l => String(l.id) === String(action.leakId))
+      : null;
+    if (matched) {
+      handleStartReview({ leak: matched, drill: action.drillParams });
+    } else if (action.leakId) {
+      handleStartReview({
+        leakId: action.leakId,
+        leak: {
+          id: action.leakId,
+          title: action.title,
+          leakType: audit.matchedLeaks?.[0]?.leakType || 'spot_review',
+          leakCategory: audit.matchedLeaks?.[0]?.category || 'flop',
+          recommendedDrill: action.drillParams?.game || null,
+        },
+        drill: action.drillParams,
+      });
+    } else {
+      // No persisted user_leaks row matched yet - launch spot-matched practice drill
+      // without sending a synthetic `hand:<uuid>` leak ID to /api/sandbox/custom-drill.
+      handleStartReview({
+        practiceOnly: true,
+        leakId: null,
+        leak: {
+          id: null,
+          title: action.title,
+          leakType: 'spot_review',
+          leakCategory: action.street || 'flop',
+          recommendedDrill: action.drillParams?.game || null,
+        },
+        drill: action.drillParams,
+      });
+    }
+  }, [selectablePool, handleStartReview]);
+
+  const autoDrillHandledRef = useRef(null);
+  useEffect(() => {
+    if (!router.isReady || !linkedClubHand?.id || !linkedHandAudit?.trainingAction) return;
+    const raw = Array.isArray(router.query?.drill) ? router.query.drill[0] : router.query?.drill;
+    if (String(raw || '') !== '1') return;
+    if (autoDrillHandledRef.current === linkedClubHand.id) return;
+    autoDrillHandledRef.current = linkedClubHand.id;
+    const { drill: _removed, ...restQuery } = router.query;
+    router.replace({ pathname: router.pathname, query: restQuery }, undefined, { shallow: true });
+    launchLinkedHandDrill(linkedHandAudit);
+  }, [router, linkedClubHand?.id, linkedHandAudit, launchLinkedHandDrill]);
+
+  // ?quickspot=1 (or paste) opens the live spot logger once, then clears the param so a reload
+  // never reopens it.
+  const quickSpotHandledRef = useRef(false);
+  useEffect(() => {
+    if (!router.isReady || quickSpotHandledRef.current) return;
+    const raw = Array.isArray(router.query?.quickspot) ? router.query.quickspot[0] : router.query?.quickspot;
+    if (!raw) return;
+    quickSpotHandledRef.current = true;
+    const { quickspot: _removed, ...restQuery } = router.query;
+    router.replace({ pathname: router.pathname, query: restQuery }, undefined, { shallow: true });
+    if (['1', 'spot', 'paste'].includes(String(raw))) openLiveSpot(String(raw) === 'paste' ? 'paste' : 'spot');
+  }, [router, openLiveSpot]);
+
+  // Last Session Recap handoff from the Coaching Workspace: open the audited hand (optionally
+  // straight into its drill).
+  const openSessionHand = useCallback((handId, drill = false) => {
+    if (!handId) return;
+    setTab('leaks');
+    router.push(
+      { pathname: router.pathname, query: { tab: 'leaks', hand: String(handId), ...(drill ? { drill: '1' } : {}) } },
+      undefined,
+      { shallow: true },
+    );
+  }, [router]);
 
   // ─── Filter / sort / paginate ────────────────────────────────────────────
+  const resolveLeakFormat = (l) => {
+    if (l?.formatScope === 'cash' || l?.formatScope === 'tournament' || l?.formatScope === 'cross_format') {
+      return l.formatScope;
+    }
+    const hay = `${l?.leakType || ''} ${l?.recommendedDrill || ''} ${l?.title || ''} ${l?.situationClass || ''} ${l?.gameFormat || ''} ${l?.format || ''}`.toLowerCase();
+    const isTournament = hay.includes('mtt_') || hay.includes('mtt-') || hay.includes('tournament');
+    const isCash = hay.includes('cash_') || hay.includes('cash-') || hay.includes('cash nlh') || hay.includes('cash_game');
+    if (isTournament && !isCash) return 'tournament';
+    if (isCash && !isTournament) return 'cash';
+    return 'cross_format';
+  };
+
+  const dueLeakIdSet = useMemo(() => {
+    const ids = new Set();
+    for (const item of reviewQueueAll) {
+      const id = item?.leakId ?? item?.leak?.id;
+      if (id != null) ids.add(String(id));
+    }
+    return ids;
+  }, [reviewQueueAll]);
+
+  const handleClaimLiveFixFromCard = useCallback(async (leak) => {
+    const leakId = leak?.id;
+    if (!leakId || isDemoLeakId(leakId)) return;
+    setClaimingLeakRewardId(leakId);
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) throw new Error('Sign In Required');
+      const response = await fetch('/api/assistant/leaks/claim-live-fix', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ leakId }),
+      });
+      const data = await response.json().catch(() => null);
+      const isAlreadyAwarded = Boolean(data?.alreadyAwarded || data?.code === 'already_awarded');
+      const isAwarded = Boolean(data?.awarded);
+
+      if (
+        data?.code === 'REWARDS_UNAVAILABLE'
+        || data?.code === 'REWARD_LIMIT_REACHED'
+        || (data?.awarded === false && !isAlreadyAwarded)
+      ) {
+        toast.error(data?.error || 'Diamond Reward Could Not Be Claimed Right Now.');
+        return;
+      }
+      if (!(response.ok && data?.success === true && (isAwarded || isAlreadyAwarded))) {
+        throw new Error(data?.error || `Claim Failed (HTTP ${response.status})`);
+      }
+      setClaimedLeakRewards(prev => ({ ...prev, [leakId]: isAlreadyAwarded ? 'already_awarded' : 'claimed' }));
+      toast.success(isAlreadyAwarded ? 'Reward Already Claimed For Verified Live Fix' : `${data?.diamonds || 25} Diamonds Claimed For Verified Live Fix`);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pa-diamonds-updated'));
+        window.dispatchEvent(new CustomEvent('pa-data-updated'));
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Could Not Claim Diamonds');
+    } finally {
+      setClaimingLeakRewardId(null);
+    }
+  }, []);
+
+  const hiddenCrossFormatCount = useMemo(() => {
+    if (formatFilter === 'all') return 0;
+    return activeLeaks.filter((l) => {
+      if (statusFilter !== 'all' && l.status !== statusFilter) return false;
+      return resolveLeakFormat(l) === 'cross_format';
+    }).length;
+  }, [activeLeaks, formatFilter, statusFilter]);
+
   const visibleLeaks = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    let list = activeLeaks;
-    if (statusFilter !== 'all') list = list.filter(l => l.status === statusFilter);
+    let list = quickChip === 'fixed'
+      ? leaks.filter(l => l.status === 'resolved' || l.tableVerification?.status === 'confirmed_fixed_at_tables')
+      : activeLeaks;
+    if (quickChip === 'due') {
+      list = list.filter(l => dueLeakIdSet.has(String(l.id)));
+    }
+    if (statusFilter !== 'all' && quickChip !== 'fixed') {
+      list = list.filter(l => l.status === statusFilter);
+    }
+    if (formatFilter !== 'all') {
+      list = list.filter((l) => resolveLeakFormat(l) === formatFilter);
+    }
     if (needle) {
       list = list.filter(l =>
         String(l.title || '').toLowerCase().includes(needle)
@@ -2056,9 +3530,9 @@ export default function LeakFinderPage() {
       sorted.sort((a, b) => (confRank[b.confidence] || 0) - (confRank[a.confidence] || 0) || totalBleed(b) - totalBleed(a));
     }
     return sorted;
-  }, [activeLeaks, statusFilter, query, sortMode]);
+  }, [activeLeaks, leaks, quickChip, dueLeakIdSet, statusFilter, formatFilter, query, sortMode]);
 
-  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [statusFilter, query, sortMode]);
+  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [statusFilter, formatFilter, query, sortMode, quickChip]);
 
   const shownLeaks = visibleLeaks.slice(0, visibleCount);
   const remaining = Math.max(0, visibleLeaks.length - shownLeaks.length);
@@ -2080,24 +3554,30 @@ export default function LeakFinderPage() {
   }, [reduceMotion]);
 
   const menuHandlers = useMemo(() => ({
-    onViewOverview: () => { setTab('leaks'); jumpTo(null); },
+    onViewOverview: () => { setTab('plan'); jumpTo(null); },
     onViewLeaks: () => { setTab('leaks'); jumpTo('leak-list'); },
-    onViewAnalytics: () => { setTab('insights'); jumpTo('leak-insights'); },
+    onViewAnalytics: () => { setTab('progress'); jumpTo('leak-progress'); },
     onRescan: () => { if (!isDetecting) handleRunDetection(); },
     onPracticeWorst: () => {
       const worst = visibleLeaks[0] || activeLeaks[0];
       if (!worst) { setTab('leaks'); jumpTo('leak-list'); return; }
-      handleOpenHandReview(worst);
+      if (leakToDrill(worst)) handleStartReview({ leak: worst });
+      else handleTrainDrills(worst);
     },
     // Toggles keep the drawer open, so this only changes state · no scroll.
     onToggleResolved: (next) => { setTab('leaks'); setPastOpen(!!next); },
-  }), [jumpTo, isDetecting, handleRunDetection, visibleLeaks, activeLeaks, handleOpenHandReview]);
+  }), [jumpTo, isDetecting, handleRunDetection, visibleLeaks, activeLeaks, handleStartReview, handleTrainDrills]);
 
-  const menuConfig = useMemo(() => getMenuConfig('leaks', null, {
+  const menuConfig = useMemo(() => getMenuConfig('leaks', user, {
     leakCount: activeLeaks.length,
     isDetecting,
     showResolved: pastOpen,
-  }, menuHandlers), [activeLeaks.length, isDetecting, pastOpen, menuHandlers]);
+  }, menuHandlers), [user, activeLeaks.length, isDetecting, pastOpen, menuHandlers]);
+
+  const rawNavSource = Array.isArray(router.query?.source) ? router.query.source[0] : router.query?.source;
+  const navSource = router.isReady ? String(rawNavSource || '').trim().toLowerCase() : '';
+  const isFromClubArenaStats = navSource === 'club-arena-stats';
+  const isFromClubArena = navSource === 'club-arena';
 
   // ═══ PRE-MOUNT: real chrome + skeletons, never a bare flash ═══
   if (!mounted) {
@@ -2124,19 +3604,146 @@ export default function LeakFinderPage() {
     );
   }
 
-  const detectButton = (block = true, extraClass = '') => (
-    <button
-      type="button"
-      className={`pa-btn ${extraClass}`}
-      style={btn('primary', { block, disabled: isDetecting })}
-      onClick={handleRunDetection}
-      disabled={isDetecting}
-    >
-      <Activity size={18} strokeWidth={2} aria-hidden="true" />
-      {isDetecting
-        ? `Auditing${detectionProgress?.batchesCompleted ? ` · ${detectionProgress.batchesCompleted} Batches Saved` : '…'}`
-        : auditJob?.status === 'failed' && auditJob?.resumable ? 'Resume Saved Audit' : 'Run Leak Detection'}
-    </button>
+  const normalizedTab = (tab === 'coaching' || tab === 'plan')
+    ? 'plan'
+    : (tab === 'insights' || tab === 'progress')
+      ? 'progress'
+      : 'leaks';
+
+  const weeklyDigestEnabled = Boolean(
+    coachingPayload?.preferences?.weekly_digest_opt_in
+    ?? coachingPayload?.preferences?.weeklyDigestOptIn
+    ?? coachingSnapshot?.preferences?.weeklyDigestOptIn,
+  );
+  const nextWeeklyFocusDrill = shownLeaks[0]?.title
+    || coachingSnapshot?.priorities?.[0]?.title
+    || coachingSnapshot?.trainingPlan?.modules?.[0]?.title
+    || 'Run Leak Audit To Pick Focus Drill';
+
+  const analysisSettingsDisclosureNode = (
+    <>
+      {weeklyDigestEnabled && (
+        <section
+          className={toolStyles.digestPreviewCard}
+          aria-label="Weekly Coaching Digest Preview"
+          data-weekly-digest-preview="true"
+        >
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#83deff', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+            Weekly Coaching Digest Preview
+          </span>
+          <div className={toolStyles.digestPreviewGrid}>
+            <div className={toolStyles.digestPreviewMetric}>
+              <span className={toolStyles.digestPreviewLabel}>Active Leaks</span>
+              <span className={toolStyles.digestPreviewValue}>{activeLeaks.length}</span>
+            </div>
+            <div className={toolStyles.digestPreviewMetric}>
+              <span className={toolStyles.digestPreviewLabel}>Fixed Leaks</span>
+              <span className={toolStyles.digestPreviewValue} style={{ color: '#4DE0A5' }}>{pastLeaks.length}</span>
+            </div>
+            <div className={toolStyles.digestPreviewMetric}>
+              <span className={toolStyles.digestPreviewLabel}>Top Focus Drill</span>
+              <span className={toolStyles.digestPreviewValue}>{nextWeeklyFocusDrill}</span>
+            </div>
+          </div>
+        </section>
+      )}
+      <details className="pa-disclosure" style={{ marginBottom: S.sm }}>
+      <summary>
+        <span>Analysis Settings</span>
+        <small style={{ fontSize: 12 }}>{activeSettingsOverrides > 0 ? `${activeSettingsOverrides} Custom` : 'Defaults Active'}</small>
+      </summary>
+      <div className="pa-disclosure-body" style={{ display: 'flex', flexDirection: 'column', gap: S.md }}>
+        <Segmented
+          idPrefix="leak-format"
+          label="Format (Cash And Tournament Never Mixed)"
+          value={formatFilter}
+          onChange={updateFormatFilter}
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'cash', label: 'Cash NLH' },
+            { value: 'tournament', label: 'Tournament NLH' },
+          ]}
+        />
+        <Segmented
+          idPrefix="leak-sort"
+          label="Sort By"
+          value={sortMode}
+          onChange={updateSortMode}
+          options={[
+            { value: 'impact', label: 'Impact' },
+            { value: 'recent', label: 'Recent' },
+            { value: 'confidence', label: 'Confidence' },
+          ]}
+        />
+        <Segmented
+          idPrefix="leak-status"
+          label="Status"
+          tone={statusFilter === 'persistent' ? 'warn' : 'accent'}
+          columns={2}
+          value={statusFilter}
+          onChange={updateStatusFilter}
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'persistent', label: 'Persistent' },
+            { value: 'emerging', label: 'Emerging' },
+            { value: 'improving', label: 'Improving' },
+          ]}
+        />
+        <Segmented
+          idPrefix="practice-length"
+          label="Practice Session Length"
+          value={String(practiceLength)}
+          onChange={updatePracticeLength}
+          options={[
+            { value: '5', label: '5 Spots' },
+            { value: '10', label: '10 Spots' },
+            { value: '20', label: '20 Spots' },
+          ]}
+        />
+        <Segmented
+          idPrefix="practice-pacing"
+          label="Drill Pacing"
+          value={practiceDifficulty}
+          onChange={updatePracticeDifficulty}
+          options={[
+            { value: 'fundamentals', label: '25s' },
+            { value: 'adaptive', label: '15s' },
+            { value: 'pressure', label: '10s' },
+          ]}
+        />
+        <div style={{ display: 'flex', gap: S.sm, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="pa-btn"
+            style={btn('secondary')}
+            onClick={() => openLiveSpot('spot')}
+            data-live-spot-trigger="analysis-settings"
+          >
+            Log A Live Spot
+          </button>
+          {!isDetecting && userId && (
+            <button
+              type="button"
+              className="pa-btn"
+              style={btn('secondary')}
+              onClick={handleFullRescan}
+            >
+              <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
+              Full Re-Audit
+            </button>
+          )}
+          <button
+            type="button"
+            className="pa-btn"
+            style={btn('secondary')}
+            onClick={handleResetAnalysisSettings}
+          >
+            Reset To Defaults
+          </button>
+        </div>
+      </div>
+    </details>
+    </>
   );
 
   return (
@@ -2157,199 +3764,195 @@ export default function LeakFinderPage() {
           onClose={closeMenu}
           direction="left"
           theme="pa"
-          user={null}
-          showProfile={false}
+          user={user}
+          showProfile={Boolean(user)}
           menuItems={menuConfig.menuItems}
           bottomLinks={menuConfig.bottomLinks}
         />
 
         <main id="leak-finder-main" className="leaks-shell" style={styles.shell}>
+          {(isFromClubArenaStats || (isFromClubArena && !linkedClubHand)) && (
+            <div style={{ marginBottom: S.sm, display: 'flex', alignItems: 'center' }}>
+              <a
+                href={isFromClubArenaStats ? '/hub/club-arena/stats' : '/hub/club-arena'}
+                className="pa-btn"
+                data-testid={isFromClubArenaStats ? 'return-club-arena-stats' : 'return-club-arena'}
+                style={{
+                  ...btn('secondary'),
+                  minHeight: 44,
+                  textDecoration: 'none',
+                  borderColor: 'rgba(86, 216, 255, 0.36)',
+                  borderTopColor: '#aec0d0',
+                  color: '#f1f5fc',
+                }}
+              >
+                <span>{isFromClubArenaStats ? '← Return To Club Arena Stats' : '← Return To Club Arena'}</span>
+              </a>
+            </div>
+          )}
+          {/* Compact MTT lobby header plaque with top-right Settings gear button */}
           <section className={`${toolStyles.machineHero} ${toolStyles.leakHero}`} aria-labelledby="leak-machine-title">
             <div className={toolStyles.machineHeroInner}>
               <div className={toolStyles.machineHeroCopy}>
-                <span className={toolStyles.machineEyebrow}>Deterministic Hand Audit</span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <span className={toolStyles.machineEyebrow}>Deterministic Hand Audit</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={styles.integrityBadge}>
+                      <Lock size={12} strokeWidth={2} aria-hidden="true" />
+                      Not Live Play · Post-Session Review Only
+                    </span>
+                    <button
+                      type="button"
+                      className="pa-btn"
+                      aria-label="Open Assistant Settings"
+                      onClick={() => setSettingsOpen(true)}
+                      style={styles.overflowIconBtn}
+                    >
+                      <Settings size={18} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
                 <h1 id="leak-machine-title" className={toolStyles.machineTitle}>Leak Finder</h1>
                 <p className={toolStyles.machineDescription}>
-                  Club Arena Hands Flow Into A Solver-Verified Audit That Finds Repeated Decisions, Measures The EV Cost, And Builds The Next Drill.
+                  Analyze Your Completed Club Arena Hands With Verified Defaults And Focus On The Top EV Leaks First.
                 </p>
-                <span style={styles.integrityBadge}>
-                  <Lock size={12} strokeWidth={2} aria-hidden="true" />
-                  Not Live Play · Post-Session Review Only
-                </span>
-              </div>
-              <div className={toolStyles.machineTelemetry} aria-label="Leak Finder data telemetry">
-                <span className={toolStyles.telemetryCell}>
-                  <span className={toolStyles.telemetryLabel}>Club Arena Link</span>
-                  <strong className={toolStyles.telemetryValue} data-tone="live">
-                    {isDetecting ? 'Server Audit Active' : !detectionResult ? 'Ready To Sync' : detectionResult?.clubArenaSync?.available === false ? 'Check Required' : 'Connected'}
-                  </strong>
-                </span>
-                <span className={toolStyles.telemetryCell}>
-                  <span className={toolStyles.telemetryLabel}>Club Hands Found</span>
-                  <strong className={toolStyles.telemetryValue}>
-                    {detectionResult || detectionProgress
-                      ? num(detectionResult?.auditProgress?.handsScanned ?? detectionProgress?.handsScanned ?? detectionResult?.clubArenaSync?.handsFound).toLocaleString()
-                      : 'Not Available'}
-                  </strong>
-                </span>
-                <span className={toolStyles.telemetryCell}>
-                  <span className={toolStyles.telemetryLabel}>Solver Decisions</span>
-                  <strong className={toolStyles.telemetryValue} data-tone="gold">
-                    {detectionResult || detectionProgress ? num(detectionResult?.solverDecisionsAnalyzed ?? detectionProgress?.decisionsAnalyzed).toLocaleString() : 'Not Available'}
-                  </strong>
-                </span>
               </div>
             </div>
           </section>
 
-          {/* ── Sample-data disclosure ── */}
-          {leaksAreDemo && !leaksLoading && (
-            <section style={styles.demoBanner} aria-label="Sample data notice">
-              <p style={styles.demoBannerText}>
-                You Are Viewing Sample Data. Sign In And Run Detection To Analyse Your Own Hands.
-              </p>
-              <a className="pa-btn" href="/auth/login" style={{ ...btn('primary', { block: true }), textDecoration: 'none', minHeight: 48 }}>
-                Sign In To Analyse My Hands
-              </a>
-            </section>
-          )}
-
-          {/* ── Stats ── */}
-          <section className="leak-stat-grid" style={styles.statGrid} aria-label="Summary statistics">
-            <StatCell
-              label="Sessions reviewed"
-              value={statsLoading ? null : (statsError || statsAreDemo || stats.sessionsReviewed === null ? 'Not Available' : String(stats.sessionsReviewed))}
-            />
-            <StatCell
-              label="Hands analysed"
-              value={statsLoading ? null : (statsError || statsAreDemo || stats.handsAnalyzed === null ? 'Not Available' : stats.handsAnalyzed.toLocaleString())}
-            />
-            <StatCell
-              label="Active leaks"
-              value={leaksLoading ? null : (leaksAreDemo ? 'Not Available' : String(stats.leaksFound))}
-            />
-            <StatCell
-              label="Avg EV loss"
-              tone={T.danger}
-              value={leaksLoading || statsLoading ? null : (stats.avgEvLoss && !statsError && !statsAreDemo ? `${stats.avgEvLoss.toFixed(2)} BB` : 'Not Available')}
-            />
-            <StatCell
-              label="Archived coach records"
-              icon={<GraduationCap size={14} strokeWidth={2} aria-hidden="true" />}
-              value={coachLoading
-                ? null
-                : coachError
-                  ? 'Not Available'
-                  : (coachAccuracy && num(coachAccuracy.total_hands) > 0 ? String(num(coachAccuracy.total_hands)) : 'Not Available')}
-              tone={T.text}
-              hint={coachError ? 'Coach records unavailable' : (coachAccuracy && num(coachAccuracy.total_hands) > 0 ? 'Historical choices only · no provenance-sealed grade' : 'No coach records yet')}
-              onRetry={coachError ? fetchCoachAccuracy : null}
-            />
-            {statsAreDemo && (
-              <div style={{ gridColumn: '1 / -1' }}>
-                <span style={pill('warn')}>Sample Stats · Not Your Own Data</span>
-              </div>
-            )}
-            {statsError && !statsLoading && (
-              <div style={{ gridColumn: '1 / -1' }}>
-                <ErrorState
-                  title="Assistant Stats Unavailable"
-                  body="Your leak history is still available, but its summary totals could not be verified."
-                  onRetry={refetchStats}
-                />
-              </div>
-            )}
-            {!statsError && fetchedStats?.partial && !statsLoading && (
-              <div style={{ gridColumn: '1 / -1' }}>
-                <span style={pill('warn')}>Some Summary Sources Are Temporarily Unavailable</span>
-              </div>
-            )}
-          </section>
-
-          <div className={toolStyles.sectionRail} aria-hidden="true">
-            <strong>Analysis Control Deck</strong>
-            <span>Club Arena + Solver Evidence</span>
-          </div>
-
-          {/* ── Tabs ── */}
-          <div style={{ marginTop: S.md, marginBottom: S.md }} data-tutorial="leak-views">
+          {/* ── ONE Flat 3-Tab Navigation Bar (Today / Plan | Leaks | Progress) ── */}
+          <div style={{ marginTop: 6, marginBottom: S.sm }} data-tutorial="leak-views">
             <Segmented
               idPrefix="leaks-tab"
               label="View"
               columns={3}
-              value={tab}
-              onChange={setTab}
+              value={normalizedTab}
+              onChange={(next) => {
+                setTab(next);
+                setProgressSubsection(null);
+              }}
               options={[
-                { value: 'leaks', label: 'Leaks' },
-                { value: 'insights', label: 'Insights' },
-                { value: 'coaching', label: 'Coaching' },
+                { value: 'plan', label: 'Today / Plan' },
+                { value: 'leaks', label: reviewQueueAll.length > 0 ? `Leaks (${reviewQueueAll.length})` : 'Leaks' },
+                { value: 'progress', label: 'Progress' },
               ]}
             />
           </div>
 
-          {tab === 'leaks' ? (
-            <section id="leak-list" aria-label="Your leaks" data-tutorial="leak-list">
-              {/* Due for review · the spaced-repetition entry point */}
-              <LeakErrorBoundary label="The review queue">
-                <ReviewQueueCard
-                  loading={leaksLoading || !reviewNowMs || (reviewLoading && !reviewLoaded)}
-                  error={reviewError}
-                  onRetry={fetchReviewSchedule}
-                  queue={reviewQueue}
-                  queueTotal={reviewQueueAll.length}
-                  stats={reviewSummary}
-                  nowMs={reviewNowMs}
-                  hasLeaks={reviewableLeaks.length > 0}
-                  isDemo={leaksAreDemo}
-                  isDetecting={isDetecting}
-                  onStart={handleStartReview}
-                  onOpenLeak={(l) => l && setSelectedLeakId(l.id)}
-                />
-              </LeakErrorBoundary>
-
-              {reviewReceipt && (
-                <section
-                  role="status"
-                  aria-live="polite"
-                  style={{ ...card, marginBottom: S.md, background: T.successSoft, borderColor: 'rgba(77,224,165,0.45)' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: S.sm }}>
-                    <CheckCircle2 size={20} strokeWidth={2} color={T.success} aria-hidden="true" style={{ marginTop: 2, flex: '0 0 auto' }} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong style={{ display: 'block', color: T.success, fontSize: F.body }}>
-                        {reviewReceipt.verified ? 'Verified Corrective Review Complete' : 'Corrective Review Complete'}
-                      </strong>
-                      <span style={{ display: 'block', color: T.textMuted, fontSize: F.bodySm, lineHeight: 1.45, marginTop: S.xs }}>
+          {reviewReceipt && (
+            <section
+              role="status"
+              aria-live="polite"
+              data-testid="review-receipt-banner"
+              style={{ ...card, marginBottom: S.md, background: T.successSoft, borderColor: 'rgba(77,224,165,0.45)' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: S.sm }}>
+                <CheckCircle2 size={20} strokeWidth={2} color={T.success} aria-hidden="true" style={{ marginTop: 2, flex: '0 0 auto' }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <strong style={{ display: 'block', color: T.success, fontSize: F.body }}>
+                    {reviewReceipt.source === 'arena'
+                      ? 'Training Mastery Synced'
+                      : (reviewReceipt.verified ? 'Verified Corrective Review Complete' : 'Corrective Review Complete')}
+                  </strong>
+                  <span style={{ display: 'block', color: T.textMuted, fontSize: F.bodySm, lineHeight: 1.45, marginTop: S.xs }}>
+                    {reviewReceipt.source === 'arena' ? (
+                      <>
+                        {Number.isFinite(Number(reviewReceipt.accuracy))
+                          ? `Accuracy ${Math.round(Number(reviewReceipt.accuracy))}%. `
+                          : ''}
+                        {reviewReceipt.newStatus
+                          ? `Leak Status Updated To ${String(reviewReceipt.newStatus).replace(/_/g, ' ').replace(/\b[a-z]/g, c => c.toUpperCase())}. `
+                          : 'Your Training Review Schedule Has Been Refreshed. '}
+                        {reviewReceipt.nextReviewAt && Number.isFinite(new Date(reviewReceipt.nextReviewAt).getTime())
+                          ? `Next Review Scheduled For ${new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(reviewReceipt.nextReviewAt))}.`
+                          : `The Next Review Is Scheduled In ${Math.max(0, Math.round(num(reviewReceipt.intervalDays)))} Day${Math.round(num(reviewReceipt.intervalDays)) === 1 ? '' : 's'}.`}
+                      </>
+                    ) : (
+                      <>
                         {reviewReceipt.correct} Of {reviewReceipt.total} Correct. The Next Review Is Scheduled In {Math.max(0, Math.round(num(reviewReceipt.intervalDays)))} Day{Math.round(num(reviewReceipt.intervalDays)) === 1 ? '' : 's'}.
                         {reviewReceipt.remediationMastered
                           ? ' Corrective Mastery Is Recorded; Fresh Club Arena Evidence Must Still Confirm The Leak Is Fixed.'
                           : ''}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="pa-btn"
-                      aria-label="Dismiss Corrective Review Receipt"
-                      onClick={() => setReviewReceipt(null)}
-                      style={iconBtn({ color: T.textMuted })}
-                    >
-                      <X size={18} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  </div>
-                </section>
-              )}
+                      </>
+                    )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="pa-btn"
+                  aria-label="Dismiss Corrective Review Receipt"
+                  onClick={() => setReviewReceipt(null)}
+                  style={iconBtn({ color: T.textMuted })}
+                >
+                  <X size={18} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+            </section>
+          )}
 
-              {/* Detection */}
+          {/* ── Sample-data disclosure (only when signed-in user is viewing demo/onboarding leaks) ── */}
+          {userId && leaksAreDemo && !leaksLoading && (
+            <section style={styles.demoBanner} aria-label="Sample Data Notice">
+              <p style={styles.demoBannerText}>
+                You Are Viewing Sample Data. Run Detection To Analyze Your Own Hands.
+              </p>
+            </section>
+          )}
+
+          {statsError && !statsLoading && (
+            <div style={{ marginBottom: S.sm }}>
+              <ErrorState
+                title="Assistant Stats Unavailable"
+                body="Your leak history is still available, but its summary totals could not be verified."
+                onRetry={refetchStats}
+              />
+            </div>
+          )}
+
+          {normalizedTab === 'leaks' ? (
+            <section id="leak-list" aria-label="Your Leaks" data-tutorial="leak-list">
+              {/* Unified + Add / Audit Hands command deck */}
               <div className={toolStyles.scanDeck} data-tutorial="detect">
                 <div className={toolStyles.scanDeckInner}>
                   <div className={toolStyles.scanDeckCopy}>
-                    <span className={toolStyles.scanDisc} aria-hidden="true"><Activity size={25} strokeWidth={1.8} /></span>
+                    <span className={toolStyles.scanDisc} aria-hidden="true"><Activity size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <span className={toolStyles.scanText}>
-                      <strong>Run The Deterministic Audit</strong>
-                      <span>Import Recent Club Arena Hands, Match The Same Solver Ranges Used In Training, And Rebuild Your Leak Queue.</span>
+                      <strong>Analyze My Play</strong>
+                      <span>{activeScopeSummary}</span>
                     </span>
                   </div>
-                  {detectButton(true, toolStyles.scanButton)}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: S.xs, flexWrap: 'wrap' }}>
+                    {(!authInitializing && !userId) ? (
+                      <a
+                        href="/auth/login"
+                        className={`pa-btn ${toolStyles.scanButton}`}
+                        style={{ ...btn('primary', { block: true }), textDecoration: 'none' }}
+                      >
+                        Sign In To Analyze
+                      </a>
+                    ) : isDetecting ? (
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        style={btn('primary', { disabled: true })}
+                        disabled
+                      >
+                        <Activity size={18} strokeWidth={2} aria-hidden="true" />
+                        <span>{`Auditing${detectionProgress?.batchesCompleted ? ` · ${detectionProgress.batchesCompleted} Batches Saved` : '…'}`}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        data-testid="add-audit-hands-trigger"
+                        style={btn('primary')}
+                        onClick={() => setAddHandsOpen(true)}
+                      >
+                        <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
+                        <span>Add / Audit Hands</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {isDetecting && (
                   <div style={{ padding: `0 ${S.md}px ${S.md}px` }} aria-live="polite">
@@ -2369,6 +3972,7 @@ export default function LeakFinderPage() {
                     aria-live="polite"
                     style={{
                       ...styles.detectionBanner,
+                      margin: `0 ${S.md}px ${S.md}px`,
                       borderColor: detectionSummary.type === 'error'
                         ? 'rgba(255,107,122,0.5)'
                         : detectionSummary.type === 'success' ? 'rgba(77,224,165,0.5)' : 'rgba(255,198,109,0.5)',
@@ -2381,25 +3985,490 @@ export default function LeakFinderPage() {
                     <button
                       type="button"
                       className="pa-btn"
-                      aria-label="Dismiss detection message"
+                      aria-label="Dismiss Detection Message"
                       onClick={() => setDetectionSummary(null)}
                       style={iconBtn({ transparent: true, color: T.textMuted })}
                     >
-                      <X size={18} strokeWidth={2} />
+                      <X size={18} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 )}
               </div>
 
-              <AuditReceipt result={detectionResult || (auditJob ? {
-                auditJob,
-                auditProgress: auditJob.progress,
-                reconciliation: auditJob.reconciliation,
-                leaksDetected: auditJob.progress?.coverage?.leaks || 0,
-                persisted: auditJob.status !== 'failed',
-              } : null)} />
+              {/* Compact Single-Row Filter Chip Strip (All, Due, Cash, MTT, Fixed) + Filters Pill */}
+              <div className={toolStyles.filterStripWrap} role="group" aria-label="Quick Leak Filters">
+                <div className={toolStyles.filterChipRow}>
+                  <button
+                    type="button"
+                    className={`pa-btn ${toolStyles.filterChip}`}
+                    aria-pressed={quickChip === 'all' && formatFilter === 'all' && statusFilter === 'all'}
+                    onClick={() => {
+                      setQuickChip('all');
+                      setFormatFilter('all');
+                      setStatusFilter('all');
+                      persistPrefs({ format: 'all', statusFilter: 'all' });
+                      if (router.isReady && (router.query?.format || router.query?.status)) {
+                        prevQueryHydrationRef.current.format = null;
+                        prevQueryHydrationRef.current.status = null;
+                        const { format: _removedFmt, status: _removedStatus, ...restQuery } = router.query;
+                        router.replace({ pathname: router.pathname, query: restQuery }, undefined, { shallow: true });
+                      }
+                    }}
+                  >
+                    <span>All</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pa-btn ${toolStyles.filterChip}`}
+                    aria-pressed={quickChip === 'due'}
+                    onClick={() => setQuickChip(prev => (prev === 'due' ? 'all' : 'due'))}
+                  >
+                    <span>{reviewQueueAll.length > 0 ? `Due (${reviewQueueAll.length})` : 'Due'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pa-btn ${toolStyles.filterChip}`}
+                    aria-pressed={formatFilter === 'cash'}
+                    onClick={() => {
+                      setQuickChip('all');
+                      updateFormatFilter(formatFilter === 'cash' ? 'all' : 'cash');
+                    }}
+                  >
+                    <span>Cash</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pa-btn ${toolStyles.filterChip}`}
+                    aria-pressed={formatFilter === 'tournament'}
+                    onClick={() => {
+                      setQuickChip('all');
+                      updateFormatFilter(formatFilter === 'tournament' ? 'all' : 'tournament');
+                    }}
+                  >
+                    <span>MTT</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pa-btn ${toolStyles.filterChip}`}
+                    aria-pressed={quickChip === 'fixed'}
+                    onClick={() => setQuickChip(prev => (prev === 'fixed' ? 'all' : 'fixed'))}
+                  >
+                    <span>Fixed</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className={`pa-btn ${toolStyles.filterMoreBtn}`}
+                  aria-label="Open Advanced Filters"
+                  onClick={() => setFiltersOpen(true)}
+                >
+                  <SlidersHorizontal size={15} strokeWidth={2} aria-hidden="true" />
+                  <span>{activeSettingsOverrides > 0 ? `Filters (${activeSettingsOverrides})` : 'Filters'}</span>
+                </button>
+              </div>
 
-              {/* Load error (never replaces the empty state / detect button) */}
+              {/* Due for review · the spaced-repetition entry point */}
+              {(authInitializing || Boolean(userId)) && (
+              <LeakErrorBoundary label="The review queue">
+                <ReviewQueueCard
+                  loading={leaksLoading || !reviewNowMs || (reviewLoading && !reviewLoaded)}
+                  error={reviewError}
+                  onRetry={fetchReviewSchedule}
+                  queue={reviewQueue}
+                  queueTotal={reviewQueueAll.length}
+                  stats={reviewSummary}
+                  nowMs={reviewNowMs}
+                  hasLeaks={reviewableLeaks.length > 0}
+                  isDemo={leaksAreDemo}
+                  isDetecting={isDetecting}
+                  onStart={handleStartReview}
+                  onOpenLeak={(l) => l && setSelectedLeakId(l.id)}
+                />
+              </LeakErrorBoundary>
+              )}
+
+              {linkedClubHand && (
+                <section
+                  role="region"
+                  aria-label="Linked Club Arena Hand Audit"
+                  data-testid="linked-hand-audit-panel"
+                  className={toolStyles.instrumentPanel}
+                  style={{
+                    ...cardCompact,
+                    marginBottom: S.md,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: S.sm,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.sm, flexWrap: 'wrap' }}>
+                    <div style={{ flex: 1, minWidth: 200 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: S.xs, flexWrap: 'wrap' }}>
+                        <span style={pill('accent')}>Club Arena Hand Linked</span>
+                        {linkedHandAudit?.hand?.formatLabel && (
+                          <span style={pill('neutral')}>{linkedHandAudit.hand.formatLabel}</span>
+                        )}
+                        {linkedHandAudit?.hand?.variant && (
+                          <span style={pill('neutral')} data-pa-verbatim="true">{String(linkedHandAudit.hand.variant).toUpperCase()}</span>
+                        )}
+                        {linkedHandAudit?.supported === false && (
+                          <span style={pill('warn')}>Unsupported Format · Unmeasured</span>
+                        )}
+                        {linkedHandAudit?.supported === true && linkedHandAudit?.audited === false && (
+                          <span style={pill('warn')}>
+                            {linkedHandAudit?.reason === 'cooldown_active' || linkedHandAudit?.contextState?.cooldownActive
+                              ? 'Solver Grading Paused During Cooldown'
+                              : 'Unmeasured Under Retention Policy'}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ marginTop: S.xs, fontSize: F.bodySm, color: T.text }}>
+                        <strong data-pa-verbatim="true">{linkedClubHand.label}</strong>
+                        {linkedHandAudit?.hand?.stakes ? ` · ${linkedHandAudit.hand.stakes}` : ''}
+                        {Array.isArray(linkedHandAudit?.hand?.heroCards) && linkedHandAudit.hand.heroCards.length >= 2 && (
+                          <> · Hero <span data-pa-verbatim="true">{renderMiniCardChips(linkedHandAudit.hand.heroCards)}</span></>
+                        )}
+                        {Array.isArray(linkedHandAudit?.hand?.board) && linkedHandAudit.hand.board.length > 0 && (
+                          <> · Board <span data-pa-verbatim="true">{renderMiniCardChips(linkedHandAudit.hand.board)}</span></>
+                        )}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: S.xs, flexWrap: 'wrap' }}>
+                      {userId && linkedHandAudit?.strategySupported !== false && linkedHandAudit?.supported !== false && (
+                        <button
+                          type="button"
+                          className="pa-btn"
+                          style={btn('primary')}
+                          disabled={linkedHandLoading}
+                          onClick={handleAuditLinkedHand}
+                        >
+                          {linkedHandLoading ? 'Auditing Hand…' : 'Audit This Hand'}
+                        </button>
+                      )}
+                      {linkedHandAudit?.trainingAction && (
+                        <button
+                          type="button"
+                          className="pa-btn"
+                          style={btn('primary')}
+                          onClick={() => launchLinkedHandDrill(linkedHandAudit)}
+                        >
+                          Drill This Spot
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        style={btn('secondary')}
+                        onClick={() => {
+                          const targetUrl = linkedHandAudit?.returnToClubArenaHref
+                            || `/hub/club-arena/hand-history?hand=${encodeURIComponent(linkedClubHand.id)}&source=personal-assistant`;
+                          if (typeof window !== 'undefined') window.location.assign(targetUrl);
+                          else router.push(targetUrl);
+                        }}
+                      >
+                        Return To Hand In Club Arena
+                      </button>
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        aria-label="Dismiss Linked Hand Audit"
+                        onClick={() => {
+                          setLinkedClubHand(null);
+                          setLinkedHandAudit(null);
+                          setLinkedHandError(null);
+                          if (router.query?.hand || router.query?.handId) {
+                            const { hand: _removed, handId: _removedId, ...restQuery } = router.query;
+                            router.replace({ pathname: router.pathname, query: restQuery }, undefined, { shallow: true });
+                          }
+                        }}
+                        style={iconBtn({ transparent: true, color: T.textMuted })}
+                      >
+                        <X size={18} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {linkedHandAudit?.hand && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: S.xs }}>
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        data-open-on-table="true"
+                        style={{ ...btn('secondary', { block: true }), minHeight: 44 }}
+                        onClick={() => handleOpenLeakOnTable(
+                          { id: linkedClubHand?.id || 'linked-hand', title: 'Club Arena Hand Review' },
+                          {
+                            hand_id: linkedClubHand?.id,
+                            hero_cards: linkedHandAudit.hand.heroCards,
+                            board: linkedHandAudit.hand.board,
+                            hero_position: linkedHandAudit.hand.heroPosition || linkedHandAudit.hand.position,
+                            format: linkedHandAudit.hand.formatLabel,
+                          },
+                        )}
+                      >
+                        <span>Open On Table</span>
+                      </button>
+                      <ShareReviewControl
+                      hand={{
+                        street: linkedHandAudit.hand.street || linkedHandAudit.trainingAction?.street,
+                        position: linkedHandAudit.hand.heroPosition || linkedHandAudit.hand.position,
+                        board: linkedHandAudit.hand.board,
+                        heroCards: linkedHandAudit.hand.heroCards,
+                        stakes: linkedHandAudit.hand.stakes,
+                        formatLabel: linkedHandAudit.hand.formatLabel,
+                        title: 'Club Arena Hand Review',
+                      }}
+                      />
+                    </div>
+                  )}
+
+                  {!userId && (
+                    <div style={{ fontSize: F.bodySm, color: T.textMuted }}>
+                      Sign In To Load Verified Solver Decisions For This Club Arena Hand.
+                    </div>
+                  )}
+
+                  {linkedHandLoading && (
+                    <div style={{ fontSize: F.bodySm, color: T.textMuted }} aria-busy="true">
+                      Loading Verified Audit For <span data-pa-verbatim="true">{linkedClubHand.label}</span>…
+                    </div>
+                  )}
+
+                  {linkedHandError && !linkedHandLoading && (
+                    <div role="alert" style={{ fontSize: F.bodySm, color: T.danger }}>
+                      {linkedHandError}
+                    </div>
+                  )}
+
+                  {linkedHandAudit?.limitation && !linkedHandLoading && (
+                    <div style={{ fontSize: F.bodySm, color: T.textMuted }}>
+                      {linkedHandAudit.limitation}
+                    </div>
+                  )}
+
+                  {!linkedHandLoading && (linkedHandAudit?.hand || (Array.isArray(linkedHandAudit?.streetTimeline) && linkedHandAudit.streetTimeline.length > 0)) && (
+                    <InlineHandReplay audit={linkedHandAudit} />
+                  )}
+
+                  {!linkedHandLoading && Array.isArray(linkedHandAudit?.decisions) && linkedHandAudit.decisions.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: S.xs }}>
+                      <div style={{ fontSize: F.caption, color: T.textMuted }}>
+                        {linkedHandAudit.solverVerifiedCount} Solver Verified · {linkedHandAudit.unpricedCount} Explicitly Unmeasured
+                      </div>
+                      {linkedHandAudit.decisions.map((decision, idx) => {
+                        const selPct = decision.selectedFrequency != null && Number.isFinite(Number(decision.selectedFrequency))
+                          ? Math.max(0, Math.min(100, Math.round(Number(decision.selectedFrequency))))
+                          : null;
+                        const optPct = decision.optimalFrequency != null && Number.isFinite(Number(decision.optimalFrequency))
+                          ? Math.max(0, Math.min(100, Math.round(Number(decision.optimalFrequency))))
+                          : null;
+                        return (
+                          <div
+                            key={decision.decisionKey || `${decision.street}-${idx}`}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 6,
+                              padding: `${S.xs}px ${S.sm}px`,
+                              borderRadius: R.sm,
+                              background: T.surface2,
+                              fontSize: F.bodySm,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.xs, flexWrap: 'wrap' }}>
+                              <span>
+                                <strong style={{ textTransform: 'capitalize' }}>{decision.street}</strong>
+                                {decision.heroPosition ? ` · ${decision.heroPosition}` : ''}
+                                {decision.playerAction ? ` · Played ${decision.playerAction}` : ''}
+                                {decision.solverVerified && decision.solverAction ? ` · Solver ${decision.solverAction}` : ''}
+                              </span>
+                              <span style={{ display: 'flex', alignItems: 'center', gap: S.xs }}>
+                                <span style={pill(decision.solverVerified ? (decision.classification === 'correct' ? 'success' : 'warn') : 'neutral')}>
+                                  {decision.solverVerified ? decision.classification : 'Unmeasured'}
+                                </span>
+                                {decision.evLossMeasured && decision.evLoss != null && (
+                                  <span style={numeric}>{Number(decision.evLoss).toFixed(2)} BB</span>
+                                )}
+                              </span>
+                            </div>
+                            {decision.solverVerified && selPct !== null && optPct !== null && (
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: S.sm, fontSize: F.caption, color: T.textMuted }}>
+                                <div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+                                    <span>Your Action Frequency</span>
+                                    <strong style={{ ...numeric, color: T.text }}>{selPct}%</strong>
+                                  </div>
+                                  <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+                                    <div
+                                      className="leak-progress-fill"
+                                      style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        transformOrigin: 'left center',
+                                        transform: `scaleX(${selPct / 100})`,
+                                        background: decision.classification === 'correct' ? T.success : T.warn,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                                <div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+                                    <span>Solver Optimal Frequency</span>
+                                    <strong style={{ ...numeric, color: T.success }}>{optPct}%</strong>
+                                  </div>
+                                  <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+                                    <div
+                                      className="leak-progress-fill"
+                                      style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        transformOrigin: 'left center',
+                                        transform: `scaleX(${optPct / 100})`,
+                                        background: T.success,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {!linkedHandLoading && Array.isArray(linkedHandAudit?.matchedLeaks) && linkedHandAudit.matchedLeaks.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: S.xs, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: F.caption, color: T.textMuted }}>Connected Leaks:</span>
+                      {linkedHandAudit.matchedLeaks.map((ml) => (
+                        <button
+                          key={ml.id}
+                          type="button"
+                          className="pa-btn"
+                          style={btn('secondary')}
+                          onClick={() => setSelectedLeakId(ml.id)}
+                        >
+                          {ml.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Collapsible Stats & Audit Details (keeps main flow focused on leaks) */}
+              <details className="pa-disclosure" style={{ marginBottom: S.md }}>
+                <summary>
+                  <span>Stats &amp; Audit Details</span>
+                  <small style={{ fontSize: 12 }}>
+                    {(!authInitializing && !userId)
+                      ? 'Sign In Required'
+                      : (leaksLoading || statsLoading)
+                        ? 'Loading…'
+                        : (leaksError || statsError)
+                          ? 'Not Available'
+                          : leaksAreDemo
+                            ? 'Sample Mode'
+                            : `${stats.leaksFound} Active · ${stats.handsAnalyzed === null ? 'Not Available' : `${stats.handsAnalyzed} Hands`}`}
+                  </small>
+                </summary>
+                <div className="pa-disclosure-body" style={{ display: 'flex', flexDirection: 'column', gap: S.sm }}>
+                  <div className={toolStyles.machineTelemetry} aria-label="Leak Finder Data Telemetry">
+                    <span className={toolStyles.telemetryCell}>
+                      <span className={toolStyles.telemetryLabel}>Club Arena Link</span>
+                      <strong className={toolStyles.telemetryValue} data-tone="live">
+                        {isDetecting ? 'Server Audit Active' : !detectionResult ? 'Ready To Sync' : detectionResult?.clubArenaSync?.available === false ? 'Check Required' : 'Connected'}
+                      </strong>
+                    </span>
+                    <span className={toolStyles.telemetryCell}>
+                      <span className={toolStyles.telemetryLabel}>Club Hands Found</span>
+                      <strong className={toolStyles.telemetryValue}>
+                        {detectionResult || detectionProgress
+                          ? num(detectionResult?.auditProgress?.handsScanned ?? detectionProgress?.handsScanned ?? detectionResult?.clubArenaSync?.handsFound).toLocaleString()
+                          : 'Not Available'}
+                      </strong>
+                    </span>
+                    <span className={toolStyles.telemetryCell}>
+                      <span className={toolStyles.telemetryLabel}>Solver Decisions</span>
+                      <strong className={toolStyles.telemetryValue} data-tone="gold">
+                        {detectionResult || detectionProgress ? num(detectionResult?.solverDecisionsAnalyzed ?? detectionProgress?.decisionsAnalyzed).toLocaleString() : 'Not Available'}
+                      </strong>
+                    </span>
+                  </div>
+
+                  <section className="leak-stat-grid" style={styles.statGrid} aria-label="Summary Statistics">
+                    <StatCell
+                      label="Sessions reviewed"
+                      value={statsLoading ? null : (statsError || statsAreDemo || stats.sessionsReviewed === null ? 'Not Available' : String(stats.sessionsReviewed))}
+                    />
+                    <StatCell
+                      label="Hands analyzed"
+                      value={statsLoading ? null : (statsError || statsAreDemo || stats.handsAnalyzed === null ? 'Not Available' : stats.handsAnalyzed.toLocaleString())}
+                    />
+                    <StatCell
+                      label="Active leaks"
+                      value={leaksLoading ? null : (leaksError || leaksAreDemo ? 'Not Available' : String(stats.leaksFound))}
+                    />
+                    <StatCell
+                      label="Avg EV loss"
+                      tone={T.danger}
+                      value={leaksLoading || statsLoading ? null : (stats.avgEvLoss && !statsError && !statsAreDemo ? `${stats.avgEvLoss.toFixed(2)} BB` : 'Not Available')}
+                    />
+                    <StatCell
+                      label="Archived coach records"
+                      icon={<GraduationCap size={14} strokeWidth={2} aria-hidden="true" />}
+                      value={coachLoading
+                        ? null
+                        : coachError
+                          ? 'Not Available'
+                          : (coachAccuracy && num(coachAccuracy.total_hands) > 0 ? String(num(coachAccuracy.total_hands)) : 'Not Available')}
+                      tone={T.text}
+                      hint={coachError ? 'Coach records unavailable' : (coachAccuracy && num(coachAccuracy.total_hands) > 0 ? 'Historical choices only · no provenance-sealed grade' : 'No coach records yet')}
+                      onRetry={coachError ? fetchCoachAccuracy : null}
+                    />
+                    {statsAreDemo && (
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <span style={pill('warn')}>Sample Stats · Not Your Own Data</span>
+                      </div>
+                    )}
+                    {!statsError && fetchedStats?.partial && !statsLoading && (
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <span style={pill('warn')}>Some Summary Sources Are Temporarily Unavailable</span>
+                      </div>
+                    )}
+                  </section>
+
+                  <AuditReceipt result={detectionResult || (auditJob ? {
+                    auditJob,
+                    auditProgress: auditJob.progress,
+                    reconciliation: auditJob.reconciliation,
+                    leaksDetected: auditJob.progress?.coverage?.leaks || 0,
+                    persisted: auditJob.status !== 'failed',
+                  } : null)} />
+                </div>
+              </details>
+
+              {/* Signed-out calm gate vs signed-in load error */}
+              {(!authInitializing && !userId) ? (
+                <section
+                  className={toolStyles.instrumentPanel}
+                  style={{ ...card, marginBottom: S.md, textAlign: 'center', display: 'grid', justifyItems: 'center', gap: S.sm }}
+                  aria-label="Leak Finder Sign In"
+                >
+                  <strong style={{ fontSize: F.h3, color: T.text }}>Sign In To View Your Club Arena Leaks</strong>
+                  <p style={{ margin: 0, fontSize: F.bodySm, color: T.textMuted, maxWidth: '42ch', lineHeight: 1.45 }}>
+                    Sign In With Your Smarter.Poker Account To Audit Your Completed Cash And Tournament Hands Automatically.
+                  </p>
+                  <a
+                    href="/auth/login"
+                    className="pa-btn"
+                    style={{ ...btn('primary'), textDecoration: 'none' }}
+                  >
+                    Sign In
+                  </a>
+                </section>
+              ) : (
+              <>
               {leaksError && !leaksLoading && (
                 <div style={{ marginBottom: S.md }}>
                   <ErrorState
@@ -2424,19 +4493,66 @@ export default function LeakFinderPage() {
                     <div key={i} className="leak-skeleton" style={styles.skeletonCard} />
                   ))}
                 </div>
-              ) : activeLeaks.length === 0 ? (
+              ) : leaksError ? null : (activeLeaks.length === 0 && pastLeaks.length === 0) ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: S.md }}>
-                  {/* A scan the user did not start still has to be visible ·
-                      showing "no leaks detected" while one is running would be
-                      telling them something we do not yet know. */}
                   <EmptyState
-                    icon={<Inbox size={22} strokeWidth={2} />}
+                    compact
+                    icon={<Inbox size={22} strokeWidth={2} aria-hidden="true" />}
                     title={(autoDetecting || isDetecting) ? 'Checking your recent hands…' : 'No leaks detected yet'}
                     body={(autoDetecting || isDetecting)
                       ? 'Scanning your hand history for repeated, measurable EV mistakes. This takes a few seconds.'
-                      : 'Run detection on your recent hands and the engine will rank every repeated, measurable EV leak.'}
-                    action={(autoDetecting || isDetecting) ? null : detectButton(false)}
+                      : 'Use Analyze My Play above to scan your completed Club Arena hands with verified defaults.'}
+                    action={!(autoDetecting || isDetecting) ? (
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        data-preview-sample-leak-toggle="true"
+                        aria-expanded={sampleLeakPreviewOpen}
+                        style={{ ...btn('secondary'), minHeight: 44 }}
+                        onClick={() => {
+                          setSampleLeakPreviewOpen((prev) => {
+                            const next = !prev;
+                            if (next) recordPaMilestone('sample_leak_previewed', { surface: 'leaks' });
+                            return next;
+                          });
+                        }}
+                      >
+                        <span>{sampleLeakPreviewOpen ? 'Hide Sample Leak' : 'Preview Sample Leak'}</span>
+                      </button>
+                    ) : null}
                   />
+                  {sampleLeakPreviewOpen && (
+                    <section
+                      className={toolStyles.instrumentPanel}
+                      aria-label="Illustrative Sample Leak Breakdown"
+                      data-sample-leak-preview="true"
+                      style={{ display: 'flex', flexDirection: 'column', gap: S.sm }}
+                    >
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: S.xs }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: '#83deff', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                          Illustrative Sample Leak (Not Your Account Data)
+                        </span>
+                        <button
+                          type="button"
+                          className="pa-btn"
+                          data-open-sample-on-table="true"
+                          style={{ ...btn('primary'), minHeight: 44 }}
+                          onClick={() => handleOpenLeakOnTable(ILLUSTRATIVE_SAMPLE_LEAK)}
+                        >
+                          <span>Open Sample On Table</span>
+                        </button>
+                      </div>
+                      <ul className="leak-list-grid" style={styles.leakList} role="list">
+                        <LeakCard
+                          leak={normaliseLeak(ILLUSTRATIVE_SAMPLE_LEAK)}
+                          demo
+                          selected={String(selectedLeakId) === String(ILLUSTRATIVE_SAMPLE_LEAK.id)}
+                          onOpen={(l) => setSelectedLeakId(l.id)}
+                          onOpenOnTable={handleOpenLeakOnTable}
+                        />
+                      </ul>
+                    </section>
+                  )}
                   {(onboardingLeaks || []).length > 0 && (
                     <div>
                       <h2 style={styles.sectionHeading}>Example Leaks (Not Yours)</h2>
@@ -2456,67 +4572,123 @@ export default function LeakFinderPage() {
                 </div>
               ) : (
                 <>
-                  <LeakErrorBoundary label="The bleed summary">
-                    <BleedSummary leaks={activeLeaks} isDemo={leaksAreDemo} />
-                  </LeakErrorBoundary>
+                  {quickChip !== 'fixed' && (
+                    <LeakErrorBoundary label="The bleed summary">
+                      <BleedSummary leaks={visibleLeaks} isDemo={leaksAreDemo} />
+                    </LeakErrorBoundary>
+                  )}
 
-                  {/* Search + sort + filter */}
-                  <div className={toolStyles.instrumentPanel} style={{ ...cardCompact, marginBottom: S.md, display: 'flex', flexDirection: 'column', gap: S.md }}>
-                    <div style={styles.searchWrap}>
+                  {quickChip !== 'fixed' && shownLeaks[0] && (
+                    <div
+                      data-pa-leak-training-bridge="true"
+                      style={{
+                        marginBottom: S.md,
+                        padding: '12px 14px',
+                        borderRadius: 7,
+                        border: '1px solid #688299',
+                        borderTopColor: '#aec0d0',
+                        background: 'linear-gradient(180deg, #13253a 0%, #091727 55%, #060e18 100%)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: '#83deff', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                          1-Tap Training Arena Corrective Drill
+                        </div>
+                        <div style={{ fontSize: 14, fontWeight: 800, color: '#f4fbff', marginTop: 2 }}>
+                          {shownLeaks[0].title}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#b7cede', marginTop: 2 }}>
+                          {shownLeaks[0].situationClass || 'Targeted 10-Hand Spot Remediation'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        data-drill-similar-spot-cta="true"
+                        onClick={() => handleTrainDrills(shownLeaks[0])}
+                        style={{
+                          minHeight: 44,
+                          padding: '8px 14px',
+                          borderRadius: 7,
+                          border: '1px solid #56d8ff',
+                          borderTopColor: '#b3eaff',
+                          background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
+                          color: '#f4fbff',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Train Top Detected Leak In Training Arena →
+                      </button>
+                    </div>
+                  )}
+
+                  {hiddenCrossFormatCount > 0 && (
+                    <div
+                      role="status"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: S.sm,
+                        flexWrap: 'wrap',
+                        marginBottom: S.md,
+                        padding: `${S.sm}px ${S.md}px`,
+                        border: `1px solid ${T.border}`,
+                        borderRadius: R.sm,
+                        background: T.surface,
+                      }}
+                    >
+                      <span style={{ fontSize: F.caption, color: T.textMuted }}>
+                        {`${hiddenCrossFormatCount} Cross-Format Or Aggregate ${hiddenCrossFormatCount === 1 ? 'Leak' : 'Leaks'} Hidden By Format Filter.`}
+                      </span>
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        style={btn('secondary')}
+                        onClick={() => updateFormatFilter('all')}
+                      >
+                        Show All Formats
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Compact single-row search bar (Sort/Format/Status live in Analysis Settings above) */}
+                  <div className={toolStyles.instrumentPanel} style={{ ...cardCompact, marginBottom: S.md }}>
+                    <div className="leak-search-wrap" style={styles.searchWrap}>
                       <Search size={18} strokeWidth={2} aria-hidden="true" style={{ color: T.textDim, flexShrink: 0 }} />
                       <input
                         type="text"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Search Leaks Or Situations"
-                        aria-label="Search leaks"
+                        aria-label="Search Leaks"
                         style={styles.searchInput}
                       />
                       {query && (
                         <button
                           type="button"
                           className="pa-btn"
-                          aria-label="Clear search"
+                          aria-label="Clear Search"
                           onClick={() => setQuery('')}
                           style={iconBtn({ transparent: true, color: T.textMuted })}
                         >
-                          <X size={18} strokeWidth={2} />
+                          <X size={18} strokeWidth={2} aria-hidden="true" />
                         </button>
                       )}
                     </div>
-
-                    <Segmented
-                      idPrefix="leak-sort"
-                      label="Sort by"
-                      value={sortMode}
-                      onChange={setSortMode}
-                      options={[
-                        { value: 'impact', label: 'Impact' },
-                        { value: 'recent', label: 'Recent' },
-                        { value: 'confidence', label: 'Confidence' },
-                      ]}
-                    />
-
-                    <Segmented
-                      idPrefix="leak-status"
-                      label="Status"
-                      tone="warn"
-                      columns={2}
-                      value={statusFilter}
-                      onChange={setStatusFilter}
-                      options={[
-                        { value: 'all', label: 'All' },
-                        { value: 'persistent', label: 'Persistent' },
-                        { value: 'emerging', label: 'Emerging' },
-                        { value: 'improving', label: 'Improving' },
-                      ]}
-                    />
                   </div>
 
                   {shownLeaks.length === 0 ? (
                     <EmptyState
                       compact
-                      icon={<Search size={22} strokeWidth={2} />}
+                      icon={<Search size={22} strokeWidth={2} aria-hidden="true" />}
                       title="No Matching Leaks"
                       body="No leak matches this filter. Clear the search or switch back to All."
                       action={(
@@ -2524,7 +4696,7 @@ export default function LeakFinderPage() {
                           type="button"
                           className="pa-btn"
                           style={btn('secondary')}
-                          onClick={() => { setQuery(''); setStatusFilter('all'); }}
+                          onClick={handleResetAnalysisSettings}
                         >
                           Reset Filters
                         </button>
@@ -2533,19 +4705,31 @@ export default function LeakFinderPage() {
                   ) : (
                     <>
                       <ul className="leak-list-grid" style={styles.leakList} role="list">
-                        {shownLeaks.map(leak => (
-                          <LeakCard
-                            key={leak.id}
-                            leak={leak}
-                            demo={leaksAreDemo || isDemoLeakId(leak.id)}
-                            selected={String(selectedLeakId) === String(leak.id)}
-                            onOpen={(l) => setSelectedLeakId(l.id)}
-                            onReview={handleOpenHandReview}
-                            progress={(leaksAreDemo || isDemoLeakId(leak.id))
-                              ? null
-                              : resolutionProgress(reviewRecordById.get(String(leak.id)) || null)}
-                          />
-                        ))}
+                        {shownLeaks.map(leak => {
+                          const isDemoRow = leaksAreDemo || isDemoLeakId(leak.id);
+                          const isDueRow = !isDemoRow && dueLeakIdSet.has(String(leak.id));
+                          const isRewardClaimed = Boolean(claimedLeakRewards[leak.id] || leak.tableVerification?.rewardClaimed);
+                          return (
+                            <LeakCard
+                              key={leak.id}
+                              leak={leak}
+                              demo={isDemoRow}
+                              selected={String(selectedLeakId) === String(leak.id)}
+                              isDue={isDueRow}
+                              rewardClaimed={isRewardClaimed}
+                              claimingReward={String(claimingLeakRewardId) === String(leak.id)}
+                              onOpen={(l) => setSelectedLeakId(l.id)}
+                              onReview={handleOpenHandReview}
+                              onPractice={(l) => (isDueRow ? handleStartReview({ leak: l }) : handleTrainDrills(l))}
+                              onOpenOnTable={handleOpenLeakOnTable}
+                              onOpenOverflow={(l) => setOverflowLeakId(l.id)}
+                              onClaimReward={handleClaimLiveFixFromCard}
+                              progress={isDemoRow
+                                ? null
+                                : resolutionProgress(reviewRecordById.get(String(leak.id)) || null)}
+                            />
+                          );
+                        })}
                       </ul>
                       {remaining > 0 && (
                         <button
@@ -2591,7 +4775,12 @@ export default function LeakFinderPage() {
                                   <ChevronRight size={18} strokeWidth={2} aria-hidden="true" style={{ color: T.textMuted, flexShrink: 0 }} />
                                 </span>
                                 <span style={styles.leakCardBadges}>
+                                  <span className={toolStyles.verifiedFixedBadge} data-verified-fixed-badge="true">
+                                    <CheckCircle2 size={12} strokeWidth={2.5} aria-hidden="true" />
+                                    <span>Verified Fixed In Live Play</span>
+                                  </span>
                                   <LeakStatusBadge status="resolved" />
+                                  <TableVerificationBadges verification={leak.tableVerification} />
                                   {leak.sourceSystem && <SourceBadge source={leak.sourceSystem} />}
                                 </span>
                                 <span style={styles.leakCardSituation}>
@@ -2607,106 +4796,432 @@ export default function LeakFinderPage() {
                   )}
                 </>
               )}
-            </section>
-          ) : tab === 'insights' ? (
-            <section id="leak-insights" aria-label="Insights">
-              <h2 style={styles.sectionHeading}>
-                <BarChart3 size={14} strokeWidth={2} aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />
-                Verified Evidence
-              </h2>
+              </>
+              )}
 
-              <div className="leak-insights-grid" style={{ display: 'flex', flexDirection: 'column', gap: S.md }}>
-                <div
-                  data-pa-insights-authority="verified-destinations-only"
-                  className={toolStyles.instrumentPanel}
-                  style={card}
-                >
-                  <h3 style={styles.cardHeading}>Open A Verified Report</h3>
-                  <p style={styles.detailBody}>
-                    The Retired Coach Analytics Used Historical Sandbox Rows That Were Not Sealed
-                    Training Attempts. They Are Not Used For Accuracy, Leaderboards, Solver EV,
-                    Position Grades, Or Macro-Leak Claims. Choose An Evidence-Backed Destination.
-                  </p>
-                  <div style={{ display: 'grid', gap: S.sm, marginTop: S.md }}>
-                    <button
-                      type="button"
-                      className="pa-btn"
-                      style={btn('primary', { block: true })}
-                      onClick={() => router.push('/hub/training/gto-reports?source=personal-assistant-leaks')}
-                    >
-                      Open Verified Training Reports
-                    </button>
-                    <button
-                      type="button"
-                      className="pa-btn"
-                      style={btn('secondary', { block: true })}
-                      onClick={() => router.push('/hub/training/hand-history-upload?source=personal-assistant-leaks')}
-                    >
-                      Open Audited Hand Review
-                    </button>
-                  </div>
-                </div>
-
-                {/* Archived coach-mode rows are shown without the legacy client grade. */}
-                <div className={toolStyles.instrumentPanel} style={card}>
-                  <h3 style={styles.cardHeading}>Archived Coach-Mode Records</h3>
-                  {coachLoading ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: S.sm }} aria-busy="true">
-                      <Skeleton h={56} />
-                      <Skeleton h={56} />
-                    </div>
-                  ) : coachError ? (
-                    <ErrorState title="Coach Stats Unavailable" body={coachError} onRetry={fetchCoachAccuracy} />
-                  ) : !Array.isArray(coachAccuracy?.topLeaks) || coachAccuracy.topLeaks.length === 0 ? (
-                    <p style={styles.detailBody}>
-                      No Archived Coach-Mode Records Are Available. Use Verified Training Or Upload A Hand History For An Audited Review.
-                    </p>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: S.sm }}>
-                      {coachAccuracy.topLeaks.map((spot, i) => (
-                        <button
-                          key={`${spot?.street || 'x'}-${i}`}
-                          type="button"
-                          className="leak-card pa-btn"
-                          style={styles.exampleRow}
-                          onClick={() => handleReviewExample()}
-                          aria-label={`Open audited hand review for the archived coach record on ${fmtCards(spot?.board)}`}
-                        >
-                          <span style={styles.exampleLine1}>
-                            <span style={styles.exampleCards}>{fmtCards(spot?.board)}</span>
-                            <span style={{ ...styles.exampleEv, ...numeric }}>Ungraded Archive</span>
-                          </span>
-                          <span style={styles.exampleLine2}>
-                            <span style={pill('accent')}>{String(spot?.street || '?').toUpperCase()}</span>
-                            <span style={styles.exampleBoard}>
-                              Recorded Choice: {spot?.user_pick || 'Not Available'} · Reference Not Verified
-                            </span>
-                            <ChevronRight size={16} strokeWidth={2} aria-hidden="true" style={{ color: T.textMuted, marginLeft: 'auto' }} />
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-              </div>
+              {/* Settings sheet remains accessible while viewing Leaks */}
+              {settingsOpen && (
+                <LeakErrorBoundary label="Assistant Settings">
+                  <CoachingWorkspace
+                    userId={userId}
+                    leaks={leaks}
+                    sharedPayload={coachingPayload}
+                    onPayloadUpdated={(nextPayload) => {
+                      setCoachingPayload(nextPayload);
+                      if (nextPayload?.snapshot) setCoachingSnapshot(nextPayload.snapshot);
+                    }}
+                    settingsOnly
+                    settingsOpen={settingsOpen}
+                    onOpenSettings={() => setSettingsOpen(true)}
+                    onCloseSettings={() => setSettingsOpen(false)}
+                    extraSettingsContent={analysisSettingsDisclosureNode}
+                    onOpenLeak={(id) => { setSelectedLeakId(id); setTab('leaks'); }}
+                    onOpenHandReview={handleOpenHandReview}
+                    onReviewExample={handleReviewExample}
+                    onTrain={handleTrainDrills}
+                    onStartReview={handleStartReview}
+                    onJumpToLeaks={() => { setTab('leaks'); jumpTo('leak-list'); }}
+                    onInspectHand={(handId) => openSessionHand(handId, false)}
+                    onDrillHand={(handId) => openSessionHand(handId, true)}
+                  />
+                </LeakErrorBoundary>
+              )}
             </section>
           ) : (
-            <section id="leak-coaching" aria-label="Coaching">
+            <section id={normalizedTab === 'progress' ? 'leak-progress' : 'leak-coaching'} aria-label={normalizedTab === 'progress' ? 'Progress' : 'Today / Plan'}>
               <LeakErrorBoundary label="The Coaching Workspace">
                 <CoachingWorkspace
                   userId={userId}
-                  leaks={selectablePool}
+                  leaks={leaks}
+                  section={normalizedTab}
+                  initialSection={progressSubsection}
+                  initialLeakId={initialEvidenceLeakId}
+                  sharedPayload={coachingPayload}
+                  onPayloadUpdated={(nextPayload) => {
+                    if (userId && nextPayload) writeAssistantCache(userId, 'coaching', nextPayload);
+                    setCoachingPayload(nextPayload);
+                    if (nextPayload?.snapshot) setCoachingSnapshot(nextPayload.snapshot);
+                  }}
+                  settingsOpen={settingsOpen}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                  onCloseSettings={() => setSettingsOpen(false)}
+                  extraSettingsContent={analysisSettingsDisclosureNode}
+                  onSwitchSection={(nextSection, subView) => {
+                    setTab(nextSection);
+                    if (subView) setProgressSubsection(subView);
+                  }}
                   onOpenLeak={(id) => { setSelectedLeakId(id); setTab('leaks'); }}
                   onOpenHandReview={handleOpenHandReview}
                   onReviewExample={handleReviewExample}
                   onTrain={handleTrainDrills}
+                  onStartReview={handleStartReview}
+                  onJumpToLeaks={() => { setTab('leaks'); jumpTo('leak-list'); }}
+                  onInspectHand={(handId) => openSessionHand(handId, false)}
+                  onDrillHand={(handId) => openSessionHand(handId, true)}
                 />
               </LeakErrorBoundary>
+
+              {normalizedTab === 'progress' && (
+                <div className="leak-insights-grid" style={{ display: 'flex', flexDirection: 'column', gap: S.md, marginTop: S.md }}>
+                  <div
+                    data-pa-insights-authority="verified-destinations-only"
+                    className={toolStyles.instrumentPanel}
+                    style={card}
+                  >
+                    <h3 style={styles.cardHeading}>Open A Verified Report</h3>
+                    <p style={styles.detailBody}>
+                      The Retired Coach Analytics Used Historical Sandbox Rows That Were Not Sealed
+                      Training Attempts. They Are Not Used For Accuracy, Leaderboards, Solver EV,
+                      Position Grades, Or Macro-Leak Claims. Choose An Evidence-Backed Destination.
+                    </p>
+                    <div style={{ display: 'grid', gap: S.sm, marginTop: S.md }}>
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        style={btn('primary', { block: true })}
+                        onClick={() => router.push('/hub/training/gto-reports?source=personal-assistant-leaks')}
+                      >
+                        Open Verified Training Reports
+                      </button>
+                      <button
+                        type="button"
+                        className="pa-btn"
+                        style={btn('secondary', { block: true })}
+                        onClick={() => router.push('/hub/training/hand-history-upload?source=personal-assistant-leaks')}
+                      >
+                        Open Audited Hand Review
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Archived coach-mode rows are shown without the legacy client grade. */}
+                  <div className={toolStyles.instrumentPanel} style={card}>
+                    <h3 style={styles.cardHeading}>Archived Coach-Mode Records</h3>
+                    {coachLoading ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: S.sm }} aria-busy="true">
+                        <Skeleton h={56} />
+                        <Skeleton h={56} />
+                      </div>
+                    ) : coachError ? (
+                      <ErrorState title="Coach Stats Unavailable" body={coachError} onRetry={fetchCoachAccuracy} />
+                    ) : !Array.isArray(coachAccuracy?.topLeaks) || coachAccuracy.topLeaks.length === 0 ? (
+                      <p style={styles.detailBody}>
+                        No Archived Coach-Mode Records Are Available. Use Verified Training Or Upload A Hand History For An Audited Review.
+                      </p>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: S.sm }}>
+                        {coachAccuracy.topLeaks.map((spot, i) => (
+                          <button
+                            key={`${spot?.street || 'x'}-${i}`}
+                            type="button"
+                            className="leak-card pa-btn"
+                            style={styles.exampleRow}
+                            onClick={() => handleReviewExample()}
+                            aria-label={`Open audited hand review for the archived coach record on ${fmtCards(spot?.board)}`}
+                          >
+                            <span style={styles.exampleLine1}>
+                              <span style={styles.exampleCards}>{renderMiniCardChips(spot?.board)}</span>
+                              <span style={{ ...styles.exampleEv, ...numeric }}>Ungraded Archive</span>
+                            </span>
+                            <span style={styles.exampleLine2}>
+                              <span style={pill('accent')}>{String(spot?.street || '?').toUpperCase()}</span>
+                              <span style={styles.exampleBoard}>
+                                Recorded Choice: {spot?.user_pick || 'Not Available'} · Reference Not Verified
+                              </span>
+                              <ChevronRight size={16} strokeWidth={2} aria-hidden="true" style={{ color: T.textMuted, marginLeft: 'auto' }} />
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </section>
           )}
           <HubPageSummary page="personal-assistant-leaks" />
         </main>
+
+        {/* ── Unified + Add / Audit Hands 2-Option BottomSheet ── */}
+        <BottomSheet
+          open={addHandsOpen}
+          onClose={closeAddHands}
+          title="Add Or Audit Hands"
+          subtitle="Sync Completed Club Arena Hands Or Upload Live Hands"
+        >
+          <div style={{ display: 'grid', gap: S.md }}>
+            {/* Option 1: Sync Club Arena Hands (Obvious Primary Top Option for Arena Players) */}
+            <div style={styles.sheetOptionCard}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.xs }}>
+                <span style={pill('accent')}>Primary · Club Arena</span>
+                <span style={{ fontSize: F.caption, color: T.textMuted }}>Automatic Watermark Sync</span>
+              </div>
+              <strong style={{ fontSize: F.h3, color: T.text }}>Sync Club Arena Hands</strong>
+              <p style={styles.detailBody}>
+                Import And Grade Your Completed Cash And Tournament Hands Played In Club Arena With Verified Solver Matching.
+              </p>
+              <button
+                type="button"
+                className="pa-btn"
+                style={btn('primary', { block: true, disabled: isDetecting })}
+                disabled={isDetecting}
+                onClick={() => {
+                  closeAddHands();
+                  handleRunDetection();
+                }}
+              >
+                <Activity size={18} strokeWidth={2} aria-hidden="true" />
+                <span>{auditJob?.status === 'failed' && auditJob?.resumable ? 'Resume Saved Audit' : 'Sync Club Arena Hands'}</span>
+              </button>
+              {!isDetecting && userId && (
+                <button
+                  type="button"
+                  className="pa-btn"
+                  style={btn('secondary', { block: true })}
+                  onClick={() => {
+                    closeAddHands();
+                    handleFullRescan();
+                  }}
+                >
+                  <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
+                  <span>Full Re-Audit (Re-Check Older History)</span>
+                </button>
+              )}
+            </div>
+
+            {/* Option 2: Log Or Upload Live Hands (Right Below It) */}
+            <div style={styles.sheetOptionCard} data-live-spot-card="insights">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.xs }}>
+                <span style={pill('neutral')}>Live &amp; External</span>
+                <span style={{ fontSize: F.caption, color: T.textMuted }}>Isolated From Live Rewards</span>
+              </div>
+              <strong style={{ fontSize: F.h3, color: T.text }}>Log Or Upload Live Hands</strong>
+              <p style={styles.detailBody}>
+                Log A Live Poker Spot In Seconds Or Upload Hand History Files From PokerStars, GGPoker, ACR, ClubGG, Or 888Poker.
+              </p>
+              <button
+                type="button"
+                className="pa-btn"
+                style={btn('secondary', { block: true })}
+                data-live-spot-trigger="insights"
+                onClick={() => {
+                  closeAddHands();
+                  openLiveSpot('spot');
+                }}
+              >
+                <span>Log Or Upload Live Hands</span>
+              </button>
+              <button
+                type="button"
+                className="pa-btn"
+                style={btn('ghost', { block: true })}
+                onClick={() => {
+                  closeAddHands();
+                  openLiveSpot('paste');
+                }}
+              >
+                <span>Upload Or Paste .Txt Hand History File</span>
+              </button>
+            </div>
+          </div>
+        </BottomSheet>
+
+        {/* ── Advanced Filters & Practice Presets BottomSheet ── */}
+        <BottomSheet
+          open={filtersOpen}
+          onClose={closeFilters}
+          title="Filters & Practice Presets"
+          subtitle={activeScopeSummary}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: S.md }}>
+            <Segmented
+              idPrefix="sheet-leak-format"
+              label="Format (Cash And Tournament Never Mixed)"
+              value={formatFilter}
+              onChange={(val) => {
+                setQuickChip('all');
+                updateFormatFilter(val);
+              }}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'cash', label: 'Cash NLH' },
+                { value: 'tournament', label: 'Tournament NLH' },
+              ]}
+            />
+            <Segmented
+              idPrefix="sheet-leak-sort"
+              label="Sort By"
+              value={sortMode}
+              onChange={updateSortMode}
+              options={[
+                { value: 'impact', label: 'Impact' },
+                { value: 'recent', label: 'Recent' },
+                { value: 'confidence', label: 'Confidence' },
+              ]}
+            />
+            <Segmented
+              idPrefix="sheet-leak-status"
+              label="Status"
+              tone={statusFilter === 'persistent' ? 'warn' : 'accent'}
+              columns={2}
+              value={statusFilter}
+              onChange={(val) => {
+                setQuickChip('all');
+                updateStatusFilter(val);
+              }}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'persistent', label: 'Persistent' },
+                { value: 'emerging', label: 'Emerging' },
+                { value: 'improving', label: 'Improving' },
+              ]}
+            />
+            <Segmented
+              idPrefix="sheet-practice-length"
+              label="Practice Session Length"
+              value={String(practiceLength)}
+              onChange={updatePracticeLength}
+              options={[
+                { value: '5', label: '5 Spots' },
+                { value: '10', label: '10 Spots' },
+                { value: '20', label: '20 Spots' },
+              ]}
+            />
+            <Segmented
+              idPrefix="sheet-practice-pacing"
+              label="Drill Pacing"
+              value={practiceDifficulty}
+              onChange={updatePracticeDifficulty}
+              options={[
+                { value: 'fundamentals', label: '25s' },
+                { value: 'adaptive', label: '15s' },
+                { value: 'pressure', label: '10s' },
+              ]}
+            />
+            <div style={{ display: 'flex', gap: S.sm, flexWrap: 'wrap', marginTop: S.xs }}>
+              <button
+                type="button"
+                className="pa-btn"
+                style={{ ...btn('secondary'), flex: 1 }}
+                onClick={() => {
+                  handleResetAnalysisSettings();
+                  closeFilters();
+                }}
+              >
+                <span>Reset Filters</span>
+              </button>
+              <button
+                type="button"
+                className="pa-btn"
+                style={{ ...btn('primary'), flex: 1 }}
+                onClick={closeFilters}
+              >
+                <span>Apply Filters</span>
+              </button>
+            </div>
+          </div>
+        </BottomSheet>
+
+        {/* ── Leak Card 1+1 Secondary Actions Overflow BottomSheet ── */}
+        <BottomSheet
+          open={Boolean(overflowLeak)}
+          onClose={closeOverflowLeak}
+          title={overflowLeak?.title || 'Leak Actions'}
+          subtitle={overflowLeak?.situationClass || 'Secondary Actions'}
+        >
+          {overflowLeak && (
+            <div style={{ display: 'grid', gap: S.sm }}>
+              <button
+                type="button"
+                className="pa-btn"
+                style={styles.sheetActionBtn}
+                onClick={() => {
+                  const target = overflowLeak;
+                  closeOverflowLeak();
+                  handleOpenHandReview(target);
+                }}
+              >
+                <span>Review Audited Hand</span>
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="pa-btn"
+                style={styles.sheetActionBtn}
+                onClick={() => {
+                  const target = overflowLeak;
+                  closeOverflowLeak();
+                  if (target?.id) setInitialEvidenceLeakId(target.id);
+                  setTab('progress');
+                  setProgressSubsection('evidence');
+                }}
+              >
+                <span>Inspect Evidence</span>
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="pa-btn"
+                style={styles.sheetActionBtn}
+                onClick={() => {
+                  const target = overflowLeak;
+                  closeOverflowLeak();
+                  handleShareLeak(target);
+                }}
+              >
+                <span>Share Read-Only Link</span>
+                <Link2 size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+              {!isDemoLeakId(overflowLeak.id) && (
+                <button
+                  type="button"
+                  className="pa-btn"
+                  style={styles.sheetActionBtn}
+                  disabled={String(resolvingLeakId) === String(overflowLeak.id)}
+                  onClick={() => {
+                    const target = overflowLeak;
+                    closeOverflowLeak();
+                    if (target.status === 'resolved') handleReopen(target);
+                    else handleMarkResolved(target);
+                  }}
+                >
+                  <span>{overflowLeak.status === 'resolved' ? 'Reopen Leak' : 'Mark Resolved'}</span>
+                  <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                className="pa-btn"
+                style={styles.sheetActionBtn}
+                onClick={() => {
+                  const id = overflowLeak.id;
+                  closeOverflowLeak();
+                  setSelectedLeakId(id);
+                }}
+              >
+                <span>Details</span>
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </BottomSheet>
+
+        {/* ── Live spot logger + external hand-history import ── */}
+        {liveSpotOpen && (
+          <LeakErrorBoundary label="The live spot logger">
+            <LiveSpotQuickEntry
+              open
+              initialTab={liveSpotTab}
+              onClose={closeLiveSpot}
+              onAnalyzed={() => { refetchLeaks?.(); refetchStats?.(); }}
+            />
+          </LeakErrorBoundary>
+        )}
+
+        {/* ── Live announcement region for review session ── */}
+        <span className="pa-vh" role="status" aria-live="polite">
+          {reviewAnnouncement}
+        </span>
 
         {/* ── Review drill (the existing sandbox drill loop, not a second one) ── */}
         {reviewSession && (
@@ -2719,6 +5234,7 @@ export default function LeakFinderPage() {
             <QuickSpotDrill
               customParams={reviewSession.params}
               reviewLeakId={reviewSession.leakId}
+              practiceDifficulty={practiceDifficulty}
               onReviewComplete={handleReviewComplete}
               onClose={closeReviewSession}
             />
@@ -2737,11 +5253,11 @@ export default function LeakFinderPage() {
             <button
               type="button"
               className="pa-btn"
-              aria-label="Copy link to this leak"
+              aria-label="Copy Link To This Leak"
               onClick={() => handleShareLeak(selectedLeak)}
               style={iconBtn({ color: T.textMuted })}
             >
-              <Link2 size={18} strokeWidth={2} />
+              <Link2 size={18} strokeWidth={2} aria-hidden="true" />
             </button>
           ) : null}
         >
@@ -2751,6 +5267,7 @@ export default function LeakFinderPage() {
                 leak={selectedLeak}
                 onOpenHandReview={handleOpenHandReview}
                 onReviewExample={handleReviewExample}
+                onOpenOnTable={handleOpenLeakOnTable}
                 onStartReview={handleStartReview}
                 onTrainDrills={handleTrainDrills}
                 onMarkResolved={handleMarkResolved}
@@ -2766,24 +5283,24 @@ export default function LeakFinderPage() {
           .leak-card {
             -webkit-tap-highlight-color: transparent;
             touch-action: manipulation;
-            transition: transform .12s ease, background .12s ease, border-color .12s ease;
           }
           .leak-card:active {
-            transform: scale(0.985);
             background: rgba(255, 255, 255, 0.06);
           }
           .leak-card:focus-visible {
             outline: 2px solid ${T.accent};
             outline-offset: 2px;
           }
+          .leak-search-wrap:focus-within {
+            border-color: #56d8ff;
+            outline: 2px solid #83deff;
+            outline-offset: 1px;
+          }
           .leaks-page {
-            background-image:
-              linear-gradient(rgba(99,231,255,.025) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(99,231,255,.02) 1px, transparent 1px);
-            background-size: 28px 28px;
+            background-color: #040D18;
           }
           .leak-skeleton {
-            animation: leakSkeletonPulse 1.4s ease-in-out infinite;
+            opacity: 0.5;
           }
           @keyframes leakSkeletonPulse {
             0%, 100% { opacity: 0.35; }
@@ -2801,38 +5318,51 @@ export default function LeakFinderPage() {
             top: 0;
             bottom: 0;
             left: 0;
-            width: 40%;
+            width: 100%;
+            opacity: 0.6;
             border-radius: ${R.pill}px;
             background: linear-gradient(90deg, ${T.accent}, ${T.accentPress});
-            animation: leakProgressSlide 1.2s ease-in-out infinite;
           }
           @keyframes leakProgressSlide {
             0% { transform: translateX(-110%); }
             100% { transform: translateX(300%); }
           }
-          @media (prefers-reduced-motion: reduce) {
-            .leak-skeleton { animation: none; opacity: 0.5; }
-            .leak-progress > span { animation: none; width: 100%; opacity: 0.5; }
-            .leak-card:active { transform: none; }
-            *, *::before, *::after {
-              animation-duration: 0.01ms !important;
-              animation-iteration-count: 1 !important;
-              transition-duration: 0.01ms !important;
-              scroll-behavior: auto !important;
+          @media (prefers-reduced-motion: no-preference) {
+            .leak-card {
+              transition: transform .12s ease, background .12s ease, border-color .12s ease;
+            }
+            .leak-card:active {
+              transform: scale(0.985);
+            }
+            .leak-skeleton {
+              animation: leakSkeletonPulse 1.4s ease-in-out infinite;
+            }
+            .leak-progress > span {
+              width: 40%;
+              opacity: 1;
+              animation: leakProgressSlide 1.2s ease-in-out infinite;
+            }
+            .leak-progress-fill {
+              transition: transform .24s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .leak-switch-track {
+              transition: background .14s ease;
+            }
+            .leak-switch-knob {
+              transition: transform .14s cubic-bezier(0.22, 1, 0.36, 1);
             }
           }
           /* The shell carries its padding as an inline style, which a plain
              rule cannot override · hence !important on this one declaration. */
           @media (min-width: 769px) {
             .leaks-shell {
-              padding-left: max(24px, env(safe-area-inset-left, 0px)) !important;
-              padding-right: max(24px, env(safe-area-inset-right, 0px)) !important;
+              max-width: 820px !important;
+              padding-left: max(20px, env(safe-area-inset-left, 0px)) !important;
+              padding-right: max(20px, env(safe-area-inset-right, 0px)) !important;
             }
-            .leak-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
-            .leak-list-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px !important; }
-            .leak-insights-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-            .leak-insights-grid > :first-child,
-            .leak-insights-grid > :last-child { grid-column: 1 / -1; }
+            .leak-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+            .leak-list-grid { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 12px !important; }
+            .leak-insights-grid { display: grid !important; grid-template-columns: minmax(0, 1fr); align-items: start; }
           }
         ` }} />
       </div>
@@ -2905,33 +5435,11 @@ const styles = {
   },
   shell: {
     width: '100%',
-    maxWidth: 1180,
+    maxWidth: 620,
     margin: '0 auto',
     boxSizing: 'border-box',
-    padding: `${S.lg}px max(${S.lg}px, env(safe-area-inset-left, 0px))`,
-    paddingBottom: 'calc(72px + env(safe-area-inset-bottom, 0px))',
-  },
-
-  pageHeader: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: S.sm,
-    marginBottom: S.lg,
-  },
-  pageTitle: {
-    fontSize: 'clamp(32px, 5vw, 48px)',
-    fontWeight: 600,
-    fontFamily: DISPLAY_FONT,
-    letterSpacing: '-0.02em',
-    color: T.text,
-    margin: 0,
-    lineHeight: 1.2,
-  },
-  pageSub: {
-    fontSize: F.bodySm,
-    color: T.textMuted,
-    margin: '4px 0 0',
-    lineHeight: 1.45,
+    padding: `10px max(8px, env(safe-area-inset-left, 0px))`,
+    paddingBottom: 'max(18px, env(safe-area-inset-bottom, 0px))',
   },
   integrityBadge: {
     display: 'inline-flex',
@@ -3001,8 +5509,9 @@ const styles = {
     minHeight: 44,
     padding: S.md,
     boxSizing: 'border-box',
-    background: T.surface2,
-    border: `1px solid ${T.border}`,
+    background: 'linear-gradient(180deg, #1d3249, #0e1e30 45%, #071320 82%, #102438)',
+    border: '3px solid transparent',
+    borderImage: "url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch",
     borderRadius: R.sm,
     cursor: 'pointer',
     font: 'inherit',
@@ -3048,7 +5557,7 @@ const styles = {
     padding: S.sm,
     borderRadius: R.sm,
     background: T.warnSoft,
-    border: '1px solid rgba(255,198,109,0.4)',
+    border: '1px solid rgba(86,216,255,0.45)',
     fontSize: F.caption,
     color: T.warn,
     lineHeight: 1.45,
@@ -3083,7 +5592,7 @@ const styles = {
   demoBanner: {
     ...card,
     background: T.warnSoft,
-    borderColor: 'rgba(255,198,109,0.45)',
+    borderColor: 'rgba(86,216,255,0.48)',
     marginBottom: S.md,
     display: 'flex',
     flexDirection: 'column',
@@ -3287,7 +5796,7 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     gap: S.md,
-    padding: S.lg,
+    padding: S.md,
   },
   leakCardBody: {
     display: 'flex',
@@ -3311,23 +5820,31 @@ const styles = {
   },
   leakCardDemo: {
     borderStyle: 'dashed',
-    borderColor: 'rgba(255,198,109,0.45)',
+    borderColor: 'rgba(86,216,255,0.48)',
   },
   leakCardHeader: {
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: S.sm,
     width: '100%',
     minWidth: 0,
   },
   leakCardTitle: {
-    flex: 1,
+    flex: '1 1 180px',
     minWidth: 0,
     fontSize: F.h3,
     fontWeight: 700,
     fontFamily: DISPLAY_FONT,
     color: T.text,
     lineHeight: 1.3,
+  },
+  leakCardFinding: {
+    fontSize: F.bodySm,
+    fontWeight: 600,
+    color: '#F1F5FC',
+    lineHeight: 1.45,
   },
   leakCardMetrics: {
     display: 'flex',
@@ -3372,6 +5889,71 @@ const styles = {
     color: T.warn,
     lineHeight: 1.4,
   },
+  onePlusOneBar: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: S.sm,
+    width: '100%',
+    paddingTop: S.xs,
+    borderTop: '1px solid rgba(140, 161, 180, 0.16)',
+  },
+  overflowIconBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    width: 44,
+    height: 44,
+    padding: 0,
+    borderRadius: R.sm,
+    border: '3px solid transparent',
+    borderImage: "url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch",
+    background: 'linear-gradient(180deg, #263F58, #112338 39%, #071420 77%, #12283C)',
+    color: '#E4EEF7',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    flexShrink: 0,
+  },
+  sheetOptionCard: {
+    ...cardCompact,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: S.sm,
+    padding: S.md,
+  },
+  sheetActionBtn: {
+    ...btn('secondary', { block: true }),
+    minHeight: 48,
+    justifyContent: 'space-between',
+    borderColor: 'rgba(140, 161, 180, 0.24)',
+    background: '#08101A',
+  },
+  evidenceSummaryGrid: {
+    margin: `${S.sm}px 0 0`,
+    padding: 0,
+    display: 'grid',
+    gap: 6,
+  },
+  evidenceSummaryRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: S.sm,
+    paddingBottom: 6,
+    borderBottom: '1px solid rgba(140, 161, 180, 0.16)',
+  },
+  evidenceSummaryLabel: {
+    fontSize: F.caption,
+    fontWeight: 700,
+    color: T.textMuted,
+  },
+  evidenceSummaryValue: {
+    margin: 0,
+    fontSize: F.caption,
+    fontWeight: 700,
+    color: T.text,
+    textAlign: 'right',
+  },
 
   disclosureBtn: {
     ...btn('secondary', { block: true }),
@@ -3414,9 +5996,10 @@ const styles = {
   },
   progressFill: {
     display: 'block',
+    width: '100%',
     height: '100%',
     borderRadius: 999,
-    transition: 'width .3s ease',
+    transformOrigin: 'left center',
   },
   progressHeaderRow: {
     display: 'flex',
@@ -3686,6 +6269,27 @@ const styles = {
     color: T.danger,
     flexShrink: 0,
   },
+  miniCardRow: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 4,
+    verticalAlign: 'middle',
+  },
+  miniCardChip: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '1px 6px',
+    borderRadius: 5,
+    border: '1px solid rgba(140, 161, 180, 0.35)',
+    background: '#060E18',
+    fontFamily: DATA_FONT,
+    fontSize: 12,
+    fontWeight: 800,
+    lineHeight: 1.25,
+    letterSpacing: '0.01em',
+  },
 
   // Fix cards
   fixGrid: {
@@ -3763,13 +6367,11 @@ const styles = {
     alignItems: 'center',
     padding: 3,
     boxSizing: 'border-box',
-    transition: 'background .12s ease',
   },
   switchKnob: {
     width: 20,
     height: 20,
     borderRadius: '50%',
     background: '#FFFFFF',
-    transition: 'transform .12s ease',
   },
 };

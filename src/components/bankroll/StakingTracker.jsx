@@ -1,32 +1,64 @@
+import BankrollHeaderAdd from './BankrollHeaderAdd';
 /**
  * STAKING TRACKER
  * SmarterPoker Dark UI — Manage backer arrangements and staking sessions
  * Matches TripTracker/SeriesTracker styling
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { GRADIENTS, METAL } from './metalStyles';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { usePendingDeletes, scheduleDelete } from './usePendingDeletes';
+import { withoutHidden } from '../../lib/bankroll/pendingDeletes.mjs';
+import StakingSharePanel from './StakingSharePanel';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     fetchStakingArrangements,
     createStakingArrangement,
     updateStakingArrangement,
-    deleteStakingArrangement,
     deactivateAllArrangements,
-    fetchStakingSessions,
-    createStakingSession,
-    getStakingStats,
-    fetchLedgerEntries,
+    loadStakingDeal,
+    linkStakingSession,
+    unlinkStakingSession,
 } from '../../lib/bankroll/bankrollSelectors';
-import { formatCurrency } from '../../lib/bankroll/currencyUtils';
+import { buildStakingStatementCsv, normaliseStakingTerms, replayStakingDeal } from '../../lib/bankroll/stakingMath.mjs';
 import toast from '../../stores/toastStore';
+import { localDay, parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
+import { formatCurrency, formatSplit } from '../../lib/bankroll/currencyUtils';
 
-export default function StakingTracker({ userId, refreshTrigger }) {
-    const [arrangements, setArrangements] = useState([]);
+const CATEGORY_LABELS = {
+    poker_cash: 'Cash',
+    poker_mtt: 'MTT',
+    casino_table: 'Casino',
+    slots: 'Slots',
+    sports: 'Sports',
+};
+
+// Staking settles to the cent: whole-dollar rounding showed two $425 shares of
+// an $851 session. Whole amounts stay short, anything else shows cents
+// (currencyUtils' 'auto' cents variant, which also follows Display EUR).
+const formatStake = (amount, displayEUR) => formatCurrency(Number(amount) || 0, displayEUR, { cents: 'auto' });
+// Gross, your share, backer share: in euros the two shares still add up to the
+// gross on screen (see formatSplit).
+const formatShares = (gross, player, backer, displayEUR) => formatSplit(Number(gross) || 0, Number(player) || 0, Number(backer) || 0, displayEUR, { cents: 'auto' });
+
+const shortDay = (day, withYear = false) => day
+    ? parseLedgerDay(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) })
+    : '';
+
+export default function StakingTracker({ userId, refreshTrigger, displayEUR = false }) {
+    const [loadedArrangements, setArrangements] = useState([]);
+    const { hidden } = usePendingDeletes(userId);
+    const arrangements = useMemo(() => withoutHidden(loadedArrangements, hidden, 'staking_deal'), [loadedArrangements, hidden]);
     const [activeArrangement, setActiveArrangement] = useState(null);
     const [sessions, setSessions] = useState([]);
     const [stats, setStats] = useState({ totalGrossResult: 0, playerShare: 0, backerShare: 0, sessionCount: 0 });
     const [unlinkedEntries, setUnlinkedEntries] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [currentMakeup, setCurrentMakeup] = useState(0);
+    const [formError, setFormError] = useState('');
+    const [busyId, setBusyId] = useState(null);
+    const [confirmUnlink, setConfirmUnlink] = useState(null);
 
     // Modal state
     const [showModal, setShowModal] = useState(false);
@@ -37,10 +69,6 @@ export default function StakingTracker({ userId, refreshTrigger }) {
     const [confirmEnd, setConfirmEnd] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(null);
 
-    // Link session state
-    const [showLinkModal, setShowLinkModal] = useState(false);
-    const [linkingEntry, setLinkingEntry] = useState(null);
-
     // Form
     const [form, setForm] = useState({
         backer_name: '',
@@ -49,13 +77,14 @@ export default function StakingTracker({ userId, refreshTrigger }) {
         split_percentage: 50,
         markup_percentage: 0,
         starting_makeup: 0,
-        start_date: new Date().toISOString().split('T')[0],
+        start_date: localDay(),
         notes: '',
     });
 
     const loadData = useCallback(async () => {
-        if (!userId) return;
+        if (!userId) { setIsLoading(false); return; }
         setIsLoading(true);
+        setLoadError('');
         try {
             const arr = await fetchStakingArrangements(userId);
             setArrangements(arr);
@@ -64,31 +93,20 @@ export default function StakingTracker({ userId, refreshTrigger }) {
             setActiveArrangement(active);
 
             if (active) {
-                const [sessData, statsData] = await Promise.all([
-                    fetchStakingSessions(active.id),
-                    getStakingStats(active.id),
-                ]);
-                setSessions(sessData);
-                setStats(statsData);
-
-                // Find ledger entries not yet linked to a staking session
-                try {
-                    const allEntries = await fetchLedgerEntries(userId, { limit: 50 });
-                    const linkedIds = new Set(sessData.map(s => s.ledger_entry_id));
-                    const unlinked = allEntries.filter(e =>
-                        !linkedIds.has(e.id) &&
-                        e.category !== 'expense' &&
-                        new Date(e.entry_date) >= new Date(active.start_date)
-                    );
-                    setUnlinkedEntries(unlinked);
-                } catch { setUnlinkedEntries([]); }
+                const deal = await loadStakingDeal(userId, active, arr.map(a => a.id));
+                setSessions(deal.sessions);
+                setStats(deal.totals);
+                setCurrentMakeup(deal.currentMakeup);
+                setUnlinkedEntries(deal.linkable);
             } else {
                 setSessions([]);
                 setStats({ totalGrossResult: 0, playerShare: 0, backerShare: 0, sessionCount: 0 });
+                setCurrentMakeup(0);
                 setUnlinkedEntries([]);
             }
         } catch (err) {
             console.warn('Error loading staking data:', err);
+            setLoadError('Your Staking Deals Could Not Be Loaded.');
         } finally {
             setIsLoading(false);
         }
@@ -107,7 +125,7 @@ export default function StakingTracker({ userId, refreshTrigger }) {
             split_percentage: 50,
             markup_percentage: 0,
             starting_makeup: 0,
-            start_date: new Date().toISOString().split('T')[0],
+            start_date: localDay(),
             notes: '',
         });
         setShowModal(true);
@@ -119,27 +137,31 @@ export default function StakingTracker({ userId, refreshTrigger }) {
             backer_name: arr.backer_name || '',
             backer_email: arr.backer_email || '',
             backer_phone: arr.backer_phone || '',
-            split_percentage: arr.split_percentage || 50,
+            split_percentage: arr.split_percentage ?? 50,
             markup_percentage: arr.markup_percentage || 0,
             starting_makeup: arr.starting_makeup || 0,
-            start_date: arr.start_date || new Date().toISOString().split('T')[0],
+            start_date: arr.start_date || localDay(),
             notes: arr.notes || '',
         });
+        setFormError('');
         setShowModal(true);
     };
 
     const handleSave = async () => {
-        if (!form.backer_name.trim()) return;
+        if (!form.backer_name.trim() || saving) return;
+        const { terms, error } = normaliseStakingTerms(form);
+        if (error) { setFormError(error); return; }
+        if (!form.start_date) { setFormError('Choose The Date The Deal Started.'); return; }
+        setFormError('');
         setSaving(true);
         try {
             if (editingArrangement) {
+                // Changed terms re-apply to every linked session when the deal reloads.
                 await updateStakingArrangement(editingArrangement.id, {
-                    backer_name: form.backer_name,
+                    backer_name: form.backer_name.trim(),
                     backer_email: form.backer_email || null,
                     backer_phone: form.backer_phone || null,
-                    split_percentage: parseInt(form.split_percentage),
-                    markup_percentage: parseInt(form.markup_percentage) || 0,
-                    starting_makeup: parseFloat(form.starting_makeup) || 0,
+                    ...terms,
                     start_date: form.start_date,
                     notes: form.notes || null,
                 });
@@ -148,12 +170,10 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                 // Deactivate any existing active arrangement
                 await deactivateAllArrangements(userId);
                 await createStakingArrangement(userId, {
-                    backer_name: form.backer_name,
+                    backer_name: form.backer_name.trim(),
                     backer_email: form.backer_email || null,
                     backer_phone: form.backer_phone || null,
-                    split_percentage: parseInt(form.split_percentage),
-                    markup_percentage: parseInt(form.markup_percentage) || 0,
-                    starting_makeup: parseFloat(form.starting_makeup) || 0,
+                    ...terms,
                     start_date: form.start_date,
                     notes: form.notes || null,
                 });
@@ -174,7 +194,7 @@ export default function StakingTracker({ userId, refreshTrigger }) {
         try {
             await updateStakingArrangement(activeArrangement.id, {
                 is_active: false,
-                end_date: new Date().toISOString().split('T')[0],
+                end_date: localDay(),
             });
             toast.success('Arrangement completed');
             setConfirmEnd(false);
@@ -185,59 +205,88 @@ export default function StakingTracker({ userId, refreshTrigger }) {
         }
     };
 
-    const handleDelete = async (id) => {
-        try {
-            await deleteStakingArrangement(id);
-            toast.success('Arrangement deleted');
-            setConfirmDelete(null);
-            loadData();
-        } catch (err) {
-            console.warn('Error deleting arrangement:', err);
-            toast.error('Failed to delete');
-        }
+    // Hidden now with Undo; the one delete call is sent when the window
+    // closes, then 'bankroll-entry-deleted' reloads this view.
+    const handleDelete = (id) => {
+        setConfirmDelete(null);
+        scheduleDelete(userId, 'staking_deal', id, 'Arrangement Deleted');
     };
 
     const handleLinkEntry = async (entry) => {
-        if (!activeArrangement) return;
+        if (!activeArrangement || busyId) return;
+        setBusyId(entry.id);
         try {
-            const net = (entry.gross_out || 0) - (entry.gross_in || 0);
-            await createStakingSession({
-                arrangement_id: activeArrangement.id,
-                ledger_entry_id: entry.id,
-                gross_result: net,
-                split_percentage: activeArrangement.split_percentage,
-                current_makeup: activeArrangement.current_makeup || 0,
-            });
+            await linkStakingSession({ ...activeArrangement, current_makeup: currentMakeup }, entry);
             toast.success('Session linked to staking arrangement');
-            setShowLinkModal(false);
-            setLinkingEntry(null);
-            loadData();
         } catch (err) {
             console.warn('Error linking entry:', err);
-            toast.error('Failed to link session');
+            toast.error(err?.message?.startsWith('That Session') || err?.message?.startsWith('Only Poker') ? err.message : 'Failed to link session');
+        } finally {
+            setBusyId(null);
+            loadData();
         }
+    };
+
+    const handleUnlink = async (session) => {
+        if (busyId) return;
+        setBusyId(session.id);
+        try {
+            await unlinkStakingSession(session.id);
+            toast.success('Session removed from this deal');
+        } catch (err) {
+            console.warn('Error unlinking session:', err);
+            toast.error('Failed to remove session');
+        } finally {
+            setBusyId(null);
+            setConfirmUnlink(null);
+            loadData();
+        }
+    };
+
+    const handleExport = () => {
+        if (!activeArrangement) return;
+        const replay = replayStakingDeal({
+            startingMakeup: activeArrangement.starting_makeup,
+            splitPercentage: activeArrangement.split_percentage,
+            sessions,
+        });
+        const csv = buildStakingStatementCsv(activeArrangement, replay, CATEGORY_LABELS);
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'staking-' + (activeArrangement.backer_name || 'deal').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-' + localDay() + '.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
 
     // --- RENDER ---
 
+    const [grossText, playerText, backerText] = formatShares(stats.totalGrossResult, stats.playerShare, stats.backerShare, displayEUR);
+
     if (isLoading) {
         return (
-            <div style={styles.container}>
+            <div className="sd-panel" style={styles.container}>
                 <div style={styles.loadingState}>Loading Staking Data...</div>
             </div>
         );
     }
 
-    const CATEGORY_LABELS = {
-        poker_cash: 'Cash',
-        poker_mtt: 'MTT',
-        casino_table: 'Casino',
-        slots: 'Slots',
-        sports: 'Sports',
-    };
+    if (loadError) {
+        return (
+            <div className="sd-panel" style={styles.container}>
+                <div role="alert" style={styles.loadingState}>
+                    <p style={{ margin: '0 0 12px' }}>{loadError}</p>
+                    <button type="button" onClick={loadData} style={styles.addBtn}>Retry</button>
+                </div>
+            </div>
+        );
+    }
 
     return (
-        <div style={styles.container}>
+        <div className="sd-panel" style={styles.container}>
+            {activeArrangement && <BankrollHeaderAdd label="New Staking Deal" onClick={handleAddNew} />}
             {/* Header */}
             <div style={styles.header}>
                 <h3 style={styles.headerTitle}>Staking Tracker</h3>
@@ -251,7 +300,7 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                             <div style={styles.liveBadge}>● ACTIVE DEAL</div>
                             <h3 style={styles.backerName}>{activeArrangement.backer_name}</h3>
                             <div style={styles.activeMeta}>
-                                Started {new Date(activeArrangement.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                Started {shortDay(activeArrangement.start_date, true)}
                                 {activeArrangement.backer_email && ` · ${activeArrangement.backer_email}`}
                             </div>
                         </div>
@@ -283,29 +332,29 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                                 ...styles.statValue,
                                 color: stats.totalGrossResult >= 0 ? '#22c55e' : '#ef4444'
                             }}>
-                                {formatCurrency(stats.totalGrossResult)}
+                                {grossText}
                             </div>
                         </div>
                         <div style={styles.statBox}>
                             <div style={styles.statLabel}>YOUR SHARE</div>
                             <div style={{ ...styles.statValue, color: '#22c55e' }}>
-                                {formatCurrency(stats.playerShare)}
+                                {playerText}
                             </div>
                         </div>
                         <div style={styles.statBox}>
                             <div style={styles.statLabel}>BACKER SHARE</div>
                             <div style={{ ...styles.statValue, color: '#3b82f6' }}>
-                                {formatCurrency(stats.backerShare)}
+                                {backerText}
                             </div>
                         </div>
                         <div style={styles.statBox}>
                             <div style={styles.statLabel}>MAKEUP</div>
                             <div style={{
                                 ...styles.statValue,
-                                color: (activeArrangement.current_makeup || 0) > 0 ? '#ef4444' : '#22c55e'
+                                color: currentMakeup > 0 ? '#ef4444' : '#22c55e'
                             }}>
-                                {(activeArrangement.current_makeup || 0) > 0
-                                    ? `-${formatCurrency(activeArrangement.current_makeup)}`
+                                {currentMakeup > 0
+                                    ? `-${formatStake(currentMakeup, displayEUR)}`
                                     : 'Clear'
                                 }
                             </div>
@@ -317,25 +366,44 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                         <div style={styles.sessionsSection}>
                             <div style={styles.sectionTitle}>Linked Sessions ({sessions.length})</div>
                             <div style={styles.sessionsScroll}>
-                                {sessions.map(s => (
+                                {sessions.map(s => { const [sGross, sPlayer, sBacker] = formatShares(s.gross_result, s.player_share, s.backer_share, displayEUR); return (
                                     <div key={s.id} style={styles.sessionRow}>
                                         <div style={styles.sessionInfo}>
                                             <span style={styles.sessionDate}>
-                                                {new Date(s.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                                {shortDay(s.entry_date) || shortDay(s.created_at)}
                                             </span>
+                                            {s.category && (
+                                                <span style={styles.sessionCat}>{CATEGORY_LABELS[s.category] || s.category}</span>
+                                            )}
                                             <span style={{
                                                 ...styles.sessionNet,
                                                 color: s.gross_result >= 0 ? '#22c55e' : '#ef4444'
                                             }}>
-                                                {formatCurrency(s.gross_result)}
+                                                {sGross}
                                             </span>
                                         </div>
                                         <div style={styles.sessionSplits}>
-                                            <span style={{ color: '#22c55e', fontSize: 14 }}>You: {formatCurrency(s.player_share)}</span>
-                                            <span style={{ color: '#3b82f6', fontSize: 14 }}>Backer: {formatCurrency(s.backer_share)}</span>
+                                            <span style={{ color: '#22c55e', fontSize: 14 }}>You: {sPlayer}</span>
+                                            <span style={{ color: '#3b82f6', fontSize: 14 }}>Backer: {sBacker}</span>
+                                            {confirmUnlink === s.id ? (
+                                                <span style={styles.unlinkConfirm}>
+                                                    <button type="button" onClick={() => handleUnlink(s)} disabled={!!busyId} style={styles.confirmYesSmall}>Remove</button>
+                                                    <button type="button" onClick={() => setConfirmUnlink(null)} style={styles.confirmNoSmall}>Keep</button>
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfirmUnlink(s.id)}
+                                                    disabled={!!busyId}
+                                                    aria-label={'Remove The ' + (shortDay(s.entry_date) || 'Linked') + ' Session From This Deal'}
+                                                    style={styles.unlinkBtn}
+                                                >
+                                                    Unlink
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
-                                ))}
+                                ); })}
                             </div>
                         </div>
                     )}
@@ -346,12 +414,12 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                             <div style={styles.sectionTitle}>Unlinked Sessions ({unlinkedEntries.length})</div>
                             <div style={styles.sessionsScroll}>
                                 {unlinkedEntries.map(entry => {
-                                    const net = (entry.gross_out || 0) - (entry.gross_in || 0);
+                                    const net = entry.net_result ?? (entry.gross_out || 0) - (entry.gross_in || 0);
                                     return (
                                         <div key={entry.id} style={styles.sessionRow}>
                                             <div style={styles.sessionInfo}>
                                                 <span style={styles.sessionDate}>
-                                                    {new Date(entry.entry_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                                    {shortDay(entry.entry_date)}
                                                 </span>
                                                 <span style={styles.sessionCat}>
                                                     {CATEGORY_LABELS[entry.category] || entry.category}
@@ -360,20 +428,29 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                                                     ...styles.sessionNet,
                                                     color: net >= 0 ? '#22c55e' : '#ef4444'
                                                 }}>
-                                                    {formatCurrency(net)}
+                                                    {formatStake(net, displayEUR)}
                                                 </span>
                                             </div>
                                             <button
+                                                type="button"
                                                 onClick={() => handleLinkEntry(entry)}
-                                                style={styles.linkBtn}
+                                                disabled={!!busyId}
+                                                aria-label={'Link The ' + shortDay(entry.entry_date) + ' Session To This Deal'}
+                                                style={{ ...styles.linkBtn, opacity: busyId ? 0.5 : 1 }}
                                             >
-                                                Link
+                                                {busyId === entry.id ? 'Linking...' : 'Link'}
                                             </button>
                                         </div>
                                     );
                                 })}
                             </div>
                         </div>
+                    )}
+
+                    {sessions.length === 0 && unlinkedEntries.length === 0 && (
+                        <p style={styles.noSessions}>
+                            No Poker Sessions Logged Since {shortDay(activeArrangement.start_date, true)} Yet. Log A Cash Game Or Tournament And Link It Here.
+                        </p>
                     )}
 
                     {/* Actions */}
@@ -389,6 +466,11 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                                 <button onClick={() => setConfirmEnd(true)} style={styles.completeBtn}>
                                     ✓ End Deal
                                 </button>
+                                {sessions.length > 0 && (
+                                    <button type="button" onClick={handleExport} style={styles.editBtn}>
+                                        Export Statement
+                                    </button>
+                                )}
                             </>
                         ) : (
                             <AnimatePresence>
@@ -405,12 +487,16 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                             </AnimatePresence>
                         )}
                     </div>
+
+                    <StakingSharePanel userId={userId} arrangement={activeArrangement} sessionCount={sessions.length} />
                 </div>
             ) : (
                 <div style={styles.emptyState}>
                     <p style={styles.emptyTitle}>No Active Staking Deal</p>
                     <p style={styles.emptyHint}>Track Backer Relationships, Profit Splits & Makeup</p>
-                    <button onClick={handleAddNew} style={styles.addBtn}>+ New Deal</button>
+                    <BankrollHeaderAdd label="New Staking Deal" onClick={handleAddNew}>
+                        <button onClick={handleAddNew} style={styles.addBtn}>+ New Deal</button>
+                    </BankrollHeaderAdd>
                 </div>
             )}
 
@@ -424,7 +510,8 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                                 <div style={styles.pastName}>{arr.backer_name}</div>
                                 <div style={styles.pastMeta}>
                                     {arr.split_percentage}% / {100 - arr.split_percentage}%
-                                    {arr.end_date && ` · Ended ${new Date(arr.end_date).toLocaleDateString()}`}
+                                    {arr.end_date && ` · Ended ${shortDay(arr.end_date, true)}`}
+                                    {Number(arr.current_makeup) > 0 && ` · Makeup ${formatStake(arr.current_makeup, displayEUR)}`}
                                 </div>
                             </div>
                             <div style={styles.pastActions}>
@@ -434,7 +521,7 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                                         <button onClick={() => setConfirmDelete(null)} style={styles.confirmNoSmall}>Cancel</button>
                                     </>
                                 ) : (
-                                    <button onClick={() => setConfirmDelete(arr.id)} style={styles.deleteBtn}>✕</button>
+                                    <button type="button" onClick={() => setConfirmDelete(arr.id)} aria-label={'Delete The Deal With ' + arr.backer_name} style={styles.deleteBtn}>✕</button>
                                 )}
                             </div>
                         </div>
@@ -456,7 +543,7 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.95 }}
-                            style={styles.modal}
+                            className="sd-panel" style={styles.modal}
                             onClick={e => e.stopPropagation()}
                         >
                             <h3 style={styles.modalTitle}>
@@ -498,7 +585,7 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                                     <label style={styles.formLabel}>Your Split %</label>
                                     <input
                                         type="number"
-                                        min="0" max="100"
+                                        min="0" max="100" step="1" inputMode="numeric"
                                         value={form.split_percentage}
                                         onChange={e => setForm({ ...form, split_percentage: e.target.value })}
                                         style={styles.formInput}
@@ -508,7 +595,7 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                                     <label style={styles.formLabel}>Backer Split %</label>
                                     <input
                                         type="number"
-                                        value={100 - parseInt(form.split_percentage || 0)}
+                                        value={(() => { const n = Number(form.split_percentage); return form.split_percentage !== '' && Number.isInteger(n) && n >= 0 && n <= 100 ? 100 - n : ''; })()}
                                         disabled
                                         style={{ ...styles.formInput, opacity: 0.5 }}
                                     />
@@ -528,9 +615,10 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                                     />
                                 </div>
                                 <div>
-                                    <label style={styles.formLabel}>Starting Makeup</label>
+                                    <label style={styles.formLabel}>Starting Makeup ($)</label>
                                     <input
                                         type="number"
+                                        min="0" step="0.01" inputMode="decimal"
                                         value={form.starting_makeup}
                                         onChange={e => setForm({ ...form, starting_makeup: e.target.value })}
                                         placeholder="0"
@@ -559,6 +647,8 @@ export default function StakingTracker({ userId, refreshTrigger }) {
                                     />
                                 </div>
                             </div>
+
+                            {formError && <p role="alert" style={styles.formError}>{formError}</p>}
 
                             <div style={styles.modalActions}>
                                 <button onClick={() => setShowModal(false)} style={styles.cancelBtn}>
@@ -605,13 +695,13 @@ const styles = {
     headerTitle: {
         fontSize: 17,
         fontWeight: 700,
-        color: '#e4e6eb',
+        color: '#edf6ff',
         margin: 0,
     },
     addBtn: {
-        background: '#3b82f6',
-        color: '#fff',
-        border: 'none',
+        background: GRADIENTS.cyanAction,
+        color: '#edf6ff',
+        border: `1px solid ${METAL.highlight}`,
         borderRadius: 8,
         padding: '8px 16px',
         fontSize: 14,
@@ -660,12 +750,12 @@ const styles = {
     splitValue: {
         fontSize: 20,
         fontWeight: 800,
-        color: '#e4e6eb',
+        color: '#edf6ff',
     },
     splitLabel: {
         fontSize: 14,
         fontWeight: 600,
-        color: '#64748b',
+        color: '#9aaec3',
         letterSpacing: 0.8,
         marginTop: 2,
     },
@@ -687,7 +777,7 @@ const styles = {
     statLabel: {
         fontSize: 14,
         fontWeight: 600,
-        color: '#64748b',
+        color: '#9aaec3',
         letterSpacing: 0.5,
         marginBottom: 2,
     },
@@ -715,6 +805,8 @@ const styles = {
     },
     sessionRow: {
         display: 'flex',
+        flexWrap: 'wrap',
+        gap: 6,
         justifyContent: 'space-between',
         alignItems: 'center',
         background: 'rgba(0,0,0,0.25)',
@@ -730,7 +822,7 @@ const styles = {
     },
     sessionDate: {
         fontSize: 14,
-        color: '#64748b',
+        color: '#9aaec3',
         fontWeight: 500,
     },
     sessionCat: {
@@ -743,7 +835,32 @@ const styles = {
     },
     sessionSplits: {
         display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
         gap: 12,
+    },
+    unlinkBtn: {
+        background: 'transparent',
+        color: '#9aaec3',
+        border: '1px solid rgba(255,255,255,0.15)',
+        borderRadius: 4,
+        padding: '3px 8px',
+        fontSize: 14,
+        cursor: 'pointer',
+    },
+    unlinkConfirm: {
+        display: 'inline-flex',
+        gap: 6,
+    },
+    noSessions: {
+        fontSize: 14,
+        color: '#9aaec3',
+        margin: '0 0 14px',
+    },
+    formError: {
+        color: '#f87171',
+        fontSize: 14,
+        margin: '12px 0 0',
     },
     linkBtn: {
         background: 'rgba(59,130,246,0.15)',
@@ -764,9 +881,9 @@ const styles = {
         alignItems: 'center',
     },
     editBtn: {
-        background: 'rgba(59, 130, 246, 0.15)',
-        color: '#3b82f6',
-        border: '2px solid rgba(59, 130, 246, 0.3)',
+        background: GRADIENTS.metalButton,
+        color: '#edf6ff',
+        border: `1px solid ${METAL.highlight}`,
         borderRadius: 8,
         padding: '10px 18px',
         fontSize: 14,
@@ -774,9 +891,9 @@ const styles = {
         cursor: 'pointer',
     },
     addEntryBtn: {
-        background: 'rgba(16, 185, 129, 0.15)',
-        color: '#10b981',
-        border: '2px solid rgba(16, 185, 129, 0.3)',
+        background: GRADIENTS.cyanAction,
+        color: '#edf6ff',
+        border: `1px solid ${METAL.highlight}`,
         borderRadius: 8,
         padding: '10px 18px',
         fontSize: 14,
@@ -832,7 +949,7 @@ const styles = {
     },
     emptyHint: {
         fontSize: 14,
-        color: '#64748b',
+        color: '#9aaec3',
         margin: '0 0 16px',
     },
 
@@ -851,8 +968,8 @@ const styles = {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        background: 'rgba(0,0,0,0.2)',
-        border: '2px solid rgba(255,255,255,0.15)',
+        background: GRADIENTS.darkPanel,
+        border: `1px solid ${METAL.highlight}`,
         borderRadius: 8,
         padding: '10px 14px',
         marginBottom: 6,
@@ -860,11 +977,11 @@ const styles = {
     pastName: {
         fontSize: 14,
         fontWeight: 600,
-        color: '#e4e6eb',
+        color: '#edf6ff',
     },
     pastMeta: {
         fontSize: 14,
-        color: '#64748b',
+        color: '#9aaec3',
         marginTop: 2,
     },
     pastActions: {
@@ -915,15 +1032,14 @@ const styles = {
     modal: {
         width: '100%',
         maxWidth: 440,
-        background: '#242526',
-        border: '2px solid rgba(255,255,255,0.12)',
+
         borderRadius: 16,
         padding: 24,
     },
     modalTitle: {
         fontSize: 18,
         fontWeight: 700,
-        color: '#e4e6eb',
+        color: '#edf6ff',
         marginBottom: 18,
         textAlign: 'center',
     },
@@ -938,16 +1054,16 @@ const styles = {
     formInput: {
         width: '100%',
         padding: '10px 12px',
-        background: '#18191a',
+        background: '#081320',
         border: '2px solid rgba(255,255,255,0.1)',
         borderRadius: 8,
         fontSize: 14,
-        color: '#e4e6eb',
+        color: '#edf6ff',
         boxSizing: 'border-box',
     },
     formRow: {
         display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
+        gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
         gap: 12,
     },
     modalActions: {
@@ -968,12 +1084,12 @@ const styles = {
     saveBtn: {
         flex: 1,
         padding: 12,
-        background: '#3b82f6',
-        border: 'none',
+        background: GRADIENTS.cyanAction,
+        border: `1px solid ${METAL.highlight}`,
         borderRadius: 10,
         fontSize: 14,
         fontWeight: 600,
-        color: '#fff',
+        color: '#edf6ff',
         cursor: 'pointer',
     },
 };

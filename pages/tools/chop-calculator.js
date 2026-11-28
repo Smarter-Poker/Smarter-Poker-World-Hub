@@ -16,9 +16,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderChopCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const DEFAULT_STACKS = [450000, 320000, 210000, 120000, 80000, 50000];
 const DEFAULT_PAYOUTS = [15000, 10000, 7000, 5000, 3500, 2500];
@@ -325,9 +330,27 @@ export default function ChopCalculatorPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> An <strong>Independent Chip Model (ICM) Chop</strong> Recursively Computes Each Seat Exact Probability Of Finishing In Every Remaining Payout Spot Using The Malmuth-Harville Theorem, Whereas A <strong>Linear Chip Chop</strong> Awards Everyone Last-Place Money And Splits The Surplus Strictly By Chip Percentage. Adding A <strong>10% Winner Save Amount</strong> Locks Up Immediate Equity While Preserving Championship Competition.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> An <strong>Independent Chip Model (ICM) Chop</strong> Recursively Computes Each Seat Exact Probability Of Finishing In Every Remaining Payout Spot Using The Malmuth-Harville Theorem, Whereas A <strong>Linear Chip Chop</strong> Awards Everyone Last-Place Money And Splits The Surplus Strictly By Chip Percentage. Adding A <strong>10% Winner Save Amount</strong> Locks Up Immediate Equity While Preserving Championship Competition.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Final Table Deal And ICM Chop Calculator"
+              toolPath={canonicalPath}
+              summaryText={`${dealMetrics.safeCount}-Handed Final Table (Prize Pool $${dealMetrics.totalPrizePool.toLocaleString('en-US')}, Save $${dealMetrics.safeSave.toLocaleString('en-US')}): Leader ICM = $${dealMetrics.rows[0]?.icmChop.toLocaleString('en-US')} Vs Chip Chop = $${dealMetrics.rows[0]?.chipChop.toLocaleString('en-US')}`}
+              presets={[
+                { id: 'ft_4h_leader', label: '4-Handed Dominant Leader (450K / 320K / 210K / 120K)', count: 4, stacks: [450000, 320000, 210000, 120000, 80000, 50000], payouts: [15000, 10000, 7000, 5000, 3500, 2500], save: 1500 },
+                { id: 'ft_3h_even', label: '3-Handed Balanced Podium ($30K / $20K / $14K)', count: 3, stacks: [400000, 360000, 320000, 120000, 80000, 50000], payouts: [30000, 20000, 14000, 5000, 3500, 2500], save: 3000 },
+                { id: 'ft_2h_hu', label: 'Heads-Up 2:1 Chip Lead ($25K Vs $15K)', count: 2, stacks: [800000, 400000, 210000, 120000, 80000, 50000], payouts: [25000, 15000, 7000, 5000, 3500, 2500], save: 2000 },
+              ]}
+              onSelectPreset={(p) => {
+                setPlayerCount(p.count);
+                setStacks(p.stacks);
+                setPayouts(p.payouts);
+                setSaveAmount(p.save);
+              }}
+            />
+          </>
         )}
 
         {/* Interactive Final Table Deal Panel */}
@@ -368,8 +391,8 @@ export default function ChopCalculatorPage({
                 style={{
                   padding: '8px 14px',
                   background: copiedSummary ? '#059669' : '#020608',
-                  color: '#f2b84b',
-                  border: '1px solid #f2b84b',
+                  color: '#38bdf8',
+                  border: '1px solid #38bdf8',
                   borderRadius: '2px',
                   fontSize: 12,
                   fontWeight: 700,
@@ -427,7 +450,7 @@ export default function ChopCalculatorPage({
                     borderRadius: '2px',
                     border: '1px solid #334155',
                     background: '#020608',
-                    color: '#f2b84b',
+                    color: '#38bdf8',
                     fontSize: 15,
                     fontWeight: 700,
                   }}
@@ -473,7 +496,7 @@ export default function ChopCalculatorPage({
                   />
                 </label>
 
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#f2b84b' }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#38bdf8' }}>
                   Place #{idx + 1} Payout ($)
                   <input
                     type="number"
@@ -512,11 +535,11 @@ export default function ChopCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Trophy Save Set Aside
               </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 ${dealMetrics.safeSave.toLocaleString('en-US')}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -572,7 +595,7 @@ export default function ChopCalculatorPage({
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#cbd5e1' }}>
                       ${row.chipChop.toLocaleString('en-US')}
                     </td>
-                    <td style={{ padding: '10px 14px', fontWeight: 800, color: '#f2b84b' }}>
+                    <td style={{ padding: '10px 14px', fontWeight: 800, color: '#38bdf8' }}>
                       ${row.saveChop.toLocaleString('en-US')}
                     </td>
                     <td
@@ -590,6 +613,26 @@ export default function ChopCalculatorPage({
             </table>
           </div>
         </section>
+
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="chop-calculator"
+              toolName="Final Table ICM Deal & Chop Calculator"
+              eyebrow="Free Deal Cloud Sync"
+              title="Save This Final-Table Chop & ICM Deal Free"
+              description="Keep ICM Payout Splits, Chip-Chop Comparisons & Save-For-First Deal Numbers Synced Free."
+              ctaLabel="Save Chop Deal Free"
+              summaryText={`${dealMetrics.safeCount}-Handed Final Table (Prize Pool ${dealMetrics.totalPrizePool.toLocaleString('en-US')}, Save ${dealMetrics.safeSave.toLocaleString('en-US')}): Leader ICM = ${dealMetrics.rows[0]?.icmChop.toLocaleString('en-US')} Vs Chip Chop = ${dealMetrics.rows[0]?.chipChop.toLocaleString('en-US')}`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-chop-calculator"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
 
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
@@ -615,7 +658,7 @@ export default function ChopCalculatorPage({
                   <tr key={row.scenario} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.icmShare}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.chipChopShare}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.chipChopShare}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.winnerBias}</td>
                     <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.negotiationNote}</td>
                   </tr>
@@ -634,7 +677,7 @@ export default function ChopCalculatorPage({
             <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Full Tournament ICM &amp; Bubble Factor Solver
             </Link>
-            <Link href="/tools/payout-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/payout-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               TDA Tournament Payout Calculator
             </Link>
             <Link href="/tools/staking-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -644,13 +687,24 @@ export default function ChopCalculatorPage({
               US Poker Tax &amp; Form W-2G Calculator
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 24 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save Final Table ICM Chops & Track MTT Scores Free"
+              description="Log Tournament Cashes In Bankroll Manager, Save Deal Splits, And Unlock 107 Free GTO Games."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/chop-calculator&src=chop-calc"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/chop-calculator"
+            />
+
             <FaqSection faqs={CHOP_CALCULATOR_FAQS} />
 
             <CitationBacklinkBox
@@ -699,5 +753,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

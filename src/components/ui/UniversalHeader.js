@@ -18,6 +18,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 
+import { createPortal } from 'react-dom';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabase';
@@ -74,6 +75,150 @@ const C = {
 // /api/user/get-header-stats read - up to ~8 DB round-trips - purely to re-derive
 // data already sitting in localStorage. Inside this window we trust the cache.
 const HEADER_CACHE_FRESH_MS = 60 * 1000;
+
+// ── Module-level singleflight fetch deduplication (~10s TTL) ──────────────
+// Collapses duplicate bootstrap reads across concurrent header mounts and
+// hydrations (ensure-profile, vip/check-status, get-header-stats,
+// get-conversations) keyed by authenticated user identity.
+const HEADER_SINGLEFLIGHT_TTL_MS = 10_000;
+export const HEADER_DEFAULT_AVATAR = '/images/global-header/header-default-avatar-192.62d36efb33.png';
+
+const HEADER_SINGLEFLIGHT_PATHS = new Set([
+  '/api/auth/ensure-profile',
+  '/api/vip/check-status',
+  '/api/user/get-header-stats',
+  '/api/messenger/get-conversations',
+]);
+const HEADER_SINGLEFLIGHT_SYMBOL = Symbol.for('smarterPoker.headerFetchSingleflight');
+const headerSingleflightInflight = new Map();
+const headerSingleflightCache = new Map();
+let headerSingleflightLastUserId = null;
+
+function readSingleflightUserId() {
+  if (typeof window === 'undefined') return 'anon';
+  try {
+    const explicit = localStorage.getItem('smarter-poker-auth');
+    if (explicit) {
+      const uid = JSON.parse(explicit)?.user?.id;
+      if (uid) return String(uid);
+    }
+    const sbKey = Object.keys(localStorage || {}).find(
+      (k) => k.startsWith('sb-') && k.endsWith('-auth-token')
+    );
+    if (sbKey) {
+      const uid = JSON.parse(localStorage.getItem(sbKey) || '{}')?.user?.id;
+      if (uid) return String(uid);
+    }
+  } catch (_) {}
+  return 'anon';
+}
+
+function extractSingleflightPath(input) {
+  try {
+    const rawUrl = typeof input === 'string'
+      ? input
+      : input instanceof URL
+        ? input.href
+        : typeof input?.url === 'string'
+          ? input.url
+          : '';
+    if (!rawUrl) return null;
+    const baseOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://smarter.poker';
+    const parsed = new URL(rawUrl, baseOrigin);
+    if (typeof window !== 'undefined' && parsed.origin !== window.location.origin) return null;
+    return HEADER_SINGLEFLIGHT_PATHS.has(parsed.pathname) ? parsed.pathname : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function buildSingleflightKey(pathname, input, init, userId) {
+  const method = String(
+    init?.method || (typeof input === 'object' && input?.method) || 'GET'
+  ).toUpperCase();
+  // ensure-profile payloads represent the same user's bootstrap profile sync;
+  // key by user + method + path so slight metadata key-order differences still coalesce.
+  const bodyPart = pathname === '/api/auth/ensure-profile'
+    ? ''
+    : typeof init?.body === 'string'
+      ? init.body
+      : '';
+  return `${userId}::${method}::${pathname}::${bodyPart}`;
+}
+
+function clearHeaderSingleflightPath(pathname) {
+  const marker = `::${pathname}::`;
+  for (const key of headerSingleflightCache.keys()) {
+    if (key.includes(marker)) headerSingleflightCache.delete(key);
+  }
+  for (const key of headerSingleflightInflight.keys()) {
+    if (key.includes(marker)) headerSingleflightInflight.delete(key);
+  }
+}
+
+function installHeaderFetchSingleflight() {
+  if (typeof window === 'undefined' || typeof window.fetch !== 'function') return;
+  if (window.fetch[HEADER_SINGLEFLIGHT_SYMBOL]) return;
+
+  const nativeFetch = window.fetch.bind(window);
+  const wrappedFetch = function headerSingleflightFetch(input, init) {
+    const pathname = extractSingleflightPath(input);
+    if (!pathname) return nativeFetch(input, init);
+
+    const userId = readSingleflightUserId();
+    if (headerSingleflightLastUserId !== null && headerSingleflightLastUserId !== userId) {
+      headerSingleflightInflight.clear();
+      headerSingleflightCache.clear();
+    }
+    headerSingleflightLastUserId = userId;
+
+    const key = buildSingleflightKey(pathname, input, init, userId);
+    const now = Date.now();
+    const cachedEntry = headerSingleflightCache.get(key);
+    if (cachedEntry && now - cachedEntry.ts < HEADER_SINGLEFLIGHT_TTL_MS) {
+      return Promise.resolve(cachedEntry.response.clone());
+    }
+    if (cachedEntry) {
+      headerSingleflightCache.delete(key);
+    }
+
+    const existingInflight = headerSingleflightInflight.get(key);
+    if (existingInflight) {
+      return existingInflight.then((res) => res.clone());
+    }
+
+    const sharedInit = init && typeof init === 'object' && 'signal' in init
+      ? (() => {
+          const { signal: _ignoredSignal, ...rest } = init;
+          return rest;
+        })()
+      : init;
+
+    const promise = nativeFetch(input, sharedInit)
+      .then((res) => {
+        headerSingleflightInflight.delete(key);
+        if (res && res.ok) {
+          headerSingleflightCache.set(key, {
+            ts: Date.now(),
+            response: res.clone(),
+          });
+        }
+        return res;
+      })
+      .catch((err) => {
+        headerSingleflightInflight.delete(key);
+        throw err;
+      });
+
+    headerSingleflightInflight.set(key, promise);
+    return promise.then((res) => res.clone());
+  };
+
+  wrappedFetch[HEADER_SINGLEFLIGHT_SYMBOL] = true;
+  window.fetch = wrappedFetch;
+}
+
+installHeaderFetchSingleflight();
 
 // The overlay's page->url->title table moved to src/stores/pageOverlayStore.js
 // on 2026-09-02, along with the open flag itself. Dan: "IT SHOULD CREATE A
@@ -318,7 +463,11 @@ export default function UniversalHeader({
     arenaAvatarUrl,
     user?.useAvatarAsProfilePic === true
   );
-  const displayAvatar = isMounted ? resolvedPortrait || '/default-avatar.png' : null;
+  // The header seats the fallback portrait at under 70 CSS px, so it reads a
+  // 192px derivative of /default-avatar.png (25 KB instead of 70 KB on every
+  // signed-out page). Same artwork, same crop; onError still falls back to
+  // the full file. Pinned by __tests__/site-wide-payload-budget.test.mjs.
+  const displayAvatar = isMounted ? resolvedPortrait || HEADER_DEFAULT_AVATAR : null;
   const safeUnreadCount = isMounted ? unreadCount : 0;
   const safeNotificationCount = isMounted ? liveNotificationCount : 0;
   const safeIsVip = isMounted ? isVip : false;
@@ -501,7 +650,11 @@ export default function UniversalHeader({
                   // a likely click, so keep the warm-up - just not in the way.
                   if (typeof window !== 'undefined') {
                     const warm = () => {
-                      try { router.prefetch(directHref); } catch (_) { /* best effort */ }
+                      // router.prefetch is async: its rejection (a warm-up
+                      // fetch cancelled by a reload or navigation, which
+                      // WebKit reports as an access-control failure) escapes
+                      // a try/catch and surfaces as an unhandled rejection.
+                      try { Promise.resolve(router.prefetch(directHref)).catch(() => { /* best effort */ }); } catch (_) { /* best effort */ }
                     };
                     if (typeof window.requestIdleCallback === 'function') {
                       window.requestIdleCallback(warm, { timeout: 5000 });
@@ -632,7 +785,11 @@ export default function UniversalHeader({
                   // a likely click, so keep the warm-up - just not in the way.
                   if (typeof window !== 'undefined') {
                     const warm = () => {
-                      try { router.prefetch(directHref); } catch (_) { /* best effort */ }
+                      // router.prefetch is async: its rejection (a warm-up
+                      // fetch cancelled by a reload or navigation, which
+                      // WebKit reports as an access-control failure) escapes
+                      // a try/catch and surfaces as an unhandled rejection.
+                      try { Promise.resolve(router.prefetch(directHref)).catch(() => { /* best effort */ }); } catch (_) { /* best effort */ }
                     };
                     if (typeof window.requestIdleCallback === 'function') {
                       window.requestIdleCallback(warm, { timeout: 5000 });
@@ -658,6 +815,7 @@ export default function UniversalHeader({
               // force: this only runs from the cross-tab "notifications were
               // read elsewhere" broadcast, which exists precisely to pick up a
               // change the cached payload predates.
+              clearHeaderSingleflightPath('/api/user/get-header-stats');
               const result = await getHeaderStats({ userId: authUser.id, force: true });
               if (result?.success && typeof result.notificationCount === 'number' && mounted) {
                 setNotificationCount(result.notificationCount);
@@ -751,6 +909,8 @@ export default function UniversalHeader({
   useEffect(() => {
     const handleVipChange = (e) => {
       console.debug('[UniversalHeader] 🚌 VIP status change event received:', e.detail);
+      clearHeaderSingleflightPath('/api/vip/check-status');
+      clearHeaderSingleflightPath('/api/user/get-header-stats');
       if (e.detail?.vipGranted) {
         setIsVip(true);
       }
@@ -760,6 +920,7 @@ export default function UniversalHeader({
       // Re-fetch header stats to pick up all profile changes
       if (!user?.id) return;
       try {
+        clearHeaderSingleflightPath('/api/user/get-header-stats');
         const result = await getHeaderStats({ userId: user.id, force: true });
         if (result.success && result.profile) {
           const vipActive = resolveActiveVip(
@@ -894,6 +1055,9 @@ export default function UniversalHeader({
       backInProgressRef.current = false;
     }, 500);
   };
+
+  // Keep the header outside page-owned stacking contexts and scroll containers.
+  const renderHeader = (header) => isMounted ? createPortal(header, document.body) : header;
 
   return (
     <>
@@ -1302,28 +1466,28 @@ export default function UniversalHeader({
 
                 /* Approved 2026-08-29 global header. The complete desktop artwork
                    is the header at every width; mobile only scales the same row. */
+                .approved-global-header,
+                .approved-global-header__clearance {
+                    --approved-header-safe-top: env(safe-area-inset-top, 0px);
+                }
+
                 .approved-global-header {
-                    position: sticky;
-                    top: 0;
-                    /* Global navigation stays reachable above page-owned tours
-                       and modal scrims; the command drawer itself is 10100+. */
+                    position: fixed;
+                    inset: 0 0 auto;
                     z-index: 10050;
-                    flex: 0 0 auto;
                     width: 100%;
                     box-sizing: border-box;
                     padding-top: env(safe-area-inset-top, 0px);
                     overflow: hidden;
-                    /* NO BACKGROUND (Dan, 2026-09-01: "on mobile, the global header needs
-                       the background removed on all pages inside smarter.poker, club
-                       arena, and club commander"). The approved artwork is opaque across
-                       its whole canvas, so this fill was only ever visible where the
-                       artwork is NOT: the safe-area band this rule pads by, the standalone
-                       band below, and the left/right insets. All three are phones - a
-                       desktop has no insets - so its only observable effect was an opaque
-                       black block above and around the header on mobile. */
-                    background: transparent;
+                    background: #07141f;
                     line-height: 0;
                     isolation: isolate;
+                }
+
+                .approved-global-header__clearance {
+                    height: calc(var(--approved-header-safe-top) +
+                        (100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) * 168 / 1648);
+                    flex: 0 0 auto;
                 }
 
                 .approved-global-header__picture {
@@ -1345,7 +1509,7 @@ export default function UniversalHeader({
 
                 .approved-global-header__controls {
                     position: absolute;
-                    top: env(safe-area-inset-top, 0px);
+                    top: var(--approved-header-safe-top);
                     right: env(safe-area-inset-right, 0px);
                     left: env(safe-area-inset-left, 0px);
                     aspect-ratio: 1648 / 168;
@@ -1589,8 +1753,11 @@ export default function UniversalHeader({
                 }
 
                 @media (display-mode: standalone), (display-mode: fullscreen) {
-                    .approved-global-header { padding-top: max(env(safe-area-inset-top, 0px), 24px); }
-                    .approved-global-header__controls { top: max(env(safe-area-inset-top, 0px), 24px); }
+                    .approved-global-header,
+                    .approved-global-header__clearance {
+                        --approved-header-safe-top: max(env(safe-area-inset-top, 0px), 24px);
+                    }
+                    .approved-global-header { padding-top: var(--approved-header-safe-top); }
                 }
             `,
         }}
@@ -1612,10 +1779,22 @@ export default function UniversalHeader({
         />
       )}
 
+      <div className="approved-global-header__clearance" aria-hidden="true" />
+      {renderHeader(
       <header className="approved-global-header" data-artwork="approved-global-header" ref={publishHeaderHeight}>
         <picture className="approved-global-header__picture">
           {/* Lossless, responsive derivatives preserve the byte-pinned approved
-              artwork while phones stop downloading the full desktop PNG. */}
+              artwork while phones stop downloading the full desktop PNG.
+              AVIF first: same widths, 4:4:4 at q90, PSNR 47.3-47.9 dB and SSIM
+              0.993-0.994 against the lossless WebP (max 10/255 on any channel),
+              about a third of the bytes. The composition is unchanged; the
+              profile disc still masks the ring (CLAUDE.md 10.4). Budget pinned
+              by __tests__/site-wide-payload-budget.test.mjs. */}
+          <source
+            type="image/avif"
+            srcSet="/images/global-header/global-header-desktop-824.0ecdd8c0c2.avif 824w, /images/global-header/global-header-desktop-1200.91e724a2ee.avif 1200w, /images/global-header/global-header-desktop-1648.8b4c719189.avif 1648w"
+            sizes="100vw"
+          />
           <source
             type="image/webp"
             srcSet="/images/global-header/global-header-desktop-824.625ee4e7dd.webp 824w, /images/global-header/global-header-desktop-1200.c58360aee1.webp 1200w, /images/global-header/global-header-desktop-1648.0660349552.webp 1648w"
@@ -1635,6 +1814,7 @@ export default function UniversalHeader({
         <div className="approved-global-header__controls">
           <button
             type="button"
+            data-compact="true"
             className="approved-global-header__button approved-global-header__menu"
             data-world-menu-trigger="approved-header"
             data-menu-symbol="hamburger"
@@ -1652,18 +1832,21 @@ export default function UniversalHeader({
           />
           <button
             type="button"
+            data-compact="true"
             className="approved-global-header__button approved-global-header__back"
             onClick={onBackClick || handleBack}
             aria-label="Go Back"
           />
           <button
             type="button"
+            data-compact="true"
             className="approved-global-header__button approved-global-header__hub"
             onClick={() => router.push('/hub')}
             aria-label="Go To The Hub"
           />
           <button
             type="button"
+            data-compact="true"
             className="approved-global-header__button approved-global-header__profile"
             onClick={goToProfile}
             aria-label="My Profile"
@@ -1672,6 +1855,9 @@ export default function UniversalHeader({
               <img
                 src={displayAvatar || '/default-avatar.png'}
                 alt=""
+                width="48"
+                height="48"
+                decoding="async"
                 className="approved-global-header__avatar"
                 onError={(event) => {
                   event.currentTarget.src = '/default-avatar.png';
@@ -1681,12 +1867,14 @@ export default function UniversalHeader({
           </button>
           <button
             type="button"
+            data-compact="true"
             className="approved-global-header__button approved-global-header__wallet"
             onClick={() => setIsWalletOpen(true)}
             aria-label="Diamond Wallet"
           />
           <button
             type="button"
+            data-compact="true"
             className={`approved-global-header__button approved-global-header__vip${
               safeIsVip ? ' approved-global-header__vip--active' : ''
             }`}
@@ -1696,6 +1884,7 @@ export default function UniversalHeader({
           />
           <button
             type="button"
+            data-compact="true"
             className="approved-global-header__button approved-global-header__messenger"
             onClick={() => router.push('/hub/messenger')}
             aria-label="Messages"
@@ -1708,6 +1897,7 @@ export default function UniversalHeader({
           </button>
           <button
             type="button"
+            data-compact="true"
             className="approved-global-header__button approved-global-header__notifications"
             /* Zeroing the badge, writing sp-notif-count and POSTing mark-read
                used to be written out here, which meant the badge cleared from
@@ -1727,6 +1917,7 @@ export default function UniversalHeader({
           </button>
         </div>
       </header>
+      )}
 
 
       {/* Live Help Panel */}

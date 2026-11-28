@@ -386,7 +386,9 @@ class GenericTournamentFallbackTests(unittest.TestCase):
             )
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["event_date"], "2026-10-11")
-        self.assertIsNone(rows[0]["day_of_week"])
+        # day_of_week is NOT NULL in production; a dated row carries the
+        # weekday of its own date (2026-10-11 is a Sunday).
+        self.assertEqual(rows[0]["day_of_week"], "Sunday")
         self.assertFalse(rows[0]["is_recurring"])
 
     def test_future_dated_pdf_at_old_upload_path_remains_a_fact(self):
@@ -406,7 +408,9 @@ class GenericTournamentFallbackTests(unittest.TestCase):
             )
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["event_date"], "2026-10-11")
-        self.assertIsNone(rows[0]["day_of_week"])
+        # day_of_week is NOT NULL in production; a dated row carries the
+        # weekday of its own date (2026-10-11 is a Sunday).
+        self.assertEqual(rows[0]["day_of_week"], "Sunday")
         self.assertFalse(rows[0]["is_recurring"])
 
     def test_dom_json_and_truncated_names_are_rejected(self):
@@ -601,6 +605,35 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         )
         self.assertFalse(dated["is_recurring"])
         self.assertTrue(recurring["is_recurring"])
+
+    def test_dated_event_without_day_label_carries_its_own_weekday(self):
+        # 2026-11-26 production: three inserts refused with
+        # 'null value in column "day_of_week"' because a dated listing with
+        # no day label was written with day_of_week=None (column is NOT NULL).
+        row = DAEMON.make_rec(
+            "Players Casino", 2884, "offline-batch", None, "2026-11-29",
+            "12:00 PM", 180, "NLH", "Bounty", None, None,
+            "https://example.com/tournaments", "website", "a" * 64, state="CA",
+        )
+        self.assertIsNotNone(row)
+        self.assertEqual(row["day_of_week"], "Sunday")
+        self.assertEqual(row["event_date"], "2026-11-29")
+        self.assertFalse(row["is_recurring"])
+
+    def test_every_make_rec_shape_has_a_non_null_day_of_week(self):
+        for day in (None, "", "Daily", "Friday"):
+            for event_date in (None, "", "2026-10-02"):
+                with self.subTest(day=day, event_date=event_date):
+                    row = DAEMON.make_rec(
+                        "Verified Room", 99, "offline-batch", day, event_date,
+                        "7:00 PM", 150, "NLH", None, None, "Evening Event",
+                        "https://example.com/tournaments", "website", "c" * 64, state="NV",
+                    )
+                    self.assertIsNotNone(row)
+                    self.assertTrue(row["day_of_week"])
+        self.assertIsNone(DAEMON.weekday_label("1970-01-01"))
+        self.assertEqual(DAEMON.weekday_label("2026-10-02"), "Friday")
+        self.assertIsNone(DAEMON.weekday_label("not-a-date"))
 
     def test_valid_empty_requires_explicit_source_marker(self):
         self.assertTrue(DAEMON.source_confirms_valid_empty(
@@ -1267,6 +1300,64 @@ class HeartbeatTruthTests(unittest.TestCase):
             payload = json.loads((Path(temp_dir) / "heartbeat.json").read_text())
         self.assertEqual(payload["source_errors"], 3)
         self.assertEqual(payload["venue_exceptions"], 2)
+
+
+class ConfirmedEmptyPersistenceTests(unittest.TestCase):
+    """A source-confirmed empty schedule is a current read, not silence.
+
+    Regression for venue 1828 (Lodge Austin): PokerAtlas returned its explicit
+    "does not currently run any poker tournaments" marker every day from
+    2026-09-13 to 2026-11-27, the daemon recognised it, and nothing was
+    written, so the public page kept the 2026-09-06 freshness stamp.
+    """
+
+    PA_URL = "https://www.pokeratlas.com/poker-room/lodge-card-club-austin-round-rock/tournaments"
+
+    def _empty(self, **extra):
+        result = {"name": "Lodge Poker Club", "vid": 1828, "found": False,
+                  "records": [], "valid_empty": True,
+                  "primary_url": self.PA_URL, "source": "pokeratlas"}
+        result.update(extra)
+        return result
+
+    def test_valid_empty_venue_is_stamped_even_when_chunk_has_no_rows(self):
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue, \
+                mock.patch.object(DAEMON, "deactivate_stale_rows", return_value=True) as retire, \
+                mock.patch.object(DAEMON, "sb_upsert") as upsert:
+            outcome = DAEMON.flush_chunk([self._empty()], "batch-1")
+
+        upsert.assert_not_called()
+        self.assertEqual(outcome["confirmed_empty_venues"], 1)
+        self.assertEqual(outcome["persisted"], 0)
+        vid, patch = patch_venue.call_args.args
+        self.assertEqual(vid, 1828)
+        self.assertEqual(patch["scrape_status"], "no_tournaments")
+        self.assertEqual(patch["schedule_scrape_url"], self.PA_URL)
+        self.assertEqual(patch["scrape_source"], "pokeratlas")
+        self.assertEqual(patch["schedule_last_scraped_at"], patch["last_scraped_at"])
+        self.assertNotIn("has_tournaments", patch)
+        retire.assert_called_once_with(1828, "batch-1")
+
+    def test_failed_read_is_never_stamped_or_retired(self):
+        failed = self._empty(valid_empty=False, primary_url="", source="")
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue, \
+                mock.patch.object(DAEMON, "deactivate_stale_rows", return_value=True) as retire:
+            outcome = DAEMON.flush_chunk([failed], "batch-1")
+
+        patch_venue.assert_not_called()
+        retire.assert_not_called()
+        self.assertEqual(outcome["confirmed_empty_venues"], 0)
+
+    def test_venue_with_rows_is_not_treated_as_empty(self):
+        found = self._empty(found=True, valid_empty=False,
+                            records=[{"venue_id": 1828}])
+        self.assertEqual(DAEMON.persist_confirmed_empty_schedules([found], "b"), 0)
+
+    def test_rejected_patch_does_not_retire_rows(self):
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=False), \
+                mock.patch.object(DAEMON, "deactivate_stale_rows") as retire:
+            self.assertEqual(DAEMON.persist_confirmed_empty_schedules([self._empty()], "b"), 0)
+        retire.assert_not_called()
 
 
 if __name__ == "__main__":

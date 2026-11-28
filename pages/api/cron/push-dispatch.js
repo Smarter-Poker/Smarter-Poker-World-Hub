@@ -87,12 +87,17 @@ const DIGEST_LABEL = {
     home_game_invite: 'game invites',
     home_group_announcement: 'group announcements',
     club_announcement: 'club announcements',
+    notice_board_mention: 'notice board mentions',
+    notice_board_reply: 'notice board replies',
+    cashout_overdue: 'unfulfilled payouts',
+    cashout_prebreach_warning: 'pending payout reminders',
     table_invite: 'table invites',
     tournament_starting: 'tournaments starting',
     // Raw event string again: the engine writes `tournament_resumed` after the
     // hourly maintenance break, and the alias to `tournament_starting` happens
     // inside the gate, after this lookup.
     tournament_resumed: 'tournaments resumed',
+    trivia_nightly_reminder: 'trivia nightly reminders',
     // Keyed on the RAW event string, which is what carrier.event holds -- the
     // engine writes `waitlist_seat_open`, and the alias to `seat_open` happens
     // later, inside the gate. Without this entry the commonest notification on
@@ -126,6 +131,9 @@ const DIGEST_LABEL = {
 const EVENT_TTL_SECONDS = {
     waitlist_seat_open: 3 * 60 + 30,
     waitlist_offer_expired: 10 * 60,
+    // 7:45 PM CT reminder for the 8:00 PM CT Tonight at 8 Trivia Nightly;
+    // expire shortly after start so reconnecting phones never buzz hours later.
+    trivia_nightly_reminder: 20 * 60,
 };
 
 // Notifications that REPLACE a banner rather than announcing something new.
@@ -151,6 +159,7 @@ function currentSlot() {
 }
 
 async function handler(req, res) {
+    if (typeof res?.setHeader === 'function') res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     let authed;
     try {
         authed = validateCronAuth(req);
@@ -175,7 +184,8 @@ async function handler(req, res) {
         if (String(runErr.code) === '23505' || /duplicate key/i.test(runErr.message || '')) {
             return res.status(200).json({ ok: true, skipped: 'slot_already_claimed', slot });
         }
-        return res.status(500).json({ error: runErr.message });
+        console.warn('[push-dispatch] slot claim failed:', runErr.message || runErr);
+        return res.status(500).json({ error: 'slot_claim_failed' });
     }
     const runId = runRow?.id || null;
 
@@ -223,7 +233,8 @@ async function handler(req, res) {
 
         if (claimErr) {
             await finish(`claim_failed:${claimErr.message}`);
-            return res.status(500).json({ error: claimErr.message });
+            console.warn('[push-dispatch] outbox claim failed:', claimErr.message || claimErr);
+            return res.status(500).json({ error: 'outbox_claim_failed' });
         }
 
         const claimedRows = batch || [];
@@ -590,7 +601,8 @@ async function handler(req, res) {
         return res.status(incomplete ? 503 : 200).json({ ok: !incomplete, ...stats, slot });
     } catch (e) {
         await finish(`threw:${e?.message || e}`);
-        return res.status(500).json({ error: e?.message || 'push-dispatch failed' });
+        console.warn('[push-dispatch] fatal:', e?.message || e);
+        return res.status(500).json({ error: 'push_dispatch_failed' });
     }
 }
 

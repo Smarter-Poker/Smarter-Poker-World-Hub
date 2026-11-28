@@ -6,13 +6,14 @@ import { useSignInOpening } from '../../src/world/components/CinematicIntro';
    Last Deploy: 2026-01-12 01:18:00 - OTP Code Input Active
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import ExistingAccountDialog from '../../src/components/auth/ExistingAccountDialog';
 import AuthEntryChoices from '../../src/components/auth/AuthEntryChoices';
 import { isExistingSignup, isAbortedAuthRequest, signUpWithRecovery } from '../../src/lib/signupOutcome.mjs';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { supabase } from '../../src/lib/supabase';
+import { promotePendingSeoUnlock } from '../../src/components/seo/SmarterUnlockedWelcomeBanner';
 import { isEmailVerificationCode } from '../../src/lib/signupExperience.mjs';
 import {
   PENDING_PROMO_KEY,
@@ -30,11 +31,17 @@ import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import {
   authSwitchHref,
+  isSafeRelativePath,
   readPendingInvite,
   rememberInvite,
   safeClubArenaPath,
   resolveSignupClubPath,
 } from '../../src/lib/clubInvite';
+import {
+  cleanPromoTokenShape,
+  readPendingPromoSignupToken,
+  rememberPromoSignupToken,
+} from '../../src/lib/promoCampaigns/promoSignupToken.mjs';
 // [Phase 6.1.20] Password strength + HIBP breach-list check
 import {
   validatePassword,
@@ -55,9 +62,43 @@ import {
   takeAuthErrorDetail,
 } from '../../src/lib/authErrors';
 import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 // Where a player with no club invite continues after the welcome package offer.
 const CLUB_LOBBY_PATH = '/hub/club-arena/';
+
+function cleanAttributionTag(value) {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase().slice(0, 64);
+  return /^[a-z0-9][a-z0-9._-]*$/.test(v) ? v : null;
+}
+
+function formatUnlockPromise(rawUnlock) {
+  const key = String(rawUnlock || '').trim().toLowerCase();
+  if (!key) return 'Free Account Unlock Ready: Complete Below To Continue Immediately';
+  if (key.includes('solver') || key.includes('hand') || key.includes('preflop') || key.includes('range')) {
+    return 'Unlocking Free: Full Multi-Position GTO Solver Matrix & 107 Drills';
+  }
+  if (key.includes('venue') || key.includes('pnm') || key.includes('room') || key.includes('series') || key.includes('tour') || key.includes('calendar') || key.includes('weekend')) {
+    return 'Unlocking Free: Live Waitlists, Peak Hours & Tournament Seat Alerts';
+  }
+  if (key.includes('tool') || key.includes('calc') || key.includes('icm') || key.includes('odds')) {
+    return 'Unlocking Free: Cloud Scenario Saves, CSV Exports & GTO Drills';
+  }
+  if (key.includes('video') || key.includes('watch') || key.includes('channel')) {
+    return 'Unlocking Free: Interactive Video Hand Quizzes & Pro Bookmarks';
+  }
+  if (key.includes('research') || key.includes('press') || key.includes('compare') || key.includes('dataset') || key.includes('facts')) {
+    return 'Unlocking Free: Full Interactive Filter Matrix & Cloud Dataset Exports';
+  }
+  if (key.includes('wire') || key.includes('magazine') || key.includes('news') || key.includes('article')) {
+    return 'Unlocking Free: Interactive Weekly GTO Polls, Archives & Pro Alerts';
+  }
+  if (key.includes('masthead')) {
+    return 'Unlocking Free: Full Smarter.Poker Pro Console, GTO Games & Live Intel';
+  }
+  return 'Unlocking Free: Study Deck Bookmarks, Cheat Sheets & 107 GTO Games';
+}
 
 // US States for dropdown
 const US_STATES = [
@@ -143,6 +184,175 @@ const usStates = [
   'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'
 ];
 
+const NON_US_ISO_TO_COUNTRY = Object.freeze({
+  AR: 'Argentina',
+  AT: 'Austria',
+  AU: 'Australia',
+  BE: 'Belgium',
+  BR: 'Brazil',
+  CA: 'Canada',
+  CH: 'Switzerland',
+  CL: 'Chile',
+  CN: 'China',
+  CO: 'Colombia',
+  CZ: 'Czech Republic',
+  DE: 'Germany',
+  DK: 'Denmark',
+  ES: 'Spain',
+  FI: 'Finland',
+  FR: 'France',
+  GB: 'United Kingdom',
+  GR: 'Greece',
+  HK: 'Hong Kong',
+  HU: 'Hungary',
+  ID: 'Indonesia',
+  IE: 'Ireland',
+  IL: 'Israel',
+  IN: 'India',
+  IT: 'Italy',
+  JP: 'Japan',
+  KR: 'South Korea',
+  MX: 'Mexico',
+  MY: 'Malaysia',
+  NG: 'Nigeria',
+  NL: 'Netherlands',
+  NO: 'Norway',
+  NZ: 'New Zealand',
+  PE: 'Peru',
+  PH: 'Philippines',
+  PL: 'Poland',
+  PT: 'Portugal',
+  RO: 'Romania',
+  RU: 'Russia',
+  SE: 'Sweden',
+  SG: 'Singapore',
+  TH: 'Thailand',
+  TR: 'Turkey',
+  TW: 'Taiwan',
+  UA: 'Ukraine',
+  UK: 'United Kingdom',
+  VN: 'Vietnam',
+  ZA: 'South Africa',
+  AE: 'United Arab Emirates',
+});
+
+const TIMEZONE_TO_NON_US_COUNTRY = Object.freeze({
+  'America/Toronto': 'Canada',
+  'America/Vancouver': 'Canada',
+  'America/Montreal': 'Canada',
+  'America/Edmonton': 'Canada',
+  'America/Winnipeg': 'Canada',
+  'America/Halifax': 'Canada',
+  'America/St_Johns': 'Canada',
+  'America/Regina': 'Canada',
+  'America/Moncton': 'Canada',
+  'America/Whitehorse': 'Canada',
+  'America/Yellowknife': 'Canada',
+  'America/Dawson': 'Canada',
+  'America/Iqaluit': 'Canada',
+  'America/Mexico_City': 'Mexico',
+  'America/Monterrey': 'Mexico',
+  'America/Tijuana': 'Mexico',
+  'America/Cancun': 'Mexico',
+  'America/Merida': 'Mexico',
+  'America/Chihuahua': 'Mexico',
+  'America/Mazatlan': 'Mexico',
+  'America/Hermosillo': 'Mexico',
+  'America/Sao_Paulo': 'Brazil',
+  'America/Fortaleza': 'Brazil',
+  'America/Recife': 'Brazil',
+  'America/Belem': 'Brazil',
+  'America/Manaus': 'Brazil',
+  'America/Bahia': 'Brazil',
+  'America/Cuiaba': 'Brazil',
+  'America/Campo_Grande': 'Brazil',
+  'America/Porto_Velho': 'Brazil',
+  'America/Rio_Branco': 'Brazil',
+  'America/Buenos_Aires': 'Argentina',
+  'America/Bogota': 'Colombia',
+  'America/Santiago': 'Chile',
+  'America/Lima': 'Peru',
+  'Europe/London': 'United Kingdom',
+  'Europe/Belfast': 'United Kingdom',
+  'Europe/Dublin': 'Ireland',
+  'Europe/Berlin': 'Germany',
+  'Europe/Busingen': 'Germany',
+  'Europe/Paris': 'France',
+  'Europe/Madrid': 'Spain',
+  'Atlantic/Canary': 'Spain',
+  'Europe/Rome': 'Italy',
+  'Europe/Amsterdam': 'Netherlands',
+  'Europe/Stockholm': 'Sweden',
+  'Europe/Oslo': 'Norway',
+  'Europe/Copenhagen': 'Denmark',
+  'Europe/Helsinki': 'Finland',
+  'Europe/Zurich': 'Switzerland',
+  'Europe/Vienna': 'Austria',
+  'Europe/Brussels': 'Belgium',
+  'Europe/Lisbon': 'Portugal',
+  'Europe/Warsaw': 'Poland',
+  'Europe/Prague': 'Czech Republic',
+  'Europe/Athens': 'Greece',
+  'Europe/Bucharest': 'Romania',
+  'Europe/Budapest': 'Hungary',
+  'Europe/Kyiv': 'Ukraine',
+  'Europe/Kiev': 'Ukraine',
+  'Europe/Moscow': 'Russia',
+  'Europe/Istanbul': 'Turkey',
+  'Asia/Jerusalem': 'Israel',
+  'Asia/Dubai': 'United Arab Emirates',
+  'Asia/Kolkata': 'India',
+  'Asia/Calcutta': 'India',
+  'Asia/Tokyo': 'Japan',
+  'Asia/Seoul': 'South Korea',
+  'Asia/Singapore': 'Singapore',
+  'Asia/Manila': 'Philippines',
+  'Asia/Hong_Kong': 'Hong Kong',
+  'Asia/Taipei': 'Taiwan',
+  'Asia/Bangkok': 'Thailand',
+  'Asia/Ho_Chi_Minh': 'Vietnam',
+  'Asia/Saigon': 'Vietnam',
+  'Asia/Jakarta': 'Indonesia',
+  'Asia/Kuala_Lumpur': 'Malaysia',
+  'Asia/Shanghai': 'China',
+  'Pacific/Auckland': 'New Zealand',
+  'Pacific/Chatham': 'New Zealand',
+  'Africa/Johannesburg': 'South Africa',
+  'Africa/Lagos': 'Nigeria',
+});
+
+export function inferNonUsCountryFromTimezone(timeZone, validCountries = NON_US_COUNTRIES) {
+  const tz = String(timeZone || '').trim();
+  if (!tz) return null;
+  let candidate = TIMEZONE_TO_NON_US_COUNTRY[tz] || null;
+  if (!candidate) {
+    if (tz.startsWith('Australia/')) candidate = 'Australia';
+    else if (tz.startsWith('Canada/')) candidate = 'Canada';
+    else if (tz.startsWith('America/Argentina/')) candidate = 'Argentina';
+    else if (tz === 'GB' || tz === 'GB-Eire') candidate = 'United Kingdom';
+  }
+  if (!candidate) return null;
+  if (Array.isArray(validCountries) && !validCountries.includes(candidate)) return null;
+  return candidate;
+}
+
+function resolveNonUsCountryQuery(rawCountry, validCountries = NON_US_COUNTRIES) {
+  const clean = String(rawCountry || '').trim();
+  if (!clean) return null;
+  const upper = clean.toUpperCase();
+  if (upper === 'US' || upper === 'USA' || upper === 'UNITED STATES') return 'US';
+  if (NON_US_ISO_TO_COUNTRY[upper]) {
+    const mapped = NON_US_ISO_TO_COUNTRY[upper];
+    if (!Array.isArray(validCountries) || validCountries.includes(mapped)) return mapped;
+  }
+  if (Array.isArray(validCountries)) {
+    const lower = clean.toLowerCase();
+    const matched = validCountries.find((c) => c.toLowerCase() === lower);
+    if (matched) return matched;
+  }
+  return null;
+}
+
 export default function SignUpPage() {
   const router = useRouter();
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
@@ -169,6 +379,10 @@ export default function SignUpPage() {
     pokerAlias: '',
     promoCode: '',
   });
+
+  // Track whether the player manually interacted with location fields so smart
+  // geo-defaulting never overrides an explicit choice.
+  const locationTouchedRef = useRef(false);
 
   // UI state
   const [loading, setLoading] = useState(false);
@@ -230,24 +444,71 @@ export default function SignUpPage() {
   const [referralValid, setReferralValid] = useState(null);
   const [referralDetails, setReferralDetails] = useState(null); // { referrerId, playerNumber, referrerName }
   const [isReferralCode, setIsReferralCode] = useState(false); // true if input looks like a referral code
+  const [promoOpen, setPromoOpen] = useState(false);
 
-  // Auto-fill promo/referral code from ?ref= or ?promo= query parameter
+  // Safe same-origin redirect helper (?redirect= or ?next=), preserving clean
+  // return paths like /tools/preflop-ranges/btn or /hub/series/5001355.
+  const getSafeRedirect = () => {
+    const fromRouter = Array.isArray(router.query?.redirect)
+      ? router.query.redirect[0]
+      : router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next);
+    let raw = fromRouter;
+    if (!raw && typeof window !== 'undefined' && window.location?.search) {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        raw = params.get('redirect') || params.get('next');
+      } catch {
+        /* ignore malformed search */
+      }
+    }
+    if (typeof raw !== 'string' || !raw) return null;
+    if (typeof isSafeRelativePath === 'function') {
+      return isSafeRelativePath(raw) ? raw : null;
+    }
+    if (!raw.startsWith('/') || raw.startsWith('//') || /[\u0000-\u0020\u007f\\]/.test(raw)) return null;
+    return raw;
+  };
+
+  const buildCallbackUrl = () => {
+    const base = `${window.location.origin}/auth/callback`;
+    const parts = [];
+    const target = getSafeRedirect();
+    if (target) parts.push(`next=${encodeURIComponent(target)}`);
+    const rawUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
+    const rawSrc = Array.isArray(router.query?.src) ? router.query.src[0] : router.query?.src;
+    const cleanUnlock = cleanAttributionTag(rawUnlock);
+    const cleanSrc = cleanAttributionTag(rawSrc);
+    if (cleanUnlock) parts.push(`unlock=${encodeURIComponent(cleanUnlock)}`);
+    if (cleanSrc) parts.push(`src=${encodeURIComponent(cleanSrc)}`);
+    return parts.length > 0 ? `${base}?${parts.join('&')}` : base;
+  };
+
+  // Auto-fill promo/referral code from ?ref=, ?promo=, or ?code= query parameter
   useEffect(() => {
     if (router.isReady) {
-      const { ref, promo, invite } = router.query;
+      const { ref, promo, code, invite, pt } = router.query;
       // A Share & Invite link (/i/<code>) sends the player here first. Keep
       // the code (first link wins) so it survives email confirmation.
       if (invite) rememberInvite(String(invite));
+      if (pt && typeof rememberPromoSignupToken === 'function') {
+        rememberPromoSignupToken(Array.isArray(pt) ? pt[0] : pt);
+      }
       // A Club Arena invite (/invite/<club>?ref=<player number>) arrives with
       // its ref inside ?redirect=, not at the top level. Read it there too,
       // so the referral is shown and recorded (2026-10-17).
-      const nestedRef = !ref ? refFromRedirect(router.query.redirect) : null;
+      const nestedRef = !ref ? (refFromRedirect(router.query.redirect) || refFromRedirect(router.query.next)) : null;
       if (nestedRef && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: nestedRef }));
+        setPromoOpen(true);
       } else if (ref && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: String(ref).toUpperCase() }));
+        setPromoOpen(true);
       } else if (promo && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: String(promo).toUpperCase() }));
+        setPromoOpen(true);
+      } else if (code && !formData.promoCode) {
+        setFormData((prev) => ({ ...prev, promoCode: String(code).toUpperCase() }));
+        setPromoOpen(true);
       }
     }
   }, [router.isReady]);
@@ -269,6 +530,69 @@ export default function SignUpPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Smart client-side geo-defaulting: preserves US default for US visitors and
+  // respects explicit ?state= / ?country= query overrides, while pre-selecting
+  // Outside The US + matching country for clear international timezones before
+  // the player interacts with any location control.
+  useEffect(() => {
+    if (!router.isReady || locationTouchedRef.current) return;
+    const one = (v) => (Array.isArray(v) ? v[0] : v);
+    let stateParam = one(router.query?.state);
+    let countryParam = one(router.query?.country);
+    if ((!stateParam || !countryParam) && typeof window !== 'undefined' && window.location?.search) {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        if (!stateParam) stateParam = sp.get('state') || '';
+        if (!countryParam) countryParam = sp.get('country') || '';
+      } catch {
+        /* ignore malformed search */
+      }
+    }
+
+    const cleanState = String(stateParam || '').trim().toUpperCase();
+    if (cleanState && US_STATES.includes(cleanState)) {
+      setFormData((prev) =>
+        locationTouchedRef.current || prev.state || prev.country
+          ? prev
+          : { ...prev, outsideUs: false, state: cleanState, country: '' }
+      );
+      return;
+    }
+
+    if (countryParam) {
+      const resolvedCountry = resolveNonUsCountryQuery(countryParam);
+      if (resolvedCountry === 'US') {
+        setFormData((prev) =>
+          locationTouchedRef.current ? prev : { ...prev, outsideUs: false, country: '' }
+        );
+        return;
+      }
+      if (resolvedCountry) {
+        setFormData((prev) =>
+          locationTouchedRef.current || prev.state || prev.country
+            ? prev
+            : { ...prev, outsideUs: true, country: resolvedCountry, state: '' }
+        );
+        return;
+      }
+    }
+
+    try {
+      const detectedTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const inferredCountry = inferNonUsCountryFromTimezone(detectedTimeZone);
+      if (inferredCountry) {
+        setFormData((prev) =>
+          locationTouchedRef.current || prev.state || prev.country
+            ? prev
+            : { ...prev, outsideUs: true, country: inferredCountry, state: '' }
+        );
+      }
+    } catch {
+      /* Intl timezone lookup unavailable */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.isReady]);
 
   // Override global html/body background for SmarterPoker Dark theme
   useEffect(() => {
@@ -293,7 +617,7 @@ export default function SignUpPage() {
 
     if (formData.pokerAlias.length > 20) {
       setAliasAvailable(false);
-      setAliasError('Alias must be 20 characters or less');
+      setAliasError('Alias Must Be 20 Characters Or Less');
       return;
     }
 
@@ -320,7 +644,7 @@ export default function SignUpPage() {
 
           if (fallbackData && fallbackData.length > 0) {
             setAliasAvailable(false);
-            setAliasError('This alias is already taken');
+            setAliasError('This Alias Is Already Taken');
           } else {
             setAliasAvailable(true);
             setAliasError('');
@@ -332,7 +656,7 @@ export default function SignUpPage() {
             setAliasError('');
           } else {
             setAliasAvailable(false);
-            setAliasError('This alias is already taken');
+            setAliasError('This Alias Is Already Taken');
           }
         }
       } catch (err) {
@@ -390,7 +714,7 @@ export default function SignUpPage() {
           } else {
             setReferralValid(false);
             setPromoValid(false);
-            setPromoError(data.error || 'Invalid referral code');
+            setPromoError(data.error || 'Invalid Referral Code');
           }
         } else {
           // Validate as promo code
@@ -409,7 +733,7 @@ export default function SignUpPage() {
           } else {
             setPromoValid(false);
             setPromoDetails(null);
-            setPromoError(data.error || 'Invalid promo code');
+            setPromoError(data.error || 'Invalid Promo Code');
           }
         }
       } catch (err) {
@@ -469,10 +793,14 @@ export default function SignUpPage() {
       // Bind any campaign to THIS flow: a single-use nonce the callback must
       // echo back (src/lib/acquisition/firstTouch.mjs).
       const attributionNonce = beginOAuthAttribution();
+      const callbackBase =
+        typeof buildCallbackUrl === 'function'
+          ? buildCallbackUrl()
+          : `${window.location.origin}/auth/callback`;
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: withAttributionNonce(`${window.location.origin}/auth/callback`, attributionNonce),
+          redirectTo: withAttributionNonce(callbackBase, attributionNonce),
           skipBrowserRedirect: true,
           queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
           // Supabase's Facebook default is `email` alone - no name, no avatar,
@@ -492,7 +820,7 @@ export default function SignUpPage() {
       // reporting, so a provider failure was invisible. This closes the
       // exact bug the callback fix was written to close.
       reportAuthError('signup_oauth_init', err);
-      setError(err.message || `Failed to sign in with ${provider}`);
+      setError(err.message || `Failed To Sign In With ${provider}`);
       setOauthLoading('');
     }
   };
@@ -505,6 +833,10 @@ export default function SignUpPage() {
     if (!router.isReady) return;
 
     const one = (v) => (Array.isArray(v) ? v[0] : v);
+    const emailParam = one(router.query.email);
+    if (typeof emailParam === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailParam.trim())) {
+      setFormData((prev) => (prev.email && prev.email.trim() ? prev : { ...prev, email: emailParam.trim().toLowerCase() }));
+    }
     const codeRaw = one(router.query.authError);
     const providerRaw = one(router.query.provider);
     const provider =
@@ -593,7 +925,7 @@ export default function SignUpPage() {
     // fully local.
     const pwCheck = await validatePassword(formData.password);
     if (!pwCheck.ok) {
-      setError(pwCheck.reason || 'Password does not meet our security requirements.');
+      setError(pwCheck.reason || 'Password Does Not Meet Our Security Requirements.');
       setLoading(false);
       return;
     }
@@ -660,11 +992,29 @@ export default function SignUpPage() {
       // account's metadata so /auth/callback can claim it even when the
       // confirmation email is opened on another device (2026-10-15).
       const pendingInvite = readPendingInvite();
+      const rawQueryPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
+      const promoSignupToken =
+        (typeof cleanPromoTokenShape === 'function' ? cleanPromoTokenShape(rawQueryPt) : null) ||
+        (typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : null);
       // An older /invite/<club>?ref=<n> link has no code; it sends the way
       // back to the club as ?redirect=, kept the same way.
-      const clubJoinPath = safeClubArenaPath(
-        Array.isArray(router.query.redirect) ? router.query.redirect[0] : router.query.redirect
-      );
+      const rawRedirect = Array.isArray(router.query?.redirect)
+        ? router.query.redirect[0]
+        : router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next);
+      const clubJoinPath = typeof safeClubArenaPath === 'function' ? safeClubArenaPath(rawRedirect) : null;
+      let rawUnlockParam = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
+      let rawSrcParam = Array.isArray(router.query?.src) ? router.query.src[0] : router.query?.src;
+      if ((!rawUnlockParam || !rawSrcParam) && typeof window !== 'undefined' && window.location?.search) {
+        try {
+          const sp = new URLSearchParams(window.location.search);
+          if (!rawUnlockParam) rawUnlockParam = sp.get('unlock') || '';
+          if (!rawSrcParam) rawSrcParam = sp.get('src') || '';
+        } catch {
+          /* ignore malformed search */
+        }
+      }
+      const queryUnlockKey = cleanAttributionTag(rawUnlockParam);
+      const querySeoSource = cleanAttributionTag(rawSrcParam);
 
       // Step 1: Create auth user with email/password
       // [2026-08-04] Normalize the email the same way login.js does —
@@ -695,6 +1045,7 @@ export default function SignUpPage() {
                 }
               : {}),
             ...(clubJoinPath ? { club_join_path: clubJoinPath } : {}),
+            ...(promoSignupToken ? { promo_signup_token: promoSignupToken } : {}),
             // The referrer, by player number. The database records the
             // referral and pays both players when this account's email is
             // confirmed, on whatever device (fn_settle_signup_referral).
@@ -702,12 +1053,15 @@ export default function SignUpPage() {
             // a fast tap on Create Account cannot drop it; the database
             // resolves it and ignores anything that names nobody.
             ...referralMetadata(formData.promoCode, referralDetails),
-            // First UTM-tagged landing (LinkedIn, Reddit, ...), kept on
+            // First UTM-tagged landing (LinkedIn, Reddit, ...), plus dark-social
+            // landing path and SEO unlock intent metadata kept on
             // auth.users.raw_user_meta_data. src/lib/acquisition/firstTouch.mjs
             ...firstTouchMetadata(),
+            ...(queryUnlockKey ? { unlock_key: queryUnlockKey } : {}),
+            ...(querySeoSource ? { seo_source: querySeoSource } : {}),
           },
           // Enable email confirmation - redirect to /auth/callback after verification
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: buildCallbackUrl(),
         },
       });
 
@@ -788,14 +1142,18 @@ export default function SignUpPage() {
         const redeemCodes = session?.access_token && authData?.user?.id
           ? redeemPendingSignupCodes({ accessToken: session.access_token, userId: authData.user.id })
           : Promise.resolve();
-        const [, , next] = await Promise.all([
+        const [, , clubNext] = await Promise.all([
           fetchPlayerNumber(),
           redeemCodes,
-          resolveSignupClubPath(session,
-            Array.isArray(router.query.redirect) ? router.query.redirect[0] : router.query.redirect),
+          resolveSignupClubPath(session, rawRedirect),
         ]);
+        const next = clubNext || getSafeRedirect();
         setSignupClubPath(next);
         setStep('success');
+        const rawAutoUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
+        if (typeof promotePendingSeoUnlock === 'function') {
+          promotePendingSeoUnlock(rawAutoUnlock);
+        }
         // The first screen after signing in is the welcome package offer
         // (Verify or Skip), with or without a club invite (2026-10-23): an
         // uninvited player used to stop here on a screen whose main button
@@ -811,7 +1169,7 @@ export default function SignUpPage() {
         reportAuthError('signup_form_submit', err);
         setError(isAbortedAuthRequest(err)
           ? 'Your Connection Dropped Before We Could Create Your Account. Please Check Your Signal And Tap Create Account Again.'
-          : 'Failed to create account. Please check your details and try again.');
+          : 'Failed To Create Account. Please Check Your Details And Try Again.');
       }
     } finally {
       setLoading(false);
@@ -840,7 +1198,7 @@ export default function SignUpPage() {
       const { error: resendError } = await supabase.auth.resend({
         type: 'signup',
         email: formData.email.trim().toLowerCase(),
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+        options: { emailRedirectTo: buildCallbackUrl() },
       });
       if (resendError) throw resendError;
       setVerificationCode('');
@@ -905,20 +1263,31 @@ export default function SignUpPage() {
       const redeemCodes = data?.session?.access_token && data?.user?.id
         ? redeemPendingSignupCodes({ accessToken: data.session.access_token, userId: data.user.id })
         : Promise.resolve();
-      const [, , next] = await Promise.all([
+      const rawVerifyRedirect = Array.isArray(router.query?.redirect)
+        ? router.query.redirect[0]
+        : router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next);
+      if (typeof rememberPromoSignupToken === 'function') {
+        const rawVerifyPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
+        rememberPromoSignupToken(rawVerifyPt || data?.user?.user_metadata?.promo_signup_token);
+      }
+      const [, , clubNext] = await Promise.all([
         fetchPlayerNumber(),
         redeemCodes,
-        resolveSignupClubPath(data?.session,
-          Array.isArray(router.query.redirect) ? router.query.redirect[0] : router.query.redirect),
+        resolveSignupClubPath(data?.session, rawVerifyRedirect),
       ]);
+      const next = clubNext || getSafeRedirect();
       setSignupClubPath(next);
       setStep('success');
+      const rawOtpUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
+      if (typeof promotePendingSeoUnlock === 'function') {
+        promotePendingSeoUnlock(rawOtpUnlock);
+      }
       // Offer the earned welcome package before entering Club Arena, invited
       // or not. Verification and Skip For Now both continue to the club.
       window.location.replace(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`);
     } catch (err) {
       console.warn('Verification error:', err);
-      setError(err.message || 'Invalid verification code. Please try again.');
+      setError(err.message || 'Invalid Verification Code. Please Try Again.');
     } finally {
       setVerifying(false);
     }
@@ -928,8 +1297,81 @@ export default function SignUpPage() {
   // phone layout (CSS decides which tree is visible; both share this state).
   const promoPlayThroughTerms = 'Promo Winnings Require Qualifying Fees Equal To Twice The Original Promo Grant Before Cashout Or Agent Claim-Back. The Remaining Original Promo Chips Require Four Times The Original Grant. The Same Fees Count Toward Both Milestones. Your Own Deposits And Rakeback Stay Separate From These Promo Locks. Tickets Must Use Cashable Player Or Agent Wallet Chips; Promo Chips Can Fund Tournament Entry Directly.';
 
+  const hasQueryPromoOrRef = Boolean(
+    router.query?.ref ||
+    router.query?.promo ||
+    router.query?.code ||
+    (typeof refFromRedirect === 'function' && (refFromRedirect(router.query?.redirect) || refFromRedirect(router.query?.next)))
+  );
+  const isPromoExpanded = promoOpen || Boolean(formData.promoCode) || hasQueryPromoOrRef;
+
+  const signupCompletedSteps = [
+    Boolean(formData.firstName.trim()),
+    Boolean(formData.lastName.trim()),
+    isValidEmail(formData.email),
+    formData.password.length >= PW_MIN_LENGTH,
+    Boolean(formData.birthMonth && formData.birthDay && formData.birthYear),
+    Boolean(formData.city.trim()),
+    Boolean(formData.outsideUs ? formData.country : formData.state),
+    formData.pokerAlias.length >= 3,
+  ].filter(Boolean).length;
+  const signupProgressPct = Math.round((signupCompletedSteps / 8) * 100);
+
   const signupFields = (
     <>
+                {/* Real-time Account Progress Indicator */}
+                <div
+                  data-testid="signup-progress-bar"
+                  role="progressbar"
+                  aria-label="Free Account Setup Progress"
+                  aria-valuenow={signupProgressPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  style={{
+                    marginBottom: '10px',
+                    padding: '8px 10px',
+                    background: 'rgba(6, 13, 26, 0.9)',
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    borderRadius: '4px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '8px',
+                      marginBottom: '5px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      letterSpacing: '0.04em',
+                      color: '#cbd5e1',
+                    }}
+                  >
+                    <span style={{ color: '#38bdf8' }}>Account Progress: {signupProgressPct}%</span>
+                    <span style={{ color: '#94a3b8', fontWeight: 600 }}>
+                      {signupProgressPct === 100 ? 'Ready To Create Free Account' : '100% Free (Takes Under 30 Seconds)'}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      width: '100%',
+                      height: '5px',
+                      background: 'rgba(148, 184, 224, 0.16)',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${Math.max(6, signupProgressPct)}%`,
+                        height: '100%',
+                        background: signupProgressPct === 100 ? '#22c55e' : 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 100%)',
+                        transition: 'width 0.2s ease',
+                      }}
+                    />
+                  </div>
+                </div>
+
                 {/* First Name & Last Name */}
                 <div className="auth-field-row">
                   <div className="auth-field-group">
@@ -1039,14 +1481,15 @@ export default function SignUpPage() {
                           role="radio"
                           aria-checked={active}
                           className={`auth-input-styled auth-country-choice${active ? ' is-active' : ''}`}
-                          onClick={() =>
+                          onClick={() => {
+                            locationTouchedRef.current = true;
                             setFormData({
                               ...formData,
                               outsideUs: opt.outside,
                               state: opt.outside ? '' : formData.state,
                               country: opt.outside ? formData.country : '',
-                            })
-                          }
+                            });
+                          }}
                           style={{
                             flex: 1,
                             minWidth: 0,
@@ -1080,7 +1523,10 @@ export default function SignUpPage() {
                       <select
                         className="auth-input-styled"
                         value={formData.country}
-                        onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                        onChange={(e) => {
+                          locationTouchedRef.current = true;
+                          setFormData({ ...formData, country: e.target.value });
+                        }}
                         required
                       >
                         <option value="" disabled>Select</option>
@@ -1095,7 +1541,10 @@ export default function SignUpPage() {
                       <select
                         className="auth-input-styled"
                         value={formData.state}
-                        onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                        onChange={(e) => {
+                          locationTouchedRef.current = true;
+                          setFormData({ ...formData, state: e.target.value });
+                        }}
                         required
                       >
                         <option value="" disabled>Select</option>
@@ -1131,53 +1580,105 @@ export default function SignUpPage() {
                   )}
                 </div>
 
-                {/* Promo Code */}
+                {/* Promo Or Referral Code — collapsed behind toggle unless prefilled or queried */}
                 <div className="auth-field-group">
-                  <label className="auth-label">Promo Or Referral Code <span className="auth-label-hint" style={{ color: "#00d4ff", fontSize: "9px", textTransform: "none" }}>(Optional)</span></label>
-                  <input
-                    type="text"
-                    className="auth-input-styled"
-                    placeholder="ENTER CODE"
-                    value={formData.promoCode}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        promoCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""),
-                      })
-                    }
-                    maxLength={20}
-                    style={{ textTransform: "uppercase" }}
-                  />
-                  {/* THE VALIDATION RAN, NOTHING SHOWED IT (fixed 2026-08-25).
-                      The debounced effect above calls
-                      /api/promo/validate-{promo,referral}-code and sets
-                      promoChecking / promoError / promoDetails - and not one of
-                      the three was rendered anywhere. A mistyped code looked
-                      exactly like a good one right up until the account was
-                      created without the bonus, because handleSignUp only
-                      stores the pending code when `promoValid` is true. */}
-                  {promoChecking && (
-                    <div style={{ marginTop: '6px', color: '#9aa5b6', fontSize: '11px' }}>
-                      Checking Code...
-                    </div>
-                  )}
-                  {!promoChecking && promoError && (
+                  <button
+                    type="button"
+                    className="sp-promo-toggle"
+                    aria-expanded={isPromoExpanded}
+                    onClick={() => setPromoOpen((prev) => !prev)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      width: '100%',
+                      minHeight: '44px',
+                      padding: '10px 12px',
+                      background: 'rgba(8, 17, 33, 0.85)',
+                      border: '1px solid rgba(148, 184, 224, 0.28)',
+                      borderRadius: '8px',
+                      color: '#38bdf8',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      letterSpacing: '0.2px',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <span>Have A Promo Or Referral Code?</span>
+                    <span aria-hidden="true" style={{ color: '#cbd5e1', fontSize: '15px', fontWeight: 700, lineHeight: 1 }}>
+                      {isPromoExpanded ? '-' : '+'}
+                    </span>
+                  </button>
+                  {isPromoExpanded && (
                     <div
-                      role="alert"
-                      style={{ marginTop: '6px', color: '#ff6b6b', fontSize: '11px' }}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                        marginTop: '6px',
+                        padding: '10px',
+                        background: 'rgba(6, 13, 26, 0.85)',
+                        border: '1px solid rgba(148, 184, 224, 0.28)',
+                        borderRadius: '8px',
+                      }}
                     >
-                      {promoError}
-                    </div>
-                  )}
-                  {!promoChecking && promoValid && (
-                    <div style={{ marginTop: '6px', color: '#31A24C', fontSize: '11px' }}>
-                      {isReferralCode
-                        ? `Referral Code Accepted${referralDetails?.username ? ` - ${referralDetails.username}` : ''}`
-                        : `Promo Code Accepted${promoDetails?.description ? ` - ${promoDetails.description}` : ''}`}
+                      <label className="auth-label">
+                        Promo Or Referral Code{' '}
+                        <span className="auth-label-hint" style={{ color: '#38bdf8', fontSize: '9px', textTransform: 'none' }}>
+                          (Optional)
+                        </span>
+                      </label>
+                      <input
+                        type="text"
+                        className="auth-input-styled"
+                        placeholder="Enter Code"
+                        value={formData.promoCode}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            promoCode: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''),
+                          })
+                        }
+                        maxLength={20}
+                        style={{ textTransform: 'uppercase' }}
+                      />
+                      {/* THE VALIDATION RAN, NOTHING SHOWED IT (fixed 2026-08-25).
+                          The debounced effect above calls
+                          /api/promo/validate-{promo,referral}-code and sets
+                          promoChecking / promoError / promoDetails - and not one of
+                          the three was rendered anywhere. A mistyped code looked
+                          exactly like a good one right up until the account was
+                          created without the bonus, because handleSignUp only
+                          stores the pending code when `promoValid` is true. */}
+                      {promoChecking && (
+                        <div style={{ marginTop: '4px', color: '#cbd5e1', fontSize: '11px' }}>
+                          Checking Code...
+                        </div>
+                      )}
+                      {!promoChecking && promoError && (
+                        <div
+                          role="alert"
+                          style={{ marginTop: '4px', color: '#f87171', fontSize: '11px' }}
+                        >
+                          {promoError}
+                        </div>
+                      )}
+                      {!promoChecking && promoValid && (
+                        <div style={{ marginTop: '4px', color: '#4ade80', fontSize: '11px' }}>
+                          {isReferralCode
+                            ? `Referral Code Accepted${referralDetails?.username ? ` - ${referralDetails.username}` : ''}`
+                            : `Promo Code Accepted${promoDetails?.description ? ` - ${promoDetails.description}` : ''}`}
+                        </div>
+                      )}
+                      <p style={{ ...phoneStyles.termsText, fontSize: '11px', margin: '4px 0 0', color: '#94a3b8' }}>
+                        {promoPlayThroughTerms}
+                      </p>
                     </div>
                   )}
                 </div>
-                <p style={phoneStyles.termsText}>{promoPlayThroughTerms}</p>
     </>
   );
 
@@ -1251,6 +1752,13 @@ export default function SignUpPage() {
               .dynamic-auth-form input, .dynamic-auth-form select, .dynamic-auth-form button {
                  min-height: 0 !important;
                  font-family: inherit;
+              }
+              .dynamic-auth-form button.sp-promo-toggle {
+                 min-height: 44px !important;
+              }
+              .dynamic-auth-form button.sp-promo-toggle:focus-visible {
+                 outline: 2px solid #38bdf8;
+                 outline-offset: 2px;
               }
               .dynamic-auth-form input, .dynamic-auth-form select {
                  background: transparent;
@@ -1377,7 +1885,7 @@ export default function SignUpPage() {
                 }}
               />
 
-                            {/* Dynamic Blank Space Form Area */}
+              {/* Dynamic Blank Space Form Area */}
               <div
                 style={{
                   position: "absolute",
@@ -1393,6 +1901,24 @@ export default function SignUpPage() {
                   boxSizing: "border-box",
                 }}
               >
+                {typeof router?.query?.unlock === 'string' && router.query.unlock.trim() && (
+                  <div
+                    data-testid="signup-unlock-context-desktop"
+                    style={{
+                      padding: '6px 10px',
+                      border: '1px solid #3a7fbd',
+                      background: 'linear-gradient(180deg, #12406f 0%, #082341 100%)',
+                      color: '#86daff',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      letterSpacing: '0.03em',
+                      textAlign: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {formatUnlockPromise(router.query.unlock)}
+                  </div>
+                )}
                 <style dangerouslySetInnerHTML={{ __html: `
                   /* Scrollbar styling for the form area */
                   .dynamic-auth-form div::-webkit-scrollbar {
@@ -1455,6 +1981,12 @@ export default function SignUpPage() {
                   select.auth-input-styled {
                     appearance: auto !important;
                     cursor: pointer;
+                  }
+                  @media (min-width: 769px) {
+                    select.auth-input-styled {
+                      font-size: 13px !important;
+                      padding: 0 4px !important;
+                    }
                   }
                   /* United States / Outside The US: buttons, not inputs, so the
                      16px iOS-zoom floor does not apply; keep each label on one line. */
@@ -1638,7 +2170,14 @@ export default function SignUpPage() {
             .sp-signup-phone .auth-label-hint { font-size: 12px !important; }
             .sp-signup-phone .auth-field-row select.auth-input-styled { min-width: 0; padding: 0 8px !important; }
             .sp-signup-phone .auth-input-styled.auth-country-choice { font-size: 15px !important; padding: 0 6px !important; white-space: nowrap; }
-            .sp-signup-phone .auth-input-styled.auth-country-choice.is-active { border-color: #00d4ff !important; background: rgba(0, 212, 255, 0.16) !important; color: #00d4ff !important; box-shadow: 0 0 0 1px #00d4ff inset; }
+            .sp-signup-phone .auth-input-styled.auth-country-choice.is-active { border-color: #38bdf8 !important; background: rgba(56, 189, 248, 0.16) !important; color: #38bdf8 !important; box-shadow: 0 0 0 1px #38bdf8 inset; }
+            .sp-signup-phone button.sp-google-cta { min-height: 48px !important; }
+            .sp-signup-phone button.sp-google-cta:focus-visible,
+            .sp-signup-phone button.sp-touch-link:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+            .sp-signup-phone button.sp-touch-link { min-height: 44px !important; }
+            @media (prefers-reduced-motion: reduce) {
+              .sp-signup-phone * { transition: none !important; animation: none !important; }
+            }
           ` }} />
 
           {/* Art header: the top 34% of the painted card (logo, Create Account,
@@ -1675,6 +2214,88 @@ export default function SignUpPage() {
           </div>
 
           <form onSubmit={handleSignUp} style={phoneStyles.panel}>
+            {/* #SMARTERDESIGN Trust Strip & Primary 1-Tap Google CTA */}
+            <div style={phoneStyles.quickStartCard}>
+              {typeof router?.query?.unlock === 'string' && router.query.unlock.trim() && (
+                <div
+                  data-testid="signup-unlock-context"
+                  style={{
+                    marginBottom: 8,
+                    padding: '6px 10px',
+                    border: '1px solid #3a7fbd',
+                    background: 'linear-gradient(180deg, #12406f 0%, #082341 100%)',
+                    color: '#86daff',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    letterSpacing: '0.04em',
+                    textAlign: 'center',
+                  }}
+                >
+                  {formatUnlockPromise(router.query.unlock)}
+                </div>
+              )}
+              <div style={phoneStyles.trustStrip}>
+                100% Free Account • 107 GTO Training Games • {VENUE_COUNT_LABEL} Live Poker Rooms
+              </div>
+              <div style={phoneStyles.quickStartLabel}>
+                Fastest Way: 1-Tap Sign Up With Google
+              </div>
+              <button
+                type="button"
+                className="sp-google-cta"
+                onClick={() => handleOAuthSignIn('google')}
+                disabled={!!oauthLoading}
+                style={{
+                  ...phoneStyles.googlePrimaryCta,
+                  opacity: oauthLoading ? 0.7 : 1,
+                  cursor: oauthLoading ? 'wait' : 'pointer',
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
+                  <path
+                    fill="#ffffff"
+                    d="M21.8 12.23c0-.7-.06-1.38-.18-2.03H12v3.84h5.5a4.7 4.7 0 0 1-2.04 3.09v2.56h3.3c1.93-1.78 3.04-4.4 3.04-7.46Z"
+                  />
+                  <path
+                    fill="#e2e8f0"
+                    d="M12 22c2.76 0 5.07-.91 6.76-2.47l-3.3-2.56c-.91.61-2.08.98-3.46.98-2.66 0-4.91-1.8-5.71-4.21H2.88v2.64A10.22 10.22 0 0 0 12 22Z"
+                  />
+                  <path
+                    fill="#cbd5e1"
+                    d="M6.29 13.74A6.13 6.13 0 0 1 5.97 12c0-.6.11-1.19.32-1.74V7.62H2.88A10.22 10.22 0 0 0 1.8 12c0 1.65.4 3.21 1.08 4.38l3.41-2.64Z"
+                  />
+                  <path
+                    fill="#ffffff"
+                    d="M12 6.05c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.06 2.99 14.76 2 12 2a10.22 10.22 0 0 0-9.12 5.62l3.41 2.64c.8-2.41 3.05-4.21 5.71-4.21Z"
+                  />
+                </svg>
+                <span>{oauthLoading === 'google' ? 'Connecting To Google...' : 'Continue With Google'}</span>
+              </button>
+              <button
+                type="button"
+                className="sp-facebook-cta"
+                onClick={() => handleOAuthSignIn('facebook')}
+                disabled={!!oauthLoading}
+                data-testid="signup-mobile-facebook-cta"
+                style={{
+                  ...phoneStyles.googlePrimaryCta,
+                  marginTop: 8,
+                  background: 'linear-gradient(180deg, #172b42 0%, #0b1827 100%)',
+                  border: '1px solid #3f5d7b',
+                  color: '#f2f7ff',
+                  opacity: oauthLoading ? 0.7 : 1,
+                  cursor: oauthLoading ? 'wait' : 'pointer',
+                }}
+              >
+                <span>{oauthLoading === 'facebook' ? 'Connecting To Facebook...' : 'Continue With Facebook'}</span>
+              </button>
+              <div style={phoneStyles.orDivider}>
+                <span style={phoneStyles.orLine} />
+                <span style={phoneStyles.orText}>Or Create Account With Email</span>
+                <span style={phoneStyles.orLine} />
+              </div>
+            </div>
+
             {signupFields}
 
             <label style={phoneStyles.termsRow}>
@@ -1713,13 +2334,13 @@ export default function SignUpPage() {
             <div style={phoneStyles.ssl}>256-Bit SSL Encrypted</div>
             <div style={phoneStyles.legal}>
               By Signing Up, You Agree To Our{' '}
-              <button type="button" onClick={() => setLegalModal('terms')} style={phoneStyles.legalLink}>Terms Of Service</button>
+              <button type="button" className="sp-touch-link" onClick={() => setLegalModal('terms')} style={phoneStyles.legalLink}>Terms Of Service</button>
               {' '}And{' '}
-              <button type="button" onClick={() => setLegalModal('privacy')} style={phoneStyles.legalLink}>Privacy Policy</button>
+              <button type="button" className="sp-touch-link" onClick={() => setLegalModal('privacy')} style={phoneStyles.legalLink}>Privacy Policy</button>
             </div>
             <div style={phoneStyles.signin}>
               Already Have An Account?{' '}
-              <button type="button" onClick={() => router.push(authSwitchHref('/auth/login', router.query))} style={phoneStyles.signinLink}>Sign In</button>
+              <button type="button" className="sp-touch-link" onClick={() => router.push(authSwitchHref('/auth/login', router.query))} style={phoneStyles.signinLink}>Sign In</button>
             </div>
           </form>
         </div>
@@ -1795,15 +2416,16 @@ export default function SignUpPage() {
                 </div>
                 <button
                   type="button"
+                  aria-label="Close"
                   onClick={() => setLegalModal(null)}
                   style={{
                     background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    border: '1px solid rgba(148,184,224,0.28)',
                     borderRadius: '8px',
                     color: '#fff',
                     fontSize: '18px',
-                    width: '32px',
-                    height: '32px',
+                    width: '44px',
+                    height: '44px',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -2048,13 +2670,21 @@ export default function SignUpPage() {
                 alias={formData.pokerAlias}
                 city={formData.city}
                 state={formData.outsideUs ? formData.country : formData.state}
-                onContinue={() => window.location.assign(signupClubPath || '/hub/club-arena')}
+                onContinue={() => window.location.assign(signupClubPath || getSafeRedirect() || '/hub/club-arena')}
                 onVerifyPhone={async () => {
-                  const next = signupClubPath || await resolveSignupClubPath(
+                  const rawBtnRedirect = Array.isArray(router.query?.redirect)
+                    ? router.query.redirect[0]
+                    : router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next);
+                  const rawBtnPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
+                  const btnPt =
+                    (typeof cleanPromoTokenShape === 'function' ? cleanPromoTokenShape(rawBtnPt) : null) ||
+                    (typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : null);
+                  const clubNext = signupClubPath || await resolveSignupClubPath(
                     { access_token: getAccessToken() },
-                    Array.isArray(router.query.redirect) ? router.query.redirect[0] : router.query.redirect
+                    rawBtnRedirect
                   );
-                  router.push(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`);
+                  const next = clubNext || getSafeRedirect();
+                  router.push(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}${btnPt ? `&pt=${encodeURIComponent(btnPt)}` : ''}`);
                 }}
               />
             )}
@@ -2492,8 +3122,8 @@ const styles = {
     display: 'flex',
     gap: '12px',
     padding: '16px',
-    background: 'rgba(255, 200, 0, 0.1)',
-    border: '1px solid rgba(255, 200, 0, 0.3)',
+    background: 'rgba(56, 189, 248, 0.1)',
+    border: '1px solid rgba(148, 184, 224, 0.32)',
     borderRadius: '8px',
     marginTop: '8px',
   },
@@ -2504,7 +3134,7 @@ const styles = {
     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     fontSize: '13px',
     fontWeight: 600,
-    color: '#ffc800',
+    color: '#38bdf8',
     marginBottom: '4px',
   },
   restrictedText: {
@@ -2650,8 +3280,8 @@ const styles = {
 const phoneStyles = {
   page: {
     minHeight: '100dvh',
-    background: '#070a12',
-    color: '#e6f1ff',
+    background: '#060d1a',
+    color: '#ffffff',
     fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   },
   art: {
@@ -2664,7 +3294,7 @@ const phoneStyles = {
     backgroundSize: '100% auto',
     backgroundPosition: 'top center',
     backgroundRepeat: 'no-repeat',
-    backgroundColor: '#000',
+    backgroundColor: '#060d1a',
     overflow: 'hidden',
   },
   artFade: {
@@ -2672,8 +3302,8 @@ const phoneStyles = {
     left: 0,
     right: 0,
     bottom: 0,
-    height: '10%',
-    background: 'linear-gradient(180deg, rgba(7, 10, 18, 0) 0%, #070a12 100%)',
+    height: '12%',
+    background: 'linear-gradient(180deg, rgba(6, 13, 26, 0) 0%, #060d1a 100%)',
     pointerEvents: 'none',
   },
   hotspot: {
@@ -2691,6 +3321,68 @@ const phoneStyles = {
     padding: '4px 16px 32px',
     maxWidth: '520px',
     margin: '0 auto',
+  },
+  quickStartCard: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+    padding: '14px',
+    background: '#081121',
+    border: '1px solid rgba(148, 184, 224, 0.28)',
+    borderRadius: '12px',
+    boxSizing: 'border-box',
+  },
+  trustStrip: {
+    fontSize: '12px',
+    fontWeight: 600,
+    lineHeight: 1.4,
+    color: '#cbd5e1',
+    textAlign: 'center',
+    padding: '6px 8px',
+    background: 'rgba(6, 13, 26, 0.75)',
+    border: '1px solid rgba(148, 184, 224, 0.22)',
+    borderRadius: '8px',
+  },
+  quickStartLabel: {
+    fontSize: '12px',
+    fontWeight: 700,
+    color: '#38bdf8',
+    textAlign: 'center',
+    letterSpacing: '0.2px',
+  },
+  googlePrimaryCta: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '10px',
+    width: '100%',
+    height: '48px',
+    padding: '0 16px',
+    background: 'linear-gradient(180deg, #1d4ed8 0%, #0284c7 100%)',
+    border: '1px solid rgba(148, 184, 224, 0.45)',
+    borderRadius: '10px',
+    color: '#ffffff',
+    fontSize: '15px',
+    fontWeight: 700,
+    boxSizing: 'border-box',
+    boxShadow: '0 4px 16px rgba(2, 132, 199, 0.28)',
+  },
+  orDivider: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    marginTop: '2px',
+  },
+  orLine: {
+    flex: 1,
+    height: '1px',
+    background: 'rgba(148, 184, 224, 0.24)',
+  },
+  orText: {
+    fontSize: '11px',
+    fontWeight: 600,
+    color: '#94a3b8',
+    whiteSpace: 'nowrap',
   },
   error: {
     padding: '10px 12px',
@@ -2738,21 +3430,25 @@ const phoneStyles = {
   legalLink: {
     background: 'none',
     border: 'none',
-    padding: 0,
-    minHeight: 0,
-    color: '#00c6ff',
+    padding: '10px 4px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: '44px',
+    color: '#38bdf8',
     fontSize: '12px',
     textDecoration: 'underline',
     cursor: 'pointer',
     fontFamily: 'inherit',
   },
-  signin: { textAlign: 'center', fontSize: '14px', color: 'rgba(230, 241, 255, 0.7)', marginTop: '6px' },
+  signin: { textAlign: 'center', fontSize: '14px', color: '#cbd5e1', marginTop: '6px' },
   signinLink: {
     background: 'none',
     border: 'none',
-    padding: 0,
-    minHeight: 0,
-    color: '#00c6ff',
+    padding: '10px 8px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: '44px',
+    color: '#38bdf8',
     fontSize: '14px',
     fontWeight: 600,
     cursor: 'pointer',

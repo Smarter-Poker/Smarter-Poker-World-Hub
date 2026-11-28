@@ -302,7 +302,8 @@ export const MENU_CONFIGS = {
                     icon: MenuIcons.brain
                 },
                 {
-                    label: 'GTO Sandbox',
+                    // Renamed from misleading "GTO Sandbox" to "Scenario Archive" (retired unverified sandbox -> Scenario Analysis Archive)
+                    label: 'Scenario Archive',
                     href: '/hub/personal-assistant/sandbox',
                     icon: MenuIcons.target
                 },
@@ -405,7 +406,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Training Library', '/hub/training', MenuIcons.training),
             createMenuItem.navigation('My Progress', '/hub/training/progress', MenuIcons.chart),
             createMenuItem.navigation('Leaderboard', '/hub/training/leaderboard', MenuIcons.trophy),
-            createMenuItem.navigation('GTO Sandbox', '/hub/personal-assistant/sandbox', MenuIcons.target),
+            createMenuItem.navigation('Scenario Archive', '/hub/personal-assistant/sandbox', MenuIcons.target),
             createMenuItem.navigation('Leak Finder', '/hub/personal-assistant/leaks', MenuIcons.flame)
         ],
         bottomLinks: [
@@ -618,6 +619,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Trip Tracker', '/hub/bankroll-manager?view=trips'),
             createMenuItem.navigation('Reports', '/hub/bankroll-manager?view=reports'),
             createMenuItem.navigation('Saved Receipts', '/hub/bankroll-manager?view=receipts'),
+            createMenuItem.navigation('Leak Analysis', '/hub/bankroll-manager?view=leaks'),
             createMenuItem.divider(),
             createMenuItem.section('Game Types'),
             createMenuItem.navigation('Cash Games', '/hub/bankroll-manager?type=cash'),
@@ -628,8 +630,7 @@ export const MENU_CONFIGS = {
             createMenuItem.divider(),
             createMenuItem.section('Preferences'),
             createMenuItem.toggle('Display EUR', state.currencyEUR || false, handlers.setCurrencyEUR, 'Show amounts in Euros'),
-            createMenuItem.toggle('Auto-Save', state.autoSave !== false, handlers.setAutoSave),
-            createMenuItem.toggle('Notifications', state.notifications !== false, handlers.setNotifications),
+            createMenuItem.toggle('Venue Alerts', state.notifications !== false, handlers.setNotifications, 'Remind me to log when I arrive at a saved venue'),
             createMenuItem.navigation('Bankroll Rules', '/hub/bankroll-manager?view=rules'),
             createMenuItem.navigation('Goals', '/hub/bankroll-manager?view=goals'),
             createMenuItem.navigation('Manage Venues & Settings', '/hub/bankroll-manager?view=settings'),
@@ -766,6 +767,8 @@ export const MENU_CONFIGS = {
         menuItems: [
             createMenuItem.section('Browse'),
             createMenuItem.navigation('All News', '/hub/news'),
+            createMenuItem.navigation('Monthly Magazine', '/hub/magazine'),
+            createMenuItem.navigation('Weekly Wire', '/hub/wire'),
             createMenuItem.navigation('Videos', '/hub/news?tab=videos'),
             createMenuItem.navigation('Reels', '/hub/news?tab=reels'),
             createMenuItem.navigation('Events', '/hub/news?tab=events'),
@@ -893,7 +896,7 @@ export const MENU_CONFIGS = {
         menuItems: [
             createMenuItem.section('Coach Tools'),
             createMenuItem.grid([
-                { label: 'GTO Sandbox', href: '/hub/personal-assistant/sandbox', icon: MenuIcons.target },
+                { label: 'Scenario Archive', href: '/hub/personal-assistant/sandbox', icon: MenuIcons.target },
                 { label: 'Leak Finder', href: '/hub/personal-assistant/leaks', icon: MenuIcons.flame },
                 { label: 'Training', href: '/hub/training', icon: MenuIcons.training },
                 { label: 'Preflop Charts', href: '/hub/preflop-charts', icon: MenuIcons.grid },
@@ -901,8 +904,8 @@ export const MENU_CONFIGS = {
                 { label: 'Bankroll', href: '/hub/bankroll-manager', icon: MenuIcons.wallet },
             ]),
 
-            createMenuItem.section('Ask Jarvis'),
-            createMenuItem.action('Open Jarvis Chat', handlers?.onOpenJarvis, MenuIcons.chat),
+            createMenuItem.section('Coaching & Tools'),
+            createMenuItem.navigation('Coaching Plan', '/hub/personal-assistant/leaks?tab=coaching', MenuIcons.chat),
             createMenuItem.navigation('Odds Calculator', '/hub/poker-tools', MenuIcons.calculator),
             createMenuItem.navigation('Video Library', '/hub/video-library', MenuIcons.video),
 
@@ -958,7 +961,7 @@ export const MENU_CONFIGS = {
                 : []),
 
             createMenuItem.section('Navigation'),
-            createMenuItem.navigation('GTO Sandbox', '/hub/personal-assistant/sandbox', MenuIcons.target),
+            createMenuItem.navigation('Scenario Archive', '/hub/personal-assistant/sandbox', MenuIcons.target),
             createMenuItem.navigation('PA Hub', '/hub/personal-assistant', MenuIcons.brain),
             createMenuItem.navigation('Session History', '/hub/session-history', MenuIcons.clock),
             createMenuItem.navigation('World Hub', '/hub', MenuIcons.home)
@@ -1484,6 +1487,17 @@ export function getMenuConfig(worldKey, user, state = {}, handlers = {}) {
 
 export function getMenuConfigForPath(path, user, state = {}, handlers = {}) {
     const world = resolveWorldMenu(path);
-    if (!world) return getMenuConfig('hub-home', user, state, handlers);
+    if (!world) {
+        const clean = String(path || '').split(/[?#]/, 1)[0].replace(/\/+$/, '');
+        if (
+            clean === '/hub/magazine' ||
+            clean.startsWith('/hub/magazine/') ||
+            clean === '/hub/wire' ||
+            clean.startsWith('/hub/wire/')
+        ) {
+            return getMenuConfig('news', user, state, handlers);
+        }
+        return getMenuConfig('hub-home', user, state, handlers);
+    }
     return getMenuConfig(world.menuKey, user, state, handlers);
 }

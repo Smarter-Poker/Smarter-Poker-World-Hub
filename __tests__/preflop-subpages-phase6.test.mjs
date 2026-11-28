@@ -14,7 +14,7 @@ const SHELL = read('src/components/memory-games/PreflopSubpageShell.jsx');
 const NAV = read('src/components/memory-games/PreflopSubpageNav.jsx');
 const MAIN = read('pages/hub/memory-games.js');
 const SESSION_SERVICE = read('src/services/GameSessionService.js');
-const CSS = read('src/styles/worlds/memory-games.css');
+const CSS = read('src/styles/worlds/preflop-smarterdesign.css');
 
 test('all canonical subpages share the responsive command shell', () => {
   for (const page of [LEADERBOARD, STATS, ACHIEVEMENTS, TUTORIAL]) assert.match(page, /PreflopSubpageShell/);
@@ -68,7 +68,7 @@ test('stats labels completed legacy rows as a local archive with no rank or rewa
   assert.doesNotMatch(STATS, /\.eq\('status', 'completed'\)/);
   assert.match(STATS, /accuracyToPercent\(session\.accuracy, session\.score\)/);
   assert.doesNotMatch(STATS, /getPlaceholderStats|getPlaceholderLevelAccuracy/);
-  for (const preservedSignal of ['Local Practice History', 'LEGACY LOCAL ARCHIVE', 'No Verified Rank Or Reward', 'Local Score Total', 'Highest Local Level', 'Recent trend', 'Focus Stations', 'not a ranked score']) {
+  for (const preservedSignal of ['Local Practice History', 'Legacy Local Archive', 'No Verified Rank Or Reward', 'Local Score Total', 'Highest Local Level', 'Recent Trend', 'Focus Stations', 'not a ranked score']) {
     assert.match(STATS, new RegExp(preservedSignal));
   }
   assert.doesNotMatch(STATS, /Diamonds earned|label="(?:Verified|Global) Rank"|label="Reward Earned"/);

@@ -11,6 +11,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import pathPatterns from 'next/dist/compiled/path-to-regexp/index.js';
 import {
     buyInRangeWords,
     chipAmount,
@@ -29,6 +31,7 @@ import {
     seatsWords,
     stakesWords,
 } from '../src/lib/sharedGameLink.js';
+import { fitOgFactValue, fitOgSubtitle, fitOgTitle } from '../src/lib/sharedOgTypography.js';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const TABLE_ID = '8c5474fd-f1e6-4112-91f9-6d6e8af4c842';
@@ -385,6 +388,8 @@ test('/g/[id] and /l/[id] redirect signed-in visitors, preserve attribution, nev
     assert.doesNotMatch(tablePage, /httpEquiv="refresh"/);
     assert.doesNotMatch(tablePage, /redirect:\s*\{/);
     assert.doesNotMatch(tablePage, /—/);
+    assert.doesNotMatch(tablePage, /Free To Play/i);
+    assert.doesNotMatch(tablePage, /No Real-Money Gambling/i);
 
     const lightningPage = read('pages/l/[id].js');
     assert.match(lightningPage, /const target = clubArenaLightningPath\(id, shareParams\);/);
@@ -399,18 +404,31 @@ test('/g/[id] and /l/[id] redirect signed-in visitors, preserve attribution, nev
     assert.doesNotMatch(lightningPage, /httpEquiv="refresh"/);
     assert.doesNotMatch(lightningPage, /redirect:\s*\{/);
     assert.doesNotMatch(lightningPage, /—/);
+    assert.doesNotMatch(lightningPage, /Free To Play/i);
+    assert.doesNotMatch(lightningPage, /No Real-Money Gambling/i);
 });
 
-test('pages/api/og/club-game.js obeys edge runtime, server-only facts, zero $ / em-dash, and Satori display:flex on every element', () => {
+test('pages/api/og/club-game.js obeys edge runtime, server-only facts, zero $ / em-dash, safe OG typography, and Satori display:flex on every element', () => {
     const og = read('pages/api/og/club-game.js');
     assert.match(og, /export const config = \{\s*runtime:\s*'edge'\s*\};/);
     assert.match(og, /readSharedTable\(id\)/);
     assert.match(og, /readSharedLightning\(id\)/);
     assert.match(og, /normalizeGameId\(searchParams\.get\('id'\) \|\| ''\)/);
+    assert.match(og, /club-arena-invite-bg\.jpg/);
+    assert.match(og, /fitOgTitle\(/);
+    assert.match(og, /fitOgSubtitle\(/);
+    assert.match(og, /fitOgFactValue\(/);
+    assert.match(og, /whiteSpace:\s*'nowrap'/);
     assert.doesNotMatch(og, /searchParams\.get\('(name|title|club|stakes|buyin|buyIn|text|amount|seats)'\)/);
     assert.doesNotMatch(og, /\$\{?\s*['"]?\$/);
     assert.doesNotMatch(og, /[♠-♧]/);
     assert.doesNotMatch(og, /—/);
+
+    // Header title size cap & Cash/Lightning fact fitting guards.
+    assert.ok(fitOgTitle('Super High Roller PLO5 Bomb Pot Table!!').fontSize <= 36);
+    assert.ok(fitOgSubtitle('PLO5 Bomb Pot  |  Midway Championship High Stakes Poker Union Of Chicago').fontSize <= 20);
+    assert.ok(fitOgFactValue('2,000 To 10,000 Chips').fontSize <= 20);
+    assert.equal(fitOgFactValue('2,000 To 10,000 Chips').singleLine, true);
 
     // Satori law: every intrinsic HTML element inside JSX MUST specify display: 'flex'.
     const htmlOpenTags = [...og.matchAll(/<(div|span|p|section|header|footer|main)\b([^>]*)>/g)];
@@ -433,6 +451,38 @@ test('next.config.js, vercel.json, and middleware.ts do not intercept /g/*, /l/*
     assert.doesNotMatch(nextCfg, /source:\s*['"]\/api\/og\/club-game/);
     assert.doesNotMatch(vercelCfg, /"source":\s*"\/(?:g|l)(?:\/|:)/);
     assert.doesNotMatch(vercelCfg, /"source":\s*"\/api\/og\/club-game/);
-    // /api/og/club-game must not be in middleware's auth-required or explicit API matchers.
-    assert.doesNotMatch(middleware, /\/api\/og/);
+    // /api/og/club-game must not be in middleware's auth-required, destructive,
+    // tombstoned, or explicit API matcher lists. Presence in AUTH_ALWAYS_ALLOW
+    // (geo-block bypass for social preview crawlers) is expected and safe.
+    const extractBlock = (label, pattern) => {
+        const match = middleware.match(pattern);
+        assert.ok(match, `Expected middleware.ts to define ${label}`);
+        return match[1];
+    };
+    const authAlwaysAllowBlock = extractBlock('AUTH_ALWAYS_ALLOW', /const AUTH_ALWAYS_ALLOW\s*=\s*(\[[\s\S]*?\]);/);
+    const destructiveBlock = extractBlock('DESTRUCTIVE_POKER_ROUTES', /const DESTRUCTIVE_POKER_ROUTES\s*=\s*(\[[\s\S]*?\]);/);
+    const requiresAuthBlock = extractBlock('requiresAuthPrefix', /const requiresAuthPrefix\s*=\s*(\[[\s\S]*?\]);/);
+    const tombstonedBlock = extractBlock('TOMBSTONED_PATHS', /const TOMBSTONED_PATHS\s*=\s*new Set(?:<[^>]+>)?\((\[[\s\S]*?\])\);/);
+    const matcherBlock = extractBlock('config.matcher', /export const config\s*=\s*(\{[\s\S]*?matcher:\s*\[[\s\S]*?\],[\s\S]*?\});\s*$/);
+
+    assert.match(authAlwaysAllowBlock, /['"]\/api\/og\/['"]/, '/api/og/ must stay in AUTH_ALWAYS_ALLOW so preview crawlers are never geo-blocked');
+    assert.doesNotMatch(destructiveBlock, /\/api\/og/);
+    assert.doesNotMatch(requiresAuthBlock, /\/api\/og/);
+    assert.doesNotMatch(tombstonedBlock, /\/api\/og/);
+    assert.doesNotMatch(matcherBlock, /\/api\/og/);
+
+    // Evaluate the same extracted literals so a broader API matcher or auth
+    // prefix cannot silently catch OG paths without spelling out /api/og.
+    const config = runInNewContext(`(${matcherBlock})`, {}, { timeout: 1000 });
+    const authPrefixes = runInNewContext(requiresAuthBlock, {}, { timeout: 1000 });
+    assert.ok(Array.isArray(config.matcher) && config.matcher.length > 0);
+    assert.ok(Array.isArray(authPrefixes) && authPrefixes.length > 0);
+    const matchers = config.matcher.map(source => pathPatterns.pathToRegexp(source));
+    for (const pathname of ['/api/og/club-game', '/api/og/club-game/']) {
+        assert.equal(matchers.some(pattern => pattern.test(pathname)), false, `${pathname} must bypass middleware`);
+        assert.equal(authPrefixes.some(prefix => pathname.startsWith(prefix)), false, `${pathname} must remain public`);
+    }
+    // Positive controls prevent an empty or unparsed guard from passing.
+    assert.equal(matchers.some(pattern => pattern.test('/api/admin/status')), true);
+    assert.equal(authPrefixes.some(prefix => '/api/user/profile'.startsWith(prefix)), true);
 });

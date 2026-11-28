@@ -81,13 +81,13 @@ function describeTexture(cards) {
 function heatColor(eq) {
     if (eq > 55) return 'rgba(77,224,165,0.35)';
     if (eq < 45) return 'rgba(255,107,122,0.35)';
-    return 'rgba(255,198,109,0.28)';
+    return 'rgba(99,231,255,0.25)';
 }
 
 function heatBorder(eq) {
     if (eq > 55) return 'rgba(77,224,165,0.6)';
     if (eq < 45) return 'rgba(255,107,122,0.6)';
-    return 'rgba(255,198,109,0.6)';
+    return 'rgba(99,231,255,0.6)';
 }
 
 export default function EquityHeatmapOverlay({ isVisible, board, heroPosition, villains, equity }) {
@@ -165,7 +165,7 @@ export default function EquityHeatmapOverlay({ isVisible, board, heroPosition, v
                             {texture.head}
                         </div>
                         {texture.runoutNote && (
-                            <div style={{ fontSize: F.caption, color: T.warn, marginTop: 2, fontWeight: 700 }}>
+                            <div style={{ fontSize: F.caption, color: T.accent, marginTop: 2, fontWeight: 700 }}>
                                 {texture.runoutNote}
                             </div>
                         )}

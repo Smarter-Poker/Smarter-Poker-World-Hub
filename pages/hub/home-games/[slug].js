@@ -20,9 +20,11 @@ import { useRouter } from 'next/router';
 import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import FaqSection from '../../../src/components/seo/FaqSection';
 import { homeGameDescription } from '../../../src/lib/home-games/homeGameSeo.mjs';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import DeepRouteSignalDeck from '../../../src/components/poker-near-me/DeepRouteSignalDeck';
 import PokerNearMeRecentRail from '../../../src/components/poker-near-me/PokerNearMeRecentRail';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
@@ -153,11 +155,32 @@ function formatTime(t) {
   return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
+function buildHomeGameFaqs(data) {
+  if (!data?.page || !data?.group) return [];
+  const { page, group } = data;
+  const name = String(page.name || 'This Home Game').trim();
+  const location = [page.city, page.state].filter(Boolean).join(', ');
+  const stakes = formatStakesLine(group);
+  const frequency = FREQUENCY_LABELS[group.frequency] || group.frequency || 'Scheduled';
+  return [
+    {
+      question: `What Poker Games And Stakes Are Played At ${name}?`,
+      answer: `${name} Hosts ${stakes || 'Home Poker Games'} On A ${frequency} Schedule${location ? ` In ${location}` : ''}. Confirm Current Blind Levels, Seat Availability, And House Rules Directly With The Host On Smarter.Poker.`,
+    },
+    {
+      question: `How Do I Request A Seat At ${name}?`,
+      answer: `Sign In To Your Free Smarter.Poker Account And Use The Request Seat Or Follow Controls On This Page. Hosts Review Seat Requests Directly And Share Confirmed Table Details With Approved Players.`,
+    },
+  ];
+}
+
 // Build JSON-LD for crawlers. One LocalBusiness for the host, one Event per
-// upcoming game. This is what powers rich-result search cards.
+// upcoming game, plus BreadcrumbList, SpeakableSpecification, and FAQPage.
 function buildJsonLd(data) {
   const { page, group, host, upcoming_games = [] } = data;
   const canonicalUrl = `${SITE_URL}/hub/home-games/${page.slug}`;
+  const stateCode = page.state ? String(page.state).trim().toLowerCase() : '';
+  const faqs = buildHomeGameFaqs(data);
 
   const localBusiness = {
     '@context': 'https://schema.org',
@@ -251,7 +274,55 @@ function buildJsonLd(data) {
       };
     });
 
-  return [localBusiness, ...events];
+  const breadcrumbItems = [
+    { name: 'Smarter.Poker', item: `${SITE_URL}/` },
+    { name: 'Home Games', item: `${SITE_URL}/hub/home-games/near-me` },
+    ...(stateCode
+      ? [{ name: String(page.state).toUpperCase(), item: `${SITE_URL}/hub/home-games/in/${encodeURIComponent(stateCode)}` }]
+      : []),
+    { name: page.name, item: canonicalUrl },
+  ];
+
+  const breadcrumbList = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    '@id': `${canonicalUrl}#breadcrumb`,
+    itemListElement: breadcrumbItems.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      item: item.item,
+    })),
+  };
+
+  const webPage = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${canonicalUrl}#webpage`,
+    url: canonicalUrl,
+    name: page.name,
+    inLanguage: 'en-US',
+    isPartOf: { '@id': `${SITE_URL}/#website` },
+    speakable: {
+      '@type': 'SpeakableSpecification',
+      cssSelector: ['h1', '.hgs-tagline', '.faq-section'],
+    },
+  };
+
+  const faqPage = faqs.length > 0
+    ? {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      '@id': `${canonicalUrl}#faq`,
+      mainEntity: faqs.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      })),
+    }
+    : null;
+
+  return [localBusiness, webPage, breadcrumbList, ...(faqPage ? [faqPage] : []), ...events];
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
@@ -601,7 +672,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
   // Compute Host Reputation label + color from quality + vitality
   function getReputationBadge(quality, vitality) {
     const score = (quality || 0) * 0.6 + (vitality || 0) * 8; // weighted blend
-    if (score >= 80) return { label: 'Elite Host', color: '#fbbf24', bg: 'rgba(251,191,36,.12)', border: 'rgba(251,191,36,.3)' };
+    if (score >= 80) return { label: 'Elite Host', color: '#bfe6ff', bg: 'rgba(191,230,255,.12)', border: 'rgba(191,230,255,.3)' };
     if (score >= 55) return { label: 'Trusted Host', color: '#34d399', bg: 'rgba(52,211,153,.12)', border: 'rgba(52,211,153,.3)' };
     if (score >= 30) return { label: 'Active Host', color: '#22d3ee', bg: 'rgba(34,211,238,.12)', border: 'rgba(34,211,238,.3)' };
     if (score >= 10) return { label: 'New Host', color: '#94a3b8', bg: 'rgba(148,163,184,.08)', border: 'rgba(148,163,184,.2)' };
@@ -1136,11 +1207,14 @@ export default function PublicHomeGamePage({ data, serverError }) {
       <div className="hgs-page">
         <UniversalHeader onMenuClick={() => setMenuOpen(true)} pageDepth={2} onBackClick={() => router.back()} />
         <PokerNearMeFamilyNav />
+        <div className="smarterdesign pnm-sd-top">
+          <PnmImageHeader route="home-games" title="Home Game" heading="p" />
+        </div>
 
         <main data-pnm-secondary-foundation="interaction-v1">
 
         <DeepRouteSignalDeck
-          eyebrow="Private game network"
+          eyebrow="Private Game Network"
           title={page.name}
           description={group.description || page.description || `A player-led poker community${page.city ? ` in ${page.city}, ${page.state}` : ''}.`}
           image={page.cover_url || page.avatar_url}
@@ -1148,17 +1222,17 @@ export default function PublicHomeGamePage({ data, serverError }) {
           kind="home_game"
           breadcrumbs={[
             { label: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
-            { label: 'Home games', href: '/hub/home-games/near-me' },
+            { label: 'Home Games', href: '/hub/home-games/near-me' },
             { label: page.name },
           ]}
           status={upcoming_games.length > 0 ? `${upcoming_games.length} upcoming ${upcoming_games.length === 1 ? 'game' : 'games'}` : 'Community profile available'}
           statusTone={upcoming_games.length > 0 ? 'live' : 'neutral'}
-          freshness={{ label: 'Current public community record' }}
+          freshness={{ label: 'Current Public Community Record' }}
           metrics={[
             { label: 'Location', value: page.city ? `${page.city}, ${page.state}` : 'Location shared by host' },
             { label: 'Members', value: group.member_count || 0 },
             { label: 'Followers', value: followerCount },
-            { label: 'Games hosted', value: group.games_hosted || 0 },
+            { label: 'Games Hosted', value: group.games_hosted || 0 },
             { label: 'Cadence', value: FREQUENCY_LABELS[group.frequency] || group.frequency || 'Host scheduled' },
           ]}
           actions={(
@@ -1499,6 +1573,12 @@ export default function PublicHomeGamePage({ data, serverError }) {
               </button>
             </section>
 
+            <FaqSection
+              title={`Frequently Asked Questions About ${page.name}`}
+              faqs={buildHomeGameFaqs(data)}
+              id="home-game-faq"
+            />
+
             <div className="hgs-footer-link">
               <button type="button" aria-label="Back To Previous Page" onClick={() => typeof window !== 'undefined' && window.history.length > 1 ? window.history.back() : router.push('/hub/poker-near-me/venues')} className="hgs-back-btn">
                 ← Back
@@ -1812,15 +1892,15 @@ const pageStyles = `
 .hgs-body{max-width:1100px;margin:30px auto 0;padding:0 20px;display:grid;grid-template-columns:1fr 320px;gap:24px}
 @media (max-width: 900px){.hgs-body{grid-template-columns:1fr}}
 .hgs-section{background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.12);border-radius:14px;padding:20px;margin-bottom:18px}
-.hgs-section h2{font-size:14px;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,.55);margin:0 0 14px;font-weight:800}
+.hgs-section h2{font-size:14px;letter-spacing:1.5px;color:rgba(255,255,255,.55);margin:0 0 14px;font-weight:800}
 .hgs-section p{color:rgba(255,255,255,.5);font-size:13px;font-style:italic;line-height:1.55;margin:0;white-space:pre-wrap}
 .hgs-empty{color:rgba(255,255,255,.4);text-align:center;padding:20px;font-size:14px}
 .hgs-games-list{display:flex;flex-direction:column;gap:10px}
 .hgs-game-card{display:flex;align-items:stretch;gap:14px;padding:14px;background:rgba(0,0,0,.25);border:1px solid rgba(148,163,184,.1);border-radius:10px}
 .hgs-game-date{flex-shrink:0;width:72px;padding:8px;background:linear-gradient(135deg,#0ea5e9,#0369a1);border-radius:8px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.hgs-game-mon{font-size:12px;text-transform:uppercase;letter-spacing:1px;font-weight:700;opacity:.85}
+.hgs-game-mon{font-size:12px;letter-spacing:1px;font-weight:700;opacity:.85}
 .hgs-game-day{font-size:24px;font-weight:900;line-height:1}
-.hgs-game-dow{font-size:12px;text-transform:uppercase;letter-spacing:.5px;opacity:.85;margin-top:2px}
+.hgs-game-dow{font-size:12px;letter-spacing:.5px;opacity:.85;margin-top:2px}
 .hgs-game-body{flex:1;min-width:0}
 .hgs-game-body h3{font-size:16px;font-weight:700;margin:0 0 4px}
 .hgs-game-meta{font-size:13px;color:rgba(255,255,255,.55);display:flex;gap:6px;flex-wrap:wrap}
@@ -1839,7 +1919,7 @@ const pageStyles = `
 .hgs-seat-title{font-size:20px;font-weight:700;margin:0 0 6px !important;color:#fff;line-height:1.3}
 .hgs-seat-sub{font-size:13px;color:rgba(255,255,255,.6);margin:0 0 14px !important}
 .hgs-seat-body{font-size:14px;color:rgba(255,255,255,.8);margin:0 0 16px !important;line-height:1.5}
-.hgs-seat-hint{font-size:13px;color:rgba(255,255,255,.55);margin:0 0 16px !important;line-height:1.5;padding:10px 12px;background:rgba(139,92,246,.08);border-left:3px solid rgba(139,92,246,.5);border-radius:4px}
+.hgs-seat-hint{font-size:13px;color:rgba(255,255,255,.55);margin:0 0 16px !important;line-height:1.5;padding:10px 12px;background:rgba(79,156,255,.08);border-left:3px solid rgba(79,156,255,.5);border-radius:4px}
 .hgs-seat-label{display:block;margin-bottom:14px;font-size:13px;color:rgba(255,255,255,.7);font-weight:600}
 .hgs-seat-label > span{display:block;margin-bottom:6px}
 .hgs-seat-label small{display:block;text-align:right;margin-top:4px;font-size:12px;color:rgba(255,255,255,.4)}
@@ -1851,7 +1931,7 @@ const pageStyles = `
 .hgs-seat-request-input{width:100%;box-sizing:border-box;padding:10px 12px;background:rgba(0,0,0,.3);border:1px solid rgba(148,163,184,.18);border-radius:8px;color:#fff;font-family:inherit;font-size:14px;line-height:1.5;resize:vertical}
 .hgs-seat-request select.hgs-seat-request-input{min-height:44px;color-scheme:dark}
 .hgs-seat-request input.hgs-seat-request-input{min-height:44px}
-.hgs-seat-textarea:focus{outline:none;border-color:rgba(139,92,246,.6);background:rgba(0,0,0,.4)}
+.hgs-seat-textarea:focus{outline:none;border-color:rgba(79,156,255,.6);background:rgba(0,0,0,.4)}
 .hgs-seat-error{background:rgba(239,68,68,.12);color:#fca5a5;border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:12px}
 .hgs-seat-summary{margin:0 0 20px;padding:12px 14px;background:rgba(0,0,0,.25);border-radius:8px}
 .hgs-seat-summary div{display:flex;justify-content:space-between;padding:6px 0;font-size:13px}
@@ -1880,7 +1960,7 @@ const pageStyles = `
 .hgs-card{padding:18px}
 .hgs-share-url{font-size:12px;color:rgba(255,255,255,.5);word-break:break-all;background:rgba(0,0,0,.3);padding:8px 10px;border-radius:6px;margin-bottom:8px;font-family:monospace}
 .hgs-footer-link{text-align:center;padding:20px 0;font-size:13px}
-.hgs-back-btn{display:inline-flex;box-sizing:border-box;width:min(100%,180px);min-width:44px;min-height:44px;aspect-ratio:348/114;align-items:center;justify-content:center;background:transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center/contain no-repeat;border:none;color:rgba(14,165,233,.8);font-size:13px;font-weight:600;cursor:pointer;padding:0 18px;text-decoration:none}
+.hgs-back-btn{ display:inline-flex; box-sizing:border-box; width:min(100%,180px); min-width:44px; min-height:44px; align-items:center; justify-content:center; color:rgba(14,165,233,.8); font-size:13px; font-weight:600; cursor:pointer; padding:0 18px; text-decoration:none; border: 3px solid transparent; border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch; background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box; border-radius: 0; box-shadow: none; color: #f2f7ff; }
 .hgs-back-btn:hover{color:#38bdf8}
 /* ── Vouch & Reputation ── */
 .hgs-vouch-count-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box;min-width:44px;min-height:44px;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.2);border-radius:20px;color:#22d3ee;font-size:12px;font-weight:600;cursor:pointer;padding:3px 10px;transition:all .15s;white-space:nowrap}

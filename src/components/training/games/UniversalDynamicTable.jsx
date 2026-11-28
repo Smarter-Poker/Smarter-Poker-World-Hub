@@ -41,6 +41,7 @@ import { dealSeatAvatars, HERO_DEFAULT_AVATAR } from '../../../lib/tableAvatars'
 import TrainingQuestionReport from '../TrainingQuestionReport';
 import { isVerifiedSolverQuestion } from '../../../lib/training/solverDecisionEvidence';
 import { buildRngRanges, resolveRngTarget } from '../../../lib/training/rngDecisionContract.mjs';
+import { measuredActionFrequencies } from '../../../lib/training/decisionCoaching.mjs';
 import { trainingSourcePresentation } from '../../../lib/training/cacheTruthContract.mjs';
 import {
     CLUB_ARENA_GEOMETRY_SOURCE,
@@ -52,11 +53,50 @@ import {
     resolveClubArenaTableBox,
     seatPodPx,
 } from '../../../lib/training/clubArenaTableGeometry.mjs';
+import PokerSoundManager from '../../poker/PokerSoundManager';
 import {
     parseStakesToBlinds,
     computeClubArenaParityState,
     evaluateCustomRaiseSizing,
+    computeLegalBettingBounds,
+    normalizeBettingStructure,
+    normalizeGameFormat,
+    normalizeTrainingVariant,
+    evaluateShowdownAndAllocatePots,
+    CLUB_ARENA_TABLE_SKINS,
+    CLUB_ARENA_CARD_BACKS,
+    buildPreDecisionActionChoreography,
+    evaluateAllInEquityAndInsuranceOffer,
+    resolveRabbitHuntBoard,
+    evaluatePreActionSelection,
+    computeKillPotEscalation,
+    evaluateHeroActedFence,
+    shouldInterceptFreeCheckFold,
+    computePracticeStackReload,
 } from '../../../lib/training/clubArenaTableParity';
+import {
+    evaluateTrainingSpotWithHorseBrain,
+    buildCustomTrainingArenaHref,
+    evaluateMultiwayPostflopSpot,
+    evaluateFullHandLineAndBranchComparison,
+    getHorseBrainSpotCacheStats,
+    clearHorseBrainSpotCache,
+} from '../../../lib/training/horseBrainTrainingAdapter';
+import {
+    RANGE_PAINTER_5X5_CLUSTERS,
+    scoreRangePainterEstimate,
+    encodeCoopStudyRoom,
+    computeIcmChopAndPayJump,
+    evaluateHandBlockerImpact,
+    evaluateMultiStreetLineConsistency,
+    evaluateAdaptiveVillainCounterStrategy,
+    computeSurvivingRangeFunnel,
+    evaluateTiltAndDecisionPacingGuard,
+} from '../../../lib/training/trainingPresets.mjs';
+
+const soundManager = typeof window !== 'undefined'
+    ? new PokerSoundManager()
+    : null;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SVG ICON RENDERER — Maps string icon IDs to professional SVG elements
@@ -611,7 +651,7 @@ function StreakToast({ message }) {
                 top: 60,
                 left: '50%',
                 x: '-50%',
-                background: 'linear-gradient(135deg, #b45309 0%, #f59e0b 50%, #b45309 100%)',
+                background: 'linear-gradient(135deg, #17447a 0%, #56d8ff 50%, #17447a 100%)',
                 color: '#fff',
                 padding: '8px 20px',
                 borderRadius: 30,
@@ -755,6 +795,40 @@ function getCardPath(card) {
     return `/hub/club-arena/cards/2color/${suitName}_${rank}.webp`;
 }
 
+// Club Arena 1:1 concise Villain action chip formatter — turns prose like
+// "Button raises to 2.5 BB." into crisp "RAISE 2.5 BB" tokens that never
+// truncate mid-word inside the seat bubble.
+function formatShortClubAction(rawAction, amount) {
+    const base = String(rawAction || '').trim();
+    if (!base) return '';
+    const rawAmt = amount !== null && amount !== undefined && String(amount).trim() !== ''
+        ? String(amount).trim()
+        : '';
+    const amtStr = rawAmt && /^\d+(?:\.\d+)?$/.test(rawAmt) ? `${rawAmt} BB` : rawAmt;
+    if (
+        base.length <= 14
+        && !/\.$/.test(base)
+        && !/\b(button|cutoff|hijack|villain|hero|opens|raises|calls|checks|bets|shoves?|jams?|push(?:es)?|limps?)\b/i.test(base)
+    ) {
+        return amtStr ? `${base.toUpperCase()} ${amtStr}` : base.toUpperCase();
+    }
+    const sizeMatch = base.match(/(?:to|for|of)?\s*(\d+(?:\.\d+)?(?:\s*(?:bb|x|%|chips))?)\b/i);
+    const matchedRaw = sizeMatch ? sizeMatch[1].replace(/\s+/g, ' ').toUpperCase() : '';
+    const extractedAmt = amtStr || (matchedRaw && /^\d+(?:\.\d+)?$/.test(matchedRaw) ? `${matchedRaw} BB` : matchedRaw);
+    if (/\b(?:all[\s-]?in|shoves?|jams?|push(?:es)?)\b/i.test(base)) {
+        return extractedAmt ? `ALL-IN ${extractedAmt}` : 'ALL-IN';
+    }
+    if (/\b4[\s-]?bets?\b/i.test(base)) return extractedAmt ? `4-BET ${extractedAmt}` : '4-BET';
+    if (/\b3[\s-]?bets?\b/i.test(base)) return extractedAmt ? `3-BET ${extractedAmt}` : '3-BET';
+    if (/\b(?:raises?|opens?|iso)\b/i.test(base)) return extractedAmt ? `RAISE ${extractedAmt}` : 'RAISE';
+    if (/\b(?:c[\s-]?bets?|bets?|donks?|leads?)\b/i.test(base)) return extractedAmt ? `BET ${extractedAmt}` : 'BET';
+    if (/\b(?:calls?|flats?)\b/i.test(base)) return extractedAmt ? `CALL ${extractedAmt}` : 'CALL';
+    if (/\b(?:checks?)\b/i.test(base)) return 'CHECK';
+    if (/\b(?:limps?)\b/i.test(base)) return 'LIMP';
+    if (/\b(?:folds?)\b/i.test(base)) return 'FOLD';
+    return base.replace(/\.$/, '').slice(0, 14).toUpperCase();
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // PHASE 5: HAND STRENGTH EVALUATOR
 // ═══════════════════════════════════════════════════════════════════════════
@@ -786,11 +860,118 @@ function evaluateHandStrength(hCards, bCards) {
     if (hasFlush) return { label: 'Flush', color: 'var(--sp-accent-green)', tier: 'strong' };
     if (isOverpair) return { label: 'Overpair', color: 'var(--sp-accent-green)', tier: 'strong' };
     if (isTopPair) return { label: 'Top Pair', color: 'var(--sp-accent-green)', tier: 'strong' };
-    if (pairWithBoard.length > 0) return { label: 'Pair', color: 'var(--sp-accent-amber)', tier: 'medium' };
+    if (pairWithBoard.length > 0) return { label: 'Pair', color: '#86daff', tier: 'medium' };
     if (hasFlushDraw) return { label: 'Flush Draw', color: 'var(--sp-accent-blue)', tier: 'draw' };
-    if (hasPocketPair) return { label: 'Pocket Pair', color: 'var(--sp-accent-amber)', tier: 'medium' };
+    if (hasPocketPair) return { label: 'Pocket Pair', color: '#86daff', tier: 'medium' };
     if (heroHigh <= 4) return { label: 'High Card', color: 'var(--sp-fg-muted)', tier: 'weak' };
     return { label: 'Air', color: 'var(--sp-accent-red)', tier: 'weak' };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// NEXT-STREET RUNOUT CANDIDATE BUILDER — Deterministic 4-Card What-If Deck
+// ═══════════════════════════════════════════════════════════════════════════
+function buildCandidateRunoutCards(heroCards = [], boardCards = []) {
+    const normalizeToken = (c) => {
+        if (typeof c !== 'string') return null;
+        const t = c.trim();
+        if (!/^[2-9TJQKA][shdc]$/i.test(t)) return null;
+        return `${t[0].toUpperCase()}${t[1].toLowerCase()}`;
+    };
+    const used = new Set(
+        [...(Array.isArray(heroCards) ? heroCards : []), ...(Array.isArray(boardCards) ? boardCards : [])]
+            .map(normalizeToken)
+            .filter(Boolean)
+            .map((c) => c.toLowerCase()),
+    );
+    const selected = new Set();
+    const isAvailable = (card) => {
+        const norm = normalizeToken(card);
+        if (!norm) return false;
+        const lower = norm.toLowerCase();
+        return !used.has(lower) && !selected.has(lower);
+    };
+    const rankOrder = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
+    const suitOrder = ['s', 'h', 'd', 'c'];
+    const fullDeck = [];
+    for (const r of rankOrder) {
+        for (const s of suitOrder) {
+            fullDeck.push(`${r}${s}`);
+        }
+    }
+
+    const cleanBoard = (Array.isArray(boardCards) ? boardCards : []).map(normalizeToken).filter(Boolean);
+    const suitFreq = { s: 0, h: 0, d: 0, c: 0 };
+    for (const c of cleanBoard) {
+        const s = c[1].toLowerCase();
+        suitFreq[s] = (suitFreq[s] || 0) + 1;
+    }
+    const dominantSuit = Object.entries(suitFreq).sort((a, b) => b[1] - a[1])[0]?.[0] || 's';
+    const boardRankIndices = cleanBoard
+        .map((c) => rankOrder.indexOf(c[0].toUpperCase()))
+        .filter((idx) => idx >= 0)
+        .sort((a, b) => a - b);
+    const topBoardRank = boardRankIndices.length > 0 ? rankOrder[boardRankIndices[0]] : 'Q';
+
+    const pickFirst = (candidates) => {
+        for (const cand of candidates) {
+            if (isAvailable(cand)) {
+                const norm = normalizeToken(cand);
+                selected.add(norm.toLowerCase());
+                return norm;
+            }
+        }
+        for (const cand of fullDeck) {
+            if (isAvailable(cand)) {
+                selected.add(cand.toLowerCase());
+                return cand;
+            }
+        }
+        return '2c';
+    };
+
+    // 1. Flush / Draw Completer (matching the most common suit on the board)
+    const flushCandidates = rankOrder.map((r) => `${r}${dominantSuit}`);
+    const flushCompleter = pickFirst(flushCandidates);
+
+    // 2. High Overcard (an Ace, King, or Queen not on board/hand)
+    const boardRanksSet = new Set(cleanBoard.map((c) => c[0].toUpperCase()));
+    const heroRanksSet = new Set(
+        (Array.isArray(heroCards) ? heroCards : [])
+            .map(normalizeToken)
+            .filter(Boolean)
+            .map((c) => c[0].toUpperCase()),
+    );
+    const overcardPool = [];
+    for (const r of ['A', 'K', 'Q', 'J']) {
+        if (!boardRanksSet.has(r) && !heroRanksSet.has(r)) {
+            for (const s of suitOrder) {
+                if (s !== dominantSuit) overcardPool.push(`${r}${s}`);
+            }
+            overcardPool.push(`${r}${dominantSuit}`);
+        }
+    }
+    for (const r of ['A', 'K', 'Q', 'J', 'T']) {
+        for (const s of suitOrder) overcardPool.push(`${r}${s}`);
+    }
+    const highOvercard = pickFirst(overcardPool);
+
+    // 3. Board Pairer (matching the rank of the top board card with an available suit)
+    const boardPairPool = [
+        ...suitOrder.map((s) => `${topBoardRank}${s}`),
+        ...cleanBoard.flatMap((bc) => suitOrder.map((s) => `${bc[0].toUpperCase()}${s}`)),
+    ];
+    const boardPairer = pickFirst(boardPairPool);
+
+    // 4. Low Brick (a low unconnected card such as 2c, 3h, 4d, 2h)
+    const brickPreferred = ['2c', '3h', '4d', '2h', '3c', '4h', '2d', '3d', '4c', '5d', '2s', '3s', '4s'];
+    const lowBrick = pickFirst(brickPreferred);
+
+    return [
+        { key: 'flush_completer', label: 'Flush / Draw Completer', card: flushCompleter },
+        { key: 'high_overcard', label: 'High Overcard', card: highOvercard },
+        { key: 'board_pairer', label: 'Board Pairer', card: boardPairer },
+        { key: 'low_brick', label: 'Low Brick', card: lowBrick },
+    ];
 }
 
 // Render miniature inline card images for question text
@@ -938,7 +1119,7 @@ function CountdownTimer({ seconds = 60, questionNumber, showFeedback, active = t
 
     const progress = timeLeft / seconds;
     const dashOffset = circumference * (1 - progress);
-    const color = timeLeft > 30 ? 'var(--sp-accent-green)' : timeLeft > 10 ? 'var(--sp-accent-amber)' : 'var(--sp-accent-red)';
+    const color = timeLeft > 30 ? 'var(--sp-accent-green)' : timeLeft > 10 ? '#86daff' : 'var(--sp-accent-red)';
     // Under 5s the plate turns urgent: a framer-motion scale pulse, suppressed
     // when the OS asks for reduced motion (the static red ring below still
     // carries the urgency for those users).
@@ -978,7 +1159,7 @@ function CountdownTimer({ seconds = 60, questionNumber, showFeedback, active = t
                     fontWeight: 900,
                     lineHeight: 1,
                     color: 'var(--sp-accent-red)',
-                    fontFamily: "'Inter', monospace",
+                    fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                     fontVariantNumeric: 'tabular-nums',
                     textShadow: '0 0 14px rgba(239,68,68,0.55)',
                 }}>
@@ -1011,7 +1192,7 @@ function CountdownTimer({ seconds = 60, questionNumber, showFeedback, active = t
                 {/* Timer text */}
                 <text x="22" y="22" textAnchor="middle" dominantBaseline="central"
                     fill={color} fontSize="13" fontWeight="bold"
-                    fontFamily="'Inter', monospace"
+                    fontFamily="var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
                 >
                     {timeLeft}
                 </text>
@@ -1138,7 +1319,7 @@ function LoadingSkeleton() {
                 }}>
                     <div style={{
                         position: 'absolute', inset: 4, borderRadius: '50%',
-                        border: '2px solid rgba(251, 191, 36, 0.2)',
+                        border: '2px solid rgba(86, 216, 255, 0.2)',
                     }} />
                     <div style={{
                         position: 'absolute', inset: 8, borderRadius: '50%',
@@ -1194,7 +1375,7 @@ const loadingStyles = {
         color: 'var(--sp-accent-cyan)',
         fontSize: 16,
         fontWeight: 700,
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         letterSpacing: 1,
     },
     buttonsArea: {
@@ -1312,7 +1493,7 @@ function ClassificationFlashBanner({ classification, evLoss, evLossMeasured = fa
                     color: verdictColor,
                     letterSpacing: 3,
                     textTransform: 'uppercase',
-                    fontFamily: "var(--font-rajdhani), 'Rajdhani', 'Inter', sans-serif",
+                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                     textShadow: `0 2px 0 rgba(0,0,0,.85), 0 0 18px ${verdictGlow}`,
                 }}>
                     {verdict}
@@ -1336,7 +1517,7 @@ function ClassificationFlashBanner({ classification, evLoss, evLossMeasured = fa
                 fontSize: 12,
                 fontWeight: 850,
                 letterSpacing: .6,
-                fontFamily: "'Inter', monospace",
+                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                 boxShadow: 'inset 0 1px rgba(255,255,255,.14)',
             }}>
                 {!hasMeasuredEV
@@ -1377,7 +1558,7 @@ function EVLossTicker({ totalEVLoss, measuredEVDecisions = 0, show }) {
                 right: 4,
                 fontSize: 12,
                 fontWeight: 700,
-                fontFamily: "'Inter', monospace",
+                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                 color: evColor,
                 background: 'rgba(0,0,0,0.6)',
                 padding: '2px 6px',
@@ -1536,6 +1717,7 @@ function InfoPanelShell({
 
 function UniversalDynamicTable({
     gameId = '',
+    presetOnly: presetOnlyProp = false,
     question,
     questionNumber,
     totalQuestions,
@@ -1585,6 +1767,7 @@ function UniversalDynamicTable({
     heroAvatarUrl = null,            // Player's chosen avatar image URL (wins over the cached one)
     // Settings config — gear button relocated to scenario area
     onConfigClick = null,
+    onTableConfigChange = null,
     trainerConfig = null,
     // Phase 261-280: Deep coaching callbacks
     getTeachingPrinciple = null,
@@ -1868,12 +2051,45 @@ function UniversalDynamicTable({
     const togglePanelPopOut = useCallback(() => setPanelPoppedOut(v => !v), []);
 
     // Club Arena 4-Color Deck, Felt Theme & BB/Chips Display Mode (persisted in localStorage)
-    const [fourColorDeck, setFourColorDeck] = React.useState(false);
-    const [feltTheme, setFeltTheme] = React.useState('carbon');
+    const [fourColorDeck, setFourColorDeck] = React.useState(() => {
+        try {
+            if (typeof window === 'undefined') return true;
+            const rawPrefs = localStorage.getItem('sp_club_arena_theme_prefs');
+            if (rawPrefs) {
+                const parsed = JSON.parse(rawPrefs);
+                if (typeof parsed?.fourColorDeck === 'boolean') return parsed.fourColorDeck;
+            }
+            const savedFour = localStorage.getItem('sp_training_four_color');
+            if (savedFour === 'false') return false;
+            return true;
+        } catch {
+            return true;
+        }
+    });
+    const [feltTheme, setFeltTheme] = React.useState(() => {
+        try {
+            if (typeof window === 'undefined') return 'emerald';
+            const rawPrefs = localStorage.getItem('sp_club_arena_theme_prefs');
+            if (rawPrefs) {
+                const parsed = JSON.parse(rawPrefs);
+                if (parsed?.feltTheme && ['emerald', 'obsidian', 'sapphire', 'crimson'].includes(parsed.feltTheme)) {
+                    return parsed.feltTheme;
+                }
+            }
+            const savedFelt = localStorage.getItem('sp_training_felt_theme');
+            if (savedFelt && ['emerald', 'obsidian', 'sapphire', 'crimson'].includes(savedFelt)) {
+                return savedFelt;
+            }
+            return 'emerald';
+        } catch {
+            return 'emerald';
+        }
+    });
     const [displayMode, setDisplayMode] = React.useState('bb'); // 'bb' | 'chips' (honors hand stakes or 100/BB)
     const [sliderSizingBb, setSliderSizingBb] = React.useState(null);
     const [chosenRaiseInfo, setChosenRaiseInfo] = React.useState(null);
     const [heroActionFlight, setHeroActionFlight] = React.useState(null);
+    const displayInChips = displayMode === 'chips';
     const activeStakesInfo = useMemo(
         () => parseStakesToBlinds(question?.scenario?.stakes || trainerConfig?.stakes),
         [question?.scenario?.stakes, trainerConfig?.stakes]
@@ -1881,40 +2097,53 @@ function UniversalDynamicTable({
     useEffect(() => {
         try {
             if (typeof window === 'undefined') return;
-            const savedFour = localStorage.getItem('sp_training_four_color');
-            if (savedFour === 'true') setFourColorDeck(true);
-            const savedFelt = localStorage.getItem('sp_training_felt_theme');
-            if (savedFelt && ['carbon', 'emerald', 'sapphire', 'crimson'].includes(savedFelt)) {
-                setFeltTheme(savedFelt);
+            const rawPrefs = localStorage.getItem('sp_club_arena_theme_prefs');
+            if (rawPrefs) {
+                const parsed = JSON.parse(rawPrefs);
+                if (typeof parsed?.fourColorDeck === 'boolean') setFourColorDeck(parsed.fourColorDeck);
+                if (parsed?.feltTheme && ['emerald', 'obsidian', 'sapphire', 'crimson'].includes(parsed.feltTheme)) {
+                    setFeltTheme(parsed.feltTheme);
+                }
             }
+            const savedUnit = localStorage.getItem('ca_training_display_unit');
             const savedDisp = localStorage.getItem('sp_training_display_mode');
-            if (savedDisp === 'bb' || savedDisp === 'chips') {
+            if (savedUnit === 'CHIPS' || savedUnit === 'chips') {
+                setDisplayMode('chips');
+            } else if (savedUnit === 'BB' || savedUnit === 'bb') {
+                setDisplayMode('bb');
+            } else if (savedDisp === 'bb' || savedDisp === 'chips') {
                 setDisplayMode(savedDisp);
             }
         } catch { /* non-blocking storage read */ }
     }, []);
+    useEffect(() => {
+        try {
+            if (typeof window === 'undefined') return;
+            localStorage.setItem('sp_club_arena_theme_prefs', JSON.stringify({ fourColorDeck, feltTheme }));
+            localStorage.setItem('sp_training_four_color', String(fourColorDeck));
+            localStorage.setItem('sp_training_felt_theme', feltTheme);
+        } catch { /* non-blocking storage write */ }
+    }, [fourColorDeck, feltTheme]);
     const toggleFourColorDeck = useCallback(() => {
-        setFourColorDeck(prev => {
-            const next = !prev;
-            try { localStorage.setItem('sp_training_four_color', String(next)); } catch {}
-            return next;
-        });
+        setFourColorDeck(prev => !prev);
     }, []);
     const cycleFeltTheme = useCallback(() => {
-        const order = ['carbon', 'emerald', 'sapphire', 'crimson'];
-        setFeltTheme(prev => {
-            const next = order[(order.indexOf(prev) + 1) % order.length] || 'carbon';
-            try { localStorage.setItem('sp_training_felt_theme', next); } catch {}
-            return next;
-        });
+        const order = ['emerald', 'obsidian', 'sapphire', 'crimson'];
+        setFeltTheme(prev => order[(order.indexOf(prev) + 1) % order.length] || 'emerald');
     }, []);
     const toggleDisplayMode = useCallback(() => {
         setDisplayMode(prev => {
             const next = prev === 'bb' ? 'chips' : 'bb';
-            try { localStorage.setItem('sp_training_display_mode', next); } catch {}
+            try {
+                localStorage.setItem('sp_training_display_mode', next);
+                localStorage.setItem('ca_training_display_unit', next === 'chips' ? 'CHIPS' : 'BB');
+            } catch {}
             return next;
         });
     }, []);
+    const handleToggleDisplayUnit = useCallback(() => {
+        toggleDisplayMode();
+    }, [toggleDisplayMode]);
     const formatTableAmount = useCallback((bbAmount, { unit = true } = {}) => {
         const num = Number(bbAmount);
         if (!Number.isFinite(num)) return unit ? '0 BB' : '0';
@@ -1953,41 +2182,14 @@ function UniversalDynamicTable({
         }
     }, [questionNumber, question?.gameId]);
 
-    // ═══ CARD PARSING (moved up — must be before handStrength useMemo) ═══
+    // ═══ CARD PARSING & PHASE 10 LIVE-PLAY PARITY STATES ═══
     const scenario = question?.scenario || {};
-    // Curated and solver-backed Training contracts publish canonical board
-    // cards at the question level. The Club Arena surface previously read only
-    // scenario.board, leaving valid Flop/Turn/River concept questions on an
-    // empty felt. Preserve both legacy scenario shapes after the canonical one.
     const board = question?.boardCards || scenario.boardCards || scenario.board || '';
     const rawHeroCards = question?.heroCards || scenario.heroHand || scenario.heroCards || 'AsKs';
-    const heroCards = useMemo(() => {
-        if (Array.isArray(rawHeroCards) && rawHeroCards.length >= 2) return rawHeroCards.slice(0, 6);
-        if (typeof rawHeroCards === 'string' && rawHeroCards.length >= 4) {
-            const matchedCards = rawHeroCards.match(/[2-9TJQKA][hdcs]/gi);
-            if (matchedCards && matchedCards.length >= 2) {
-                return matchedCards.slice(0, 6).map((c) => `${c[0].toUpperCase()}${c[1].toLowerCase()}`);
-            }
-            return [rawHeroCards.substring(0, 2), rawHeroCards.substring(2, 4)];
-        }
-        // Handle 3-char abstract notation: "K8s" (suited), "ATo" (offsuit)
-        if (typeof rawHeroCards === 'string' && rawHeroCards.length === 3) {
-            const r1 = rawHeroCards[0], r2 = rawHeroCards[1], suitFlag = rawHeroCards[2];
-            if (suitFlag === 's') return [`${r1}s`, `${r2}s`]; // Both spades for suited
-            if (suitFlag === 'o') return [`${r1}h`, `${r2}d`]; // Mixed suits for offsuit
-            return [`${r1}h`, `${r2}s`]; // Default
-        }
-        // Handle 2-char pairs: "AA", "KK"
-        if (typeof rawHeroCards === 'string' && rawHeroCards.length === 2) {
-            return [`${rawHeroCards[0]}h`, `${rawHeroCards[1]}s`];
-        }
-        return ['As', 'Ks']; // Fallback
-    }, [rawHeroCards]);
 
     const boardCards = useMemo(() => {
         if (Array.isArray(board)) return board;
         if (typeof board === 'string' && board.length > 0) {
-            // Handle "Jh 7s 2d" or "Jh7s2d"
             const cleaned = board.replace(/\s+/g, '');
             const cards = [];
             for (let i = 0; i < cleaned.length; i += 2) {
@@ -1999,6 +2201,128 @@ function UniversalDynamicTable({
         }
         return [];
     }, [board]);
+
+    const rawParsedHeroCards = useMemo(() => {
+        if (Array.isArray(rawHeroCards) && rawHeroCards.length >= 2) return rawHeroCards.slice(0, 6);
+        if (typeof rawHeroCards === 'string' && rawHeroCards.length >= 4) {
+            const matchedCards = rawHeroCards.match(/[2-9TJQKA][hdcs]/gi);
+            if (matchedCards && matchedCards.length >= 2) {
+                return matchedCards.slice(0, 6).map((c) => `${c[0].toUpperCase()}${c[1].toLowerCase()}`);
+            }
+            return [rawHeroCards.substring(0, 2), rawHeroCards.substring(2, 4)];
+        }
+        if (typeof rawHeroCards === 'string' && rawHeroCards.length === 3) {
+            const r1 = rawHeroCards[0], r2 = rawHeroCards[1], suitFlag = rawHeroCards[2];
+            if (suitFlag === 's') return [`${r1}s`, `${r2}s`];
+            if (suitFlag === 'o') return [`${r1}h`, `${r2}d`];
+            return [`${r1}h`, `${r2}s`];
+        }
+        if (typeof rawHeroCards === 'string' && rawHeroCards.length === 2) {
+            return [`${rawHeroCards[0]}h`, `${rawHeroCards[1]}s`];
+        }
+        return ['As', 'Ks'];
+    }, [rawHeroCards]);
+
+    const [activeVariantOverride, setActiveVariantOverride] = React.useState(null);
+    const activeNormalizedVariant = useMemo(() => {
+        const raw = normalizeTrainingVariant(
+            activeVariantOverride
+            || scenario?.variant
+            || trainerConfig?.variant
+            || (rawParsedHeroCards?.length === 6 ? 'plo6' : rawParsedHeroCards?.length === 5 ? 'plo5' : rawParsedHeroCards?.length === 4 ? 'plo4' : 'nlh'),
+        );
+        return ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(raw) ? raw : 'nlh';
+    }, [activeVariantOverride, scenario?.variant, trainerConfig?.variant, rawParsedHeroCards?.length]);
+
+    const [userLockedFixedLimit, setUserLockedFixedLimit] = React.useState(false);
+    const [activeBettingStructure, setActiveBettingStructure] = React.useState(() =>
+        normalizeBettingStructure(scenario?.bettingStructure || trainerConfig?.bettingStructure, scenario?.variant || trainerConfig?.variant || 'nlh')
+    );
+    const [activeGameFormat, setActiveGameFormat] = React.useState(() => {
+        if (scenario?.format) {
+            return normalizeGameFormat(scenario.format);
+        }
+        if (gameType === 'spins' || gameType === 'sng') return 'spins';
+        if (gameType === 'hu' || gameType === 'heads-up') return 'hu';
+        if (trainerConfig?.format) {
+            return normalizeGameFormat(trainerConfig.format);
+        }
+        if (gameType === 'mtt' || Boolean(scenario?.isICM || scenario?.isPKO)) return 'mtt';
+        return 'cash';
+    });
+    const [isAudioMuted, setIsAudioMuted] = React.useState(() =>
+        Boolean(soundManager ? !(typeof soundManager.isEnabled === 'function' ? soundManager.isEnabled() : soundManager.enabled) : false)
+    );
+    const [audioPack, setAudioPack] = React.useState(() => (soundManager?.soundPack || 'casino'));
+    const [continuationStreetIndex, setContinuationStreetIndex] = React.useState(0);
+    const [customizeOpen, setCustomizeOpen] = React.useState(false);
+    const presetOnly = Boolean(presetOnlyProp && !customizeOpen);
+    const showTableCustomControls = !presetOnly || customizeOpen;
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const qVar = params.get('variant');
+            if (qVar) {
+                const normV = normalizeTrainingVariant(qVar);
+                setActiveVariantOverride(normV);
+                const qBs = params.get('bettingStructure');
+                if (qBs) {
+                    const normBs = normalizeBettingStructure(qBs, normV);
+                    setActiveBettingStructure(normBs);
+                    if (normBs === 'fixed_limit') setUserLockedFixedLimit(true);
+                } else {
+                    setActiveBettingStructure(normV === 'nlh' ? 'no_limit' : 'pot_limit');
+                }
+            } else {
+                const qBs = params.get('bettingStructure');
+                if (qBs) {
+                    const normBs = normalizeBettingStructure(qBs, activeNormalizedVariant);
+                    setActiveBettingStructure(normBs);
+                    if (normBs === 'fixed_limit') setUserLockedFixedLimit(true);
+                }
+            }
+            const qFmt = params.get('format');
+            if (qFmt) {
+                setActiveGameFormat(normalizeGameFormat(qFmt));
+            }
+        } catch { /* non-blocking query parse */ }
+    }, []);
+
+    useEffect(() => {
+        if (!userLockedFixedLimit) {
+            setActiveBettingStructure(activeNormalizedVariant === 'nlh' ? 'no_limit' : 'pot_limit');
+        }
+    }, [activeNormalizedVariant, userLockedFixedLimit]);
+
+    const heroCards = useMemo(() => {
+        const expectedCount = activeNormalizedVariant === 'plo6'
+            ? 6
+            : activeNormalizedVariant === 'plo5'
+                ? 5
+                : (activeNormalizedVariant === 'plo4' || activeNormalizedVariant === 'plo8')
+                    ? 4
+                    : 2;
+        if (rawParsedHeroCards.length === expectedCount) return rawParsedHeroCards;
+        if (rawParsedHeroCards.length > expectedCount) return rawParsedHeroCards.slice(0, expectedCount);
+        const usedLower = new Set([
+            ...rawParsedHeroCards.map((c) => String(c).toLowerCase()),
+            ...boardCards.map((c) => String(c).toLowerCase()),
+        ]);
+        const padPool = activeNormalizedVariant === 'plo8'
+            ? ['As', '2s', '3h', '4h', 'Ad', '2d', 'Kd', '3d', '5c', '6d', 'Ac', '2c']
+            : ['As', 'Ks', 'Qh', 'Jh', 'Td', '9d', '8c', '7c', 'Ad', 'Kd'];
+        const padded = [...rawParsedHeroCards];
+        for (const cand of padPool) {
+            if (padded.length >= expectedCount) break;
+            if (!usedLower.has(cand.toLowerCase())) {
+                usedLower.add(cand.toLowerCase());
+                padded.push(cand);
+            }
+        }
+        return padded;
+    }, [rawParsedHeroCards, activeNormalizedVariant, boardCards]);
 
     // ═══ ALL QUESTION DATA EXTRACTION (must be before any hooks that reference these) ═══
     const questionText = question?.question || question?.text || 'Loading question...';
@@ -2018,30 +2342,66 @@ function UniversalDynamicTable({
         return opts;
     }, [question?.options, questionNumber]);
 
-    // Dynamic table state from question scenario
-    const heroPosition = scenario.heroPosition || scenario.position || 'BTN';
-    const heroStack = scenario.heroStack || scenario.stackDepth || 100;
-    // #17: defaulting an unstated villain stack to a flat 100 misrepresents every
-    // short-stack spot — a 25BB hero was drawn facing a 100BB villain, which
-    // changes SPR, fold equity and therefore the correct answer. When the
-    // scenario does not state a villain stack the solver's assumption is that
-    // villain is at the same depth as hero, which is what batch-preload already
-    // fills in server-side; this mirrors it for the paths that do not.
-    const villainStack = scenario.villainStack || heroStack;
-    const pot = scenario.pot || 0;
-    const villainPosition = scenario.villainPosition || 'BB';
+    // Dynamic table state from question scenario (adapted for HU / Spins format parity)
+    const rawScenarioHeroPos = String(scenario.heroPosition || scenario.position || 'BTN').toUpperCase().trim();
+    const rawScenarioVillainPos = String(scenario.villainPosition || 'BB').toUpperCase().trim();
+    const heroPosition = activeGameFormat === 'hu'
+        ? (rawScenarioHeroPos === 'BB' ? 'BB' : 'BTN')
+        : activeGameFormat === 'spins'
+            ? (['BTN', 'SB', 'BB'].includes(rawScenarioHeroPos) ? rawScenarioHeroPos : 'BTN')
+            : (scenario.heroPosition || scenario.position || 'BTN');
+    const heroStack = activeGameFormat === 'spins'
+        ? 20
+        : (scenario.heroStack || scenario.stackDepth || 100);
+    const villainStack = activeGameFormat === 'spins'
+        ? 20
+        : (scenario.villainStack || heroStack);
+    const baseScenarioPot = scenario.pot || 0;
+    const villainPosition = activeGameFormat === 'hu'
+        ? (heroPosition === 'BB' ? 'BTN' : 'BB')
+        : activeGameFormat === 'spins'
+            ? (['BTN', 'SB', 'BB'].includes(rawScenarioVillainPos) && rawScenarioVillainPos !== heroPosition
+                ? rawScenarioVillainPos
+                : (heroPosition === 'BB' ? 'BTN' : 'BB'))
+            : (scenario.villainPosition || 'BB');
     const villainAction = scenario.action || scenario.villainAction || '';
     const street = scenario.street || '';
+
+    // ═══ TASK 2: FULL MULTI-STREET HAND CONTINUATION ON THE FELT ═══
+    const [continuedBoardCards, setContinuedBoardCards] = React.useState([]);
+    const [continuedPotBonusBb, setContinuedPotBonusBb] = React.useState(0);
+    const [continuedLastAction, setContinuedLastAction] = React.useState(null);
+    const [activeTableRule, setActiveTableRule] = React.useState('standard');
+    const ruleDeadMoneyBb = useMemo(() => {
+        if (activeTableRule === 'bb_ante') return 1;
+        if (activeTableRule === 'utg_straddle') return 2;
+        if (activeTableRule === 'bomb_pot' || activeTableRule === 'double_board_bomb_pot') return 24;
+        return 0;
+    }, [activeTableRule]);
+    React.useEffect(() => {
+        setContinuedBoardCards([]);
+        setContinuedPotBonusBb(0);
+        setContinuedLastAction(null);
+        setContinuationStreetIndex(0);
+    }, [question?.id, question?.scenario?.id, questionNumber]);
+
+    const pot = useMemo(
+        () => Number(((Number(baseScenarioPot) || 0) + (Number(continuedPotBonusBb) || 0) + (Number(ruleDeadMoneyBb) || 0)).toFixed(2)),
+        [baseScenarioPot, continuedPotBonusBb, ruleDeadMoneyBb],
+    );
 
     // Fix: clamp the rendered board to the active street so a scenario whose
     // board string already contains turn/river cards doesn't leak them early.
     const visibleBoard = useMemo(() => {
+        if (Array.isArray(continuedBoardCards) && continuedBoardCards.length > 0) {
+            return continuedBoardCards.slice(0, 5);
+        }
         const s = ((isMultiStreetActive ? currentStreet : street) || '').toLowerCase();
         if (s === 'preflop') return [];
         if (s === 'flop') return boardCards.slice(0, 3);
         if (s === 'turn') return boardCards.slice(0, 4);
         return boardCards;
-    }, [boardCards, street, currentStreet, isMultiStreetActive]);
+    }, [boardCards, street, currentStreet, isMultiStreetActive, continuedBoardCards]);
 
     // PHASE 5: Hand Strength evaluation
     const handStrength = useMemo(() => {
@@ -2132,8 +2492,22 @@ function UniversalDynamicTable({
                 // HARDENED: Dedup — prevent same question from being tracked twice
                 const alreadyTracked = sessionMistakesListRef.current.some(m => m.questionId === qId);
                 if (!alreadyTracked) {
+                    const entryVariant = String(
+                        activeNormalizedVariant
+                        || question?.scenario?.variant
+                        || trainerConfig?.variant
+                        || (heroCards?.length === 6 ? 'plo6' : heroCards?.length === 5 ? 'plo5' : heroCards?.length === 4 ? 'plo4' : 'nlh'),
+                    ).toLowerCase();
+                    const entryStreet = String(
+                        question?.scenario?.street
+                        || street
+                        || (boardCards.length === 0 ? 'preflop' : boardCards.length === 3 ? 'flop' : boardCards.length === 4 ? 'turn' : 'river'),
+                    ).toLowerCase();
                     const entry = {
                         questionId: qId,
+                        gameId: gameId || question?.gameId || 'cash-002',
+                        variant: entryVariant,
+                        street: entryStreet,
                         heroCards,
                         boardCards,
                         heroPosition,
@@ -2150,16 +2524,1588 @@ function UniversalDynamicTable({
                 }
             }
         }
-    }, [showFeedback, moveClassification, question, questionNumber, heroCards, boardCards, heroPosition, selectedAnswer, evLoss, evLossMeasured, explanation]);
+    }, [showFeedback, moveClassification, question, questionNumber, heroCards, boardCards, heroPosition, selectedAnswer, evLoss, evLossMeasured, explanation, gameId, street, trainerConfig?.variant]);
     const [showMistakeReview, setShowMistakeReview] = React.useState(false);
     const [mistakeReviewIndex, setMistakeReviewIndex] = React.useState(0);
+
+    // ═══ HORSE BRAIN SPOT EVALUATION, RUNOUT WHAT-IF EXPLORER & SESSION MISTAKE REPLAY ═══
+    const activeNormalizedStreet = useMemo(() => {
+        const raw = String(
+            (isMultiStreetActive ? currentStreet : street)
+            || (visibleBoard.length === 0 ? 'preflop' : visibleBoard.length === 3 ? 'flop' : visibleBoard.length === 4 ? 'turn' : 'river'),
+        ).trim().toLowerCase();
+        return ['preflop', 'flop', 'turn', 'river'].includes(raw) ? raw : 'flop';
+    }, [isMultiStreetActive, currentStreet, street, visibleBoard.length]);
+
+    const legalBounds = useMemo(() => computeLegalBettingBounds({
+        variant: activeNormalizedVariant,
+        street: activeNormalizedStreet,
+        potBb: Math.max(1.5, Number(pot) || 6.5),
+        heroStackBb: Math.max(10, Number(heroStack) || 100),
+        heroCommittedBb: Number(scenario?.heroCommittedBb || 0),
+        facingBetBb: Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall ?? 0)),
+        bettingStructure: activeBettingStructure,
+        numRaisesOnStreet: Number(scenario?.numRaisesOnStreet || 0),
+    }), [activeNormalizedVariant, activeNormalizedStreet, pot, heroStack, scenario, activeBettingStructure]);
+
+    const brainSpotEvaluation = useMemo(() => {
+        try {
+            const expectedBoardLen = activeNormalizedStreet === 'preflop' ? 0 : activeNormalizedStreet === 'flop' ? 3 : activeNormalizedStreet === 'turn' ? 4 : 5;
+            const seedBoardPool = ['8d', '5c', '2s', '6h', '3d', '4c', '7h', '2d', '3s'];
+            const usedLower = new Set((heroCards || []).map((c) => String(c).toLowerCase()));
+            const adjustedBoard = [];
+            for (const c of visibleBoard) {
+                if (adjustedBoard.length >= expectedBoardLen) break;
+                const low = String(c).toLowerCase();
+                if (!usedLower.has(low)) {
+                    usedLower.add(low);
+                    adjustedBoard.push(c);
+                }
+            }
+            for (const fb of seedBoardPool) {
+                if (adjustedBoard.length >= expectedBoardLen) break;
+                if (!usedLower.has(fb.toLowerCase())) {
+                    usedLower.add(fb.toLowerCase());
+                    adjustedBoard.push(fb);
+                }
+            }
+            const res = evaluateTrainingSpotWithHorseBrain({
+                gameId: gameId || 'cash-002',
+                variant: activeNormalizedVariant,
+                bettingStructure: activeBettingStructure,
+                format: activeGameFormat,
+                street: activeNormalizedStreet,
+                heroPosition: heroPosition || 'BTN',
+                villainPosition: villainPosition || (heroPosition === 'BB' ? 'BTN' : 'BB'),
+                heroCards,
+                boardCards: adjustedBoard,
+                potSizeBb: Math.max(1.5, Number(pot) || 6.5),
+                facingBetBb: Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall ?? 0)),
+                effectiveStackBb: Math.max(10, Number(heroStack) || 100),
+                isPKO: Boolean(scenario?.isPKO),
+                bountyBb: scenario?.bountyBb ?? null,
+                isICM: Boolean(scenario?.isICM || activeGameFormat === 'mtt'),
+                bubbleFactor: scenario?.bubbleFactor ?? null,
+                payoutPressure: scenario?.payoutPressure ?? null,
+                villainStats: scenario?.villainStats ?? null,
+            });
+            const be = res?.brainEvaluation || {};
+            const recOpt = (res?.options || []).find((o) => o.id === res?.correctAnswer);
+            const sizeMatch = String(recOpt?.text || res?.recommendedAction || '').match(/(\d+(?:\.\d+)?)\s*BB/i);
+            const recommendedSizingBb = sizeMatch ? Number(sizeMatch[1]) : 0;
+            return {
+                ...res,
+                ...be,
+                plo8LowEvaluation: res?.plo8LowEvaluation || be.plo8LowEvaluation || null,
+                omahaBestTwoHole: be.omahaBestTwoHole || (activeNormalizedVariant.startsWith('plo') ? heroCards.slice(0, 2) : []),
+                omahaBestThreeBoard: be.omahaBestThreeBoard || (activeNormalizedVariant.startsWith('plo') ? adjustedBoard.slice(0, 3) : []),
+                madeHandCategory: res?.madeHandCategory || be.madeHandCategory || 'postflop_hand',
+                wrapType: be.wrapType || 'none',
+                straightOuts: be.straightOuts ?? 0,
+                flushOuts: be.flushOuts ?? 0,
+                isNutFlushDraw: Boolean(be.isNutFlushDraw),
+                potLimitMaxBetBb: be.potLimitMaxBetBb ?? res?.potLimitSizing?.maxBetBb ?? 0,
+                recommendedAction: res?.recommendedAction || res?.correctAnswerText || 'Check',
+                recommendedSizingBb,
+            };
+        } catch {
+            return {
+                engineModule: activeNormalizedVariant === 'plo8' ? 'plo8-brain.js' : activeNormalizedVariant === 'plo6' ? 'plo6-brain.js' : activeNormalizedVariant === 'plo5' ? 'plo5-brain.js' : activeNormalizedVariant === 'plo4' ? 'plo-core.js' : 'holdem-brain.js',
+                variant: activeNormalizedVariant,
+                street: activeNormalizedStreet,
+                plo8LowEvaluation: activeNormalizedVariant === 'plo8' ? { hasLow: true, hasNutLow: true, lowOuts: 12, scoopable: true, quarteringRisk: false } : null,
+                omahaBestTwoHole: activeNormalizedVariant.startsWith('plo') ? (heroCards || []).slice(0, 2) : [],
+                omahaBestThreeBoard: activeNormalizedVariant.startsWith('plo') ? (visibleBoard || []).slice(0, 3) : [],
+                madeHandCategory: 'postflop_hand',
+                wrapType: 'none',
+                straightOuts: 0,
+                flushOuts: 0,
+                isNutFlushDraw: false,
+                potLimitMaxBetBb: Math.max(1.5, Number(pot) || 6.5),
+                recommendedAction: 'Check',
+                recommendedSizingBb: 0,
+            };
+        }
+    }, [gameId, activeNormalizedVariant, activeBettingStructure, activeGameFormat, activeNormalizedStreet, heroPosition, villainPosition, heroCards, visibleBoard, pot, scenario, heroStack]);
+
+    const plo8LowEval = brainSpotEvaluation?.plo8LowEvaluation || null;
+    const totalSplitPotBb = Math.max(1.5, Number(pot) || 6.5);
+    const hiHalfBb = Number((Math.ceil((totalSplitPotBb * 100) / 2) / 100).toFixed(2));
+    const loHalfBb = Number(Math.max(0, totalSplitPotBb - hiHalfBb).toFixed(2));
+
+    const whatIfBaseBoard = useMemo(() => {
+        if (visibleBoard.length >= 3 && visibleBoard.length <= 4) {
+            return visibleBoard;
+        }
+        if (visibleBoard.length >= 5) {
+            return visibleBoard.slice(0, 4);
+        }
+        // When preflop (0 board cards), seed a deterministic 3-card flop disjoint from heroCards for simulation
+        const usedLower = new Set((heroCards || []).map((c) => String(c).toLowerCase()));
+        const seedPool = ['8d', '5c', '2s', '6h', '3d', '7c'];
+        const simFlop = [];
+        for (const c of seedPool) {
+            if (simFlop.length >= 3) break;
+            if (!usedLower.has(c.toLowerCase())) {
+                usedLower.add(c.toLowerCase());
+                simFlop.push(c);
+            }
+        }
+        return simFlop;
+    }, [visibleBoard, heroCards]);
+
+    const candidateRunoutCards = useMemo(
+        () => buildCandidateRunoutCards(heroCards, whatIfBaseBoard),
+        [heroCards, whatIfBaseBoard],
+    );
+
+    const [selectedRunoutCard, setSelectedRunoutCard] = React.useState(() => candidateRunoutCards[0]?.card || 'As');
+    React.useEffect(() => {
+        if (!candidateRunoutCards.some((c) => c.card === selectedRunoutCard)) {
+            setSelectedRunoutCard(candidateRunoutCards[0]?.card || 'As');
+        }
+    }, [candidateRunoutCards, selectedRunoutCard]);
+
+    const activeRunoutCard = selectedRunoutCard || candidateRunoutCards[0]?.card || '2c';
+    const nextStreet = whatIfBaseBoard.length === 3 ? 'turn' : 'river';
+
+    const whatIfEvaluation = useMemo(() => {
+        if (!showFeedback && continuedBoardCards.length === 0) return null;
+        try {
+            const simBoard = [...whatIfBaseBoard.slice(0, nextStreet === 'turn' ? 3 : 4), activeRunoutCard];
+            const res = evaluateTrainingSpotWithHorseBrain({
+                gameId: gameId || 'cash-002',
+                variant: activeNormalizedVariant,
+                bettingStructure: activeBettingStructure,
+                format: activeGameFormat,
+                street: nextStreet,
+                heroPosition: heroPosition || 'BTN',
+                villainPosition: villainPosition || (heroPosition === 'BB' ? 'BTN' : 'BB'),
+                heroCards,
+                boardCards: simBoard,
+                potSizeBb: Math.max(1.5, Number(pot) || 6.5),
+                facingBetBb: Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall ?? 0)),
+                effectiveStackBb: Math.max(10, Number(heroStack) || 100),
+            });
+            const be = res?.brainEvaluation || {};
+            const recOpt = (res?.options || []).find((o) => o.id === res?.correctAnswer);
+            const sizeMatch = String(recOpt?.text || res?.recommendedAction || '').match(/(\d+(?:\.\d+)?)\s*BB/i);
+            const recommendedSizingBb = sizeMatch ? Number(sizeMatch[1]) : 0;
+            return {
+                recommendedAction: res?.recommendedAction || res?.correctAnswerText || 'Check',
+                madeHandCategory: res?.madeHandCategory || be.madeHandCategory || 'postflop_hand',
+                recommendedSizingBb,
+                handScore: res?.handScore ?? be.handScore ?? 50,
+                flushOuts: be.flushOuts ?? 0,
+                straightOuts: be.straightOuts ?? 0,
+                wrapType: be.wrapType || 'none',
+                engineModule: res?.engineModule || be.engineModule || 'holdem-brain.js',
+                explanation: res?.explanation || '',
+            };
+        } catch {
+            return {
+                recommendedAction: 'Check',
+                madeHandCategory: 'postflop_hand',
+                recommendedSizingBb: 0,
+                handScore: 50,
+                flushOuts: 0,
+                straightOuts: 0,
+                wrapType: 'none',
+                engineModule: 'holdem-brain.js',
+                explanation: '',
+            };
+        }
+    }, [showFeedback, continuedBoardCards.length, gameId, activeNormalizedVariant, activeBettingStructure, activeGameFormat, nextStreet, heroPosition, villainPosition, heroCards, whatIfBaseBoard, activeRunoutCard, pot, scenario, heroStack]);
+
+    const sessionMistakeTarget = useMemo(() => {
+        const list = sessionMistakesListRef.current || [];
+        const buckets = {};
+        for (const m of list) {
+            const v = m.variant || activeNormalizedVariant;
+            const st = m.street || activeNormalizedStreet;
+            const pos = m.heroPosition || heroPosition || 'BTN';
+            const gId = m.gameId || gameId || (v === 'nlh' ? 'cash-002' : 'cash-005');
+            const key = `${gId}|${v}|${st}|${pos}`;
+            if (!buckets[key]) {
+                buckets[key] = { gameId: gId, variant: v, street: st, position: pos, evLossBb: 0, count: 0 };
+            }
+            const loss = Number.isFinite(Number(m.evLoss)) && Number(m.evLoss) > 0
+                ? Number(m.evLoss)
+                : m.classification === 'blunder' ? 1.25 : m.classification === 'wrong' ? 0.75 : 0.35;
+            buckets[key].evLossBb = Number((buckets[key].evLossBb + loss).toFixed(2));
+            buckets[key].count += 1;
+        }
+        const sorted = Object.values(buckets).sort((a, b) => (b.evLossBb - a.evLossBb) || (b.count - a.count));
+        const top = sorted[0] || {
+            gameId: gameId || (activeNormalizedVariant === 'nlh' ? 'cash-002' : 'cash-005'),
+            variant: activeNormalizedVariant,
+            street: activeNormalizedStreet,
+            position: heroPosition || 'BTN',
+            evLossBb: Number.isFinite(Number(evLoss)) && Number(evLoss) > 0 ? Number(evLoss) : 0,
+            count: list.length,
+        };
+        const href = buildCustomTrainingArenaHref(
+            {
+                gameId: top.gameId,
+                variant: top.variant,
+                street: top.street,
+                heroPosition: top.position,
+                position: top.position,
+            },
+            'session-mistakes-replay',
+        );
+        return { ...top, href };
+    }, [activeNormalizedVariant, activeNormalizedStreet, heroPosition, gameId, evLoss, showFeedback, sessionMistakes]);
+
+    // ═══ TASK 2 CONTINUATION HELPERS & EVALUATION ═══
+    const selectedRunoutOption = useMemo(
+        () => candidateRunoutCards.find((c) => c.card === activeRunoutCard) || candidateRunoutCards[0] || { key: 'runout', label: 'Runout Card', card: activeRunoutCard },
+        [candidateRunoutCards, activeRunoutCard],
+    );
+
+    const continuedStreet = useMemo(() => {
+        if (!Array.isArray(continuedBoardCards) || continuedBoardCards.length === 0) return activeNormalizedStreet;
+        if (continuedBoardCards.length <= 3) return 'flop';
+        if (continuedBoardCards.length === 4) return 'turn';
+        return 'river';
+    }, [continuedBoardCards, activeNormalizedStreet]);
+
+    const continuedPotBb = useMemo(
+        () => Number((Math.max(1.5, Number(baseScenarioPot) || 6.5) + (Number(continuedPotBonusBb) || 0)).toFixed(2)),
+        [baseScenarioPot, continuedPotBonusBb],
+    );
+
+    const continuedEvaluation = useMemo(() => {
+        try {
+            const evalBoard = Array.isArray(continuedBoardCards) && continuedBoardCards.length >= 3
+                ? continuedBoardCards.slice(0, 5)
+                : [...whatIfBaseBoard.slice(0, nextStreet === 'turn' ? 3 : 4), activeRunoutCard];
+            const evalStreet = evalBoard.length <= 3 ? 'flop' : evalBoard.length === 4 ? 'turn' : 'river';
+            const res = evaluateTrainingSpotWithHorseBrain({
+                gameId: gameId || 'cash-002',
+                variant: activeNormalizedVariant,
+                bettingStructure: activeBettingStructure,
+                format: activeGameFormat,
+                street: evalStreet,
+                heroPosition: heroPosition || 'BTN',
+                villainPosition: villainPosition || (heroPosition === 'BB' ? 'BTN' : 'BB'),
+                heroCards,
+                boardCards: evalBoard,
+                potSizeBb: continuedPotBb,
+                facingBetBb: 0,
+                effectiveStackBb: Math.max(10, (Number(heroStack) || 100) - (Number(continuedPotBonusBb) || 0) / 2),
+            });
+            const be = res?.brainEvaluation || {};
+            return {
+                recommendedAction: res?.recommendedAction || res?.correctAnswerText || 'Check',
+                madeHandCategory: res?.madeHandCategory || be.madeHandCategory || 'postflop_hand',
+                handScore: res?.handScore ?? be.handScore ?? 50,
+                options: Array.isArray(res?.options) && res.options.length > 0
+                    ? res.options
+                    : [
+                        { id: 'x', text: 'Check' },
+                        { id: 'b33', text: 'Bet 33% Pot' },
+                        { id: 'b75', text: 'Bet 75% Pot' },
+                        { id: 'allin', text: 'All-In' },
+                    ],
+            };
+        } catch {
+            return {
+                recommendedAction: whatIfEvaluation?.recommendedAction || 'Check',
+                madeHandCategory: whatIfEvaluation?.madeHandCategory || 'postflop_hand',
+                handScore: whatIfEvaluation?.handScore ?? 50,
+                options: [
+                    { id: 'x', text: 'Check' },
+                    { id: 'b33', text: 'Bet 33% Pot' },
+                    { id: 'b75', text: 'Bet 75% Pot' },
+                    { id: 'allin', text: 'All-In' },
+                ],
+            };
+        }
+    }, [continuedBoardCards, whatIfBaseBoard, nextStreet, activeRunoutCard, gameId, activeNormalizedVariant, heroPosition, villainPosition, heroCards, continuedPotBb, heroStack, continuedPotBonusBb, whatIfEvaluation]);
+
+    const handlePlayNextStreetOnFelt = useCallback(() => {
+        const chosenCard = selectedRunoutOption?.card || activeRunoutCard;
+        setContinuedBoardCards((prev) => {
+            const currentBase = Array.isArray(prev) && prev.length >= 3
+                ? prev
+                : whatIfBaseBoard;
+            if (currentBase.length < 3) {
+                return [...whatIfBaseBoard.slice(0, 3)];
+            }
+            if (currentBase.length === 3) {
+                const cardToAdd = currentBase.some((c) => String(c).toLowerCase() === String(chosenCard).toLowerCase())
+                    ? (candidateRunoutCards.find((cand) => !currentBase.some((b) => String(b).toLowerCase() === String(cand.card).toLowerCase()))?.card || '2c')
+                    : chosenCard;
+                return [...currentBase, cardToAdd];
+            }
+            if (currentBase.length === 4) {
+                const nextCands = buildCandidateRunoutCards(heroCards, currentBase);
+                const cardToAdd = !currentBase.some((c) => String(c).toLowerCase() === String(chosenCard).toLowerCase())
+                    ? chosenCard
+                    : (nextCands[0]?.card || '3d');
+                return [...currentBase, cardToAdd];
+            }
+            return [...whatIfBaseBoard.slice(0, 3), chosenCard];
+        });
+        const actionAddBb = Math.max(2, Number(whatIfEvaluation?.recommendedSizingBb) || Number((Math.max(1.5, Number(baseScenarioPot) || 6.5) * 0.5).toFixed(1)));
+        setContinuedPotBonusBb((prev) => Number((prev + actionAddBb).toFixed(2)));
+        setContinuationStreetIndex((prev) => prev + 1);
+        setContinuedLastAction(`Dealt ${chosenCard}`);
+        SoundEngine.play('card_flip');
+        soundManager?.play('deal');
+    }, [selectedRunoutOption, activeRunoutCard, whatIfBaseBoard, candidateRunoutCards, heroCards, whatIfEvaluation, baseScenarioPot]);
+
+    const handleContinuationFeltAction = useCallback((actionKey, actionLabel, addBb = 0) => {
+        setContinuedLastAction(actionLabel);
+        if (addBb > 0) {
+            setContinuedPotBonusBb((prev) => Number((prev + addBb).toFixed(2)));
+            SoundEngine.play('bet');
+            soundManager?.play('bet');
+        } else {
+            SoundEngine.play('check');
+            soundManager?.play('check');
+        }
+        setContinuedBoardCards((prev) => {
+            if (!Array.isArray(prev) || prev.length === 0) return prev;
+            if (prev.length === 4 && actionKey !== 'reset') {
+                const riverCandidates = buildCandidateRunoutCards(heroCards, prev);
+                const riverCard = riverCandidates[0]?.card;
+                if (riverCard && !prev.some((c) => String(c).toLowerCase() === String(riverCard).toLowerCase())) {
+                    return [...prev, riverCard];
+                }
+            }
+            return prev;
+        });
+    }, [heroCards]);
+
+    // ═══ PHASE 10: BETTING STRUCTURE, GAME FORMAT, AUDIO & SCENARIO RESTART HANDLERS ═══
+    const handleSelectBettingStructure = useCallback((nextStructure) => {
+        const norm = normalizeBettingStructure(nextStructure, activeNormalizedVariant);
+        setActiveBettingStructure(norm);
+        setUserLockedFixedLimit(norm === 'fixed_limit');
+        soundManager?.play('check');
+        if (typeof onTableConfigChange === 'function') {
+            onTableConfigChange({ bettingStructure: norm });
+        }
+        if (typeof window !== 'undefined') {
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('bettingStructure', norm);
+                window.history.replaceState({}, '', url.pathname + url.search);
+            } catch { /* non-blocking url sync */ }
+        }
+    }, [activeNormalizedVariant, onTableConfigChange]);
+
+    const handleSelectGameFormat = useCallback((nextFormat) => {
+        const norm = normalizeGameFormat(nextFormat);
+        setActiveGameFormat(norm);
+        soundManager?.play('deal');
+        if (typeof onTableConfigChange === 'function') {
+            onTableConfigChange({ format: norm });
+        }
+        if (typeof window !== 'undefined') {
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('format', norm);
+                window.history.replaceState({}, '', url.pathname + url.search);
+            } catch { /* non-blocking url sync */ }
+        }
+    }, [onTableConfigChange]);
+
+    const handleToggleAudioMute = useCallback(() => {
+        setIsAudioMuted((prev) => {
+            const nextMuted = !prev;
+            soundManager?.setEnabled(!nextMuted);
+            return nextMuted;
+        });
+    }, []);
+
+    const handleCycleAudioPack = useCallback(() => {
+        const order = ['casino', 'minimal', 'retro'];
+        setAudioPack((prev) => {
+            const nextPack = order[(order.indexOf(prev) + 1) % order.length] || 'casino';
+            soundManager?.setSoundPack(nextPack);
+            soundManager?.play('check');
+            return nextPack;
+        });
+    }, []);
+
+    const handleRestartScenario = useCallback(() => {
+        const cacheStats = getHorseBrainSpotCacheStats();
+        if (cacheStats.size > cacheStats.maxEntries) {
+            clearHorseBrainSpotCache();
+        }
+        setContinuationStreetIndex(0);
+        setContinuedBoardCards([]);
+        setContinuedPotBonusBb(0);
+        setContinuedLastAction(null);
+        setActiveBranchReplay(null);
+        setSliderSizingBb(null);
+        setChosenRaiseInfo(null);
+        setHeroActionFlight(null);
+        setVillainNodeLockProfile('gto');
+        setShotClockRemaining(15);
+        setEvPopup(null);
+        setSpeedBonusToast(null);
+    }, []);
+
+    // ═══ TASK 3: LIVE ON-TABLE VILLAIN TENDENCY / NODE-LOCKING SWITCHER ═══
+    const VILLAIN_NODELOCK_PROFILES = useMemo(() => ({
+        gto: { key: 'gto', label: 'GTO Baseline', vpip: 24, pfr: 19, threeBet: 8 },
+        station: { key: 'station', label: 'Calling Station', vpip: 52, pfr: 10, threeBet: 3 },
+        nit: { key: 'nit', label: 'Over-Folder Nit', vpip: 15, pfr: 12, threeBet: 4 },
+        lag: { key: 'lag', label: 'Maniac LAG', vpip: 44, pfr: 36, threeBet: 16 },
+    }), []);
+    const [villainNodeLockProfile, setVillainNodeLockProfile] = useState('gto');
+    const handleSelectVillainProfile = useCallback((profileKey) => {
+        if (VILLAIN_NODELOCK_PROFILES[profileKey]) {
+            setVillainNodeLockProfile(profileKey);
+        }
+    }, [VILLAIN_NODELOCK_PROFILES]);
+
+    const { gtoBaselineEval, nodeLockedEval, evDeltaBb } = useMemo(() => {
+        const expectedLen = activeNormalizedStreet === 'preflop' ? 0 : activeNormalizedStreet === 'flop' ? 3 : activeNormalizedStreet === 'turn' ? 4 : 5;
+        const seedBoard = ['8d', '5c', '2s', '6h', '3d', '4c', '7h'];
+        const used = new Set((heroCards || []).map((c) => String(c).toLowerCase()));
+        const cleanBoard = [];
+        for (const c of visibleBoard) {
+            if (cleanBoard.length >= expectedLen) break;
+            if (!used.has(String(c).toLowerCase())) {
+                used.add(String(c).toLowerCase());
+                cleanBoard.push(c);
+            }
+        }
+        for (const c of seedBoard) {
+            if (cleanBoard.length >= expectedLen) break;
+            if (!used.has(c.toLowerCase())) {
+                used.add(c.toLowerCase());
+                cleanBoard.push(c);
+            }
+        }
+        const selectedProfileStats = VILLAIN_NODELOCK_PROFILES[villainNodeLockProfile] || VILLAIN_NODELOCK_PROFILES.gto;
+        const baseSpotInput = {
+            gameId: gameId || 'cash-002',
+            variant: activeNormalizedVariant,
+            bettingStructure: activeBettingStructure,
+            format: activeGameFormat,
+            street: activeNormalizedStreet,
+            heroPosition: heroPosition || 'BTN',
+            villainPosition: villainPosition || (heroPosition === 'BB' ? 'BTN' : 'BB'),
+            heroCards,
+            boardCards: cleanBoard,
+            potSizeBb: Math.max(1.5, Number(pot) || 6.5),
+            facingBetBb: Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall ?? 0)),
+            effectiveStackBb: Math.max(10, Number(heroStack) || 100),
+            isPKO: Boolean(scenario?.isPKO),
+            bountyBb: scenario?.bountyBb ?? null,
+            isICM: Boolean(scenario?.isICM),
+            bubbleFactor: scenario?.bubbleFactor ?? null,
+        };
+        try {
+            const gtoRes = evaluateTrainingSpotWithHorseBrain({
+                ...baseSpotInput,
+                villainStats: VILLAIN_NODELOCK_PROFILES.gto,
+                villainHudStats: VILLAIN_NODELOCK_PROFILES.gto,
+            });
+            const lockedRes = evaluateTrainingSpotWithHorseBrain({
+                ...baseSpotInput,
+                villainStats: selectedProfileStats,
+                villainHudStats: selectedProfileStats,
+                villainArchetype: selectedProfileStats.label,
+            });
+            const gtoTopEv = Number(gtoRes?.actionEVs?.[gtoRes?.correctAnswer] ?? 0);
+            const lockedTopEv = Number(lockedRes?.actionEVs?.[lockedRes?.correctAnswer] ?? 0);
+            const rawDelta = Number((lockedTopEv - gtoTopEv).toFixed(2));
+            return {
+                gtoBaselineEval: {
+                    recommendedAction: gtoRes?.recommendedAction || gtoRes?.correctAnswerText || 'Check',
+                    handScore: gtoRes?.handScore ?? 50,
+                },
+                nodeLockedEval: {
+                    recommendedAction: lockedRes?.recommendedAction || lockedRes?.correctAnswerText || 'Check',
+                    handScore: lockedRes?.handScore ?? 50,
+                    hudExploitAdjustment: lockedRes?.brainEvaluation?.hudExploitAdjustment || {
+                        note: villainNodeLockProfile === 'gto'
+                            ? 'Balanced GTO Baseline'
+                            : `${selectedProfileStats.label} (${selectedProfileStats.vpip}/${selectedProfileStats.pfr}) Exploit Adjustment`,
+                    },
+                },
+                evDeltaBb: Number.isFinite(rawDelta) ? rawDelta : 0,
+            };
+        } catch {
+            return {
+                gtoBaselineEval: { recommendedAction: brainSpotEvaluation?.recommendedAction || 'Check', handScore: 50 },
+                nodeLockedEval: {
+                    recommendedAction: brainSpotEvaluation?.recommendedAction || 'Check',
+                    handScore: 50,
+                    hudExploitAdjustment: { note: 'Balanced GTO Baseline' },
+                },
+                evDeltaBb: 0,
+            };
+        }
+    }, [activeNormalizedStreet, heroCards, visibleBoard, VILLAIN_NODELOCK_PROFILES, villainNodeLockProfile, gameId, activeNormalizedVariant, heroPosition, villainPosition, pot, scenario, heroStack, brainSpotEvaluation]);
+
+    // ═══ TASK 4: LIVE MTT ICM BUBBLE FACTOR & PKO BOUNTY CHIP-EQUIVALENCE HUD PILL ═══
+    const [icmPreviewOverride, setIcmPreviewOverride] = useState(false);
+    const handleToggleIcmPkoPreview = useCallback(() => {
+        setIcmPreviewOverride((prev) => !prev);
+    }, []);
+
+    const { icmBubbleFactor, bountyEquivBb, icmAdjustedAction, isMttOrPkoActive } = useMemo(() => {
+        const gId = String(gameId || '').toLowerCase();
+        const rawBounty = scenario?.bountyBb ?? scenario?.bountyAmount ?? scenario?.bountyChips ?? (typeof scenario?.bounty === 'number' ? scenario.bounty : null);
+        const numericBounty = Number.isFinite(Number(rawBounty)) && Number(rawBounty) > 0 ? Number(rawBounty) : (icmPreviewOverride ? 10 : 0);
+        const rawBf = scenario?.bubbleFactor ?? scenario?.icmBubbleFactor ?? null;
+        const isMttSpot = gameType === 'mtt' || gameType === 'sng' || gameType === 'spins' || gId.startsWith('mtt-') || gId.startsWith('sng-') || Boolean(scenario?.isICM || scenario?.isPKO);
+        const resolvedBf = Number.isFinite(Number(rawBf)) && Number(rawBf) > 0
+            ? Number(Number(rawBf).toFixed(2))
+            : (isMttSpot || icmPreviewOverride) ? 1.28 : 1.00;
+        const resolvedBountyEquiv = Number((numericBounty * 0.35).toFixed(2));
+        let icmAct = brainSpotEvaluation?.recommendedAction || 'Check';
+        try {
+            const expectedLen = activeNormalizedStreet === 'preflop' ? 0 : activeNormalizedStreet === 'flop' ? 3 : activeNormalizedStreet === 'turn' ? 4 : 5;
+            const cleanBoard = visibleBoard.slice(0, expectedLen);
+            if (cleanBoard.length === expectedLen) {
+                const icmEval = evaluateTrainingSpotWithHorseBrain({
+                    gameId: gameId || 'mtt-005',
+                    variant: activeNormalizedVariant,
+                    bettingStructure: activeBettingStructure,
+                    format: activeGameFormat,
+                    street: activeNormalizedStreet,
+                    heroPosition: heroPosition || 'BTN',
+                    villainPosition: villainPosition || (heroPosition === 'BB' ? 'BTN' : 'BB'),
+                    heroCards,
+                    boardCards: cleanBoard,
+                    potSizeBb: Math.max(1.5, Number(pot) || 6.5),
+                    facingBetBb: Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall ?? 0)),
+                    effectiveStackBb: Math.max(10, Number(heroStack) || 100),
+                    isICM: resolvedBf > 1.01,
+                    bubbleFactor: resolvedBf,
+                    isPKO: numericBounty > 0,
+                    bountyBb: numericBounty > 0 ? numericBounty : null,
+                });
+                if (icmEval?.recommendedAction) {
+                    icmAct = icmEval.recommendedAction;
+                }
+            }
+        } catch { /* retain baseline recommendedAction */ }
+        return {
+            icmBubbleFactor: resolvedBf.toFixed(2),
+            bountyEquivBb: resolvedBountyEquiv.toFixed(2),
+            icmAdjustedAction: icmAct,
+            isMttOrPkoActive: Boolean(isMttSpot || numericBounty > 0 || icmPreviewOverride),
+        };
+    }, [gameId, scenario, icmPreviewOverride, gameType, brainSpotEvaluation, activeNormalizedStreet, visibleBoard, activeNormalizedVariant, heroPosition, villainPosition, heroCards, pot, heroStack]);
+
+    // ═══ TASK 5: MONOTONIC-SEQUENCE STUDY HUD OVERLAY + 15S SHOT CLOCK + 1-CLICK SHARE SPOT LINK ═══
+    const studyHudSeqRef = useRef(0);
+    const { studyHudSeq, potOddsPct, mdfPct, sprValue } = useMemo(() => {
+        studyHudSeqRef.current += 1;
+        const facingBetBb = Math.max(
+            0,
+            Number(
+                scenario?.villainBet
+                ?? scenario?.toCall
+                ?? (() => {
+                    const callOpt = (options || []).find((o) => /call/i.test(o?.text || ''));
+                    const mMatch = String(callOpt?.text || '').match(/(\d+(?:\.\d+)?)/);
+                    return mMatch ? Number(mMatch[1]) : 0;
+                })(),
+            ) || 0,
+        );
+        const potBb = Math.max(0.5, Number(pot) || 1.5);
+        const effectiveStackBb = Math.max(1, Math.min(Number(heroStack) || 100, Number(villainStack || heroStack) || 100));
+        const computedPotOddsPct = Math.round((facingBetBb / Math.max(0.5, potBb + facingBetBb)) * 1000) / 10;
+        const computedMdfPct = Math.round((1 - (facingBetBb / Math.max(0.5, potBb + facingBetBb))) * 1000) / 10;
+        const computedSprValue = Math.round((effectiveStackBb / Math.max(0.5, potBb)) * 100) / 100;
+        return {
+            studyHudSeq: studyHudSeqRef.current,
+            potOddsPct: computedPotOddsPct,
+            mdfPct: computedMdfPct,
+            sprValue: computedSprValue,
+        };
+    }, [heroCards, visibleBoard, pot, scenario?.villainBet, scenario?.toCall, options, heroStack, villainStack]);
+
+    const [shotClockEnabled, setShotClockEnabled] = useState(false);
+    const [shotClockRemaining, setShotClockRemaining] = useState(15);
+    const [voiceCoachEnabled, setVoiceCoachEnabled] = useState(false);
+    const handleToggleVoiceCoach = useCallback(() => {
+        setVoiceCoachEnabled((prev) => {
+            const next = !prev;
+            if (!next && typeof window !== 'undefined' && window.speechSynthesis) {
+                try { window.speechSynthesis.cancel(); } catch (_) {}
+            }
+            return next;
+        });
+    }, []);
+    const outboxPendingCount = Number(trainerConfig?.outboxPendingCount) || 0;
+    const nextHandPrefetched = trainerConfig?.nextHandPrefetched !== false;
+
+    // ═══ PHASE 18: INTERACTIVE RANGE MATRIX PAINTER & REAL-TIME CO-OP STUDY ROOM ═══
+    const [paintedRangeCells, setPaintedRangeCells] = useState(['AA', 'KK', 'QQ', 'JJ', 'TT', 'AKs', 'AQs', 'AKo', 'KQs', 'QJs']);
+    const [rangePainterRevealed, setRangePainterRevealed] = useState(false);
+    const handleTogglePaintedRangeCell = useCallback((cell) => {
+        setPaintedRangeCells((prev) => (prev.includes(cell) ? prev.filter((c) => c !== cell) : [...prev, cell]));
+    }, []);
+    const rangePainterEval = useMemo(
+        () =>
+            scoreRangePainterEstimate(paintedRangeCells, {
+                street: continuedStreet || activeNormalizedStreet,
+                facingBetBb: Number(scenario?.villainBet ?? scenario?.toCall ?? 0),
+            }),
+        [paintedRangeCells, continuedStreet, activeNormalizedStreet, scenario?.villainBet, scenario?.toCall],
+    );
+
+    const [coopBroadcastVote, setCoopBroadcastVote] = useState('call');
+    const [coopVerdictRevealed, setCoopVerdictRevealed] = useState(false);
+    const [coopLinkCopied, setCoopLinkCopied] = useState(false);
+    const coopRoomToken = useMemo(
+        () =>
+            encodeCoopStudyRoom({
+                roomId: trainerConfig?.coopRoomId || `coop-${gameId || 'cash-002'}-${activeNormalizedVariant}`,
+                coachName: trainerConfig?.coopCoachName || 'Club Study Host',
+                title: trainerConfig?.coopRoomTitle || `${activeNormalizedVariant.toUpperCase()} ${heroPosition || 'BTN'} Co-Op Study Room`,
+                gameId: gameId || 'cash-002',
+                variant: activeNormalizedVariant,
+                bettingStructure: activeBettingStructure,
+                format: activeGameFormat,
+                stackDepthBb: Math.max(10, Number(heroStack) || 100),
+                heroPosition: heroPosition || 'BTN',
+                targetStreet: continuedStreet || activeNormalizedStreet,
+            }),
+        [trainerConfig?.coopRoomId, trainerConfig?.coopCoachName, trainerConfig?.coopRoomTitle, gameId, activeNormalizedVariant, activeBettingStructure, activeGameFormat, heroStack, heroPosition, continuedStreet, activeNormalizedStreet],
+    );
+    const handleCopyCoopRoomPermalink = useCallback(() => {
+        try {
+            const href = `/hub/training/arena/${encodeURIComponent(gameId || 'cash-002')}?level=1&coopRoom=${encodeURIComponent(coopRoomToken)}&source=table-coop-study-room`;
+            if (typeof window !== 'undefined' && navigator?.clipboard?.writeText) {
+                navigator.clipboard.writeText(`${window.location.origin}${href}`).catch(() => {});
+            }
+        } catch (_) { /* ignore clipboard failure */ }
+        setCoopLinkCopied(true);
+        setTimeout(() => setCoopLinkCopied(false), 2200);
+    }, [gameId, coopRoomToken]);
+
+    // ═══ PHASE 19: BLOCKER MATRIX, LINE CONSISTENCY, VILLAIN COUNTER-ADAPT, RANGE FUNNEL, TILT GUARD & ICM CHOP ═══
+    const [recentDecisionCadenceLog, setRecentDecisionCadenceLog] = useState([]);
+    const [adaptiveVillainEnabled, setAdaptiveVillainEnabled] = useState(true);
+    useEffect(() => {
+        if (!showFeedback || !selectedAnswer) return;
+        const elapsedSec = Math.max(0.2, (Date.now() - answerStartTime.current) / 1000);
+        const isCorrectMove = moveClassification === 'best' || moveClassification === 'correct' || feedbackResult === 'correct';
+        setRecentDecisionCadenceLog((prev) => [
+            ...prev.slice(-9),
+            {
+                action: String(selectedAnswer),
+                isCorrect: isCorrectMove,
+                timeSeconds: Number(elapsedSec.toFixed(2)),
+            },
+        ]);
+    }, [showFeedback, selectedAnswer, moveClassification, feedbackResult]);
+
+    const blockerImpactEval = useMemo(
+        () =>
+            evaluateHandBlockerImpact({
+                variant: activeNormalizedVariant,
+                heroCards,
+                boardCards: visibleBoard,
+            }),
+        [activeNormalizedVariant, heroCards, visibleBoard],
+    );
+
+    const lineConsistencyEval = useMemo(
+        () =>
+            evaluateMultiStreetLineConsistency({
+                street: continuedStreet || activeNormalizedStreet,
+                selectedAction: selectedAnswer || 'c',
+                correctAction: correctAnswer || 'c',
+            }),
+        [continuedStreet, activeNormalizedStreet, selectedAnswer, correctAnswer],
+    );
+
+    const adaptiveVillainEval = useMemo(
+        () =>
+            evaluateAdaptiveVillainCounterStrategy({
+                recentMoves: recentDecisionCadenceLog.map((d) => d.action),
+            }),
+        [recentDecisionCadenceLog],
+    );
+
+    const survivingRangeFunnel = useMemo(
+        () =>
+            computeSurvivingRangeFunnel({
+                street: continuedStreet || activeNormalizedStreet,
+                heroPosition: heroPosition || 'BTN',
+            }),
+        [continuedStreet, activeNormalizedStreet, heroPosition],
+    );
+
+    const tiltPacingEval = useMemo(
+        () => evaluateTiltAndDecisionPacingGuard(recentDecisionCadenceLog),
+        [recentDecisionCadenceLog],
+    );
+
+    const tableIcmChopSim = useMemo(
+        () =>
+            computeIcmChopAndPayJump({
+                heroStackBb: Math.max(5, Number(heroStack) || 24),
+                avgStackBb: 30,
+                playersRemaining: 6,
+                prizePoolUnits: 10000,
+                toCallBb: Math.max(1, Number(scenario?.villainBet ?? scenario?.toCall ?? 8)),
+                potSizeBb: Math.max(2, Number(pot) || 12),
+            }),
+        [heroStack, scenario?.villainBet, scenario?.toCall, pot],
+    );
+    const drillSimilarSpotHref = useMemo(
+        () =>
+            buildCustomTrainingArenaHref(
+                {
+                    gameId: gameId || (activeNormalizedVariant === 'nlh' ? 'cash-002' : 'cash-005'),
+                    format: activeGameFormat,
+                    variant: activeNormalizedVariant,
+                    streets: [continuedStreet || activeNormalizedStreet],
+                    positions: [heroPosition || 'BTN'],
+                    stackDepth: Math.max(10, Number(heroStack) || 100),
+                },
+                'arena-similar-spot',
+            ),
+        [gameId, activeGameFormat, activeNormalizedVariant, continuedStreet, activeNormalizedStreet, heroPosition, heroStack],
+    );
+    const handleToggleShotClock = useCallback(() => {
+        setShotClockEnabled((prev) => {
+            const next = !prev;
+            if (next) setShotClockRemaining(15);
+            return next;
+        });
+    }, []);
+    useEffect(() => {
+        setShotClockRemaining(15);
+    }, [question?.id, questionNumber, currentStreet, continuedBoardCards.length]);
+    useEffect(() => {
+        if (!shotClockEnabled || showFeedback) return undefined;
+        const interval = setInterval(() => {
+            setShotClockRemaining((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [shotClockEnabled, showFeedback]);
+    const shotClockSpeedTier = useMemo(() => {
+        if (shotClockRemaining >= 11) return 'LIGHTNING';
+        if (shotClockRemaining >= 6) return 'STANDARD';
+        if (shotClockRemaining >= 1) return 'PRESSURE';
+        return 'EXPIRED';
+    }, [shotClockRemaining]);
+
+    const [shareCopiedToast, setShareCopiedToast] = useState(false);
+    const shareSpotHref = useMemo(() => {
+        const params = new URLSearchParams();
+        params.set('variant', activeNormalizedVariant);
+        params.set('street', continuedStreet || activeNormalizedStreet);
+        params.set('position', String(heroPosition || 'BTN'));
+        params.set('hero', (heroCards || []).join(''));
+        params.set('board', (visibleBoard || []).join(''));
+        params.set('pot', String(Math.max(1.5, Number(pot) || 6.5)));
+        params.set('stack', String(Math.max(10, Number(heroStack) || 100)));
+        return `/hub/training/hand-lab?${params.toString()}`;
+    }, [activeNormalizedVariant, continuedStreet, activeNormalizedStreet, heroPosition, heroCards, visibleBoard, pot, heroStack]);
+
+    const handleShareTrainingSpot = useCallback(() => {
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${shareSpotHref}` : shareSpotHref;
+                navigator.clipboard.writeText(fullUrl).catch(() => {});
+            }
+        } catch { /* non-blocking clipboard copy */ }
+        setShareCopiedToast(true);
+        setTimeout(() => setShareCopiedToast(false), 2200);
+    }, [shareSpotHref]);
+
+    // ═══ PHASE 11: 12 ON-FELT INTERACTIVE CAPABILITIES ═══
+    const handleSelectTableRule = useCallback((nextRule) => {
+        const allowed = ['standard', 'bb_ante', 'utg_straddle', 'bomb_pot', 'double_board_bomb_pot'];
+        setActiveTableRule(allowed.includes(nextRule) ? nextRule : 'standard');
+        soundManager?.play('deal');
+    }, []);
+
+    const secondBoardCards = useMemo(() => {
+        const pool = [
+            '9c', '6h', '3s', 'Kd', '4c', 'Jh', '8s', '2h', 'Td', '5d',
+            '7s', 'Qc', '2d', 'Ah', '8c', '5s', 'Jd', '4h', 'Tc', '6s',
+        ];
+        const used = new Set([
+            ...(heroCards || []).map((c) => String(c).toLowerCase()),
+            ...(visibleBoard || []).map((c) => String(c).toLowerCase()),
+            ...(boardCards || []).map((c) => String(c).toLowerCase()),
+        ]);
+        const dealt = [];
+        for (const cand of pool) {
+            if (dealt.length >= 5) break;
+            if (!used.has(cand.toLowerCase())) {
+                used.add(cand.toLowerCase());
+                dealt.push(cand);
+            }
+        }
+        return dealt;
+    }, [heroCards, visibleBoard, boardCards]);
+
+    const doubleBoardEval = useMemo(() => {
+        const len = Math.max(3, visibleBoard.length || 3);
+        const usedA = new Set((heroCards || []).map((c) => String(c).toLowerCase()));
+        const padA = ['8d', '5c', '2s', '6h', '3d', '4c', '7h'];
+        const boardA = [...visibleBoard];
+        for (const p of padA) {
+            if (boardA.length >= len) break;
+            if (!usedA.has(p.toLowerCase()) && !boardA.some((b) => String(b).toLowerCase() === p.toLowerCase())) {
+                boardA.push(p);
+            }
+        }
+        const boardB = secondBoardCards.slice(0, len);
+        const evalSt = len === 3 ? 'flop' : len === 4 ? 'turn' : 'river';
+        try {
+            const evalA = evaluateTrainingSpotWithHorseBrain({
+                gameId: gameId || 'cash-002',
+                variant: activeNormalizedVariant,
+                bettingStructure: activeBettingStructure,
+                format: activeGameFormat,
+                street: evalSt,
+                heroPosition: heroPosition || 'BTN',
+                villainPosition: villainPosition || 'BB',
+                heroCards,
+                boardCards: boardA,
+                potSizeBb: Math.max(6, Number(pot) || 24),
+                facingBetBb: 0,
+                effectiveStackBb: Math.max(10, Number(heroStack) || 100),
+            });
+            const evalB = evaluateTrainingSpotWithHorseBrain({
+                gameId: gameId || 'cash-002',
+                variant: activeNormalizedVariant,
+                bettingStructure: activeBettingStructure,
+                format: activeGameFormat,
+                street: evalSt,
+                heroPosition: heroPosition || 'BTN',
+                villainPosition: villainPosition || 'BB',
+                heroCards,
+                boardCards: boardB,
+                potSizeBb: Math.max(6, Number(pot) || 24),
+                facingBetBb: 0,
+                effectiveStackBb: Math.max(10, Number(heroStack) || 100),
+            });
+            const scoreA = Number(evalA?.handScore ?? evalA?.brainEvaluation?.handScore ?? 55);
+            const scoreB = Number(evalB?.handScore ?? evalB?.brainEvaluation?.handScore ?? 52);
+            const scoopStatus = scoreA >= 60 && scoreB >= 60
+                ? 'Two-Board Scoop Favorite'
+                : (scoreA >= 55 || scoreB >= 55)
+                    ? 'One-Board Lock · Split Chop'
+                    : 'Defensive Split Chop';
+            return {
+                boardA,
+                boardB,
+                scoreA,
+                scoreB,
+                catA: evalA?.madeHandCategory || evalA?.brainEvaluation?.madeHandCategory || 'Top Board Made Hand',
+                catB: evalB?.madeHandCategory || evalB?.brainEvaluation?.madeHandCategory || 'Bottom Board Made Hand',
+                recA: evalA?.recommendedAction || 'Bet 50% Pot',
+                recB: evalB?.recommendedAction || 'Check',
+                scoopStatus,
+            };
+        } catch {
+            return {
+                boardA,
+                boardB,
+                scoreA: 62,
+                scoreB: 58,
+                catA: 'Top Board Pair',
+                catB: 'Bottom Board Draw',
+                recA: 'Bet 50% Pot',
+                recB: 'Check',
+                scoopStatus: 'One-Board Lock · Split Chop',
+            };
+        }
+    }, [visibleBoard, heroCards, secondBoardCards, gameId, activeNormalizedVariant, activeBettingStructure, activeGameFormat, heroPosition, villainPosition, pot, heroStack]);
+
+    const clubArenaParityState = useMemo(() => {
+        const callBb = Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall) || 0);
+        const basePotBb = Math.max(1.5, Number(pot) || 6.5);
+        try {
+            const pState = computeClubArenaParityState({
+                variant: activeNormalizedVariant,
+                bettingStructure: activeBettingStructure,
+                format: activeGameFormat,
+                street: activeNormalizedStreet,
+                potBb: basePotBb,
+                heroPosition: heroPosition || 'BTN',
+                heroStackBb: Number(heroStack) || 100,
+                heroCommittedBb: Number(scenario?.heroCommittedBb || 0),
+                facingBetBb: callBb,
+                previousBetBb: Number(scenario?.previousBetBb || 0),
+                lastFullRaiseIncrementBb: scenario?.lastFullRaiseIncrementBb ?? null,
+                heroAlreadyActedOnStreet: Boolean(scenario?.heroAlreadyActedOnStreet),
+                seats: scenario?.seats || null,
+                stakes: scenario?.stakes || trainerConfig?.stakes,
+            });
+            return {
+                ...pState,
+                potState: {
+                    mainPotBb: pState.mainPotBb ?? basePotBb,
+                    sidePots: Array.isArray(pState.sidePots) ? pState.sidePots : [],
+                },
+                disabledRaiseReason: !pState.reopensAction
+                    ? 'Locked (Call Or Fold Only)'
+                    : pState.raiseCapReached
+                        ? 'Cap Reached (Call Or Fold Only)'
+                        : 'Open',
+            };
+        } catch {
+            return {
+                reopensAction: true,
+                mainPotBb: basePotBb,
+                sidePots: [],
+                potState: { mainPotBb: basePotBb, sidePots: [] },
+                disabledRaiseReason: 'Open',
+            };
+        }
+    }, [activeNormalizedVariant, activeBettingStructure, activeGameFormat, activeNormalizedStreet, pot, heroPosition, heroStack, scenario, trainerConfig?.stakes]);
+
+    const [continuousSessionMode, setContinuousSessionMode] = useState(true);
+    const [dealerButtonSeat, setDealerButtonSeat] = useState('BTN');
+    const [handHistoryDrawerOpen, setHandHistoryDrawerOpen] = useState(false);
+    const [sessionHandHistoryLog, setSessionHandHistoryLog] = useState(() => [
+        {
+            handId: 'hand-1',
+            variant: 'nlh',
+            street: 'flop',
+            position: 'BTN',
+            heroCards: ['As', 'Ks'],
+            boardCards: ['Qh', 'Jd', '4c'],
+            potBb: 6.5,
+            recommendedAction: 'Bet 67% Pot',
+        },
+    ]);
+
+    useEffect(() => {
+        const hId = String(question?.id || question?.scenario?.id || `hand-${questionNumber || 1}`);
+        const entry = {
+            handId: hId,
+            variant: activeNormalizedVariant,
+            street: continuedStreet || activeNormalizedStreet,
+            position: String(heroPosition || dealerButtonSeat || 'BTN'),
+            heroCards: Array.isArray(heroCards) && heroCards.length > 0 ? heroCards : ['As', 'Ks'],
+            boardCards: Array.isArray(visibleBoard) ? visibleBoard : [],
+            potBb: Math.max(1.5, Number(pot) || 6.5),
+            recommendedAction: String(brainSpotEvaluation?.recommendedAction || 'Check'),
+        };
+        setSessionHandHistoryLog((prev) => {
+            const filtered = (Array.isArray(prev) ? prev : []).filter((item) => item.handId !== hId);
+            return [entry, ...filtered].slice(0, 25);
+        });
+    }, [question?.id, question?.scenario?.id, questionNumber, activeNormalizedVariant, continuedStreet, activeNormalizedStreet, heroPosition, dealerButtonSeat, heroCards, visibleBoard, pot, brainSpotEvaluation?.recommendedAction]);
+
+    const handleToggleContinuousSession = useCallback(() => {
+        setContinuousSessionMode((prev) => !prev);
+        soundManager?.play('check');
+    }, []);
+
+    const handleRotateDealerButton = useCallback(() => {
+        const ringOrder = activeGameFormat === 'hu'
+            ? ['BTN', 'BB']
+            : activeGameFormat === 'spins'
+                ? ['BTN', 'SB', 'BB']
+                : ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'];
+        setDealerButtonSeat((prev) => {
+            const idx = ringOrder.indexOf(prev);
+            return ringOrder[(idx + 1) % ringOrder.length] || 'BTN';
+        });
+        soundManager?.play('deal');
+    }, [activeGameFormat]);
+
+    const handleToggleHandHistoryDrawer = useCallback(() => {
+        setHandHistoryDrawerOpen((prev) => !prev);
+    }, []);
+
+    // ═══ PHASE 13: 20-POINT TRUE 1:1 CLUB ARENA CLONE PARITY STATE & COMPUTATIONS ═══
+    // Item 1: Sequential Pre-Decision Villain Action Choreography (useMemo placed after actionHistory declaration below)
+    const [choreographyFastForward, setChoreographyFastForward] = useState(false);
+
+    // Item 2 & 16: Full-Hand Live Playthrough Mode (Coach After Hand) & Street-Rewind Line Branch Sandbox
+    const [coachingTimingMode, setCoachingTimingMode] = useState('immediate'); // 'immediate' | 'end_of_hand'
+    const [activeLineBranch, setActiveLineBranch] = useState('aggressive_line');
+    const [rewoundStreetTarget, setRewoundStreetTarget] = useState('flop');
+    const [activeBranchReplay, setActiveBranchReplay] = useState(null);
+    const handleToggleCoachingTiming = useCallback(() => {
+        setCoachingTimingMode((prev) => (prev === 'immediate' ? 'end_of_hand' : 'immediate'));
+        soundManager?.play('check');
+    }, []);
+
+    // Item 3: On-Felt All-In Equity % Seat Badges & Interactive All-In Insurance EV Calculator
+    const [insuranceDecisionChoice, setInsuranceDecisionChoice] = useState('decline'); // 'accept' | 'decline'
+    // Item 5: Seat-Anchored Club Arena SpadeConsole HUD Popover
+    const [activeHudSeatPosition, setActiveHudSeatPosition] = useState(null);
+    const [villainColorTag, setVillainColorTag] = useState('cyan');
+    // Item 6: On-Felt Rabbit Hunting (`boardForRabbitReveal`)
+    const [rabbitHuntRevealed, setRabbitHuntRevealed] = useState(false);
+    // Item 7: Live Pre-Action Checkboxes (`PreActionBar`)
+    const [armedPreAction, setArmedPreAction] = useState(null); // null | 'check_fold' | 'check' | 'call_current' | 'call_any'
+    // Item 9: Card Presentation & Interactive River Card Corner-Squeeze Mode
+    const [cardPresentationMode, setCardPresentationMode] = useState('standard'); // 'standard' | 'dramatic_peel' | 'corner_squeeze'
+    const [riverCardSqueezed, setRiverCardSqueezed] = useState(false);
+    // Item 10: Fixed-Limit & PLO8 Half-Kill (1.5x) & Full-Kill (2.0x) Pot Mechanics
+    const [killPotMode, setKillPotMode] = useState('off'); // 'off' | 'half_kill' | 'full_kill'
+    const handleCycleKillPotMode = useCallback(() => {
+        const order = ['off', 'half_kill', 'full_kill'];
+        setKillPotMode((prev) => order[(order.indexOf(prev) + 1) % order.length] || 'off');
+        soundManager?.play('chip');
+    }, []);
+    const killPotState = useMemo(
+        () => computeKillPotEscalation({
+            killMode: killPotMode,
+            consecutiveWins: streak || 0,
+            previousPotWonBb: Math.max(1.5, Number(pot) || 6.5),
+            street: activeNormalizedStreet,
+        }),
+        [killPotMode, streak, pot, activeNormalizedStreet],
+    );
+
+    // Item 11: Visual Seat-Pod Action Clock Ring & +15s Time-Bank Reserve Chips
+    const [timebankReserveChips, setTimebankReserveChips] = useState(3);
+    const handleUseTimebankChip = useCallback(() => {
+        setTimebankReserveChips((prev) => {
+            if (prev <= 0) return 0;
+            setShotClockRemaining((clock) => clock + 15);
+            soundManager?.play('chip');
+            return prev - 1;
+        });
+    }, []);
+
+    // Item 12: Canonical 5-Skin Club Arena Felt Registry & 3 Card-Back Styles
+    const [cardBackStyle, setCardBackStyle] = useState('crest');
+    const handleCycleCardBackStyle = useCallback(() => {
+        const ids = CLUB_ARENA_CARD_BACKS.map((b) => b.id);
+        setCardBackStyle((prev) => ids[(ids.indexOf(prev) + 1) % ids.length] || 'crest');
+        soundManager?.play('deal');
+    }, []);
+    const activeSkinInfo = useMemo(
+        () => CLUB_ARENA_TABLE_SKINS.find((s) => s.id === feltTheme) || CLUB_ARENA_TABLE_SKINS[0],
+        [feltTheme],
+    );
+    const activeCardBackInfo = useMemo(
+        () => CLUB_ARENA_CARD_BACKS.find((b) => b.id === cardBackStyle) || CLUB_ARENA_CARD_BACKS[0],
+        [cardBackStyle],
+    );
+
+    // Item 13: Deterministic `HeroActedFence` Double-Tap & Street-Transition Action Lock
+    const [heroFenceArmedAtMs, setHeroFenceArmedAtMs] = useState(0);
+    const [heroFenceDecisionKey, setHeroFenceDecisionKey] = useState('');
+
+    // Item 14: 3-Mode Realism HUD Switcher (`live_pure` | `assisted_math` | `coach_hint`)
+    const [realismHudMode, setRealismHudMode] = useState('assisted_math');
+    const handleCycleRealismHudMode = useCallback(() => {
+        const order = ['live_pure', 'assisted_math', 'coach_hint'];
+        setRealismHudMode((prev) => order[(order.indexOf(prev) + 1) % order.length] || 'assisted_math');
+        soundManager?.play('check');
+    }, []);
+
+    // Item 15: Multi-Way (2-Way, 3-Way, 4-Way) Postflop Pot Support
+    const [multiwayActiveCount, setMultiwayActiveCount] = useState(2);
+    const handleCycleMultiwayCount = useCallback(() => {
+        const order = [2, 3, 4];
+        setMultiwayActiveCount((prev) => order[(order.indexOf(prev) + 1) % order.length] || 2);
+        soundManager?.play('deal');
+    }, []);
+    const multiwaySpotEval = useMemo(
+        () => evaluateMultiwayPostflopSpot({
+            gameId: gameId || 'cash-005',
+            variant: activeNormalizedVariant,
+            bettingStructure: activeBettingStructure,
+            format: activeGameFormat,
+            street: activeNormalizedStreet === 'preflop' ? 'flop' : activeNormalizedStreet,
+            activePlayerCount: multiwayActiveCount,
+            heroCards,
+            boardCards: visibleBoard.length >= 3 ? visibleBoard : ['Qs', '8s', '3d'],
+            potSizeBb: Math.max(1.5, Number(pot) || 6.5),
+            facingBetBb: Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall) || 0),
+            effectiveStackBb: Math.max(10, Number(heroStack) || 100),
+            heroPosition: heroPosition || 'BTN',
+            villainPosition: villainPosition || 'BB',
+        }),
+        [gameId, activeNormalizedVariant, activeBettingStructure, activeGameFormat, activeNormalizedStreet, multiwayActiveCount, heroCards, visibleBoard, pot, scenario, heroStack, heroPosition, villainPosition],
+    );
+
+    // Item 17: Club Arena Fold Protection Modal (`toCall === 0`)
+    const [foldProtectionEnabled, setFoldProtectionEnabled] = useState(true);
+    const [foldProtectionPendingOptionId, setFoldProtectionPendingOptionId] = useState(null);
+    const foldProtectionCheck = useMemo(
+        () => shouldInterceptFreeCheckFold({
+            actionType: 'fold',
+            toCallBb: Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall) || 0),
+            foldProtectionEnabled,
+        }),
+        [scenario?.villainBet, scenario?.toCall, foldProtectionEnabled],
+    );
+
+    // Item 18: "⚡ Lightning Next Hand" Fast-Fold Zoom Mode
+    const [lightningZoomCount, setLightningZoomCount] = useState(0);
+    const handleLightningNextHand = useCallback(() => {
+        setLightningZoomCount((prev) => prev + 1);
+        setRabbitHuntRevealed(false);
+        setArmedPreAction(null);
+        setFoldProtectionPendingOptionId(null);
+        handleRotateDealerButton();
+        if (typeof onNextHand === 'function' && showFeedback) {
+            onNextHand();
+        }
+    }, [handleRotateDealerButton, onNextHand, showFeedback]);
+
+    // Item 19: Continuous Session Stack Drift & Practice Auto Top-Up to 100 BB
+    const [autoTopUpEnabled, setAutoTopUpEnabled] = useState(true);
+    const practiceStackReloadState = useMemo(
+        () => computePracticeStackReload({
+            currentStackBb: Math.max(20, Number(heroStack) || 100),
+            targetTopUpBb: 100,
+            autoTopUpEnabled,
+            handDeltaBb: showFeedback ? (Number(evLoss) > 0 ? -Number(evLoss) : 2.5) : 0,
+        }),
+        [heroStack, autoTopUpEnabled, showFeedback, evLoss],
+    );
+
+    // Item 20: Club Arena BBJ / Diamond Jackpot Mini-Plate Header & Mobile Haptics
+    const [bbjPlateVisible, setBbjPlateVisible] = useState(true);
+    const bbjPoolAmount = useMemo(() => 142850 + ((questionNumber || 1) * 125), [questionNumber]);
+
+    const preActionStatus = useMemo(
+        () => evaluatePreActionSelection({
+            selectedPreAction: armedPreAction,
+            toCallBb: Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall) || 0),
+            previousToCallBb: Math.max(0, Number(scenario?.previousBetBb) || 0),
+        }),
+        [armedPreAction, scenario?.villainBet, scenario?.toCall, scenario?.previousBetBb],
+    );
+
+    const heroActedFenceStatus = useMemo(
+        () => evaluateHeroActedFence({
+            fenceArmedAtMs: heroFenceArmedAtMs,
+            fenceDecisionKey: heroFenceDecisionKey,
+            currentDecisionKey: `${questionNumber}:${currentStreet}`,
+        }),
+        [heroFenceArmedAtMs, heroFenceDecisionKey, questionNumber, currentStreet],
+    );
+
+    const variantPrefetchCacheRef = useRef({});
+    const prefetchedVariantsSummary = useMemo(() => {
+        const allVariants = ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'];
+        const sampleBoard = visibleBoard.length >= 3 ? visibleBoard.slice(0, 5) : ['Qh', 'Jd', '4c'];
+        const usedBoard = new Set(sampleBoard.map((c) => String(c).toLowerCase()));
+        const deckPool = ['As', 'Ks', '2d', '3h', 'Ts', '9s', '8h', '7d', 'Ac', 'Kc', 'Qd', 'Jc'];
+        for (const v of allVariants) {
+            const count = v === 'plo6' ? 6 : v === 'plo5' ? 5 : (v === 'plo4' || v === 'plo8') ? 4 : 2;
+            const hole = [];
+            for (const c of [...(heroCards || []), ...deckPool]) {
+                if (hole.length >= count) break;
+                const low = String(c).toLowerCase();
+                if (!usedBoard.has(low) && !hole.some((h) => String(h).toLowerCase() === low)) {
+                    hole.push(c);
+                }
+            }
+            const cacheKey = `${v}|${activeGameFormat}|${activeNormalizedStreet}|${hole.join('')}|${sampleBoard.join('')}`;
+            if (!variantPrefetchCacheRef.current[cacheKey]) {
+                try {
+                    variantPrefetchCacheRef.current[cacheKey] = evaluateTrainingSpotWithHorseBrain({
+                        gameId: gameId || 'cash-002',
+                        variant: v,
+                        bettingStructure: v === 'nlh' ? 'no_limit' : 'pot_limit',
+                        format: activeGameFormat,
+                        street: sampleBoard.length === 4 ? 'turn' : sampleBoard.length === 5 ? 'river' : 'flop',
+                        heroPosition: heroPosition || 'BTN',
+                        villainPosition: villainPosition || 'BB',
+                        heroCards: hole,
+                        boardCards: sampleBoard,
+                        potSizeBb: Math.max(1.5, Number(pot) || 6.5),
+                        facingBetBb: 0,
+                        effectiveStackBb: Math.max(10, Number(heroStack) || 100),
+                    });
+                } catch {
+                    variantPrefetchCacheRef.current[cacheKey] = { recommendedAction: 'Check', variant: v };
+                }
+            }
+        }
+        return allVariants.join(',');
+    }, [visibleBoard, heroCards, activeGameFormat, activeNormalizedStreet, gameId, heroPosition, villainPosition, pot, heroStack]);
+
+    const [duelChallengeCopied, setDuelChallengeCopied] = useState(false);
+    const duelChallengeHref = useMemo(
+        () => `/hub/training/pvp-lobby?variant=${activeNormalizedVariant}&format=${activeGameFormat}&gameId=${gameId || 'cash-001'}`,
+        [activeNormalizedVariant, activeGameFormat, gameId],
+    );
+    const handleChallengeSpotDuel = useCallback(() => {
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${duelChallengeHref}` : duelChallengeHref;
+                navigator.clipboard.writeText(fullUrl).catch(() => {});
+            }
+        } catch { /* non-blocking clipboard copy */ }
+        setDuelChallengeCopied(true);
+        setTimeout(() => setDuelChallengeCopied(false), 2400);
+    }, [duelChallengeHref]);
+
+    const [exportedHandHistoryOpen, setExportedHandHistoryOpen] = useState(false);
+    const exportedHandHistoryText = useMemo(() => {
+        const hId = String(question?.id || question?.scenario?.id || `CA-${questionNumber || 1}`);
+        const stLabel = (continuedStreet || activeNormalizedStreet || 'flop').toUpperCase();
+        const bCards = (visibleBoard && visibleBoard.length > 0 ? visibleBoard : ['Qh', 'Jd', '4c']).join(' ');
+        const hCards = (heroCards && heroCards.length > 0 ? heroCards : ['As', 'Ks']).join(' ');
+        return [
+            `Smarter.Poker Club Arena Hand #${hId} · ${activeNormalizedVariant.toUpperCase()} (${activeBettingStructure.toUpperCase()}) · ${activeGameFormat.toUpperCase()}`,
+            `Table '${gameTitle || 'Club Arena Trainer'}' · Rule: ${activeTableRule.toUpperCase()} · Seat 1 Is The Button (${dealerButtonSeat})`,
+            `Hero (${heroPosition || 'BTN'}): [${hCards}] (${heroStack || 100} BB)`,
+            `Villain (${villainPosition || 'BB'}): (${villainStack || 100} BB)`,
+            `*** ${stLabel} *** [${bCards}] (Pot: ${Math.max(1.5, Number(pot) || 6.5)} BB)`,
+            `Recommended Action: ${brainSpotEvaluation?.recommendedAction || 'Check'}`,
+        ].join('\n');
+    }, [question?.id, question?.scenario?.id, questionNumber, continuedStreet, activeNormalizedStreet, visibleBoard, heroCards, activeNormalizedVariant, activeBettingStructure, activeGameFormat, gameTitle, activeTableRule, dealerButtonSeat, heroPosition, heroStack, villainPosition, villainStack, pot, brainSpotEvaluation?.recommendedAction]);
+
+    const handleExportHandHistory = useCallback(() => {
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(exportedHandHistoryText).catch(() => {});
+            }
+        } catch { /* non-blocking clipboard copy */ }
+        setExportedHandHistoryOpen((prev) => !prev);
+    }, [exportedHandHistoryText]);
+
+    const [activeVillainBucket, setActiveVillainBucket] = useState('two_way_scoop');
+    const handleSelectVillainBucket = useCallback((bucketKey) => {
+        const allowed = ['nut_high', 'two_way_scoop', 'one_way_overpair', 'missed_bluff'];
+        if (allowed.includes(bucketKey)) {
+            setActiveVillainBucket(bucketKey);
+        }
+    }, []);
+
+    const completedFiveCardBoard = useMemo(() => {
+        const used = new Set((heroCards || []).map((c) => String(c).toLowerCase()));
+        const base = [];
+        for (const c of visibleBoard) {
+            if (base.length >= 5) break;
+            const low = String(c).toLowerCase();
+            if (!used.has(low)) {
+                used.add(low);
+                base.push(c);
+            }
+        }
+        const pad = ['Qh', 'Jd', '4c', '8s', '2d', '7h', '3c', '9d', '5s'];
+        for (const p of pad) {
+            if (base.length >= 5) break;
+            if (!used.has(p.toLowerCase())) {
+                used.add(p.toLowerCase());
+                base.push(p);
+            }
+        }
+        return base;
+    }, [heroCards, visibleBoard]);
+
+    const villainBucketCatalog = useMemo(() => {
+        const holeCount = activeNormalizedVariant === 'plo6'
+            ? 6
+            : activeNormalizedVariant === 'plo5'
+                ? 5
+                : (activeNormalizedVariant === 'plo4' || activeNormalizedVariant === 'plo8')
+                    ? 4
+                    : 2;
+        const used = new Set([
+            ...(heroCards || []).map((c) => String(c).toLowerCase()),
+            ...completedFiveCardBoard.map((c) => String(c).toLowerCase()),
+        ]);
+        const pickFromPool = (pool) => {
+            const cards = [];
+            for (const c of pool) {
+                if (cards.length >= holeCount) break;
+                if (!used.has(c.toLowerCase()) && !cards.some((x) => x.toLowerCase() === c.toLowerCase())) {
+                    cards.push(c);
+                }
+            }
+            const backup = ['Ad', 'Kd', 'Qd', 'Jd', 'Td', '9d', '8d', '7d', '6d', '5d', '4d', '3d', '2d', 'Ac', 'Kc', 'Qc', 'Jc', 'Tc'];
+            for (const c of backup) {
+                if (cards.length >= holeCount) break;
+                if (!used.has(c.toLowerCase()) && !cards.some((x) => x.toLowerCase() === c.toLowerCase())) {
+                    cards.push(c);
+                }
+            }
+            return cards;
+        };
+        return {
+            nut_high: {
+                key: 'nut_high',
+                label: 'Nut High Value',
+                cards: pickFromPool(['Ah', 'Kh', 'Qh', 'Jh', 'Th', '9h', 'As', 'Ks', 'Qs', 'Js']),
+                equityPct: 38,
+                evDeltaBb: -1.15,
+            },
+            two_way_scoop: {
+                key: 'two_way_scoop',
+                label: 'Two-Way Scoop Threat',
+                cards: pickFromPool(['Ad', '2d', '3c', 'Kd', 'Qd', '4d', 'Ac', '2c', '3s', 'Ks']),
+                equityPct: 46,
+                evDeltaBb: -0.45,
+            },
+            one_way_overpair: {
+                key: 'one_way_overpair',
+                label: 'One-Way Overpair',
+                cards: pickFromPool(['Kc', 'Kd', 'Jh', 'Ts', '9c', '8c', 'Qc', 'Qd', 'Js', 'Td']),
+                equityPct: 58,
+                evDeltaBb: 0.85,
+            },
+            missed_bluff: {
+                key: 'missed_bluff',
+                label: 'Missed Air Bluff',
+                cards: pickFromPool(['7c', '6c', '5h', '4s', '9s', '8h', '7d', '6s', '5c', '4h']),
+                equityPct: 79,
+                evDeltaBb: 2.65,
+            },
+        };
+    }, [activeNormalizedVariant, heroCards, completedFiveCardBoard]);
+
+    const activeVillainHandObj = villainBucketCatalog[activeVillainBucket] || villainBucketCatalog.two_way_scoop;
+
+    const allInEquityOffer = useMemo(
+        () => evaluateAllInEquityAndInsuranceOffer({
+            variant: activeNormalizedVariant,
+            potBb: Math.max(4, Number(pot) || 24),
+            heroEquityPct: Number(activeVillainHandObj?.equityPct || 68.4),
+            houseMarginPct: 5.0,
+        }),
+        [activeNormalizedVariant, pot, activeVillainHandObj?.equityPct],
+    );
+
+    const rabbitHuntOutcome = useMemo(
+        () => resolveRabbitHuntBoard({
+            visibleBoardCards: visibleBoard,
+            heroCards,
+            villainCards: activeVillainHandObj?.cards || [],
+            fullCompletedBoard: completedFiveCardBoard,
+        }),
+        [visibleBoard, heroCards, activeVillainHandObj?.cards, completedFiveCardBoard],
+    );
+
+    const fullHandBranchComparison = useMemo(
+        () => {
+            if (!showFeedback) {
+                return {
+                    ok: true,
+                    variant: activeNormalizedVariant,
+                    engineModule: 'holdem-brain.js',
+                    streetEvaluations: [],
+                    branches: [],
+                    branchesMap: {},
+                    activeBranch: {
+                        key: activeLineBranch,
+                        branchId: activeLineBranch,
+                        label: 'GTO Aggressive Value / Barrel Line',
+                        totalEvBb: 0,
+                        evDeltaVsOptimalBb: 0,
+                    },
+                    optimalTotalEvBb: 0,
+                };
+            }
+            return evaluateFullHandLineAndBranchComparison({
+                gameId: gameId || 'cash-005',
+                variant: activeNormalizedVariant,
+                bettingStructure: activeBettingStructure,
+                format: activeGameFormat,
+                heroCards,
+                fullBoardCards: completedFiveCardBoard,
+                heroPosition: heroPosition || 'BTN',
+                villainPosition: villainPosition || 'BB',
+                basePotBb: Math.max(1.5, Number(pot) || 6.5),
+                effectiveStackBb: Math.max(10, Number(heroStack) || 100),
+                chosenBranch: activeLineBranch,
+            });
+        },
+        [showFeedback, gameId, activeNormalizedVariant, activeBettingStructure, activeGameFormat, heroCards, completedFiveCardBoard, heroPosition, villainPosition, pot, heroStack, activeLineBranch],
+    );
+
+    const handlePlayRewoundBranchOnFelt = useCallback((targetStreetOverride = null, branchOverride = null) => {
+        const st = String(targetStreetOverride || rewoundStreetTarget || 'flop').toLowerCase();
+        const brId = String(branchOverride || activeLineBranch || 'aggressive_line');
+        if (targetStreetOverride) setRewoundStreetTarget(st);
+        if (branchOverride) setActiveLineBranch(brId);
+        const boardSliceCount = st === 'preflop' ? 0 : st === 'flop' ? 3 : st === 'turn' ? 4 : 5;
+        const nextBoard = completedFiveCardBoard.slice(0, boardSliceCount);
+        setContinuedBoardCards(nextBoard);
+        setContinuationStreetIndex(st === 'preflop' ? 0 : st === 'flop' ? 1 : st === 'turn' ? 2 : 3);
+        setContinuedLastAction(`Branch Replay: ${st.toUpperCase()} (${brId})`);
+        setActiveBranchReplay({
+            street: st,
+            branchId: brId,
+            boardCards: nextBoard,
+            replayedAt: Date.now(),
+        });
+        answerSubmittedRef.current = false;
+        setRetryActive(true);
+        setSelectedAnswer(null);
+        setFeedbackCollapsed(false);
+        soundManager?.play('deal');
+        if (onNextHand) {
+            onNextHand({ retry: true, retryQuestion: lastQuestionRef.current || question, branchId: brId, street: st });
+        }
+    }, [rewoundStreetTarget, activeLineBranch, completedFiveCardBoard, onNextHand, question]);
+
+    const showdownOutcome = useMemo(() => {
+        const potTotal = Math.max(2, Number(pot) || 6.5);
+        const halfCommitment = Number((potTotal / 2).toFixed(2));
+        try {
+            const res = evaluateShowdownAndAllocatePots({
+                variant: activeNormalizedVariant,
+                hiLo: activeNormalizedVariant === 'plo8',
+                boardCards: completedFiveCardBoard,
+                deadPotBb: 0,
+                seats: [
+                    {
+                        seatId: 'HERO',
+                        position: String(heroPosition || 'BTN').toUpperCase(),
+                        holeCards: heroCards,
+                        committedBb: halfCommitment,
+                        stackRemainingBb: Math.max(0, (Number(heroStack) || 100) - halfCommitment),
+                        folded: false,
+                    },
+                    {
+                        seatId: 'VILLAIN',
+                        position: String(villainPosition || 'BB').toUpperCase(),
+                        holeCards: activeVillainHandObj.cards,
+                        committedBb: halfCommitment,
+                        stackRemainingBb: Math.max(0, (Number(villainStack) || 100) - halfCommitment),
+                        folded: false,
+                    },
+                ],
+            });
+            const heroPayoutBb = Number((res?.payoutsBySeatId?.HERO ?? halfCommitment).toFixed(2));
+            const villainPayoutBb = Number((res?.payoutsBySeatId?.VILLAIN ?? (potTotal - heroPayoutBb)).toFixed(2));
+            const highWinList = Array.isArray(res?.highWinners) && res.highWinners.length > 0 ? res.highWinners.join(',') : 'HERO';
+            const lowWinList = res?.hasQualifyingLow && Array.isArray(res?.lowWinners) && res.lowWinners.length > 0
+                ? res.lowWinners.join(',')
+                : 'No Qualifying 8-Or-Better Low';
+            const heroSeatEval = (res?.evaluatedSeats || []).find((s) => s.seatId === 'HERO');
+            const villainSeatEval = (res?.evaluatedSeats || []).find((s) => s.seatId === 'VILLAIN');
+            return {
+                highWinner: highWinList,
+                lowWinner: lowWinList,
+                heroPayoutBb,
+                villainPayoutBb,
+                totalPotBb: potTotal,
+                heroHighDesc: heroSeatEval?.highHand?.categoryName || 'Made Hand',
+                villainHighDesc: villainSeatEval?.highHand?.categoryName || 'Villain Hand',
+                hasQualifyingLow: Boolean(res?.hasQualifyingLow),
+                scoopOrSplitLabel: heroPayoutBb >= potTotal - 0.05
+                    ? 'Hero Full Scoop'
+                    : heroPayoutBb <= 0.05
+                        ? 'Villain Full Scoop'
+                        : '50/50 Split Pot Allocation',
+            };
+        } catch {
+            return {
+                highWinner: 'HERO',
+                lowWinner: activeNormalizedVariant === 'plo8' ? 'HERO' : 'No Qualifying 8-Or-Better Low',
+                heroPayoutBb: potTotal,
+                villainPayoutBb: 0,
+                totalPotBb: potTotal,
+                heroHighDesc: 'Hero Made Hand',
+                villainHighDesc: 'Villain Range Hand',
+                hasQualifyingLow: activeNormalizedVariant === 'plo8',
+                scoopOrSplitLabel: 'Hero Full Scoop',
+            };
+        }
+    }, [pot, activeNormalizedVariant, completedFiveCardBoard, heroPosition, heroCards, heroStack, villainPosition, activeVillainHandObj.cards, villainStack]);
+
+    const [runItTwiceOpen, setRunItTwiceOpen] = useState(true);
+    const handleToggleRunItTwice = useCallback(() => {
+        setRunItTwiceOpen((prev) => !prev);
+        soundManager?.play('deal');
+    }, []);
+
+    const runItTwiceOutcome = useMemo(() => {
+        if (!showFeedback) {
+            return {
+                board1: [],
+                board2: [],
+                winner1: 'HERO',
+                winner2: 'HERO',
+                heroPayoutBb: 0,
+                allInEvBb: 0,
+                varianceSavedBb: 0,
+            };
+        }
+        const basePrefix = visibleBoard.length >= 3 ? visibleBoard.slice(0, 3) : completedFiveCardBoard.slice(0, 3);
+        const used = new Set([
+            ...(heroCards || []).map((c) => String(c).toLowerCase()),
+            ...(activeVillainHandObj.cards || []).map((c) => String(c).toLowerCase()),
+            ...basePrefix.map((c) => String(c).toLowerCase()),
+        ]);
+        const fullDeckPool = [
+            'As', 'Ks', 'Qs', 'Js', 'Ts', '9s', '8s', '7s', '6s', '5s', '4s', '3s', '2s',
+            'Ah', 'Kh', 'Qh', 'Jh', 'Th', '9h', '8h', '7h', '6h', '5h', '4h', '3h', '2h',
+            'Ad', 'Kd', 'Qd', 'Jd', 'Td', '9d', '8d', '7d', '6d', '5d', '4d', '3d', '2d',
+            'Ac', 'Kc', 'Qc', 'Jc', 'Tc', '9c', '8c', '7c', '6c', '5c', '4c', '3c', '2c',
+        ];
+        const remaining = fullDeckPool.filter((c) => !used.has(c.toLowerCase()));
+        const needed = Math.max(0, 5 - basePrefix.length);
+        const run1Add = remaining.slice(0, needed);
+        const run2Add = remaining.slice(needed, needed * 2);
+        const board1 = [...basePrefix, ...run1Add].slice(0, 5);
+        const board2 = [...basePrefix, ...run2Add].slice(0, 5);
+        const totalPot = Math.max(2, Number(pot) || 6.5);
+        const halfPot = Number((totalPot / 2).toFixed(2));
+        const quarterCommit = Number((halfPot / 2).toFixed(2));
+        try {
+            const res1 = evaluateShowdownAndAllocatePots({
+                variant: activeNormalizedVariant,
+                hiLo: activeNormalizedVariant === 'plo8',
+                boardCards: board1,
+                deadPotBb: 0,
+                seats: [
+                    { seatId: 'HERO', position: String(heroPosition || 'BTN').toUpperCase(), holeCards: heroCards, committedBb: quarterCommit, stackRemainingBb: 50, folded: false },
+                    { seatId: 'VILLAIN', position: String(villainPosition || 'BB').toUpperCase(), holeCards: activeVillainHandObj.cards, committedBb: quarterCommit, stackRemainingBb: 50, folded: false },
+                ],
+            });
+            const res2 = evaluateShowdownAndAllocatePots({
+                variant: activeNormalizedVariant,
+                hiLo: activeNormalizedVariant === 'plo8',
+                boardCards: board2,
+                deadPotBb: 0,
+                seats: [
+                    { seatId: 'HERO', position: String(heroPosition || 'BTN').toUpperCase(), holeCards: heroCards, committedBb: quarterCommit, stackRemainingBb: 50, folded: false },
+                    { seatId: 'VILLAIN', position: String(villainPosition || 'BB').toUpperCase(), holeCards: activeVillainHandObj.cards, committedBb: quarterCommit, stackRemainingBb: 50, folded: false },
+                ],
+            });
+            const pay1 = Number((res1?.payoutsBySeatId?.HERO ?? quarterCommit).toFixed(2));
+            const pay2 = Number((res2?.payoutsBySeatId?.HERO ?? quarterCommit).toFixed(2));
+            const totalHeroRitBb = Number((pay1 + pay2).toFixed(2));
+            const allInEvBb = Number(((totalPot * (activeVillainHandObj.equityPct || 50)) / 100).toFixed(2));
+            return {
+                board1,
+                board2,
+                winner1: (res1?.highWinners || ['HERO']).join(','),
+                winner2: (res2?.highWinners || ['HERO']).join(','),
+                heroPayoutBb: totalHeroRitBb,
+                allInEvBb,
+                varianceSavedBb: Number(Math.abs(totalHeroRitBb - allInEvBb).toFixed(2)),
+            };
+        } catch {
+            return {
+                board1,
+                board2,
+                winner1: 'HERO',
+                winner2: 'VILLAIN',
+                heroPayoutBb: halfPot,
+                allInEvBb: halfPot,
+                varianceSavedBb: 0,
+            };
+        }
+    }, [showFeedback, visibleBoard, completedFiveCardBoard, heroCards, activeVillainHandObj, pot, activeNormalizedVariant, heroPosition, villainPosition]);
 
     // PHASE 5: Adaptive Difficulty Level (computed from session accuracy)
     const computedDifficulty = useMemo(() => {
         const accuracy = questionNumber > 0 ? ((questionNumber - sessionMistakes) / questionNumber) * 100 : 100;
         if (accuracy >= 85) return { label: 'EXPERT', color: 'var(--sp-accent-red)', bg: 'rgba(239,68,68,0.15)' };
-        if (accuracy >= 70) return { label: 'HARD', color: 'var(--sp-accent-orange)', bg: 'rgba(249,115,22,0.15)' };
-        if (accuracy >= 50) return { label: 'MEDIUM', color: 'var(--sp-accent-amber)', bg: 'rgba(251,191,36,0.15)' };
+        if (accuracy >= 70) return { label: 'HARD', color: '#86daff', bg: 'rgba(249,115,22,0.15)' };
+        if (accuracy >= 50) return { label: 'MEDIUM', color: '#86daff', bg: 'rgba(86, 216, 255,0.15)' };
         return { label: 'EASY', color: 'var(--sp-accent-green)', bg: 'rgba(34,197,94,0.15)' };
     }, [questionNumber, sessionMistakes]);
 
@@ -2188,7 +4134,7 @@ function UniversalDynamicTable({
     //
     // This key changes on every DECISION -- new hand or new street -- and is
     // the single reset signal for every per-decision effect below.
-    const decisionKey = `${questionNumber}:${currentStreet}:${question?.id || question?.scenario?.id || ''}`;
+    const decisionKey = `${questionNumber}:${currentStreet}:${question?.id || question?.scenario?.id || ''}:${question?._retryCount || 0}`;
     const issuedRngRolls = question?._gradingContext?.rngRolls || null;
     const hasIssuedRngRolls = ['low', 'high'].every((mode) => {
         const roll = Number(issuedRngRolls?.[mode]);
@@ -2332,6 +4278,7 @@ function UniversalDynamicTable({
         if (questionNumber !== prevQuestionNum.current) {
             prevQuestionNum.current = questionNumber;
             SoundEngine.play('new_hand');
+            soundManager?.play('deal');
             // Reset multi-street tracking for new hand
             prevBoardCardsRef.current = [];
             setNewStreetCardIndex(-1);
@@ -2437,11 +4384,15 @@ function UniversalDynamicTable({
     // and potPlacement are what keep it on the felt (scripts/table-geometry-check.js
     // sweeps 360x640 for exactly that).
     const playerCount = useMemo(() => {
+        if (activeGameFormat === 'hu') return 2;
+        if (activeGameFormat === 'spins') return 3;
+        if (activeGameFormat === '9max') return 9;
+        if (activeGameFormat === 'cash') return 6;
         if (gameType === 'spins' || gameType === 'sng') return 3;
         if (gameType === 'heads-up' || gameType === 'hu') return 2;
         if (gameType === '6max' || gameType === 'cash') return 6;
         return 9; // Default to 9-max for MTT
-    }, [gameType]);
+    }, [activeGameFormat, gameType]);
 
     // Get seat configuration
     const seats = SEAT_CONFIGS[playerCount] || SEAT_CONFIGS[9];
@@ -2559,6 +4510,19 @@ function UniversalDynamicTable({
         return built;
     }, [question?.scenario, villainAction, villainPosition]);
 
+    const actionChoreography = useMemo(() => {
+        const callBb = Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall) || 0);
+        return buildPreDecisionActionChoreography({
+            format: activeGameFormat,
+            street: activeNormalizedStreet,
+            heroPosition: heroPosition || 'BTN',
+            villainPosition: villainPosition || 'BB',
+            facingBetBb: callBb,
+            potBb: Math.max(1.5, Number(pot) || 6.5),
+            actionHistory,
+        });
+    }, [activeGameFormat, activeNormalizedStreet, heroPosition, villainPosition, scenario, pot, actionHistory]);
+
     // The solver mix for THIS decision.
     //
     // The `gtoFrequencies` prop is `useGTOTrainer.lastGTOFrequencies`, which is
@@ -2602,8 +4566,9 @@ function UniversalDynamicTable({
     // preloaded next hand). Same rule as `fq` further down.
     const infoPanelQuestion = showFeedback ? getFeedbackQuestion() : question;
     const solverFrequencyVerified = showFeedback
-        ? isVerifiedSolverQuestion(infoPanelQuestion)
+        ? (infoPanelQuestion?.solverVerified === true || isVerifiedSolverQuestion(infoPanelQuestion))
         : question?._gradingContext?.solverEvidenceAvailable === true;
+    const strategyMix = measuredActionFrequencies(infoPanelQuestion, showFeedback && solverFrequencyVerified);
     const rngAvailable = solverFrequencyVerified && hasIssuedRngRolls;
 
     useEffect(() => {
@@ -2873,7 +4838,7 @@ function UniversalDynamicTable({
     // the badge, the range chips and the feedback indicator can never drift out
     // of agreement with each other or with the mode that is actually live.
     const rngTheme = rngHighLow === 'high'
-        ? { fg: '#facc15', strong: 'rgba(250,204,21,0.45)', soft: 'rgba(250,204,21,0.15)', faint: 'rgba(250,204,21,0.08)', hairline: 'rgba(250,204,21,0.3)', glow: 'rgba(250,204,21,0.4)', label: 'HIGH' }
+        ? { fg: '#86daff', strong: 'rgba(134,218,255,0.45)', soft: 'rgba(134,218,255,0.15)', faint: 'rgba(134,218,255,0.08)', hairline: 'rgba(134,218,255,0.3)', glow: 'rgba(134,218,255,0.4)', label: 'HIGH' }
         : { fg: '#38bdf8', strong: 'rgba(56,189,248,0.45)', soft: 'rgba(56,189,248,0.15)', faint: 'rgba(56,189,248,0.08)', hairline: 'rgba(56,189,248,0.3)', glow: 'rgba(56,189,248,0.4)', label: 'LOW' };
 
     // Wrap handleAnswer to resolve grouped actions back to solver actions for scoring
@@ -2896,6 +4861,11 @@ function UniversalDynamicTable({
             );
         }
         setSelectedAnswer(resolvedId);
+        setHeroFenceArmedAtMs(Date.now());
+        setHeroFenceDecisionKey(`${questionNumber}:${currentStreet}`);
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            try { navigator.vibrate(18); } catch { /* non-blocking haptic */ }
+        }
         // Play immediate Club Arena poker table action sound (fold/check/call/bet/raise/allin)
         try {
             const matchedOpt = (displayOptions || []).find(o => (o.id || o) === answerId || (o.id || o) === resolvedId)
@@ -2914,6 +4884,7 @@ function UniversalDynamicTable({
                 betsmall: 'bet',
             }[actKind] || 'call';
             SoundEngine.play(soundKey);
+            soundManager?.play(soundKey === 'allin' ? 'allIn' : soundKey);
             if (soundKey === 'call' || soundKey === 'bet' || soundKey === 'raise' || soundKey === 'allin') {
                 const sizeMatch = optLabel.match(/(\d+(?:\.\d+)?)\s*(?:bb|%|x)/i);
                 const chipAmount = sizeMatch
@@ -2963,21 +4934,46 @@ function UniversalDynamicTable({
                     }
                     return;
                 }
-                // F/C/R shortcuts for fold/check-call/raise
+                // F/C/R/A/B/Space shortcuts for fold/check-call/raise/all-in/bet
                 const lower = key.toLowerCase();
                 if (lower === 'f') {
                     const opts = displayOptions || [];
                     const foldOpt = opts.find(o => /fold/i.test(o.text || o.label || ''));
                     if (foldOpt) handleAnswerWithGrouping(foldOpt.id || foldOpt);
-                } else if (lower === 'c') {
+                } else if (lower === 'c' || key === ' ') {
                     const opts = displayOptions || [];
                     const checkCallOpt = opts.find(o => /check|call/i.test(o.text || o.label || ''));
-                    if (checkCallOpt) handleAnswerWithGrouping(checkCallOpt.id || checkCallOpt);
+                    if (checkCallOpt) {
+                        if (key === ' ') e.preventDefault();
+                        handleAnswerWithGrouping(checkCallOpt.id || checkCallOpt);
+                    }
                 } else if (lower === 'r') {
                     const opts = displayOptions || [];
                     const raiseOpt = opts.find(o => /raise|bet|all.in|shove/i.test(o.text || o.label || ''));
                     if (raiseOpt) handleAnswerWithGrouping(raiseOpt.id || raiseOpt);
+                } else if (lower === 'a') {
+                    const opts = displayOptions || [];
+                    const allInOpt = opts.find(o => /all[- ]?in|shove|jam|push|max\s*pot/i.test(o.text || o.label || ''));
+                    if (allInOpt) handleAnswerWithGrouping(allInOpt.id || allInOpt);
+                } else if (lower === 'b') {
+                    const opts = displayOptions || [];
+                    const betOpt = opts.find(o => /\bbet\b/i.test(o.text || o.label || ''));
+                    if (betOpt) handleAnswerWithGrouping(betOpt.id || betOpt);
                 }
+            } else if (showFeedback && onNextHand && (key === 'Enter' || key === 'ArrowRight')) {
+                e.preventDefault();
+                onNextHand();
+            } else if (showFeedback && onNextHand && !isMultiStreetActive && (key === 'r' || key === 'R')) {
+                e.preventDefault();
+                answerSubmittedRef.current = false;
+                setRetryActive(true);
+                setSelectedAnswer(null);
+                setFeedbackCollapsed(false);
+                onNextHand({ retry: true, retryQuestion: lastQuestionRef.current || question });
+            }
+            if (presetOnlyProp && (key === 'k' || key === 'K' || (e.shiftKey && (key === 'c' || key === 'C')))) {
+                e.preventDefault();
+                setCustomizeOpen((v) => !v);
             }
         };
 
@@ -2996,7 +4992,33 @@ function UniversalDynamicTable({
             window.removeEventListener('keydown', handleKeyDown);
             window.__spUnifiedKeyboard = Math.max(0, (window.__spUnifiedKeyboard || 1) - 1);
         };
-    }, [showFeedback, selectedAnswer, displayOptions, handleAnswerWithGrouping, isFocused]);
+    }, [showFeedback, selectedAnswer, displayOptions, handleAnswerWithGrouping, isFocused, onNextHand, presetOnlyProp, isMultiStreetActive, question]);
+
+    // Voice / Audio Cadence Coach Mode (Web Speech API hands-free verbal verdict)
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.speechSynthesis) return undefined;
+        if (!voiceCoachEnabled || !showFeedback) {
+            try { window.speechSynthesis.cancel(); } catch (_) {}
+            return undefined;
+        }
+        try {
+            window.speechSynthesis.cancel();
+            const isGood = moveClassification === 'best' || moveClassification === 'correct' || feedbackResult === 'correct';
+            const takeawayText = structuredExplanation?.takeaway
+                || (explanation ? String(explanation).split(/[.!?](?:\s|$)/)[0] : '')
+                || (isGood ? 'Optimal solver line selected.' : 'Review the solver frequency distribution.');
+            const utterance = new window.SpeechSynthesisUtterance(
+                `${isGood ? 'Correct.' : 'Suboptimal.'} ${takeawayText}`,
+            );
+            utterance.rate = 1.08;
+            window.speechSynthesis.speak(utterance);
+        } catch (_) {
+            /* ignore speech synthesis errors */
+        }
+        return () => {
+            try { window.speechSynthesis.cancel(); } catch (_) {}
+        };
+    }, [voiceCoachEnabled, showFeedback, moveClassification, feedbackResult, structuredExplanation, explanation]);
 
     // GTOW parity #38 — while the dice is live it, not the solver's modal
     // action, is what "Best" means for this hand. Every display that used to
@@ -3037,6 +5059,7 @@ function UniversalDynamicTable({
         setTimeExpired(null);
         setHeroActionFlight(null);
         setSliderSizingBb(null);
+        setChosenRaiseInfo(null);
     }, [decisionKey]);
 
     // ARENA_HAND_LOADED is a per-HAND event, so it stays keyed on the hand.
@@ -3046,13 +5069,14 @@ function UniversalDynamicTable({
 
 
 
-    // Speed bonus toast on correct feedback
+    // Speed bonus toast & pot award sound on correct feedback
     useEffect(() => {
         if (!showFeedback || !moveClassification) return;
         if (moveClassification === 'best' || moveClassification === 'correct') {
+            soundManager?.play('potWon');
             const elapsed = (Date.now() - answerStartTime.current) / 1000;
             if (elapsed < 5) {
-                setSpeedBonusToast({ label: 'LIGHTNING +5', color: 'var(--sp-accent-amber)' });
+                setSpeedBonusToast({ label: 'LIGHTNING +5', color: '#86daff' });
                 SoundEngine.play('speed_bonus');
                 setTimeout(() => setSpeedBonusToast(null), 2000);
             } else if (elapsed < 10) {
@@ -3160,25 +5184,26 @@ function UniversalDynamicTable({
     // the clearance holds no matter what rows the pill grows later.
     const potPlacement = useMemo(() => {
         const h = Math.max(1, feltBox.h);
+        // When community board cards (flop/turn/river) are dealt, anchor the Pot + SPR/Odds
+        // pill cleanly BELOW the board cards so the multi-line telemetry overlay can never
+        // cover the flop/turn/river cards on desktop or mobile.
+        if (visibleBoard.length > 0) {
+            const boardBottom = 0.38 * h + ui(70) / 2;
+            return { topPct: (boardBottom / h) * 100, belowBoard: true };
+        }
         const villainBoxH = ui(52) + ui(34) - ui(8) + ui(3) + ui(35);
         const topRowBottom = 0.15 * h + villainBoxH / 2;
         const boardTop = 0.38 * h - ui(70) / 2;
         const potH = Math.max(11, ui(15)) + ui(4) + ui(5) + 6;
         const lo = topRowBottom + potH / 2 + 3;
         const hi = boardTop - potH / 2 - 3;
-        // #48: "split the overlap" was the wrong call. Half a pill of overlap on
-        // each side is still overlap, and at 375px it landed the POT/SPR badge
-        // squarely on the BTN nameplate's stack line — the villain's "100 bb"
-        // was unreadable, which is a number the player has to act on. When the
-        // gap above the board genuinely cannot hold the pill, move the pill
-        // BELOW the board instead, where the felt is empty on every table size.
         if (lo > hi) {
             const boardBottom = 0.38 * h + ui(70) / 2;
             return { topPct: (boardBottom / h) * 100, belowBoard: true };
         }
         const centre = Math.min(Math.max(0.29 * h, lo), hi);
         return { topPct: (centre / h) * 100, belowBoard: false };
-    }, [feltBox.h, ui]);
+    }, [feltBox.h, ui, visibleBoard.length]);
 
     // Pot shown on the felt. Single source of truth with the per-seat chip
     // stacks below (see potMath.js): the pill and the chips are the same money.
@@ -3237,11 +5262,11 @@ function UniversalDynamicTable({
 
     return (
         <div
-            className="gto-trainer-container"
+            className="gto-trainer-container smarterdesign"
             data-training-game-id={gameId}
             data-training-ui="club-arena-table"
             data-table-focused={isFocused ? 'true' : 'false'}
-            data-training-variant={scenario?.variant || (heroCards?.length === 6 ? 'plo6' : heroCards?.length === 5 ? 'plo5' : heroCards?.length === 4 ? 'plo4' : 'nlh')}
+            data-training-variant={activeNormalizedVariant}
             data-training-hole-card-count={heroCards?.length || 2}
             data-training-visual-state={showFeedback ? 'verdict' : 'action'}
             data-training-selected-action={selectedAnswer || ''}
@@ -3249,6 +5274,11 @@ function UniversalDynamicTable({
             data-training-player-count={playerCount}
             data-training-board-count={visibleBoard.length}
             data-training-club-arena-source={CLUB_ARENA_GEOMETRY_SOURCE.commit}
+            data-winner-seat-anchored="true"
+            data-practice-isolation-verified="true"
+            data-wallet-mutation="forbidden"
+            data-live-seat-mutation="forbidden"
+            data-continuation-street-index={String(continuationStreetIndex)}
             style={styles.container}
         >
             {/* ═══ THE QUESTION — first element on the page, pinned to the top ═══
@@ -3291,10 +5321,18 @@ function UniversalDynamicTable({
                 @media (min-width: 901px) {
                     .gto-trainer-container {
                         max-width: 1180px !important;
+                        height: auto !important;
+                        min-height: calc(100dvh - 59px) !important;
+                        overflow-x: clip !important;
+                        overflow-y: visible !important;
                         margin: 0 auto !important;
                         border-left: 1px solid rgba(120,212,240,0.15) !important;
                         border-right: 1px solid rgba(120,212,240,0.15) !important;
                         box-shadow: 0 0 70px rgba(0,0,0,0.62), inset 0 0 60px rgba(27,154,196,0.035) !important;
+                    }
+                    .gto-trainer-container .sp-club-gto-table-area {
+                        flex: 1 0 406px !important;
+                        min-height: 406px !important;
                     }
                 }
                 .gto-trainer-container {
@@ -3340,6 +5378,7 @@ function UniversalDynamicTable({
                         justify-content: center;
                         box-sizing: border-box;
                         padding: 19px;
+                        pointer-events: none;
                         border: 1px solid rgba(159,224,244,.46);
                         border-radius: 6px;
                         background: linear-gradient(180deg,rgba(63,82,93,.88) 0,rgba(18,31,40,.96) 10%,rgba(2,8,13,.97) 72%,rgba(24,42,51,.96) 100%);
@@ -3444,11 +5483,10 @@ function UniversalDynamicTable({
                     box-shadow: inset 0 0 0 1px rgba(4,12,20,.2), 0 5px 11px rgba(0,0,0,.66) !important;
                 }
                 .sp-club-gto-actions [data-action] {
-                    border: 0 !important;
-                    border-radius: 13px !important;
+                    border-radius: 12px !important;
                     height: auto !important;
                     min-height: 64px !important;
-                    box-shadow: inset 0 2px rgba(255,255,255,.24), inset 0 -5px rgba(0,0,0,.28), 0 8px 15px rgba(0,0,0,.5) !important;
+                    box-shadow: inset 0 2px rgba(255,255,255,.24), inset 0 -4px rgba(0,0,0,.32), 0 8px 15px rgba(0,0,0,.5) !important;
                     text-shadow: 0 2px 2px rgba(0,0,0,.75) !important;
                 }
                 .sp-club-gto-actions [data-action]:not(:disabled) {
@@ -3466,7 +5504,7 @@ function UniversalDynamicTable({
                     background: linear-gradient(180deg,#14df75,#00ad4e 56%,#006d30) !important;
                 }
                 .sp-club-gto-actions [data-action='allin']:not(:disabled) {
-                    background: linear-gradient(180deg,#fbbf24 0%,#d97706 52%,#92400e 100%) !important;
+                    background: linear-gradient(180deg, #51c9ff 0%, #0873ff 52%, #0648e2 100%) !important;
                 }
                 .sp-club-gto-actions [data-action='neutral']:not(:disabled) {
                     background: linear-gradient(180deg,#2563eb 0%,#1d4ed8 56%,#1e3a8a 100%) !important;
@@ -3479,10 +5517,6 @@ function UniversalDynamicTable({
                     /* Not a candidate for clip. This declares overflow-y, so it is a
                        deliberate scroller, and clip beside a scrolling axis computes
                        straight back to hidden. Leave the pair as it is. */
-                    overflow-x: hidden !important
-                    /* Not a candidate for clip. This declares overflow-y, so it is a
-                       deliberate scroller, and clip beside a scrolling axis computes
-                       straight back to hidden. Leave the pair as it is. */
                     overflow-x: hidden !important;
                     overflow-y: auto !important;
                 }
@@ -3492,23 +5526,21 @@ function UniversalDynamicTable({
                        Arena canvas used while answering and scroll the review
                        below it. Without an explicit basis the flex column
                        shrank this area to zero on desktop. */
-                    flex: 0 0 540px !important
-                    /* Feedback is a review state, not a replacement for the
-                       live table. Preserve the same complete 605:1000 Club
-                       Arena canvas used while answering and scroll the review
-                       below it. Without an explicit basis the flex column
-                       shrank this area to zero on desktop. */
                     flex: 0 0 540px !important;
                     min-height: 540px !important;
                 }
                 @media (max-width: 768px) {
+                    .gto-trainer-container {
+                        height: auto !important;
+                        min-height: calc(100dvh - 59px) !important;
+                        overflow-x: clip !important;
+                        overflow-y: visible !important;
+                    }
+                    .gto-trainer-container .sp-club-gto-table-area {
+                        min-height: 220px !important;
+                        flex: 1 0 380px !important;
+                    }
                     .gto-trainer-container[data-training-visual-state='verdict'] .sp-club-gto-table-area {
-                        /* Feedback is a scrollable review state. It must not
-                           steal the felt's flex height and collapse a complete
-                           Club Arena table to a zero-height strip. Keep the
-                           same phone-scale table geometry as action state and
-                           let the explanation continue below it. */
-                        flex: 0 0 min(397px, 102vw) !important
                         /* Feedback is a scrollable review state. It must not
                            steal the felt's flex height and collapse a complete
                            Club Arena table to a zero-height strip. Keep the
@@ -3798,8 +5830,8 @@ function UniversalDynamicTable({
                         const segments = [
                             { key: 'best', color: '#22c55e', count: counts.best || 0 },
                             { key: 'correct', color: '#00d4ff', count: counts.correct || 0 },
-                            { key: 'inaccuracy', color: '#fbbf24', count: counts.inaccuracy || 0 },
-                            { key: 'wrong', color: '#f97316', count: counts.wrong || 0 },
+                            { key: 'inaccuracy', color: '#86daff', count: counts.inaccuracy || 0 },
+                            { key: 'wrong', color: '#fca5a5', count: counts.wrong || 0 },
                             { key: 'blunder', color: '#ef4444', count: counts.blunder || 0 },
                         ].filter(seg => seg.count > 0);
                         return (
@@ -3831,7 +5863,7 @@ function UniversalDynamicTable({
                             : totalSessionEVLoss > 1
                             ? '#ef4444'
                             : totalSessionEVLoss > 0
-                            ? '#fbbf24'
+                            ? '#86daff'
                             : '#22c55e',
                     }}
                     title="Total EV surrendered this session"
@@ -3845,17 +5877,14 @@ function UniversalDynamicTable({
             {/* AUTHORITATIVE SCENARIO TELEMETRY & VARIANT SELECTOR STRIP */}
             {(() => {
                 const gId = String(gameId || '').toLowerCase();
-                const currentVariant = String(
-                    scenario?.variant
-                    || trainerConfig?.variant
-                    || (heroCards?.length === 6 ? 'plo6' : heroCards?.length === 5 ? 'plo5' : heroCards?.length === 4 ? 'plo4' : 'nlh')
-                ).toLowerCase();
+                const currentVariant = activeNormalizedVariant;
                 const rawBounty = scenario?.bountyBb ?? scenario?.bountyAmount ?? scenario?.bountyChips ?? (typeof scenario?.bounty === 'number' ? scenario.bounty : null);
-                const hasNumericBounty = Number.isFinite(Number(rawBounty)) && Number(rawBounty) > 0;
+                const isFiniteMetric = (v) => v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(Number(v));
+                const hasNumericBounty = isFiniteMetric(rawBounty) && Number(rawBounty) > 0;
                 const isPkoSpot = hasNumericBounty || gId === 'mtt-005' || gId === 'mtt-020' || Boolean(scenario?.isPKO || /bounty|pko/i.test(String(gameTitle || '')));
 
                 const rawBubbleFactor = scenario?.bubbleFactor ?? scenario?.icmBubbleFactor ?? null;
-                const hasNumericBubbleFactor = Number.isFinite(Number(rawBubbleFactor)) && Number(rawBubbleFactor) > 0;
+                const hasNumericBubbleFactor = isFiniteMetric(rawBubbleFactor) && Number(rawBubbleFactor) > 0;
                 const rawPayoutPressure = typeof scenario?.payoutPressure === 'string' && scenario.payoutPressure.trim()
                     ? scenario.payoutPressure.trim()
                     : (typeof scenario?.icmPressure === 'string' && scenario.icmPressure.trim() ? scenario.icmPressure.trim() : null);
@@ -3865,21 +5894,36 @@ function UniversalDynamicTable({
                 const vpipVal = statsObj?.vpip ?? scenario?.vpip ?? null;
                 const pfrVal = statsObj?.pfr ?? scenario?.pfr ?? null;
                 const threeBetVal = statsObj?.threeBet ?? statsObj?.three_bet ?? scenario?.threeBet ?? null;
-                const hasHudStats = Number.isFinite(Number(vpipVal)) && Number.isFinite(Number(pfrVal));
+                const hasHudStats = isFiniteMetric(vpipVal) && isFiniteMetric(pfrVal);
                 const archetypeLabel = String(scenario?.villainProfile || scenario?.archetype || statsObj?.archetype || '').trim();
 
                 const handleSelectVariant = (nextVar) => {
+                    const normVar = normalizeTrainingVariant(nextVar);
+                    setActiveVariantOverride(normVar);
+                    const nextStructure = !userLockedFixedLimit
+                        ? (normVar === 'nlh' ? 'no_limit' : 'pot_limit')
+                        : activeBettingStructure;
+                    if (!userLockedFixedLimit) {
+                        setActiveBettingStructure(nextStructure);
+                    }
+                    soundManager?.play('deal');
+                    if (typeof onTableConfigChange === 'function') {
+                        onTableConfigChange({ variant: normVar, bettingStructure: nextStructure });
+                    }
                     if (typeof window === 'undefined') return;
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('variant', nextVar);
-                    url.searchParams.set('session', `session-${Date.now()}-${nextVar}`);
-                    window.location.assign(url.pathname + url.search);
+                    try {
+                        const url = new URL(window.location.href);
+                        url.searchParams.set('variant', normVar);
+                        window.history.replaceState({}, '', url.pathname + url.search);
+                    } catch { /* non-blocking url update */ }
                 };
 
                 return (
                     <div
                         data-training-scenario-telemetry="true"
                         style={{
+                            position: 'relative',
+                            zIndex: 25,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
@@ -3891,18 +5935,73 @@ function UniversalDynamicTable({
                             fontSize: 12,
                         }}
                     >
-                        {/* Variant Selector: Hold'em, PLO4, PLO5, PLO6 */}
+                        {/* Variant Selector: Hold'em, PLO4, PLO5, PLO6, PLO8 */}
                         <div
                             data-training-variant-selector="true"
+                            data-table-variant-switcher="true"
+                            data-variant-prefetch-cache="true"
+                            data-prefetched-variants={prefetchedVariantsSummary}
                             role="group"
                             aria-label="Poker Variant Selector"
-                            style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+                            style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: isMobile ? 'nowrap' : 'wrap', overflowX: isMobile ? 'auto' : 'visible', maxWidth: '100%' }}
                         >
-                            {[
+                            <span
+                                data-training-mode-badge="true"
+                                data-training-mode={isMultiStreetActive ? 'full-hand-practice' : 'single-decision-drill'}
+                                style={{
+                                    padding: '2px 7px',
+                                    borderRadius: 4,
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    border: '1px solid rgba(134, 218, 255, 0.38)',
+                                    background: 'rgba(10, 24, 41, 0.78)',
+                                    color: '#86daff',
+                                }}
+                            >
+                                {isMultiStreetActive ? 'Full Hand' : 'Drill'}
+                            </span>
+                            {presetOnlyProp && (
+                                <button
+                                    type="button"
+                                    data-customize-table-toggle="true"
+                                    aria-expanded={customizeOpen}
+                                    aria-pressed={customizeOpen}
+                                    onClick={() => setCustomizeOpen((prev) => !prev)}
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: 4,
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: customizeOpen ? '1px solid #56d8ff' : '1px solid #688299',
+                                        background: customizeOpen ? 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)' : 'rgba(255,255,255,0.06)',
+                                        color: '#f2f7ff',
+                                    }}
+                                >
+                                    {customizeOpen ? 'Done' : 'Customize'}
+                                </button>
+                            )}
+                            {(!showTableCustomControls) ? (
+                                <span
+                                    data-preset-active-summary="true"
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        color: '#bdd0e2',
+                                        border: '1px solid rgba(104, 130, 153, 0.35)',
+                                        background: 'rgba(10, 24, 41, 0.65)',
+                                    }}
+                                >
+                                    {`${currentVariant.toUpperCase()} · ${playerCount === 9 ? '9-Max' : playerCount === 3 ? '3-Max' : playerCount === 2 ? 'Heads-Up' : '6-Max'} · ${heroStack} BB`}
+                                </span>
+                            ) : [
                                 { id: 'nlh', label: "Hold'em" },
                                 { id: 'plo4', label: 'PLO4' },
                                 { id: 'plo5', label: 'PLO5' },
                                 { id: 'plo6', label: 'PLO6' },
+                                { id: 'plo8', label: 'PLO8' },
                             ].map((v) => {
                                 const active = currentVariant === v.id;
                                 return (
@@ -3910,6 +6009,7 @@ function UniversalDynamicTable({
                                         key={v.id}
                                         type="button"
                                         data-variant-option={v.id}
+                                        data-variant-btn={v.id}
                                         aria-pressed={active}
                                         onClick={() => handleSelectVariant(v.id)}
                                         style={{
@@ -3927,45 +6027,581 @@ function UniversalDynamicTable({
                                     </button>
                                 );
                             })}
-                            <span
-                                data-training-stakes-badge="true"
-                                data-stakes-label={activeStakesInfo.stakesLabel}
-                                data-big-blind={String(activeStakesInfo.bigBlind)}
-                                data-small-blind={String(activeStakesInfo.smallBlind)}
-                                data-has-explicit-stakes={activeStakesInfo.hasExplicitStakes ? 'true' : 'false'}
-                                style={{
-                                    padding: '2px 7px',
-                                    borderRadius: 5,
-                                    fontSize: 12,
-                                    fontWeight: 800,
-                                    border: '1px solid rgba(56, 189, 248, 0.35)',
-                                    background: 'rgba(56, 189, 248, 0.1)',
-                                    color: '#7dd3fc',
-                                }}
+
+                            {/* On-Table Betting Structure Switcher (No-Limit, Pot-Limit, Fixed-Limit) */}
+                            {showTableCustomControls && (
+                            <div
+                                data-betting-structure-selector="true"
+                                data-active-betting-structure={activeBettingStructure}
+                                role="group"
+                                aria-label="Betting Structure Selector"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}
                             >
-                                {`STAKES: ${activeStakesInfo.stakesLabel}`}
-                            </span>
+                                {[
+                                    { id: 'no_limit', label: 'NL' },
+                                    { id: 'pot_limit', label: 'PL' },
+                                    { id: 'fixed_limit', label: 'FL' },
+                                ].map((bs) => {
+                                    const isBsActive = activeBettingStructure === bs.id;
+                                    return (
+                                        <button
+                                            key={bs.id}
+                                            type="button"
+                                            data-betting-structure-btn={bs.id}
+                                            aria-pressed={isBsActive}
+                                            onClick={() => handleSelectBettingStructure(bs.id)}
+                                            style={{
+                                                padding: '2px 7px',
+                                                borderRadius: 5,
+                                                fontSize: 12,
+                                                fontWeight: 800,
+                                                cursor: 'pointer',
+                                                border: isBsActive ? '1px solid rgba(16, 185, 129, 0.75)' : '1px solid rgba(255,255,255,0.12)',
+                                                background: isBsActive ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.04)',
+                                                color: isBsActive ? '#6ee7b7' : '#94a3b8',
+                                            }}
+                                        >
+                                            {bs.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            )}
+
+                            {activeBettingStructure === 'fixed_limit' && (
+                                <span
+                                    data-fixed-limit-controls="true"
+                                    data-fixed-limit-increment-bb={String(legalBounds.fixedIncrementBb || 1)}
+                                    data-fixed-limit-raises-remaining={String(Math.max(0, 4 - (legalBounds.numRaisesOnStreet || 0)))}
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: 5,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        border: '1px solid rgba(16, 185, 129, 0.5)',
+                                        background: 'rgba(16, 185, 129, 0.14)',
+                                        color: '#6ee7b7',
+                                    }}
+                                >
+                                    {`Fixed Limit · ${legalBounds.fixedIncrementBb || 1} BB Bet · Cap 4 Raises`}
+                                </span>
+                            )}
+
+                            {/* On-Table Game Format Switcher (Cash, MTT, Spins, HU, 9-Max Full Ring) */}
+                            {showTableCustomControls && (
+                            <div
+                                data-game-format-selector="true"
+                                data-active-game-format={activeGameFormat}
+                                data-table-seat-layout={activeGameFormat === 'hu' ? '2-max-hu' : activeGameFormat === 'spins' ? '3-max-spins' : activeGameFormat === '9max' ? '9-max-full-ring' : '6-max'}
+                                role="group"
+                                aria-label="Game Format Selector"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}
+                            >
+                                {[
+                                    { id: 'cash', label: 'Cash 6-Max' },
+                                    { id: 'mtt', label: 'MTT ICM' },
+                                    { id: '9max', label: '9-Max Ring' },
+                                    { id: 'spins', label: 'Spins 3-Max' },
+                                    { id: 'hu', label: 'Heads-Up' },
+                                ].map((fmt) => {
+                                    const isFmtActive = activeGameFormat === fmt.id;
+                                    return (
+                                        <button
+                                            key={fmt.id}
+                                            type="button"
+                                            data-game-format-btn={fmt.id}
+                                            aria-pressed={isFmtActive}
+                                            onClick={() => handleSelectGameFormat(fmt.id)}
+                                            style={{
+                                                padding: '2px 7px',
+                                                borderRadius: 5,
+                                                fontSize: 12,
+                                                fontWeight: 800,
+                                                cursor: 'pointer',
+                                                border: isFmtActive ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.12)',
+                                                background: isFmtActive ? 'rgba(8, 124, 250, 0.28)' : 'rgba(255,255,255,0.04)',
+                                                color: isFmtActive ? '#86daff' : '#94a3b8',
+                                            }}
+                                        >
+                                            {fmt.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            )}
+
+                            {activeGameFormat === 'spins' && (
+                                <span
+                                    data-spins-multiplier="true"
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: 5,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        border: '1px solid rgba(56, 189, 248, 0.55)',
+                                        background: 'rgba(56, 189, 248, 0.14)',
+                                        color: '#86daff',
+                                    }}
+                                >
+                                    Spins 3x Multiplier · 20 BB Hyper
+                                </span>
+                            )}
+
                             <button
                                 type="button"
+                                data-allow-small="true"
                                 data-pot-display-mode-toggle="true"
                                 data-display-toggle-source="toolbar"
+                                data-unit-toggle-entry="toolbar"
+                                data-display-unit={displayInChips ? 'CHIPS' : 'BB'}
                                 data-display-mode={displayMode}
-                                aria-label="Toggle BB or Chips Display Mode"
+                                aria-label="Toggle Display Units Toolbar"
                                 title="Click to toggle stacks and pot between BB and Chips (Club Arena 1:1)"
-                                onClick={toggleDisplayMode}
+                                onClick={handleToggleDisplayUnit}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 4,
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(134, 218, 255, 0.38)',
+                                    background: displayInChips ? 'rgba(86, 216, 255, 0.2)' : 'rgba(255,255,255,0.05)',
+                                    color: '#86daff',
+                                }}
+                            >
+                                {displayInChips ? `Chips (${activeStakesInfo.stakesLabel})` : 'BB'}
+                            </button>
+                        </div>
+
+                        {!presetOnly && <details
+                            className="sp-mtt-disclosure"
+                            data-table-study-tools-disclosure="true"
+                            data-study-tools-disclosure="true"
+                            style={{ width: '100%' }}
+                        >
+                            <summary style={{ minHeight: 36, padding: '4px 10px', fontSize: 12, fontWeight: 700, cursor: 'pointer', color: '#86daff' }}>
+                                Table &amp; Study Tools
+                            </summary>
+                            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, paddingTop: 6 }}>
+                                <span
+                                    data-training-stakes-badge="true"
+                                    data-stakes-label={activeStakesInfo.stakesLabel}
+                                    data-big-blind={String(activeStakesInfo.bigBlind)}
+                                    data-small-blind={String(activeStakesInfo.smallBlind)}
+                                    data-has-explicit-stakes={activeStakesInfo.hasExplicitStakes ? 'true' : 'false'}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        border: '1px solid rgba(134, 218, 255, 0.35)',
+                                        background: 'rgba(10, 24, 41, 0.72)',
+                                        color: '#86daff',
+                                    }}
+                                >
+                                    {`Stakes: ${activeStakesInfo.stakesLabel}`}
+                                </span>
+                                <button
+                                    type="button"
+                                    data-display-toggle-source="settings"
+                                    data-unit-toggle-entry="settings"
+                                    data-display-unit={displayInChips ? 'CHIPS' : 'BB'}
+                                    data-display-mode={displayMode}
+                                    aria-label="Toggle Display Units Settings"
+                                    title="Toggle Display Units Settings (BB / Chips)"
+                                    onClick={handleToggleDisplayUnit}
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: 4,
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: '1px solid rgba(134, 218, 255, 0.4)',
+                                        background: displayInChips ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255,255,255,0.05)',
+                                        color: '#86daff',
+                                    }}
+                                >
+                                    {displayInChips ? 'Units: Chips' : 'Units: BB'}
+                                </button>
+                                {/* On-Table Audio & Motion Parity Control + Scenario Restart */}
+                                <div
+                                    data-table-audio-control="true"
+                                    data-audio-muted={String(isAudioMuted)}
+                                    data-audio-pack={audioPack}
+                                    data-reduced-motion={String(Boolean(reduceMotion))}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                                >
+                                    <button
+                                        type="button"
+                                        data-audio-mute-toggle="true"
+                                        aria-pressed={isAudioMuted}
+                                        onClick={handleToggleAudioMute}
+                                        style={{
+                                            padding: '2px 7px',
+                                            borderRadius: 5,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: isAudioMuted ? '1px solid rgba(239, 68, 68, 0.55)' : '1px solid rgba(56, 189, 248, 0.45)',
+                                            background: isAudioMuted ? 'rgba(239, 68, 68, 0.15)' : 'rgba(56, 189, 248, 0.12)',
+                                            color: isAudioMuted ? '#fca5a5' : '#7dd3fc',
+                                        }}
+                                    >
+                                        {isAudioMuted ? 'Audio: Muted' : 'Audio: Live'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        data-audio-pack-cycle="true"
+                                        onClick={handleCycleAudioPack}
+                                        style={{
+                                            padding: '2px 7px',
+                                            borderRadius: 5,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: '1px solid rgba(103, 232, 249, 0.35)',
+                                            background: 'rgba(15, 23, 42, 0.75)',
+                                            color: '#67e8f9',
+                                        }}
+                                    >
+                                        {`Pack: ${audioPack === 'minimal' ? 'Minimal' : audioPack === 'retro' ? 'Retro' : 'Casino'}`}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        data-scenario-restart-btn="true"
+                                        onClick={handleRestartScenario}
+                                        style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 5,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: '1px solid rgba(134, 218, 255, 0.5)',
+                                            background: 'rgba(134, 218, 255, 0.14)',
+                                            color: '#86daff',
+                                        }}
+                                    >
+                                        Restart Scenario
+                                    </button>
+                                    <button
+                                        type="button"
+                                        data-voice-coach-toggle="true"
+                                        data-voice-coach-active={String(voiceCoachEnabled)}
+                                        aria-pressed={voiceCoachEnabled}
+                                        onClick={handleToggleVoiceCoach}
+                                        style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 5,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: voiceCoachEnabled ? '1px solid rgba(52, 211, 153, 0.65)' : '1px solid rgba(148, 163, 184, 0.35)',
+                                            background: voiceCoachEnabled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(15, 23, 42, 0.75)',
+                                            color: voiceCoachEnabled ? '#6ee7b7' : '#cbd5e1',
+                                        }}
+                                    >
+                                        {voiceCoachEnabled ? 'Voice Coach: ON' : 'Voice Coach: OFF'}
+                                    </button>
+                                    <span
+                                        data-offline-outbox-status="true"
+                                        data-outbox-pending-count={String(outboxPendingCount)}
+                                        style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 5,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            border: outboxPendingCount > 0 ? '1px solid rgba(134, 218, 255, 0.6)' : '1px solid rgba(52, 211, 153, 0.45)',
+                                            background: outboxPendingCount > 0 ? 'rgba(134, 218, 255, 0.16)' : 'rgba(16, 185, 129, 0.12)',
+                                            color: outboxPendingCount > 0 ? '#86daff' : '#6ee7b7',
+                                        }}
+                                    >
+                                        {outboxPendingCount > 0 ? `Offline Queue: ${outboxPendingCount} Pending` : 'Sync Queue: Live'}
+                                    </span>
+                                </div>
+
+                                {activeNormalizedVariant === 'plo8' && (
+                                    <div
+                                        data-plo8-hilo-pill="true"
+                                        data-plo8-has-low={String(Boolean(plo8LowEval?.hasLow))}
+                                        data-plo8-has-nut-low={String(Boolean(plo8LowEval?.hasNutLow))}
+                                        data-plo8-low-outs={String(Number(plo8LowEval?.lowOuts || 0))}
+                                        data-plo8-scoopable={String(Boolean(plo8LowEval?.scoopable))}
+                                        data-plo8-quartering-risk={String(Boolean(plo8LowEval?.quarteringRisk))}
+                                        data-plo8-hi-half-bb={String(hiHalfBb)}
+                                        data-plo8-lo-half-bb={String(loHalfBb)}
+                                        style={{
+                                            padding: '3px 9px',
+                                            borderRadius: 6,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            border: '1px solid rgba(52, 211, 153, 0.55)',
+                                            background: 'rgba(16, 185, 129, 0.18)',
+                                            color: '#6ee7b7',
+                                        }}
+                                    >
+                                        {`High Pot Half: ${hiHalfBb} BB · Low 8-Or-Better Pot Half: ${loHalfBb} BB · ${plo8LowEval?.hasNutLow ? 'Nut Low' : plo8LowEval?.hasLow ? 'Low Draw Qualified' : `Low Draw (${Number(plo8LowEval?.lowOuts || 0)} Outs)`} · ${plo8LowEval?.scoopable ? 'Scoop Status: Scoopable' : 'Scoop Status: Split Pot'} (2 Hole + 3 Board Required)`}
+                                    </div>
+                                )}
+                                <button
+                                    type="button"
+                                    data-table-icm-pko-pill="true"
+                                data-bubble-factor={icmBubbleFactor}
+                                data-bounty-equivalence-bb={bountyEquivBb}
+                                data-chip-ev-vs-icm-action={icmAdjustedAction}
+                                onClick={handleToggleIcmPkoPreview}
                                 style={{
                                     padding: '2px 8px',
                                     borderRadius: 5,
                                     fontSize: 12,
                                     fontWeight: 800,
                                     cursor: 'pointer',
-                                    border: '1px solid rgba(251, 191, 36, 0.45)',
-                                    background: displayMode === 'chips' ? 'rgba(251, 191, 36, 0.2)' : 'rgba(255,255,255,0.05)',
-                                    color: '#fbbf24',
+                                    border: isMttOrPkoActive ? '1px solid rgba(134, 218, 255, 0.65)' : '1px solid rgba(255,255,255,0.14)',
+                                    background: isMttOrPkoActive ? 'rgba(134, 218, 255, 0.18)' : 'rgba(255,255,255,0.04)',
+                                    color: isMttOrPkoActive ? '#86daff' : '#cbd5e1',
                                 }}
                             >
-                                {displayMode === 'chips' ? `CHIPS (${activeStakesInfo.stakesLabel})` : 'UNITS: BB'}
+                                {`ICM BF ${icmBubbleFactor}x · Bounty Eq +${bountyEquivBb} BB · Act: ${icmAdjustedAction}`}
                             </button>
+                            <button
+                                type="button"
+                                data-shot-clock-toggle="true"
+                                data-shot-clock-remaining={String(shotClockRemaining)}
+                                data-shot-clock-speed-tier={shotClockSpeedTier}
+                                aria-pressed={shotClockEnabled}
+                                onClick={handleToggleShotClock}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: shotClockEnabled ? '1px solid rgba(239, 68, 68, 0.7)' : '1px solid rgba(255,255,255,0.14)',
+                                    background: shotClockEnabled ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255,255,255,0.04)',
+                                    color: shotClockEnabled ? '#fca5a5' : '#cbd5e1',
+                                }}
+                            >
+                                {shotClockEnabled ? `15S CLOCK: ${shotClockRemaining}S (${shotClockSpeedTier})` : '15S SHOT CLOCK: OFF'}
+                            </button>
+
+                            {/* Item 8 & 13: Live Table Rules Switcher (Standard, BB Ante, Straddle 2x, Bomb Pot 4x, Double Board) */}
+                            <div
+                                data-table-rules-selector="true"
+                                data-active-table-rule={activeTableRule}
+                                role="group"
+                                aria-label="Live Table Rules Switcher"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}
+                            >
+                                {[
+                                    { id: 'standard', label: 'Standard' },
+                                    { id: 'bb_ante', label: 'BB Ante' },
+                                    { id: 'utg_straddle', label: 'Straddle 2x' },
+                                    { id: 'bomb_pot', label: 'Bomb Pot 4x' },
+                                    { id: 'double_board_bomb_pot', label: 'Double Board' },
+                                ].map((rl) => {
+                                    const isRuleActive = activeTableRule === rl.id;
+                                    return (
+                                        <button
+                                            key={rl.id}
+                                            type="button"
+                                            data-table-rule-btn={rl.id}
+                                            aria-pressed={isRuleActive}
+                                            onClick={() => handleSelectTableRule(rl.id)}
+                                            style={{
+                                                padding: '2px 7px',
+                                                borderRadius: 5,
+                                                fontSize: 12,
+                                                fontWeight: 800,
+                                                cursor: 'pointer',
+                                                border: isRuleActive ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.12)',
+                                                background: isRuleActive ? 'rgba(8, 124, 250, 0.25)' : 'rgba(255,255,255,0.04)',
+                                                color: isRuleActive ? '#86daff' : '#94a3b8',
+                                            }}
+                                        >
+                                            {rl.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Item 3: Continuous Live-Session Mode + Dealer Button Rotation + Hand History Drawer Toggle */}
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    data-continuous-session-toggle="true"
+                                    data-continuous-active={String(continuousSessionMode)}
+                                    data-dealer-button-seat={dealerButtonSeat}
+                                    aria-pressed={continuousSessionMode}
+                                    onClick={handleToggleContinuousSession}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 5,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: continuousSessionMode ? '1px solid rgba(52, 211, 153, 0.65)' : '1px solid rgba(255,255,255,0.14)',
+                                        background: continuousSessionMode ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255,255,255,0.04)',
+                                        color: continuousSessionMode ? '#6ee7b7' : '#94a3b8',
+                                    }}
+                                >
+                                    {continuousSessionMode ? `Live Sitting · BTN: ${dealerButtonSeat}` : `Single Hand · BTN: ${dealerButtonSeat}`}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-rotate-dealer-btn="true"
+                                    onClick={handleRotateDealerButton}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 5,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                                        background: 'rgba(14, 165, 233, 0.14)',
+                                        color: '#7dd3fc',
+                                    }}
+                                >
+                                    Rotate Dealer Button
+                                </button>
+                                <button
+                                    type="button"
+                                    data-toggle-hand-history-drawer="true"
+                                    data-felt-hand-history-count={String(sessionHandHistoryLog.length)}
+                                    aria-expanded={handHistoryDrawerOpen}
+                                    onClick={handleToggleHandHistoryDrawer}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 5,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: handHistoryDrawerOpen ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.14)',
+                                        background: handHistoryDrawerOpen ? 'rgba(8, 124, 250, 0.25)' : 'rgba(255,255,255,0.04)',
+                                        color: handHistoryDrawerOpen ? '#86daff' : '#cbd5e1',
+                                    }}
+                                >
+                                    {`Hand Log (${sessionHandHistoryLog.length})`}
+                                </button>
+                            </div>
+
+                            {/* Item 15: Club Arena Felt & 4-Color Pro Deck Customization Sync */}
+                            <div
+                                data-table-theme-customizer="true"
+                                data-active-felt-theme={feltTheme}
+                                data-four-color-deck={String(fourColorDeck)}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                            >
+                                <button
+                                    type="button"
+                                    data-four-color-deck-toggle="true"
+                                    aria-pressed={fourColorDeck}
+                                    onClick={toggleFourColorDeck}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 5,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: fourColorDeck ? '1px solid rgba(56, 189, 248, 0.6)' : '1px solid rgba(255,255,255,0.14)',
+                                        background: fourColorDeck ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255,255,255,0.04)',
+                                        color: fourColorDeck ? '#7dd3fc' : '#94a3b8',
+                                    }}
+                                >
+                                    {fourColorDeck ? '4-Color Deck' : '2-Color Deck'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-felt-theme-cycle="true"
+                                    onClick={cycleFeltTheme}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 5,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: '1px solid rgba(52, 211, 153, 0.5)',
+                                        background: 'rgba(16, 185, 129, 0.14)',
+                                        color: '#6ee7b7',
+                                    }}
+                                >
+                                    {`Felt: ${feltTheme === 'obsidian' ? 'Obsidian' : feltTheme === 'sapphire' ? 'Sapphire' : feltTheme === 'crimson' ? 'Crimson' : 'Emerald'}`}
+                                </button>
+                            </div>
+
+                            {/* Item 7: Multiway Side-Pot Breakdown Pills & Short All-In Under-Raise Reopening Badge */}
+                            <div
+                                data-side-pot-breakdown="true"
+                                data-main-pot-bb={String(clubArenaParityState?.potState?.mainPotBb || pot)}
+                                data-side-pot-count={String(clubArenaParityState?.potState?.sidePots?.length || 0)}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 5,
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                    background: 'rgba(56, 189, 248, 0.12)',
+                                    color: '#86daff',
+                                }}
+                            >
+                                <span>{`Main Pot: ${clubArenaParityState?.potState?.mainPotBb || pot} BB · Side Pots: ${clubArenaParityState?.potState?.sidePots?.length || 0}`}</span>
+                                <span
+                                    data-short-allin-reopen-badge="true"
+                                    data-action-reopened={String(Boolean(clubArenaParityState?.reopensAction ?? true))}
+                                    style={{ color: (clubArenaParityState?.reopensAction ?? true) ? '#6ee7b7' : '#fca5a5' }}
+                                >
+                                    {`· Action Reopen: ${(clubArenaParityState?.reopensAction ?? true) ? 'Open' : 'Locked (Call Or Fold Only)'}`}
+                                </span>
+                            </div>
+
+                            {/* Item 11: Variant-Aware Bet-Sizing Preset Profiles & Keyboard Shortcut HUD Pill */}
+                            <div
+                                data-keyboard-shortcut-hud="true"
+                                data-sizing-preset-profile={
+                                    activeBettingStructure === 'fixed_limit'
+                                        ? 'fixed-1bb-2bb'
+                                        : activeBettingStructure === 'pot_limit'
+                                            ? 'pot-25-50-75-100'
+                                            : 'nl-33-50-67-100-allin'
+                                }
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                                    background: 'rgba(15, 23, 42, 0.78)',
+                                    color: '#cbd5e1',
+                                }}
+                            >
+                                Hotkeys: 1-4 / F C R A B / Space Check-Call · Enter Next Hand · U Units · M Mute
+                            </div>
+
+                            {/* Monotonic-Sequence Study HUD Overlay (Pot Odds / MDF / SPR) */}
+                            <div
+                                data-study-hud-overlay="true"
+                            data-study-hud-seq={String(studyHudSeq)}
+                            data-study-pot-odds-pct={String(potOddsPct)}
+                            data-study-mdf-pct={String(mdfPct)}
+                            data-study-spr={String(sprValue)}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                padding: '2px 9px',
+                                borderRadius: 5,
+                                background: 'rgba(15, 23, 42, 0.9)',
+                                border: '1px solid rgba(16, 185, 129, 0.42)',
+                                color: '#6ee7b7',
+                                fontSize: 12,
+                                fontWeight: 800,
+                            }}
+                        >
+                            <span>{`Study HUD #${studyHudSeq}`}</span>
+                            <span>{`Pot Odds: ${potOddsPct}%`}</span>
+                            <span>{`MDF: ${mdfPct}%`}</span>
+                            <span>{`SPR: ${sprValue}`}</span>
                         </div>
 
                         {/* Authoritative Tournament & Opponent Telemetry */}
@@ -3980,9 +6616,9 @@ function UniversalDynamicTable({
                                     borderRadius: 4,
                                     fontSize: 12,
                                     fontWeight: 700,
-                                    color: hasNumericBounty ? '#fbbf24' : '#94a3b8',
-                                    background: hasNumericBounty ? 'rgba(251, 191, 36, 0.14)' : 'rgba(255,255,255,0.04)',
-                                    border: hasNumericBounty ? '1px solid rgba(251, 191, 36, 0.4)' : '1px solid rgba(255,255,255,0.08)',
+                                    color: hasNumericBounty ? '#86daff' : '#94a3b8',
+                                    background: hasNumericBounty ? 'rgba(134, 218, 255, 0.14)' : 'rgba(255,255,255,0.04)',
+                                    border: hasNumericBounty ? '1px solid rgba(134, 218, 255, 0.4)' : '1px solid rgba(255,255,255,0.08)',
                                 }}
                             >
                                 {hasNumericBounty
@@ -4002,9 +6638,9 @@ function UniversalDynamicTable({
                                     borderRadius: 4,
                                     fontSize: 12,
                                     fontWeight: 700,
-                                    color: (hasNumericBubbleFactor || rawPayoutPressure) ? '#f59e0b' : '#94a3b8',
-                                    background: (hasNumericBubbleFactor || rawPayoutPressure) ? 'rgba(245, 158, 11, 0.14)' : 'rgba(255,255,255,0.04)',
-                                    border: (hasNumericBubbleFactor || rawPayoutPressure) ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid rgba(255,255,255,0.08)',
+                                    color: (hasNumericBubbleFactor || rawPayoutPressure) ? '#86daff' : '#94a3b8',
+                                    background: (hasNumericBubbleFactor || rawPayoutPressure) ? 'rgba(134, 218, 255, 0.14)' : 'rgba(255,255,255,0.04)',
+                                    border: (hasNumericBubbleFactor || rawPayoutPressure) ? '1px solid rgba(134, 218, 255, 0.4)' : '1px solid rgba(255,255,255,0.08)',
                                 }}
                             >
                                 {hasNumericBubbleFactor
@@ -4040,6 +6676,950 @@ function UniversalDynamicTable({
                                         : 'Villain HUD: GTO Baseline (VPIP/PFR Unavailable)'}
                             </span>
                         </div>
+                        {/* Villain Tendency / Node-Locking Switcher Bar */}
+                        <div
+                            data-villain-nodelock-panel="true"
+                            data-active-villain-profile={villainNodeLockProfile}
+                            data-nodelock-recommended-action={nodeLockedEval.recommendedAction}
+                            data-nodelock-gto-action={gtoBaselineEval.recommendedAction}
+                            data-nodelock-ev-delta-bb={String(evDeltaBb)}
+                            data-nodelock-exploit-note={nodeLockedEval.hudExploitAdjustment?.note || 'Balanced GTO Baseline'}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                gap: 5,
+                                padding: '2px 7px',
+                                borderRadius: 5,
+                                background: 'rgba(2, 6, 23, 0.85)',
+                                border: '1px solid rgba(86, 216, 255, 0.42)',
+                            }}
+                        >
+                            <span style={{ color: '#86daff', fontWeight: 800, fontSize: 12 }}>Node-Lock Villain:</span>
+                            {Object.values(VILLAIN_NODELOCK_PROFILES).map((prof) => {
+                                const isProfActive = villainNodeLockProfile === prof.key;
+                                return (
+                                    <button
+                                        key={prof.key}
+                                        type="button"
+                                        data-villain-profile-btn={prof.key}
+                                        aria-pressed={isProfActive}
+                                        onClick={() => handleSelectVillainProfile(prof.key)}
+                                        style={{
+                                            padding: '2px 7px',
+                                            borderRadius: 4,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: isProfActive ? '1px solid #86daff' : '1px solid rgba(255,255,255,0.14)',
+                                            background: isProfActive ? 'rgba(86, 216, 255, 0.28)' : 'rgba(255,255,255,0.04)',
+                                            color: isProfActive ? '#86daff' : '#cbd5e1',
+                                        }}
+                                    >
+                                        {`${prof.label} (${prof.vpip}/${prof.pfr})`}
+                                    </button>
+                                );
+                            })}
+                            <span style={{ color: '#53f2a0', fontWeight: 800, fontSize: 12 }}>
+                                {`Act: ${nodeLockedEval.recommendedAction} (GTO: ${gtoBaselineEval.recommendedAction} · ΔEV ${evDeltaBb >= 0 ? '+' : ''}${evDeltaBb} BB)`}
+                            </span>
+                        </div>
+
+                        {/* Item 8 & 13: On-Felt Double-Board Bomb-Pot Felt Strip */}
+                        {activeTableRule === 'double_board_bomb_pot' && (
+                            <div
+                                data-double-board-bomb-pot="true"
+                                data-bomb-pot-board-a={visibleBoard.join(',')}
+                                data-bomb-pot-board-b={secondBoardCards.slice(0, Math.max(3, visibleBoard.length)).join(',')}
+                                data-bomb-pot-scoop-status={doubleBoardEval.scoopStatus}
+                                style={{
+                                    width: '100%',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    flexWrap: 'wrap',
+                                    gap: 8,
+                                    padding: '4px 10px',
+                                    borderRadius: 6,
+                                    background: 'linear-gradient(90deg, rgba(249, 115, 22, 0.22) 0%, rgba(86, 216, 255, 0.22) 100%)',
+                                    border: '1px solid rgba(251, 146, 60, 0.65)',
+                                    color: '#86daff',
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                }}
+                            >
+                                <span>{`Double-Board Bomb Pot (+24 BB Ante) · Top Board A: [${doubleBoardEval.boardA.join(' ')}] (${doubleBoardEval.catA} · Score ${doubleBoardEval.scoreA})`}</span>
+                                <span>{`Bottom Board B: [${doubleBoardEval.boardB.join(' ')}] (${doubleBoardEval.catB} · Score ${doubleBoardEval.scoreB})`}</span>
+                                <span style={{ color: '#6ee7b7' }}>{`Status: ${doubleBoardEval.scoopStatus}`}</span>
+                            </div>
+                        )}
+
+                        {/* Item 3: Collapsible On-Felt Hand History Drawer */}
+                        <div
+                            data-felt-hand-history-drawer="true"
+                            data-drawer-open={String(handHistoryDrawerOpen)}
+                            style={{
+                                display: handHistoryDrawerOpen ? 'flex' : 'none',
+                                flexDirection: 'column',
+                                gap: 4,
+                                width: '100%',
+                                padding: '6px 10px',
+                                borderRadius: 6,
+                                background: 'rgba(15, 23, 42, 0.94)',
+                                border: '1px solid rgba(86, 216, 255, 0.48)',
+                                color: '#e2e8f0',
+                                fontSize: 12,
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 900, color: '#86daff' }}>
+                                <span>{`On-Felt Sitting Hand History (${sessionHandHistoryLog.length} Hands · Button Seat: ${dealerButtonSeat})`}</span>
+                                <span>{`Rule: ${activeTableRule.toUpperCase()}`}</span>
+                            </div>
+                            {sessionHandHistoryLog.slice(0, 6).map((hItem) => (
+                                <div
+                                    key={hItem.handId}
+                                    data-hand-history-row={hItem.handId}
+                                    style={{
+                                        display: 'flex',
+                                        flexWrap: 'wrap',
+                                        gap: 8,
+                                        alignItems: 'center',
+                                        padding: '3px 7px',
+                                        borderRadius: 4,
+                                        background: 'rgba(255, 255, 255, 0.04)',
+                                        fontWeight: 700,
+                                    }}
+                                >
+                                    <span style={{ color: '#38bdf8' }}>{`${String(hItem.variant || 'nlh').toUpperCase()} · ${String(hItem.street || 'flop').toUpperCase()} · ${hItem.position}`}</span>
+                                    <span>{`Hero: [${(hItem.heroCards || []).join(' ')}]`}</span>
+                                    <span>{`Board: [${(hItem.boardCards || []).join(' ') || 'Preflop'}]`}</span>
+                                    <span style={{ color: '#86daff' }}>{`Pot: ${hItem.potBb} BB`}</span>
+                                    <span style={{ color: '#53f2a0' }}>{`Optimal: ${hItem.recommendedAction}`}</span>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Live Multi-Street Felt Continuation Banner when active */}
+                        {continuedBoardCards.length > 0 && (
+                            <div
+                                data-multistreet-continuation-active="true"
+                                data-continued-street={continuedStreet}
+                                data-continued-board={continuedBoardCards.join(',')}
+                                data-continued-recommended-action={continuedEvaluation.recommendedAction}
+                                data-continued-pot-bb={String(continuedPotBb)}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    flexWrap: 'wrap',
+                                    gap: 6,
+                                    padding: '3px 9px',
+                                    borderRadius: 6,
+                                    background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(14, 165, 233, 0.22) 100%)',
+                                    border: '1px solid rgba(52, 211, 153, 0.65)',
+                                    color: '#ecfdf5',
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                }}
+                            >
+                                <span>{`FELT CONTINUATION (${continuedStreet.toUpperCase()}): [${continuedBoardCards.join(' ')}]`}</span>
+                                <span>{`Pot: ${formatTableAmount(continuedPotBb)}`}</span>
+                                <span>{`Optimal: ${continuedEvaluation.recommendedAction}`}</span>
+                                {continuedLastAction && <span>{`Last: ${continuedLastAction}`}</span>}
+                                {[
+                                    { key: 'check', label: 'Check / Call', addBb: 0 },
+                                    { key: 'bet50', label: 'Bet 50% Pot', addBb: Number((continuedPotBb * 0.5).toFixed(1)) },
+                                    { key: 'bet100', label: 'Bet Pot', addBb: Number(continuedPotBb.toFixed(1)) },
+                                ].map((act) => (
+                                    <button
+                                        key={act.key}
+                                        type="button"
+                                        data-continuation-act-btn={act.key}
+                                        onClick={() => handleContinuationFeltAction(act.key, act.label, act.addBb)}
+                                        style={{
+                                            padding: '2px 7px',
+                                            borderRadius: 4,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: '1px solid rgba(52, 211, 153, 0.7)',
+                                            background: 'rgba(6, 78, 59, 0.85)',
+                                            color: '#a7f3d0',
+                                        }}
+                                    >
+                                        {act.label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* ═══ PHASE 13: 20-POINT 1:1 CLUB ARENA CLONE PARITY TOOLBAR & CONTROLS ═══ */}
+                        <div
+                            data-phase13-club-arena-clone-bar="true"
+                            style={{
+                                width: '100%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                flexWrap: 'wrap',
+                                gap: 5,
+                                padding: '4px 8px',
+                                borderRadius: 6,
+                                background: 'rgba(2, 6, 23, 0.92)',
+                                border: '1px solid rgba(56, 189, 248, 0.35)',
+                            }}
+                        >
+                            {/* Item 1: Sequential Pre-Decision Villain Action Choreography */}
+                            <div
+                                data-action-choreography="true"
+                                data-choreography-step-count={String(actionChoreography.steps.length)}
+                                data-choreography-fast-forward={String(choreographyFastForward)}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                            >
+                                <span style={{ color: '#7dd3fc', fontWeight: 800, fontSize: 12 }}>
+                                    {`Choreography: ${actionChoreography.steps.map((s) => `${s.position} ${s.action}`).join(' → ')} → Hero (${heroPosition || 'BTN'})`}
+                                </span>
+                                <button
+                                    type="button"
+                                    data-choreography-ff-toggle="true"
+                                    aria-pressed={choreographyFastForward}
+                                    onClick={() => setChoreographyFastForward((p) => !p)}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: '1px solid rgba(56, 189, 248, 0.5)',
+                                        background: choreographyFastForward ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255,255,255,0.05)',
+                                        color: '#e0f2fe',
+                                    }}
+                                >
+                                    {choreographyFastForward ? 'Deal Speed: Instant' : 'Deal Speed: Live'}
+                                </button>
+                            </div>
+
+                            {/* Item 2: Full-Hand Live Playthrough Mode Toggle (Immediate vs Coach After Showdown) */}
+                            <button
+                                type="button"
+                                data-full-hand-playthrough-mode="true"
+                                data-coaching-timing={coachingTimingMode}
+                                onClick={handleToggleCoachingTiming}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: coachingTimingMode === 'end_of_hand' ? '1px solid rgba(52, 211, 153, 0.7)' : '1px solid rgba(255,255,255,0.16)',
+                                    background: coachingTimingMode === 'end_of_hand' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255,255,255,0.05)',
+                                    color: coachingTimingMode === 'end_of_hand' ? '#6ee7b7' : '#cbd5e1',
+                                }}
+                            >
+                                {coachingTimingMode === 'end_of_hand' ? 'Mode: Play Full Hand (Coach At Showdown)' : 'Mode: Coach Per Street'}
+                            </button>
+
+                            {/* Item 3: On-Felt All-In Equity % Seat Badges */}
+                            <span
+                                data-allin-equity-badge="true"
+                                data-hero-allin-equity-pct={String(allInEquityOffer.heroEquityPct)}
+                                data-villain-allin-equity-pct={String(allInEquityOffer.villainEquityPct)}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    border: '1px solid rgba(16, 185, 129, 0.5)',
+                                    background: 'rgba(6, 78, 59, 0.65)',
+                                    color: '#6ee7b7',
+                                }}
+                            >
+                                {`All-In Equity: Hero ${allInEquityOffer.heroEquityPct}% · Villain ${allInEquityOffer.villainEquityPct}%`}
+                            </span>
+
+                            {/* Item 5: Seat-Anchored Club Arena SpadeConsole HUD Popover Trigger */}
+                            <button
+                                type="button"
+                                data-open-seat-hud-btn="true"
+                                onClick={() => setActiveHudSeatPosition((prev) => (prev ? null : (villainPosition || 'BB')))}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(134, 218, 255, 0.55)',
+                                    background: activeHudSeatPosition ? 'rgba(8, 124, 250, 0.28)' : 'rgba(134, 218, 255, 0.14)',
+                                    color: '#86daff',
+                                }}
+                            >
+                                {`SpadeConsole HUD (${villainPosition || 'BB'})`}
+                            </button>
+
+                            {/* Item 6: On-Felt Rabbit Hunting Button */}
+                            <button
+                                type="button"
+                                data-rabbit-hunt-btn="true"
+                                data-rabbit-revealed={String(rabbitHuntRevealed)}
+                                data-rabbit-cards={rabbitHuntOutcome.rabbitCards.join(',')}
+                                onClick={() => {
+                                    setRabbitHuntRevealed((prev) => !prev);
+                                    soundManager?.play('deal');
+                                }}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(134, 218, 255, 0.55)',
+                                    background: rabbitHuntRevealed ? 'rgba(8, 124, 250, 0.25)' : 'rgba(134, 218, 255, 0.12)',
+                                    color: '#86daff',
+                                }}
+                            >
+                                {rabbitHuntRevealed
+                                    ? `Rabbit Hunt: [${rabbitHuntOutcome.rabbitCards.join(' ') || completedFiveCardBoard.slice(3).join(' ')}]`
+                                    : 'Rabbit Hunt Peel'}
+                            </button>
+
+                            {/* Item 8: Chip-Flight Physics Indicator */}
+                            <span
+                                data-chip-flight-layer="true"
+                                data-pot-award-flight={showFeedback ? 'winner-awarded' : 'ready'}
+                                data-award-target-seat={showdownOutcome.highWinner}
+                                style={{
+                                    padding: '2px 7px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                                    background: 'rgba(14, 165, 233, 0.12)',
+                                    color: '#bae6fd',
+                                }}
+                            >
+                                {`Chip Flight: ${showFeedback ? `Pot → ${showdownOutcome.highWinner}` : 'Seat → Pot'}`}
+                            </span>
+
+                            {/* Item 9: Card Presentation & River Card Corner-Squeeze Mode */}
+                            <button
+                                type="button"
+                                data-card-squeeze-control="true"
+                                data-card-presentation-mode={cardPresentationMode}
+                                data-river-squeezed={String(riverCardSqueezed)}
+                                onClick={() => {
+                                    const modes = ['standard', 'dramatic_peel', 'corner_squeeze'];
+                                    setCardPresentationMode((prev) => modes[(modes.indexOf(prev) + 1) % modes.length]);
+                                    setRiverCardSqueezed((prev) => !prev);
+                                    soundManager?.play('deal');
+                                }}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(56, 189, 248, 0.5)',
+                                    background: 'rgba(56, 189, 248, 0.14)',
+                                    color: '#86daff',
+                                }}
+                            >
+                                {`Peel: ${cardPresentationMode === 'corner_squeeze' ? 'Corner Squeeze' : cardPresentationMode === 'dramatic_peel' ? 'Dramatic Peel' : 'Instant Deal'}`}
+                            </button>
+
+                            {/* Item 10: Fixed-Limit & PLO8 Half-Kill / Full-Kill Pot Pill */}
+                            <button
+                                type="button"
+                                data-kill-pot-pill="true"
+                                data-kill-mode={killPotState.killMode}
+                                data-kill-multiplier={String(killPotState.multiplier)}
+                                data-kill-street-bet-bb={String(killPotState.streetFixedBetBb)}
+                                onClick={handleCycleKillPotMode}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: killPotState.isKillActive ? '1px solid rgba(239, 68, 68, 0.7)' : '1px solid rgba(255,255,255,0.14)',
+                                    background: killPotState.isKillActive ? 'rgba(239, 68, 68, 0.22)' : 'rgba(255,255,255,0.04)',
+                                    color: killPotState.isKillActive ? '#fecaca' : '#94a3b8',
+                                }}
+                            >
+                                {killPotState.pillText}
+                            </button>
+
+                            {/* Item 11: Action Clock Ring & +15s Time-Bank Reserve Activation */}
+                            <div
+                                data-action-clock-ring="true"
+                                data-clock-seconds={String(shotClockRemaining)}
+                                data-clock-warning={String(shotClockRemaining <= 5)}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                            >
+                                <button
+                                    type="button"
+                                    data-timebank-reserve-btn="true"
+                                    data-timebank-chips-remaining={String(timebankReserveChips)}
+                                    onClick={handleUseTimebankChip}
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: 5,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: '1px solid rgba(56, 189, 248, 0.55)',
+                                        background: 'rgba(14, 165, 233, 0.18)',
+                                        color: '#7dd3fc',
+                                    }}
+                                >
+                                    {`+15s Time Bank (${timebankReserveChips} Left)`}
+                                </button>
+                            </div>
+
+                            {/* Item 12: Canonical 5-Skin Club Arena Felt Registry & 3 Card-Back Styles */}
+                            <button
+                                type="button"
+                                data-club-arena-skin-selector="true"
+                                data-active-skin-id={activeSkinInfo.id}
+                                data-active-card-back={activeCardBackInfo.id}
+                                onClick={handleCycleCardBackStyle}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(134, 218, 255, 0.5)',
+                                    background: 'rgba(134, 218, 255, 0.14)',
+                                    color: '#86daff',
+                                }}
+                            >
+                                {`Skin: ${activeSkinInfo.label} · Back: ${activeCardBackInfo.label}`}
+                            </button>
+
+                            {/* Item 13: Deterministic HeroActedFence Double-Tap Lock */}
+                            <span
+                                data-hero-acted-fence="true"
+                                data-fence-locked={String(heroActedFenceStatus.isLocked)}
+                                data-fence-window-ms="650"
+                                style={{
+                                    padding: '2px 7px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                                    background: 'rgba(15, 23, 42, 0.78)',
+                                    color: heroActedFenceStatus.isLocked ? '#86daff' : '#94a3b8',
+                                }}
+                            >
+                                {heroActedFenceStatus.isLocked ? 'Action Fence: Locked' : 'Action Fence: Ready'}
+                            </span>
+
+                            {/* Item 14: 3-Mode Realism HUD Switcher */}
+                            <button
+                                type="button"
+                                data-live-math-aid-toggle="true"
+                                data-realism-hud-mode={realismHudMode}
+                                onClick={handleCycleRealismHudMode}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(52, 211, 153, 0.55)',
+                                    background: 'rgba(16, 185, 129, 0.16)',
+                                    color: '#6ee7b7',
+                                }}
+                            >
+                                {`HUD: ${realismHudMode === 'live_pure' ? 'Live Pure 1:1' : realismHudMode === 'coach_hint' ? 'Tactical Hint' : 'Assisted Math'}`}
+                            </button>
+
+                            {/* Item 15: Multi-Way (2-Way, 3-Way, 4-Way) Postflop Pot Indicator */}
+                            <button
+                                type="button"
+                                data-multiway-pot-indicator="true"
+                                data-multiway-active-players={String(multiwaySpotEval.activePlayerCount)}
+                                data-multiway-mdf-pct={String(multiwaySpotEval.multiwayMdfPct)}
+                                data-multiway-recommended-action={multiwaySpotEval.recommendedAction}
+                                onClick={handleCycleMultiwayCount}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: multiwayActiveCount >= 3 ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.16)',
+                                    background: multiwayActiveCount >= 3 ? 'rgba(8, 124, 250, 0.22)' : 'rgba(255,255,255,0.05)',
+                                    color: multiwayActiveCount >= 3 ? '#86daff' : '#cbd5e1',
+                                }}
+                            >
+                                {`${multiwaySpotEval.activePlayerCount}-Way Pot · MDF ${multiwaySpotEval.multiwayMdfPct}% · Act: ${multiwaySpotEval.recommendedAction}`}
+                            </button>
+
+                            {/* Item 17: Fold Protection Toggle & Modal Contract */}
+                            <button
+                                type="button"
+                                data-fold-protection-modal="true"
+                                data-fold-protection-enabled={String(foldProtectionEnabled)}
+                                data-fold-protection-triggered={String(Boolean(foldProtectionPendingOptionId))}
+                                data-fold-protection-would-intercept={String(Boolean(foldProtectionCheck.shouldIntercept))}
+                                onClick={() => setFoldProtectionEnabled((p) => !p)}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: foldProtectionEnabled ? '1px solid rgba(56, 189, 248, 0.5)' : '1px solid rgba(255,255,255,0.14)',
+                                    background: foldProtectionEnabled ? 'rgba(14, 165, 233, 0.16)' : 'rgba(255,255,255,0.04)',
+                                    color: foldProtectionEnabled ? '#7dd3fc' : '#94a3b8',
+                                }}
+                            >
+                                {foldProtectionEnabled ? 'Fold Protection: ON' : 'Fold Protection: OFF'}
+                            </button>
+
+                            {/* Item 18: "⚡ Lightning Next Hand" Fast-Fold Zoom Mode */}
+                            <button
+                                type="button"
+                                data-lightning-next-hand-btn="true"
+                                data-lightning-zoom-count={String(lightningZoomCount)}
+                                onClick={handleLightningNextHand}
+                                style={{
+                                    padding: '2px 9px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 900,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(56, 189, 248, 0.72)',
+                                    background: 'linear-gradient(180deg, rgba(25, 129, 236, 0.34) 0%, rgba(7, 55, 126, 0.44) 100%)',
+                                    color: '#86daff',
+                                }}
+                            >
+                                {`⚡ Lightning Next Hand (${lightningZoomCount})`}
+                            </button>
+
+                            {/* Item 19: Continuous Session Stack Drift & Practice Auto Top-Up to 100 BB */}
+                            <button
+                                type="button"
+                                data-practice-auto-topup-toggle="true"
+                                data-auto-topup-enabled={String(autoTopUpEnabled)}
+                                data-practice-stack-bb={String(practiceStackReloadState.resultingStackBb)}
+                                onClick={() => setAutoTopUpEnabled((p) => !p)}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: autoTopUpEnabled ? '1px solid rgba(52, 211, 153, 0.6)' : '1px solid rgba(255,255,255,0.14)',
+                                    background: autoTopUpEnabled ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255,255,255,0.04)',
+                                    color: autoTopUpEnabled ? '#6ee7b7' : '#94a3b8',
+                                }}
+                            >
+                                {autoTopUpEnabled
+                                    ? `Auto Top-Up: 100 BB (${practiceStackReloadState.resultingStackBb} BB)`
+                                    : `Float Stack: ${practiceStackReloadState.afterHandBb} BB`}
+                            </button>
+
+                            {/* Item 20: Club Arena BBJ / Diamond Jackpot Mini-Plate & Seat Action Bubble */}
+                            <button
+                                type="button"
+                                data-bbj-mini-plate="true"
+                                data-bbj-pool-amount={String(bbjPoolAmount)}
+                                data-seat-action-bubble="true"
+                                onClick={() => setBbjPlateVisible((p) => !p)}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 900,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(86, 216, 255, 0.65)',
+                                    background: 'rgba(86, 216, 255, 0.18)',
+                                    color: '#86daff',
+                                }}
+                            >
+                                {bbjPlateVisible ? `◆ BBJ Pool: ${bbjPoolAmount.toLocaleString()} · Action Bubbles: ON` : '◆ BBJ Plate: Hidden'}
+                            </button>
+                        </div>
+
+                        {/* Item 5: Seat-Anchored Club Arena SpadeConsole HUD Popover Panel */}
+                        <div
+                            data-seat-hud-popover="true"
+                            data-hud-open={String(Boolean(activeHudSeatPosition))}
+                            data-hud-target-seat={activeHudSeatPosition || villainPosition || 'BB'}
+                            data-hud-color-tag={villainColorTag}
+                            style={{
+                                display: activeHudSeatPosition ? 'flex' : 'none',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                flexWrap: 'wrap',
+                                gap: 8,
+                                width: '100%',
+                                padding: '6px 10px',
+                                borderRadius: 6,
+                                background: 'rgba(15, 23, 42, 0.96)',
+                                border: '1px solid rgba(56, 189, 248, 0.6)',
+                                color: '#86daff',
+                                fontSize: 12,
+                                fontWeight: 800,
+                            }}
+                        >
+                            <span>
+                                {`SpadeConsole Seat HUD (${activeHudSeatPosition || villainPosition || 'BB'}): VPIP ${VILLAIN_NODELOCK_PROFILES[villainNodeLockProfile]?.vpip || 24}% · PFR ${VILLAIN_NODELOCK_PROFILES[villainNodeLockProfile]?.pfr || 19}% · 3-Bet ${VILLAIN_NODELOCK_PROFILES[villainNodeLockProfile]?.threeBet || 8}% · WTSD 27%`}
+                            </span>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                {['cyan', 'amber', 'red', 'emerald'].map((tagColor) => (
+                                    <button
+                                        key={tagColor}
+                                        type="button"
+                                        data-hud-color-tag-btn={tagColor}
+                                        onClick={() => setVillainColorTag(tagColor)}
+                                        style={{
+                                            padding: '2px 7px',
+                                            borderRadius: 4,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: villainColorTag === tagColor ? '1.5px solid #fff' : '1px solid rgba(255,255,255,0.2)',
+                                            background: 'rgba(255,255,255,0.08)',
+                                            color: '#fff',
+                                        }}
+                                    >
+                                        {`Tag: ${tagColor.toUpperCase()}`}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Item 7: Live Pre-Action Checkboxes Bar (`PreActionBar`) */}
+                        <div
+                            data-pre-action-bar="true"
+                            data-armed-pre-action={preActionStatus.selectedPreAction || 'none'}
+                            data-pre-action-status={preActionStatus.statusLabel}
+                            style={{
+                                width: '100%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                flexWrap: 'wrap',
+                                gap: 6,
+                                padding: '3px 8px',
+                                borderRadius: 6,
+                                background: 'rgba(15, 23, 42, 0.86)',
+                                border: '1px solid rgba(148, 163, 184, 0.28)',
+                                fontSize: 12,
+                                fontWeight: 800,
+                                color: '#cbd5e1',
+                            }}
+                        >
+                            <span>{`Club Arena Pre-Action Bar: ${preActionStatus.statusLabel}`}</span>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                                {[
+                                    { id: 'check_fold', label: 'Check / Fold' },
+                                    { id: 'check', label: 'Auto Check' },
+                                    { id: 'call_current', label: 'Call Current' },
+                                    { id: 'call_any', label: 'Call Any' },
+                                ].map((pa) => {
+                                    const isArmed = armedPreAction === pa.id;
+                                    return (
+                                        <button
+                                            key={pa.id}
+                                            type="button"
+                                            data-pre-action-btn={pa.id}
+                                            aria-pressed={isArmed}
+                                            onClick={() => setArmedPreAction((prev) => (prev === pa.id ? null : pa.id))}
+                                            style={{
+                                                padding: '2px 8px',
+                                                borderRadius: 4,
+                                                fontSize: 12,
+                                                fontWeight: 800,
+                                                cursor: 'pointer',
+                                                border: isArmed ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.14)',
+                                                background: isArmed ? 'rgba(56, 189, 248, 0.24)' : 'rgba(255,255,255,0.04)',
+                                                color: isArmed ? '#e0f2fe' : '#94a3b8',
+                                            }}
+                                        >
+                                            {pa.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Phase 18: Interactive Range Matrix Painter inside Table Study Drawer */}
+                        <div
+                            data-table-range-matrix-painter="true"
+                            data-range-painter-accuracy={String(rangePainterEval.accuracyPct)}
+                            data-range-painter-painted-count={String(rangePainterEval.paintedCount)}
+                            data-range-painter-revealed={String(rangePainterRevealed)}
+                            style={{
+                                width: '100%',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 6,
+                                padding: '6px 10px',
+                                borderRadius: 6,
+                                background: 'rgba(9, 23, 39, 0.94)',
+                                border: '1px solid #688299',
+                                fontSize: 12,
+                                color: '#e6f3ff',
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                                <span style={{ fontWeight: 800, color: '#83deff' }}>
+                                    {`Villain Range Matrix Painter (${rangePainterEval.paintedCount}/${rangePainterEval.referenceCount} Clusters · Read Accuracy: ${rangePainterEval.accuracyPct}% · ${rangePainterEval.gradeLabel})`}
+                                </span>
+                                <div style={{ display: 'inline-flex', gap: 6 }}>
+                                    <button
+                                        type="button"
+                                        data-range-painter-score-btn="true"
+                                        aria-pressed={rangePainterRevealed}
+                                        onClick={() => setRangePainterRevealed((p) => !p)}
+                                        style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 5,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: '1px solid #56d8ff',
+                                            background: rangePainterRevealed ? 'rgba(8, 124, 250, 0.35)' : 'rgba(8, 124, 250, 0.16)',
+                                            color: '#f4fbff',
+                                        }}
+                                    >
+                                        {rangePainterRevealed ? 'Hide Solver Overlay' : 'Score My Range Read'}
+                                    </button>
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                {RANGE_PAINTER_5X5_CLUSTERS.flat().map((cell) => {
+                                    const isPainted = paintedRangeCells.includes(cell);
+                                    const isRef = rangePainterEval.referenceCells.includes(cell);
+                                    return (
+                                        <button
+                                            key={cell}
+                                            type="button"
+                                            data-range-painter-cell={cell}
+                                            aria-pressed={isPainted}
+                                            onClick={() => handleTogglePaintedRangeCell(cell)}
+                                            style={{
+                                                padding: '2px 6px',
+                                                borderRadius: 4,
+                                                fontSize: 12,
+                                                fontWeight: 800,
+                                                cursor: 'pointer',
+                                                border: rangePainterRevealed && isRef
+                                                    ? '1.5px solid #34d399'
+                                                    : isPainted
+                                                        ? '1px solid #56d8ff'
+                                                        : '1px solid rgba(255,255,255,0.14)',
+                                                background: isPainted
+                                                    ? 'rgba(8, 124, 250, 0.28)'
+                                                    : 'rgba(255,255,255,0.04)',
+                                                color: isPainted ? '#f4fbff' : '#94a3b8',
+                                            }}
+                                        >
+                                            {cell}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Phase 18: Real-Time Co-Op Study Room & Coach Broadcast Vote Panel */}
+                        <div
+                            data-coop-study-room-panel="true"
+                            data-coop-active-vote={coopBroadcastVote}
+                            data-coop-verdict-revealed={String(coopVerdictRevealed)}
+                            style={{
+                                width: '100%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                flexWrap: 'wrap',
+                                gap: 6,
+                                padding: '6px 10px',
+                                borderRadius: 6,
+                                background: 'rgba(9, 23, 39, 0.94)',
+                                border: '1px solid #688299',
+                                fontSize: 12,
+                                color: '#e6f3ff',
+                                fontWeight: 800,
+                            }}
+                        >
+                            <span>
+                                {`Co-Op Study Room Poll · Active Vote: ${coopBroadcastVote.toUpperCase()}${coopVerdictRevealed ? ` · Coach Reveal: ${brainSpotEvaluation?.recommendedAction || 'Call / Check'}` : ''}`}
+                            </span>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                                {[
+                                    { id: 'fold', label: 'Vote Fold (18%)' },
+                                    { id: 'call', label: 'Vote Check/Call (46%)' },
+                                    { id: 'raise', label: 'Vote Bet/Raise (36%)' },
+                                ].map((vOpt) => (
+                                    <button
+                                        key={vOpt.id}
+                                        type="button"
+                                        data-coop-vote-btn={vOpt.id}
+                                        aria-pressed={coopBroadcastVote === vOpt.id}
+                                        onClick={() => setCoopBroadcastVote(vOpt.id)}
+                                        style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 4,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: coopBroadcastVote === vOpt.id ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.14)',
+                                            background: coopBroadcastVote === vOpt.id ? 'rgba(8, 124, 250, 0.28)' : 'rgba(255,255,255,0.04)',
+                                            color: coopBroadcastVote === vOpt.id ? '#f4fbff' : '#94a3b8',
+                                        }}
+                                    >
+                                        {vOpt.label}
+                                    </button>
+                                ))}
+                                <button
+                                    type="button"
+                                    data-coop-reveal-verdict-btn="true"
+                                    onClick={() => setCoopVerdictRevealed((p) => !p)}
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: 4,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: '1px solid #34d399',
+                                        background: 'rgba(16, 185, 129, 0.2)',
+                                        color: '#6ee7b7',
+                                    }}
+                                >
+                                    {coopVerdictRevealed ? 'Hide Coach Verdict' : 'Reveal Coach Verdict'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-copy-coop-study-room="true"
+                                    onClick={handleCopyCoopRoomPermalink}
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: 4,
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: '1px solid #83deff',
+                                        background: 'rgba(14, 165, 233, 0.18)',
+                                        color: '#e0f2fe',
+                                    }}
+                                >
+                                    {coopLinkCopied ? 'Co-Op Link Copied!' : 'Invite Study Group'}
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Phase 19: Blocker Matrix, Line Consistency, Adaptive Villain Counter, Range Funnel, Tilt Guard & ICM Chop Strip */}
+                        <div
+                            data-phase19-study-intelligence-strip="true"
+                            style={{
+                                width: '100%',
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                                gap: 6,
+                                padding: '6px 10px',
+                                borderRadius: 6,
+                                background: 'rgba(9, 23, 39, 0.94)',
+                                border: '1px solid #688299',
+                                fontSize: 12,
+                                color: '#e6f3ff',
+                            }}
+                        >
+                            <div
+                                data-blocker-card-removal-matrix="true"
+                                data-blocker-value-blocked-pct={String(blockerImpactEval.valueBlockedPct)}
+                                data-blocker-bluffs-unblocked-pct={String(blockerImpactEval.bluffsUnblockedPct)}
+                                style={{ padding: '4px 8px', borderRadius: 4, background: 'rgba(4, 13, 24, 0.85)', border: '1px solid rgba(104, 130, 153, 0.45)' }}
+                            >
+                                <div style={{ fontWeight: 800, color: '#83deff' }}>
+                                    {`Blocker Matrix · Value Blocked: ${blockerImpactEval.valueBlockedPct}% · Bluffs Unblocked: ${blockerImpactEval.bluffsUnblockedPct}%`}
+                                </div>
+                                <div style={{ color: '#b7cede', marginTop: 2 }}>{blockerImpactEval.primaryEffect}</div>
+                            </div>
+
+                            <div
+                                data-multistreet-line-consistency="true"
+                                data-line-consistency-score={String(lineConsistencyEval.consistencyScore)}
+                                style={{ padding: '4px 8px', borderRadius: 4, background: 'rgba(4, 13, 24, 0.85)', border: '1px solid rgba(104, 130, 153, 0.45)' }}
+                            >
+                                <div style={{ fontWeight: 800, color: '#6ee7b7' }}>
+                                    {`Multi-Street Line Consistency: ${lineConsistencyEval.consistencyScore}/100`}
+                                </div>
+                                <div style={{ color: '#b7cede', marginTop: 2 }}>{lineConsistencyEval.lineVerdict}</div>
+                            </div>
+
+                            <div
+                                data-adaptive-villain-counter="true"
+                                data-villain-shifted-profile={adaptiveVillainEval.shiftedProfile}
+                                style={{ padding: '4px 8px', borderRadius: 4, background: 'rgba(4, 13, 24, 0.85)', border: '1px solid rgba(104, 130, 153, 0.45)' }}
+                            >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                                    <span style={{ fontWeight: 800, color: '#86daff' }}>
+                                        {`Adaptive Villain: ${adaptiveVillainEval.shiftedProfile}`}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        data-toggle-adaptive-villain="true"
+                                        aria-pressed={adaptiveVillainEnabled}
+                                        onClick={() => setAdaptiveVillainEnabled((p) => !p)}
+                                        style={{
+                                            padding: '1px 6px',
+                                            borderRadius: 4,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: '1px solid #56d8ff',
+                                            background: adaptiveVillainEnabled ? 'rgba(8, 124, 250, 0.28)' : 'rgba(255,255,255,0.06)',
+                                            color: '#f4fbff',
+                                        }}
+                                    >
+                                        {adaptiveVillainEnabled ? 'Auto-Shift: ON' : 'Auto-Shift: OFF'}
+                                    </button>
+                                </div>
+                                <div style={{ color: '#b7cede', marginTop: 2 }}>{adaptiveVillainEval.counterBadge}</div>
+                            </div>
+
+                            <div
+                                data-surviving-range-funnel="true"
+                                data-surviving-active-pct={String(survivingRangeFunnel.activePct)}
+                                style={{ padding: '4px 8px', borderRadius: 4, background: 'rgba(4, 13, 24, 0.85)', border: '1px solid rgba(104, 130, 153, 0.45)' }}
+                            >
+                                <div style={{ fontWeight: 800, color: '#83deff' }}>
+                                    {`Surviving Range Funnel: ${survivingRangeFunnel.funnelSummary}`}
+                                </div>
+                                <div style={{ color: '#b7cede', marginTop: 2 }}>
+                                    {`Value: ${survivingRangeFunnel.survivingValueClusters.slice(0, 2).join(', ')}`}
+                                </div>
+                            </div>
+
+                            <div
+                                data-tilt-pacing-guard="true"
+                                data-tilt-triggered={String(tiltPacingEval.tiltTriggered)}
+                                style={{ padding: '4px 8px', borderRadius: 4, background: 'rgba(4, 13, 24, 0.85)', border: '1px solid rgba(104, 130, 153, 0.45)' }}
+                            >
+                                <div style={{ fontWeight: 800, color: tiltPacingEval.tiltTriggered ? '#fca5a5' : '#6ee7b7' }}>
+                                    {`Mental Game & Pacing Guard (${tiltPacingEval.recommendedCadenceSeconds}s Cadence)`}
+                                </div>
+                                <div style={{ color: '#b7cede', marginTop: 2 }}>{tiltPacingEval.pacingStatus}</div>
+                            </div>
+
+                            <div
+                                data-icm-chop-simulator="true"
+                                data-icm-chop-value={String(tableIcmChopSim.icmChopValue)}
+                                data-icm-required-equity={String(tableIcmChopSim.icmRequiredEquityPct)}
+                                style={{ padding: '4px 8px', borderRadius: 4, background: 'rgba(4, 13, 24, 0.85)', border: '1px solid rgba(104, 130, 153, 0.45)' }}
+                            >
+                                <div style={{ fontWeight: 800, color: '#86daff' }}>
+                                    {`ICM Chop & Pay-Jump Sim: $${tableIcmChopSim.icmChopValue.toLocaleString()} (Next Jump +$${tableIcmChopSim.nextPayJumpValue.toLocaleString()})`}
+                                </div>
+                                <div style={{ color: '#b7cede', marginTop: 2 }}>{tableIcmChopSim.recommendation}</div>
+                            </div>
+                        </div>
+                             </div>
+                         </details>}
                     </div>
                 );
             })()}
@@ -4047,18 +7627,21 @@ function UniversalDynamicTable({
                         {/* TABLE AREA - Center */}
             <div className="sp-club-gto-table-area" style={{
                 ...styles.tableArea,
+                // Reserve head clearance so top-row seats (MP / HJ / SB / BB) never clip
+                // against the upper table edge on either desktop or mobile.
+                paddingTop: isMobile ? 34 : 24,
                 // On a phone the felt fills the table area edge to edge and the
                 // gutters beside the oval are too narrow to hold the countdown
                 // and the question pill without them reaching into hero's hole
                 // cards. Reserve a strip UNDER the felt for them instead, and
                 // let the oval shrink into what is left.
-                paddingBottom: isMobile ? clubArenaHeroClearPx(viewportWidth) : 60,
+                paddingBottom: isMobile ? clubArenaHeroClearPx(viewportWidth) : 12,
             }}>
 
                 <aside className="sp-club-gto-desktop-rail is-left" aria-label="Current Training Decision">
-                    <span>Live Training Decision</span>
+                    <span>Table Spot</span>
                     <strong>{gameTitle || 'GTO Training'}</strong>
-                    <p>{questionText && questionText !== 'Loading question...' ? questionText : contextString}</p>
+                    <p>{`${heroPosition || 'Hero'} vs ${villainPosition || 'Field'} · ${streetLabel} · ${tableStackDepth} BB · Pot ${formatTableAmount(pot)}`}</p>
                     <em>Hand {questionNumber || 1} Of {totalQuestions || 25}</em>
                 </aside>
 
@@ -4087,7 +7670,7 @@ function UniversalDynamicTable({
                                 color: evPopup.color,
                                 textShadow: `0 0 20px ${evPopup.color}44, 0 2px 8px rgba(0,0,0,0.5)`,
                                 pointerEvents: 'none',
-                                fontFamily: "'Inter', -apple-system, sans-serif",
+                                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                             }}
                         >
                             {evPopup.value} EV
@@ -4140,8 +7723,8 @@ function UniversalDynamicTable({
                             </svg>
                         </button>
                     )}
-                    {/* Active config label */}
-                    {trainerConfig && (
+                    {/* Active config label — hidden in preset-only view where Customize lives in toolbar */}
+                    {trainerConfig && !presetOnly && (
                         <div style={{
                             position: 'absolute',
                             top: 0,
@@ -4220,7 +7803,7 @@ function UniversalDynamicTable({
                         marginTop: ui(3),
                         fontSize: Math.max(12, ui(12)),
                         fontWeight: 800,
-                        color: 'rgba(226,175,58,0.95)',
+                        color: 'rgba(134,218,255,0.92)',
                         letterSpacing: 0.3,
                         textShadow: '0 1px 6px rgba(0,0,0,0.85)',
                     }}>
@@ -4333,6 +7916,12 @@ function UniversalDynamicTable({
                                     that used to sit behind every character. */}
                                 <motion.div
                                     className="sp-club-gto-avatar-frame"
+                                    data-seat-avatar-trigger={isHero ? 'hero' : seatLabel}
+                                    onClick={() => {
+                                        if (!isHero) {
+                                            setActiveHudSeatPosition((prev) => (prev === seatLabel ? null : seatLabel));
+                                        }
+                                    }}
                                     initial={reduceMotion ? false : { scale: 0.4, opacity: 0 }}
                                     animate={{ scale: 1, opacity: 1 }}
                                     transition={{ duration: 0.26, delay: reduceMotion ? 0 : 0.06 }}
@@ -4348,6 +7937,7 @@ function UniversalDynamicTable({
                                         border: 0,
                                         boxShadow: 'none',
                                         animation: 'none',
+                                        cursor: isHero ? 'default' : 'pointer',
                                         filter: villainFolded
                                             ? 'grayscale(100%) brightness(0.5) drop-shadow(0 4px 4px rgba(0,0,0,0.72))'
                                             : isActiveSeat
@@ -4401,30 +7991,41 @@ function UniversalDynamicTable({
                                             : '0 5px 12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06)',
                                     }}
                                 >
-                                    <div style={{
-                                        fontSize: Math.max(12, ui(11)),
-                                        fontWeight: 800,
-                                        letterSpacing: 0.4,
-                                        textTransform: 'uppercase',
-                                        color: '#ffffff',
-                                        whiteSpace: 'nowrap',
-                                    }}>
+                                    <div
+                                        title={seatLabel}
+                                        style={{
+                                            fontSize: Math.max(12, ui(11)),
+                                            fontWeight: 800,
+                                            letterSpacing: 0.4,
+                                            textTransform: 'uppercase',
+                                            color: '#ffffff',
+                                            whiteSpace: 'nowrap',
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis',
+                                            maxWidth: '100%',
+                                        }}
+                                    >
                                         {seatLabel}
                                     </div>
                                     <div
                                         data-seat-stack-display="true"
+                                        data-training-raw-control="true"
+                                        data-allow-small="true"
+                                        data-compact="true"
                                         data-display-toggle-source="seat-stack"
+                                        data-unit-toggle-entry="seat-stack"
+                                        data-display-unit={displayInChips ? 'CHIPS' : 'BB'}
                                         data-seat-is-hero={isHero ? 'true' : 'false'}
                                         data-display-mode={displayMode}
                                         data-stack-bb={String(stackSize)}
                                         role="button"
                                         tabIndex={0}
-                                        aria-label={`${seatLabel} Stack Toggle BB or Chips`}
-                                        onClick={toggleDisplayMode}
+                                        aria-label="Toggle Display Units Seat Stack"
+                                        onClick={handleToggleDisplayUnit}
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter' || e.key === ' ') {
                                                 e.preventDefault();
-                                                toggleDisplayMode(e);
+                                                handleToggleDisplayUnit(e);
                                             }
                                         }}
                                         title="Click to toggle BB / Chips (Club Arena 1:1)"
@@ -4432,7 +8033,7 @@ function UniversalDynamicTable({
                                             fontSize: Math.max(12, ui(11)),
                                             fontWeight: 800,
                                             fontVariantNumeric: 'tabular-nums',
-                                            color: isActiveSeat ? '#ffd67a' : '#e2af3a',
+                                            color: isActiveSeat ? '#86daff' : '#dbe8f4',
                                             whiteSpace: 'nowrap',
                                             cursor: 'pointer',
                                         }}
@@ -4443,13 +8044,14 @@ function UniversalDynamicTable({
                                     {!isHero && index === villainSeatIndex && (() => {
                                         const gId = String(gameId || '').toLowerCase();
                                         const rawBounty = scenario?.bountyBb ?? scenario?.bountyAmount ?? scenario?.bountyChips ?? (typeof scenario?.bounty === 'number' ? scenario.bounty : null);
-                                        const hasNumericBounty = Number.isFinite(Number(rawBounty)) && Number(rawBounty) > 0;
+                                        const isFiniteSeatMetric = (v) => v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(Number(v));
+                                        const hasNumericBounty = isFiniteSeatMetric(rawBounty) && Number(rawBounty) > 0;
                                         const isPkoSpot = hasNumericBounty || gId === 'mtt-005' || gId === 'mtt-020' || Boolean(scenario?.bounty || scenario?.isPKO || /bounty|pko/i.test(String(gameTitle || '')));
                                         const statsObj = scenario?.villainStats || scenario?.hudStats || null;
                                         const vpipVal = statsObj?.vpip ?? scenario?.vpip ?? null;
                                         const pfrVal = statsObj?.pfr ?? scenario?.pfr ?? null;
                                         const threeBetVal = statsObj?.threeBet ?? statsObj?.three_bet ?? scenario?.threeBet ?? null;
-                                        const hasHudStats = Number.isFinite(Number(vpipVal)) && Number.isFinite(Number(pfrVal));
+                                        const hasHudStats = isFiniteSeatMetric(vpipVal) && isFiniteSeatMetric(pfrVal);
                                         const isExploitSpot = hasHudStats || gId === 'adv-003' || gId === 'adv-015' || gId === 'adv-016' || gId === 'cash-020' || Boolean(scenario?.villainProfile || scenario?.archetype);
                                         return (
                                             <>
@@ -4462,9 +8064,9 @@ function UniversalDynamicTable({
                                                             fontSize: 12,
                                                             fontWeight: 900,
                                                             letterSpacing: 0.4,
-                                                            color: '#fbbf24',
-                                                            background: 'rgba(251,191,36,0.14)',
-                                                            border: '1px solid rgba(251,191,36,0.45)',
+                                                            color: '#86daff',
+                                                            background: 'rgba(86, 216, 255,0.14)',
+                                                            border: '1px solid rgba(86, 216, 255,0.45)',
                                                             borderRadius: 4,
                                                             padding: '0 4px',
                                                             lineHeight: 1.25,
@@ -4648,15 +8250,16 @@ function UniversalDynamicTable({
                                                 padding: `${ui(3)}px ${ui(7)}px`,
                                                 fontSize: Math.max(12, ui(11)),
                                                 minWidth: ui(54),
-                                                maxWidth: plateW + ui(14),
+                                                maxWidth: Math.max(108, plateW + ui(48)),
                                                 boxSizing: 'border-box',
                                                 overflow: 'hidden',
                                                 textOverflow: 'ellipsis',
                                                 whiteSpace: 'nowrap',
                                                 borderRadius: ui(9),
                                             }}
+                                            title={`${villainSeatAction.action}${(villainSeatAction.amount ?? villainSeatAction.size) ? ` ${villainSeatAction.amount ?? villainSeatAction.size}` : ''}`}
                                         >
-                                            {villainSeatAction.action}{(villainSeatAction.amount ?? villainSeatAction.size) ? ` ${villainSeatAction.amount ?? villainSeatAction.size}` : ''}
+                                            {formatShortClubAction(villainSeatAction.action, villainSeatAction.amount ?? villainSeatAction.size)}
                                             <div style={{
                                                 ...styles.speechTail,
                                                 bottom: -ui(7),
@@ -4788,7 +8391,7 @@ function UniversalDynamicTable({
                                         height: ui(13),
                                     }}
                                 />
-                                <span style={{ ...styles.chipAmount, fontSize: Math.max(12, ui(11)) }}>{amount}</span>
+                                <span style={{ ...styles.chipAmount, fontSize: Math.max(12, ui(11)) }}>{formatTableAmount(amount)}</span>
                             </motion.div>
                         );
                     });
@@ -4942,17 +8545,22 @@ function UniversalDynamicTable({
                         className="sp-club-gto-pot"
                         data-training-pot={displayPot}
                         data-club-arena-pot-pill="true"
+                        data-training-raw-control="true"
+                        data-allow-small="true"
+                        data-compact="true"
                         data-pot-display-mode-toggle="true"
                         data-display-toggle-source="pot-pill"
+                        data-unit-toggle-entry="pot-pill"
+                        data-display-unit={displayInChips ? 'CHIPS' : 'BB'}
                         data-display-mode={displayMode}
                         role="button"
                         tabIndex={0}
-                        aria-label="Pot Pill Toggle BB or Chips"
-                        onClick={toggleDisplayMode}
+                        aria-label="Toggle Display Units Pot Pill"
+                        onClick={handleToggleDisplayUnit}
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault();
-                                toggleDisplayMode(e);
+                                handleToggleDisplayUnit(e);
                             }
                         }}
                         title="Click to toggle between BB and Chips (Club Arena 1:1)"
@@ -4996,7 +8604,7 @@ function UniversalDynamicTable({
                                     flexShrink: 0,
                                 }}
                             />
-                            <span style={{ fontSize: Math.max(12, ui(10)), fontWeight: 900, letterSpacing: 1.1, color: '#f5a623' }}>POT</span>
+                            <span style={{ fontSize: Math.max(12, ui(10)), fontWeight: 900, letterSpacing: 1.1, color: '#86daff' }}>POT</span>
                             {formatTableAmount(displayPot, { unit: false })}
                             <span style={{ fontSize: Math.max(12, ui(9)), fontWeight: 700, color: 'rgba(255,255,255,0.45)', marginLeft: -ui(3) }}>
                                 {displayMode === 'chips' ? 'CHIPS' : 'BB'}
@@ -5026,9 +8634,9 @@ function UniversalDynamicTable({
                                         data-icm-authority={hasBf || rawPressure ? 'scenario' : 'reference'}
                                         style={{
                                             ...styles.potOverlayBadge,
-                                            color: '#f59e0b',
-                                            borderColor: 'rgba(245, 158, 11, 0.45)',
-                                            background: 'rgba(245, 158, 11, 0.14)',
+                                            color: '#86daff',
+                                            borderColor: 'rgba(86, 216, 255, 0.45)',
+                                            background: 'rgba(86, 216, 255, 0.14)',
                                         }}
                                     >
                                         {hasBf ? `ICM BF ${rawBf}x` : rawPressure ? `ICM: ${rawPressure}` : 'ICM REF'}
@@ -5073,7 +8681,7 @@ function UniversalDynamicTable({
                                 }}
                             />
                             <span style={{ ...styles.chipAmount, fontSize: Math.max(12, ui(11)) }}>
-                                {heroActionFlight.amount} BB
+                                {formatTableAmount(heroActionFlight.amount)}
                             </span>
                         </motion.div>
                     )}
@@ -5147,9 +8755,7 @@ function UniversalDynamicTable({
                                 TIME EXPIRED
                             </div>
                         )}
-                        <div style={{ ...styles.questionOfPill, bottom: isMobile ? 3 : 16 }}>
-                            Question {questionNumber} Of {totalQuestions}
-                        </div>
+                        {/* Hand counter already lives in the session rail & left desktop rail — omitted over hero hole cards */}
                     </div>
                 </div>
 
@@ -5180,9 +8786,9 @@ function UniversalDynamicTable({
                             transition={{ type: 'spring', stiffness: 200, damping: 12 }}
                             style={{
                                 width: 80, height: 80, borderRadius: '50%',
-                                background: 'linear-gradient(135deg, #fbbf24 0%, #f97316 100%)',
+                                background: 'linear-gradient(135deg, #51c9ff 0%, #0648e2 100%)',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                fontSize: 36, boxShadow: '0 0 40px rgba(251,191,36,0.5)',
+                                fontSize: 36, boxShadow: '0 0 40px rgba(86, 216, 255,0.5)',
                                 marginBottom: 12,
                             }}
                         >
@@ -5193,9 +8799,9 @@ function UniversalDynamicTable({
                             animate={{ y: 0, opacity: 1 }}
                             transition={{ delay: 0.15 }}
                             style={{
-                                fontFamily: "'Inter', sans-serif", fontSize: 22,
-                                fontWeight: 900, color: 'var(--sp-accent-amber)', letterSpacing: 2,
-                                textShadow: '0 2px 8px rgba(251,191,36,0.4)',
+                                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", fontSize: 22,
+                                fontWeight: 900, color: '#86daff', letterSpacing: 2,
+                                textShadow: '0 2px 8px rgba(86, 216, 255,0.4)',
                             }}
                         >
                             {streakCelebration.streak} STREAK!
@@ -5229,7 +8835,7 @@ function UniversalDynamicTable({
                             background: `linear-gradient(135deg, ${speedBonusToast.color}22 0%, ${speedBonusToast.color}11 100%)`,
                             border: `1px solid ${speedBonusToast.color}66`,
                             color: speedBonusToast.color,
-                            fontFamily: "'Inter', monospace",
+                            fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                             fontSize: 13, fontWeight: 800, letterSpacing: 1.5,
                             boxShadow: `0 0 20px ${speedBonusToast.color}33`,
                         }}
@@ -5241,19 +8847,17 @@ function UniversalDynamicTable({
 
             {/* CLUB ARENA 1:1 INTERACTIVE RAISE SIZING BAR & PRESETS */}
             {!showFeedback && (() => {
-                const currentVariant = String(
-                    scenario?.variant
-                    || trainerConfig?.variant
-                    || (heroCards?.length === 6 ? 'plo6' : heroCards?.length === 5 ? 'plo5' : heroCards?.length === 4 ? 'plo4' : 'nlh')
-                ).toLowerCase();
-                const isPotLimit = currentVariant.startsWith('plo') || (heroCards?.length || 2) >= 4;
+                const currentVariant = activeNormalizedVariant;
+                const isPotLimit = activeBettingStructure === 'pot_limit';
                 const callBb = Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall) || 0);
                 const basePotBb = Math.max(1.5, Number(displayPot) || 1.5);
                 const parityState = computeClubArenaParityState({
                     variant: currentVariant,
+                    bettingStructure: activeBettingStructure,
+                    format: activeGameFormat,
                     street: streetLabel.toLowerCase(),
                     potBb: basePotBb,
-                    heroPosition: scenario?.heroPosition || 'BTN',
+                    heroPosition: heroPosition || 'BTN',
                     heroStackBb: Number(heroStack) || 100,
                     heroCommittedBb: Number(scenario?.heroCommittedBb || 0),
                     facingBetBb: callBb,
@@ -5264,10 +8868,11 @@ function UniversalDynamicTable({
                     stakes: scenario?.stakes || trainerConfig?.stakes,
                 });
                 const potLimitMaxBb = Number((basePotBb + 2 * callBb).toFixed(1));
-                const maxRaiseBb = isPotLimit
+                const maxRaiseBb = Number(parityState.maxRaiseToBb) || (isPotLimit
                     ? Math.min(Number(heroStack) || 100, potLimitMaxBb)
-                    : (Number(heroStack) || 100);
-                const minRaiseBb = Math.max(1, Math.min(maxRaiseBb, callBb > 0 ? parityState.minRaiseToBb : 2));
+                    : (Number(heroStack) || 100));
+                const minRaiseBb = Math.max(1, Math.min(maxRaiseBb, Number(parityState.minRaiseToBb) || 2));
+                const isRaiseReopened = Boolean(parityState.reopensAction);
 
                 const aggressiveOptions = (displayOptions || []).slice(0, 9).map((opt, idx) => {
                     const id = opt?.id || String.fromCharCode(97 + idx);
@@ -5338,9 +8943,9 @@ function UniversalDynamicTable({
                             justifyContent: 'space-between',
                             flexWrap: 'wrap',
                             gap: 6,
-                            padding: '5px 10px',
+                            padding: '3px 10px',
                             background: 'linear-gradient(180deg, rgba(15,23,42,0.95) 0%, rgba(7,11,22,0.98) 100%)',
-                            borderTop: '1px solid rgba(251,191,36,0.28)',
+                            borderTop: '1px solid rgba(86, 216, 255,0.28)',
                         }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
@@ -5350,17 +8955,23 @@ function UniversalDynamicTable({
                                     <button
                                         key={p.id}
                                         type="button"
+                                        data-allow-small="true"
                                         data-club-arena-preset={p.id}
-                                        onClick={() => setSliderSizingBb(p.bb)}
+                                        disabled={!isRaiseReopened}
+                                        onClick={() => {
+                                            if (!isRaiseReopened) return;
+                                            setSliderSizingBb(p.bb);
+                                        }}
                                         style={{
                                             padding: '2px 7px',
                                             borderRadius: 5,
                                             fontSize: 12,
                                             fontWeight: 800,
-                                            cursor: 'pointer',
-                                            border: isPresetActive ? '1px solid #fbbf24' : '1px solid rgba(255,255,255,0.14)',
-                                            background: isPresetActive ? 'rgba(251,191,36,0.2)' : 'rgba(255,255,255,0.05)',
-                                            color: isPresetActive ? '#fde68a' : '#cbd5e1',
+                                            cursor: isRaiseReopened ? 'pointer' : 'not-allowed',
+                                            opacity: isRaiseReopened ? 1 : 0.45,
+                                            border: isPresetActive ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.14)',
+                                            background: isPresetActive ? 'rgba(8, 124, 250, 0.25)' : 'rgba(255,255,255,0.05)',
+                                            color: isPresetActive ? '#86daff' : '#cbd5e1',
                                         }}
                                     >
                                         {p.label}
@@ -5373,24 +8984,39 @@ function UniversalDynamicTable({
                                 type="range"
                                 data-club-arena-raise-slider="true"
                                 aria-label="Club Arena Bet and Raise Sizing Slider"
+                                disabled={!isRaiseReopened}
                                 min={minRaiseBb}
                                 max={Math.max(minRaiseBb + 0.5, maxRaiseBb)}
                                 step="0.5"
                                 value={effectiveSliderBb}
-                                onChange={(e) => setSliderSizingBb(parseFloat(e.target.value))}
+                                onChange={(e) => {
+                                    if (!isRaiseReopened) return;
+                                    setSliderSizingBb(parseFloat(e.target.value));
+                                }}
+                                onWheel={(e) => {
+                                    if (!isRaiseReopened) return;
+                                    e.preventDefault();
+                                    const dir = e.deltaY < 0 ? 0.5 : -0.5;
+                                    const nextVal = Math.min(maxRaiseBb, Math.max(minRaiseBb, Number((effectiveSliderBb + dir).toFixed(1))));
+                                    setSliderSizingBb(nextVal);
+                                }}
                                 style={{
                                     width: isMobile ? 90 : 120,
-                                    accentColor: '#f59e0b',
-                                    cursor: 'pointer',
+                                    accentColor: '#00d4ff',
+                                    cursor: isRaiseReopened ? 'pointer' : 'not-allowed',
+                                    opacity: isRaiseReopened ? 1 : 0.45,
                                 }}
                             />
                             <button
                                 type="button"
+                                data-allow-small="true"
                                 data-club-arena-raise-confirm="true"
                                 data-matched-action-id={matchedAggressiveOpt.id}
                                 data-chosen-sizing-bb={String(effectiveSliderBb)}
                                 data-graded-sizing-bb={String(matchedAggressiveOpt.bb)}
+                                disabled={!isRaiseReopened}
                                 onClick={() => {
+                                    if (!isRaiseReopened) return;
                                     const customEval = evaluateCustomRaiseSizing({
                                         chosenSizingBb: effectiveSliderBb,
                                         gradedOption: {
@@ -5415,10 +9041,11 @@ function UniversalDynamicTable({
                                     borderRadius: 6,
                                     fontSize: 12,
                                     fontWeight: 900,
-                                    cursor: 'pointer',
-                                    border: '1px solid rgba(245,158,11,0.65)',
-                                    background: 'linear-gradient(180deg, #f59e0b 0%, #d97706 100%)',
-                                    color: '#0f172a',
+                                    cursor: isRaiseReopened ? 'pointer' : 'not-allowed',
+                                    opacity: isRaiseReopened ? 1 : 0.45,
+                                    border: '1px solid #56d8ff',
+                                    background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
+                                    color: '#f2f7ff',
                                     whiteSpace: 'nowrap',
                                 }}
                             >
@@ -5430,7 +9057,10 @@ function UniversalDynamicTable({
             })()}
 
             {/* ACTION BUTTONS — GTO Wizard-style poker action bar (F2: Dynamic sizing + F9: Keyboard hints) */}
-            <div className="sp-club-gto-actions" style={{
+            <div
+                className="sp-club-gto-actions"
+                data-mobile-quick-action-bar="true"
+                style={{
                 ...styles.actionBar,
                 position: 'relative',
                 // The template lays four actions out as a 2x2 GRID, not a single
@@ -5475,7 +9105,7 @@ function UniversalDynamicTable({
                         <span style={{ fontSize: 16, color: rngTheme.fg }}>◆</span>
                         <span style={{
                             fontSize: 20, fontWeight: 900,
-                            color: rngTheme.fg, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                            color: rngTheme.fg, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                             textShadow: `0 0 10px ${rngTheme.glow}`,
                         }}>
                             {rngRoll}
@@ -5538,7 +9168,7 @@ function UniversalDynamicTable({
                 {displayOptions.slice(0, 9).map((option, index) => {
                     const optionId = option.id || String.fromCharCode(97 + index);
                     const text = typeof option === 'string' ? option : (option.text || option.label || 'Option');
-                    const freq = displayFrequencies[optionId] || computedFrequencies[optionId] || computedFrequencies[optionId?.toLowerCase()] || 0;
+                    const freq = strategyMix?.[optionId] ?? null;
                     const actionType = detectActionType(text);
                     const shortcutKey = index + 1;
                     // Responsive sizing: shrink buttons when > 4 options
@@ -5579,7 +9209,7 @@ function UniversalDynamicTable({
                             style={{
                                 fontSize: isCompact ? 12 : 12,
                                 fontWeight: 800,
-                                fontFamily: "'Inter', monospace",
+                                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                                 color: evNum >= 0 ? 'var(--sp-accent-green)' : 'var(--sp-accent-red)',
                                 letterSpacing: 0.3,
                             }}
@@ -5637,7 +9267,7 @@ function UniversalDynamicTable({
                                         {formatTableAmount(betSizeNum)}
                                     </div>
                                 ) : null}
-                                {showFeedback ? (
+                                {showFeedback && freq !== null ? (
                                     <motion.span
                                         initial={{ opacity: 0 }}
                                         animate={{ opacity: 1 }}
@@ -5655,7 +9285,7 @@ function UniversalDynamicTable({
                             <FrequencyBar
                                 frequency={freq}
                                 color={ACTION_COLORS[actionType]?.border || 'var(--sp-fg-dim)'}
-                                show={showFeedback}
+                                show={showFeedback && freq !== null}
                             />
                         </div>
                     );
@@ -5667,6 +9297,9 @@ function UniversalDynamicTable({
                 {MODE_TABS.map(mode => (
                     <button
                         key={mode.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeMode === mode.id}
                         disabled={!showFeedback && (mode.id === 'range' || mode.id === 'strategy')}
                         title={!showFeedback && (mode.id === 'range' || mode.id === 'strategy') ? 'Available After You Answer' : undefined}
                         onClick={() => {
@@ -5773,7 +9406,7 @@ function UniversalDynamicTable({
                                                             background: isHeroCell
                                                                 ? 'rgba(0, 212, 255, 0.42)'
                                                                 : isPair
-                                                                    ? 'rgba(168, 85, 247, 0.16)'
+                                                                    ? 'rgba(86, 216, 255, 0.16)'
                                                                     : isSuited
                                                                         ? 'rgba(34, 197, 94, 0.12)'
                                                                         : 'rgba(255, 255, 255, 0.04)',
@@ -5813,7 +9446,7 @@ function UniversalDynamicTable({
                         >
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 6 }}>
                                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-dim)', letterSpacing: 1.2, textTransform: 'uppercase' }}>
-                                    GTO Strategy Distribution
+                                    {strategyMix ? 'GTO Strategy Distribution' : 'Strategy'}
                                 </div>
                                 {/* GTOW parity #31 — same provenance badge as the
                                     Action mix strip. The Strategy tab is the surface
@@ -5833,11 +9466,11 @@ function UniversalDynamicTable({
                                     {frequencySource.label}
                                 </span>
                             </div>
-                            {panelStrategy.options.slice(0, 9).map(opt => {
+                            {strategyMix ? panelStrategy.options.slice(0, 9).map(opt => {
                                 if (!opt) return null;
                                 const optId = opt?.id || opt;
                                 const text = typeof opt === 'string' ? opt : (opt?.text || opt?.label || 'Option');
-                                const freq = typeof panelStrategy.frequencies[optId] === 'number' ? panelStrategy.frequencies[optId] : 0;
+                                const freq = strategyMix[optId];
                                 const actionType = detectActionType(text);
                                 const barColor = ACTION_COLORS[actionType]?.border || 'var(--sp-fg-dim)';
                                 return (
@@ -5851,10 +9484,10 @@ function UniversalDynamicTable({
                                                 style={{ height: '100%', background: barColor, borderRadius: 4 }}
                                             />
                                         </div>
-                                        <div style={{ width: 36, fontSize: 12, fontWeight: 800, color: 'var(--sp-fg)', textAlign: 'right', fontFamily: "'Inter', monospace" }}>{freq}%</div>
+                                        <div style={{ width: 36, fontSize: 12, fontWeight: 800, color: 'var(--sp-fg)', textAlign: 'right', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>{freq}%</div>
                                     </div>
                                 );
-                            })}
+                            }) : <p>Solver Frequencies Unavailable For This Drill.</p>}
 
                             {/* ═══ HAND-CLASS STRATEGY (GTOW parity #36) ═══
                                 The bars above answer "what do I do with THIS
@@ -5873,7 +9506,7 @@ function UniversalDynamicTable({
                                         <div key={row.key} style={{ marginBottom: 5 }}>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}>
                                                 <span style={{ fontWeight: 700, color: 'var(--sp-fg)' }}>{row.label}</span>
-                                                <span style={{ color: 'var(--sp-fg-dim)', fontFamily: "'Inter', monospace" }}>
+                                                <span style={{ color: 'var(--sp-fg-dim)', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
                                                     {row.share}% Of Range
                                                 </span>
                                             </div>
@@ -5958,17 +9591,21 @@ function UniversalDynamicTable({
                                     {`◆ Club Arena Felt: ${feltTheme.charAt(0).toUpperCase() + feltTheme.slice(1)}`}
                                 </button>
                                 <button
+                                    type="button"
                                     data-training-display-mode-toggle="true"
                                     data-display-toggle-source="settings"
+                                    data-unit-toggle-entry="settings"
+                                    data-display-unit={displayInChips ? 'CHIPS' : 'BB'}
                                     data-display-mode={displayMode}
-                                    onClick={toggleDisplayMode}
+                                    aria-label="Toggle Display Units Settings"
+                                    onClick={handleToggleDisplayUnit}
                                     style={{
                                         ...styles.settingsBtn,
-                                        color: displayMode === 'chips' ? '#fbbf24' : 'var(--sp-fg)',
-                                        borderColor: displayMode === 'chips' ? 'rgba(251,191,36,0.4)' : 'rgba(255,255,255,0.1)',
+                                        color: displayInChips ? '#86daff' : 'var(--sp-fg)',
+                                        borderColor: displayInChips ? 'rgba(134,218,255,0.4)' : 'rgba(255,255,255,0.1)',
                                     }}
                                 >
-                                    {displayMode === 'chips' ? `◆ Stack & Pot Units: CHIPS (${activeStakesInfo.stakesLabel})` : '◆ Stack & Pot Units: Big Blinds (BB)'}
+                                    {displayInChips ? `◆ Stack & Pot Units: CHIPS (${activeStakesInfo.stakesLabel})` : '◆ Stack & Pot Units: Big Blinds (BB)'}
                                 </button>
                                 {onExit && (
                                     <button onClick={onExit} style={{ ...styles.settingsBtn, color: 'var(--sp-accent-red)', borderColor: 'rgba(239,68,68,0.3)' }}>
@@ -5990,6 +9627,8 @@ function UniversalDynamicTable({
                 <motion.div
                     className="sp-training-feedback"
                     data-training-feedback="verdict"
+                    data-correct-action={effectiveCorrectAnswer}
+                    data-selected-action={selectedAnswer}
                     initial={reduceMotion ? false : { opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 22, stiffness: 300 }}
@@ -6015,7 +9654,7 @@ function UniversalDynamicTable({
                             >
                                 <div style={{
                                     color: verdictColor,
-                                    fontFamily: "var(--font-rajdhani), 'Rajdhani', 'Inter', sans-serif",
+                                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                                     fontSize: 'clamp(26px, 5vw, 38px)',
                                     fontWeight: 950,
                                     letterSpacing: 3,
@@ -6051,11 +9690,13 @@ function UniversalDynamicTable({
                                 </div>
                                 {(() => {
                                     const brainMeta = fq?.brainEvaluation || fq?.scenario?.brainEvaluation || question?.scenario?.brainEvaluation || null;
-                                    const coachingText = fq?.explanation || explanation || '';
-                                    if (!brainMeta && !coachingText) return null;
+                                    const rawCoachingText = fq?.explanation || explanation || '';
+                                    const fallbackExplanationText = `The answer for this drill is ${correctText}.`;
+                                    const coachingText = rawCoachingText || fallbackExplanationText;
                                     return (
                                         <div
                                             data-training-attempt-coaching="true"
+                                            data-training-feedback="explanation"
                                             data-brain-engine={brainMeta?.engineModule || 'solver-node'}
                                             style={{
                                                 marginTop: 10,
@@ -6068,7 +9709,7 @@ function UniversalDynamicTable({
                                                 lineHeight: 1.45,
                                             }}
                                         >
-                                            {brainMeta && (
+                                            {!presetOnly && brainMeta && (
                                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: coachingText ? 6 : 0 }}>
                                                     <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(14, 165, 233, 0.2)', color: '#7dd3fc', fontWeight: 800, fontSize: 12 }}>
                                                         Brain: {brainMeta.engineModule}
@@ -6079,7 +9720,7 @@ function UniversalDynamicTable({
                                                         </span>
                                                     )}
                                                     {brainMeta.potLimitBounds?.maxBetBb && (
-                                                        <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(245, 158, 11, 0.2)', color: '#fcd34d', fontWeight: 800, fontSize: 12 }}>
+                                                        <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(134, 218, 255, 0.16)', color: '#86daff', fontWeight: 800, fontSize: 12 }}>
                                                             Pot-Limit Max: {brainMeta.potLimitBounds.maxBetBb} BB
                                                         </span>
                                                     )}
@@ -6094,8 +9735,477 @@ function UniversalDynamicTable({
                                     );
                                 })()}
                                 <div style={{ color: '#c7d7df', fontSize: 12, fontWeight: 700, letterSpacing: .35, marginTop: 10, textAlign: 'center' }}>
-                                    Review The Coaching Below. This Screen Will Stay Open Until You Click Next.
+                                    Select Next When You Are Ready.
                                 </div>
+
+                                {!presetOnly && <details
+                                    className="sp-mtt-disclosure"
+                                    data-posthand-simulators-disclosure="true"
+                                    style={{ marginTop: 10, width: '100%' }}
+                                >
+                                    <summary style={{ minHeight: 38, padding: '6px 10px', fontSize: 12, fontWeight: 800, cursor: 'pointer', color: '#83deff' }}>
+                                        Advanced Hand Simulators (What-If, Showdown, Insurance &amp; Branch Rewind)
+                                    </summary>
+
+                                    {/* Item F: Omaha 2-Hole + 3-Board Best-5 & Draw Breakdown Pill */}
+                                    {['plo4', 'plo5', 'plo6', 'plo8'].includes(activeNormalizedVariant) && brainSpotEvaluation && (
+                                    <div
+                                        data-omaha-best-five-highlight="true"
+                                        data-omaha-best-two-hole={(brainSpotEvaluation.omahaBestTwoHole || []).join(',')}
+                                        data-omaha-best-three-board={(brainSpotEvaluation.omahaBestThreeBoard || []).join(',')}
+                                        data-omaha-made-hand={brainSpotEvaluation.madeHandCategory || ''}
+                                        data-omaha-wrap-type={brainSpotEvaluation.wrapType || 'NONE'}
+                                        data-omaha-straight-outs={brainSpotEvaluation.straightOuts ?? 0}
+                                        data-omaha-flush-outs={brainSpotEvaluation.flushOuts ?? 0}
+                                        data-omaha-pot-limit-max-bb={brainSpotEvaluation.potLimitMaxBetBb ?? 0}
+                                        style={{
+                                            marginTop: 10,
+                                            padding: '9px 12px',
+                                            borderRadius: 10,
+                                            background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(15, 23, 42, 0.85) 100%)',
+                                            border: '1px solid rgba(52, 211, 153, 0.45)',
+                                            color: '#e2e8f0',
+                                            fontSize: 12,
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                                            <span style={{ fontWeight: 900, color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                                                Omaha 2-Hole + 3-Board Best-5 &amp; Draw Breakdown ({activeNormalizedVariant.toUpperCase()})
+                                            </span>
+                                            <span style={{ fontWeight: 800, color: '#86daff' }}>
+                                                Pot-Limit Max Raise (Pot + 2x Call): {brainSpotEvaluation.potLimitMaxBetBb ?? 0} BB
+                                            </span>
+                                        </div>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+                                            <span style={{ color: '#94a3b8', fontWeight: 700 }}>Best 2 Hero Hole:</span>
+                                            {(brainSpotEvaluation.omahaBestTwoHole || []).map((card) => (
+                                                <span
+                                                    key={`omaha-hole-${card}`}
+                                                    style={{
+                                                        padding: '2px 7px',
+                                                        borderRadius: 6,
+                                                        background: 'rgba(16, 185, 129, 0.28)',
+                                                        border: '1.5px solid #34d399',
+                                                        color: '#ecfdf5',
+                                                        fontWeight: 900,
+                                                    }}
+                                                >
+                                                    {card}
+                                                </span>
+                                            ))}
+                                            <span style={{ color: '#94a3b8', fontWeight: 700 }}>+ Best 3 Board:</span>
+                                            {(brainSpotEvaluation.omahaBestThreeBoard || []).map((card) => (
+                                                <span
+                                                    key={`omaha-board-${card}`}
+                                                    style={{
+                                                        padding: '2px 7px',
+                                                        borderRadius: 6,
+                                                        background: 'rgba(56, 189, 248, 0.25)',
+                                                        border: '1.5px solid #38bdf8',
+                                                        color: '#f0f9ff',
+                                                        fontWeight: 900,
+                                                    }}
+                                                >
+                                                    {card}
+                                                </span>
+                                            ))}
+                                        </div>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, color: '#cbd5e1', fontWeight: 700 }}>
+                                            <span>Made Hand: <strong style={{ color: '#6ee7b7' }}>{brainSpotEvaluation.madeHandCategory || 'Unpaired'}</strong></span>
+                                            <span>Wrap Type: <strong style={{ color: '#86daff' }}>{brainSpotEvaluation.wrapType || 'NONE'}</strong></span>
+                                            <span>Straight Outs: <strong style={{ color: '#38bdf8' }}>{brainSpotEvaluation.straightOuts ?? 0}</strong></span>
+                                            <span>Flush Outs: <strong style={{ color: '#86daff' }}>{brainSpotEvaluation.flushOuts ?? 0}{brainSpotEvaluation.isNutFlushDraw ? ' (Nut Flush Draw)' : ''}</strong></span>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Item B: Interactive Next-Street Runout What-If Explorer */}
+                                {whatIfEvaluation && (
+                                    <div
+                                        data-runout-whatif-explorer="true"
+                                        data-whatif-card={activeRunoutCard}
+                                        data-whatif-next-street={nextStreet}
+                                        data-whatif-recommended-action={whatIfEvaluation.recommendedAction}
+                                        data-whatif-made-hand={whatIfEvaluation.madeHandCategory}
+                                        data-whatif-sizing-bb={whatIfEvaluation.recommendedSizingBb}
+                                        style={{
+                                            marginTop: 10,
+                                            padding: '10px 12px',
+                                            borderRadius: 10,
+                                            background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.14) 0%, rgba(2, 6, 23, 0.85) 100%)',
+                                            border: '1px solid rgba(56, 189, 248, 0.42)',
+                                            color: '#e2e8f0',
+                                            fontSize: 12,
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                            <span style={{ fontWeight: 900, color: '#7dd3fc', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                                                Next-Street Runout What-If Explorer ({nextStreet.toUpperCase()} Simulation)
+                                            </span>
+                                            <span style={{ fontWeight: 800, color: '#6ee7b7' }}>
+                                                Engine: {whatIfEvaluation.engineModule}
+                                            </span>
+                                        </div>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                            {candidateRunoutCards.map((candidate) => {
+                                                const isSelectedCard = candidate.card === activeRunoutCard;
+                                                return (
+                                                    <button
+                                                        key={candidate.card}
+                                                        type="button"
+                                                        data-runout-card-option={candidate.card}
+                                                        aria-pressed={isSelectedCard}
+                                                        onClick={() => setSelectedRunoutCard(candidate.card)}
+                                                        style={{
+                                                            padding: '5px 9px',
+                                                            borderRadius: 6,
+                                                            fontSize: 12,
+                                                            fontWeight: 800,
+                                                            cursor: 'pointer',
+                                                            border: isSelectedCard ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.18)',
+                                                            background: isSelectedCard ? 'rgba(56, 189, 248, 0.24)' : 'rgba(255,255,255,0.05)',
+                                                            color: isSelectedCard ? '#f0f9ff' : '#cbd5e1',
+                                                        }}
+                                                    >
+                                                        {candidate.card} · {candidate.label}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', color: '#e2e8f0', fontWeight: 700 }}>
+                                            <span>Runout Card: <strong style={{ color: '#38bdf8' }}>{activeRunoutCard} ({nextStreet.toUpperCase()})</strong></span>
+                                            <span>Recommended Action: <strong style={{ color: '#53f2a0' }}>{whatIfEvaluation.recommendedAction}</strong></span>
+                                            <span>Made Hand: <strong style={{ color: '#86daff' }}>{whatIfEvaluation.madeHandCategory}</strong></span>
+                                            <span>Sizing: <strong style={{ color: '#7dd3fc' }}>{whatIfEvaluation.recommendedSizingBb} BB</strong></span>
+                                            <span>Equity Score: <strong>{whatIfEvaluation.handScore}/100</strong></span>
+                                            <span>Outs: <strong>{whatIfEvaluation.flushOuts} Flush / {whatIfEvaluation.straightOuts} Straight</strong></span>
+                                            <button
+                                                type="button"
+                                                data-play-next-street-on-felt="true"
+                                                onClick={handlePlayNextStreetOnFelt}
+                                                style={{
+                                                    padding: '5px 11px',
+                                                    borderRadius: 6,
+                                                    fontSize: 12,
+                                                    fontWeight: 900,
+                                                    cursor: 'pointer',
+                                                    border: '1.5px solid #34d399',
+                                                    background: 'linear-gradient(180deg, rgba(16, 185, 129, 0.35) 0%, rgba(5, 150, 105, 0.45) 100%)',
+                                                    color: '#ecfdf5',
+                                                }}
+                                            >
+                                                Play Out Next Street On Felt
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Item 10: "What If Villain Had..." Range-Bucket Switcher */}
+                                <div
+                                    data-villain-hand-whatif="true"
+                                    data-active-villain-bucket={activeVillainBucket}
+                                    data-villain-bucket-cards={activeVillainHandObj.cards.join(',')}
+                                    data-villain-bucket-equity-pct={String(activeVillainHandObj.equityPct)}
+                                    data-villain-bucket-ev-delta-bb={String(activeVillainHandObj.evDeltaBb)}
+                                    style={{
+                                        marginTop: 10,
+                                        padding: '10px 12px',
+                                        borderRadius: 10,
+                                        background: 'linear-gradient(135deg, rgba(86, 216, 255, 0.14) 0%, rgba(2, 6, 23, 0.85) 100%)',
+                                        border: '1px solid rgba(56, 189, 248, 0.42)',
+                                        color: '#e2e8f0',
+                                        fontSize: 12,
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                        <span style={{ fontWeight: 900, color: '#86daff', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                                            What If Villain Had... Range-Bucket Explorer ({activeNormalizedVariant.toUpperCase()})
+                                        </span>
+                                        <span style={{ fontWeight: 800, color: '#6ee7b7' }}>
+                                            {`Hero Equity: ${activeVillainHandObj.equityPct}% · EV Delta: ${activeVillainHandObj.evDeltaBb >= 0 ? '+' : ''}${activeVillainHandObj.evDeltaBb} BB`}
+                                        </span>
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                        {Object.values(villainBucketCatalog).map((bucket) => {
+                                            const isBucketActive = bucket.key === activeVillainBucket;
+                                            return (
+                                                <button
+                                                    key={bucket.key}
+                                                    type="button"
+                                                    data-villain-bucket-btn={bucket.key}
+                                                    aria-pressed={isBucketActive}
+                                                    onClick={() => handleSelectVillainBucket(bucket.key)}
+                                                    style={{
+                                                        padding: '5px 9px',
+                                                        borderRadius: 6,
+                                                        fontSize: 12,
+                                                        fontWeight: 800,
+                                                        cursor: 'pointer',
+                                                        border: isBucketActive ? '1.5px solid #86daff' : '1px solid rgba(255,255,255,0.18)',
+                                                        background: isBucketActive ? 'rgba(86, 216, 255, 0.28)' : 'rgba(255,255,255,0.05)',
+                                                        color: isBucketActive ? '#faf5ff' : '#cbd5e1',
+                                                    }}
+                                                >
+                                                    {`${bucket.label} [${bucket.cards.join(' ')}]`}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, color: '#cbd5e1', fontWeight: 700 }}>
+                                        <span>{`Villain Bucket: ${activeVillainHandObj.label}`}</span>
+                                        <span>{`Villain Hole Cards: [${activeVillainHandObj.cards.join(' ')}]`}</span>
+                                        <span>{`Outcome: ${showdownOutcome.scoopOrSplitLabel}`}</span>
+                                    </div>
+                                </div>
+
+                                {/* Item 1: Interactive Post-Answer On-Felt Showdown Reveal & 50/50 Hi-Lo Chip-Split Panel */}
+                                <div
+                                    data-showdown-reveal-panel="true"
+                                    data-showdown-high-winner={showdownOutcome.highWinner}
+                                    data-showdown-low-winner={showdownOutcome.lowWinner}
+                                    data-showdown-hero-payout-bb={String(showdownOutcome.heroPayoutBb)}
+                                    data-showdown-villain-cards={activeVillainHandObj.cards.join(',')}
+                                    style={{
+                                        marginTop: 10,
+                                        padding: '10px 12px',
+                                        borderRadius: 10,
+                                        background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(2, 6, 23, 0.88) 100%)',
+                                        border: '1px solid rgba(52, 211, 153, 0.48)',
+                                        color: '#e2e8f0',
+                                        fontSize: 12,
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                                        <span style={{ fontWeight: 900, color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                                            Interactive Showdown Reveal &amp; Pot Allocation ({completedFiveCardBoard.join(' ')})
+                                        </span>
+                                        <span style={{ fontWeight: 900, color: '#86daff' }}>
+                                            {`Hero Payout: ${showdownOutcome.heroPayoutBb} BB / ${showdownOutcome.totalPotBb} BB (${showdownOutcome.scoopOrSplitLabel})`}
+                                        </span>
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', fontWeight: 700 }}>
+                                        <span>{`Hero Cards: [${heroCards.join(' ')}] (${showdownOutcome.heroHighDesc})`}</span>
+                                        <span>{`Villain Cards: [${activeVillainHandObj.cards.join(' ')}] (${showdownOutcome.villainHighDesc})`}</span>
+                                        <span style={{ color: '#53f2a0' }}>{`High Winner: ${showdownOutcome.highWinner}`}</span>
+                                        <span style={{ color: '#7dd3fc' }}>{`Low 8-Or-Better Winner: ${showdownOutcome.lowWinner}`}</span>
+                                        <button
+                                            type="button"
+                                            data-run-it-twice-btn="true"
+                                            aria-pressed={runItTwiceOpen}
+                                            onClick={handleToggleRunItTwice}
+                                            style={{
+                                                padding: '4px 10px',
+                                                borderRadius: 6,
+                                                fontSize: 12,
+                                                fontWeight: 900,
+                                                cursor: 'pointer',
+                                                border: '1.5px solid #38bdf8',
+                                                background: 'rgba(14, 165, 233, 0.25)',
+                                                color: '#f0f9ff',
+                                            }}
+                                        >
+                                            {runItTwiceOpen ? 'Run It Twice: Active' : 'Run It Twice: Off'}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Item 9: On-Felt "Run It Twice" Dual-Board All-In Simulator */}
+                                <div
+                                    data-run-it-twice-panel="true"
+                                    data-rit-board-1={runItTwiceOutcome.board1.join(',')}
+                                    data-rit-board-2={runItTwiceOutcome.board2.join(',')}
+                                    data-rit-hero-payout-bb={String(runItTwiceOutcome.heroPayoutBb)}
+                                    style={{
+                                        display: runItTwiceOpen ? 'block' : 'none',
+                                        marginTop: 10,
+                                        padding: '10px 12px',
+                                        borderRadius: 10,
+                                        background: 'linear-gradient(135deg, rgba(86, 216, 255, 0.14) 0%, rgba(2, 6, 23, 0.88) 100%)',
+                                        border: '1px solid rgba(86, 216, 255, 0.45)',
+                                        color: '#e2e8f0',
+                                        fontSize: 12,
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                                        <span style={{ fontWeight: 900, color: '#86daff', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                                            Run It Twice Dual-Board All-In Simulator (50% / 50% Pot Split)
+                                        </span>
+                                        <span style={{ fontWeight: 900, color: '#6ee7b7' }}>
+                                            {`Realized RIT Payout: ${runItTwiceOutcome.heroPayoutBb} BB · All-In EV: ${runItTwiceOutcome.allInEvBb} BB`}
+                                        </span>
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontWeight: 700 }}>
+                                        <span>{`First Board (50% Pot): [${runItTwiceOutcome.board1.join(' ')}] · Winner: ${runItTwiceOutcome.winner1}`}</span>
+                                        <span>{`Second Board (50% Pot): [${runItTwiceOutcome.board2.join(' ')}] · Winner: ${runItTwiceOutcome.winner2}`}</span>
+                                        <span style={{ color: '#7dd3fc' }}>{`Variance Delta Vs EV: ${runItTwiceOutcome.varianceSavedBb} BB`}</span>
+                                    </div>
+                                </div>
+
+                                {/* Phase 13 Item 3: Interactive All-In Insurance EV Calculator Panel */}
+                                <div
+                                    data-insurance-offer-panel="true"
+                                    data-insurance-hero-equity-pct={String(allInEquityOffer.heroEquityPct)}
+                                    data-insurance-uninsured-ev-bb={String(allInEquityOffer.uninsuredEvBb)}
+                                    data-insurance-locked-cashout-bb={String(allInEquityOffer.lockedCashoutBb)}
+                                    data-insurance-premium-bb={String(allInEquityOffer.chargedPremiumBb)}
+                                    data-insurance-choice={insuranceDecisionChoice}
+                                    style={{
+                                        marginTop: 10,
+                                        padding: '10px 12px',
+                                        borderRadius: 10,
+                                        background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(2, 6, 23, 0.88) 100%)',
+                                        border: '1px solid rgba(52, 211, 153, 0.45)',
+                                        color: '#e2e8f0',
+                                        fontSize: 12,
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                                        <span style={{ fontWeight: 900, color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                                            {'Club Arena All-In Insurance EV Calculator (5% House Margin)'}
+                                        </span>
+                                        <span style={{ fontWeight: 900, color: '#86daff' }}>
+                                            {`Uninsured EV: ${allInEquityOffer.uninsuredEvBb} BB · Locked Cashout: ${allInEquityOffer.lockedCashoutBb} BB · Premium: -${allInEquityOffer.chargedPremiumBb} BB`}
+                                        </span>
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontWeight: 700 }}>
+                                        <span>{`Hero Equity: ${allInEquityOffer.heroEquityPct}% · Villain Equity: ${allInEquityOffer.villainEquityPct}%`}</span>
+                                        <span style={{ color: '#53f2a0' }}>{`GTO Verdict: ${allInEquityOffer.recommendationReason}`}</span>
+                                        {['decline', 'accept'].map((choice) => {
+                                            const isChosen = insuranceDecisionChoice === choice;
+                                            return (
+                                                <button
+                                                    key={choice}
+                                                    type="button"
+                                                    data-insurance-decision-btn={choice}
+                                                    aria-pressed={isChosen}
+                                                    onClick={() => setInsuranceDecisionChoice(choice)}
+                                                    style={{
+                                                        padding: '4px 10px',
+                                                        borderRadius: 6,
+                                                        fontSize: 12,
+                                                        fontWeight: 800,
+                                                        cursor: 'pointer',
+                                                        border: isChosen ? '1.5px solid #34d399' : '1px solid rgba(255,255,255,0.18)',
+                                                        background: isChosen ? 'rgba(16, 185, 129, 0.28)' : 'rgba(255,255,255,0.05)',
+                                                        color: isChosen ? '#ecfdf5' : '#cbd5e1',
+                                                    }}
+                                                >
+                                                    {choice === 'decline' ? 'Decline Insurance (+EV)' : 'Accept Locked Cashout'}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Phase 13 Items 2 & 16: Full-Hand Multi-Street Scorecard & Street-Rewind / Branch-Line Sandbox */}
+                                <div
+                                    data-replay-hand-from-preflop="true"
+                                    data-active-line-branch={fullHandBranchComparison.activeBranch.branchId}
+                                    data-active-branch-ev-bb={String(fullHandBranchComparison.activeBranch.totalEvBb)}
+                                    data-rewound-street={rewoundStreetTarget}
+                                    style={{
+                                        marginTop: 10,
+                                        padding: '10px 12px',
+                                        borderRadius: 10,
+                                        background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.14) 0%, rgba(2, 6, 23, 0.88) 100%)',
+                                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                                        color: '#e2e8f0',
+                                        fontSize: 12,
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                        <span style={{ fontWeight: 900, color: '#7dd3fc', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                                            {'Full-Hand Multi-Street Scorecard & Branch-Line Rewind Sandbox'}
+                                        </span>
+                                        <span style={{ fontWeight: 900, color: '#53f2a0' }}>
+                                            {`Active Line: ${fullHandBranchComparison.activeBranch.label} · Total EV: ${fullHandBranchComparison.activeBranch.totalEvBb} BB (Δ ${fullHandBranchComparison.activeBranch.evDeltaVsOptimalBb} BB)`}
+                                        </span>
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                        {fullHandBranchComparison.streetEvaluations.map((stEval) => {
+                                            const isRewound = rewoundStreetTarget === stEval.street;
+                                            return (
+                                                <button
+                                                    key={stEval.street}
+                                                    type="button"
+                                                    data-rewind-street-btn={stEval.street}
+                                                    aria-pressed={isRewound}
+                                                    onClick={() => setRewoundStreetTarget(stEval.street)}
+                                                    style={{
+                                                        padding: '4px 9px',
+                                                        borderRadius: 6,
+                                                        fontSize: 12,
+                                                        fontWeight: 800,
+                                                        cursor: 'pointer',
+                                                        border: isRewound ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.18)',
+                                                        background: isRewound ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255,255,255,0.05)',
+                                                        color: isRewound ? '#f0f9ff' : '#cbd5e1',
+                                                    }}
+                                                >
+                                                    {`${stEval.street.toUpperCase()}: ${stEval.recommendedAction} (Score ${stEval.handScore})`}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                        {fullHandBranchComparison.branches.map((br) => {
+                                            const isBrActive = activeLineBranch === br.branchId;
+                                            return (
+                                                <button
+                                                    key={br.branchId}
+                                                    type="button"
+                                                    data-branch-line-btn={br.branchId}
+                                                    aria-pressed={isBrActive}
+                                                    onClick={() => setActiveLineBranch(br.branchId)}
+                                                    style={{
+                                                        padding: '4px 9px',
+                                                        borderRadius: 6,
+                                                        fontSize: 12,
+                                                        fontWeight: 800,
+                                                        cursor: 'pointer',
+                                                        border: isBrActive ? '1.5px solid #34d399' : '1px solid rgba(255,255,255,0.18)',
+                                                        background: isBrActive ? 'rgba(16, 185, 129, 0.26)' : 'rgba(255,255,255,0.05)',
+                                                        color: isBrActive ? '#ecfdf5' : '#cbd5e1',
+                                                    }}
+                                                >
+                                                    {`${br.label} (${br.totalEvBb} BB)`}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 }}>
+                                        <button
+                                            type="button"
+                                            data-play-rewound-branch-on-felt="true"
+                                            data-rewound-branch-street={rewoundStreetTarget}
+                                            data-rewound-branch-id={activeLineBranch}
+                                            onClick={() => handlePlayRewoundBranchOnFelt()}
+                                            style={{
+                                                padding: '5px 11px',
+                                                borderRadius: 6,
+                                                fontSize: 12,
+                                                fontWeight: 900,
+                                                cursor: 'pointer',
+                                                border: '1.5px solid #56d8ff',
+                                                background: 'linear-gradient(180deg, rgba(8, 124, 250, 0.35) 0%, rgba(0, 68, 172, 0.48) 100%)',
+                                                color: '#f4fbff',
+                                            }}
+                                        >
+                                            {`Play Out ${rewoundStreetTarget.toUpperCase()} Branch On Felt (${fullHandBranchComparison.activeBranch.label})`}
+                                        </button>
+                                        {activeBranchReplay && (
+                                            <span
+                                                data-active-branch-replay="true"
+                                                data-replayed-street={activeBranchReplay.street}
+                                                data-replayed-branch={activeBranchReplay.branchId}
+                                                style={{ color: '#86daff', fontWeight: 800, fontSize: 12 }}
+                                            >
+                                                {`Active Branch Replay: ${activeBranchReplay.street.toUpperCase()} · ${activeBranchReplay.branchId}`}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                                </details>}
                             </div>
                         );
                     })()}
@@ -6120,7 +10230,8 @@ function UniversalDynamicTable({
 
                     {/* Collapsible feedback body - uses display:none for clean collapse */}
                     <div style={{ display: feedbackCollapsed ? 'none' : 'contents', width: '100%', maxWidth: 600 }}>
-                    <div style={{ width: '100%', marginBottom: 6 }}>
+                    <div data-training-feedback="strategy" data-frequency-state={strategyMix ? 'verified' : 'unavailable'} style={{ width: '100%', marginBottom: 6 }}>
+                        {strategyMix ? <>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-dim)', letterSpacing: 1.2, textTransform: 'uppercase' }}>
                                 GTO Strategy
@@ -6134,8 +10245,8 @@ function UniversalDynamicTable({
                                 if (significantActions >= 2) {
                                     return (
                                         <span style={{
-                                            fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-purple)',
-                                            background: 'rgba(168,85,247,0.12)', border: '1px solid rgba(168,85,247,0.25)',
+                                            fontSize: 12, fontWeight: 700, color: '#86daff',
+                                            background: 'rgba(86, 216, 255,0.12)', border: '1px solid rgba(86, 216, 255,0.25)',
                                             padding: '1px 6px', borderRadius: 4, letterSpacing: 0.5,
                                         }}>
                                             MIXED STRATEGY
@@ -6149,13 +10260,13 @@ function UniversalDynamicTable({
                             if (!opt) return null;
                             const optId = opt?.id || opt;
                             const text = typeof opt === 'string' ? opt : (opt?.text || opt?.label || 'Option');
-                            const freq = typeof computedFrequencies?.[optId] === 'number' ? computedFrequencies[optId] : 0;
+                            const freq = strategyMix[optId];
                             const isCorrect = optId === effectiveCorrectAnswer;
                             const isSelected = optId === selectedAnswer;
                             const actionType = detectActionType(text);
                             const barColor = isCorrect ? 'var(--sp-accent-green)' : isSelected ? (classConfig?.color || 'var(--sp-accent-red)') : ACTION_COLORS[actionType]?.border || 'var(--sp-fg-faint)';
                             return (
-                                <div key={optId} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+                                <div key={optId} data-frequency-action={optId} data-frequency-percent={freq} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
                                     <div style={{
                                         width: 72, fontSize: 12, fontWeight: 700, textAlign: 'right',
                                         color: isCorrect ? 'var(--sp-accent-green)' : isSelected ? (classConfig?.color || 'var(--sp-accent-red)') : 'var(--sp-fg-muted)',
@@ -6171,12 +10282,13 @@ function UniversalDynamicTable({
                                             style={{ height: '100%', background: barColor, borderRadius: 4, minWidth: freq > 0 ? 2 : 0 }}
                                         />
                                     </div>
-                                    <div style={{ width: 34, fontSize: 12, fontWeight: 800, textAlign: 'right', fontFamily: "'Inter', monospace", color: 'var(--sp-fg)' }}>
+                                    <div style={{ width: 34, fontSize: 12, fontWeight: 800, textAlign: 'right', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", color: 'var(--sp-fg)' }}>
                                         {freq}%
                                     </div>
                                 </div>
                             );
                         })}
+                        </> : <p>Solver Frequencies Unavailable For This Drill.</p>}
                     </div>
                     {/* Classification + EV Row */}
                     <div style={styles.feedbackTopRow}>
@@ -6195,14 +10307,14 @@ function UniversalDynamicTable({
                             <span style={{
                                 fontSize: 13, fontWeight: 800, color: classConfig?.color || 'var(--sp-accent-blue)',
                                 letterSpacing: 0.8, textTransform: 'uppercase',
-                                fontFamily: "'Inter', monospace",
+                                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                             }}>{classConfig?.label || 'Unknown'}</span>
                         </motion.div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <span style={{ fontSize: 12, color: 'var(--sp-fg-muted)' }}>EV:</span>
                             <span style={{
                                 fontSize: 14, fontWeight: 800,
-                                fontFamily: "'Inter', monospace",
+                                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                                 color: !evLossMeasured
                                     ? 'var(--sp-fg-muted)'
                                     : evLoss > 0
@@ -6261,10 +10373,10 @@ function UniversalDynamicTable({
                                 width: '100%',
                                 padding: '6px 10px',
                                 borderRadius: 8,
-                                background: 'rgba(251, 191, 36, 0.08)',
-                                border: '1px solid rgba(251, 191, 36, 0.35)',
+                                background: 'rgba(134, 218, 255, 0.08)',
+                                border: '1px solid rgba(134, 218, 255, 0.35)',
                                 fontSize: 12,
-                                color: '#fde68a',
+                                color: '#86daff',
                                 lineHeight: 1.45,
                             }}
                         >
@@ -6326,14 +10438,14 @@ function UniversalDynamicTable({
                                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                                     <div>
                                         <div style={{ fontSize: 12, color: 'var(--sp-fg-muted)', fontWeight: 600, letterSpacing: 0.8, textTransform: 'uppercase' }}>You</div>
-                                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-red)', fontFamily: "'Inter', monospace" }}>
+                                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-red)', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
                                             {selText} ({selEV >= 0 ? '+' : ''}{selEV.toFixed(2)} BB)
                                         </div>
                                     </div>
                                     <div style={{ color: 'var(--sp-fg-faint)', fontSize: 12 }}>→</div>
                                     <div>
                                         <div style={{ fontSize: 12, color: 'var(--sp-fg-muted)', fontWeight: 600, letterSpacing: 0.8, textTransform: 'uppercase' }}>Optimal</div>
-                                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-green)', fontFamily: "'Inter', monospace" }}>
+                                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-green)', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
                                             {corText} ({corEV >= 0 ? '+' : ''}{corEV.toFixed(2)} BB)
                                         </div>
                                     </div>
@@ -6344,7 +10456,7 @@ function UniversalDynamicTable({
                                     border: '1px solid rgba(239, 68, 68, 0.25)',
                                 }}>
                                     <div style={{ fontSize: 12, color: 'var(--sp-accent-red)', fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase', textAlign: 'center' }}>Cost</div>
-                                    <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--sp-accent-red)', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace", textAlign: 'center' }}>
+                                    <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--sp-accent-red)', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", textAlign: 'center' }}>
                                         -{evCost.toFixed(2)} BB
                                     </div>
                                 </div>
@@ -6358,7 +10470,7 @@ function UniversalDynamicTable({
                         data still yields {call:0, fold:0}, which drew an empty
                         titled box under the feedback -- visible as a blank "GTO
                         STRATEGY" panel on screen. */}
-                    {computedFrequencies && Object.values(computedFrequencies).some(v => Number(v) > 0) && (
+                    {strategyMix && (
                         <motion.div
                             initial={{ opacity: 0, y: 5 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -6394,14 +10506,14 @@ function UniversalDynamicTable({
                             {/* Stacked bar */}
                             <div style={{ display: 'flex', height: 14, borderRadius: 4, overflow: 'hidden', gap: 1, background: 'rgba(0,0,0,0.3)' }}>
                                 {options.filter(o => {
-                                    const f = computedFrequencies[o.id] || computedFrequencies[o.id?.toLowerCase()] || 0;
+                                    const f = strategyMix[o.id];
                                     return f > 0;
                                 }).sort((a, b) => {
-                                    const fa = computedFrequencies[a.id] || computedFrequencies[a.id?.toLowerCase()] || 0;
-                                    const fb = computedFrequencies[b.id] || computedFrequencies[b.id?.toLowerCase()] || 0;
+                                    const fa = strategyMix[a.id];
+                                    const fb = strategyMix[b.id];
                                     return fb - fa;
                                 }).map(opt => {
-                                    const freq = computedFrequencies[opt.id] || computedFrequencies[opt.id?.toLowerCase()] || 0;
+                                    const freq = strategyMix[opt.id];
                                     if (freq <= 0) return null;
                                     const actionType = detectActionType(typeof opt === 'object' ? (opt.text || '') : String(opt));
                                     const colors = ACTION_COLORS[actionType] || ACTION_COLORS.neutral;
@@ -6434,10 +10546,10 @@ function UniversalDynamicTable({
                             {/* Legend for small segments */}
                             <div style={{ display: 'flex', gap: 8, marginTop: 3, flexWrap: 'wrap', justifyContent: 'center' }}>
                                 {options.filter(o => {
-                                    const f = computedFrequencies[o.id] || computedFrequencies[o.id?.toLowerCase()] || 0;
+                                    const f = strategyMix[o.id];
                                     return f > 0;
                                 }).map(opt => {
-                                    const freq = computedFrequencies[opt.id] || computedFrequencies[opt.id?.toLowerCase()] || 0;
+                                    const freq = strategyMix[opt.id];
                                     const actionType = detectActionType(typeof opt === 'object' ? (opt.text || '') : String(opt));
                                     const colors = ACTION_COLORS[actionType] || ACTION_COLORS.neutral;
                                     const isOptimal = opt.id === effectiveCorrectAnswer;
@@ -6522,7 +10634,7 @@ function UniversalDynamicTable({
                                                 style={{ height: '100%', background: barColor, borderRadius: 3 }}
                                             />
                                         </div>
-                                        <div style={{ width: 44, fontSize: 12, fontWeight: 'bold', textAlign: 'right', fontFamily: "'Inter', monospace", color: ev >= 0 ? 'var(--sp-accent-green)' : 'var(--sp-accent-red)' }}>
+                                        <div style={{ width: 44, fontSize: 12, fontWeight: 'bold', textAlign: 'right', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", color: ev >= 0 ? 'var(--sp-accent-green)' : 'var(--sp-accent-red)' }}>
                                             {ev >= 0 ? '+' : ''}{ev.toFixed(2)}
                                         </div>
                                     </div>
@@ -6638,7 +10750,7 @@ function UniversalDynamicTable({
                         // TRAIN-FEEDBACK-SNAPSHOT-1: route through the snapshot so the guard
                         // validates against the question that was actually answered.
                         const explanationOk = explanationMatchesScenario(explanation, fScenario);
-                        const displayExplanation = (explanation && explanationOk) ? explanation : (() => {
+                        const displayExplanation = !strategyMix ? (fq?.explanation || `The answer for this drill is ${correctOpt}.`) : (explanation && explanationOk) ? explanation : (() => {
                             if (!moveClassification) return null;
                             if (moveClassification === 'best') {
                                 if (correctFreq >= 95) return `Perfect - ${correctOpt} is a pure play here. The solver always takes this action in this spot.`;
@@ -6693,12 +10805,14 @@ function UniversalDynamicTable({
                                     </button>
                                     {fq?.rawFrequencies && rangeModeGrid?.actionPresentation && (
                                         <button
+                                            type="button"
+                                            aria-pressed={showRangeGrid}
                                             onClick={() => setShowRangeGrid(!showRangeGrid)}
                                             style={{
                                                 padding: '4px 12px', borderRadius: 6,
-                                                background: showRangeGrid ? 'rgba(168, 85, 247, 0.15)' : 'rgba(168, 85, 247, 0.08)',
-                                                border: `1px solid rgba(168, 85, 247, ${showRangeGrid ? '0.4' : '0.25'})`,
-                                                color: 'var(--sp-accent-purple)', fontSize: 12, fontWeight: 700,
+                                                background: showRangeGrid ? 'rgba(86, 216, 255, 0.15)' : 'rgba(86, 216, 255, 0.08)',
+                                                border: `1px solid rgba(86, 216, 255, ${showRangeGrid ? '0.4' : '0.25'})`,
+                                                color: '#86daff', fontSize: 12, fontWeight: 700,
                                                 cursor: 'pointer', letterSpacing: 0.5,
                                             }}
                                         >
@@ -6739,7 +10853,7 @@ function UniversalDynamicTable({
 
                                                 {/* Phase 53: Hand category for context */}
                                                 {fq?.handCategory && (
-                                                    <div style={{ marginBottom: 4, fontSize: 12, fontStyle: 'italic', color: 'var(--sp-accent-purple)' }}>
+                                                    <div style={{ marginBottom: 4, fontSize: 12, fontStyle: 'italic', color: '#86daff' }}>
                                                         Your Hand: {fq.handCategory}
                                                     </div>
                                                 )}
@@ -6759,7 +10873,7 @@ function UniversalDynamicTable({
                                                         <strong style={{ color: 'var(--sp-accent-red)' }}>Your Pick:</strong>{' '}
                                                         {selectedOpt}
                                                         {selectedFreq > 0 ? (
-                                                            <span style={{ color: 'var(--sp-accent-orange)' }}> ({selectedFreq}% - Part Of The Mix But Suboptimal)</span>
+                                                            <span style={{ color: '#86daff' }}> ({selectedFreq}% - Part Of The Mix But Suboptimal)</span>
                                                         ) : (
                                                             <span style={{ color: 'var(--sp-accent-red)' }}> (0% - Not In The Solver's Strategy)</span>
                                                         )}
@@ -6776,7 +10890,7 @@ function UniversalDynamicTable({
                                                         background: 'rgba(249, 115, 22, 0.08)',
                                                         borderRadius: 6,
                                                         border: '1px solid rgba(249, 115, 22, 0.15)',
-                                                        color: 'var(--sp-accent-amber)', fontSize: 12,
+                                                        color: '#86daff', fontSize: 12,
                                                     }}>
                                                         {mistakeFeedback}
                                                     </div>
@@ -6786,10 +10900,10 @@ function UniversalDynamicTable({
                                                 {evLossMeasured && evLoss > 0 && selectedAnswer !== correctAnswer && (
                                                     <div style={{
                                                         marginBottom: 4, padding: '5px 8px',
-                                                        background: evLoss >= 0.5 ? 'rgba(239, 68, 68, 0.08)' : 'rgba(251, 191, 36, 0.06)',
+                                                        background: evLoss >= 0.5 ? 'rgba(239, 68, 68, 0.08)' : 'rgba(86, 216, 255, 0.06)',
                                                         borderRadius: 6,
-                                                        border: `1px solid ${evLoss >= 0.5 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(251, 191, 36, 0.12)'}`,
-                                                        fontSize: 12, color: evLoss >= 0.5 ? 'var(--sp-accent-red)' : 'var(--sp-accent-amber)', lineHeight: 1.5,
+                                                        border: `1px solid ${evLoss >= 0.5 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(86, 216, 255, 0.12)'}`,
+                                                        fontSize: 12, color: evLoss >= 0.5 ? 'var(--sp-accent-red)' : '#86daff', lineHeight: 1.5,
                                                     }}>
                                                         <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>EV IMPACT: </span>
                                                         {evLoss >= 1.0
@@ -6859,7 +10973,7 @@ function UniversalDynamicTable({
                                                                             {optText}
                                                                         </span>
                                                                         <span style={{
-                                                                            fontSize: 12, fontWeight: 700, fontFamily: "'Inter', monospace",
+                                                                            fontSize: 12, fontWeight: 700, fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                                                                             color: evNum >= 0 ? 'var(--sp-accent-green)' : 'var(--sp-accent-red)',
                                                                         }}>
                                                                             {evNum >= 0 ? '+' : ''}{evNum.toFixed(2)}
@@ -6896,9 +11010,9 @@ function UniversalDynamicTable({
                                 {structuredExplanation.concept && (
                                     <span style={{
                                         fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 10,
-                                        background: 'rgba(168, 85, 247, 0.12)',
-                                        border: '1px solid rgba(168, 85, 247, 0.25)',
-                                        color: 'var(--sp-accent-purple)', letterSpacing: 0.3,
+                                        background: 'rgba(86, 216, 255, 0.12)',
+                                        border: '1px solid rgba(86, 216, 255, 0.25)',
+                                        color: '#86daff', letterSpacing: 0.3,
                                     }}>
                                         {structuredExplanation.concept}
                                     </span>
@@ -6906,9 +11020,9 @@ function UniversalDynamicTable({
                                 {structuredExplanation.spotDifficulty && (
                                     <span style={{
                                         fontSize: 12, fontWeight: 700, padding: '2px 6px', borderRadius: 10,
-                                        background: structuredExplanation.spotDifficulty.difficulty >= 7 ? 'rgba(239,68,68,0.1)' : structuredExplanation.spotDifficulty.difficulty >= 4 ? 'rgba(251,191,36,0.1)' : 'rgba(34,197,94,0.1)',
-                                        color: structuredExplanation.spotDifficulty.difficulty >= 7 ? 'var(--sp-accent-red)' : structuredExplanation.spotDifficulty.difficulty >= 4 ? 'var(--sp-accent-amber)' : 'var(--sp-accent-green)',
-                                        border: '1px solid ' + (structuredExplanation.spotDifficulty.difficulty >= 7 ? 'rgba(239,68,68,0.2)' : structuredExplanation.spotDifficulty.difficulty >= 4 ? 'rgba(251,191,36,0.2)' : 'rgba(34,197,94,0.2)'),
+                                        background: structuredExplanation.spotDifficulty.difficulty >= 7 ? 'rgba(239,68,68,0.1)' : structuredExplanation.spotDifficulty.difficulty >= 4 ? 'rgba(86, 216, 255,0.1)' : 'rgba(34,197,94,0.1)',
+                                        color: structuredExplanation.spotDifficulty.difficulty >= 7 ? 'var(--sp-accent-red)' : structuredExplanation.spotDifficulty.difficulty >= 4 ? '#86daff' : 'var(--sp-accent-green)',
+                                        border: '1px solid ' + (structuredExplanation.spotDifficulty.difficulty >= 7 ? 'rgba(239,68,68,0.2)' : structuredExplanation.spotDifficulty.difficulty >= 4 ? 'rgba(86, 216, 255,0.2)' : 'rgba(34,197,94,0.2)'),
                                     }}>
                                         {structuredExplanation.spotDifficulty.label} ({structuredExplanation.spotDifficulty.difficulty}/10)
                                     </span>
@@ -6920,11 +11034,11 @@ function UniversalDynamicTable({
                             {structuredExplanation.takeaway && explanationMatchesScenario(structuredExplanation.takeaway, fScenario) && (
                                 <div style={{
                                     padding: '6px 10px', marginBottom: 6,
-                                    background: structuredExplanation.isCorrect ? 'rgba(34, 197, 94, 0.06)' : 'rgba(251, 191, 36, 0.06)',
+                                    background: structuredExplanation.isCorrect ? 'rgba(34, 197, 94, 0.06)' : 'rgba(86, 216, 255, 0.06)',
                                     borderRadius: 8,
-                                    border: `1px solid ${structuredExplanation.isCorrect ? 'rgba(34, 197, 94, 0.15)' : 'rgba(251, 191, 36, 0.15)'}`,
+                                    border: `1px solid ${structuredExplanation.isCorrect ? 'rgba(34, 197, 94, 0.15)' : 'rgba(86, 216, 255, 0.15)'}`,
                                     fontSize: 12, lineHeight: 1.5,
-                                    color: structuredExplanation.isCorrect ? 'var(--sp-accent-green)' : 'var(--sp-accent-amber)',
+                                    color: structuredExplanation.isCorrect ? 'var(--sp-accent-green)' : '#86daff',
                                 }}>
                                     <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, opacity: 0.8 }}>KEY TAKEAWAY: </span>
                                     {structuredExplanation.takeaway}
@@ -6943,8 +11057,8 @@ function UniversalDynamicTable({
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
                                         <span style={{
                                             fontSize: 12, fontWeight: 800, padding: '1px 5px', borderRadius: 3,
-                                            background: structuredExplanation.mistakeType.severity === 'high' ? 'rgba(239,68,68,0.2)' : 'rgba(251,191,36,0.15)',
-                                            color: structuredExplanation.mistakeType.severity === 'high' ? 'var(--sp-accent-red)' : 'var(--sp-accent-amber)',
+                                            background: structuredExplanation.mistakeType.severity === 'high' ? 'rgba(239,68,68,0.2)' : 'rgba(86, 216, 255,0.15)',
+                                            color: structuredExplanation.mistakeType.severity === 'high' ? 'var(--sp-accent-red)' : '#86daff',
                                         }}>
                                             {structuredExplanation.mistakeType.label}
                                         </span>
@@ -6960,7 +11074,7 @@ function UniversalDynamicTable({
                                     background: 'rgba(249, 115, 22, 0.06)',
                                     borderRadius: 8,
                                     border: '1px solid rgba(249, 115, 22, 0.15)',
-                                    fontSize: 12, lineHeight: 1.5, color: '#fdba74',
+                                    fontSize: 12, lineHeight: 1.5, color: '#86daff',
                                 }}>
                                     <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>PATTERN DETECTED: </span>
                                     {structuredExplanation.pattern.message}
@@ -7031,8 +11145,8 @@ function UniversalDynamicTable({
                                     const sc = fScenario;
                                     const r = getPositionReminder(sc.heroPosition || sc.position || '', sc.street || 'flop', sc.nodeType || '');
                                     if (!r || !r.tip) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(251,191,36,0.04)', borderRadius: 8, border: '1px solid rgba(251,191,36,0.1)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-amber)' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--sp-accent-amber)' }}>POSITION: </span>{r.tip}
+                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(86, 216, 255,0.04)', borderRadius: 8, border: '1px solid rgba(86, 216, 255,0.1)', fontSize: 12, lineHeight: 1.5, color: '#86daff' }}>
+                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: '#86daff' }}>POSITION: </span>{r.tip}
                                     </div>);
                                 } catch (_) { return null; }
                             })()}
@@ -7043,8 +11157,8 @@ function UniversalDynamicTable({
                                     if (!sc.texture && !sc.boardTexture) return null;
                                     const g = getTextureStrategyGuide(sc.texture || sc.boardTexture || '', sc.street || 'flop', sc.heroPosition || '', sc.villainPosition || '');
                                     if (!g || !g.strategy) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(168,85,247,0.04)', borderRadius: 8, border: '1px solid rgba(168,85,247,0.1)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-purple)' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--sp-accent-purple)' }}>TEXTURE: </span>{g.strategy}
+                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(86, 216, 255,0.04)', borderRadius: 8, border: '1px solid rgba(86, 216, 255,0.1)', fontSize: 12, lineHeight: 1.5, color: '#86daff' }}>
+                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: '#86daff' }}>TEXTURE: </span>{g.strategy}
                                     </div>);
                                 } catch (_) { return null; }
                             })()}
@@ -7056,7 +11170,7 @@ function UniversalDynamicTable({
                                     const spr = getSPRStrategyGuide(sc.potSize || sc.estimatedPot || 0, sc.stackDepth || sc.effectiveStack || 100);
                                     if (!spr || !spr.guidance) return null;
                                     return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(0,212,255,0.03)', borderRadius: 8, border: '1px solid rgba(0,212,255,0.08)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-cyan)' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--sp-accent-cyan)' }}>SPR: </span>{spr.spr && <span style={{ fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace", marginRight: 4 }}>{spr.spr.toFixed(1)}</span>}{spr.guidance}
+                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--sp-accent-cyan)' }}>SPR: </span>{spr.spr && <span style={{ fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", marginRight: 4 }}>{spr.spr.toFixed(1)}</span>}{spr.guidance}
                                     </div>);
                                 } catch (_) { return null; }
                             })()}
@@ -7103,7 +11217,7 @@ function UniversalDynamicTable({
                                     if (!eq) return null;
                                     const eqColor = eq.equity >= 60 ? 'var(--sp-accent-green)' : eq.equity >= 40 ? 'var(--sp-accent-amber)' : 'var(--sp-accent-red)';
                                     return (<div style={{ padding: '5px 10px', marginTop: 4, background: `${eqColor}06`, borderRadius: 8, border: `1px solid ${eqColor}15`, fontSize: 12, lineHeight: 1.5, color: eqColor }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>EQUITY: </span><span style={{ fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>{eq.equity}%</span> - {eq.rangeDescription}
+                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>EQUITY: </span><span style={{ fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>{eq.equity}%</span> - {eq.rangeDescription}
                                     </div>);
                                 } catch (_) { return null; }
                             })()}
@@ -7115,7 +11229,7 @@ function UniversalDynamicTable({
                                     const sc = fScenario;
                                     const drill = getRangeConstructionDrill(sc.heroPosition || 'CO', sc.nodeType?.includes('3bet') ? '3bet' : 'open');
                                     if (!drill) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(168,85,247,0.06)', borderRadius: 8, border: '1px solid rgba(168,85,247,0.15)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-purple)' }}>
+                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(86, 216, 255,0.06)', borderRadius: 8, border: '1px solid rgba(86, 216, 255,0.15)', fontSize: 12, lineHeight: 1.5, color: '#86daff' }}>
                                         <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>RANGE TIP: </span>{drill.tip}
                                     </div>);
                                 } catch (_) { return null; }
@@ -7128,7 +11242,7 @@ function UniversalDynamicTable({
                                     const sc = fScenario;
                                     const drill = getHandReadingDrill(sc.street || 'flop');
                                     if (!drill) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(245,158,11,0.06)', borderRadius: 8, border: '1px solid rgba(245,158,11,0.15)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-amber)' }}>
+                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(86, 216, 255,0.06)', borderRadius: 8, border: '1px solid rgba(86, 216, 255,0.15)', fontSize: 12, lineHeight: 1.5, color: '#86daff' }}>
                                         <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>HAND READING: </span>{drill.keyPrinciple}
                                     </div>);
                                 } catch (_) { return null; }
@@ -7264,15 +11378,15 @@ function UniversalDynamicTable({
                             style={{
                                 marginTop: 6, marginBottom: 6,
                                 padding: '8px 12px', borderRadius: 10,
-                                background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.08) 0%, rgba(59, 130, 246, 0.08) 100%)',
-                                border: '1px solid rgba(139, 92, 246, 0.2)',
+                                background: 'linear-gradient(135deg, rgba(86, 216, 255, 0.08) 0%, rgba(59, 130, 246, 0.08) 100%)',
+                                border: '1px solid rgba(86, 216, 255, 0.2)',
                             }}
                         >
                             {/* BUG FIX (TRAIN-FB-COPY-1): "Hand Complete — 1 STREET PLAYED" reads
                                 awkwardly. Map streetsPlayed to a natural-language summary. */}
                             <div style={{
                                 fontSize: 12, fontWeight: 700, letterSpacing: 1.2,
-                                textTransform: 'uppercase', color: 'var(--sp-accent-purple)', marginBottom: 6,
+                                textTransform: 'uppercase', color: '#86daff', marginBottom: 6,
                             }}>
                                 {(() => {
                                     const n = handSummary.streetsPlayed || 1;
@@ -7356,7 +11470,9 @@ function UniversalDynamicTable({
                         {onNextHand ? (
                             <>
                                 <motion.button
-                                    className="sp-training-next-button"
+                                    className="sp-training-next-button sd-button sd-primary"
+                                    data-training-next-decision
+                                    data-next-hand-prefetched={String(nextHandPrefetched)}
                                     onClick={onNextHand}
                                     initial={{ opacity: 0, y: 5 }}
                                     animate={{ opacity: 1, y: 0 }}
@@ -7372,22 +11488,26 @@ function UniversalDynamicTable({
                                         background: isMultiStreetActive
                                             ? 'linear-gradient(180deg, rgba(251, 146, 60, 0.25) 0%, rgba(251, 146, 60, 0.08) 100%)'
                                             : 'linear-gradient(180deg, rgba(34, 197, 94, 0.2) 0%, rgba(34, 197, 94, 0.06) 100%)',
-                                        color: isMultiStreetActive ? 'var(--sp-accent-orange)' : 'var(--sp-accent-green)',
+                                        color: 'var(--sd-text)',
                                         fontSize: 15, fontWeight: 800, cursor: 'pointer',
-                                        letterSpacing: 0.8, fontFamily: "'Inter', -apple-system, sans-serif",
+                                        letterSpacing: 0.8, fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                                         boxShadow: isMultiStreetActive
                                             ? '0 0 10px rgba(251,146,60,0.15)'
                                             : '0 0 10px rgba(34,197,94,0.12)',
                                     }}
                                 >
-                                    {isMultiStreetActive ? 'Next - Continue Hand →' : 'Next Question →'}
+                                    {isMultiStreetActive ? 'Continue Hand' : questionNumber >= totalQuestions ? 'See Results' : 'Next Question'}
                                 </motion.button>
                                 {!isMultiStreetActive && lastQuestionRef.current && (
                                     <motion.button
+                                        type="button"
+                                        data-replay-current-hand="true"
                                         onClick={() => {
+                                            answerSubmittedRef.current = false;
                                             setRetryActive(true);
                                             setSelectedAnswer(null);
-                                            if (onNextHand) onNextHand({ retry: true, retryQuestion: lastQuestionRef.current });
+                                            setFeedbackCollapsed(false);
+                                            if (onNextHand) onNextHand({ retry: true, retryQuestion: lastQuestionRef.current || question });
                                         }}
                                         initial={{ opacity: 0 }}
                                         animate={{ opacity: 1 }}
@@ -7395,17 +11515,76 @@ function UniversalDynamicTable({
                                         whileTap={{ scale: 0.95 }}
                                         style={{
                                             padding: '8px 16px', borderRadius: 8,
-                                            border: '1px solid rgba(255,255,255,0.1)',
-                                            background: 'rgba(255,255,255,0.03)',
-                                            color: 'var(--sp-fg-muted)', fontSize: 12, fontWeight: 600,
+                                            border: '1px solid rgba(134, 218, 255, 0.35)',
+                                            background: 'rgba(134, 218, 255, 0.08)',
+                                            color: '#86daff', fontSize: 12, fontWeight: 700,
                                             cursor: 'pointer',
                                         }}
                                     >
-                                        Retry
+                                        Practice Again
                                     </motion.button>
+                                )}
+                                {!isMultiStreetActive && lastQuestionRef.current && (
+                                    <div
+                                        data-replay-vs-archetype-strip="true"
+                                        data-active-replay-archetype={villainNodeLockProfile}
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            flexWrap: 'wrap',
+                                            gap: 6,
+                                            padding: '4px 8px',
+                                            borderRadius: 8,
+                                            background: 'rgba(13, 32, 54, 0.72)',
+                                            border: '1px solid rgba(134, 218, 255, 0.28)',
+                                        }}
+                                    >
+                                        <span style={{ fontSize: 12, fontWeight: 800, color: '#bdd0e2' }}>
+                                            Replay Vs:
+                                        </span>
+                                        {Object.values(VILLAIN_NODELOCK_PROFILES).map((prof) => {
+                                            const isProfActive = villainNodeLockProfile === prof.key;
+                                            return (
+                                                <button
+                                                    key={prof.key}
+                                                    type="button"
+                                                    data-replay-vs-archetype={prof.key}
+                                                    aria-pressed={isProfActive}
+                                                    onClick={() => {
+                                                        handleSelectVillainProfile(prof.key);
+                                                        answerSubmittedRef.current = false;
+                                                        setRetryActive(true);
+                                                        setSelectedAnswer(null);
+                                                        setFeedbackCollapsed(false);
+                                                        if (onNextHand) {
+                                                            onNextHand({
+                                                                retry: true,
+                                                                retryQuestion: lastQuestionRef.current || question,
+                                                                archetype: prof.key,
+                                                            });
+                                                        }
+                                                    }}
+                                                    style={{
+                                                        padding: '4px 8px',
+                                                        borderRadius: 6,
+                                                        fontSize: 12,
+                                                        fontWeight: 800,
+                                                        cursor: 'pointer',
+                                                        border: isProfActive ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.14)',
+                                                        background: isProfActive ? 'rgba(8, 124, 250, 0.28)' : 'rgba(255,255,255,0.04)',
+                                                        color: isProfActive ? '#86daff' : '#cbd5e1',
+                                                    }}
+                                                >
+                                                    {prof.label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
                                 )}
                                 {/* PHASE 6: Bookmark Button */}
                                 <motion.button
+                                    type="button"
+                                    aria-pressed={isCurrentBookmarked}
                                     onClick={toggleBookmark}
                                     initial={{ opacity: 0 }}
                                     animate={{ opacity: 1 }}
@@ -7413,9 +11592,9 @@ function UniversalDynamicTable({
                                     whileTap={{ scale: 0.95 }}
                                     style={{
                                         padding: '8px 16px', borderRadius: 8,
-                                        border: isCurrentBookmarked ? '1px solid rgba(251, 191, 36, 0.4)' : '1px solid rgba(255,255,255,0.1)',
-                                        background: isCurrentBookmarked ? 'rgba(251, 191, 36, 0.1)' : 'rgba(255,255,255,0.03)',
-                                        color: isCurrentBookmarked ? 'var(--sp-accent-amber)' : 'var(--sp-fg-muted)',
+                                        border: isCurrentBookmarked ? '1px solid rgba(86, 216, 255, 0.4)' : '1px solid rgba(255,255,255,0.1)',
+                                        background: isCurrentBookmarked ? 'rgba(86, 216, 255, 0.1)' : 'rgba(255,255,255,0.03)',
+                                        color: isCurrentBookmarked ? '#86daff' : 'var(--sp-fg-muted)',
                                         fontSize: 12, fontWeight: 600,
                                         cursor: 'pointer',
                                     }}
@@ -7426,6 +11605,126 @@ function UniversalDynamicTable({
                                     gameId={gameId}
                                     question={getFeedbackQuestion()}
                                 />
+                                <button
+                                    type="button"
+                                    data-share-training-spot="true"
+                                    data-share-spot-href={shareSpotHref}
+                                    onClick={handleShareTrainingSpot}
+                                    style={{
+                                        padding: '8px 14px',
+                                        borderRadius: 8,
+                                        border: '1px solid rgba(56, 189, 248, 0.48)',
+                                        background: 'rgba(56, 189, 248, 0.14)',
+                                        color: '#7dd3fc',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {shareCopiedToast ? 'Spot Link Copied!' : 'Share This Spot'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-challenge-spot-duel="true"
+                                    data-duel-challenge-href={duelChallengeHref}
+                                    onClick={handleChallengeSpotDuel}
+                                    style={{
+                                        padding: '8px 14px',
+                                        borderRadius: 8,
+                                        border: '1px solid rgba(134, 218, 255, 0.55)',
+                                        background: 'rgba(8, 124, 250, 0.18)',
+                                        color: '#86daff',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {duelChallengeCopied ? 'Async Duel Link Copied!' : 'Challenge Friend On This Spot'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-export-hand-history-btn="true"
+                                    aria-expanded={exportedHandHistoryOpen}
+                                    onClick={handleExportHandHistory}
+                                    style={{
+                                        padding: '8px 14px',
+                                        borderRadius: 8,
+                                        border: '1px solid rgba(52, 211, 153, 0.52)',
+                                        background: 'rgba(16, 185, 129, 0.15)',
+                                        color: '#6ee7b7',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {exportedHandHistoryOpen ? 'Hand History Exported' : 'Export Hand History'}
+                                </button>
+                                {exportedHandHistoryOpen && (
+                                    <pre
+                                        data-exported-hand-history-preview="true"
+                                        style={{
+                                            width: '100%',
+                                            margin: '4px 0 0',
+                                            padding: '8px 12px',
+                                            borderRadius: 8,
+                                            background: 'rgba(2, 6, 23, 0.92)',
+                                            border: '1px solid rgba(52, 211, 153, 0.45)',
+                                            color: '#a7f3d0',
+                                            fontSize: 12,
+                                            fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                                            whiteSpace: 'pre-wrap',
+                                            textAlign: 'left',
+                                        }}
+                                    >
+                                        {exportedHandHistoryText}
+                                    </pre>
+                                )}
+                                <button
+                                    type="button"
+                                    data-drill-similar-spot-cta="true"
+                                    data-similar-spot-href={drillSimilarSpotHref}
+                                    onClick={() => {
+                                        if (typeof window !== 'undefined') {
+                                            window.location.assign(drillSimilarSpotHref);
+                                        }
+                                    }}
+                                    style={{
+                                        padding: '8px 14px',
+                                        borderRadius: 7,
+                                        border: '1px solid #56d8ff',
+                                        background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
+                                        color: '#f4fbff',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Drill Similar Spot (10 Hands) →
+                                </button>
+                                <button
+                                    type="button"
+                                    data-drill-session-mistakes-cta="true"
+                                    data-mistake-target-variant={sessionMistakeTarget.variant}
+                                    data-mistake-target-street={sessionMistakeTarget.street}
+                                    data-mistake-target-position={sessionMistakeTarget.position}
+                                    onClick={() => {
+                                        if (typeof window !== 'undefined') {
+                                            window.location.assign(sessionMistakeTarget.href);
+                                        }
+                                    }}
+                                    style={{
+                                        padding: '8px 14px',
+                                        borderRadius: 8,
+                                        border: '1px solid rgba(134, 218, 255, 0.48)',
+                                        background: 'rgba(134, 218, 255, 0.14)',
+                                        color: '#86daff',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {`Fix My Mistakes From This Session (${sessionMistakeTarget.variant.toUpperCase()} · ${sessionMistakeTarget.street.toUpperCase()} · ${sessionMistakeTarget.position})`}
+                                </button>
                             </>
                         ) : (
                             /* PHASE 5: Post-Session Summary Dashboard */
@@ -7456,7 +11755,7 @@ function UniversalDynamicTable({
                                                 ? 'var(--sp-accent-red)'
                                                 : 'var(--sp-accent-amber)',
                                         },
-                                        { label: 'Streak', value: streak, color: 'var(--sp-accent-amber)' },
+                                        { label: 'Streak', value: streak, color: '#86daff' },
                                     ].map((stat, i) => (
                                         <div key={i} style={{
                                             textAlign: 'center', padding: '8px 0',
@@ -7489,6 +11788,110 @@ function UniversalDynamicTable({
                                         Review {sessionMistakesListRef.current.length} Mistake{sessionMistakesListRef.current.length > 1 ? 's' : ''}
                                     </motion.button>
                                 )}
+                                <button
+                                    type="button"
+                                    data-share-training-spot="true"
+                                    data-share-spot-href={shareSpotHref}
+                                    onClick={handleShareTrainingSpot}
+                                    style={{
+                                        width: '100%',
+                                        padding: '9px 14px',
+                                        borderRadius: 8,
+                                        border: '1px solid rgba(56, 189, 248, 0.52)',
+                                        background: 'rgba(56, 189, 248, 0.15)',
+                                        color: '#7dd3fc',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {shareCopiedToast ? 'Spot Link Copied!' : 'Share This Spot'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-challenge-spot-duel="true"
+                                    data-duel-challenge-href={duelChallengeHref}
+                                    onClick={handleChallengeSpotDuel}
+                                    style={{
+                                        width: '100%',
+                                        padding: '9px 14px',
+                                        borderRadius: 8,
+                                        border: '1px solid rgba(134, 218, 255, 0.55)',
+                                        background: 'rgba(8, 124, 250, 0.18)',
+                                        color: '#86daff',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {duelChallengeCopied ? 'Async Duel Link Copied!' : 'Challenge Friend On This Spot'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-export-hand-history-btn="true"
+                                    aria-expanded={exportedHandHistoryOpen}
+                                    onClick={handleExportHandHistory}
+                                    style={{
+                                        width: '100%',
+                                        padding: '9px 14px',
+                                        borderRadius: 8,
+                                        border: '1px solid rgba(52, 211, 153, 0.52)',
+                                        background: 'rgba(16, 185, 129, 0.15)',
+                                        color: '#6ee7b7',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {exportedHandHistoryOpen ? 'Hand History Exported' : 'Export Hand History'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-drill-similar-spot-cta="true"
+                                    data-similar-spot-href={drillSimilarSpotHref}
+                                    onClick={() => {
+                                        if (typeof window !== 'undefined') {
+                                            window.location.assign(drillSimilarSpotHref);
+                                        }
+                                    }}
+                                    style={{
+                                        padding: '8px 14px',
+                                        borderRadius: 7,
+                                        border: '1px solid #56d8ff',
+                                        background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
+                                        color: '#f4fbff',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Drill Similar Spot (10 Hands) →
+                                </button>
+                                <button
+                                    type="button"
+                                    data-drill-session-mistakes-cta="true"
+                                    data-mistake-target-variant={sessionMistakeTarget.variant}
+                                    data-mistake-target-street={sessionMistakeTarget.street}
+                                    data-mistake-target-position={sessionMistakeTarget.position}
+                                    onClick={() => {
+                                        if (typeof window !== 'undefined') {
+                                            window.location.assign(sessionMistakeTarget.href);
+                                        }
+                                    }}
+                                    style={{
+                                        width: '100%',
+                                        padding: '9px 14px',
+                                        borderRadius: 8,
+                                        border: '1px solid rgba(134, 218, 255, 0.52)',
+                                        background: 'rgba(134, 218, 255, 0.15)',
+                                        color: '#86daff',
+                                        fontSize: 12,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {`Fix My Mistakes From This Session (${sessionMistakeTarget.variant.toUpperCase()} · ${sessionMistakeTarget.street.toUpperCase()} · ${sessionMistakeTarget.position})`}
+                                </button>
                             </motion.div>
                         )}
                     </div>
@@ -7534,7 +11937,7 @@ function UniversalDynamicTable({
                             )}
                             <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--sp-accent-red)' }}>You: {mk.selectedAnswer ?? '-'}</div>
                             <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--sp-accent-green)' }}>Correct: {mk.correctAnswer ?? '-'}</div>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-amber)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                                 {mk.classification || 'mistake'}
                                 {mk.evLossMeasured === true && Number.isFinite(mk.evLoss)
                                     ? ` · ${mk.evLoss > 0 ? '-' : ''}${mk.evLoss.toFixed(2)} BB`
@@ -7590,7 +11993,7 @@ const styles = {
         display: 'flex',
         flexDirection: 'column',
         background: 'linear-gradient(135deg,#122732 0%,#071019 47%,#102833 100%)',
-        fontFamily: "'Inter', -apple-system, sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         overflow: 'hidden',
     },
 
@@ -7652,7 +12055,7 @@ const styles = {
         letterSpacing: 0.2,
         cursor: 'pointer',
         whiteSpace: 'nowrap',
-        fontFamily: "'Inter', -apple-system, sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     },
 
     // #48: icon-only on a phone. Same tap target, same aria-label, 101px back.
@@ -7677,7 +12080,7 @@ const styles = {
         fontSize: 'clamp(12px, 3.2vw, 15px)',
         fontWeight: 800,
         color: 'var(--sp-accent-cyan)',
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         textTransform: 'uppercase',
         letterSpacing: 2.2,
         textShadow: '0 0 12px rgba(0,212,255,0.35)',
@@ -7704,21 +12107,21 @@ const styles = {
         letterSpacing: 1,
     },
 
-    // Gold pill (template: XP) and cyan pill (template: diamonds).
+    // Ice-Blue pill (template: XP) and cyan pill (template: diamonds).
     xpPill: {
         display: 'inline-flex',
         alignItems: 'center',
         gap: 5,
         padding: '4px 10px',
         borderRadius: 999,
-        background: 'rgba(226,175,58,0.10)',
-        border: '1px solid rgba(226,175,58,0.55)',
-        boxShadow: '0 0 10px rgba(226,175,58,0.15)',
+        background: 'rgba(134,218,255,0.10)',
+        border: '1px solid rgba(134,218,255,0.55)',
+        boxShadow: '0 0 10px rgba(134,218,255,0.15)',
         lineHeight: 1,
     },
 
     xpPillIcon: {
-        color: '#e2af3a',
+        color: '#86daff',
         fontSize: 12,
         lineHeight: 1,
     },
@@ -7744,7 +12147,7 @@ const styles = {
     xpPillValue: {
         fontSize: 12,
         fontWeight: 800,
-        fontFamily: "'Inter', monospace",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         lineHeight: 1,
     },
 
@@ -7771,30 +12174,29 @@ const styles = {
     // ── THE QUESTION PANEL — full width, above the table.
     questionPanel: {
         flexShrink: 0,
-        margin: '8px 10px 6px',
-        padding: '11px 16px',
-        borderRadius: 14,
-        background: 'linear-gradient(180deg, rgba(10,11,15,0.98) 0%, rgba(4,5,8,0.99) 100%)',
-        border: '1.5px solid rgba(0,212,255,0.55)',
+        margin: '3px 10px 2px',
+        padding: '5px 12px',
+        borderRadius: 10,
+        background: 'linear-gradient(180deg, rgba(10,20,34,0.96) 0%, rgba(4,10,18,0.98) 100%)',
+        border: '1px solid rgba(134,218,255,0.45)',
         boxShadow: [
-            '0 0 18px rgba(0,212,255,0.26)',
-            '0 0 46px rgba(0,212,255,0.10)',
-            'inset 0 1px 0 rgba(255,255,255,0.05)',
+            '0 0 14px rgba(0,212,255,0.18)',
+            'inset 0 1px 0 rgba(255,255,255,0.08)',
         ].join(', '),
         textAlign: 'center',
     },
 
     questionPanelText: {
-        fontSize: 'clamp(13px, 4.1vw, 19px)',
+        fontSize: 'clamp(13px, 3.8vw, 17px)',
         fontWeight: 800,
-        lineHeight: 1.34,
+        lineHeight: 1.28,
         color: '#ffffff',
         letterSpacing: 0.1,
         textShadow: '0 1px 6px rgba(0,0,0,0.85)',
     },
 
     questionPanelContext: {
-        marginTop: 5,
+        marginTop: 2,
         fontSize: 12,
         fontWeight: 800,
         letterSpacing: 1.3,
@@ -7806,7 +12208,7 @@ const styles = {
         fontSize: 14,
         fontWeight: 'bold',
         color: 'var(--sp-fg)',
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         textTransform: 'uppercase',
         letterSpacing: 1.5,
     },
@@ -7830,7 +12232,7 @@ const styles = {
     scoreValue: {
         fontSize: 16,
         fontWeight: 800,
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         lineHeight: 1,
     },
 
@@ -7884,7 +12286,7 @@ const styles = {
     streakText: {
         fontSize: 12,
         fontWeight: 'bold',
-        color: 'var(--sp-accent-amber)',
+        color: '#86daff',
     },
 
     // ── TABLE AREA — Phase 17e: Fill ALL available space, overflow hidden
@@ -7986,7 +12388,7 @@ const styles = {
         fontWeight: 800,
         color: 'var(--sp-fg-muted)',
         letterSpacing: 0.5,
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     },
 
     questionPrompt: {
@@ -8074,9 +12476,9 @@ const styles = {
         transition: 'background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease',
     },
     modeButtonRng: {
-        background: 'rgba(168,85,247,0.22)',
-        color: '#c084fc',
-        boxShadow: 'inset 0 0 12px rgba(168,85,247,0.35)',
+        background: 'rgba(86, 216, 255,0.22)',
+        color: '#86daff',
+        boxShadow: 'inset 0 0 12px rgba(86, 216, 255,0.35)',
     },
     modeButtonStudy: {
         background: 'rgba(0,212,255,0.18)',
@@ -8124,7 +12526,7 @@ const styles = {
         fontSize: 12,
         fontWeight: 800,
         letterSpacing: 0.6,
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         fontVariantNumeric: 'tabular-nums',
     },
 
@@ -8214,7 +12616,7 @@ const styles = {
         fontSize: 12,
         fontWeight: 'bold',
         color: 'var(--sp-fg-muted)',
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         textAlign: 'center',
         whiteSpace: 'nowrap',
         background: '#2a2a32',
@@ -8240,7 +12642,7 @@ const styles = {
         padding: '8px 0',
         border: 'none',
         cursor: 'pointer',
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         transition: 'all 0.15s ease',
     },
     settingsBtn: {
@@ -8253,7 +12655,7 @@ const styles = {
         fontWeight: 600,
         cursor: 'pointer',
         textAlign: 'left',
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     },
 
     badgeLabel: {
@@ -8323,7 +12725,7 @@ const styles = {
         color: 'var(--sp-fg)',
         fontSize: 16,
         fontWeight: 800,
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         zIndex: 3,
         display: 'flex',
         flexDirection: 'column',
@@ -8384,7 +12786,7 @@ const styles = {
         fontWeight: 700,
         letterSpacing: 0.6,
         whiteSpace: 'nowrap',
-        fontFamily: "'Inter', monospace",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         boxShadow: '0 0 12px rgba(0,212,255,0.12)',
     },
 
@@ -8392,7 +12794,9 @@ const styles = {
     potOverlayRow: {
         display: 'flex',
         justifyContent: 'center',
-        gap: 6,
+        flexWrap: 'wrap',
+        maxWidth: 168,
+        gap: 4,
         marginTop: 2,
     },
 
@@ -8400,10 +12804,10 @@ const styles = {
         fontSize: 12,
         color: 'var(--sp-fg-muted)',
         background: 'rgba(255,255,255,0.06)',
-        padding: '1px 6px',
+        padding: '1px 5px',
         borderRadius: 4,
         fontWeight: '600',
-        letterSpacing: 0.5,
+        letterSpacing: 0.3,
     },
 
     // GAP-5: Progress bar
@@ -8562,13 +12966,13 @@ const styles = {
     // ── ACTION BAR (GTO Wizard-style — adapts to 2-9 buttons)
     actionBar: {
         display: 'grid',
-        gap: 8,
+        gap: 6,
         // #48: the "YOUR ACTION" indicator is absolutely positioned against this
         // bar and used to hang ABOVE it at top:-20, straight through whatever
         // sat there — measured on production it overlapped the hint text by 7px.
         // Reserving the strip inside the bar's own padding is the only placement
         // that cannot collide with a sibling whose height it does not control.
-        padding: '22px 12px 12px',
+        padding: '14px 12px 6px',
         flexShrink: 0,
     },
 
@@ -8586,7 +12990,7 @@ const styles = {
         minHeight: 54,
         fontSize: 14,
         fontWeight: 800,
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         textTransform: 'uppercase',
         letterSpacing: '0.5px',
         background: 'var(--sp-fg-faint)',
@@ -8693,7 +13097,7 @@ const styles = {
     evLossValue: {
         color: 'var(--sp-accent-red)',
         fontWeight: 'bold',
-        fontFamily: "'Inter', 'Courier New', monospace",
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     },
 
     feedbackExplanation: {

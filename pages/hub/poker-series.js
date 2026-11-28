@@ -13,6 +13,7 @@ import dynamic from 'next/dynamic';
 import FullScreenPageOverlay from '../../src/components/ui/FullScreenPageOverlay';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
@@ -32,6 +33,7 @@ import { buildSeriesDirectorySchema, serializePokerJsonLd } from '../../src/lib/
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hubPageSchema';
 import { normalizeJsonLdGraph } from '../../src/components/seo/SEOHead';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 
 const POKER_SERIES_FAQS = [
     {
@@ -54,16 +56,16 @@ const MapErrorBoundary = dynamic(() => import('../../src/components/poker-near-m
 
 // ─── Tour Colors ───
 const TOUR_COLORS = {
-    'WSOP':    { bg: 'linear-gradient(135deg, #c9a227, #8b6914)', text: '#000', border: '#c9a227', fill: '#c9a227' },
+    'WSOP':    { bg: 'linear-gradient(135deg, #38bdf8, #14638b)', text: '#000', border: '#38bdf8', fill: '#38bdf8' },
     'WPT':     { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626', fill: '#dc2626' },
-    'WSOPC':   { bg: 'linear-gradient(135deg, #c9a227, #8b6914)', text: '#000', border: '#c9a227', fill: '#c9a227' },
+    'WSOPC':   { bg: 'linear-gradient(135deg, #38bdf8, #14638b)', text: '#000', border: '#38bdf8', fill: '#38bdf8' },
     'MSPT':    { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6', fill: '#3b82f6' },
     'RGPS':    { bg: 'linear-gradient(135deg, #059669, #047857)', text: '#fff', border: '#10b981', fill: '#10b981' },
-    'PGT':     { bg: 'linear-gradient(135deg, #7c3aed, #5b21b6)', text: '#fff', border: '#8b5cf6', fill: '#8b5cf6' },
+    'PGT':     { bg: 'linear-gradient(135deg, #2f7fe0, #2184b6)', text: '#fff', border: '#4f9cff', fill: '#4f9cff' },
     'DSE':     { bg: 'linear-gradient(135deg, #0891b2, #0e7490)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'MPT':     { bg: 'linear-gradient(135deg, #4338ca, #312e81)', text: '#fff', border: '#818cf8', fill: '#818cf8' },
-    'LIPS':    { bg: 'linear-gradient(135deg, #be185d, #831843)', text: '#fff', border: '#ec4899', fill: '#ec4899' },
-    'VENETIAN':{ bg: 'linear-gradient(135deg, #854d0e, #713f12)', text: '#fff', border: '#d97706', fill: '#d97706' },
+    'LIPS':    { bg: 'linear-gradient(135deg, #1887be, #185f83)', text: '#fff', border: '#5aa9ff', fill: '#5aa9ff' },
+    'VENETIAN':{ bg: 'linear-gradient(135deg, #075985, #0c4a6e)', text: '#fff', border: '#38bdf8', fill: '#0284c7' },
     'default': { bg: 'linear-gradient(135deg, #374151, #1f2937)', text: '#fff', border: '#4b5563', fill: '#6b7280' }
 };
 
@@ -87,12 +89,12 @@ const TOUR_LOGO_MAP = {
 };
 
 const SERIES_TYPE_INFO = {
-    major:      { label: 'Major', color: '#c9a227' },
+    major:      { label: 'Major', color: '#38bdf8' },
     circuit:    { label: 'Circuit', color: '#3b82f6' },
-    high_roller:{ label: 'High Roller', color: '#8b5cf6' },
+    high_roller:{ label: 'High Roller', color: '#4f9cff' },
     regional:   { label: 'Regional', color: '#10b981' },
-    grassroots: { label: 'Grassroots', color: '#f59e0b' },
-    charity:    { label: 'Charity', color: '#ec4899' },
+    grassroots: { label: 'Grassroots', color: '#38bdf8' },
+    charity:    { label: 'Charity', color: '#5aa9ff' },
 };
 
 // ─── Helpers ───
@@ -202,15 +204,15 @@ function deriveVenueBadge(series, seriesName) {
 function deriveSeriesCategory(seriesName, city) {
     const n = ((seriesName || '') + ' ' + (city || '')).toLowerCase();
     if (/\b(card house|card room|cardroom|lounge|poker room|poker lounge|tcl\b|tch\b|lodge|hustler|bay 101|kings|lucky hearts|peppermill|bicycle|commerce|garden|rivers casino|harlow|foxhole|bestbet|parx|prime social|social poker|elite poker|live poker classic)\b/.test(n))
-        return { label: 'Card Room', color: '#8b5cf6' };
+        return { label: 'Card Room', color: '#4f9cff' };
     if (/\b(park|downs|kennel|track|meadow|racing|fairground)\b/.test(n))
-        return { label: 'Card Room', color: '#8b5cf6' };
+        return { label: 'Card Room', color: '#4f9cff' };
     if (/\b(charity|benefit|foundation)\b/.test(n))
-        return { label: 'Charity', color: '#ec4899' };
+        return { label: 'Charity', color: '#5aa9ff' };
     if (/\b(online|social club)\b/.test(n))
         return { label: 'Poker Club', color: '#06b6d4' };
     // Everything else is hosted by a casino
-    return { label: 'Casino', color: '#f59e0b' };
+    return { label: 'Casino', color: '#38bdf8' };
 }
 
 function isSeriesLive(start, end, now) {
@@ -770,11 +772,11 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
             <Head>
                 <title>Live Poker Series Directory | Smarter.Poker</title>
                 <meta name="description" content="Browse all live and upcoming poker tournament series. Filter by tour (WSOP, WPT, MSPT, RGPS), date, buy-in, and location." />
-                <link rel="canonical" href="https://smarter.poker/hub/poker-series" />
-                <link rel="alternate" type="text/markdown" title="Markdown" href="https://smarter.poker/hub/poker-series.md" />
-                <meta property="og:title" content="Poker Series Directory | Smarter.Poker" />
-                <meta property="og:description" content="Live and upcoming poker series tracked in real-time. Find your next big tournament." />
-                <meta property="og:url" content="https://smarter.poker/hub/poker-series" />
+                <link key="canonical" rel="canonical" href="https://smarter.poker/hub/poker-series" />
+                <link key="alternate-markdown" rel="alternate" type="text/markdown" title="Markdown" href="https://smarter.poker/hub/poker-series.md" />
+                <meta key="og-title" property="og:title" content="Poker Series Directory | Smarter.Poker" />
+                <meta key="og-description" property="og:description" content="Live and upcoming poker series tracked in real-time. Find your next big tournament." />
+                <meta key="og-url" property="og:url" content="https://smarter.poker/hub/poker-series" />
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd(directorySchema) }} />
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd({
                     '@context': 'https://schema.org',
@@ -823,8 +825,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 <main data-pnm-secondary-foundation="interaction-v1">
 
                 {/* ═══ PAGE TITLE ═══ */}
-                <div className="pnm-title-bar">
-                    <h1 className="pnm-title">POKER SERIES</h1>
+                <div className="pnm-title-bar pnm-sd-titlebar">
+                    <div className="smarterdesign"><PnmImageHeader route="series" /></div>
                     <p className="pnm-subtitle">
                         {filteredSeries.length} Series &bull; {liveCount == null ? 'Status Updating' : `${liveCount} Live Now`} &bull; {totalEvents} Events
                     </p>
@@ -837,7 +839,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 ref={searchInputRef}
                                 type="text"
                                 className="tours-search-bar-input outline-none focus:outline-none focus:ring-0"
-                                placeholder="Search Series, Venues, Cities, States... (Ctrl+K)"
+                                placeholder="Search Series, Venues Or Cities"
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
                                 onFocus={() => setSearchFocused(true)}
@@ -935,7 +937,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             uniformColor="#ffffff"
                             clusterTourStops={true}
                             mapEyebrow="Series circuit map"
-                            mapTitle="Poker series destinations"
+                            mapTitle="Poker Series Destinations"
                             mapDetail={`${seriesVenuesForMap.length} series locations · select a marker for schedules`}
                             onOpenIframeModal={(url, title) => setIframeModal({ isOpen: true, url: safeHref(url), title })}
                         />
@@ -948,7 +950,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 <strong>{filteredSeries.length}</strong> {filteredSeries.length === 1 ? 'Series' : 'Series Found'}
                                 {liveCount > 0 && <span className="tours-stops-count"> &bull; {liveCount} Live Now</span>}
                                 {totalEvents > 0 && <span className="tours-stops-count"> &bull; {totalEvents} Events</span>}
-                                {searchQuery && <span className="tours-results-query"> &mdash; &ldquo;{searchQuery}&rdquo;</span>}
+                                {searchQuery && <span className="tours-results-query"> &bull; Matching &ldquo;{searchQuery}&rdquo;</span>}
                                 {dateRange !== 'all' && <span className="tours-results-query"> &bull; {{
                                     '7d': 'Next 7 Days', '14d': 'Next 2 Weeks', '30d': 'Next 30 Days',
                                     '60d': 'Next 2 Months', '90d': 'Next 3 Months', '6m': 'Next 6 Months', '1y': 'Next Year'
@@ -989,7 +991,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             <div className="tours-empty">
                                 <PokerNearMeConsoleIcon name="info" className="tours-glyph" />
                                 <h3>No Matching Series</h3>
-                                <p>No Series Match Your Current filters{searchQuery ? ` for "${searchQuery}"` : ''}{dateRange !== 'all' ? ` within ${{'7d':'7 days','14d':'2 weeks','30d':'30 days','60d':'2 months','90d':'3 months','6m':'6 months','1y':'1 year'}[dateRange]}` : ''}.</p>
+                                <p>No Series Match Your Current Filters{searchQuery ? ` for "${searchQuery}"` : ''}{dateRange !== 'all' ? ` within ${{'7d':'7 days','14d':'2 weeks','30d':'30 days','60d':'2 months','90d':'3 months','6m':'6 months','1y':'1 year'}[dateRange]}` : ''}.</p>
                                 <button className="tours-empty-reset" onClick={resetFilters}>
                                     Reset All Filters
                                 </button>
@@ -1082,17 +1084,17 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                                     <PokerNearMeConsoleIcon name="location" className="tour-card-glyph" />
                                                     {live && (
                                                         <span style={{ color: '#22c55e', fontWeight: 700, fontSize: 12, letterSpacing: '0.3px' }}>
-                                                            LIVE NOW
+                                                            Live Now
                                                         </span>
                                                     )}
                                                     {upcoming && !live && (
                                                         <span style={{ color: '#60a5fa', fontWeight: 700, fontSize: 12, letterSpacing: '0.3px' }}>
-                                                            UPCOMING
+                                                            Upcoming
                                                         </span>
                                                     )}
                                                     {!live && !upcoming && (
                                                         <span style={{ color: '#9aa8b5', fontWeight: 600, fontSize: 12 }}>
-                                                            SCHEDULED
+                                                            Scheduled
                                                         </span>
                                                     )}
                                                 </div>
@@ -1274,6 +1276,13 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             </section>
                         )}
 
+                        <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+                            <SmarterAccountUnlockGate
+                                variant="live-venue-intel"
+                                context="hub-poker-series"
+                                redirectPath="/hub/poker-series"
+                            />
+                        </div>
                         <FaqSection faqs={POKER_SERIES_FAQS} />
                         <HubPageSummary page="poker-series" />
                 </main>
@@ -1511,7 +1520,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         border-radius: 50%;
                         border: none;
                         background: rgba(255,255,255,0.08);
-                        color: rgba(148,163,184,0.6);
+                        color: #9fbacc;
                         display: flex;
                         align-items: center;
                         justify-content: center;
@@ -1599,7 +1608,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         border: 1.5px solid transparent;
                         cursor: pointer;
                         transition: all 0.2s;
-                        color: rgba(148,163,184,0.65);
+                        color: #9fbacc;
                         position: relative;
                         text-align: left;
                     }
@@ -1662,7 +1671,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         color: rgba(255,255,255,0.5);
                         margin-bottom: 4px;
                         padding: 0 2px;
-                        text-transform: uppercase;
                         letter-spacing: 0.5px;
                     }
                     .sidebar-select {
@@ -1740,7 +1748,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     }
                     .tours-results-count {
                         font-size: 14px;
-                        color: rgba(148,163,184,0.7);
+                        color: #9fbacc;
                     }
                     .tours-results-count strong {
                         color: #ffffff;
@@ -1756,7 +1764,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-size: 12px;
                         font-weight: 700;
                         letter-spacing: 0.035em;
-                        text-transform: uppercase;
                     }
                     .pnm-source-state__signal {
                         width: 7px;
@@ -1772,8 +1779,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     .pnm-source-state--cached .pnm-source-state__signal,
                     .pnm-source-state--error .pnm-source-state__signal,
                     .pnm-source-state--degraded .pnm-source-state__signal {
-                        background: #f4b942;
-                        box-shadow: 0 0 10px rgba(244, 185, 66, 0.62);
+                        background: #46b7f0;
+                        box-shadow: 0 0 10px rgba(70, 183, 240, 0.62);
                     }
                     .pnm-source-state time {
                         color: #aeb9c8;
@@ -1783,10 +1790,10 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     .pnm-source-state button {
                         min-height: 32px;
                         padding: 5px 10px;
-                        border: 1px solid rgba(244, 185, 66, 0.42);
+                        border: 1px solid rgba(70, 183, 240, 0.42);
                         border-radius: 5px;
-                        background: rgba(244, 185, 66, 0.08);
-                        color: #f6cf7b;
+                        background: rgba(70, 183, 240, 0.08);
+                        color: #7dccf4;
                         font: inherit;
                         cursor: pointer;
                     }
@@ -1887,7 +1894,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-weight: 700;
                         letter-spacing: 0.14em;
                         text-shadow: 0 0 6px rgba(49,168,255,0.55), 0 1px 2px rgba(0,0,0,0.85);
-                        text-transform: uppercase;
                     }
                     .series-more__list {
                         display: grid;
@@ -1925,7 +1931,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-weight: 600;
                         letter-spacing: 0.08em;
                         text-align: right;
-                        text-transform: uppercase;
                         white-space: nowrap;
                     }
                     a.series-more__link:active .series-more__name {
@@ -2019,7 +2024,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         text-shadow:
                             0 0 6px rgba(49,168,255,0.55),
                             0 1px 2px rgba(0,0,0,0.85);
-                        text-transform: uppercase;
                     }
                     .tour-code-badge[data-known='true'] span {
                         font-size: 14px;
@@ -2087,7 +2091,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-size: 12px;
                         font-weight: 700;
                         letter-spacing: 0.08em;
-                        text-transform: uppercase;
                     }
                     .tour-card-tags .tour-region-tag:first-child {
                         padding-left: 0;
@@ -2121,7 +2124,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-size: 12px;
                         font-weight: 700;
                         color: #9aa8b5;
-                        text-transform: uppercase;
                         letter-spacing: 0.5px;
                         margin-bottom: 8px;
                     }
@@ -2186,22 +2188,28 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         align-items: center;
                         justify-content: center;
                         padding: 0 18px;
-                        border: 0;
-                        border-radius: 0;
-                        background: transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center / 100% 100% no-repeat;
-                        box-shadow: none;
                         color: #e4e7ec;
                         font-size: 12px;
                         font-weight: 800;
                         letter-spacing: 0.1em;
                         text-decoration: none;
                         text-shadow: 0 1px 0 #050607, 0 2px 4px rgba(0,0,0,0.85);
-                        text-transform: uppercase;
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+                        background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box;
+                        border-radius: 0;
+                        box-shadow: none;
+                        color: #f2f7ff;
                     }
                     .tour-action-btn.primary {
-                        background-image: url('/images/pnm-console/painted-controls-v1/button-primary.png');
                         color: #f4f7fb;
                         text-shadow: 0 0 8px rgba(140,210,255,0.85), 0 2px 4px rgba(0,0,0,0.7);
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;
+                        background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box;
+                        border-radius: 0;
+                        box-shadow: none;
+                        color: #ffffff;
                     }
                     .tour-action-btn:active {
                         filter: brightness(1.2);
@@ -2314,7 +2322,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         inset: 0;
                         background:
                             radial-gradient(ellipse at 20% 20%, rgba(59, 130, 246, 0.12) 0%, transparent 50%),
-                            radial-gradient(ellipse at 80% 80%, rgba(139, 92, 246, 0.08) 0%, transparent 50%),
+                            radial-gradient(ellipse at 80% 80%, rgba(79,156,255, 0.08) 0%, transparent 50%),
                             radial-gradient(ellipse at 50% 50%, rgba(6, 182, 212, 0.06) 0%, transparent 60%),
                             linear-gradient(180deg, #020408 0%, #0a1628 30%, #0d1b2a 50%, #0a1628 70%, #020408 100%);
                         z-index: -2;

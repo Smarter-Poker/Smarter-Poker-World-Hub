@@ -12,10 +12,12 @@ import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import StopScheduleModal from '../../../src/components/tours/StopScheduleModal';
 import { busEmit, eventBus, EventType } from '../../../src/engine/EventBus';
 import TourPageSummary from '../../../src/components/seo/TourPageSummary';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import { tourSeo, tourSchema, registryCodeForTour, tourCanonical } from '../../../src/lib/seo/tourPageSeo';
 import { DeepRouteNotice } from '../../../src/components/poker-near-me/DeepRouteSignalDeck';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from '../../../src/components/poker-near-me/PokerNearMeConsole';
@@ -23,9 +25,9 @@ import tourSourceRegistry from '../../../data/tour-source-registry.json';
 
 
 const TOUR_COLORS = {
-  'WSOP': { bg: '#b9943f', text: '#05080c', tone: 'gold' },
+  'WSOP': { bg: '#3f90b9', text: '#05080c', tone: 'gold' },
   'WPT': { bg: '#123753', text: '#f4f7fb', tone: 'blue' },
-  'WSOPC': { bg: '#b9943f', text: '#05080c', tone: 'gold' },
+  'WSOPC': { bg: '#3f90b9', text: '#05080c', tone: 'gold' },
   'MSPT': { bg: '#123753', text: '#f4f7fb', tone: 'blue' },
   'RGPS': { bg: '#123753', text: '#f4f7fb', tone: 'blue' },
   'PGT': { bg: '#123753', text: '#f4f7fb', tone: 'blue' },
@@ -612,6 +614,9 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
         }}
       />
       <PokerNearMeFamilyNav />
+      <div className="smarterdesign pnm-sd-top">
+        <PnmImageHeader route="tours" title="Poker Tour" heading="p" />
+      </div>
 
       <HamburgerMenu
           isOpen={menuOpen}
@@ -1150,6 +1155,14 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
                 </div>
               </div>
             </PokerNearMePanelShell>
+            <div style={{ marginTop: 24 }}>
+              <SmarterAccountUnlockGate
+                variant="live-venue-intel"
+                context="tour-detail-page"
+                title={`Track ${tour.tour_name} Stops, Guarantees & Late Reg Alerts Free`}
+                redirectPath={seo?.canonical || '/hub/poker-series'}
+              />
+            </div>
           </>
         )}
       </main>
@@ -1167,10 +1180,10 @@ const styles = `
     --tour-black-raised: #071018;
     --tour-silver: #c6d0db;
     --tour-muted: #8f9aa8;
-    --tour-dim: #65717f;
+    --tour-dim: #9fbacc;
     --tour-blue: #31a8ff;
     --tour-blue-soft: #8fd4ff;
-    --tour-gold: #d6b76a;
+    --tour-gold: #6ab2d6;
     --tour-alert: #ff5b6e;
   }
 
@@ -1209,16 +1222,23 @@ const styles = `
   body.world-poker-near-me .tour-page .sp-tab,
   body.world-poker-near-me .tour-page .tour-action,
   body.world-poker-near-me .tour-page .notif-btn {
-    border: 0 !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box !important;
     border-radius: 0 !important;
-    background: transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center / contain no-repeat !important;
     box-shadow: none !important;
+    color: #f2f7ff !important;
   }
 
   body.world-poker-near-me .tour-page .sp-tab-active,
   body.world-poker-near-me .tour-page .tour-action.follow-btn,
   body.world-poker-near-me .tour-page .notif-btn {
-    background-image: url('/images/pnm-console/painted-controls-v1/button-primary.png') !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch !important;
+    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
   }
 
   body.world-poker-near-me .tour-page .sp-filter-bar {
@@ -1230,9 +1250,10 @@ const styles = `
   body.world-poker-near-me .tour-page .sp-filter-input,
   body.world-poker-near-me .tour-page .sp-filter-select {
     height: auto !important;
-    border: 0 !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    background: #06111d padding-box !important;
     border-radius: 0 !important;
-    background: transparent url('/images/pnm-console/painted-controls-v1/search-well.webp') center / contain no-repeat !important;
     box-shadow: none !important;
   }
 
@@ -1299,7 +1320,6 @@ const styles = `
     font-size: 22px;
     font-weight: 800;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   .tour-header__body {
@@ -1335,7 +1355,6 @@ const styles = `
     color: var(--tour-dim);
     font: 700 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .breadcrumb-link {
@@ -1396,19 +1415,19 @@ const styles = `
     align-items: center;
     justify-content: center;
     gap: 7px;
-    aspect-ratio: 348 / 114;
     padding: 0 17px;
-    border: 0;
-    border-radius: 0;
-    background: transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center / contain no-repeat;
-    box-shadow: none;
     color: var(--tour-silver);
     cursor: pointer;
     font: 800 12px/1 var(--font-rajdhani), Rajdhani, sans-serif;
     letter-spacing: 0.1em;
     text-shadow: 0 1px 0 #000;
-    text-transform: uppercase;
     touch-action: manipulation;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box;
+    border-radius: 0;
+    box-shadow: none;
+    color: #f2f7ff;
   }
 
   .tour-action {
@@ -1419,8 +1438,13 @@ const styles = `
   .tour-action.follow-btn,
   .sp-tab-active,
   .notif-btn {
-    background-image: url('/images/pnm-console/painted-controls-v1/button-primary.png');
     color: #f4f7fb;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;
+    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box;
+    border-radius: 0;
+    box-shadow: none;
+    color: #ffffff;
   }
 
   .tour-action:active,
@@ -1480,7 +1504,6 @@ const styles = `
     color: var(--tour-muted);
     font: 800 12px/1 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.13em;
-    text-transform: uppercase;
   }
 
   .tour-code-badge[data-tone='gold'] {
@@ -1576,7 +1599,6 @@ const styles = `
     color: var(--tour-blue-soft);
     font: 800 12px/1 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.13em;
-    text-transform: uppercase;
   }
 
   .sp-stop-next .sp-stop-status-label {
@@ -1608,7 +1630,6 @@ const styles = `
     color: var(--tour-blue-soft);
     font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.07em;
-    text-transform: uppercase;
   }
 
   .sp-filter-bar {
@@ -1622,13 +1643,14 @@ const styles = `
   .sp-filter-select {
     min-width: 0;
     min-height: 44px;
-    border: 0;
-    border-radius: 0;
-    background: transparent url('/images/pnm-console/painted-controls-v1/search-well.webp') center / contain no-repeat;
-    box-shadow: none;
     color: #f4f7fb;
     font: 700 13px/1 var(--font-inter), Inter, sans-serif;
     outline: 0;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: #06111d padding-box;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .sp-filter-input {
@@ -1682,7 +1704,6 @@ const styles = `
     color: var(--tour-dim);
     font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .sp-event-row {
@@ -1843,7 +1864,6 @@ const styles = `
     font-weight: 800;
     letter-spacing: 0.06em;
     line-height: 1.15;
-    text-transform: uppercase;
   }
 
   .series-count {
@@ -1893,7 +1913,6 @@ const styles = `
 
   .sp-stop-type-badge {
     flex: 0 0 auto;
-    text-transform: uppercase;
   }
 
   .sp-stype-current {
@@ -1942,7 +1961,6 @@ const styles = `
     color: var(--tour-dim);
     font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.09em;
-    text-transform: uppercase;
   }
 
   .about-value,
@@ -2023,7 +2041,6 @@ const styles = `
     color: var(--tour-blue-soft);
     font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .activity-type-badge[data-activity-type='result'] {
@@ -2091,6 +2108,7 @@ const styles = `
     flex: 0 0 204px;
     width: 204px;
     max-width: 100%;
+    min-height: 44px;
   }
 
   .notif-enabled {
@@ -2100,7 +2118,6 @@ const styles = `
     color: var(--tour-blue-soft);
     font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   @media (max-width: 760px) {
@@ -2211,7 +2228,6 @@ const styles = `
       color: var(--tour-dim);
       font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
       letter-spacing: 0.05em;
-      text-transform: uppercase;
     }
 
     .sp-col-buyin::before { content: 'Buy-In'; }

@@ -19,15 +19,23 @@ import { busEmit } from '../../engine/EventBus';
 import HintButtons, { applyHint } from './HintButtons';
 import GhostOpponent from './GhostOpponent';
 import TriviaAnswerOption from './TriviaAnswerOption';
+import TriviaCardText from './TriviaCardText';
+import TriviaQuestionProgress from './TriviaQuestionProgress';
+import TriviaNetworkBanner from './TriviaNetworkBanner';
 import ReportQuestionButton from './ReportQuestionButton';
 import { toTitleCase } from '../../lib/trivia/titleCase';
+import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
 import * as audio from '../../lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../lib/trivia/triviaHaptics';
 import useVIP from '../../hooks/useVIP';
 import useTriviaTimer from '../../hooks/useTriviaTimer';
+import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
+import { isTriviaAutoAdvanceEnabled } from '../../hooks/useTriviaPreferenceRuntime';
 
 
 // ══ Escalating stake values per question ══
 const STAKE_VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; // 55 total possible
+const POST_ADVANCE_TAP_GUARD_MS = 220;
 
 /** Sentinels stored in answers[] for questions the player never answered. */
 const SKIP_SENTINELS = new Set([-1, -2]);
@@ -96,6 +104,8 @@ export default function TriviaGame({
     enableReport = false,
     reportToken = null,
     reportSessionId = null,
+    reportAccountId = null,
+    accountId = null,
     onQuestionReported = null,
     onRetry = null,
     onInvalidQuestionRefresh = null,
@@ -129,6 +139,11 @@ export default function TriviaGame({
     const [invalidQuestionError, setInvalidQuestionError] = useState(null);
     const [invalidQuestionNeedsRefresh, setInvalidQuestionNeedsRefresh] = useState(false);
     const [isInvalidSkipPending, setIsInvalidSkipPending] = useState(false);
+    // Synchronous ref lock prevents same-frame double-taps from overwriting
+    // pendingAnswerRef or double-submitting before React commits isLocked.
+    const answerLockRef = useRef(false);
+    // Brief post-advance tap guard prevents an Arcade auto-advance tap slip.
+    const postAdvanceGuardUntilRef = useRef(0);
     const { isVip } = useVIP();
     const [reduceMotion] = useState(prefersReducedMotion);
 
@@ -156,6 +171,7 @@ export default function TriviaGame({
     // ══ NEW: Game active state for ghost opponent ══
     const [isGameActive, setIsGameActive] = useState(true);
     const [correctCount, setCorrectCount] = useState(recoveredCorrectCount);
+    const [questionOutcomes, setQuestionOutcomes] = useState([]);
 
     // ══ NEW: Audio mute ══
     const [muted, setMuted] = useState(audio.isMuted());
@@ -318,6 +334,9 @@ export default function TriviaGame({
     // Keep refs in sync with state (for auto-complete closure)
     useEffect(() => { answersRef.current = answers; }, [answers]);
     useEffect(() => { streakRef.current = streak; }, [streak]);
+    useEffect(() => {
+        preloadTriviaDeckAhead(questions, currentIndex);
+    }, [questions, currentIndex]);
 
     // Auto-complete game when timer expires (arcade mode).
     // Phase 67: completedRef guard prevents double-onComplete race. Race
@@ -365,9 +384,15 @@ export default function TriviaGame({
     // one. Factored out so the server path replays exactly the same effects
     // once the verdict arrives instead of duplicating this block.
     const applyVerdict = (correct, index, newAnswers) => {
+        setQuestionOutcomes((prev) => {
+            const next = [...prev];
+            next[currentIndex] = correct ? 'correct' : 'wrong';
+            return next;
+        });
         if (correct) {
             // ── CORRECT ──
             audio.correctChime();
+            triggerTriviaHaptic('correct');
             setShowCorrectFlash(true);
             safeSetTimeout(() => setShowCorrectFlash(false), 500);
             busEmit.decisionCorrect(streak + 1);
@@ -407,13 +432,14 @@ export default function TriviaGame({
                 particleCount: isFireMode ? 30 : 12,
                 spread: 50,
                 origin: { y: 0.7 },
-                colors: isFireMode ? ['#f02849', '#ff5b6e', '#ffd700'] : ['#35d95a', '#45adff'],
+                colors: isFireMode ? ['#f02849', '#ff5b6e', '#86daff'] : ['#35d95a', '#45adff'],
                 disableForReducedMotion: true,
             });
 
         } else {
             // ── WRONG ──
             audio.wrongBuzz();
+            triggerTriviaHaptic('wrong');
             setShowWrongShake(true);
             safeSetTimeout(() => setShowWrongShake(false), 400);
             busEmit.decisionIncorrect(streak);
@@ -482,10 +508,37 @@ export default function TriviaGame({
         }
     };
 
-    const selectAnswer = (index) => {
-        if (isLocked || selectedAnswer !== null) return;
+    // Release the synchronous answer lock only once the next question renders,
+    // and enforce a brief post-advance tap guard in Arcade auto-advance mode.
+    useEffect(() => {
+        answerLockRef.current = false;
+        if (isArcadeMode && currentIndex > recoveredIndex) {
+            postAdvanceGuardUntilRef.current = Date.now() + POST_ADVANCE_TAP_GUARD_MS;
+        }
+    }, [currentIndex, isArcadeMode, recoveredIndex]);
 
+    const retryPendingAnswer = () => {
+        const pending = pendingAnswerRef.current;
+        if (!serverGrader || !pending || answerRequestRef.current || !isGameActive || completedRef.current) return;
+        if (verdictsRef.current[pending.questionIndex]) {
+            pendingAnswerRef.current = null;
+            return;
+        }
+        if (typeof onRetry === 'function') onRetry('answer');
+        submitServerAnswer(pending);
+    };
+
+    const selectAnswer = (index) => {
+        if (
+            answerLockRef.current
+            || isLocked
+            || selectedAnswer !== null
+            || Date.now() < postAdvanceGuardUntilRef.current
+        ) return;
+
+        answerLockRef.current = true;
         audio.chipClick();
+        triggerTriviaHaptic('tap');
         setSelectedAnswer(index);
         setIsLocked(true);
 
@@ -619,7 +672,7 @@ export default function TriviaGame({
 
         fireConfetti({
             particleCount: 100, spread: 70, origin: { y: 0.5 },
-            colors: ['#ffd700', '#1877f2', '#35d95a'],
+            colors: ['#86daff', '#1877f2', '#35d95a'],
             disableForReducedMotion: true,
         });
 
@@ -649,33 +702,35 @@ export default function TriviaGame({
     const cashOutBtnRef = useRef(null);
     const answerConfirmed = !serverGrader || Boolean(verdicts[currentIndex]);
     const canAdvanceQuestion = selectedAnswer !== null && answerConfirmed && !isAnswerPending;
+
+    useTriviaKeyboardControls({
+        enabled: Boolean(currentQuestion),
+        optionCount: currentQuestion?.options?.length || 0,
+        canSelect: selectedAnswer === null && !isLocked && Boolean(currentQuestion),
+        canAdvance: !isArcadeMode && canAdvanceQuestion,
+        eliminatedIndices: eliminatedOptions,
+        onSelectOption: selectAnswer,
+        onAdvance: advanceQuestion,
+    });
+
+    const isCorrectReveal = !isArcadeMode
+        && canAdvanceQuestion
+        && revealedCorrectIndex !== null
+        && selectedAnswer === revealedCorrectIndex;
+
+    useEffect(() => {
+        if (!isCorrectReveal || !isTriviaAutoAdvanceEnabled()) return undefined;
+        const timer = window.setTimeout(() => {
+            advanceQuestion();
+        }, 1100);
+        return () => window.clearTimeout(timer);
+    }, [isCorrectReveal, currentIndex]);
+
     const onGameKeyDown = (e) => {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         const target = e.target;
-        if (target?.closest?.('button, a, input, textarea, select, summary, [contenteditable="true"], [role="dialog"], [aria-modal="true"]')) return;
-
-        const key = e.key;
-
-        // Shortcuts are intentionally scoped to the focused gameplay surface;
-        // typing or activating header, dialog and report controls cannot answer.
-        if (selectedAnswer === null && !isLocked && currentQuestion) {
-            let idx = -1;
-            if (/^[1-9]$/.test(key)) idx = parseInt(key, 10) - 1;
-            else if (/^[a-jA-J]$/.test(key)) idx = key.toLowerCase().charCodeAt(0) - 97;
-            if (idx >= 0 && idx < (currentQuestion.options?.length || 0) && !eliminatedOptions.includes(idx)) {
-                e.preventDefault();
-                selectAnswer(idx);
-                return;
-            }
-        }
-
-        if ((key === 'Enter' || key === ' ') && !isArcadeMode && canAdvanceQuestion) {
-            e.preventDefault();
-            advanceQuestion();
-            return;
-        }
-
-        if (key === 'Escape' && cashOutBtnRef.current) {
+        if (target?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"], [aria-modal="true"]')) return;
+        if (e.key === 'Escape' && cashOutBtnRef.current) {
             e.preventDefault();
             cashOutBtnRef.current.focus();
         }
@@ -684,7 +739,7 @@ export default function TriviaGame({
     const getDifficultyInk = (difficulty) => {
         switch (difficulty) {
             case 'easy': return 'tc-ink--green';
-            case 'medium': return 'tc-ink--gold';
+            case 'medium': return 'tc-ink--cyan';
             case 'hard': return 'tc-ink--red';
             default: return 'tc-ink--muted';
         }
@@ -741,7 +796,7 @@ export default function TriviaGame({
         : currentQuestion.explanation;
 
     const stakeForQuestion = STAKE_VALUES[Math.min(currentIndex, STAKE_VALUES.length - 1)] * multiplier;
-    const clockInk = timeRemaining <= 10 ? 'tc-ink--red' : 'tc-ink--gold';
+    const clockInk = timeRemaining <= 10 ? 'tc-ink--red' : 'tc-ink--cyan';
     const latestFloat = floatingDiamonds.length > 0 ? floatingDiamonds[floatingDiamonds.length - 1] : null;
     // One live status line replaces the old popups. Priority: the outcome
     // that matters most to the player right now.
@@ -752,7 +807,7 @@ export default function TriviaGame({
             : showStreakLost
                 ? { text: 'Streak Lost!', ink: 'tc-ink--red', role: 'status' }
                 : showCombo
-                    ? { text: `${streak} In A Row!${multiplier > 1 ? ` ${multiplier}X` : ''}`, ink: 'tc-ink--gold', role: 'status' }
+                    ? { text: `${streak} In A Row!${multiplier > 1 ? ` ${multiplier}X` : ''}`, ink: 'tc-ink--cyan', role: 'status' }
                     : null;
 
     return (
@@ -770,51 +825,49 @@ export default function TriviaGame({
                 {`Question ${currentIndex + 1} of ${questions.length}. ${correctCount} correct so far.`}
             </div>
 
-            {/* ════ Progress, clock and stakes: rows on the glass ════ */}
-            <ul className="tc-rows trivia-game__rows">
-                <li className="tc-row">
-                    <span className="tc-row__label">Question</span>
-                    <span className="tc-row__value question-count">
-                        {currentIndex + 1} Of {questions.length}
+            <TriviaNetworkBanner
+                hasPendingRetry={Boolean(serverGrader && answerError && pendingAnswerRef.current && !verdicts[currentIndex])}
+                isRetrying={isAnswerPending}
+                onRetryNow={retryPendingAnswer}
+                onReconnect={retryPendingAnswer}
+            />
+
+            {/* ════ Clean single-row playing header + slim progress ticker ════ */}
+            <div className="trivia-play-topbar">
+                <div className="trivia-play-topbar__row">
+                    <span className="trivia-play-topbar__count question-count">
+                        Question {currentIndex + 1} Of {questions.length}
                     </span>
-                </li>
-                {timeLimit && (
-                    <li className="tc-row trivia-game__clock-row">
-                        <span className="tc-row__label">Time Left</span>
-                        <span className={`tc-row__value trivia-game__clock ${clockInk}`}>
-                            {Math.floor(Math.max(0, timeRemaining) / 60)}:{String(Math.max(0, timeRemaining) % 60).padStart(2, '0')}
-                        </span>
-                        {/* Time pressure was purely visual. Announce at the
-                            10s and 5s marks (and only then) so screen-reader
-                            users are not spammed once per second. */}
-                        <span className="trivia-sr-only" role="timer" aria-live="assertive">
-                            {timeRemaining === 10 || timeRemaining === 5
-                                ? `${timeRemaining} seconds remaining`
-                                : ''}
-                        </span>
-                    </li>
-                )}
-                {enableStakes && (
-                    <li className={`tc-row stakes-bar ${showBust ? 'busted' : ''}`}>
-                        <span className="tc-row__label">Diamonds At Risk</span>
-                        <span className={`tc-row__value stake-value ${showBust ? 'tc-ink--red' : 'tc-ink--gold'}`}>
-                            {stakePot}
-                        </span>
-                    </li>
-                )}
-                {enableStakes && multiplier > 1 && (
-                    <li className="tc-row">
-                        <span className="tc-row__label">Multiplier</span>
-                        <span className="tc-row__value tc-ink--gold">{multiplier}X</span>
-                    </li>
-                )}
-                {isFireMode && (
-                    <li className="tc-row">
-                        <span className="tc-row__label">Streak</span>
-                        <span className="tc-row__value tc-ink--red">Fire Mode {streak} In A Row</span>
-                    </li>
-                )}
-            </ul>
+                    <div className="trivia-play-topbar__badges">
+                        {timeLimit && (
+                            <span className={`trivia-play-topbar__badge trivia-game__clock ${clockInk}`}>
+                                {Math.floor(Math.max(0, timeRemaining) / 60)}:{String(Math.max(0, timeRemaining) % 60).padStart(2, '0')}
+                                <span className="trivia-sr-only" role="timer" aria-live="assertive">
+                                    {timeRemaining === 10 || timeRemaining === 5
+                                        ? `${timeRemaining} seconds remaining`
+                                        : ''}
+                                </span>
+                            </span>
+                        )}
+                        {enableStakes && (
+                            <span className={`trivia-play-topbar__badge stakes-bar stake-value ${showBust ? 'busted tc-ink--red' : 'tc-ink--cyan'}`}>
+                                {stakePot} Diamonds{multiplier > 1 ? ` · ${multiplier}X` : ''}
+                            </span>
+                        )}
+                        {isFireMode && (
+                            <span className="trivia-play-topbar__badge tc-ink--red">
+                                {streak} Streak
+                            </span>
+                        )}
+                    </div>
+                </div>
+                <TriviaQuestionProgress
+                    total={questions.length}
+                    currentIndex={currentIndex}
+                    outcomes={questionOutcomes}
+                    label={`Question ${currentIndex + 1} Of ${questions.length}`}
+                />
+            </div>
 
             {/* ════ Ghost Opponent ════ */}
             {enableGhostOpponent && (
@@ -838,7 +891,7 @@ export default function TriviaGame({
                 {flash ? (
                     <p className={`trivia-game__flash-text ${flash.ink}`} role={flash.role}>{flash.text}</p>
                 ) : latestFloat ? (
-                    <p key={latestFloat.id} className={`trivia-game__flash-text tc-ink--gold ${reduceMotion ? '' : 'is-rising'}`}>
+                    <p key={latestFloat.id} className={`trivia-game__flash-text tc-ink--green ${reduceMotion ? '' : 'is-rising'}`}>
                         +{latestFloat.value} Diamonds
                     </p>
                 ) : null}
@@ -846,33 +899,38 @@ export default function TriviaGame({
 
             {/* ════ Question ════ */}
             <div key={currentIndex} className="question-card">
-                <div className="question-meta">
-                    <span className="category tc-label">{getCategoryName(currentQuestion.category)}</span>
-                    <span className={`difficulty ${getDifficultyInk(currentQuestion.difficulty)}`}>
-                        {toTitleCase(currentQuestion.difficulty || '')}
-                    </span>
-                    {enableStakes && (
-                        <span className="question-stake tc-ink--gold">
+                {enableStakes && (
+                    <div className="question-meta">
+                        <span className="question-stake tc-ink--cyan">
                             {stakeForQuestion} Diamonds
                         </span>
-                    )}
-                </div>
+                    </div>
+                )}
 
                 {/* Question Text */}
-                <h2 className="question-text">{toTitleCase(currentQuestion.question)}</h2>
+                <h2 className="question-text">
+                    <TriviaCardText text={currentQuestion.question} formatText={toTitleCase} structured />
+                </h2>
 
                 {/* Answer Options: the shared console answer control, so every
                     Trivia surface prints selected, correct, incorrect and
                     removed states the same way. Nothing is revealed until the
                     verdict exists (revealedCorrectIndex stays null). */}
-                <div className="options">
+                <div
+                    className="options"
+                    style={{ minHeight: '248px' }}
+                    aria-busy={isAnswerPending}
+                    data-pending={isAnswerPending ? 'true' : 'false'}
+                >
                     {currentQuestion.options.map((option, index) => {
                         const revealed = selectedAnswer !== null && revealedCorrectIndex !== null;
                         return (
                             <TriviaAnswerOption
-                                key={index}
+                                key={`${currentQuestion.id}-${index}`}
                                 index={index}
                                 option={toTitleCase(option)}
+                                rawOption={option}
+                                formatText={toTitleCase}
                                 selectedAnswer={selectedAnswer}
                                 correctIndex={revealed ? revealedCorrectIndex : -1}
                                 showResult={revealed}
@@ -980,7 +1038,9 @@ export default function TriviaGame({
                         </button>
                         {showExplanation && (
                             <div className="explanation-content">
-                                <p className="trivia-console-copy">{currentExplanation}</p>
+                                <p className="trivia-console-copy">
+                                    <TriviaCardText text={currentExplanation} cardStyle="mini" />
+                                </p>
                             </div>
                         )}
                     </div>
@@ -1000,7 +1060,7 @@ export default function TriviaGame({
                     {canCashOut && (
                         <button
                             type="button"
-                            className="cash-out-btn tc-word tc-ink--gold"
+                            className="cash-out-btn tc-word tc-ink--cyan"
                             onClick={handleCashOut}
                             ref={cashOutBtnRef}
                             aria-label={`Cash Out ${stakePot} Diamonds And End The Game`}
@@ -1024,6 +1084,7 @@ export default function TriviaGame({
                             questionId={currentQuestion.id}
                             userToken={reportToken}
                             sessionId={reportSessionId}
+                            accountId={reportAccountId || accountId}
                             onDone={onQuestionReported}
                         />
                     ) : null}

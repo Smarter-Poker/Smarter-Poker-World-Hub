@@ -16,8 +16,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderMRatioCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const M_RATIO_BENCHMARK_TABLE = [
   {
@@ -115,6 +121,15 @@ export default function MRatioCalculatorPage({
     if (q.hph !== undefined) setHandsPerHour(Math.max(10, Math.min(90, Number(q.hph) || 28)));
   }, [router.isReady, router.query]);
 
+  useSolvedSpotUrlSync({
+    stack,
+    sb,
+    bb,
+    ante,
+    players,
+    avg: avgStack,
+  });
+
   const metrics = useMemo(() => {
     const safeStack = Math.max(1, Number(stack) || 24000);
     const safeSb = Math.max(1, Number(sb) || 400);
@@ -152,12 +167,12 @@ export default function MRatioCalculatorPage({
         'Strict Push-Or-Fold Mode: Open-Shove All Profitable Nash Hands Directly To Maximize First-In Fold Equity.';
     } else if (effectiveM <= 10) {
       zoneLabel = 'Orange Zone M 6-10';
-      zoneColor = '#fb923c';
+      zoneColor = '#e2e8f0';
       zoneStrategy =
         'Re-Steal & Stop-And-Go Zone: Tighten Speculative Calls And Look For 15BB-22BB 3-Bet All-In Re-Steal Spots Over Late-Position Opens.';
     } else if (effectiveM <= 20) {
       zoneLabel = 'Yellow Zone M 10-20';
-      zoneColor = '#f2b84b';
+      zoneColor = '#38bdf8';
       zoneStrategy =
         'Active Steal Zone: Attack Medium Stacks On Bubbles, Fold Small Pairs To 3-Bets, And Preserve 3-Bet Jam Leverage.';
     }
@@ -259,7 +274,7 @@ export default function MRatioCalculatorPage({
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#f2b84b',
+                color: '#38bdf8',
                 background: '#101a20',
                 border: '1px solid #334155',
                 borderRadius: '2px',
@@ -277,9 +292,30 @@ export default function MRatioCalculatorPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> Dan Harrington <strong>M-Ratio</strong> Divides Your Chip Stack By The Cost Of One Full Orbit (<strong>Small Blind + Big Blind + Orbit Antes</strong>). Multiply M By <strong>(Players At Table / 10)</strong> To Compute <strong>Effective M</strong> For Short-Handed Tables, And Divide Your Stack By The Tournament Average To Track Your <strong>Q-Ratio</strong>.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> Dan Harrington <strong>M-Ratio</strong> Divides Your Chip Stack By The Cost Of One Full Orbit (<strong>Small Blind + Big Blind + Orbit Antes</strong>). Multiply M By <strong>(Players At Table / 10)</strong> To Compute <strong>Effective M</strong> For Short-Handed Tables, And Divide Your Stack By The Tournament Average To Track Your <strong>Q-Ratio</strong>.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Tournament M-Ratio And Q-Ratio Calculator"
+              toolPath={canonicalPath}
+              summaryText={`Stack ${metrics.safeStack} (${metrics.stackBb}BB) At ${metrics.safeSb}/${metrics.safeBb}/${metrics.safeAnte} (${metrics.safePlayers}-Handed): M = ${metrics.mRatio} | Effective M = ${metrics.effectiveM} (${metrics.zoneLabel}) | Q-Ratio = ${metrics.qRatio}`}
+              presets={[
+                { id: 'green_deep', label: 'Green Zone Deep Stack (60,000 At 400/800/800)', stack: 60000, sb: 400, bb: 800, ante: 800, players: 9, avg: 45000 },
+                { id: 'orange_re_steal', label: 'Orange Zone Re-Steal (16,000 At 500/1000/1000)', stack: 16000, sb: 500, bb: 1000, ante: 1000, players: 9, avg: 35000 },
+                { id: 'red_push_fold', label: 'Red Zone Push/Fold (11,000 At 1000/2000/2000)', stack: 11000, sb: 1000, bb: 2000, ante: 2000, players: 8, avg: 48000 },
+                { id: 'ft_short_5h', label: 'Final Table 5-Handed (120,000 At 5000/10000/10000)', stack: 120000, sb: 5000, bb: 10000, ante: 10000, players: 5, avg: 240000 },
+              ]}
+              onSelectPreset={(p) => {
+                setStack(p.stack);
+                setSb(p.sb);
+                setBb(p.bb);
+                setAnte(p.ante);
+                setPlayers(p.players);
+                setAvgStack(p.avg);
+              }}
+            />
+          </>
         )}
 
         <section
@@ -319,7 +355,7 @@ export default function MRatioCalculatorPage({
               { label: 'Hero Chip Stack', val: stack, set: setStack, step: 1000, color: '#34d399' },
               { label: 'Small Blind', val: sb, set: setSb, step: 100, color: '#f8fafc' },
               { label: 'Big Blind', val: bb, set: setBb, step: 100, color: '#f8fafc' },
-              { label: 'Big Blind Ante (Orbit Ante)', val: ante, set: setAnte, step: 100, color: '#f2b84b' },
+              { label: 'Big Blind Ante (Orbit Ante)', val: ante, set: setAnte, step: 100, color: '#38bdf8' },
               { label: 'Average Stack At Table', val: avgStack, set: setAvgStack, step: 1000, color: '#25c8ff' },
               { label: 'Level Duration (Minutes)', val: levelMins, set: setLevelMins, step: 5, color: '#f8fafc' },
               { label: 'Hands Dealt Per Hour', val: handsPerHour, set: setHandsPerHour, step: 2, color: '#f8fafc' },
@@ -403,11 +439,11 @@ export default function MRatioCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Q-Ratio (Vs Average Stack)
               </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 Q = {metrics.qRatio}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -438,6 +474,26 @@ export default function MRatioCalculatorPage({
           </div>
         </section>
 
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="m-ratio-calculator"
+              toolName="Tournament M-Ratio & Q-Ratio Calculator"
+              eyebrow="Free MTT Zone Cloud Sync"
+              title="Save This Tournament M-Ratio & Zone Readout Free"
+              description="Sync Effective M Calculations, Harrington Survival Zones & Q-Ratio Benchmarks Across Devices."
+              ctaLabel="Save M-Ratio Spot Free"
+              summaryText={`Stack ${metrics.safeStack} (${metrics.stackBb}BB) At ${metrics.safeSb}/${metrics.safeBb}/${metrics.safeAnte} (${metrics.safePlayers}-Handed): M = ${metrics.mRatio} | Effective M = ${metrics.effectiveM} (${metrics.zoneLabel}) | Q-Ratio = ${metrics.qRatio}`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-m-ratio-calculator"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
+
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
@@ -461,7 +517,7 @@ export default function MRatioCalculatorPage({
                   <tr key={row.zone} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.zone}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.approxBb}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.orbitWindow}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.orbitWindow}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.tacticalPosture}</td>
                   </tr>
                 ))}
@@ -479,7 +535,7 @@ export default function MRatioCalculatorPage({
             <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Short-Stack Push/Fold Nash Chart
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Tournament ICM &amp; Bubble Solver
             </Link>
             <Link href="/tools/satellite-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -489,13 +545,24 @@ export default function MRatioCalculatorPage({
               Tournament Blind Structure Generator
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 34 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save M-Ratio Thresholds & Drill Short-Stack MTTs Free"
+              description="Bookmark Harrington Zone Playbooks And Practice Push/Fold & Re-Steal Spots In 107 Free GTO Games."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/m-ratio-calculator&src=m-ratio"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/m-ratio-calculator"
+            />
+
             <FaqSection faqs={M_RATIO_FAQS} />
 
             <CitationBacklinkBox
@@ -545,5 +612,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

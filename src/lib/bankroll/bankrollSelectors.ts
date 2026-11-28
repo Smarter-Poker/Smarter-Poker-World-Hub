@@ -6,6 +6,31 @@
 
 import { supabase } from '../supabase';
 import { withRetry } from './retryUtils';
+import {
+  BANKROLL_RULE_CREATE_ONLY,
+  BANKROLL_SEGMENT_CREATE_ONLY,
+} from './naturalKeys.mjs';
+import { RECEIPT_UNASSIGN } from './receiptGallery.mjs';
+import { localDay, localDayOffset } from './localDates.mjs';
+import {
+  linkableStakingEntries,
+  isStakeableEntry,
+  replayStakingDeal,
+  splitStakingSession,
+  stakingRowsToRewrite,
+} from './stakingMath.mjs';
+import { bankrollBalanceCents, centsToDollars, toCents } from './ledgerMath.mjs';
+import { fetchAllRows } from './ledgerReport.mjs';
+import { insertInBatches } from './ledgerBatch.mjs';
+import { noteSessionLogged, noteStartingBankrollSet, noteTripStarted } from './funnelSteps.mjs';
+import {
+  buildTripReport,
+  cleanDay,
+  completionEndDate,
+  dateRangeProblem,
+  summarizeByTrip,
+  withTripTotals,
+} from './tripMath.mjs';
 
 export interface LedgerEntry {
   id: string;
@@ -40,6 +65,7 @@ export interface LedgerEntry {
   odds: string | null;
   bet_result: string | null;
   expense_type: string | null;
+  external_ref?: string | null;
   created_at: string;
 }
 
@@ -56,6 +82,7 @@ export interface Trip {
   trip_type?: string | null;
   totalNet?: number;
   totalExpenses?: number;
+  sessionCount?: number;
   entryCount?: number;
   categoryBreakdown?: Record<string, { count: number; net: number }>;
 }
@@ -120,7 +147,8 @@ export async function fetchLedgerEntries(
       .eq('user_id', userId)
       .eq('is_revision', false)
       .order('entry_date', { ascending: false })
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
 
     if (filters.category && filters.category !== 'all') {
       query = query.eq('category', filters.category);
@@ -165,31 +193,19 @@ export async function fetchLedgerEntries(
   });
 }
 
-/**
- * Fetch a single ledger entry by ID
- */
-export async function fetchLedgerEntry(
+// Reports and charts use real ledger rows across the complete selected range.
+// The Recent Activity presentation may collapse a trip into a single item.
+export async function fetchReportLedger(
   userId: string,
-  entryId: string
-): Promise<LedgerEntry | null> {
-  const { data, error } = await supabase
-    .from('bankroll_ledger')
-    .select(
-      `
-      *,
-      bankroll_locations(name)
-    `
-    )
-    .eq('user_id', userId)
-    .eq('id', entryId)
-    .maybeSingle();
-
-  if (error || !data) return null;
-
-  return {
-    ...data,
-    location_name: data.bankroll_locations?.name || null,
-  };
+  filters: Omit<LedgerFilters, 'limit' | 'offset'>
+): Promise<LedgerEntry[]> {
+  const limit = 500;
+  const entries: LedgerEntry[] = [];
+  for (let offset = 0; ; offset += limit) {
+    const rows = await fetchLedgerEntries(userId, { ...filters, limit, offset });
+    entries.push(...rows);
+    if (rows.length < limit) return entries;
+  }
 }
 
 /**
@@ -207,6 +223,9 @@ function categoryToSegment(category: string): string {
       return 'sports';
     case 'expense':
       return 'poker'; // expenses deduct from poker segment
+    case 'deposit':
+    case 'withdrawal':
+      return 'poker'; // Adjust Bankroll moves money in and out of the poker segment
     default:
       return 'poker';
   }
@@ -221,7 +240,8 @@ async function recalculateSegmentBalance(userId: string, segmentType: string): P
   let categories: string[] = [];
   switch (segmentType) {
     case 'poker':
-      categories = ['poker_cash', 'poker_mtt', 'expense'];
+      // Adjust Bankroll deposits and withdrawals land on the poker segment.
+      categories = ['poker_cash', 'poker_mtt', 'expense', 'deposit', 'withdrawal'];
       break;
     case 'casino':
       categories = ['casino_table', 'slots'];
@@ -233,141 +253,180 @@ async function recalculateSegmentBalance(userId: string, segmentType: string): P
       return;
   }
 
-  // Sum all net results for this segment from the ledger
-  const { data: entries } = await supabase
+  // Sum every row for this segment, a page at a time. The single unpaged read
+  // this used to be stopped at PostgREST's 1,000th row, and a failed read came
+  // back as no rows and stored the segment as its starting deposit alone. A
+  // failed read now throws and the stored balance is left as it was.
+  const entries = await fetchAllRows(() => supabase
     .from('bankroll_ledger')
-    .select('gross_in, gross_out, category')
+    .select('id, gross_in, gross_out, category')
     .eq('user_id', userId)
     .eq('is_revision', false)
-    .in('category', categories);
+    // in-list: bounded by the segment's own category list (at most five)
+    .in('category', categories)
+    .order('id', { ascending: true }));
 
-  let segmentTotal = 0;
-  entries?.forEach((e: any) => {
-    if (e.category === 'expense') {
-      segmentTotal -= Math.abs(e.gross_in || 0);
-    } else {
-      segmentTotal += (e.gross_out || 0) - (e.gross_in || 0);
-    }
-  });
+  const segmentCents = bankrollBalanceCents(entries, []);
 
-  // Get current segment to check if it exists
-  const { data: existing } = await supabase
+  // Make sure the segment row exists without racing a concurrent creator: a
+  // select-then-insert pair lost that race and hit the (user_id, segment_type)
+  // unique key. ON CONFLICT DO NOTHING on the natural key is idempotent.
+  const { error: err_bankroll_segments_304z4 } = await supabase
     .from('bankroll_segments')
-    .select('current_balance, initial_deposit')
+    .upsert(
+      { user_id: userId, segment_type: segmentType, current_balance: 0, initial_deposit: 0 },
+      BANKROLL_SEGMENT_CREATE_ONLY,
+    );
+  if (err_bankroll_segments_304z4) console.warn('[Supabase] Silent mutation failed in bankroll_segments:', err_bankroll_segments_304z4.message);
+
+  const { data: existing, error: segmentReadError } = await supabase
+    .from('bankroll_segments')
+    .select('initial_deposit')
     .eq('user_id', userId)
     .eq('segment_type', segmentType)
     .maybeSingle();
+  if (segmentReadError) throw segmentReadError;
 
-  if (existing) {
-    // Add initial deposit (from Adjust Bankroll modal) to the ledger-derived total
-    const totalWithDeposits = segmentTotal + (existing.initial_deposit || 0);
-    const { error: err_bankroll_segments_03601 } = await supabase
-      .from('bankroll_segments')
-      .update({
-        current_balance: totalWithDeposits,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('user_id', userId)
-      .eq('segment_type', segmentType);
-    if (err_bankroll_segments_03601) console.warn('[Supabase] Silent mutation failed in bankroll_segments:', err_bankroll_segments_03601.message);
-  } else {
-    // Create new segment
-    const { error: err_bankroll_segments_304z4 } = await supabase.from('bankroll_segments').insert({
-      user_id: userId,
-      segment_type: segmentType,
-      current_balance: segmentTotal,
-      initial_deposit: 0,
-    });
-    if (err_bankroll_segments_304z4) console.warn('[Supabase] Silent mutation failed in bankroll_segments:', err_bankroll_segments_304z4.message);
+  // Add initial deposit (from Adjust Bankroll modal) to the ledger-derived total
+  const totalWithDeposits = centsToDollars(segmentCents + toCents(existing?.initial_deposit));
+  const { error: err_bankroll_segments_03601 } = await supabase
+    .from('bankroll_segments')
+    .update({
+      current_balance: totalWithDeposits,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId)
+    .eq('segment_type', segmentType);
+  if (err_bankroll_segments_03601) console.warn('[Supabase] Silent mutation failed in bankroll_segments:', err_bankroll_segments_03601.message);
+}
+
+/**
+ * Columns createLedgerEntry writes only when the caller names them, so every
+ * existing caller inserts exactly what it always did:
+ * - entry currency (installed 2026-11-28): a session typed in another
+ *   currency; gross_in / gross_out stay US dollars (entryCurrency.mjs);
+ * - external_ref (installed 2026-11-28): the source of an imported row,
+ *   unique per player, so a second import of it fails with 23505;
+ * - id and created_at, plus the columns the form never sets, for a restore
+ *   from Recently Deleted that puts the deleted row back exactly
+ *   (ledgerHistory.mjs restorableRow).
+ */
+const OPTIONAL_LEDGER_COLUMNS = [
+  'id', 'created_at', 'external_ref',
+  'entry_currency', 'fx_rate_to_usd', 'original_gross_in', 'original_gross_out',
+  'assistant_flagged', 'flag_reason', 'table_count', 'buy_in_count', 'seat_type', 'table_texture',
+  'rake_amount', 'addon_count', 'payout_amount', 'format_tags', 'betting_style', 'slot_theme',
+  'parlay_legs', 'expense_vendor', 'is_revision', 'original_entry_id', 'revision_reason',
+];
+
+/**
+ * The row createLedgerEntry writes. Import Sessions writes the same row, so an
+ * imported session is stored exactly as a typed one.
+ */
+function ledgerInsertRow(userId: string, entry: Partial<LedgerEntry>) {
+  const optional = {};
+  for (const column of OPTIONAL_LEDGER_COLUMNS) {
+    if ((entry as any)[column] !== undefined) optional[column] = (entry as any)[column];
+  }
+  return {
+    ...optional,
+    user_id: userId,
+    category: entry.category,
+    location_id: entry.location_id,
+    trip_id: entry.trip_id,
+    entry_date: entry.entry_date || localDay(),
+    start_time: entry.start_time,
+    end_time: entry.end_time,
+    gross_in: entry.gross_in || 0,
+    gross_out: entry.gross_out || 0,
+    notes: entry.notes,
+    media_urls: entry.media_urls,
+    emotional_tag: entry.emotional_tag,
+    stakes: entry.stakes,
+    game_type: entry.game_type,
+    tournament_name: entry.tournament_name,
+    tournament_type: entry.tournament_type,
+    buy_in_amount: entry.buy_in_amount,
+    finish_position: entry.finish_position,
+    field_size: entry.field_size,
+    reentry_count: entry.reentry_count,
+    add_on_amount: entry.add_on_amount,
+    bounties_collected: entry.bounties_collected,
+    casino_game: entry.casino_game,
+    slot_machine: entry.slot_machine,
+    sport: entry.sport,
+    bet_type: entry.bet_type,
+    odds: entry.odds,
+    bet_result: entry.bet_result,
+    expense_type: entry.expense_type,
+    // Set by Import Sessions (csv:<importId>:<row>); unique per player.
+    external_ref: entry.external_ref,
+  };
+}
+
+/** Recompute the stored balance of each segment the given categories belong to. */
+export async function recalculateBankrollBalances(
+  userId: string,
+  categories: string[] = ['poker_cash', 'casino_table', 'sports'],
+): Promise<void> {
+  for (const segment of new Set(categories.map(categoryToSegment))) {
+    try {
+      await recalculateSegmentBalance(userId, segment);
+    } catch (segError) {
+      console.warn('[Bankroll] Failed to update segment balance:', segError);
+    }
   }
 }
 
 /**
  * Create a new ledger entry
  */
+
 export async function createLedgerEntry(
   userId: string,
   entry: Partial<LedgerEntry>
 ): Promise<LedgerEntry> {
   const { data, error } = await supabase
     .from('bankroll_ledger')
-    .insert({
-      user_id: userId,
-      category: entry.category,
-      location_id: entry.location_id,
-      trip_id: entry.trip_id,
-      entry_date: entry.entry_date || new Date().toISOString().split('T')[0],
-      start_time: entry.start_time,
-      end_time: entry.end_time,
-      gross_in: entry.gross_in || 0,
-      gross_out: entry.gross_out || 0,
-      notes: entry.notes,
-      media_urls: entry.media_urls,
-      emotional_tag: entry.emotional_tag,
-      stakes: entry.stakes,
-      game_type: entry.game_type,
-      tournament_name: entry.tournament_name,
-      tournament_type: entry.tournament_type,
-      buy_in_amount: entry.buy_in_amount,
-      finish_position: entry.finish_position,
-      field_size: entry.field_size,
-      reentry_count: entry.reentry_count,
-      add_on_amount: entry.add_on_amount,
-      bounties_collected: entry.bounties_collected,
-      casino_game: entry.casino_game,
-      slot_machine: entry.slot_machine,
-      sport: entry.sport,
-      bet_type: entry.bet_type,
-      odds: entry.odds,
-      bet_result: entry.bet_result,
-      expense_type: entry.expense_type,
-    })
+    .insert(ledgerInsertRow(userId, entry))
     .select()
     .maybeSingle();
 
   if (error) throw error;
 
   // Update the bankroll segment balance
-  try {
-    const segment = categoryToSegment(entry.category || 'poker_cash');
-    await recalculateSegmentBalance(userId, segment);
-  } catch (segError) {
-    console.warn('[Bankroll] Failed to update segment balance:', segError);
-  }
+  await recalculateBankrollBalances(userId, [entry.category || 'poker_cash']);
+
+  // Funnel: the account's second gaming session (fire-and-forget).
+  if (data) void noteSessionLogged(supabase, userId, data);
 
   return data;
 }
 
 /**
- * Create a revision entry (for editing - original remains immutable)
+ * Many entries through the same row as createLedgerEntry, a batch per insert
+ * (insertInBatches: a row whose external_ref is already saved is counted as
+ * already imported, never saved twice), with each segment balance recomputed
+ * once at the end instead of once per row. A failure throws an error carrying
+ * `saved`, and the balances still reflect the rows that were written.
  */
-export async function createRevisionEntry(
+export async function createLedgerEntries(
   userId: string,
-  originalEntryId: string,
-  updates: Partial<LedgerEntry>,
-  reason: string
-): Promise<LedgerEntry> {
-  // Fetch original entry
-  const original = await fetchLedgerEntry(userId, originalEntryId);
-  if (!original) throw new Error('Original entry not found');
-
-  // Create revision with updated fields
-  const { data, error } = await supabase
+  entries: Partial<LedgerEntry>[],
+  options: { batchSize?: number; onProgress?: (done: number, total: number) => void } = {},
+): Promise<{ saved: { id: string; category: string }[]; alreadyImported: number }> {
+  const insert = (rows: Partial<LedgerEntry>[]) => supabase
     .from('bankroll_ledger')
-    .insert({
-      ...original,
-      ...updates,
-      id: undefined, // Let Supabase generate new ID
-      is_revision: true,
-      original_entry_id: originalEntryId,
-      revision_reason: reason,
-      created_at: undefined, // Let Supabase set timestamp
-    })
-    .select()
-    .maybeSingle();
-
-  if (error || !data) throw error || new Error('Failed to create revision');
-  return data;
+    .insert(rows.map((entry) => ledgerInsertRow(userId, entry)))
+    .select('id, category');
+  try {
+    const result = await insertInBatches(entries, insert, options);
+    if (result.saved.length) await recalculateBankrollBalances(userId, result.saved.map((row) => row.category));
+    return result;
+  } catch (error: any) {
+    if (error?.saved?.length) await recalculateBankrollBalances(userId, error.saved.map((row) => row.category));
+    throw error;
+  }
 }
 
 /**
@@ -407,122 +466,188 @@ export async function updateLedgerEntry(
  */
 export async function deleteLedgerEntry(
   userId: string,
-  entryId: string
-): Promise<void> {
-  const { error } = await supabase
+  entryId: string,
+  // Undo Last Import deletes hundreds of rows and recomputes the balances once
+  // at the end (recalculateBankrollBalances) instead of after every row.
+  { recalculate = true }: { recalculate?: boolean } = {}
+): Promise<{ id: string; category: string }> {
+  // A delete that matched nothing (already gone, or not this player's) used to
+  // report "Entry Deleted". Ask for the removed row back and say so if none.
+  const { data, error } = await supabase
     .from('bankroll_ledger')
     .delete()
     .eq('id', entryId)
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .select('id, category');
 
+  if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Entry Not Found');
+
+  // A receipt filed to this entry would otherwise stay `assigned` to a row that
+  // no longer exists: listed nowhere, assignable from nowhere. Dan's rule
+  // (2026-09-08) is that a scanned receipt is never abandoned, so it goes back
+  // to Receipts Waiting. The entry is already gone, so a failure here is
+  // reported, not thrown.
+  const { error: receiptError } = await supabase
+    .from('bankroll_receipts')
+    .update(RECEIPT_UNASSIGN)
+    .eq('user_id', userId)
+    .eq('assigned_id', entryId);
+  if (receiptError) console.warn('[Bankroll] Receipt not returned to Receipts Waiting:', receiptError.message);
+
+  if (recalculate) await recalculateBankrollBalances(userId, [data[0].category || 'poker_cash']);
+  return data[0];
+}
+
+/**
+ * Return receipts filed to an entry that is already gone to Receipts Waiting.
+ * The undo queue (pendingDeletes.mjs) calls this when a retried delete finds
+ * its row already deleted by an earlier attempt whose page closed before it
+ * finished. It only matches receipts still assigned to that id, so after a
+ * completed release it changes nothing.
+ */
+export async function releaseDeletedEntryReceipts(userId: string, entryId: string): Promise<void> {
+  const { error } = await supabase
+    .from('bankroll_receipts')
+    .update(RECEIPT_UNASSIGN)
+    .eq('user_id', userId)
+    .eq('assigned_id', entryId);
+  if (error) throw error;
+}
+
+// Trip and series rows in bankroll_trips share these helpers; trip_type tells
+// them apart ('trip' by default, 'series' for the Series Tracker). Totals come
+// from tripMath.mjs so the tracker, the report and Recent Activity agree.
+
+const TRIP_ENTRY_COLUMNS = 'id, trip_id, category, gross_in, gross_out, net_result, entry_date, expense_type';
+
+/**
+ * Ledger rows for many trips in one query (was one query per trip). A failed
+ * read throws: showing a trip at $0 because its rows did not load would be a lie.
+ */
+const TRIP_ID_BATCH = 100;
+
+// Paged (fetchAllRows): an unpaged read stopped at PostgREST's 1,000th row, so
+// a player whose trips held more rows than that saw trip totals short by the
+// rows that did not come back.
+async function fetchTripEntryRows(userId: string, tripIds: string[]) {
+  const rows = [];
+  for (let start = 0; start < tripIds.length; start += TRIP_ID_BATCH) {
+    rows.push(...await fetchAllRows(() => supabase
+      .from('bankroll_ledger')
+      .select(TRIP_ENTRY_COLUMNS)
+      .eq('user_id', userId)
+      .eq('is_revision', false)
+      .in('trip_id', tripIds.slice(start, start + TRIP_ID_BATCH))
+      .order('id', { ascending: true })));
+  }
+  return rows;
+}
+
+async function listTripsOfType(userId: string, tripType: 'trip' | 'series'): Promise<Trip[]> {
+  let query = supabase
+    .from('bankroll_trips')
+    .select(`*, bankroll_locations(name)`)
+    .eq('user_id', userId)
+    .neq('status', 'deleted');
+  query = tripType === 'series' ? query.eq('trip_type', 'series') : query.neq('trip_type', 'series');
+  const { data, error } = await query.order('start_date', { ascending: false });
+  if (error) throw error;
+  const trips = data || [];
+  const rows = await fetchTripEntryRows(userId, trips.map((t) => t.id));
+  return withTripTotals(trips, summarizeByTrip(rows));
+}
+
+async function activeTripOfType(userId: string, tripType: 'trip' | 'series'): Promise<Trip | null> {
+  let query = supabase
+    .from('bankroll_trips')
+    .select(`*, bankroll_locations(name)`)
+    .eq('user_id', userId)
+    .eq('status', 'active');
+  query = tripType === 'series' ? query.eq('trip_type', 'series') : query.neq('trip_type', 'series');
+  const { data, error } = await query.order('start_date', { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const rows = await fetchTripEntryRows(userId, [data.id]);
+  return withTripTotals([data], summarizeByTrip(rows))[0];
+}
+
+async function readTripRow(userId: string, tripId: string) {
+  const { data, error } = await supabase
+    .from('bankroll_trips')
+    .select('id, start_date, end_date, status, trip_type')
+    .eq('user_id', userId)
+    .eq('id', tripId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Trip not found');
+  return data;
+}
+
+async function completeTripRow(userId: string, tripId: string, label: string): Promise<Trip> {
+  const row = await readTripRow(userId, tripId);
+  const { data, error } = await supabase
+    .from('bankroll_trips')
+    .update({ status: 'completed', end_date: completionEndDate(row.start_date, localDay()) })
+    .eq('user_id', userId)
+    .eq('id', tripId)
+    .eq('status', 'active')
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error(`This ${label} is no longer active`);
+  return data;
+}
+
+async function reopenTripRow(userId: string, tripId: string, tripType: 'trip' | 'series'): Promise<Trip> {
+  const label = tripType === 'series' ? 'series' : 'trip';
+  const existing = await activeTripOfType(userId, tripType);
+  if (existing && existing.id !== tripId) {
+    throw new Error(`You already have an active ${label}. Complete it before reopening another.`);
+  }
+  const { data, error } = await supabase
+    .from('bankroll_trips')
+    .update({ status: 'active', end_date: null })
+    .eq('user_id', userId)
+    .eq('id', tripId)
+    .eq('status', 'completed')
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error(`This ${label} is not completed`);
+  return data;
+}
+
+async function deleteTripRow(userId: string, tripId: string): Promise<void> {
+  // Unlink first, and stop if that fails: a deleted trip must not keep rows
+  // that the dashboard would then hide or group under a trip nobody can open.
+  const { error: unlinkError } = await supabase
+    .from('bankroll_ledger')
+    .update({ trip_id: null })
+    .eq('user_id', userId)
+    .eq('trip_id', tripId);
+  if (unlinkError) throw unlinkError;
+
+  const { error } = await supabase
+    .from('bankroll_trips')
+    .update({ status: 'deleted' })
+    .eq('user_id', userId)
+    .eq('id', tripId);
   if (error) throw error;
 }
 
 /**
- * Fetch user's trips (excludes deleted)
+ * Fetch user's trips (excludes deleted and series)
  */
 export async function fetchTrips(userId: string): Promise<Trip[]> {
-  return withRetry(async () => {
-    const { data, error } = await supabase
-      .from('bankroll_trips')
-      .select(
-        `
-      *,
-      bankroll_locations(name)
-    `
-      )
-      .eq('user_id', userId)
-      .neq('status', 'deleted')
-      .neq('trip_type', 'series')
-      .order('start_date', { ascending: false });
-
-    if (error) throw error;
-
-    // Calculate totals for each trip
-    const trips: Trip[] = [];
-    for (const trip of data || []) {
-      const { data: entries } = await supabase
-        .from('bankroll_ledger')
-        .select('net_result, category')
-        .eq('user_id', userId)
-        .eq('trip_id', trip.id)
-        .eq('is_revision', false);
-
-      let totalNet = 0;
-      let totalExpenses = 0;
-
-      entries?.forEach((e) => {
-        if (e.category === 'expense') {
-          totalExpenses += Math.abs(e.net_result || 0);
-        } else {
-          totalNet += e.net_result || 0;
-        }
-      });
-
-      trips.push({
-        ...trip,
-        location_name: trip.bankroll_locations?.name || null,
-        totalNet: totalNet - totalExpenses,
-        totalExpenses,
-        entryCount: entries?.length || 0,
-      });
-    }
-
-    return trips;
-  });
+  return withRetry(() => listTripsOfType(userId, 'trip'));
 }
 
 /**
  * Get the user's currently active trip (only one allowed at a time)
  */
 export async function getActiveTrip(userId: string): Promise<Trip | null> {
-  return withRetry(async () => {
-    const { data, error } = await supabase
-      .from('bankroll_trips')
-      .select(`*, bankroll_locations(name)`)
-      .eq('user_id', userId)
-      .eq('status', 'active')
-      .neq('trip_type', 'series')
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw error;
-    if (!data) return null;
-
-    // Get entries for running totals
-    const { data: entries } = await supabase
-      .from('bankroll_ledger')
-      .select('net_result, category')
-      .eq('user_id', userId)
-      .eq('trip_id', data.id)
-      .eq('is_revision', false);
-
-    let totalNet = 0;
-    let totalExpenses = 0;
-    const categoryBreakdown: Record<string, { count: number; net: number }> = {};
-
-    entries?.forEach((e) => {
-      const cat = e.category || 'other';
-      if (!categoryBreakdown[cat]) categoryBreakdown[cat] = { count: 0, net: 0 };
-      categoryBreakdown[cat].count++;
-      if (cat === 'expense') {
-        totalExpenses += Math.abs(e.net_result || 0);
-        categoryBreakdown[cat].net -= Math.abs(e.net_result || 0);
-      } else {
-        totalNet += e.net_result || 0;
-        categoryBreakdown[cat].net += e.net_result || 0;
-      }
-    });
-
-    return {
-      ...data,
-      location_name: data.bankroll_locations?.name || null,
-      totalNet: totalNet - totalExpenses,
-      totalExpenses,
-      entryCount: entries?.length || 0,
-      categoryBreakdown,
-    };
-  });
+  return withRetry(() => activeTripOfType(userId, 'trip'));
 }
 
 /**
@@ -532,28 +657,34 @@ export async function createTrip(
   userId: string,
   trip: Partial<Trip>
 ): Promise<Trip> {
-  // Check for existing active trip
   const existing = await getActiveTrip(userId);
   if (existing) {
     throw new Error('You already have an active trip. Complete or delete it before starting a new one.');
   }
+  const startDate = cleanDay(trip.start_date) || localDay();
+  const endDate = cleanDay(trip.end_date);
+  const rangeProblem = dateRangeProblem(startDate, endDate);
+  if (rangeProblem) throw new Error(rangeProblem);
 
   const { data, error } = await supabase
     .from('bankroll_trips')
     .insert({
       user_id: userId,
       name: trip.name,
-      location_id: trip.location_id,
-      start_date: trip.start_date,
-      end_date: trip.end_date,
-      purpose: trip.purpose,
-      notes: trip.notes,
+      location_id: trip.location_id || null,
+      start_date: startDate,
+      end_date: endDate,
+      purpose: trip.purpose || null,
+      notes: trip.notes || null,
       status: 'active',
+      trip_type: 'trip',
     })
     .select()
     .maybeSingle();
 
   if (error || !data) throw error || new Error('Failed to create trip');
+  // Funnel: the account's first trip (fire-and-forget), whichever screen started it.
+  void noteTripStarted(supabase, userId);
   return data;
 }
 
@@ -569,9 +700,9 @@ export async function updateTrip(
     .from('bankroll_trips')
     .update({
       name: updates.name,
-      location_id: updates.location_id,
-      purpose: updates.purpose,
-      notes: updates.notes,
+      location_id: updates.location_id || null,
+      purpose: updates.purpose || null,
+      notes: updates.notes || null,
     })
     .eq('user_id', userId)
     .eq('id', tripId)
@@ -583,52 +714,29 @@ export async function updateTrip(
 }
 
 /**
- * Complete an active trip — sets status to 'completed' and end_date
+ * Complete an active trip: status 'completed', end date = today in the
+ * player's own calendar (never before the start date).
  */
 export async function completeTrip(userId: string, tripId: string): Promise<Trip> {
-  const { data, error } = await supabase
-    .from('bankroll_trips')
-    .update({
-      status: 'completed',
-      end_date: new Date().toISOString().split('T')[0],
-    })
-    .eq('user_id', userId)
-    .eq('id', tripId)
-    .eq('status', 'active')
-    .select()
-    .maybeSingle();
+  return completeTripRow(userId, tripId, 'trip');
+}
 
-  if (error || !data) throw error || new Error('Failed to complete trip');
-  return data;
+/** Reopen a completed trip (allowed only when no other trip is active). */
+export async function reopenTrip(userId: string, tripId: string): Promise<Trip> {
+  return reopenTripRow(userId, tripId, 'trip');
 }
 
 /**
  * Delete an active trip — unlinks all entries and marks trip as deleted
  */
 export async function deleteTrip(userId: string, tripId: string): Promise<void> {
-  // Unlink all entries from this trip
-  const { error: err_bankroll_ledger_gc1j7 } = await supabase
-    .from('bankroll_ledger')
-    .update({ trip_id: null })
-    .eq('user_id', userId)
-    .eq('trip_id', tripId);
-  if (err_bankroll_ledger_gc1j7) console.warn('[Supabase] Silent mutation failed in bankroll_ledger:', err_bankroll_ledger_gc1j7.message);
-
-  // Mark trip as deleted
-  const { error } = await supabase
-    .from('bankroll_trips')
-    .update({ status: 'deleted' })
-    .eq('user_id', userId)
-    .eq('id', tripId);
-
-  if (error) throw error;
+  return deleteTripRow(userId, tripId);
 }
 
 /**
- * Get detailed trip report for a completed trip
+ * Detailed report for a trip or series (see buildTripReport).
  */
 export async function getTripReport(userId: string, tripId: string) {
-  // Get trip info
   const { data: trip, error: tripError } = await supabase
     .from('bankroll_trips')
     .select(`*, bankroll_locations(name)`)
@@ -637,78 +745,20 @@ export async function getTripReport(userId: string, tripId: string) {
     .maybeSingle();
 
   if (tripError) throw tripError;
+  if (!trip) throw new Error('Trip not found');
 
-  // Get all entries for this trip
-  const { data: entries, error: entriesError } = await supabase
+  // Every row of the trip, a page at a time (this read also stopped at 1,000).
+  const entries = await fetchAllRows(() => supabase
     .from('bankroll_ledger')
     .select('*')
     .eq('user_id', userId)
     .eq('trip_id', tripId)
     .eq('is_revision', false)
-    .order('entry_date', { ascending: true });
+    .order('entry_date', { ascending: true })
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true }));
 
-  if (entriesError) throw entriesError;
-
-  // Calculate stats
-  let totalNet = 0;
-  let totalExpenses = 0;
-  let biggestWin = 0;
-  let biggestLoss = 0;
-  let sessionCount = 0;
-  const dailyBreakdown: Record<string, number> = {};
-  const categoryBreakdown: Record<string, { count: number; net: number; grossIn: number; grossOut: number }> = {};
-
-  (entries || []).forEach((e: any) => {
-    const cat = e.category || 'other';
-    if (!categoryBreakdown[cat]) categoryBreakdown[cat] = { count: 0, net: 0, grossIn: 0, grossOut: 0 };
-    categoryBreakdown[cat].count++;
-    categoryBreakdown[cat].grossIn += e.gross_in || 0;
-    categoryBreakdown[cat].grossOut += e.gross_out || 0;
-
-    if (cat === 'expense') {
-      totalExpenses += Math.abs(e.net_result || 0);
-      categoryBreakdown[cat].net -= Math.abs(e.net_result || 0);
-    } else {
-      const net = e.net_result || 0;
-      totalNet += net;
-      categoryBreakdown[cat].net += net;
-      sessionCount++;
-      if (net > biggestWin) biggestWin = net;
-      if (net < biggestLoss) biggestLoss = net;
-    }
-
-    // Daily breakdown
-    const day = e.entry_date;
-    dailyBreakdown[day] = (dailyBreakdown[day] || 0) + (e.net_result || 0);
-  });
-
-  const winCount = (entries || []).filter((e: any) => e.category !== 'expense' && (e.net_result || 0) > 0).length;
-  const startDate = new Date(trip.start_date);
-  const endDate = trip.end_date ? new Date(trip.end_date) : new Date();
-  const durationDays = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
-
-  return {
-    trip: {
-      ...trip,
-      location_name: trip.bankroll_locations?.name || null,
-    },
-    entries: entries || [],
-    stats: {
-      totalNet: totalNet - totalExpenses,
-      totalExpenses,
-      totalGrossNet: totalNet,
-      sessionCount,
-      entryCount: (entries || []).length,
-      winRate: sessionCount > 0 ? Math.round((winCount / sessionCount) * 100) : 0,
-      biggestWin,
-      biggestLoss,
-      durationDays,
-      avgPerDay: durationDays > 0 ? Math.round((totalNet - totalExpenses) / durationDays) : 0,
-      avgPerSession: sessionCount > 0 ? Math.round(totalNet / sessionCount) : 0,
-    },
-    categoryBreakdown,
-    dailyBreakdown,
-  };
+  return buildTripReport(trip, entries || [], localDay());
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -716,93 +766,11 @@ export async function getTripReport(userId: string, tripId: string) {
 // ═══════════════════════════════════════════════════════════
 
 export async function fetchSeries(userId: string): Promise<Trip[]> {
-  const { data, error } = await supabase
-    .from('bankroll_trips')
-    .select(`*, bankroll_locations(name)`)
-    .eq('user_id', userId)
-    .eq('trip_type', 'series')
-    .neq('status', 'deleted')
-    .order('start_date', { ascending: false });
-
-  if (error) throw error;
-
-  const trips: Trip[] = [];
-  for (const trip of data || []) {
-    const { data: entries } = await supabase
-      .from('bankroll_ledger')
-      .select('net_result, category')
-      .eq('user_id', userId)
-      .eq('trip_id', trip.id)
-      .eq('is_revision', false);
-
-    let totalNet = 0;
-    let totalExpenses = 0;
-    entries?.forEach((e) => {
-      if (e.category === 'expense') {
-        totalExpenses += Math.abs(e.net_result || 0);
-      } else {
-        totalNet += e.net_result || 0;
-      }
-    });
-
-    trips.push({
-      ...trip,
-      location_name: trip.bankroll_locations?.name || null,
-      totalNet: totalNet - totalExpenses,
-      totalExpenses,
-      entryCount: entries?.length || 0,
-    });
-  }
-  return trips;
+  return withRetry(() => listTripsOfType(userId, 'series'));
 }
 
 export async function getActiveSeries(userId: string): Promise<Trip | null> {
-  return withRetry(async () => {
-    const { data, error } = await supabase
-      .from('bankroll_trips')
-      .select(`*, bankroll_locations(name)`)
-      .eq('user_id', userId)
-      .eq('trip_type', 'series')
-      .eq('status', 'active')
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw error;
-    if (!data) return null;
-
-    const { data: entries } = await supabase
-      .from('bankroll_ledger')
-      .select('net_result, category')
-      .eq('user_id', userId)
-      .eq('trip_id', data.id)
-      .eq('is_revision', false);
-
-    let totalNet = 0;
-    let totalExpenses = 0;
-    const categoryBreakdown: Record<string, { count: number; net: number }> = {};
-
-    entries?.forEach((e) => {
-      const cat = e.category || 'other';
-      if (!categoryBreakdown[cat]) categoryBreakdown[cat] = { count: 0, net: 0 };
-      categoryBreakdown[cat].count++;
-      if (cat === 'expense') {
-        totalExpenses += Math.abs(e.net_result || 0);
-        categoryBreakdown[cat].net -= Math.abs(e.net_result || 0);
-      } else {
-        totalNet += e.net_result || 0;
-        categoryBreakdown[cat].net += e.net_result || 0;
-      }
-    });
-
-    return {
-      ...data,
-      location_name: data.bankroll_locations?.name || null,
-      totalNet: totalNet - totalExpenses,
-      totalExpenses,
-      entryCount: entries?.length || 0,
-      categoryBreakdown,
-    };
-  });
+  return withRetry(() => activeTripOfType(userId, 'series'));
 }
 
 export async function createSeries(
@@ -813,6 +781,12 @@ export async function createSeries(
   if (existing) {
     throw new Error('You already have an active series. Complete or delete it before starting a new one.');
   }
+  // start_date is NOT NULL in bankroll_trips: a blank date field used to be
+  // sent as null and the insert failed with a raw database error.
+  const startDate = cleanDay(series.start_date) || localDay();
+  const endDate = cleanDay(series.end_date);
+  const rangeProblem = dateRangeProblem(startDate, endDate);
+  if (rangeProblem) throw new Error(rangeProblem);
 
   const { data, error } = await supabase
     .from('bankroll_trips')
@@ -820,8 +794,8 @@ export async function createSeries(
       user_id: userId,
       name: series.name,
       location_id: series.location_id || null,
-      start_date: series.start_date || null,
-      end_date: series.end_date || null,
+      start_date: startDate,
+      end_date: endDate,
       purpose: series.purpose || null,
       notes: series.notes || null,
       status: 'active',
@@ -839,14 +813,21 @@ export async function updateSeries(
   seriesId: string,
   updates: Partial<Trip>
 ): Promise<Trip> {
+  // A cleared end date arrives as '' from the form; Postgres rejects '' as a date.
+  const endDate = cleanDay(updates.end_date);
+  if (endDate) {
+    const row = await readTripRow(userId, seriesId);
+    const rangeProblem = dateRangeProblem(row.start_date, endDate);
+    if (rangeProblem) throw new Error(rangeProblem);
+  }
   const { data, error } = await supabase
     .from('bankroll_trips')
     .update({
       name: updates.name,
-      location_id: updates.location_id,
-      purpose: updates.purpose,
-      notes: updates.notes,
-      end_date: updates.end_date,
+      location_id: updates.location_id || null,
+      purpose: updates.purpose || null,
+      notes: updates.notes || null,
+      end_date: endDate,
     })
     .eq('user_id', userId)
     .eq('id', seriesId)
@@ -858,37 +839,16 @@ export async function updateSeries(
 }
 
 export async function completeSeries(userId: string, seriesId: string): Promise<Trip> {
-  const { data, error } = await supabase
-    .from('bankroll_trips')
-    .update({
-      status: 'completed',
-      end_date: new Date().toISOString().split('T')[0],
-    })
-    .eq('user_id', userId)
-    .eq('id', seriesId)
-    .eq('status', 'active')
-    .select()
-    .maybeSingle();
+  return completeTripRow(userId, seriesId, 'series');
+}
 
-  if (error || !data) throw error || new Error('Failed to complete series');
-  return data;
+/** Reopen a completed series (allowed only when no other series is active). */
+export async function reopenSeries(userId: string, seriesId: string): Promise<Trip> {
+  return reopenTripRow(userId, seriesId, 'series');
 }
 
 export async function deleteSeries(userId: string, seriesId: string): Promise<void> {
-  const { error: err_bankroll_ledger_loq06 } = await supabase
-    .from('bankroll_ledger')
-    .update({ trip_id: null })
-    .eq('user_id', userId)
-    .eq('trip_id', seriesId);
-  if (err_bankroll_ledger_loq06) console.warn('[Supabase] Silent mutation failed in bankroll_ledger:', err_bankroll_ledger_loq06.message);
-
-  const { error } = await supabase
-    .from('bankroll_trips')
-    .update({ status: 'deleted' })
-    .eq('user_id', userId)
-    .eq('id', seriesId);
-
-  if (error) throw error;
+  return deleteTripRow(userId, seriesId);
 }
 
 export async function getSeriesReport(userId: string, seriesId: string) {
@@ -912,49 +872,6 @@ export async function fetchBankrollRules(userId: string): Promise<BankrollRule[]
 }
 
 /**
- * Update a bankroll rule
- */
-export async function updateBankrollRule(
-  userId: string,
-  ruleType: string,
-  value: number,
-  isStrict: boolean = false
-): Promise<BankrollRule> {
-  const { data, error } = await supabase
-    .from('bankroll_rules')
-    .upsert({
-      user_id: userId,
-      rule_type: ruleType,
-      value,
-      is_strict: isStrict,
-      is_active: true,
-      updated_at: new Date().toISOString(),
-    })
-    .select()
-    .maybeSingle();
-
-  if (error || !data) throw error || new Error('Failed to create alert');
-  return data;
-}
-
-/**
- * Fetch unread alerts
- */
-export async function fetchUnreadAlerts(userId: string): Promise<BankrollAlert[]> {
-  const { data, error } = await supabase
-    .from('bankroll_alerts')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('is_read', false)
-    .eq('is_dismissed', false)
-    .order('severity', { ascending: false })
-    .order('created_at', { ascending: false });
-
-  if (error) throw error;
-  return data || [];
-}
-
-/**
  * Mark alert as read
  */
 export async function markAlertRead(userId: string, alertId: string): Promise<void> {
@@ -964,18 +881,6 @@ export async function markAlertRead(userId: string, alertId: string): Promise<vo
     .eq('user_id', userId)
     .eq('id', alertId);
   if (err_bankroll_alerts_lyies) console.warn('[Supabase] Silent mutation failed in bankroll_alerts:', err_bankroll_alerts_lyies.message);
-}
-
-/**
- * Dismiss an alert
- */
-export async function dismissAlert(userId: string, alertId: string): Promise<void> {
-  const { error: err_bankroll_alerts_15ab5 } = await supabase
-    .from('bankroll_alerts')
-    .update({ is_dismissed: true })
-    .eq('user_id', userId)
-    .eq('id', alertId);
-  if (err_bankroll_alerts_15ab5) console.warn('[Supabase] Silent mutation failed in bankroll_alerts:', err_bankroll_alerts_15ab5.message);
 }
 
 /**
@@ -1006,18 +911,24 @@ export async function createAlert(
  * Initialize user's bankroll (call after signup)
  */
 export async function initializeUserBankroll(userId: string): Promise<void> {
-  // Create default segments
+  // Runs on every Bankroll Manager open, so it must only CREATE what is
+  // missing. An upsert without onConflict targets the primary key ("id"), which
+  // these payloads never carry, so every returning user hit the
+  // (user_id, segment_type) / (user_id, rule_type) unique key (193 + 96
+  // refusals a day). Had it merged instead, it would have reset every balance
+  // and rule to the defaults. Conflict on the natural key and DO NOTHING.
   const segments = ['poker', 'casino', 'sports', 'life'];
-  for (const segment of segments) {
-    const { error: err_bankroll_segments_gtceu } = await supabase.from('bankroll_segments').upsert({
+  const { error: err_bankroll_segments_gtceu } = await supabase.from('bankroll_segments').upsert(
+    segments.map((segment) => ({
       user_id: userId,
       segment_type: segment,
       current_balance: 0,
       initial_deposit: 0,
       is_read_only: segment === 'life',
-    });
-    if (err_bankroll_segments_gtceu) console.warn('[Supabase] Silent mutation failed in bankroll_segments:', err_bankroll_segments_gtceu.message);
-  }
+    })),
+    BANKROLL_SEGMENT_CREATE_ONLY,
+  );
+  if (err_bankroll_segments_gtceu) console.warn('[Supabase] Silent mutation failed in bankroll_segments:', err_bankroll_segments_gtceu.message);
 
   // Create default rules
   const defaultRules = [
@@ -1025,120 +936,94 @@ export async function initializeUserBankroll(userId: string): Promise<void> {
     { rule_type: 'max_buyin_percent', value: 5 },
   ];
 
-  for (const rule of defaultRules) {
-    const { error: err_bankroll_rules_t1in3 } = await supabase.from('bankroll_rules').upsert({
+  const { error: err_bankroll_rules_t1in3 } = await supabase.from('bankroll_rules').upsert(
+    defaultRules.map((rule) => ({
       user_id: userId,
       rule_type: rule.rule_type,
       value: rule.value,
       is_active: true,
-    });
-    if (err_bankroll_rules_t1in3) console.warn('[Supabase] Silent mutation failed in bankroll_rules:', err_bankroll_rules_t1in3.message);
-  }
+    })),
+    BANKROLL_RULE_CREATE_ONLY,
+  );
+  if (err_bankroll_rules_t1in3) console.warn('[Supabase] Silent mutation failed in bankroll_rules:', err_bankroll_rules_t1in3.message);
 }
 
-/**
- * Update segment balance
- */
-export async function updateSegmentBalance(
-  userId: string,
-  segmentType: 'poker' | 'casino' | 'sports' | 'life',
-  amount: number
-): Promise<void> {
-  const { data: current } = await supabase
-    .from('bankroll_segments')
-    .select('current_balance')
-    .eq('user_id', userId)
-    .eq('segment_type', segmentType)
-    .maybeSingle();
-
-  const newBalance = (current?.current_balance || 0) + amount;
-
-  const { error: err_bankroll_segments_pl9cn } = await supabase
-
-    .from('bankroll_segments')
-
-    .update({
-      current_balance: newBalance,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('user_id', userId)
-    .eq('segment_type', segmentType);
-
-  if (err_bankroll_segments_pl9cn) console.warn('[Supabase] Silent mutation failed in bankroll_segments:', err_bankroll_segments_pl9cn.message);
-}
-
-/**
- * Log a transfer between segments
- */
-export async function logSegmentTransfer(
-  userId: string,
-  fromSegment: string,
-  toSegment: string,
-  amount: number,
-  reason?: string
-): Promise<void> {
-  const { error: err_bankroll_transfers_5oti3 } = await supabase.from('bankroll_transfers').insert({
-    user_id: userId,
-    from_segment: fromSegment,
-    to_segment: toSegment,
-    amount,
-    reason,
-  });
-  if (err_bankroll_transfers_5oti3) console.warn('[Supabase] Silent mutation failed in bankroll_transfers:', err_bankroll_transfers_5oti3.message);
-}
+// updateSegmentBalance and logSegmentTransfer used to live here. Nothing called
+// them, and the first read current_balance and wrote back current + amount, so
+// two saves at once lost one of them. The stored segment balance is only ever
+// recomputed from the ledger (recalculateSegmentBalance).
 
 /**
  * Check if user has set a starting bankroll
  */
 export async function hasStartingBankroll(userId: string): Promise<boolean> {
-  const { data } = await supabase
+  // A failed read used to answer "no", so a player who had set a starting
+  // bankroll was asked for it again and the new figure replaced the old one.
+  // The page already handles a thrown error ("Could Not Open The Log").
+  const { data, error } = await supabase
     .from('bankroll_segments')
     .select('initial_deposit')
     .eq('user_id', userId)
     .neq('segment_type', 'life');
 
+  if (error) throw error;
   if (!data || data.length === 0) return false;
-  return data.some(seg => (seg.initial_deposit || 0) > 0);
+  return data.some(seg => toCents(seg.initial_deposit) > 0);
 }
 
 /**
  * Set a user's starting bankroll (first-time setup)
  */
 export async function setStartingBankroll(userId: string, amount: number): Promise<void> {
+  const cents = toCents(amount);
+  if (!(cents > 0)) throw new Error('Enter An Amount Greater Than $0');
+
   // Ensure segments exist
   await initializeUserBankroll(userId);
 
-  // Set the poker segment as the primary starting balance
-  const { error: err_bankroll_segments_wwjic } = await supabase
+  // The starting bankroll is the poker segment's initial_deposit. A failed or
+  // refused update used to be logged and the modal still said "Starting
+  // Bankroll Set", so the player went on with no starting bankroll saved.
+  const { data, error } = await supabase
     .from('bankroll_segments')
     .update({
-      initial_deposit: amount,
-      current_balance: amount,
+      initial_deposit: centsToDollars(cents),
       updated_at: new Date().toISOString(),
     })
     .eq('user_id', userId)
-    .eq('segment_type', 'poker');
-  if (err_bankroll_segments_wwjic) console.warn('[Supabase] Silent mutation failed in bankroll_segments:', err_bankroll_segments_wwjic.message);
+    .eq('segment_type', 'poker')
+    .select('id');
+  if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Your Starting Bankroll Could Not Be Saved.');
 
-  // Log as a ledger entry for audit trail
-  const { error: err_bankroll_ledger_7o3ix } = await supabase.from('bankroll_ledger').insert({
-    user_id: userId,
-    category: 'deposit',
-    entry_date: new Date().toISOString().split('T')[0],
-    gross_in: amount,
-    gross_out: 0,
-    net_result: amount,
-    // CHECK 13 (2026-08-14): is_adjustment is not a column — its presence made
-    // the whole insert 42703 (warn swallowed), so the "Starting bankroll"
-    // audit-trail entry was never written. category 'deposit' already marks it.
-    notes: 'Starting bankroll',
-  });
-  if (err_bankroll_ledger_7o3ix) console.warn('[Supabase] Silent mutation failed in bankroll_ledger:', err_bankroll_ledger_7o3ix.message);
+  // The stored segment balance is the starting bankroll plus the poker
+  // segment's ledger rows; it used to be overwritten with the amount alone.
+  try {
+    await recalculateSegmentBalance(userId, 'poker');
+  } catch (segError) {
+    console.warn('[Bankroll] Failed to update segment balance:', segError);
+  }
+
+  // No ledger row: the starting bankroll is initial_deposit, and the Bankroll
+  // Balance adds every deposit row to it, so a "Starting bankroll" deposit row
+  // would count the same money twice. (The insert that used to sit here named
+  // the generated net_result column and was refused on every call, so no such
+  // row was ever written; the balance never depended on one.)
+
+  // Funnel: the starting bankroll was saved. The amount is not sent.
+  noteStartingBankrollSet();
 }
 
 /**
- * Adjust bankroll — deposit or withdraw from external sources
- * type: 'deposit' (adding money in) or 'withdrawal' (taking money out)
+ * Adjust bankroll: deposit or withdraw money from outside the game.
+ *
+ * The ledger row IS the adjustment. The Bankroll Balance tile adds every
+ * deposit and subtracts every withdrawal (calculateTotalBankroll), and the
+ * poker segment's stored balance is recomputed from the same rows. Until
+ * 2026-11-27 this read-modify-wrote current_balance (which nothing displays and
+ * the next logged session overwrote) while the balance tile skipped deposit
+ * and withdrawal rows, so an adjustment changed nothing the player could see.
+ * The row is dated on the player's own calendar day, not the UTC one.
  */
 export async function adjustBankroll(
   userId: string,
@@ -1146,64 +1031,32 @@ export async function adjustBankroll(
   type: 'deposit' | 'withdrawal',
   reason?: string
 ): Promise<void> {
-  const signedAmount = type === 'deposit' ? amount : -amount;
+  if (type !== 'deposit' && type !== 'withdrawal') throw new Error('Choose Deposit Or Withdraw');
+  const cents = toCents(amount);
+  if (!(cents > 0)) throw new Error('Enter An Amount Greater Than $0');
+  const value = centsToDollars(cents);
 
-  // Update the poker segment balance
-  const { data: current, error: fetchErr } = await supabase
-    .from('bankroll_segments')
-    .select('current_balance')
-    .eq('user_id', userId)
-    .eq('segment_type', 'poker')
-    .maybeSingle();
-
-  if (fetchErr) {
-    console.warn('[adjustBankroll] Failed to fetch segment:', fetchErr);
-    throw new Error('Failed to read current balance');
-  }
-
-  const newBalance = (current?.current_balance || 0) + signedAmount;
-
-  const { error: updateErr } = await supabase
-    .from('bankroll_segments')
-    .update({
-      current_balance: newBalance,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('user_id', userId)
-    .eq('segment_type', 'poker');
-
-  if (updateErr) {
-    console.warn('[adjustBankroll] Failed to update segment:', updateErr);
-    throw new Error('Failed to update balance');
-  }
-
-  // Log as ledger entry for audit trail
-  // gross_in = money put on table (buy-in), gross_out = money taken off (cashout)
-  // deposit: money added to bankroll → gross_out (like cashing out from an ATM into your roll)
-  // withdrawal: money removed from bankroll → gross_in (like buying in / spending)
-  // NOTE: net_result is a generated column (gross_out - gross_in), do NOT insert it explicitly
+  // gross_out = money into the roll, gross_in = money out of it, so the
+  // generated net_result (gross_out - gross_in) carries the sign. net_result
+  // is a generated column and must never be inserted.
   const { error: insertErr } = await supabase.from('bankroll_ledger').insert({
     user_id: userId,
     category: type,
-    entry_date: new Date().toISOString().split('T')[0],
-    gross_in: type === 'withdrawal' ? amount : 0,
-    gross_out: type === 'deposit' ? amount : 0,
-    notes: reason || (type === 'deposit' ? 'Bankroll deposit' : 'Bankroll withdrawal'),
+    entry_date: localDay(),
+    gross_in: type === 'withdrawal' ? value : 0,
+    gross_out: type === 'deposit' ? value : 0,
+    notes: (reason || '').trim() || (type === 'deposit' ? 'Bankroll deposit' : 'Bankroll withdrawal'),
   });
 
   if (insertErr) {
     console.warn('[adjustBankroll] Failed to insert ledger entry:', insertErr);
-    // Try to rollback the segment update
-    const { error: err_bankroll_segments_m2q4f } = await supabase
-      .from('bankroll_segments')
-      .update({
-        current_balance: current?.current_balance || 0,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('user_id', userId)
-      .eq('segment_type', 'poker');
-    if (err_bankroll_segments_m2q4f) console.warn('[Supabase] Silent mutation failed in bankroll_segments:', err_bankroll_segments_m2q4f.message);
-    throw new Error('Failed to record adjustment');
+    throw new Error('Failed To Record Adjustment');
+  }
+
+  try {
+    await recalculateSegmentBalance(userId, 'poker');
+  } catch (segError) {
+    console.warn('[Bankroll] Failed to update segment balance:', segError);
   }
 }
 
@@ -1211,28 +1064,24 @@ export async function adjustBankroll(
  * Get date range filter helpers
  */
 export function getDateRangeFilter(range: string): { startDate: string; endDate: string } {
-  const now = new Date();
-  const endDate = now.toISOString().split('T')[0];
+  // Calendar days in the player's own time zone, inclusive of today: entry_date
+  // is recorded locally, and the UTC date is already tomorrow every evening in
+  // the Americas. "Last 7 Days" is today plus the six days before it.
+  const endDate = localDay();
   let startDate: string;
 
   switch (range) {
     case 'Last 7 Days':
-      startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split('T')[0];
+      startDate = localDayOffset(6);
       break;
     case 'Last 30 Days':
-      startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split('T')[0];
+      startDate = localDayOffset(29);
       break;
     case 'Last 90 Days':
-      startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split('T')[0];
+      startDate = localDayOffset(89);
       break;
     case 'This Year':
-      startDate = `${now.getFullYear()}-01-01`;
+      startDate = endDate.slice(0, 4) + '-01-01';
       break;
     case 'All Time':
     default:
@@ -1300,11 +1149,11 @@ export async function createStakingArrangement(
       backer_name: arrangement.backer_name,
       backer_email: arrangement.backer_email || null,
       backer_phone: arrangement.backer_phone || null,
-      split_percentage: arrangement.split_percentage || 50,
+      split_percentage: arrangement.split_percentage ?? 50,
       markup_percentage: arrangement.markup_percentage || 0,
       starting_makeup: arrangement.starting_makeup || 0,
       current_makeup: arrangement.starting_makeup || 0,
-      start_date: arrangement.start_date || new Date().toISOString().split('T')[0],
+      start_date: arrangement.start_date || localDay(),
       end_date: arrangement.end_date || null,
       is_active: true,
       notes: arrangement.notes || null,
@@ -1368,92 +1217,146 @@ export async function fetchStakingSessions(arrangementId: string): Promise<Staki
   return (data || []) as StakingSession[];
 }
 
-/** Create a staking session (link a ledger entry to an arrangement with calculated splits) */
-export async function createStakingSession(
-  session: {
-    arrangement_id: string;
-    ledger_entry_id: string;
-    gross_result: number;
-    split_percentage: number;
-    current_makeup?: number;
-  }
-): Promise<StakingSession> {
-  const { arrangement_id, ledger_entry_id, gross_result, split_percentage, current_makeup = 0 } = session;
-
-  // Calculate shares
-  const playerPct = split_percentage / 100;
-  const backerPct = 1 - playerPct;
-
-  let playerShare: number;
-  let backerShare: number;
-  const makeupBefore = current_makeup;
-  let makeupAfter = current_makeup;
-
-  if (gross_result > 0) {
-    // Winning session — pay off makeup first, then split profits
-    if (current_makeup > 0) {
-      // Player is in makeup — profits go to reduce it
-      const makeupPayoff = Math.min(gross_result, current_makeup);
-      const remaining = gross_result - makeupPayoff;
-      playerShare = remaining * playerPct;
-      backerShare = remaining * backerPct + makeupPayoff;
-      makeupAfter = current_makeup - makeupPayoff;
-    } else {
-      playerShare = gross_result * playerPct;
-      backerShare = gross_result * backerPct;
-    }
-  } else {
-    // Losing session — backer covers it, adds to makeup
-    playerShare = 0;
-    backerShare = gross_result; // backer absorbs the loss
-    makeupAfter = current_makeup + Math.abs(gross_result);
-  }
-
+/** Ledger entry ids already linked to ANY of the user's deals (a session is staked once). */
+async function fetchLinkedLedgerIds(arrangementIds: string[]): Promise<Set<string>> {
+  if (!arrangementIds.length) return new Set();
   const { data, error } = await supabase
     .from('staking_sessions')
-    .insert({
-      arrangement_id,
-      ledger_entry_id,
-      gross_result,
-      player_share: Math.round(playerShare * 100) / 100,
-      backer_share: Math.round(backerShare * 100) / 100,
-      makeup_before: Math.round(makeupBefore * 100) / 100,
-      makeup_after: Math.round(makeupAfter * 100) / 100,
-    })
-    .select()
-    .maybeSingle();
-
-  if (error || !data) throw error || new Error('Failed to record staking session');
-
-  // Update the arrangement's current_makeup
-  const { error: err_staking_arrangements_fheez } = await supabase
-    .from('staking_arrangements')
-    .update({ current_makeup: Math.round(makeupAfter * 100) / 100, updated_at: new Date().toISOString() })
-    .eq('id', arrangement_id);
-  if (err_staking_arrangements_fheez) console.warn('[Supabase] Silent mutation failed in staking_arrangements:', err_staking_arrangements_fheez.message);
-
-  return data as StakingSession;
+    .select('ledger_entry_id')
+    // in-list: bounded by one player's own staking deals
+    .in('arrangement_id', arrangementIds);
+  if (error) throw error;
+  return new Set((data || []).map((row: any) => row.ledger_entry_id));
 }
 
-/** Get aggregated staking stats for an arrangement */
-export async function getStakingStats(arrangementId: string): Promise<{
-  totalGrossResult: number;
-  playerShare: number;
-  backerShare: number;
-  sessionCount: number;
-}> {
-  const { data, error } = await supabase
-    .from('staking_sessions')
-    .select('gross_result, player_share, backer_share')
-    .eq('arrangement_id', arrangementId);
+/** The ledger rows behind a deal's linked sessions (date, game, current result). */
+async function fetchLedgerRowsById(userId: string, ids: string[]): Promise<Map<string, any>> {
+  const byId = new Map<string, any>();
+  if (!ids.length) return byId;
+  for (let start = 0; start < ids.length; start += 100) {
+    const { data, error } = await supabase
+      .from('bankroll_ledger')
+      .select('id, entry_date, start_time, category, net_result, gross_in, gross_out, stakes, tournament_name')
+      .eq('user_id', userId)
+      .in('id', ids.slice(start, start + 100));
+    if (error) throw error;
+    for (const row of data || []) byId.set(row.id, row);
+  }
+  return byId;
+}
 
-  if (error) throw error;
+export interface StakingDeal {
+  sessions: (StakingSession & { entry_date?: string; category?: string })[];
+  totals: { totalGrossResult: number; playerShare: number; backerShare: number; sessionCount: number };
+  currentMakeup: number;
+  linkable: LedgerEntry[];
+  syncFailed: boolean;
+}
 
-  const sessions = data || [];
+/**
+ * Load a deal and replay it in the order the sessions were played, using each
+ * ledger entry's CURRENT result (an edited session updates the deal). Stored
+ * rows and the arrangement's current_makeup that disagree with the replay are
+ * rewritten so every reader of the tables sees the same numbers.
+ */
+export async function loadStakingDeal(
+  userId: string,
+  arrangement: StakingArrangement,
+  allArrangementIds: string[] = [arrangement.id]
+): Promise<StakingDeal> {
+  const stored = await fetchStakingSessions(arrangement.id);
+  const [entriesById, linkedAnywhere, candidates] = await Promise.all([
+    fetchLedgerRowsById(userId, stored.map((s) => s.ledger_entry_id)),
+    fetchLinkedLedgerIds(allArrangementIds),
+    fetchLedgerEntries(userId, {
+      startDate: arrangement.start_date || undefined,
+      endDate: arrangement.end_date || undefined,
+      limit: 200,
+    }),
+  ]);
+
+  const replay = replayStakingDeal({
+    startingMakeup: arrangement.starting_makeup,
+    splitPercentage: arrangement.split_percentage,
+    sessions: stored.map((s) => {
+      const entry = entriesById.get(s.ledger_entry_id);
+      return {
+        ...s,
+        entry_date: entry?.entry_date,
+        start_time: entry?.start_time,
+        category: entry?.category,
+        gross_result: entry ? entry.net_result ?? (entry.gross_out || 0) - (entry.gross_in || 0) : s.gross_result,
+      };
+    }),
+  });
+
+  let syncFailed = false;
+  try {
+    for (const row of stakingRowsToRewrite(stored, replay.sessions)) {
+      const { error } = await supabase
+        .from('staking_sessions')
+        .update({
+          gross_result: row.gross_result,
+          player_share: row.player_share,
+          backer_share: row.backer_share,
+          makeup_before: row.makeup_before,
+          makeup_after: row.makeup_after,
+        })
+        .eq('id', row.id);
+      if (error) throw error;
+    }
+    if (Math.round(Number(arrangement.current_makeup || 0) * 100) !== Math.round(replay.currentMakeup * 100)) {
+      const { error } = await supabase
+        .from('staking_arrangements')
+        .update({ current_makeup: replay.currentMakeup, updated_at: new Date().toISOString() })
+        .eq('id', arrangement.id);
+      if (error) throw error;
+    }
+  } catch (err) {
+    // The replay shown is still correct; the next load retries the write.
+    syncFailed = true;
+    console.warn('[Staking] Could not store the replayed deal:', err?.message || err);
+  }
+
   return {
-    totalGrossResult: sessions.reduce((sum, s) => sum + (s.gross_result || 0), 0),
-    playerShare: sessions.reduce((sum, s) => sum + (s.player_share || 0), 0),
-    backerShare: sessions.reduce((sum, s) => sum + (s.backer_share || 0), 0),
-    sessionCount: sessions.length,
+    sessions: [...replay.sessions].reverse(),
+    totals: replay.totals,
+    currentMakeup: replay.currentMakeup,
+    linkable: linkableStakingEntries(candidates, {
+      startDate: arrangement.start_date,
+      endDate: arrangement.end_date,
+      linkedIds: linkedAnywhere,
+    }),
+    syncFailed,
   };
 }
+
+/**
+ * Link a ledger entry to a deal. The split stored here is provisional: the
+ * caller reloads the deal, which replays every session in played order.
+ */
+export async function linkStakingSession(arrangement: StakingArrangement, entry: LedgerEntry): Promise<void> {
+  if (!isStakeableEntry(entry)) {
+    throw new Error('Only Poker Cash Games And Tournaments Can Be Linked To A Staking Deal.');
+  }
+  const split = splitStakingSession({
+    grossResult: entry.net_result ?? (entry.gross_out || 0) - (entry.gross_in || 0),
+    splitPercentage: arrangement.split_percentage,
+    makeupBefore: arrangement.current_makeup || 0,
+  });
+  const { error } = await supabase
+    .from('staking_sessions')
+    .insert({ arrangement_id: arrangement.id, ledger_entry_id: entry.id, ...split });
+  if (error) {
+    if (error.code === '23505') throw new Error('That Session Is Already Linked To This Deal.');
+    throw error;
+  }
+}
+
+/** Remove a session from a deal (the ledger entry itself is untouched). */
+export async function unlinkStakingSession(sessionId: string): Promise<void> {
+  const { error } = await supabase.from('staking_sessions').delete().eq('id', sessionId);
+  if (error) throw error;
+}
+
+/** @deprecated kept for callers outside the tracker: totals now come from loadStakingDeal. */
