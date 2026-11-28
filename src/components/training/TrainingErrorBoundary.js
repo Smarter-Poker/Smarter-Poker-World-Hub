@@ -57,7 +57,7 @@ class TrainingErrorBoundary extends React.Component {
                         textAlign: 'center',
                         maxWidth: 420,
                         padding: '40px 32px',
-                        borderRadius: 16,
+                        borderRadius: 0,
                         background: '#1a1a2e',
                         border: '1px solid rgba(255,255,255,0.08)',
                         boxShadow: '0 8px 32px rgba(0,0,0,0.4)',

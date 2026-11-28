@@ -31,13 +31,105 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 const DRILL_QUESTION_LIMIT = 10;
+const REVENGE_QUEUE_STORAGE_KEY = 'sp.trivia.revenge-queue.v1';
+const REVENGE_REVIEW_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000;
+const REVENGE_MASTERY_TARGET = 2;
 
 const STUDY_MODE_TABS = [
+    { id: 'revenge_queue', label: 'Revenge Queue' },
     { id: 'due_today', label: 'Due Today' },
     { id: 'weakest_category', label: 'Weakest Category' },
     { id: 'all', label: 'All Misses' },
     { id: 'mastered', label: 'Mastered' },
 ];
+
+function normalizeRevengeEntry(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const rawConsecutive = Number(raw.consecutiveCorrect);
+    const consecutiveCorrect = Number.isInteger(rawConsecutive) && rawConsecutive >= 0
+        ? Math.min(REVENGE_MASTERY_TARGET, rawConsecutive)
+        : 0;
+    const lastReviewedAt = Number.isFinite(Number(raw.lastReviewedAt)) && Number(raw.lastReviewedAt) > 0
+        ? Number(raw.lastReviewedAt)
+        : 0;
+    return {
+        consecutiveCorrect,
+        lastReviewedAt,
+        mastered: consecutiveCorrect >= REVENGE_MASTERY_TARGET,
+    };
+}
+
+function sanitizeRevengeMap(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out = {};
+    for (const [qid, entry] of Object.entries(raw)) {
+        if (typeof qid !== 'string' || !qid.trim()) continue;
+        const clean = normalizeRevengeEntry(entry);
+        if (clean) out[qid] = clean;
+    }
+    return out;
+}
+
+function loadRevengeQueueState(uid) {
+    if (!uid || typeof window === 'undefined') return {};
+    try {
+        const raw = window.localStorage.getItem(REVENGE_QUEUE_STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        return sanitizeRevengeMap(parsed[uid]);
+    } catch (_err) {
+        return {};
+    }
+}
+
+function saveRevengeQueueState(uid, nextMap) {
+    if (!uid || typeof window === 'undefined') return false;
+    try {
+        const raw = window.localStorage.getItem(REVENGE_QUEUE_STORAGE_KEY);
+        const existing = raw ? JSON.parse(raw) : {};
+        const root = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {};
+        root[uid] = sanitizeRevengeMap(nextMap);
+        window.localStorage.setItem(REVENGE_QUEUE_STORAGE_KEY, JSON.stringify(root));
+        return true;
+    } catch (_err) {
+        return false;
+    }
+}
+
+function recordRevengeReview(prevState, questionId, isCorrect, nowMs = Date.now()) {
+    const safe = sanitizeRevengeMap(prevState);
+    const qid = typeof questionId === 'string' ? questionId.trim() : '';
+    if (!qid) return safe;
+    const prev = safe[qid] || { consecutiveCorrect: 0, lastReviewedAt: 0, mastered: false };
+    const nextConsecutive = isCorrect
+        ? Math.min(REVENGE_MASTERY_TARGET, prev.consecutiveCorrect + 1)
+        : 0;
+    return {
+        ...safe,
+        [qid]: {
+            consecutiveCorrect: nextConsecutive,
+            lastReviewedAt: Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now(),
+            mastered: nextConsecutive >= REVENGE_MASTERY_TARGET,
+        },
+    };
+}
+
+function isRevengeGraduated(entry) {
+    return Boolean(entry && entry.consecutiveCorrect >= REVENGE_MASTERY_TARGET);
+}
+
+function isRevengeDueNow(entry, nowMs = Date.now()) {
+    if (isRevengeGraduated(entry)) return false;
+    if (!entry || !entry.lastReviewedAt) return true;
+    return (nowMs - entry.lastReviewedAt) >= REVENGE_REVIEW_INTERVAL_MS;
+}
+
+function getRevengeStatusLabel(entry) {
+    const count = Math.min(REVENGE_MASTERY_TARGET, Math.max(0, Number(entry?.consecutiveCorrect) || 0));
+    if (count >= REVENGE_MASTERY_TARGET) return '2/2 Mastered';
+    return `${count}/2`;
+}
 
 function formatDifficulty(value) {
     if (value === 'easy') return 'Easy';
@@ -67,6 +159,7 @@ export default function TriviaStudyDeck() {
     const [isFlipped, setIsFlipped] = useState(false);
     const [masteredIds, setMasteredIds] = useState([]);
     const [srsState, setSrsState] = useState({});
+    const [revengeState, setRevengeState] = useState({});
     const [hideMastered, setHideMastered] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -118,6 +211,16 @@ export default function TriviaStudyDeck() {
     }, []);
 
     useEffect(() => {
+        if (!router.isReady) return;
+        const rawQueue = Array.isArray(router.query?.queue) ? router.query.queue[0] : router.query?.queue;
+        if (typeof rawQueue === 'string' && rawQueue.trim().toLowerCase() === 'revenge') {
+            setStudyMode('revenge_queue');
+            setCurrentIndex(0);
+            setIsFlipped(false);
+        }
+    }, [router.isReady, router.query?.queue]);
+
+    useEffect(() => {
         if (avatarLoading) return undefined;
         let stopped = false;
         const cancelled = () => stopped;
@@ -128,21 +231,31 @@ export default function TriviaStudyDeck() {
             setCategoryCounts({});
             setTotalMissed(0);
             setSrsState({});
+            setRevengeState({});
             setLoadError('');
             setIsLoading(false);
             return () => { stopped = true; };
         }
         setUserId(resolved.id);
         setSrsState(loadStudySrsState(resolved.id));
+        setRevengeState(loadRevengeQueueState(resolved.id));
         loadDeck(categoryFilter, cancelled);
         return () => { stopped = true; };
     }, [avatarLoading, avatarUser?.id, categoryFilter, loadDeck, reloadKey]);
 
     const applySrsReview = useCallback((questionId, gotIt) => {
+        const now = Date.now();
         setSrsState((prev) => {
-            const next = recordStudyReview(prev, questionId, gotIt, Date.now());
+            const next = recordStudyReview(prev, questionId, gotIt, now);
             if (userId) {
                 saveStudySrsState(userId, next);
+            }
+            return next;
+        });
+        setRevengeState((prev) => {
+            const next = recordRevengeReview(prev, questionId, gotIt, now);
+            if (userId) {
+                saveRevengeQueueState(userId, next);
             }
             return next;
         });
@@ -153,40 +266,87 @@ export default function TriviaStudyDeck() {
         [items, srsState],
     );
 
+    const revengeQueueItems = useMemo(() => {
+        const now = Date.now();
+        return items
+            .filter((item) => !isRevengeGraduated(revengeState[item.questionId]))
+            .slice()
+            .sort((a, b) => {
+                const entryA = revengeState[a.questionId];
+                const entryB = revengeState[b.questionId];
+                const dueA = isRevengeDueNow(entryA, now) ? 0 : 1;
+                const dueB = isRevengeDueNow(entryB, now) ? 0 : 1;
+                if (dueA !== dueB) return dueA - dueB;
+
+                const streakA = Number(entryA?.consecutiveCorrect) || 0;
+                const streakB = Number(entryB?.consecutiveCorrect) || 0;
+                if (streakA !== streakB) return streakA - streakB;
+
+                const tsA = Number(entryA?.lastReviewedAt) || 0;
+                const tsB = Number(entryB?.lastReviewedAt) || 0;
+                if (tsA !== tsB) return tsA - tsB;
+
+                return (Number(b.missCount) || 1) - (Number(a.missCount) || 1);
+            });
+    }, [items, revengeState]);
+
+    const revengeDueCount = useMemo(() => {
+        const now = Date.now();
+        return revengeQueueItems.filter((item) => isRevengeDueNow(revengeState[item.questionId], now)).length;
+    }, [revengeQueueItems, revengeState]);
+
+    const revengeGraduatedCount = useMemo(
+        () => items.filter((item) => isRevengeGraduated(revengeState[item.questionId])).length,
+        [items, revengeState],
+    );
+
     const modeItems = useMemo(() => {
+        if (studyMode === 'revenge_queue') return revengeQueueItems;
         if (studyMode === 'due_today') return deckPartition.dueToday;
         if (studyMode === 'weakest_category') return deckPartition.weakestCategoryItems;
         if (studyMode === 'mastered') return deckPartition.mastered;
         return items;
-    }, [deckPartition, items, studyMode]);
+    }, [deckPartition, items, revengeQueueItems, studyMode]);
 
     const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
     const visibleItems = useMemo(() => {
         if (!hideMastered || studyMode === 'mastered') return modeItems;
-        return modeItems.filter((card) => !masteredSet.has(card.questionId) && !isItemMastered(card, srsState));
-    }, [hideMastered, masteredSet, modeItems, srsState, studyMode]);
+        return modeItems.filter((card) => (
+            !masteredSet.has(card.questionId)
+            && !isItemMastered(card, srsState)
+            && !isRevengeGraduated(revengeState[card.questionId])
+        ));
+    }, [hideMastered, masteredSet, modeItems, revengeState, srsState, studyMode]);
 
     const safeIndex = visibleItems.length > 0 ? Math.min(currentIndex, visibleItems.length - 1) : 0;
     const activeCard = visibleItems[safeIndex] || null;
     const activeSpot = activeCard
         ? (activeCard.trainingSpot || getTrainingSpotForCategory(activeCard.category))
         : null;
+    const activeRevengeEntry = activeCard ? revengeState[activeCard.questionId] : null;
+    const activeRevengeLabel = getRevengeStatusLabel(activeRevengeEntry);
     const isCardMastered = activeCard
-        ? (masteredSet.has(activeCard.questionId) || isItemMastered(activeCard, srsState))
+        ? (isRevengeGraduated(activeRevengeEntry) || isItemMastered(activeCard, srsState))
         : false;
     const activeBoxLabel = activeCard
         ? getLeitnerBoxLabel(srsState[activeCard.questionId])
         : 'Box 1 (Due Now)';
 
     const sessionMasteredInDeck = useMemo(
-        () => items.filter((card) => masteredSet.has(card.questionId) || isItemMastered(card, srsState)).length,
-        [items, masteredSet, srsState],
+        () => items.filter((card) => (
+            masteredSet.has(card.questionId)
+            || isItemMastered(card, srsState)
+            || isRevengeGraduated(revengeState[card.questionId])
+        )).length,
+        [items, masteredSet, revengeState, srsState],
     );
 
-    const drillCandidates = useMemo(
-        () => buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT),
-        [items, srsState],
-    );
+    const drillCandidates = useMemo(() => {
+        if (studyMode === 'revenge_queue' && revengeQueueItems.length > 0) {
+            return revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT);
+        }
+        return buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT);
+    }, [items, revengeQueueItems, srsState, studyMode]);
 
     const weakestCategoryLabel = deckPartition.weakestCategory
         ? (TRAINING_SPOT_MAP[deckPartition.weakestCategory]?.categoryLabel || deckPartition.weakestCategory)
@@ -223,11 +383,13 @@ export default function TriviaStudyDeck() {
         if (!activeCard) return;
         const qid = activeCard.questionId;
         const nextGotIt = !isCardMastered;
+        const currentRevengeStreak = Number(revengeState[qid]?.consecutiveCorrect) || 0;
         applySrsReview(qid, nextGotIt);
+        const willGraduate = nextGotIt && (currentRevengeStreak + 1 >= REVENGE_MASTERY_TARGET);
         setMasteredIds((prev) => (
-            nextGotIt
+            willGraduate
                 ? (prev.includes(qid) ? prev : [...prev, qid])
-                : prev.filter((id) => id !== qid)
+                : (!nextGotIt ? prev.filter((id) => id !== qid) : prev)
         ));
     };
 
@@ -244,7 +406,9 @@ export default function TriviaStudyDeck() {
     };
 
     const handleStartMissDrill = () => {
-        const selected = buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT, Date.now());
+        const selected = studyMode === 'revenge_queue' && revengeQueueItems.length > 0
+            ? revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT)
+            : buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT, Date.now());
         if (selected.length === 0) return;
         setDrillQuestions(selected);
         setDrillIndex(0);
@@ -259,11 +423,12 @@ export default function TriviaStudyDeck() {
         const question = drillQuestions[drillIndex];
         if (!question) return;
         const isCorrect = optionIdx === question.correctIndex;
+        const prevConsecutive = Number(revengeState[question.questionId]?.consecutiveCorrect) || 0;
         setDrillSelectedOption(optionIdx);
         applySrsReview(question.questionId, isCorrect);
-        if (isCorrect) {
+        if (isCorrect && prevConsecutive + 1 >= REVENGE_MASTERY_TARGET) {
             setMasteredIds((prev) => (prev.includes(question.questionId) ? prev : [...prev, question.questionId]));
-        } else {
+        } else if (!isCorrect) {
             setMasteredIds((prev) => prev.filter((id) => id !== question.questionId));
         }
         setDrillResults((prev) => [
@@ -330,6 +495,7 @@ export default function TriviaStudyDeck() {
     }, [deckPartition.weakestCategory, drillQuestions, drillResults]);
 
     const tabCountFor = (tabId) => {
+        if (tabId === 'revenge_queue') return revengeQueueItems.length;
         if (tabId === 'due_today') return deckPartition.counts.dueToday;
         if (tabId === 'weakest_category') return deckPartition.counts.weakestCategory;
         if (tabId === 'mastered') return deckPartition.counts.mastered;
@@ -472,6 +638,12 @@ export default function TriviaStudyDeck() {
                                                     <span className="study-badge study-badge--srs">
                                                         {getLeitnerBoxLabel(srsState[currentDrillCard.questionId])}
                                                     </span>
+                                                    <span
+                                                        className={`study-badge ${isRevengeGraduated(revengeState[currentDrillCard.questionId]) ? 'study-badge--revenge-done' : 'study-badge--revenge'}`}
+                                                        data-revenge-mastery="true"
+                                                    >
+                                                        {`Revenge ${getRevengeStatusLabel(revengeState[currentDrillCard.questionId])}`}
+                                                    </span>
                                                 </header>
 
                                                 <h2 className="study-card__question"><TriviaCardText text={currentDrillCard.question} structured /></h2>
@@ -589,6 +761,17 @@ export default function TriviaStudyDeck() {
                                             })}
                                         </div>
 
+                                        {studyMode === 'revenge_queue' ? (
+                                            <div className="study-revenge-banner" data-revenge-queue-banner="true" role="status">
+                                                <span className="study-revenge-banner__title">
+                                                    Revenge Queue Spaced Repetition
+                                                </span>
+                                                <span className="study-revenge-banner__meta">
+                                                    {`Due For Review: ${formatTriviaDisplayNumber(revengeDueCount)} \u2022 Waiting: ${formatTriviaDisplayNumber(revengeQueueItems.length)} \u2022 Graduated (2/2 Mastered): ${formatTriviaDisplayNumber(revengeGraduatedCount)}`}
+                                                </span>
+                                            </div>
+                                        ) : null}
+
                                         <div className="study-session-bar" role="status" aria-live="polite">
                                             <span className="study-session-bar__count">
                                                 Session Mastery: {formatTriviaDisplayNumber(sessionMasteredInDeck)} Of {formatTriviaDisplayNumber(items.length)} Got It
@@ -628,11 +811,13 @@ export default function TriviaStudyDeck() {
                                         {allFilteredMastered ? (
                                             <section className="trivia-progress-empty">
                                                 <p className="trivia-progress-empty-copy">
-                                                    {studyMode === 'due_today'
-                                                        ? 'All Due Cards Are Caught Up For Today. Switch To All Misses Or Mastered To Review More.'
-                                                        : studyMode === 'mastered'
-                                                            ? 'No Cards Have Reached Leitner Box 4 Mastered Yet.'
-                                                            : 'Every Card In This Study Session Is Marked Got It.'}
+                                                    {studyMode === 'revenge_queue'
+                                                        ? 'Every Hand In Your Revenge Queue Has Graduated At 2/2 Mastered. Switch Tabs To Review All Misses.'
+                                                        : studyMode === 'due_today'
+                                                            ? 'All Due Cards Are Caught Up For Today. Switch To All Misses Or Mastered To Review More.'
+                                                            : studyMode === 'mastered'
+                                                                ? 'No Cards Have Reached Leitner Box 4 Mastered Yet.'
+                                                                : 'Every Card In This Study Session Is Marked Got It.'}
                                                 </p>
                                                 <div className="study-empty-actions">
                                                     {hideMastered ? (
@@ -664,6 +849,12 @@ export default function TriviaStudyDeck() {
                                                     </span>
                                                     <span className="study-badge study-badge--srs">
                                                         {activeBoxLabel}
+                                                    </span>
+                                                    <span
+                                                        className={`study-badge ${isRevengeGraduated(activeRevengeEntry) ? 'study-badge--revenge-done' : 'study-badge--revenge'}`}
+                                                        data-revenge-mastery="true"
+                                                    >
+                                                        {`Revenge ${activeRevengeLabel}`}
                                                     </span>
                                                     <span className="study-card__counter">
                                                         Card {safeIndex + 1} Of {visibleItems.length}
@@ -717,7 +908,11 @@ export default function TriviaStudyDeck() {
                                                         aria-pressed={isCardMastered}
                                                         onClick={handleToggleGotIt}
                                                     >
-                                                        {isCardMastered ? 'Got It Recorded' : 'Mark Got It'}
+                                                        {isCardMastered
+                                                            ? '2/2 Mastered (Reset)'
+                                                            : (Number(activeRevengeEntry?.consecutiveCorrect) || 0) === 1
+                                                                ? 'Mark Got It (2/2 Graduate)'
+                                                                : 'Mark Got It (1/2)'}
                                                     </button>
 
                                                     {activeSpot ? (
@@ -964,6 +1159,37 @@ export default function TriviaStudyDeck() {
                         background: rgba(134, 218, 255, 0.14);
                         border: 1px solid #445e77;
                         color: #86daff;
+                    }
+                    .study-badge--revenge {
+                        background: rgba(25, 129, 236, 0.24);
+                        border: 1px solid #9ee3ff;
+                        color: #f2f7ff;
+                    }
+                    .study-badge--revenge-done {
+                        background: rgba(74, 222, 128, 0.2);
+                        border: 1px solid #4ade80;
+                        color: #c8ffd2;
+                    }
+                    .study-revenge-banner {
+                        display: flex;
+                        flex-wrap: wrap;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 8px 14px;
+                        padding: 10px 14px;
+                        border: 1.5px solid #86daff;
+                        background: #0a1829;
+                        box-shadow: inset 0 1px 0 rgb(242 247 255 / 12%);
+                    }
+                    .study-revenge-banner__title {
+                        font-size: 13px;
+                        font-weight: 800;
+                        color: #9ee3ff;
+                    }
+                    .study-revenge-banner__meta {
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: #bdd0e2;
                     }
                     .study-badge--zero-reward {
                         background: rgba(25, 129, 236, 0.28);

@@ -65,7 +65,7 @@ export default function RunoutHeatmap({ runoutData = {}, deadCards = [], loading
         return (
             <div style={{
                 padding: 40, textAlign: 'center',
-                background: 'rgba(255,255,255,0.02)', borderRadius: 12,
+                background: 'rgba(255,255,255,0.02)', borderRadius: 0,
                 border: '1px solid rgba(255,255,255,0.06)',
             }}>
                 <div style={{
@@ -86,7 +86,7 @@ export default function RunoutHeatmap({ runoutData = {}, deadCards = [], loading
         <div style={{
             background: 'linear-gradient(145deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%)',
             border: '1px solid rgba(255,255,255,0.08)',
-            borderRadius: 12,
+            borderRadius: 0,
             padding: 16,
         }}>
             {/* Title */}
@@ -102,7 +102,7 @@ export default function RunoutHeatmap({ runoutData = {}, deadCards = [], loading
                 </span>
                 <span style={{
                     fontSize: 12, color: '#64748b', background: 'rgba(255,255,255,0.04)',
-                    padding: '2px 8px', borderRadius: 12,
+                    padding: '2px 8px', borderRadius: 0,
                 }}>
                     {Object.values(runoutData || {}).filter(d => d?.has_data).length} / 49 Cards
                 </span>

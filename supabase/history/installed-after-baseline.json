@@ -435,30 +435,6 @@
       "installedName": "bankroll_restore_puts_links_back"
     },
     {
-      "path": "supabase/migrations/20261128173000_trivia_question_bank_accuracy_cleanup.sql",
-      "sha256": "858db39bed012a4257a50eaf6dba545b2aee9849a7c941a87b0f7421074a7855",
-      "installedVersion": "20261128173000",
-      "installedName": "trivia_question_bank_accuracy_cleanup"
-    },
-    {
-      "path": "supabase/migrations/20261128182700_gto_chart_study_sessions.sql",
-      "sha256": "311805c33b2f0015280b43ac281c5cdd5b023153e25ded6e6acc4ec665d5e106",
-      "installedVersion": "20261128182700",
-      "installedName": "gto_chart_study_sessions"
-    },
-    {
-      "path": "supabase/migrations/20261128182701_gto_chart_study_is_awarded.sql",
-      "sha256": "324cb37275be36c1d2338ea456cbdbb0414f0fe8e746a15b5fe2b9ef04190c9e",
-      "installedVersion": "20261128182701",
-      "installedName": "gto_chart_study_is_awarded"
-    },
-    {
-      "path": "supabase/migrations/20261128191500_trivia_deep_poker_evaluator_audit.sql",
-      "sha256": "87d74032ec258c6c6f66c8349d0e7627a9a5804c645bd6343fa7fa281dbdb857",
-      "installedVersion": "20261128191500",
-      "installedName": "trivia_deep_poker_evaluator_audit"
-    },
-    {
       "path": "supabase/migrations/20261128171031_pokeratlas_slug_fix_1_staging.sql",
       "sha256": "1d54653ab0de92ca5474e85aa60ef841d7f5c8dc62b9a4d344a9f36947a5e411",
       "installedVersion": "20261128171031",
@@ -483,6 +459,12 @@
       "installedName": "pokeratlas_slug_fix_4_retire_stubs"
     },
     {
+      "path": "supabase/migrations/20261128173000_trivia_question_bank_accuracy_cleanup.sql",
+      "sha256": "858db39bed012a4257a50eaf6dba545b2aee9849a7c941a87b0f7421074a7855",
+      "installedVersion": "20261128173000",
+      "installedName": "trivia_question_bank_accuracy_cleanup"
+    },
+    {
       "path": "supabase/migrations/20261128182240_pokeratlas_slug_fix_5_slugs_and_games.sql",
       "sha256": "4885f0d317c1041c0de75a61827482927a7ecc6dc1bb8f7122cdb3226956b315",
       "installedVersion": "20261128182240",
@@ -493,6 +475,30 @@
       "sha256": "2aafa07da836be739764461e1644ee8b3ea720daa270e4443cebdd309d56377c",
       "installedVersion": "20261128182358",
       "installedName": "pokeratlas_slug_fix_6_drop_staging"
+    },
+    {
+      "path": "supabase/migrations/20261128182700_gto_chart_study_sessions.sql",
+      "sha256": "311805c33b2f0015280b43ac281c5cdd5b023153e25ded6e6acc4ec665d5e106",
+      "installedVersion": "20261128182700",
+      "installedName": "gto_chart_study_sessions"
+    },
+    {
+      "path": "supabase/migrations/20261128182701_gto_chart_study_is_awarded.sql",
+      "sha256": "324cb37275be36c1d2338ea456cbdbb0414f0fe8e746a15b5fe2b9ef04190c9e",
+      "installedVersion": "20261128182701",
+      "installedName": "gto_chart_study_is_awarded"
+    },
+    {
+      "path": "supabase/migrations/20261128191500_trivia_deep_poker_evaluator_audit.sql",
+      "sha256": "87d74032ec258c6c6f66c8349d0e7627a9a5804c645bd6343fa7fa281dbdb857",
+      "installedVersion": "20261128191500",
+      "installedName": "trivia_deep_poker_evaluator_audit"
+    },
+    {
+      "path": "supabase/migrations/20261128210000_trivia_phase7_final_bank_perfection.sql",
+      "sha256": "21241ab628001043c57b0c23e42f0c1d851d7845c3a754cd3e9af23a72789629",
+      "installedVersion": "20261128210000",
+      "installedName": "trivia_phase7_final_bank_perfection"
     }
   ]
 }

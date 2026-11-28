@@ -36,7 +36,7 @@ export default function SmallBallStrategy() {
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Low-Variance, High-Frequency Poker - Win Many Small Pots With Controlled Risk.</p>
 
       {/* Sizing guide */}
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 12, marginBottom: 16 }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 12, marginBottom: 16 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: '#22c55e', marginBottom: 8 }}>Sizing Blueprint</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
           {SIZING_GUIDE.map((s, i) => (

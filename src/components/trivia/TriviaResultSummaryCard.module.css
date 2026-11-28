@@ -284,6 +284,24 @@
     color: #c8ffd2;
 }
 
+.dailyPercentileBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-family: var(--sd-type, 'Arial Narrow', sans-serif);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    font-variant-numeric: tabular-nums lining-nums;
+    background: linear-gradient(135deg, rgba(134, 218, 255, 0.24) 0%, rgba(74, 222, 128, 0.2) 55%, rgba(10, 24, 41, 0.72) 100%);
+    border: 1px solid rgba(158, 227, 255, 0.62);
+    color: #f2f7ff;
+    box-shadow:
+        0 0 12px rgba(134, 218, 255, 0.22),
+        inset 0 1px 0 rgba(242, 247, 255, 0.28);
+}
+
 .headline {
     margin: 0;
     font-family: var(--sd-type, 'Arial Narrow', sans-serif);

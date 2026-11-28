@@ -80,7 +80,7 @@ function BubbleFactorCalc() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Bubble Factor Calculator</h3>
 
         {/* Payout Structure */}
@@ -88,7 +88,7 @@ function BubbleFactorCalc() {
           {PAYOUT_STRUCTURES.map((p, i) => (
             <button key={p.name} onClick={() => setSelectedPayout(i)} style={{
               padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedPayout === i ? '#fbbf24' : 'rgba(255,255,255,0.06)',
+              background: selectedPayout === i ? '#86daff' : 'rgba(255,255,255,0.06)',
               color: selectedPayout === i ? '#000' : 'rgba(255,255,255,0.6)', border: 'none',
             }}>{p.name}</button>
           ))}
@@ -100,23 +100,23 @@ function BubbleFactorCalc() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 16 }}>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 2 }}>Players Left</div>
-            <input type="range" min={2} max={calc.structure.players} value={playersLeft} onChange={e => setPlayersLeft(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#fbbf24' }} />
+            <input type="range" min={2} max={calc.structure.players} value={playersLeft} onChange={e => setPlayersLeft(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#86daff' }} />
             <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>{playersLeft}</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 2 }}>Your Stack (%)</div>
-            <input type="range" min={3} max={60} value={heroStack} onChange={e => setHeroStack(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#fbbf24' }} />
+            <input type="range" min={3} max={60} value={heroStack} onChange={e => setHeroStack(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#86daff' }} />
             <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>{heroStack}%</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 2 }}>Villain Shove (%)</div>
-            <input type="range" min={3} max={50} value={villainShove} onChange={e => setVillainShove(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#fbbf24' }} />
+            <input type="range" min={3} max={50} value={villainShove} onChange={e => setVillainShove(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#86daff' }} />
             <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>{villainShove}%</div>
           </div>
         </div>
 
         {/* Bubble Factor Display */}
-        <div style={{ textAlign: 'center', padding: 16, background: calc.isBubble ? 'rgba(239,68,68,0.08)' : 'rgba(251,191,36,0.08)', borderRadius: 10, border: `1px solid ${calc.isBubble ? 'rgba(239,68,68,0.25)' : 'rgba(251,191,36,0.25)'}`, marginBottom: 16 }}>
+        <div style={{ textAlign: 'center', padding: 16, background: calc.isBubble ? 'rgba(239,68,68,0.08)' : 'rgba(134, 218, 255, 0.08)', borderRadius: 10, border: `1px solid ${calc.isBubble ? 'rgba(239,68,68,0.25)' : 'rgba(134, 218, 255, 0.25)'}`, marginBottom: 16 }}>
           <div style={{ fontSize: 36, fontWeight: 900, color: calc.isBubble ? '#ef4444' : '#86daff' }}>{calc.bubbleFactor}x</div>
           <div style={{ fontSize: 14, fontWeight: 600, color: calc.isBubble ? '#ef4444' : '#86daff' }}>Bubble Factor</div>
           {calc.isBubble && <div style={{ fontSize: 12, color: '#ef4444', marginTop: 4 }}>ON THE BUBBLE - Tighten Up!</div>}

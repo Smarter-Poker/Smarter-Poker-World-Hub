@@ -666,14 +666,22 @@ body.world-trivia :focus-visible:not(:is(header, nav, footer) *) {
     }
 }
 
-/* ── Segmented Question Progress Strip ──────────────────────────────────── */
+/* ── Segmented Question Progress Strip & Hot-Streak Fire Ticker ─────────── */
 
 .trivia-q-progress {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 8px;
     width: 100%;
     padding: 2px 0 4px;
+}
+
+.trivia-q-progress__rail {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
 }
 
 .trivia-q-progress__seg {
@@ -709,4 +717,125 @@ body.world-trivia :focus-visible:not(:is(header, nav, footer) *) {
 .trivia-q-progress__seg--skipped {
     border-color: #9ab0c7;
     background: #445e77;
+}
+
+.trivia-q-progress__streak {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: var(--sd-type, 'Arial Narrow', sans-serif);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.trivia-q-progress__streak--warm {
+    border: 1px solid #86daff;
+    background: #0a1829;
+    color: #86daff;
+    box-shadow: 0 0 8px rgb(134 218 255 / 35%);
+}
+
+.trivia-q-progress__streak--hot {
+    border: 1px solid #4ade80;
+    background: #0a1829;
+    color: #4ade80;
+    box-shadow: 0 0 10px rgb(74 222 128 / 45%);
+}
+
+.trivia-q-progress__streak--fire {
+    border: 1px solid #9ee3ff;
+    background: #0c4ea9;
+    color: #f2f7ff;
+    box-shadow: 0 0 12px rgb(134 218 255 / 55%), 0 0 6px rgb(74 222 128 / 45%);
+}
+
+.trivia-q-progress[data-streak-tier="warm"] .trivia-q-progress__seg--current,
+.trivia-q-progress[data-streak-tier="warm"] .trivia-q-progress__seg--correct {
+    box-shadow: 0 0 8px rgb(134 218 255 / 55%);
+}
+
+.trivia-q-progress[data-streak-tier="hot"] .trivia-q-progress__seg--current,
+.trivia-q-progress[data-streak-tier="hot"] .trivia-q-progress__seg--correct {
+    border-color: #4ade80;
+    box-shadow: 0 0 10px rgb(74 222 128 / 65%);
+}
+
+.trivia-q-progress[data-streak-tier="fire"] .trivia-q-progress__seg--current,
+.trivia-q-progress[data-streak-tier="fire"] .trivia-q-progress__seg--correct {
+    border-color: #9ee3ff;
+    box-shadow: 0 0 12px rgb(134 218 255 / 75%), 0 0 6px rgb(74 222 128 / 65%);
+}
+
+/* ── Millionaire "Final Answer" Tension Lock-In & Urgent Clock Pulse ────── */
+
+@keyframes triviaFinalAnswerPulse {
+    0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 1px rgb(134 218 255 / 45%), 0 0 10px rgb(134 218 255 / 35%);
+    }
+
+    50% {
+        transform: scale(1.012);
+        box-shadow: 0 0 0 2px rgb(134 218 255 / 75%), 0 0 18px rgb(134 218 255 / 55%);
+    }
+
+    100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 1px rgb(134 218 255 / 45%), 0 0 10px rgb(134 218 255 / 35%);
+    }
+}
+
+.trivia-option--locking,
+.trivia-answer-option.trivia-option--locking,
+.strategy-trivia .option.trivia-option--locking {
+    border-image: none !important;
+    border: 2px solid #86daff !important;
+    background: #0c4ea9 !important;
+    color: #f2f7ff !important;
+    box-shadow: 0 0 0 2px rgb(134 218 255 / 45%), 0 0 14px rgb(134 218 255 / 45%);
+    animation: triviaFinalAnswerPulse 350ms ease-in-out infinite;
+}
+
+@keyframes triviaClockUrgentPulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.84;
+        transform: scale(1.04);
+    }
+}
+
+.trivia-clock-urgent {
+    color: var(--tc-ink-red, #ff5b6e) !important;
+    border-color: #ef4444;
+    box-shadow: 0 0 10px rgb(239 68 68 / 45%);
+    animation: triviaClockUrgentPulse 600ms ease-in-out infinite;
+}
+
+.strategy-play-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: var(--tc-rule);
+    box-shadow: var(--tc-rule-lit);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .trivia-option--locking,
+    .trivia-answer-option.trivia-option--locking,
+    .strategy-trivia .option.trivia-option--locking,
+    .trivia-clock-urgent {
+        animation: none;
+    }
 }

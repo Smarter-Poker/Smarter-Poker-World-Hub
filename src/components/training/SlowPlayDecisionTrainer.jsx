@@ -74,13 +74,13 @@ function SlowPlayDecisionTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Slow Play Trainer</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>{stats.correct}/{stats.total} ({accuracy}%)</span>
         </div>
 
-        <div style={{ padding: 14, background: 'rgba(250,204,21,0.06)', borderRadius: 10, border: '1px solid rgba(250,204,21,0.15)', marginBottom: 16, textAlign: 'center' }}>
+        <div style={{ padding: 14, background: 'rgba(134, 218, 255,0.06)', borderRadius: 10, border: '1px solid rgba(134, 218, 255,0.15)', marginBottom: 16, textAlign: 'center' }}>
           <div style={{ fontSize: 26, fontWeight: 900, color: '#fff', letterSpacing: 4, marginBottom: 6 }}>{spot.board}</div>
           <div style={{ fontSize: 18, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>Hero: {spot.hero}</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>{spot.position}</div>
@@ -111,11 +111,11 @@ function SlowPlayDecisionTrainer() {
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>EV Slow ({spot.slowFreq}%)</div>
               </div>
             </div>
-            <div style={{ padding: 12, background: 'rgba(250,204,21,0.06)', borderRadius: 8, border: '1px solid rgba(250,204,21,0.12)', marginBottom: 12 }}>
+            <div style={{ padding: 12, background: 'rgba(134, 218, 255,0.06)', borderRadius: 8, border: '1px solid rgba(134, 218, 255,0.12)', marginBottom: 12 }}>
               <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{spot.reasoning}</div>
             </div>
             <div style={{ textAlign: 'center' }}>
-              <button onClick={nextSpot} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#facc15', color: '#000' }}>Next Spot →</button>
+              <button onClick={nextSpot} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#86daff', color: '#000' }}>Next Spot →</button>
             </div>
           </div>
         )}

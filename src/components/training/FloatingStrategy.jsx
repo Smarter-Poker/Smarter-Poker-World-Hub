@@ -55,7 +55,7 @@ export default function FloatingStrategy() {
         ))}
       </div>
 
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 3, textAlign: 'center', marginBottom: 8 }}>{spot.board}</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
           <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, textAlign: 'center' }}>

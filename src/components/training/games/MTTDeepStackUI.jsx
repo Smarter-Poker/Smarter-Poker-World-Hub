@@ -543,7 +543,7 @@ const styles = {
     explanationBox: {
         background: 'linear-gradient(135deg, #1a2744, #0f1a2e)',
         padding: '32px',
-        borderRadius: 16,
+        borderRadius: 0,
         maxWidth: 500,
         margin: '0 20px',
         border: '2px solid #3b82f6',

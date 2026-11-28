@@ -15,6 +15,37 @@ const SUITS = ['hearts', 'diamonds', 'clubs', 'spades'];
 const RANK_VALUES = {};
 RANKS.forEach((r, i) => RANK_VALUES[r] = i + 2); // 2=2 ... A=14
 
+const SUIT_SORT_ORDER = { spades: 0, hearts: 1, diamonds: 2, clubs: 3 };
+
+function getCardSortValue(card) {
+    if (typeof card.value === 'number' && Number.isFinite(card.value)) return card.value;
+    if (typeof card.rank === 'string' && Object.hasOwn(RANK_VALUES, card.rank)) return RANK_VALUES[card.rank];
+    return -1;
+}
+
+function getSuitSortOrder(card) {
+    if (typeof card.suit === 'string' && Object.hasOwn(SUIT_SORT_ORDER, card.suit)) {
+        return SUIT_SORT_ORDER[card.suit];
+    }
+    return 99;
+}
+
+/**
+ * Return a new array of hand cards sorted high-to-low (Ace=14 down to 2=2),
+ * with deterministic suit tie-breaker: spades < hearts < diamonds < clubs.
+ * Does not mutate the input array and safely handles empty/null/malformed inputs.
+ */
+export function sortHandHighToLow(cards) {
+    if (!Array.isArray(cards) || cards.length === 0) return [];
+    return cards
+        .filter(c => c && typeof c === 'object')
+        .sort((a, b) => {
+            const rankDiff = getCardSortValue(b) - getCardSortValue(a);
+            if (rankDiff !== 0) return rankDiff;
+            return getSuitSortOrder(a) - getSuitSortOrder(b);
+        });
+}
+
 /**
  * Create a card object: { rank, suit, id }
  * id is a unique 0-51 integer for fast comparison
@@ -340,6 +371,6 @@ export function parsePresetHands(presetHands) {
             const card = makeCard(handDef[i], handDef[i + 1]);
             if (card) cards.push(card);
         }
-        return cards;
+        return sortHandHighToLow(cards);
     });
 }

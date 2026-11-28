@@ -37,7 +37,7 @@ export default function GTODeviationHeatmap({ label, actualPct = 0, gtoPct = 0, 
         <div style={{
             background: 'rgba(15, 23, 42, 0.4)',
             border: '1px solid rgba(255,255,255,0.05)',
-            borderRadius: 12,
+            borderRadius: 0,
             padding: '16px 20px',
             marginBottom: 12,
             width: '100%'

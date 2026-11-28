@@ -11,7 +11,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import {
-    makeCard, GAME_CONFIGS, PRESETS, parsePresetHands, calculateEquity
+    makeCard, sortHandHighToLow, GAME_CONFIGS, PRESETS, parsePresetHands, calculateEquity
 } from '../../src/lib/poker/pokerOddsEngine';
 import { getWorldMenuById, getWorldMenuStyleVariables } from '../../src/config/worldMenuNavigation';
 import BankrollImageHeader from '../../src/components/bankroll/BankrollImageHeader';
@@ -109,7 +109,8 @@ const RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2']
 const SUITS = ['spades', 'hearts', 'diamonds', 'clubs'];
 const SUIT_ICONS = { spades: Spade, hearts: Heart, diamonds: Diamond, clubs: Club };
 /* Suit filters follow the Arena four-color deck. */
-const SUIT_COLORS = { spades: '#E4E6EB', hearts: '#EF4444', diamonds: '#3B82F6', clubs: '#31A24C' };
+const SUIT_COLORS = { spades: '#000000', hearts: '#EF4444', diamonds: '#3B82F6', clubs: '#31A24C' };
+const SUIT_ACCENTS = { spades: '#CBD5E1', hearts: '#EF4444', diamonds: '#3B82F6', clubs: '#31A24C' };
 const SUIT_NAMES = { spades: 'Spades', hearts: 'Hearts', diamonds: 'Diamonds', clubs: 'Clubs' };
 
 /* The Odds Calculator world's own palette (blue / teal on black, silver and
@@ -243,7 +244,9 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
         };
 
         {
-            const parsedHands = effectiveHandKeys.slice(0, holeLimit === 5 || holeLimit === 6 ? 4 : 7).map(k => dedup(parseCardListFromParam(String(q[k] || '')), holeLimit));
+            const parsedHands = effectiveHandKeys
+                .slice(0, holeLimit === 5 || holeLimit === 6 ? 4 : 7)
+                .map(k => sortHandHighToLow(dedup(parseCardListFromParam(String(q[k] || '')), holeLimit)));
             while (parsedHands.length < 2) parsedHands.push([]);
             setHands(parsedHands);
         }
@@ -356,7 +359,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                 const hand = [...(updated[selectedSlot.playerIdx] ?? [])];
                 if (hand.length < config.holeCards) {
                     hand.push(card);
-                    updated[selectedSlot.playerIdx] = hand;
+                    updated[selectedSlot.playerIdx] = sortHandHighToLow(hand);
                 }
                 return updated;
             });
@@ -378,7 +381,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                 // Same out-of-range guard as selectCard (issue #780).
                 if (playerIdx >= prev.length || !prev[playerIdx]) return prev;
                 const updated = [...prev];
-                updated[playerIdx] = updated[playerIdx].filter((_, i) => i !== cardIdx);
+                updated[playerIdx] = sortHandHighToLow(updated[playerIdx].filter((_, i) => i !== cardIdx));
                 return updated;
             });
             setSelectedSlot({ type: 'hand', playerIdx });
@@ -436,7 +439,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
     }, [ready, game, hands, board, deadCards]);
 
     const loadPreset = useCallback((preset) => {
-        const parsed = parsePresetHands(preset.hands);
+        const parsed = parsePresetHands(preset.hands).map(sortHandHighToLow);
         setHands(parsed);
         setBoard([]);
         setDeadCards([]);
@@ -829,8 +832,8 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                         <div className="odds-suits" role="group" aria-label="Suit">
                             {SUITS.map(suit => {
                                 const Icon = SUIT_ICONS[suit];
-                                return <button key={suit} type="button" aria-label={SUIT_NAMES[suit]} title={SUIT_NAMES[suit]}
-                                    style={{ '--suit-color': SUIT_COLORS[suit] }} aria-pressed={suitFilter === suit}
+                                return <button key={suit} type="button" data-suit={suit} aria-label={SUIT_NAMES[suit]} title={SUIT_NAMES[suit]}
+                                    style={{ '--suit-color': SUIT_COLORS[suit], '--suit-accent': SUIT_ACCENTS[suit] }} aria-pressed={suitFilter === suit}
                                     onClick={() => setSuitFilter(suit)}><Icon size={23} aria-hidden /></button>;
                             })}
                         </div>
@@ -1210,8 +1213,9 @@ const ODDS_CSS = `
 .odds-page .odds-suits { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; margin:0 0 14px; }
 .odds-page .odds-suits button { position:relative; color:var(--suit-color); }
 .odds-suits svg { fill:currentColor; stroke-width:1.5; transition:transform .16s ease; }
-.odds-page .odds-suits button[aria-pressed=true] { border-color:var(--suit-color); background:linear-gradient(160deg,#26455e,#111e2e); }
-.odds-suits button[aria-pressed=true]::after { content:''; position:absolute; bottom:3px; width:20px; height:2px; background:currentColor; border-radius:2px; }
+.odds-page .odds-suits button[data-suit="spades"] svg { fill:#000000; paint-order:stroke fill; stroke:rgba(226,236,248,0.78); stroke-width:1.8; }
+.odds-page .odds-suits button[aria-pressed=true] { border-color:var(--suit-accent, var(--suit-color)); background:linear-gradient(160deg,#26455e,#111e2e); }
+.odds-suits button[aria-pressed=true]::after { content:''; position:absolute; bottom:3px; width:20px; height:2px; background:var(--suit-accent, currentColor); border-radius:2px; }
 .odds-suits button[aria-pressed=true] svg { transform:translateY(-2px) scale(1.1); }
 .odds-page .odds-card-dialog .odds-deck { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,54px),1fr)); gap:7px; align-items:start; }
 .odds-page .odds-deck .odds-pick { display:block; min-height:0; padding:0; border:0; background:white; overflow:hidden; box-shadow:0 1px 3px #0008; }

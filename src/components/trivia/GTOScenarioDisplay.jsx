@@ -13,6 +13,7 @@ import { toTitleCase } from '../../lib/trivia/titleCase';
 import { canRenderStrategyVisualCard } from '../../lib/trivia/strategyVisualCardPolicy.mjs';
 import TriviaCardText from './TriviaCardText';
 import DeterministicGtoVisualCard from './DeterministicGtoVisualCard';
+import DeterministicPotOddsBar from './DeterministicPotOddsBar';
 import styles from './GTOScenarioDisplay.module.css';
 
 // Format poker text: enforce BB/SB spacing and capitalization rules
@@ -230,6 +231,12 @@ export default function GTOScenarioDisplay({
                     />
                 </div>
             ) : null}
+
+            {/* Deterministic zero-cost Pot-Odds Vs Hand Equity comparison bar */}
+            <DeterministicPotOddsBar
+                questionText={resolvedQuestionText}
+                explanation={explanation}
+            />
 
             {/* Content Sections — all card notations render as crisp vector playing cards */}
             {showDetails && (

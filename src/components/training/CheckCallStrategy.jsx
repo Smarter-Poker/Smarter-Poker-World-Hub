@@ -54,7 +54,7 @@ export default function CheckCallStrategy() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
           <span style={{ fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 4, background: `${spot.color}15`, color: spot.color }}>{spot.street}</span>
           <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: 2 }}>{spot.board}</span>

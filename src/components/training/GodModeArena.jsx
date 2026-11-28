@@ -343,7 +343,7 @@ function WeaknessHeatmap({ handHistory }) {
   const posArr = [...positions];
   if (posArr.length === 0) return null;
   const getColor = (pct) =>
-    pct >= 80 ? '#22c55e' : pct >= 60 ? '#56d8ff' : pct >= 40 ? '#f97316' : '#ef4444';
+    pct >= 80 ? '#22c55e' : pct >= 60 ? '#56d8ff' : pct >= 40 ? '#1d8fe0' : '#ef4444';
   return (
     <div
       style={{
@@ -437,7 +437,7 @@ function WeaknessHeatmap({ handHistory }) {
         ))}
       </div>
       <div style={{ fontSize: 12, color: '#64748b', marginTop: 6, textAlign: 'center' }}>
-        Green = 80%+ | Yellow = 60-79% | Orange = 40-59% | Red = Under 40%
+        Green = 80%+ | Cyan = 60-79% | Blue = 40-59% | Red = Under 40%
       </div>
     </div>
   );
@@ -698,7 +698,7 @@ function DrillFilters({
         style={{
           background: 'linear-gradient(180deg, #1e1e2e, #0f0f1a)',
           border: '1px solid rgba(0,212,255,0.3)',
-          borderRadius: 16,
+          borderRadius: 0,
           padding: 20,
           width: '90%',
           maxWidth: 360,
@@ -2523,7 +2523,7 @@ function GodModeArenaInner({
                 style={{
                   marginBottom: 16,
                   padding: '12px 14px',
-                  borderRadius: 12,
+                  borderRadius: 0,
                   background: 'rgba(0,0,0,0.3)',
                   border: '1px solid rgba(255,255,255,0.06)',
                 }}
@@ -2705,7 +2705,7 @@ function GodModeArenaInner({
                       style={{
                         marginBottom: 16,
                         padding: '18px',
-                        borderRadius: 14,
+                        borderRadius: 0,
                         background: `linear-gradient(135deg, rgba(0,0,0,0.4) 0%, ${gColor}08 100%)`,
                         border: `2px solid ${gColor}30`,
                       }}
@@ -2812,7 +2812,7 @@ function GodModeArenaInner({
                       style={{
                         marginBottom: 12,
                         padding: '12px 16px',
-                        borderRadius: 12,
+                        borderRadius: 0,
                         background: 'rgba(86, 216, 255,0.06)',
                         border: '1px solid rgba(86, 216, 255,0.15)',
                       }}
@@ -2881,7 +2881,7 @@ function GodModeArenaInner({
                       style={{
                         marginBottom: 12,
                         padding: '12px 16px',
-                        borderRadius: 12,
+                        borderRadius: 0,
                         background: 'rgba(6,182,212,0.05)',
                         border: '1px solid rgba(6,182,212,0.15)',
                       }}
@@ -2930,7 +2930,7 @@ function GodModeArenaInner({
                   marginBottom: 16,
                   padding: '14px 16px',
                   background: 'rgba(0,0,0,0.3)',
-                  borderRadius: 12,
+                  borderRadius: 0,
                   border: '1px solid rgba(255,255,255,0.06)',
                 }}
               >
@@ -3096,7 +3096,7 @@ function GodModeArenaInner({
                           const streetColors = {
                             preflop: '#38bdf8',
                             flop: '#4ade80',
-                            turn: '#fb923c',
+                            turn: '#86daff',
                             river: '#f87171',
                           };
                           const accColor =
@@ -3409,7 +3409,7 @@ function GodModeArenaInner({
                     background:
                       'linear-gradient(135deg, rgba(86, 216, 255,0.08) 0%, rgba(0,212,255,0.04) 100%)',
                     border: '1px solid rgba(86, 216, 255,0.2)',
-                    borderRadius: 12,
+                    borderRadius: 0,
                   }}
                 >
                   <div
@@ -3689,13 +3689,13 @@ function GodModeArenaInner({
                 if (leaks.length === 0) return null;
                 const classColors = {
                   inaccuracy: '#56d8ff',
-                  wrong: '#f97316',
+                  wrong: '#ff7a86',
                   blunder: '#ef4444',
                 };
                 const streetColors = {
                   preflop: '#38bdf8',
                   flop: '#4ade80',
-                  turn: '#fb923c',
+                  turn: '#86daff',
                   river: '#f87171',
                 };
                 return (
@@ -3937,8 +3937,8 @@ function GodModeArenaInner({
                     style={{
                       padding: '8px 16px',
                       borderRadius: 8,
-                      border: '1px solid rgba(251, 146, 60, 0.3)',
-                      background: 'rgba(251, 146, 60, 0.1)',
+                      border: '1px solid rgba(134, 218, 255, 0.3)',
+                      background: 'rgba(134, 218, 255, 0.1)',
                       color: '#86daff',
                       fontSize: 12,
                       fontWeight: 700,
@@ -4318,7 +4318,7 @@ function GodModeArenaInner({
                   fontWeight: 800,
                   background: 'linear-gradient(135deg, #22c55e, #16a34a)',
                   border: 'none',
-                  borderRadius: 14,
+                  borderRadius: 0,
                   color: '#fff',
                   cursor: 'pointer',
                   boxShadow: '0 4px 20px rgba(34, 197, 94, 0.3)',
@@ -4344,12 +4344,12 @@ function GodModeArenaInner({
                   padding: '16px 24px',
                   fontSize: 15,
                   fontWeight: 800,
-                  background: 'linear-gradient(135deg, #f97316, #ea580c)',
+                  background: 'linear-gradient(135deg, #1d8fe0, #0c4ea9)',
                   border: 'none',
-                  borderRadius: 14,
+                  borderRadius: 0,
                   color: '#fff',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 20px rgba(249, 115, 22, 0.3)',
+                  boxShadow: '0 4px 20px rgba(29, 143, 224, 0.3)',
                   letterSpacing: 0.5,
                   display: 'flex',
                   alignItems: 'center',
@@ -4379,7 +4379,7 @@ function GodModeArenaInner({
                 fontWeight: 700,
                 background: 'rgba(255,255,255,0.06)',
                 border: '2px solid rgba(255,255,255,0.15)',
-                borderRadius: 14,
+                borderRadius: 0,
                 color: 'rgba(255,255,255,0.7)',
                 cursor: 'pointer',
                 display: 'flex',
@@ -4609,7 +4609,7 @@ function GodModeArenaInner({
         zIndex: 500,
         width: 'min(92vw, 560px)',
         padding: '14px 16px',
-        background: 'linear-gradient(180deg, rgba(54,35,12,.98), rgba(13,9,5,.98))',
+        background: 'linear-gradient(180deg, rgba(13, 30, 50, 0.98), rgba(4, 13, 24, 0.98))',
         border: '1px solid rgba(86, 216, 255,.72)',
         boxShadow: 'inset 0 1px rgba(255,255,255,.16), 0 14px 36px rgba(0,0,0,.62)',
         color: '#86daff',
@@ -4635,8 +4635,8 @@ function GodModeArenaInner({
         style={{
           minWidth: 136,
           minHeight: 44,
-          border: '1px solid rgba(253,230,138,.72)',
-          background: 'linear-gradient(180deg, #92400e, #451a03)',
+          border: '1px solid rgba(134, 218, 255, 0.72)',
+          background: 'linear-gradient(180deg, #1d8fe0, #0c4ea9)',
           color: '#fff',
           fontWeight: 850,
           cursor: transitionRetrying ? 'wait' : 'pointer',
@@ -5660,7 +5660,7 @@ const styles = {
     padding: '14px 32px',
     fontSize: 16,
     fontWeight: 'bold',
-    background: 'linear-gradient(135deg, #f97316, #ea580c)',
+    background: 'linear-gradient(135deg, #1d8fe0, #0c4ea9)',
     border: 'none',
     borderRadius: 10,
     color: '#fff',

@@ -63,7 +63,7 @@ function NutAdvantageTracker() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Nut Advantage Tracker</h3>
 
         <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
@@ -110,7 +110,7 @@ function NutAdvantageTracker() {
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{s.explanation}</div>
         </div>
 
-        <div style={{ padding: 10, background: 'rgba(244,114,182,0.06)', borderRadius: 8, border: '1px solid rgba(244,114,182,0.12)' }}>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250,0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 2 }}>Strategic Implication</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>{s.implication}</div>
         </div>

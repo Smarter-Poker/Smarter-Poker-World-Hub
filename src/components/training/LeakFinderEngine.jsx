@@ -98,7 +98,7 @@ const DETECTED_LEAKS = [
 
 function getSeverityConfig(severity) {
   if (severity === 'critical') return { color: '#ef4444', bg: 'rgba(239,68,68,0.1)', label: 'CRITICAL', border: 'rgba(239,68,68,0.2)' };
-  if (severity === 'major') return { color: '#86daff', bg: 'rgba(245,158,11,0.1)', label: 'MAJOR', border: 'rgba(245,158,11,0.2)' };
+  if (severity === 'major') return { color: '#86daff', bg: 'rgba(56, 189, 248, 0.1)', label: 'MAJOR', border: 'rgba(56, 189, 248, 0.2)' };
   return { color: '#3b82f6', bg: 'rgba(59,130,246,0.1)', label: 'MINOR', border: 'rgba(59,130,246,0.2)' };
 }
 
@@ -121,7 +121,7 @@ export default function LeakFinderEngine() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Leak Finder</h3>
@@ -206,7 +206,7 @@ export default function LeakFinderEngine() {
                   <div style={{ flex: 1, height: 6, background: 'rgba(0,0,0,0.3)', borderRadius: 3, overflow: 'hidden' }}>
                     <div style={{
                       width: `${leak.progress}%`, height: '100%', borderRadius: 3,
-                      background: leak.progress > 60 ? '#22c55e' : leak.progress > 30 ? '#f59e0b' : '#ef4444',
+                      background: leak.progress > 60 ? '#22c55e' : leak.progress > 30 ? '#38bdf8' : '#ef4444',
                       transition: 'width 0.3s',
                     }} />
                   </div>
@@ -244,7 +244,7 @@ export default function LeakFinderEngine() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Leak Finder</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

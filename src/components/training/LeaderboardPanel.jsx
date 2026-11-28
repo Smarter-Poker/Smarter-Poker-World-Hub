@@ -19,7 +19,7 @@ const PERIODS = [
 const RANK_COLORS = {
     1: '#56d8ff', // Gold
     2: '#c0c0c0', // Silver
-    3: '#cd7f32', // Bronze
+    3: '#38bdf8', // Bronze
 };
 
 function LeaderboardEntry({ entry, rank, isCurrentUser }) {
@@ -198,7 +198,7 @@ const styles = {
     container: {
         marginBottom: 16, padding: '14px',
         background: 'linear-gradient(180deg, rgba(86, 216, 255,0.04) 0%, rgba(0,0,0,0.15) 100%)',
-        borderRadius: 14,
+        borderRadius: 0,
         border: '1px solid rgba(86, 216, 255,0.1)',
     },
     header: {

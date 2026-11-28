@@ -238,12 +238,12 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                     {handData.street && (
                                         <span style={{
                                             fontSize: 12, fontWeight: 600, marginLeft: 6, padding: '1px 5px', borderRadius: 3,
-                                            background: handData.street === 'preflop' ? 'rgba(167,139,250,0.15)' :
+                                            background: handData.street === 'preflop' ? 'rgba(96, 165, 250, 0.15)' :
                                                 handData.street === 'flop' ? 'rgba(74,222,128,0.15)' :
-                                                handData.street === 'turn' ? 'rgba(251,146,60,0.15)' : 'rgba(248,113,113,0.15)',
+                                                handData.street === 'turn' ? 'rgba(56, 189, 248, 0.15)' : 'rgba(248,113,113,0.15)',
                                             color: handData.street === 'preflop' ? '#86daff' :
                                                 handData.street === 'flop' ? '#4ade80' :
-                                                handData.street === 'turn' ? '#fb923c' : '#f87171',
+                                                handData.street === 'turn' ? '#38bdf8' : '#f87171',
                                         }}>
                                             {handData.street}
                                         </span>
@@ -258,7 +258,7 @@ export default function HandReplayViewer({ handHistory, onClose }) {
                                         marginTop: 6, fontSize: 12, fontWeight: 600, fontStyle: 'italic',
                                         color: handData.handCategory.includes('monster') ? '#86daff' :
                                             handData.handCategory.includes('nut') ? '#22c55e' :
-                                            handData.handCategory.includes('combo') ? '#a855f7' :
+                                            handData.handCategory.includes('combo') ? '#60a5fa' :
                                             handData.handCategory.includes('draw') ? '#3b82f6' :
                                             handData.handCategory.includes('top pair') ? '#4ade80' :
                                             handData.handCategory.includes('overpair') ? '#22d3ee' :
@@ -863,9 +863,9 @@ function SolverTreeSection({ gridData, actions, street }) {
                 onClick={() => setExpanded(prev => !prev)}
                 style={{
                     width: '100%', padding: '8px 14px',
-                    background: expanded ? 'rgba(168,85,247,0.06)' : 'rgba(255,255,255,0.02)',
-                    border: `1px solid ${expanded ? 'rgba(168,85,247,0.2)' : 'rgba(255,255,255,0.06)'}`,
-                    borderRadius: 8, color: expanded ? '#a78bfa' : '#64748b',
+                    background: expanded ? 'rgba(96, 165, 250, 0.06)' : 'rgba(255,255,255,0.02)',
+                    border: `1px solid ${expanded ? 'rgba(96, 165, 250, 0.2)' : 'rgba(255,255,255,0.06)'}`,
+                    borderRadius: 8, color: expanded ? '#60a5fa' : '#64748b',
                     fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5,
                     cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                     transition: 'all 0.2s ease',
@@ -923,11 +923,11 @@ const styles = {
     },
     handCounter: { color: '#64748b', fontSize: 12, fontWeight: 600 },
     handCard: {
-        background: 'rgba(0,0,0,0.3)', borderRadius: 12,
+        background: 'rgba(0,0,0,0.3)', borderRadius: 0,
         padding: 16, border: '1px solid rgba(255,255,255,0.06)',
     },
     classBadge: {
-        padding: '4px 12px', borderRadius: 12, fontSize: 12,
+        padding: '4px 12px', borderRadius: 0, fontSize: 12,
         fontWeight: 'bold', border: '1px solid',
     },
     boardSection: { marginBottom: 12 },

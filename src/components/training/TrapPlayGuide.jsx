@@ -28,7 +28,7 @@ export default function TrapPlayGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #8b5cf6, #6366f1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #6366f1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Trap Play Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Know When Slow Playing Wins Big And When It Costs You The Pot.</p>
@@ -38,7 +38,7 @@ export default function TrapPlayGuide() {
         {TRAP_SPOTS.map((s, i) => (
           <button key={i} onClick={() => { setSpotIdx(i); setGuessed(null); }}
             style={{ padding: '6px 12px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: spotIdx === i ? 'linear-gradient(135deg, #8b5cf6, #6366f1)' : 'rgba(255,255,255,0.06)',
+              background: spotIdx === i ? 'linear-gradient(135deg, #60a5fa, #6366f1)' : 'rgba(255,255,255,0.06)',
               color: spotIdx === i ? '#fff' : '#94a3b8' }}>
             {s.hand} On {s.board.split(' ').slice(0,2).join('')}
           </button>
@@ -46,7 +46,7 @@ export default function TrapPlayGuide() {
       </div>
 
       {/* Hand display */}
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16, textAlign: 'center' }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16, textAlign: 'center' }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#86daff', marginBottom: 8 }}>Your Hand: {spot.hand}</div>
         <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: 4, marginBottom: 16 }}>{spot.board}</div>
 
@@ -54,12 +54,12 @@ export default function TrapPlayGuide() {
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
             <button onClick={() => setGuessed('trap')}
               style={{ padding: '10px 24px', borderRadius: 8, border: 'none', fontWeight: 700, cursor: 'pointer',
-                background: 'linear-gradient(135deg, #8b5cf6, #6366f1)', color: '#fff', fontSize: 14 }}>
+                background: 'linear-gradient(135deg, #60a5fa, #6366f1)', color: '#fff', fontSize: 14 }}>
               Trap
             </button>
             <button onClick={() => setGuessed('bet')}
               style={{ padding: '10px 24px', borderRadius: 8, border: 'none', fontWeight: 700, cursor: 'pointer',
-                background: 'linear-gradient(135deg, #f59e0b, #ef4444)', color: '#fff', fontSize: 14 }}>
+                background: 'linear-gradient(135deg, #38bdf8, #ef4444)', color: '#fff', fontSize: 14 }}>
               Bet
             </button>
           </div>
@@ -77,7 +77,7 @@ export default function TrapPlayGuide() {
 
       {/* Conditions */}
       {guessed !== null && (
-        <div style={{ background: 'rgba(139,92,246,0.06)', borderRadius: 10, padding: 12 }}>
+        <div style={{ background: 'rgba(96, 165, 250,0.06)', borderRadius: 10, padding: 12 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>
             {isTrap ? 'Trap When...' : 'Bet When...'}
           </div>

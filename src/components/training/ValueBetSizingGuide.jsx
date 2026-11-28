@@ -57,7 +57,7 @@ export default function ValueBetSizingGuide() {
       </div>
 
       {/* Calculator */}
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
           <span style={{ fontSize: 12, color: '#94a3b8' }}>Current Pot</span>
           <span style={{ fontSize: 14, fontWeight: 800, color: '#e2e8f0' }}>{pot} BB</span>

@@ -94,18 +94,18 @@ const COLORS = {
     correctBg: 'rgba(34, 197, 94, 0.15)',
     correctBorder: 'rgba(34, 197, 94, 0.4)',
 
-    mistake: '#f59e0b',
-    mistakeBg: 'rgba(245, 158, 11, 0.15)',
-    mistakeBorder: 'rgba(245, 158, 11, 0.4)',
+    mistake: '#ff7a86',
+    mistakeBg: 'rgba(255, 122, 134, 0.15)',
+    mistakeBorder: 'rgba(255, 122, 134, 0.4)',
 
     critical: '#ef4444',
     criticalBg: 'rgba(239, 68, 68, 0.15)',
     criticalBorder: 'rgba(239, 68, 68, 0.4)',
 
     // GTO line colors
-    gtoGold: '#FFD700',
-    gtoGoldBg: 'rgba(255, 215, 0, 0.1)',
-    gtoGoldBorder: 'rgba(255, 215, 0, 0.4)',
+    gtoGold: '#86daff',
+    gtoGoldBg: 'rgba(134, 218, 255, 0.1)',
+    gtoGoldBorder: 'rgba(134, 218, 255, 0.4)',
 
     // Alt line colors
     altBg: 'rgba(255, 255, 255, 0.05)',
@@ -311,7 +311,7 @@ export function FeedbackCard({
             transition={{ duration: 0.3, ease: 'easeOut' }}
             style={{
                 background: 'linear-gradient(135deg, rgba(20, 20, 40, 0.95), rgba(10, 10, 30, 0.95))',
-                borderRadius: '20px',
+                borderRadius: 0,
                 border: `2px solid ${colors.border}`,
                 boxShadow: `0 0 40px ${colors.border}`,
                 overflow: 'hidden',
@@ -381,7 +381,7 @@ export function FeedbackCard({
                             style={{
                                 padding: '6px 12px',
                                 background: COLORS.critical,
-                                borderRadius: '20px',
+                                borderRadius: 0,
                                 fontSize: '12px',
                                 fontWeight: 700,
                                 color: '#fff',
@@ -399,7 +399,7 @@ export function FeedbackCard({
                         <div style={{
                             padding: '4px 10px',
                             background: 'rgba(255,255,255,0.1)',
-                            borderRadius: '12px',
+                            borderRadius: 0,
                             fontSize: '12px',
                             color: COLORS.textSecondary
                         }}>
@@ -519,9 +519,9 @@ export function FeedbackCard({
                                         <div style={{
                                             marginTop: engineExplanation.deepDive ? '16px' : 0,
                                             padding: '12px',
-                                            background: 'rgba(255, 215, 0, 0.1)',
+                                            background: 'rgba(134, 218, 255, 0.1)',
                                             borderRadius: '8px',
-                                            border: '1px solid rgba(255, 215, 0, 0.3)'
+                                            border: '1px solid rgba(134, 218, 255, 0.3)'
                                         }}>
                                             <div style={{ fontSize: '12px', fontWeight: 700, color: COLORS.gtoGold, marginBottom: '6px', textTransform: 'uppercase' }}>
                                                  Key Takeaway
@@ -744,7 +744,7 @@ export function FeedbackCardSkeleton() {
             animate={{ opacity: 1 }}
             style={{
                 background: 'linear-gradient(135deg, rgba(20, 20, 40, 0.95), rgba(10, 10, 30, 0.95))',
-                borderRadius: '20px',
+                borderRadius: 0,
                 border: '2px solid rgba(255,255,255,0.1)',
                 overflow: 'hidden',
                 maxWidth: '500px',
@@ -791,7 +791,7 @@ export function FeedbackCardSkeleton() {
                 width: '100%',
                 height: '80px',
                 borderRadius: '8px',
-                background: 'rgba(255,215,0,0.05)'
+                background: 'rgba(134,218,255,0.05)'
             }} />
             <style>{`
                 @keyframes skeleton-pulse {
@@ -823,8 +823,8 @@ function ActionLineRow({ line, isGTO, isUserAction, evDiffFromGTO }: ActionLineR
         'Fold': '#ef4444',
         'Check': '#6b7280',
         'Call': '#22c55e',
-        'Raise': '#f59e0b',
-        'All-In': '#a855f7'
+        'Raise': '#38bdf8',
+        'All-In': '#60a5fa'
     };
 
     const actionColor = actionColors[line.action] || '#888';
@@ -841,7 +841,7 @@ function ActionLineRow({ line, isGTO, isUserAction, evDiffFromGTO }: ActionLineR
                 justifyContent: 'space-between',
                 padding: '12px 16px',
                 background: isGTO
-                    ? 'linear-gradient(135deg, rgba(255,215,0,0.15), rgba(255,215,0,0.05))'
+                    ? 'linear-gradient(135deg, rgba(134,218,255,0.15), rgba(134,218,255,0.05))'
                     : 'rgba(255,255,255,0.03)',
                 border: isGTO
                     ? `2px solid ${COLORS.gtoGold}`
@@ -850,7 +850,7 @@ function ActionLineRow({ line, isGTO, isUserAction, evDiffFromGTO }: ActionLineR
                 cursor: 'pointer',
                 boxShadow: isHovered
                     ? isGTO
-                        ? '0 8px 24px rgba(255, 215, 0, 0.3)'
+                        ? '0 8px 24px rgba(134, 218, 255, 0.3)'
                         : '0 4px 12px rgba(255, 255, 255, 0.1)'
                     : 'none',
                 transition: 'box-shadow 0.3s ease'

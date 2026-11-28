@@ -28,14 +28,14 @@ export default function CashCBetAcademyUI({ question, onAnswer, showFeedback, fe
     // Board texture colors
     const textureColors = {
         'Dry': '#22c55e',
-        'Wet': '#f59e0b',
+        'Wet': '#38bdf8',
         'Dynamic': '#ef4444'
     };
 
     // Range advantage colors
     const advantageColors = {
         'High': '#22c55e',
-        'Medium': '#f59e0b',
+        'Medium': '#38bdf8',
         'Low': '#ef4444'
     };
 
@@ -96,7 +96,7 @@ const styles = {
     analysisChip: {
         padding: '12px 16px',
         background: 'rgba(255, 255, 255, 0.05)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255, 255, 255, 0.1)',
         display: 'flex',
         flexDirection: 'column',

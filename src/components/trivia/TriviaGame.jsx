@@ -38,6 +38,7 @@ import { isTriviaAutoAdvanceEnabled } from '../../hooks/useTriviaPreferenceRunti
 // ══ Escalating stake values per question ══
 const STAKE_VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; // 55 total possible
 const POST_ADVANCE_TAP_GUARD_MS = 220;
+const FINAL_ANSWER_LOCK_MS = 350;
 
 /** Sentinels stored in answers[] for questions the player never answered. */
 const SKIP_SENTINELS = new Set([-1, -2]);
@@ -134,6 +135,7 @@ export default function TriviaGame({
     const recoveredStreak = Math.max(0, Math.floor(Number(initialStreak) || 0));
     const [currentIndex, setCurrentIndex] = useState(recoveredIndex);
     const [selectedAnswer, setSelectedAnswer] = useState(null);
+    const [lockingAnswerIndex, setLockingAnswerIndex] = useState(null);
     const [showExplanation, setShowExplanation] = useState(false);
     const [answers, setAnswers] = useState(() => recoveredAnswers);
     const [isLocked, setIsLocked] = useState(false);
@@ -251,6 +253,16 @@ export default function TriviaGame({
 
     const currentQuestion = questions[currentIndex];
     const isArcadeMode = mode === 'arcade';
+    const useTensionLock = !reduceMotion && !isArcadeMode;
+
+    const waitRemainingLockIn = (startedAt) => {
+        if (!useTensionLock || !startedAt) return Promise.resolve();
+        const remaining = FINAL_ANSWER_LOCK_MS - (Date.now() - startedAt);
+        if (remaining <= 0) return Promise.resolve();
+        return new Promise((resolve) => {
+            safeSetTimeout(resolve, remaining);
+        });
+    };
 
     // Verdict-aware scoring. With a serverGrader the client never holds
     // correct_index, so correctness is the count of server verdicts marked
@@ -314,8 +326,8 @@ export default function TriviaGame({
         if (!timeLimit || !isGameActive || timeRemaining <= 0) return;
         if (lastBeepRef.current === timeRemaining) return;
         lastBeepRef.current = timeRemaining;
-        if (timeRemaining <= 5) audio.countdownBeep(timeRemaining);
-        if (timeRemaining <= 10) audio.timerTick();
+        if (timeRemaining <= 5) audio.clockHeartbeatTick(timeRemaining);
+        else if (timeRemaining <= 10) audio.timerTick();
     }, [timeRemaining, isGameActive, timeLimit]);
 
     // Warn user before leaving during active game.
@@ -490,7 +502,7 @@ export default function TriviaGame({
         }
     };
 
-    const submitServerAnswer = async (attempt) => {
+    const submitServerAnswer = async (attempt, { lockStartedAt = 0 } = {}) => {
         if (!serverGrader || !attempt || answerRequestRef.current) return;
         answerRequestRef.current = true;
         setIsAnswerPending(true);
@@ -498,6 +510,9 @@ export default function TriviaGame({
         try {
             const verdict = await serverGrader(attempt);
             if (!isMountedRef.current) return;
+            if (lockStartedAt > 0) await waitRemainingLockIn(lockStartedAt);
+            if (!isMountedRef.current) return;
+            setLockingAnswerIndex(null);
             // session-answer reports the server's binding choice. On a replay
             // this can differ from a stale client tap, so the authoritative
             // stored index must drive reveal, review and final submission.
@@ -519,6 +534,7 @@ export default function TriviaGame({
         } catch (err) {
             console.warn('[TriviaGame] serverGrader failed; the same answer remains locked for retry:', err?.message || err);
             if (!isMountedRef.current) return;
+            setLockingAnswerIndex(null);
             answerRequestRef.current = false;
             setIsAnswerPending(false);
             setAnswerError('Your Answer Was Not Confirmed. Retry This Same Answer To Continue.');
@@ -558,6 +574,8 @@ export default function TriviaGame({
         triggerTriviaHaptic('lock');
         setSelectedAnswer(index);
         setIsLocked(true);
+        const lockStartedAt = useTensionLock ? Date.now() : 0;
+        if (useTensionLock) setLockingAnswerIndex(index);
 
         if (serverGrader) {
             const attempt = {
@@ -566,7 +584,18 @@ export default function TriviaGame({
                 questionIndex: currentIndex,
             };
             pendingAnswerRef.current = attempt;
-            submitServerAnswer(attempt);
+            submitServerAnswer(attempt, { lockStartedAt });
+            return;
+        }
+
+        if (useTensionLock) {
+            safeSetTimeout(() => {
+                setLockingAnswerIndex(null);
+                const correct = index === currentQuestion.correct_index;
+                const newAnswers = [...answersRef.current, index];
+                setAnswers(newAnswers);
+                applyVerdict(correct, index, newAnswers);
+            }, FINAL_ANSWER_LOCK_MS);
             return;
         }
 
@@ -614,6 +643,7 @@ export default function TriviaGame({
             triggerTriviaHaptic('deal');
             setCurrentIndex(prev => prev + 1);
             setSelectedAnswer(null);
+            setLockingAnswerIndex(null);
             setShowExplanation(false);
             setIsLocked(false);
             setIsAnswerPending(false);
@@ -718,7 +748,7 @@ export default function TriviaGame({
     // 1-4 / A-D pick an answer, Enter advances, Esc moves focus to Cash Out
     // (focus, never an instant cash-out - a stray Esc must not move diamonds).
     const cashOutBtnRef = useRef(null);
-    const answerConfirmed = !serverGrader || Boolean(verdicts[currentIndex]);
+    const answerConfirmed = (!serverGrader || Boolean(verdicts[currentIndex])) && lockingAnswerIndex === null;
     const canAdvanceQuestion = selectedAnswer !== null && answerConfirmed && !isAnswerPending;
 
     // Declare revealedCorrectIndex & currentExplanation BEFORE hooks/effects
@@ -856,7 +886,7 @@ export default function TriviaGame({
                     </span>
                     <div className="trivia-play-topbar__badges">
                         {timeLimit && (
-                            <span className={`trivia-play-topbar__badge trivia-game__clock ${clockInk}`}>
+                            <span className={`trivia-play-topbar__badge trivia-game__clock ${clockInk}${timeRemaining <= 5 && timeRemaining > 0 ? ' trivia-clock-urgent' : ''}`}>
                                 {Math.floor(Math.max(0, timeRemaining) / 60)}:{String(Math.max(0, timeRemaining) % 60).padStart(2, '0')}
                                 <span className="trivia-sr-only" role="timer" aria-live="assertive">
                                     {timeRemaining === 10 || timeRemaining === 5
@@ -881,6 +911,7 @@ export default function TriviaGame({
                     total={questions.length}
                     currentIndex={currentIndex}
                     outcomes={questionOutcomes}
+                    streak={streak}
                     label={`Question ${currentIndex + 1} Of ${questions.length}`}
                 />
             </div>
@@ -939,7 +970,8 @@ export default function TriviaGame({
                     data-pending={isAnswerPending ? 'true' : 'false'}
                 >
                     {currentQuestion.options.map((option, index) => {
-                        const revealed = selectedAnswer !== null && revealedCorrectIndex !== null;
+                        const revealed = selectedAnswer !== null && revealedCorrectIndex !== null && lockingAnswerIndex === null;
+                        const isLocking = lockingAnswerIndex === index && !revealed;
                         return (
                             <TriviaAnswerOption
                                 key={`${currentQuestion.id}-${index}`}
@@ -953,6 +985,7 @@ export default function TriviaGame({
                                 eliminated={eliminatedOptions.includes(index)}
                                 disabled={isLocked || eliminatedOptions.includes(index)}
                                 onSelect={selectAnswer}
+                                className={isLocking ? 'trivia-option--locking' : ''}
                                 announceResult
                             />
                         );

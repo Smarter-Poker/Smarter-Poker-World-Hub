@@ -39,7 +39,7 @@ export default function SemiBluffTrainer() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ec4899, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Semi-Bluff Trainer
       </h3>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -52,7 +52,7 @@ export default function SemiBluffTrainer() {
       </div>
 
       {/* Hand & Board */}
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16, textAlign: 'center' }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16, textAlign: 'center' }}>
         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, marginBottom: 4 }}>YOUR HAND</div>
         <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 12 }}>{spot.hand}</div>
         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, marginBottom: 4 }}>BOARD</div>
@@ -62,7 +62,7 @@ export default function SemiBluffTrainer() {
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
             <button onClick={() => handleGuess('SEMI-BLUFF')}
               style={{ padding: '10px 20px', borderRadius: 8, border: 'none', fontWeight: 700, cursor: 'pointer',
-                background: 'linear-gradient(135deg, #ec4899, #ef4444)', color: '#fff', fontSize: 13 }}>
+                background: 'linear-gradient(135deg, #60a5fa, #ef4444)', color: '#fff', fontSize: 13 }}>
               ▲ Semi-Bluff
             </button>
             <button onClick={() => handleGuess('CHECK')}
@@ -79,7 +79,7 @@ export default function SemiBluffTrainer() {
         ) : (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 12 }}>
-              <div style={{ background: 'rgba(236,72,153,0.1)', borderRadius: 8, padding: '6px 12px' }}>
+              <div style={{ background: 'rgba(96, 165, 250,0.1)', borderRadius: 8, padding: '6px 12px' }}>
                 <div style={{ fontSize: 12, color: '#64748b' }}>Outs</div>
                 <div style={{ fontSize: 18, fontWeight: 800, color: '#86daff' }}>{spot.outs}</div>
               </div>
@@ -87,7 +87,7 @@ export default function SemiBluffTrainer() {
                 <div style={{ fontSize: 12, color: '#64748b' }}>Equity</div>
                 <div style={{ fontSize: 18, fontWeight: 800, color: '#3b82f6' }}>{spot.equity}%</div>
               </div>
-              <div style={{ background: 'rgba(245,158,11,0.1)', borderRadius: 8, padding: '6px 12px' }}>
+              <div style={{ background: 'rgba(56, 189, 248,0.1)', borderRadius: 8, padding: '6px 12px' }}>
                 <div style={{ fontSize: 12, color: '#64748b' }}>Sizing</div>
                 <div style={{ fontSize: 14, fontWeight: 800, color: '#86daff' }}>{spot.sizing}</div>
               </div>
@@ -98,7 +98,7 @@ export default function SemiBluffTrainer() {
             <p style={{ fontSize: 13, color: '#cbd5e1', textAlign: 'left' }}>{spot.reason}</p>
             <button onClick={nextSpot}
               style={{ marginTop: 8, padding: '8px 20px', borderRadius: 8, border: 'none', fontWeight: 700, cursor: 'pointer',
-                background: 'linear-gradient(135deg, #ec4899, #ef4444)', color: '#fff', fontSize: 13 }}>
+                background: 'linear-gradient(135deg, #60a5fa, #ef4444)', color: '#fff', fontSize: 13 }}>
               Next Spot →
             </button>
           </motion.div>

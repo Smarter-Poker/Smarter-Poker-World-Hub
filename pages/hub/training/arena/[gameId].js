@@ -593,7 +593,7 @@ export default function TrainingArenaPage() {
                                     alignItems: 'center',
                                     gap: 8,
                                     padding: '3px 10px',
-                                    borderRadius: 999,
+                                    borderRadius: 0,
                                     fontSize: 12,
                                     fontWeight: 700,
                                     background: leakReviewSync.status === 'saved'
@@ -625,7 +625,7 @@ export default function TrainingArenaPage() {
                                             background: 'rgba(248, 113, 113, 0.22)',
                                             color: '#fecaca',
                                             border: '1px solid rgba(248, 113, 113, 0.6)',
-                                            borderRadius: 999,
+                                            borderRadius: 0,
                                             minHeight: 44,
                                             padding: '10px 14px',
                                             fontSize: 12,
