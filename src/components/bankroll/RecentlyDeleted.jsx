@@ -12,15 +12,20 @@
  * undo another screen offers), the restore re-checks the ledger just before it
  * writes, and the database refuses a second row with the same id (23505).
  *
- * Not brought back, and said so on screen: links to a staking deal (deleting
- * the entry deleted them) and scanned receipts (deleting the entry sent them
- * back to Receipts Waiting, which records no link to the entry).
+ * What was attached comes back too (restoreLinks.mjs, 2026-11-28): a receipt
+ * the delete sent to Receipts Waiting is filed back to the entry if it is
+ * still waiting (one the player has filed elsewhere since is left there, and
+ * the popup says so), and the entry's staking deal links are re-created from
+ * staking_session_changes if the deal still exists and the entry is a poker
+ * session, then the deal is replayed in played order. Both steps are
+ * idempotent, so a second restore never double-links.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import toast from '../../stores/toastStore';
-import { createLedgerEntry } from '../../lib/bankroll/bankrollSelectors';
+import { createLedgerEntry, loadStakingDeal } from '../../lib/bankroll/bankrollSelectors';
+import { restoreEntryLinks, restoredMessage } from '../../lib/bankroll/restoreLinks.mjs';
 import { formatCurrencyWithSign, formatCurrency } from '../../lib/bankroll/currencyUtils';
 import { entryNetCents } from '../../lib/bankroll/ledgerReport.mjs';
 import { foreignEntryNote } from '../../lib/bankroll/entryCurrency.mjs';
@@ -74,7 +79,7 @@ export async function fetchExistingIds(client, userId, ids) {
  * Restore one deleted entry. Returns { ok: true, entry } or { ok: false, message }.
  * Never throws for an expected refusal.
  */
-export async function restoreDeletedEntry(client, userId, row, create = createLedgerEntry) {
+export async function restoreDeletedEntry(client, userId, row, create = createLedgerEntry, { replayDeal } = {}) {
   const exists = await fetchExistingIds(client, userId, [row?.entry_id]);
   const problem = restoreProblem(row, { entryExists: exists.has(row?.entry_id), userId });
   if (problem) return { ok: false, message: problem };
@@ -86,11 +91,14 @@ export async function restoreDeletedEntry(client, userId, row, create = createLe
   }
   try {
     const entry = await create(userId, insert);
-    return { ok: true, entry };
+    // The entry is back; now what was attached to it. Never throws.
+    const links = await restoreEntryLinks(client, userId, row, { replayDeal });
+    return { ok: true, entry, links };
   } catch (error) {
     return { ok: false, message: restoreFailureText(error), code: error?.code || null };
   }
 }
+
 
 /** Delete Forever: every saved history row of an entry that is not in the ledger. */
 export async function deleteEntryHistory(client, userId, entryId) {
@@ -104,6 +112,20 @@ export async function deleteEntryHistory(client, userId, entryId) {
     .select('id');
   if (error) throw error;
   if (!data || data.length === 0) return { ok: false, message: 'Already Removed' };
+  // Gone for good: its saved deal links go too, and a waiting receipt stops
+  // naming it (the receipt itself stays in Receipts Waiting).
+  const { error: stakingError } = await client
+    .from('staking_session_changes')
+    .delete()
+    .eq('user_id', userId)
+    .eq('ledger_entry_id', entryId);
+  if (stakingError) console.warn('[RecentlyDeleted] Saved staking links not removed:', stakingError.message);
+  const { error: receiptError } = await client
+    .from('bankroll_receipts')
+    .update({ released_from_entry_id: null, released_at: null })
+    .eq('user_id', userId)
+    .eq('released_from_entry_id', entryId);
+  if (receiptError) console.warn('[RecentlyDeleted] Receipt release not cleared:', receiptError.message);
   return { ok: true, removed: data.length };
 }
 
@@ -197,9 +219,13 @@ export default function RecentlyDeleted({ userId, displayEUR = false, client = s
     if (typeof navigator !== 'undefined' && navigator.onLine === false) { toast.error('You Are Offline. Connect To Restore An Entry.'); return; }
     setBusy((b) => ({ ...b, [row.entry_id]: 'restore' }));
     try {
-      const result = await restoreDeletedEntry(client, userId, row);
+      const result = await restoreDeletedEntry(client, userId, row, createLedgerEntry, {
+        replayDeal: (deal) => loadStakingDeal(userId, deal, [deal.id]),
+      });
       if (result.ok) {
-        toast.success('Entry Restored');
+        const message = restoredMessage(result.links);
+        if (message.warn) toast.warning(message.text);
+        else toast.success(message.text);
         setState((prev) => ({ ...prev, present: new Set([...prev.present, row.entry_id]) }));
         // The page reloads the ledger and every total on this event.
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
@@ -241,7 +267,7 @@ export default function RecentlyDeleted({ userId, displayEUR = false, client = s
     <div style={styles.wrap} aria-busy={state.loading && listed.length === 0 ? 'true' : 'false'} data-testid="recently-deleted">
       <p style={styles.intro}>
         Entries You Deleted In The Last 30 Days. Restore Puts One Back Exactly As It Was, With Its Date, Amounts, Notes And Photos, And Your Totals Update.
-        A Restored Entry Is Not Linked To A Staking Deal Again, And A Receipt Filed To It Stays In Receipts Waiting: Link Or File Them Again If You Need To.
+        Receipts Filed To It Come Back From Receipts Waiting, And Its Staking Deal Links Are Restored If The Deal Still Exists. A Receipt You Have Since Filed Somewhere Else Stays Where You Put It.
       </p>
       {state.error && (
         <div role="alert" style={styles.error}>
