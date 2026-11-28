@@ -14,7 +14,7 @@
     "dependencyFiles": 440,
     "componentFiles": 76,
     "hookFiles": 16,
-    "ctas": 502,
+    "ctas": 501,
     "dialogs": 28,
     "persistenceFiles": 102,
     "realtimeFiles": 7,
@@ -1668,7 +1668,7 @@
         "success": true,
         "authExpiry": false
       },
-      "ctaCount": 12,
+      "ctaCount": 11,
       "dialogCount": 1,
       "apiReferences": [
         "/api/training/equity"
@@ -10180,6 +10180,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10216,6 +10217,7 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10247,6 +10249,7 @@
             "src/utils/trainingApiUtils.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10269,6 +10272,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10294,6 +10298,7 @@
             "src/lib/training/solverMatrixTrust.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10319,6 +10324,7 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10338,6 +10344,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10358,6 +10365,7 @@
             "src/lib/venueCount.mjs"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10371,6 +10379,7 @@
         }
       },
       "existingTests": [
+        "__tests__/equity-calculator-header-fixes.test.mjs",
         "__tests__/gsc-series2-phase2.test.mjs",
         "__tests__/gsc-series3-phase2.test.mjs",
         "__tests__/phase23-calculator-schema.test.mjs",
@@ -37627,7 +37636,7 @@
         {
           "element": "button",
           "name": "`Close ${title}`",
-          "line": 98,
+          "line": 97,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -37637,7 +37646,7 @@
         {
           "element": "button",
           "name": "`${rank} Of ${suit.name}`",
-          "line": 108,
+          "line": 107,
           "handler": "() => !used && onPick(rank, suit)",
           "destination": null,
           "type": "button",
@@ -37647,7 +37656,7 @@
         {
           "element": "button",
           "name": "`Select hole card ${idx + 1}`",
-          "line": 161,
+          "line": 160,
           "handler": "() => {\n                setSlot(idx);\n                setOpen(true);\n              }",
           "destination": null,
           "type": "button",
@@ -37657,7 +37666,7 @@
         {
           "element": "button",
           "name": "`Select board card ${idx + 1}`",
-          "line": 238,
+          "line": 237,
           "handler": "() => setActiveSlot(idx)",
           "destination": null,
           "type": "button",
@@ -37665,19 +37674,9 @@
           "wiring": "handler"
         },
         {
-          "element": "link",
-          "name": "Training",
-          "line": 683,
-          "handler": null,
-          "destination": "/hub/training",
-          "type": null,
-          "disabled": null,
-          "wiring": "destination"
-        },
-        {
           "element": "button",
           "name": "<dynamic>",
-          "line": 727,
+          "line": 721,
           "handler": "() => changeVariant(v.id)",
           "destination": null,
           "type": "button",
@@ -37687,7 +37686,7 @@
         {
           "element": "button",
           "name": "-Way",
-          "line": 752,
+          "line": 746,
           "handler": "() => changePlayerCount(n)",
           "destination": null,
           "type": "button",
@@ -37697,7 +37696,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 792,
+          "line": 786,
           "handler": "calculate",
           "destination": null,
           "type": "button",
@@ -37707,7 +37706,7 @@
         {
           "element": "button",
           "name": "Clear All",
-          "line": 800,
+          "line": 794,
           "handler": "clearAll",
           "destination": null,
           "type": "button",
@@ -37717,7 +37716,7 @@
         {
           "element": "button",
           "name": "Retry Server Simulation",
-          "line": 809,
+          "line": 803,
           "handler": "() => {\n                    setRetryCount((c) => c + 1);\n                    calculate();\n                  }",
           "destination": null,
           "type": "button",
@@ -37727,7 +37726,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 837,
+          "line": 831,
           "handler": "() => {\n                  setRetryCount((c) => c + 1);\n                  calculate();\n                }",
           "destination": null,
           "type": "button",
@@ -37737,7 +37736,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 900,
+          "line": 894,
           "handler": "() => loadPreset(preset)",
           "destination": null,
           "type": "button",
@@ -37777,7 +37776,7 @@
       "functions": [
         {
           "name": "CardGrid",
-          "line": 78,
+          "line": 77,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37785,7 +37784,7 @@
         },
         {
           "name": "CardPicker",
-          "line": 132,
+          "line": 131,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37793,7 +37792,7 @@
         },
         {
           "name": "BoardPicker",
-          "line": 213,
+          "line": 212,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37801,7 +37800,7 @@
         },
         {
           "name": "EquityBar",
-          "line": 285,
+          "line": 284,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37809,7 +37808,7 @@
         },
         {
           "name": "formatHand",
-          "line": 321,
+          "line": 320,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37817,7 +37816,7 @@
         },
         {
           "name": "EquityCalculatorPage",
-          "line": 336,
+          "line": 335,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -37825,7 +37824,7 @@
         },
         {
           "name": "showLocalResults",
-          "line": 568,
+          "line": 567,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37833,7 +37832,7 @@
         },
         {
           "name": "onKeyDown",
-          "line": 80,
+          "line": 79,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -37841,7 +37840,7 @@
         },
         {
           "name": "handlePick",
-          "line": 136,
+          "line": 135,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -37849,7 +37848,7 @@
         },
         {
           "name": "removeCard",
-          "line": 148,
+          "line": 147,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -37857,7 +37856,7 @@
         },
         {
           "name": "handleOnline",
-          "line": 360,
+          "line": 359,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37865,7 +37864,7 @@
         },
         {
           "name": "handleOffline",
-          "line": 361,
+          "line": 360,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37886,7 +37885,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 648,
+          "line": 647,
           "excerpt": "name: 'How To Calculate Hand-Vs-Hand Poker Equity With Monte Carlo Simulation',",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37894,7 +37893,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 664,
+          "line": 663,
           "excerpt": "name: 'Run Monte Carlo Equity Simulation',",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37902,7 +37901,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 675,
+          "line": 674,
           "excerpt": "description=\"Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards.\"",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37910,7 +37909,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 806,
+          "line": 800,
           "excerpt": "<section data-offline-equity-fallback=\"true\" className={`sd-panel ${at.panel} ${at.tight}`}>",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -37918,7 +37917,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 817,
+          "line": 811,
           "excerpt": "Retry Server Simulation {retryCount > 0 ? `(${retryCount})` : ''}",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -91688,6 +91687,7 @@
     "__tests__/business-hub-guide-render.test.mjs",
     "__tests__/business-hub-guide.test.mjs",
     "__tests__/daily-challenges-casino-realism.test.mjs",
+    "__tests__/equity-calculator-header-fixes.test.mjs",
     "__tests__/every-glossary-term-has-a-page.law.test.mjs",
     "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
     "__tests__/every-internal-link-reaches-a-page-before-merge.law.test.mjs",
@@ -93569,11 +93569,11 @@
       "effectRef": "pages/hub/training/daily-challenge.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:98:1",
+      "id": "pages/hub/training/equity-calculator.js:97:1",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`Close ${title}`",
-      "line": 98,
+      "line": 97,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -93582,11 +93582,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:108:2",
+      "id": "pages/hub/training/equity-calculator.js:107:2",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`${rank} Of ${suit.name}`",
-      "line": 108,
+      "line": 107,
       "handler": "() => !used && onPick(rank, suit)",
       "destination": null,
       "type": "button",
@@ -93595,11 +93595,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:161:3",
+      "id": "pages/hub/training/equity-calculator.js:160:3",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`Select hole card ${idx + 1}`",
-      "line": 161,
+      "line": 160,
       "handler": "() => {\n                setSlot(idx);\n                setOpen(true);\n              }",
       "destination": null,
       "type": "button",
@@ -93608,11 +93608,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:238:4",
+      "id": "pages/hub/training/equity-calculator.js:237:4",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`Select board card ${idx + 1}`",
-      "line": 238,
+      "line": 237,
       "handler": "() => setActiveSlot(idx)",
       "destination": null,
       "type": "button",
@@ -93621,24 +93621,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:683:5",
-      "file": "pages/hub/training/equity-calculator.js",
-      "element": "link",
-      "name": "Training",
-      "line": 683,
-      "handler": null,
-      "destination": "/hub/training",
-      "type": null,
-      "disabled": null,
-      "wiring": "destination",
-      "effectRef": "pages/hub/training/equity-calculator.js"
-    },
-    {
-      "id": "pages/hub/training/equity-calculator.js:727:6",
+      "id": "pages/hub/training/equity-calculator.js:721:5",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 727,
+      "line": 721,
       "handler": "() => changeVariant(v.id)",
       "destination": null,
       "type": "button",
@@ -93647,11 +93634,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:752:7",
+      "id": "pages/hub/training/equity-calculator.js:746:6",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "-Way",
-      "line": 752,
+      "line": 746,
       "handler": "() => changePlayerCount(n)",
       "destination": null,
       "type": "button",
@@ -93660,11 +93647,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:792:8",
+      "id": "pages/hub/training/equity-calculator.js:786:7",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 792,
+      "line": 786,
       "handler": "calculate",
       "destination": null,
       "type": "button",
@@ -93673,11 +93660,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:800:9",
+      "id": "pages/hub/training/equity-calculator.js:794:8",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "Clear All",
-      "line": 800,
+      "line": 794,
       "handler": "clearAll",
       "destination": null,
       "type": "button",
@@ -93686,11 +93673,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:809:10",
+      "id": "pages/hub/training/equity-calculator.js:803:9",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "Retry Server Simulation",
-      "line": 809,
+      "line": 803,
       "handler": "() => {\n                    setRetryCount((c) => c + 1);\n                    calculate();\n                  }",
       "destination": null,
       "type": "button",
@@ -93699,11 +93686,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:837:11",
+      "id": "pages/hub/training/equity-calculator.js:831:10",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "Retry",
-      "line": 837,
+      "line": 831,
       "handler": "() => {\n                  setRetryCount((c) => c + 1);\n                  calculate();\n                }",
       "destination": null,
       "type": "button",
@@ -93712,11 +93699,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:900:12",
+      "id": "pages/hub/training/equity-calculator.js:894:11",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 900,
+      "line": 894,
       "handler": "() => loadPreset(preset)",
       "destination": null,
       "type": "button",
@@ -107795,6 +107782,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/equity-calculator-header-fixes.test.mjs",
         "__tests__/phase23-calculator-schema.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs"
@@ -128882,7 +128870,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 648,
+        "line": 647,
         "excerpt": "name: 'How To Calculate Hand-Vs-Hand Poker Equity With Monte Carlo Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -128891,7 +128879,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 664,
+        "line": 663,
         "excerpt": "name: 'Run Monte Carlo Equity Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -128900,7 +128888,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 675,
+        "line": 674,
         "excerpt": "description=\"Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards.\"",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -128909,7 +128897,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "FALLBACK",
-        "line": 806,
+        "line": 800,
         "excerpt": "<section data-offline-equity-fallback=\"true\" className={`sd-panel ${at.panel} ${at.tight}`}>",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -128918,7 +128906,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 817,
+        "line": 811,
         "excerpt": "Retry Server Simulation {retryCount > 0 ? `(${retryCount})` : ''}",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -133345,7 +133333,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "name": "EquityCalculatorPage",
-        "line": 336,
+        "line": 335,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -141909,7 +141897,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 648,
+        "line": 647,
         "excerpt": "name: 'How To Calculate Hand-Vs-Hand Poker Equity With Monte Carlo Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -141918,7 +141906,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 664,
+        "line": 663,
         "excerpt": "name: 'Run Monte Carlo Equity Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -141927,7 +141915,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 675,
+        "line": 674,
         "excerpt": "description=\"Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards.\"",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -141936,7 +141924,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "FALLBACK",
-        "line": 806,
+        "line": 800,
         "excerpt": "<section data-offline-equity-fallback=\"true\" className={`sd-panel ${at.panel} ${at.tight}`}>",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -141945,7 +141933,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 817,
+        "line": 811,
         "excerpt": "Retry Server Simulation {retryCount > 0 ? `(${retryCount})` : ''}",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -146372,7 +146360,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "name": "EquityCalculatorPage",
-        "line": 336,
+        "line": 335,
         "references": 1,
         "exported": true,
         "defaultExport": true,

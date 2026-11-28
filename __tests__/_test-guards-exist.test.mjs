@@ -1105,6 +1105,8 @@ import './bankroll-accessibility.law.test.mjs';
 import './bankroll-fx-rates.test.mjs';
 import './no-crisp-edges-image-degradation.law.test.mjs';
 import './no-tilde-in-ui-copy.law.test.mjs';
+import './odds-calculator-sorting-and-spade.test.mjs';
+import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
 
