@@ -224,7 +224,8 @@ test('painted map artwork and control geometry stay optimized and continuous', a
   assert.match(style, /\[style\*='border-radius'\]/);
   assert.doesNotMatch(paintedStyle, /painted-chassis-v1\/(?:top-flat\.webp|mid\.png|bottom-foot\.png)/);
   assert.match(paintedStyle, /height:\s*calc\(100dvh - var\(--pnm-map-page-chrome, 112px\)\)/);
-  assert.match(paintedStyle, /painted-controls-v1\/utility-well\.webp/);
+  assert.doesNotMatch(paintedStyle, /utility-well/, 'map controls and markers are chrome wells (2026-11-28)');
+  assert.match(paintedStyle, /chrome-row\.webp/);
   assert.match(paintedStyle, /min-height:\s*44px/);
   assert.match(map, /pnm-painted-marker/);
   assert.match(map, /pnm-painted-cluster/);

@@ -112,11 +112,14 @@ test('Near Me Now sends one batched check-in request per load and none for an id
   }
 });
 
+const F1 = '11111111-1111-4111-8111-111111111111';
+const F2 = '22222222-2222-4222-8222-222222222222';
+
 test('Social Feed requests friends once after the token settles and never re-fetches for a new venue list', async () => {
   const previous = { fetch: globalThis.fetch, window: globalThis.window, document: globalThis.document };
   const spy = fetchSpy((url) => {
-    if (url.startsWith('/api/friends')) return { success: true, data: { friends: [{ friend_id: 'f1', username: 'pal' }, { friend_id: 'f2', username: 'mate' }] } };
-    if (url.includes('user_id=f1')) return { checkins: [{ id: 'x', venue_id: 1, created_at: new Date().toISOString() }] };
+    if (url.startsWith('/api/friends')) return { success: true, data: { friends: [{ friend_id: F1, username: 'pal' }, { friend_id: F2, username: 'mate' }] } };
+    if (url.includes('friend_ids=')) return { success: true, users: { [F1]: { checkins: [{ id: 'x', venue_id: 1, user_id: F1, created_at: new Date().toISOString() }] }, [F2]: { checkins: [] } } };
     return { checkins: [] };
   });
   globalThis.fetch = spy;
@@ -140,14 +143,17 @@ test('Social Feed requests friends once after the token settles and never re-fet
     await renderer.act(async () => { resolveToken('token-1'); });
     await renderer.act(flush);
     assert.deepEqual(spy.calls.filter((u) => u.startsWith('/api/friends')), ['/api/friends?action=list']);
-    assert.equal(spy.calls.filter((u) => u.includes('/api/poker/checkins?user_id=')).length, 2, 'one check-in read per friend');
+    const checkinReads = spy.calls.filter((u) => u.includes('/api/poker/checkins'));
+    assert.equal(checkinReads.length, 1, 'one batched check-in read for every friend');
+    assert.match(checkinReads[0], new RegExp(`friend_ids=${F1},${F2}&since=`));
+    assert.doesNotMatch(checkinReads[0], /user_id=/);
     assert.match(JSON.stringify(tree.toJSON()), /Room One/);
 
     await renderer.act(async () => {
       tree.update(React.createElement(Social, { userId: 'me', venues: venuesNearReno().map((v) => (v.id === 1 ? { ...v, name: 'Room One Renamed' } : { ...v })) }));
     });
     await renderer.act(flush);
-    assert.equal(spy.calls.length, 3, 'a new venue list relabels groups without a single request');
+    assert.equal(spy.calls.length, 2, 'a new venue list relabels groups without a single request');
     assert.match(JSON.stringify(tree.toJSON()), /Room One Renamed/);
   } finally {
     await renderer.act(async () => tree?.unmount());

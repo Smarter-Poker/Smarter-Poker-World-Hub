@@ -70,6 +70,9 @@ export function DeepRouteNotice({
   );
 }
 
+// About three lines of the deck's prose at 393px; shorter text never folds.
+export const DESCRIPTION_COLLAPSE_CHARS = 180;
+
 export default function DeepRouteSignalDeck({
   kind = 'venue',
   eyebrow = 'Poker Near Me Network',
@@ -98,6 +101,11 @@ export default function DeepRouteSignalDeck({
   // plate that fits this one; anything else keeps the kind's plate exactly as
   // before. It is only ever a fallback: a real photograph still wins.
   plate = null,
+  // READ MORE (2026-11-28). A venue's operator blurb can run to several
+  // hundred words, and at 393px it pushed every fact below the fold. A
+  // caller that passes collapseDescription gets the first three lines with
+  // a real Read More button; the whole text stays in the server HTML.
+  collapseDescription = false,
 }) {
   const fallback = safeImageUrl(plate) || FALLBACKS[kind] || FALLBACKS.venue;
   // The stage image arrives from venue and club rows whose photo columns hold
@@ -107,6 +115,9 @@ export default function DeepRouteSignalDeck({
   const safeImage = safeImageUrl(image) || '';
   const [visual, setVisual] = useState(safeImage || fallback);
   const safeMetrics = useMemo(() => normalizeMetrics(metrics), [metrics]);
+  const descriptionCollapsible = Boolean(collapseDescription && description
+    && String(description).length > DESCRIPTION_COLLAPSE_CHARS);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
 
   useEffect(() => {
     setVisual(safeImage || fallback);
@@ -165,7 +176,24 @@ export default function DeepRouteSignalDeck({
 
         {stageHeading && <h1 id="pnm-deep-route-title" className="pnm-deep-deck__heading">{title}</h1>}
 
-        {description && <p className="pnm-deep-deck__description">{description}</p>}
+        {description && (
+          <p
+            id="pnm-deep-deck-description"
+            className="pnm-deep-deck__description"
+            data-collapsed={descriptionCollapsible && !descriptionOpen ? 'true' : undefined}
+          >{description}</p>
+        )}
+        {descriptionCollapsible && (
+          <button
+            type="button"
+            className="pnm-deep-deck__more"
+            aria-expanded={descriptionOpen}
+            aria-controls="pnm-deep-deck-description"
+            onClick={() => setDescriptionOpen((open) => !open)}
+          >
+            {descriptionOpen ? 'Read Less' : 'Read More'}
+          </button>
+        )}
 
         <div className="pnm-deep-deck__status" data-tone={statusTone} role="status">
           <span aria-hidden="true" />

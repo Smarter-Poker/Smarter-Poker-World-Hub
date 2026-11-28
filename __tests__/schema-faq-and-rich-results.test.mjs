@@ -100,7 +100,7 @@ test('seriesSchema emits hierarchical BreadcrumbList including state and venue w
 test('venue and series pages contain semantic definition lists (dl, dt, dd) for quick facts', async () => {
   const fs = await import('node:fs/promises');
   const venueFile = await fs.readFile('pages/hub/venues/[id].js', 'utf8');
-  assert.ok(venueFile.includes('<dl className="info-grid">'), 'Venue page should use dl for info-grid');
+  assert.ok(venueFile.includes('<dl className="info-grid venue-facts">'), 'Venue page should use dl for info-grid (the compact two-column fact grid, 2026-11-28)');
   assert.ok(venueFile.includes('<dt className="info-label">'), 'Venue page should use dt for info-label');
   assert.ok(venueFile.includes('<dd className="info-value">'), 'Venue page should use dd for info-value');
 
