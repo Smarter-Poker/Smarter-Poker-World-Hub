@@ -25,7 +25,9 @@ import FaqSection from '../src/components/seo/FaqSection';
 import SmarterConversionCta from '../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
 import { LANDING_PRODUCTS } from '../src/components/landing/LandingProductSummary';
-import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../src/lib/venueStatsContext.mjs';
+import { currentRoomLabel } from '../src/lib/venueClaims.mjs';
+import { getVenueStatsProps } from '../src/lib/server/venueStats.mjs';
 
 const ABOUT_FAQS = [
   {
@@ -45,20 +47,24 @@ const ABOUT_FAQS = [
   },
   {
     question: 'What Free Poker Tools Does Smarter.Poker Include?',
-    answer:
-      `Smarter.Poker Includes 52 Browser-Native Poker Calculators (Odds, ICM, Push/Fold, Preflop Ranges, Bankroll, Form W-2G Tax Ledger), Over 100 GTO Training Scenario Games, A ${VENUE_COUNT_LABEL} Room US Live Poker Directory, And Free Club Commander Cardroom Management Software.`,
+    // Read at render time: the page renders ABOUT_FAQS inside its room-count read.
+    get answer() {
+      return `Smarter.Poker Includes 52 Browser-Native Poker Calculators (Odds, ICM, Push/Fold, Preflop Ranges, Bankroll, Form W-2G Tax Ledger), Over 100 GTO Training Scenario Games, A ${currentRoomLabel()} Room US Live Poker Directory, And Free Club Commander Cardroom Management Software.`;
+    },
   },
 ];
 
-const ABOUT_FAQ_SCHEMA = {
-  '@type': 'FAQPage',
-  '@id': 'https://smarter.poker/about#faq',
-  mainEntity: ABOUT_FAQS.map((item) => ({
-    '@type': 'Question',
-    name: item.question,
-    acceptedAnswer: { '@type': 'Answer', text: item.answer },
-  })),
-};
+function aboutFaqSchema(faqs) {
+  return {
+    '@type': 'FAQPage',
+    '@id': 'https://smarter.poker/about#faq',
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+}
 
 // This page states the company identity. Software repositories, datasets and
 // archived code identify its works, not alternate identities of the company.
@@ -108,7 +114,11 @@ const ABOUT_PAGE_SCHEMA = {
   },
 };
 
-export default function AboutPage() {
+function AboutPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const withPageStats = useWithVenueStats();
+  const aboutFaqs = withPageStats(() => ABOUT_FAQS.map((item) => ({ ...item })));
   return (
     <>
       <SEOHead
@@ -123,7 +133,7 @@ export default function AboutPage() {
           key="about-faq-jsonld"
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({ '@context': 'https://schema.org', ...ABOUT_FAQ_SCHEMA }).replace(/</g, '\\u003c'),
+            __html: JSON.stringify({ '@context': 'https://schema.org', ...aboutFaqSchema(aboutFaqs) }).replace(/</g, '\\u003c'),
           }}
         />
       </SEOHead>
@@ -203,7 +213,7 @@ export default function AboutPage() {
           <SmarterConversionCta
             eyebrow="Free Smarter.Poker Account"
             title="Start Playing And Training Free On Smarter.Poker"
-            description={`Join Free To Access 107 Interactive GTO Training Games, ${VENUE_COUNT_LABEL} Live Poker Rooms, Bankroll Tracking, And Private Poker Clubs.`}
+            description={`Join Free To Access 107 Interactive GTO Training Games, ${roomLabel} Live Poker Rooms, Bankroll Tracking, And Private Poker Clubs.`}
             primaryLabel="Create Free Account"
             primaryHref="/auth/signup?redirect=/hub&src=about"
             secondaryLabel="Sign In"
@@ -219,7 +229,7 @@ export default function AboutPage() {
             />
           </div>
 
-          <FaqSection title="Frequently Asked Questions About Smarter.Poker" faqs={ABOUT_FAQS} />
+          <FaqSection title="Frequently Asked Questions About Smarter.Poker" faqs={aboutFaqs} />
 
           <p style={styles.compliance}>Free To Play. 18+. Diamonds And Chips Have No Cash Value.</p>
         </article>
@@ -294,5 +304,8 @@ export async function getServerSideProps({ req, res, query }) {
   }
   const { setPublicSeoHtmlCache } = await import('../src/lib/seo/edgeCacheHeaders.mjs');
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(AboutPage);

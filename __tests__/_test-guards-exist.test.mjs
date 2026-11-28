@@ -59,6 +59,7 @@ import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
+import './the-required-browser-gates-always-report.law.test.mjs';
 import './aeo-video-library-schema.test.mjs';
 import './llms-corpus-parity.law.test.mjs';
 import './phase31-security-txt.test.mjs';
@@ -1021,6 +1022,8 @@ import './the-venue-claims-are-real.law.test.mjs';
 import './the-room-counts-maintain-themselves.law.test.mjs';
 // The AI corpus (.md routes, llms-*.txt, markdownIngestion) states the live room count (2026-11-28).
 import './the-ai-corpus-room-count-is-live.law.test.mjs';
+// The pages and the route-served AI surfaces state the live room count (2026-11-28).
+import './the-pages-state-the-live-room-count.law.test.mjs';
 import './the-research-figures-are-real.law.test.mjs';
 import './phase3-conversion-funnel-fortress-20261127.law.test.mjs';
 import './phase4-seo-ctr-and-activation-fortress-20261127.law.test.mjs';
@@ -1100,6 +1103,8 @@ import './bankroll-accessibility.law.test.mjs';
 import './bankroll-fx-rates.test.mjs';
 import './no-crisp-edges-image-degradation.law.test.mjs';
 import './no-tilde-in-ui-copy.law.test.mjs';
+
+import './mobile-header-never-faded.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

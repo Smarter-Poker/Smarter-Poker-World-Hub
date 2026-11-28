@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronDown, Grid2X2, List, Timer, History } from 'lucide-react';
+import { ChevronDown, Grid2X2, List, Timer, History, Wand2 } from 'lucide-react';
 import styles from './TrainingLobby.module.css';
 
 const SORT_OPTIONS = [
@@ -23,6 +23,7 @@ export default function TrainingSortBar({
   onViewModeChange,
   fiveMinuteLeakFix,
   onPlayGame,
+  onOpenGameWizard,
 }) {
   const count = filteredCount ?? (filters.favoritesOnly ? null : totalCount);
   const warmupGame = fiveMinuteLeakFix?.game;
@@ -47,6 +48,14 @@ export default function TrainingSortBar({
           </select>
           <ChevronDown size={20} aria-hidden="true" />
         </label>
+        <button
+          type="button"
+          className={`${styles.chromeButton} ${styles.primaryButton} ${styles.gameWizardButton}`}
+          data-training-game-wizard-trigger="true"
+          onClick={() => onOpenGameWizard?.()}
+        >
+          <Wand2 size={18} aria-hidden="true" /><span>Game Wizard</span>
+        </button>
         <div className={styles.viewSwitch} role="group" aria-label="Game Layout">
           <button type="button" className={`${styles.chromeButton} ${styles.iconButton}`} aria-label="Grid View" aria-pressed={viewMode === 'grid'} data-training-view="grid" onClick={() => onViewModeChange?.('grid')}><Grid2X2 size={22} aria-hidden="true" /></button>
           <button type="button" className={`${styles.chromeButton} ${styles.iconButton}`} aria-label="List View" aria-pressed={viewMode === 'list'} data-training-view="list" onClick={() => onViewModeChange?.('list')}><List size={24} aria-hidden="true" /></button>

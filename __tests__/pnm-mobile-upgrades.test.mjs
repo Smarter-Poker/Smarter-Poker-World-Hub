@@ -81,9 +81,9 @@ test('the discovery page has no swipe navigation and no tab that hides content',
   assert.doesNotMatch(src, /useDiscoveryGestureController|handleTouchStart|handlePullStart/, 'the gesture controller is gone');
   assert.doesNotMatch(src, /const renderContent = /, 'no active-tab switch');
   assert.doesNotMatch(src, /role="tabpanel"|role="tablist"/, 'the anchor row is not a tab bar');
-  assert.match(src, /\{stackedSections\.map\}\s*\{PRIMARY_SECTIONS\.filter\(\(tab\) => tab\.key !== 'map'\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}/, 'the map renders first and every other section remains in document order');
+  assert.match(src, /orderedPrimarySections\(entrySlug\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}/, 'the requested route section renders first and every other section remains in document order');
   assert.match(src, /<details className="pnm-discovery-controls">\s*<summary>Search Filters And Sections<\/summary>/, 'native disclosure keeps navigation and filters reachable without consuming the default map viewport');
-  assert.ok(src.indexOf('className="pnm-ssr-directory"') > src.indexOf('className="pnm-layout"'), 'server-rendered featured venue links follow the primary map');
+  assert.ok(src.indexOf('className="pnm-ssr-directory"') > src.indexOf('className="pnm-layout"'), 'server-rendered featured venue links follow the primary sections');
   for (const key of ['venues', 'events', 'live', 'map', 'saved', 'more']) {
     assert.match(src, new RegExp(`id=\\{sectionId\\('${key}'\\)\\}`), `section ${key} is on the page`);
   }
@@ -92,7 +92,7 @@ test('the discovery page has no swipe navigation and no tab that hides content',
   }
   assert.match(src, /scrollToSurface\(/, 'a tab tap scrolls to its section');
   assert.match(src, /pushDiscoverySurface\(/, 'the URL still names the surface');
-  assert.match(src, /const landingSection = 'map';/, 'entry keeps the main map in view while route filters retain their state');
+  assert.match(src, /const landingSection = initialRouteSlug === 'map' \? 'map' : null;/, 'only /map auto-scrolls to anchor the map; all other routes land cleanly at scrollY = 0');
   assert.match(src, /const routeSection = sectionForSlug\(routeTab\);/, 'explicit subsequent section navigation still resolves its route');
   assert.match(src, /<LazyPanel/, 'heavy panels mount when scrolled near');
   const more = stripComments(read(`${COMPONENT_DIR}/MoreTabPanel.jsx`));
