@@ -148,6 +148,13 @@ test('the route file is public, rate limited, and schedules nothing', () => {
   assert.doesNotMatch(vercel, /fx-rates/, 'never a Vercel cron');
   const hook = read('src/components/bankroll/useFxRates.js');
   assert.doesNotMatch(hook, /setInterval|setTimeout/, 'one request per page load, no polling');
+  // Edge middleware enforces Bearer JWT on /api/bankroll/* by prefix, so
+  // /api/bankroll/fx-rates must be explicitly exempted by exact pathname so
+  // browsers can fetch live ECB rates without a 401 from middleware.ts.
+  const mw = read('middleware.ts');
+  assert.match(mw, /'\/api\/bankroll\/'/, 'all other /api/bankroll/* routes remain behind the edge JWT gate');
+  assert.match(mw, /PUBLIC_AUTH_PREFIX_EXEMPT\s*=\s*new Set(?:<[^>]+>)?\(\[\s*'\/api\/bankroll\/fx-rates',?\s*\]\)/);
+  assert.match(mw, /!isPublicAuthExempt/);
 });
 
 test('Display EUR uses the fetched rate once it is applied, the constant until then', () => {
