@@ -23,7 +23,8 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const REGIONAL_RAKE_BENCHMARK_TABLE = [
   {
@@ -81,7 +82,7 @@ const RAKE_CALCULATOR_FAQS = [
   },
 ];
 
-export default function RakeCalculatorPage({
+function RakeCalculatorPage({
   initialBigBlind = 5,
   initialRakePercent = 10,
   initialRakeCap = 6,
@@ -90,6 +91,8 @@ export default function RakeCalculatorPage({
   initialPotsWonPerHour = 3.5,
   initialTimeChargeHalfHour = 7,
 }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const [bigBlind, setBigBlind] = useState(initialBigBlind);
   const [rakePercent, setRakePercent] = useState(initialRakePercent);
   const [rakeCap, setRakeCap] = useState(initialRakeCap);
@@ -589,7 +592,7 @@ export default function RakeCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Compare Live Room Rake & Track Net Hourly Profit Free"
-          description={`Benchmark Drop Vs Time-Charge Across ${VENUE_COUNT_LABEL} Poker Rooms And Log Net Sessions In Bankroll Manager.`}
+          description={`Benchmark Drop Vs Time-Charge Across ${roomLabel} Poker Rooms And Log Net Sessions In Bankroll Manager.`}
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/rake-calculator&src=rake-calc"
           secondaryLabel="Sign In"
@@ -646,6 +649,7 @@ export async function getServerSideProps({ req, res, query }) {
   setPublicSeoHtmlCache(res);
   return {
     props: {
+      venueStats: await getVenueStatsProps(),
       initialBigBlind: Number(query?.bigBlind || query?.bb) || 5,
       initialRakePercent: query?.rakePercent !== undefined ? Number(query.rakePercent) : 10,
       initialRakeCap: query?.rakeCap !== undefined ? Number(query.rakeCap) : 6,
@@ -656,3 +660,6 @@ export async function getServerSideProps({ req, res, query }) {
     },
   };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(RakeCalculatorPage);

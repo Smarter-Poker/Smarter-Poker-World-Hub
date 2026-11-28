@@ -30,7 +30,8 @@ import {
   getRuleBySlug,
   rulePath,
 } from '../../src/content/rules/rules';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../src/lib/server/venueStats.mjs';
 import { readGlossaryTerms, glossaryLinksFor } from '../../src/lib/learn/glossaryLinks.js';
 
 export async function getStaticPaths() {
@@ -59,11 +60,16 @@ export async function getStaticProps({ params }) {
       rule,
       peerRules,
       glossaryTerms,
+      venueStats: await getVenueStatsProps(),
     },
+    // ISR: the room count is re-read at most once an hour (venueStats).
+    revalidate: VENUE_STATS_REVALIDATE_S,
   };
 }
 
-export default function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerms = [] }) {
+function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerms = [] }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const [rulingCopiedKey, setRulingCopiedKey] = useState('');
   const canonicalPath = rulePath(rule.slug);
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
@@ -549,7 +555,7 @@ export default function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerm
           <SmarterConversionCta
             eyebrow="Free Live Poker & GTO Account"
             title="Play Smarter Live Poker With Free Floor Rules, Rooms & GTO Tools"
-            description={`Find ${VENUE_COUNT_LABEL} Live Poker Rooms, Track Your Bankroll Sessions, And Practice 107 Free GTO Drills In One Account.`}
+            description={`Find ${roomLabel} Live Poker Rooms, Track Your Bankroll Sessions, And Practice 107 Free GTO Drills In One Account.`}
             primaryLabel="Create Free Account"
             primaryHref={`/auth/signup?redirect=/hub/poker-near-me/lobby&src=rule-${encodeURIComponent(rule.slug)}`}
             secondaryLabel="Browse Live Poker Rooms"
@@ -1006,3 +1012,6 @@ const styles = {
     marginTop: '32px',
   },
 };
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerRuleDetailPage);
