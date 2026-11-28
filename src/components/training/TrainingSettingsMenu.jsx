@@ -181,7 +181,7 @@ export default function TrainingSettingsMenu({ onClose }) {
 }
 
 // #SMARTERDESIGN Brushed-Chrome Metallic Hardware Tokens
-const CHROME_RIM = 'linear-gradient(135deg, #fbffff 0%, #647988 7%, #e6f7ff 14%, #17222a 25%, #a2b5bf 40%, #ffffff 49%, #4c6470 59%, #101a22 72%, #e6f4fa 88%, #718691 100%)';
+const CHROME_RIM = 'linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%)';
 const CHROME_FACE = 'linear-gradient(180deg, #34434c 0%, #0d1b25 12%, #030a0e 52%, #07151d 86%, #142e3b 100%)';
 const CHROME_BLUE = 'linear-gradient(180deg, #51c9ff 0%, #0873ff 10%, #0648e2 38%, #022695 82%, #0b71c4 100%)';
 
@@ -235,6 +235,7 @@ const styles = {
     },
     closeButton: {
         background: `${CHROME_FACE} padding-box, ${CHROME_RIM} border-box`,
+            backgroundOrigin: 'border-box',
         border: '2px solid transparent',
         color: SD_THEME.textPrimary,
         fontSize: '18px',
@@ -305,6 +306,7 @@ const styles = {
         minHeight: '44px',
         padding: '8px 14px',
         background: `${CHROME_FACE} padding-box, ${CHROME_RIM} border-box`,
+            backgroundOrigin: 'border-box',
         border: '2px solid transparent',
         borderRadius: '9px',
         color: SD_THEME.textPrimary,
@@ -315,6 +317,7 @@ const styles = {
     },
     toggleButtonActive: {
         background: `${CHROME_BLUE} padding-box, ${CHROME_RIM} border-box`,
+            backgroundOrigin: 'border-box',
         color: '#ffffff',
         boxShadow: 'inset 0 1px 2px #b9efff, 0 0 12px rgba(6, 115, 199, 0.3)',
     },

@@ -428,13 +428,13 @@ export function estimateWaitTime(playersWaiting, tablesRunning = 1) {
     const turnoverFactor = Math.max(1, tablesRunning * 0.3);
     const minutes = Math.round((playersWaiting * 12) / turnoverFactor);
     
-    if (minutes <= 5) return { minutes, label: '< 5 min' };
-    if (minutes <= 15) return { minutes, label: '~15 min' };
-    if (minutes <= 30) return { minutes, label: '~30 min' };
-    if (minutes <= 60) return { minutes, label: '~1 hour' };
+    if (minutes <= 5) return { minutes, label: 'Under 5 Min' };
+    if (minutes <= 15) return { minutes, label: 'About 15 Min' };
+    if (minutes <= 30) return { minutes, label: 'About 30 Min' };
+    if (minutes <= 60) return { minutes, label: 'About 1 Hour' };
     // BUG FIX: Math.round on the hours component double-counted the remainder that
-    // `minutes % 60` already prints — 90 minutes rendered as "~2h 30m". Floor it.
-    return { minutes, label: `~${Math.floor(minutes / 60)}h ${minutes % 60}m` };
+    // `minutes % 60` already prints (90 minutes rendered as "2h 30m"). Floor it.
+    return { minutes, label: `About ${Math.floor(minutes / 60)}h ${minutes % 60}m` };
 }
 
 /**

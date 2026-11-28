@@ -1,5 +1,13 @@
+import React, { useEffect, useState } from 'react';
 import GTOQuestionCard from '../GTOQuestionCard';
 import PlayingCard from '../../poker/PlayingCard';
+import {
+    getClubArenaTheme,
+    fetchClubArenaThemeFromSupabase,
+    readCachedArenaAvatar,
+    fetchClubArenaAvatarFromSupabase,
+    onClubArenaThemeChange,
+} from '../../../lib/clubArenaTheme';
 
 /**
  * PsychologyTiltControlUI — 1:1 Club Arena Poker Table Stage for Mental Game (psy-001..psy-020)
@@ -21,6 +29,32 @@ export default function PsychologyTiltControlUI({
     level,
     onNextHand,
 }) {
+    const [arenaTheme, setArenaTheme] = useState(null);
+    const [arenaAvatarUrl, setArenaAvatarUrl] = useState(null);
+
+    useEffect(() => {
+        let alive = true;
+        setArenaTheme(getClubArenaTheme('6max'));
+        const cachedAvatar = readCachedArenaAvatar();
+        if (cachedAvatar) setArenaAvatarUrl(cachedAvatar);
+        fetchClubArenaThemeFromSupabase('6max').then((fresh) => {
+            if (alive && fresh) setArenaTheme(fresh);
+        });
+        fetchClubArenaAvatarFromSupabase().then((freshAvatar) => {
+            if (alive && freshAvatar) setArenaAvatarUrl(freshAvatar);
+        });
+        const unsub = onClubArenaThemeChange((nextTheme) => {
+            if (!alive) return;
+            setArenaTheme(nextTheme);
+            const nextAvatar = readCachedArenaAvatar();
+            if (nextAvatar) setArenaAvatarUrl(nextAvatar);
+        }, '6max');
+        return () => {
+            alive = false;
+            unsub();
+        };
+    }, []);
+
     if (!question) return null;
 
     const tiltMeta = question?.metadata || null;
@@ -160,7 +194,7 @@ export default function PsychologyTiltControlUI({
                         style={{
                             position: 'absolute',
                             inset: 0,
-                            backgroundImage: 'url("/hub/club-arena/assets/skin_carbon_ion-CEYiGucA-v6.png")',
+                            backgroundImage: `url("${(arenaTheme?.fromCache && arenaTheme?.feltUrl) ? arenaTheme.feltUrl : '/hub/club-arena/assets/skin_carbon_ion-CEYiGucA-v6.png'}")`,
                             backgroundSize: '100% 240%',
                             backgroundPosition: 'center',
                             backgroundRepeat: 'no-repeat',
@@ -291,7 +325,7 @@ export default function PsychologyTiltControlUI({
                         >
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                                 <img
-                                    src="/avatars/table/free_cowboy.webp"
+                                    src={arenaAvatarUrl || '/avatars/table/free_cowboy.webp'}
                                     alt={`Hero ${heroPos} seat`}
                                     width={50}
                                     height={50}

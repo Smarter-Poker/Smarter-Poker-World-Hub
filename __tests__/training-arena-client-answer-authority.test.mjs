@@ -70,11 +70,13 @@ test('psychology reveal retains the submitted option across replacement, remount
   const filename = 'src/components/training/GTOQuestionCard.jsx';
   const compiled = require('esbuild').transformSync(read(filename), { loader: 'jsx', format: 'cjs' }).code;
   const cardModule = { exports: {} };
+  const formatPromptMod = await import('../src/lib/training/formatQuestionPrompt.mjs');
   const deps = {
     react: React,
     'framer-motion': { motion: { div: 'div' }, AnimatePresence: React.Fragment, useReducedMotion: () => true },
     '../../contexts/TrainingSettingsContext': { useTrainingSettings: () => ({ viewMode: 'standard' }) },
     '../../utils/formatScenario': { formatScenario: () => '' },
+    '../../lib/training/formatQuestionPrompt.mjs': formatPromptMod,
     './TrainingQuestionReport': () => null,
   };
   Function('require', 'module', 'exports', compiled)(name => deps[name] ?? require(name), cardModule, cardModule.exports);

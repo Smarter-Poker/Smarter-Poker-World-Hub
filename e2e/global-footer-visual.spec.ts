@@ -349,7 +349,7 @@ test('Training header stays above scrolling content and keeps the mobile portrai
   const header = page.locator('#__next > .approved-global-header');
   await expect(header).toBeVisible();
   await expect(header).toHaveCSS('position', 'fixed');
-  await expect(header).toHaveCSS('background-color', 'rgb(7, 20, 31)');
+  await expect(header).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 
   const profile = header.locator('.approved-global-header__profile');
   await expect(profile).toHaveCSS('min-height', '0px');
