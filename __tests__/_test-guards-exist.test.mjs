@@ -1041,6 +1041,7 @@ import './trivia-hardening-audit.test.mjs';
 import './trivia-phase4-polish.test.mjs';
 import './trivia-phase5-launch-polish.test.mjs';
 import './trivia-question-bank-cleanup-migration.test.mjs';
+import './trivia-phase6-poker-truth-and-ux.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
 import './store-header-art-manifest.test.mjs';
@@ -1096,6 +1097,8 @@ import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
 import './bankroll-accessibility.law.test.mjs';
 import './bankroll-fx-rates.test.mjs';
+import './no-crisp-edges-image-degradation.law.test.mjs';
+import './no-tilde-in-ui-copy.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -1,5 +1,31 @@
 # Personal Assistant Approved Design Correction
 
+## November 28 Phase 6 — Global Card Crispness Root-Cause Fix, Tilde Ban, Centered Quick Drill With Real Cards & Home Page Chrome/Alignment Overhaul
+
+Delivered on owned branch `agent/antigravity/pa-cards-tilde-drill-home-polish` in SSD2 worktree `/Volumes/SmarterWork/agent-work/extreme-capacity/pa-polish-v6-ecd14ca4` (off `origin/main` `676a5e65f3c`). Fresh Policy 2.9 reader receipt: `2026-11-28T18:13:11.375Z`, manifest `e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
+
+Implemented changes:
+- **Global Card Degradation Root-Cause Fix & Permanent Hardening (`src/styles/premium.css`, `src/components/poker/PlayingCard.jsx`, `src/components/sandbox/SandboxPokerTable.jsx`, `src/styles/worlds/PersonalAssistantReview.module.css`, `__tests__/no-crisp-edges-image-degradation.law.test.mjs`)**:
+  - Identified the global root cause degrading every downscaled playing card across the site: `src/styles/premium.css` lines 81-86 forced `image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges;` globally on all `img`, `svg`, and `.icon` elements, triggering nearest-neighbor pixel dropping on `360x504` Club Arena cards and `150x210` PNG cards.
+  - Replaced the global rule with `image-rendering: auto;`, enforced explicit `image-rendering: auto`, `object-fit: contain`, crisp white card stock, and exact `5:7` card proportions (`30x42`, `40x56`, `45x63`, `55x77`) across `PlayingCard.jsx`, `SandboxPokerTable.jsx`, and `PersonalAssistantReview.module.css`, and added permanent global law test `__tests__/no-crisp-edges-image-degradation.law.test.mjs`.
+- **Permanent Approximation Tilde (`~`) Removal & Ban (`pages/hub/personal-assistant/leaks.js`, `src/components/sandbox/SimpleHandSummary.jsx`, `src/lib/personal-assistant/copyPolicy.mjs`, `tests/personal-assistant-copy-policy.test.mjs`, `__tests__/no-tilde-in-ui-copy.law.test.mjs`)**:
+  - Removed all user-facing `~` symbols across Personal Assistant (`leaks.js`, `SimpleHandSummary.jsx`), added runtime stripping in `copyPolicy.mjs`, enforced strict zero-tilde verification across PA surfaces, and locked a repo-wide zero-new-tilde ratchet in `__tests__/no-tilde-in-ui-copy.law.test.mjs`.
+- **Centered Quick Drill Modal With Real 4-Color Club Arena Playing Cards (`src/components/sandbox/paKit.jsx`, `src/components/sandbox/QuickSpotDrill.jsx`)**:
+  - Added `centered` placement to `BottomSheet` so Quick Drill opens dead-center in the viewport (`centeredOffset: 0px`) on mobile and desktop with full 4-corner `#SMARTERDESIGN` framing and no bottom drag handle.
+  - Added `resolveDrillVisualCards`, `resolveDrillBoardCards`, `formatDrillScenarioText`, and `DrillPlayingCard` to render crisp 4-color Club Arena WebP cards (`45x63`, `image-rendering: auto`) on a dark green felt mini-stage for concrete combos (`AhKd`, `As Kd`), pairs (`66`), suited/offsuit hands (`AKs`, `AKo`), and board cards, while stripping raw `"You Hold AhKd"` shorthand clutter.
+- **Home Page Chrome, Centering, Debrief & 1:1 My Leaks Alignment (`src/components/personal-assistant/ApprovedLandingArt.jsx`, `pages/hub/personal-assistant/index.js`, `src/styles/worlds/PersonalAssistantHub.module.css`, `e2e/personal-assistant-completion.spec.ts`, `docs/SMARTERDESIGN.md`)**:
+  - Replaced dirty sprite-cropped rims in `<ApprovedChrome>` with pure vector brushed-steel metallic chrome frames (eliminating all ghost images, stray ticks, and bottom-of-frame sprite bleed) and applied seamless obsidian `#000000` edge-fade framing across all three card illustrations.
+  - Centered `"Personal Assistant"` dead-center vertically and horizontally (`titleVerticalOffsetPx: 0`) inside its beveled metallic plaque across desktop, tablet, and mobile.
+  - Moved `"Post-Session Debrief"` off top of `Review My Play` into a dedicated matching brushed-steel metallic chrome button below the primary cards.
+  - Aligned `"My Leaks"` 1:1 with `"Virtual Sandbox"` above it (`185px`/`185px` desktop, `172px`/`172px` tablet, exact horizontal column & button alignment), moved `5 Leaks Fixed` into the upper right corner, and upgraded `View My Leaks` into the matching full-width metallic chrome dynamic button at the bottom.
+
+Local verification on this candidate:
+- `node scripts/training-surface-inventory.mjs --check`, `pa-browser-smoke --check-only`, `check-ui-text` (3,584 files), `check-title-case`: passed.
+- Integrated PA + global card + tilde law suites: **622/622 passed** (`0` failures).
+- Scoped Next.js 16.3.3 webpack production build + **12/12 local Chromium Playwright E2E** (`personalAssistantBrowser.mjs`, including new `My Leaks` 1:1 alignment assertions): passed.
+- Visual screenshots captured & inspected in `/Volumes/SmarterArchives/agent-evidence/extreme-archive/pa-ecd14ca4/phase6-visuals/`.
+- Pending: hosted CI gates (including full 18-case Chromium + WebKit `Global Footer E2E` and `Build Safety Gate`), protected squash merge, Vercel `hub-vanguard` deployment READY, and live production SHA + visual screenshot proof.
+
 ## November 28 Phase 5 — Virtual Sandbox Simplicity Upgrade & Review My Play Real Club Arena Cards + Bulk Arena Import
 
 Delivered on owned branch `agent/antigravity/pa-simplicity-and-review-upgrade` in SSD2 worktree `/Volumes/SmarterWork/agent-work/extreme-capacity/pa-simplicity-review-ecd14ca4` (integrated with latest `origin/main`). Fresh Policy 2.9 reader receipt on resumption: `2026-11-28T03:04:21.393Z`, manifest `e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb` (verified byte-identical against `/Users/smarter.poker/Documents`).

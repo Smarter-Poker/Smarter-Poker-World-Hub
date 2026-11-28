@@ -101,7 +101,9 @@ test('Daily route and owned components parse and carry the complete recovery con
     assert.match(page, /Sign In To Play/);
     assert.match(page, /\/auth\/login\?redirect=\/hub\/trivia\/daily/);
     assert.match(page, /<DailyTriviaBroadcast/);
-    assert.match(page, /<DailySettlementReceipt result=\{result\}/);
+    assert.match(page, /<TriviaResult[\s\S]*?sessionId=\{result\.sessionId\}[\s\S]*?resultHash=\{result\.receipt\?\.resultHash\}/);
+    assert.doesNotMatch(page, /<DailySettlementReceipt\b/, 'Daily results must render ONE unified Club Arena metallic summary card inside <TriviaResult>, never a double-stacked second card');
+    assert.doesNotMatch(page, /<Phase9SettlementReceipt\b/, 'Phase 9 knowledge modes must render ONE unified Club Arena metallic summary card inside <TriviaResult>, never a double-stacked second card');
     assert.match(page, /reportSessionId=\{serverGraded \? serverRun\.sessionId : null\}/);
     assert.match(page, /projectDailyResume\(resumedQuestions\)/);
     assert.match(page, /initialAnswers=\{\(mode === 'daily' \|\| isPhase9KnowledgeMode\) \? dailyResumeSeed\.answers : null\}/);

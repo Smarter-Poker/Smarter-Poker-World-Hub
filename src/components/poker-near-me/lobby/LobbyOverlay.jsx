@@ -129,7 +129,7 @@ export default function LobbyOverlay({
                 aria-label="Search for poker venues, tours, and series"
               >
                 <span className={searchQuery ? 'lobby-search-copy has-query' : 'lobby-search-copy'}>
-                  {searchQuery || 'Search City, Venue, Tour, Series...'}
+                  {searchQuery || 'Search Venues, Tours, Series'}
                 </span>
               </div>
 
