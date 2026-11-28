@@ -114,6 +114,15 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
 
     useEffect(() => { loadData(); }, [loadData, refreshTrigger]);
 
+    useEffect(() => {
+        if (!showModal) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setShowModal(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [showModal]);
+
     // --- HANDLERS ---
 
     const handleAddNew = () => {
@@ -538,20 +547,25 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                         exit={{ opacity: 0 }}
                         style={styles.modalOverlay}
                         onClick={() => setShowModal(false)}
+                        onKeyDown={(e) => { if (e.key === 'Escape') setShowModal(false); }}
                     >
                         <motion.div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="staking-deal-modal-title"
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.95 }}
                             className="sd-panel" style={styles.modal}
                             onClick={e => e.stopPropagation()}
                         >
-                            <h3 style={styles.modalTitle}>
+                            <h3 id="staking-deal-modal-title" style={styles.modalTitle}>
                                 {editingArrangement ? 'Edit Arrangement' : 'New Staking Arrangement'}
                             </h3>
 
-                            <label style={styles.formLabel}>Backer Name *</label>
+                            <label htmlFor="staking-backer-name" style={styles.formLabel}>Backer Name *</label>
                             <input
+                                id="staking-backer-name"
                                 value={form.backer_name}
                                 onChange={e => setForm({ ...form, backer_name: e.target.value })}
                                 placeholder="Enter Backer Name..."
@@ -561,8 +575,9 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
 
                             <div style={styles.formRow}>
                                 <div>
-                                    <label style={styles.formLabel}>Email</label>
+                                    <label htmlFor="staking-backer-email" style={styles.formLabel}>Email</label>
                                     <input
+                                        id="staking-backer-email"
                                         value={form.backer_email}
                                         onChange={e => setForm({ ...form, backer_email: e.target.value })}
                                         placeholder="backer@email.com"
@@ -570,8 +585,9 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                                     />
                                 </div>
                                 <div>
-                                    <label style={styles.formLabel}>Phone</label>
+                                    <label htmlFor="staking-backer-phone" style={styles.formLabel}>Phone</label>
                                     <input
+                                        id="staking-backer-phone"
                                         value={form.backer_phone}
                                         onChange={e => setForm({ ...form, backer_phone: e.target.value })}
                                         placeholder="555-1234"
@@ -582,8 +598,9 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
 
                             <div style={styles.formRow}>
                                 <div>
-                                    <label style={styles.formLabel}>Your Split %</label>
+                                    <label htmlFor="staking-player-split" style={styles.formLabel}>Your Split %</label>
                                     <input
+                                        id="staking-player-split"
                                         type="number"
                                         min="0" max="100" step="1" inputMode="numeric"
                                         value={form.split_percentage}
@@ -592,8 +609,9 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                                     />
                                 </div>
                                 <div>
-                                    <label style={styles.formLabel}>Backer Split %</label>
+                                    <label htmlFor="staking-backer-split" style={styles.formLabel}>Backer Split %</label>
                                     <input
+                                        id="staking-backer-split"
                                         type="number"
                                         value={(() => { const n = Number(form.split_percentage); return form.split_percentage !== '' && Number.isInteger(n) && n >= 0 && n <= 100 ? 100 - n : ''; })()}
                                         disabled
@@ -604,8 +622,9 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
 
                             <div style={styles.formRow}>
                                 <div>
-                                    <label style={styles.formLabel}>Markup %</label>
+                                    <label htmlFor="staking-markup" style={styles.formLabel}>Markup %</label>
                                     <input
+                                        id="staking-markup"
                                         type="number"
                                         min="0"
                                         value={form.markup_percentage}
@@ -615,8 +634,9 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                                     />
                                 </div>
                                 <div>
-                                    <label style={styles.formLabel}>Starting Makeup ($)</label>
+                                    <label htmlFor="staking-starting-makeup" style={styles.formLabel}>Starting Makeup ($)</label>
                                     <input
+                                        id="staking-starting-makeup"
                                         type="number"
                                         min="0" step="0.01" inputMode="decimal"
                                         value={form.starting_makeup}
@@ -629,8 +649,9 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
 
                             <div style={styles.formRow}>
                                 <div>
-                                    <label style={styles.formLabel}>Start Date</label>
+                                    <label htmlFor="staking-start-date" style={styles.formLabel}>Start Date</label>
                                     <input
+                                        id="staking-start-date"
                                         type="date"
                                         value={form.start_date}
                                         onChange={e => setForm({ ...form, start_date: e.target.value })}
@@ -638,11 +659,12 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                                     />
                                 </div>
                                 <div>
-                                    <label style={styles.formLabel}>Notes</label>
+                                    <label htmlFor="staking-notes" style={styles.formLabel}>Notes</label>
                                     <input
+                                        id="staking-notes"
                                         value={form.notes}
                                         onChange={e => setForm({ ...form, notes: e.target.value })}
-                                        placeholder="Optional notes..."
+                                        placeholder="Optional Notes..."
                                         style={styles.formInput}
                                     />
                                 </div>
@@ -651,10 +673,11 @@ export default function StakingTracker({ userId, refreshTrigger, displayEUR = fa
                             {formError && <p role="alert" style={styles.formError}>{formError}</p>}
 
                             <div style={styles.modalActions}>
-                                <button onClick={() => setShowModal(false)} style={styles.cancelBtn}>
+                                <button type="button" onClick={() => setShowModal(false)} style={styles.cancelBtn}>
                                     Cancel
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={handleSave}
                                     disabled={saving || !form.backer_name.trim()}
                                     style={{

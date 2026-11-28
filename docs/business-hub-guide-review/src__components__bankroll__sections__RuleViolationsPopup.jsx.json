@@ -1,6 +1,6 @@
 {
   "input": "src/components/bankroll/sections/RuleViolationsPopup.jsx",
-  "sha256": "231a99bd85e01bd12bd1c96f91edfaff6db6c5cc6e1fbdb0cbdb4dca5db936ed",
-  "reviewedAt": "2026-11-27",
+  "sha256": "828e3b47d31fc8640aa42363cf5b5396fd4d056eadd529465a9229db6a50a8de",
+  "reviewedAt": "2026-11-28",
   "guideVersion": "2026-11-11.1"
 }

@@ -176,6 +176,14 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
         }
     };
 
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
+
     const handleConfirm = () => {
         onConfirm({
             lat: coords.lat,
@@ -186,17 +194,25 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
 
     return (
         <div style={styles.overlay} onClick={onClose}>
-            <div className="sd-panel" style={styles.modal} onClick={(e) => e.stopPropagation()}>
+            <div
+                className="sd-panel"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="bankroll-location-picker-title"
+                style={styles.modal}
+                onClick={(e) => e.stopPropagation()}
+            >
                 {/* Header */}
                 <div style={styles.header}>
-                    <h2 style={styles.title}>📍 Set Location</h2>
-                    <button onClick={onClose} style={styles.closeBtn}>✕</button>
+                    <h2 id="bankroll-location-picker-title" style={styles.title}>Set Location</h2>
+                    <button type="button" aria-label="Close Location Picker" onClick={onClose} style={styles.closeBtn}>×</button>
                 </div>
 
                 {/* Search bar */}
                 <div style={styles.searchRow}>
                     <input
                         type="text"
+                        aria-label="Search Address Or Place"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         onKeyDown={handleSearchKeyDown}
@@ -205,28 +221,28 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
                     />
                     <button
                         type="button"
+                        aria-label={isSearching ? 'Searching Address' : 'Search Address'}
                         onClick={handleSearch}
                         disabled={isSearching}
                         style={styles.searchBtn}
                     >
-                        {isSearching ? '⟳' : '🔍'}
+                        {isSearching ? '...' : 'Go'}
                     </button>
                 </div>
 
                 {/* Map container */}
-                <div ref={mapRef} style={styles.mapContainer}>
+                <div ref={mapRef} role="region" aria-label="Location Map" style={styles.mapContainer}>
                     {!mapReady && (
-                        <div style={styles.mapLoading}>
+                        <div role="status" aria-live="polite" style={styles.mapLoading}>
                             Loading Map...
                         </div>
                     )}
                 </div>
 
                 {/* Address preview */}
-                <div style={styles.addressBar}>
-                    <span style={styles.addressLabel}>📍</span>
+                <div style={styles.addressBar} role="status" aria-live="polite">
                     <span style={styles.addressText}>
-                        {address || 'Drag the pin or search to set location'}
+                        {address || 'Drag The Pin Or Search To Set Location'}
                     </span>
                 </div>
 
@@ -243,7 +259,7 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
                         Cancel
                     </button>
                     <button type="button" onClick={handleConfirm} style={styles.confirmBtn}>
-                        ✓ Confirm Location
+                        Confirm Location
                     </button>
                 </div>
             </div>

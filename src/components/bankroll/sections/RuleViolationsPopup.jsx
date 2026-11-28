@@ -5,6 +5,7 @@
    passes in exactly the ones this view reads, so its behaviour, text,
    accessible names and test ids are unchanged. */
 
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { formatCentsCurrency } from '../../../lib/bankroll/currencyUtils';
 
@@ -17,6 +18,14 @@ const amount = (cents, text, displayEUR, signed) =>
 export default function RuleViolationsPopup({
   displayEUR = false, ruleViolations, setRuleViolations, violationsScrim
 }) {
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setRuleViolations([]);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setRuleViolations]);
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -34,6 +43,9 @@ export default function RuleViolationsPopup({
     >
       <motion.div
         className="sd-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bankroll-rule-violations-title"
         initial={{ scale: 0.9, y: 30 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.9, y: 30 }}
@@ -47,7 +59,7 @@ export default function RuleViolationsPopup({
       >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-          <div style={{
+          <div aria-hidden="true" style={{
             width: 42, height: 42, borderRadius: '50%',
             background: ruleViolations.some(v => v.severity === 'high') ? 'rgba(239,68,68,0.2)' : ruleViolations.some(v => v.severity === 'info') ? 'rgba(34,197,94,0.2)' : 'rgba(86, 200, 221,0.2)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -56,7 +68,7 @@ export default function RuleViolationsPopup({
             {ruleViolations.some(v => v.severity === 'high') ? '!' : ruleViolations.some(v => v.severity === 'info') ? '!' : '!'}
           </div>
           <div>
-            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#fff' }}>
+            <h3 id="bankroll-rule-violations-title" style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#fff' }}>
               {ruleViolations.some(v => v.severity === 'info') ? 'Goal Reached!' : 'Rule Violation Alert'}
             </h3>
             <p style={{ margin: '2px 0 0', fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>
@@ -66,7 +78,7 @@ export default function RuleViolationsPopup({
         </div>
 
         {/* Violations List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
+        <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
           {ruleViolations.map((v, i) => (
             <div key={i} style={{
               background: v.severity === 'high' ? 'rgba(239,68,68,0.08)' : v.severity === 'info' ? 'rgba(34,197,94,0.08)' : 'rgba(86, 200, 221,0.08)',
