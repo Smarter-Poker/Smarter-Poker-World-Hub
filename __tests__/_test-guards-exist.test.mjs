@@ -1103,6 +1103,8 @@ import './bankroll-accessibility.law.test.mjs';
 import './bankroll-fx-rates.test.mjs';
 import './no-crisp-edges-image-degradation.law.test.mjs';
 import './no-tilde-in-ui-copy.law.test.mjs';
+import './odds-calculator-sorting-and-spade.test.mjs';
+import './equity-calculator-header-fixes.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
