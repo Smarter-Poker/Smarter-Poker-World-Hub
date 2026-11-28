@@ -104,3 +104,8 @@ commit, from before main's new commits. A type error that came in on main
 generated types) was reported as "NEW ... introduced by this push" and blocked
 a branch that never touched that file. Every other check in the gate already
 used `PUSH_BASE`.
+
+Errors are also now matched by `file(line,col): error TSnnnn`, not by the full
+message. On this push the same `calculations.ts` error printed its shortened
+union type (`... 231 more ...`) with different members in the baseline
+worktree than in the checkout. An exact-text match called it "new".

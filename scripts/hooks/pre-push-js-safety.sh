@@ -556,8 +556,17 @@ if [ -n "$TS_FILES" ]; then
 
         # Find errors that are NEW (in current but not in baseline). Keep this
         # POSIX-compatible because Husky may invoke hooks through /bin/sh.
+        #
+        # Errors are compared by "file(line,col): error TSnnnn" only, not by the
+        # message text after it. tsc truncates long unions ("... 231 more ...")
+        # and the members it prints first depend on program/check order, so the
+        # SAME error printed differently in the baseline worktree and was
+        # reported as NEW (2026-11-28, src/lib/bankroll/calculations.ts:107).
+        ts_error_key() { sed -E 's/^(.*: error TS[0-9]+).*$/\1/'; }
+        BASELINE_KEYS=$(printf '%s\n' "$BASELINE_ERRORS" | grep 'error TS' | ts_error_key)
         NEW_ERRORS=$(printf '%s\n' "$CURRENT_ERRORS" | grep 'error TS' | while IFS= read -r error_line; do
-            if ! printf '%s\n' "$BASELINE_ERRORS" | grep -Fqx "$error_line"; then
+            error_key=$(printf '%s\n' "$error_line" | ts_error_key)
+            if ! printf '%s\n' "$BASELINE_KEYS" | grep -Fqx "$error_key"; then
                 printf '%s\n' "$error_line"
             fi
         done)
