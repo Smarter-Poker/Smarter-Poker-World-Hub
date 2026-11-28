@@ -28,8 +28,8 @@ import {
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const POSITION_COLORS = [
-    '#3b82f6', '#22c55e', '#f59e0b', '#ef4444',
-    '#a855f7', '#06b6d4', '#f97316', '#ec4899', '#84cc16',
+    '#3b82f6', '#22c55e', '#38bdf8', '#ef4444',
+    '#60a5fa', '#06b6d4', '#38bdf8', '#1d8fe0', '#84cc16',
 ];
 
 // ●● Stack Input Row ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -123,7 +123,7 @@ const PushFoldGrid = memo(({ pushRange, callRange, mode = 'push' }) => {
 // ●● Pressure Gauge ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 const PressureGauge = memo(({ pressure, bubbleFactor, riskPremium }) => {
-    const gaugeColor = pressure >= 0.7 ? '#ef4444' : pressure >= 0.4 ? '#f59e0b' : '#22c55e';
+    const gaugeColor = pressure >= 0.7 ? '#ef4444' : pressure >= 0.4 ? '#38bdf8' : '#22c55e';
     const angle = -90 + pressure * 180; // -90 to 90 degrees
 
     return (
@@ -229,7 +229,7 @@ export default function ICMTournamentPanel() {
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>

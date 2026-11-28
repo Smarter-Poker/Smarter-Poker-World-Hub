@@ -35,7 +35,7 @@ const STREET_LABELS = {
 
 const SEVERITY_COLORS = {
     high:   { bg: 'rgba(239,68,68,0.12)', border: 'rgba(239,68,68,0.25)', text: '#ef4444', label: 'HIGH' },
-    medium: { bg: 'rgba(251,191,36,0.1)',  border: 'rgba(251,191,36,0.2)',  text: '#fbbf24', label: 'MEDIUM' },
+    medium: { bg: 'rgba(134, 218, 255, 0.1)',  border: 'rgba(134, 218, 255, 0.2)',  text: '#86daff', label: 'MEDIUM' },
     low:    { bg: 'rgba(148,163,184,0.08)',border: 'rgba(148,163,184,0.15)',text: '#94a3b8', label: 'LOW' },
 };
 
@@ -161,7 +161,7 @@ export default function MistakePatternPanel({ mistakePatterns }) {
                                                     style={{
                                                         width: `${(count / clsTotal) * 100}%`,
                                                         height: '100%',
-                                                        background: key === 'blunder' ? '#ef4444' : key === 'wrong' ? '#f97316' : '#fbbf24',
+                                                        background: key === 'blunder' ? '#ef4444' : key === 'wrong' ? '#38bdf8' : '#86daff',
                                                     }}
                                                     title={`${key}: ${count}`}
                                                 />
@@ -250,7 +250,7 @@ const styles = {
         marginBottom: 16,
         padding: '12px 14px',
         background: 'rgba(0,0,0,0.2)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.04)',
     },
     header: {

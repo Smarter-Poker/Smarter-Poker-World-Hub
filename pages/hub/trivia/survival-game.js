@@ -137,6 +137,7 @@ export default function SurvivalGamePage() {
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [correctCount, setCorrectCount] = useState(0);
     const [incorrectCount, setIncorrectCount] = useState(0);
+    const [streak, setStreak] = useState(0);
     const [totalDiamondsEarned, setTotalDiamondsEarned] = useState(0);
     // What session-submit ACTUALLY credited for the most recently settled
     // level, after the server applied the per-session and daily caps. The
@@ -208,6 +209,7 @@ export default function SurvivalGamePage() {
     const [screenShake, setScreenShake] = useState(false);
     const [isPaused, setIsPaused] = useState(false); // Visibility-based pause
     const heartbeatIntervalRef = useRef(null);
+    const lastHeartbeatTickRef = useRef(null);
 
     useEffect(() => {
         if (!authLoading) return;
@@ -319,6 +321,7 @@ export default function SurvivalGamePage() {
             setTotalDiamondsEarned(0);
             setCorrectCount(0);
             setIncorrectCount(0);
+            setStreak(0);
             setLifelinesUsedThisLevel(0);
             setSkipUsedThisQuestion(false);
             setTimeoutRetryQuestionId(null);
@@ -466,6 +469,18 @@ export default function SurvivalGamePage() {
         };
     }, [timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings, reduceMotion]);
 
+    // Rising 5-second Millionaire heartbeat pulse (independent of visual motion preference)
+    useEffect(() => {
+        if (gameState !== 'playing' || isPaused || !timer.isTimerRunning || trivia.showResult || timer.timeLeft <= 0) {
+            lastHeartbeatTickRef.current = null;
+            return;
+        }
+        if (timer.timeLeft <= 5 && lastHeartbeatTickRef.current !== timer.timeLeft) {
+            lastHeartbeatTickRef.current = timer.timeLeft;
+            triviaAudio.clockHeartbeatTick(timer.timeLeft);
+        }
+    }, [gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft]);
+
     // Handle timeout - recorded server-side as a skip (displayIndex -1),
     // which session-answer grades as wrong, so the verdict path counts the
     // miss and reveals the correct answer exactly like a wrong tap.
@@ -515,6 +530,7 @@ export default function SurvivalGamePage() {
         setSettlementResult(null);
         setLastLevelAwarded(null);
         streakRef.current = 0;
+        setStreak(0);
         setIsPaused(false);
         setGameState('lobby');
         setLevelLoadError('That Server Level Is Closed Or Expired. Its Custody Was Retired; Start A Fresh Level.');
@@ -697,6 +713,7 @@ export default function SurvivalGamePage() {
             correctCountRef.current = projection.correctCount;
             incorrectCountRef.current = projection.wrongCount;
             streakRef.current = 0;
+            setStreak(0);
             setCorrectCount(projection.correctCount);
             setIncorrectCount(projection.wrongCount);
             setCurrentQuestionIndex(Math.min(projection.questionIndex, resumedQuestions.length - 1));
@@ -848,6 +865,7 @@ export default function SurvivalGamePage() {
         correctCountRef.current = 0;
         incorrectCountRef.current = 0;
         streakRef.current = 0;
+        setStreak(0);
         setIsPaused(false);
         trivia.reset();
         setVerdict(null);
@@ -1116,6 +1134,7 @@ export default function SurvivalGamePage() {
             correctCountRef.current += 1;
             streakRef.current += 1;
             setCorrectCount(correctCountRef.current);
+            setStreak(streakRef.current);
             if (streakRef.current > 0 && streakRef.current % 5 === 0) {
                 triviaAudio.milestoneFanfare();
                 triggerTriviaHaptic('streak');
@@ -1128,6 +1147,7 @@ export default function SurvivalGamePage() {
         } else {
             if (!hasAuthoritativeFailureCount) incorrectCountRef.current += 1;
             streakRef.current = 0;
+            setStreak(0);
             setIncorrectCount(incorrectCountRef.current);
             triviaAudio.dramaticRevealWrong();
             triggerTriviaHaptic('wrong');
@@ -1753,7 +1773,7 @@ export default function SurvivalGamePage() {
                                             {settings.timerEnabled !== false && (
                                                 <div className="trivia-challenge-stat">
                                                     <dt>Time</dt>
-                                                    <dd aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
+                                                    <dd className={timer.timeLeft <= 5 && timer.timeLeft > 0 ? 'trivia-clock-urgent' : undefined} aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
                                                 </div>
                                             )}
                                         </dl>
@@ -1767,6 +1787,15 @@ export default function SurvivalGamePage() {
                                                 aria-controls="survival-game-settings"
                                             >
                                                 {showSettingsPanel ? 'Close Settings' : 'Game Settings'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="trivia-challenge-action trivia-sound-toggle"
+                                                onClick={() => triviaAudio.toggleMute()}
+                                                aria-label={settings.audio ? 'Turn Sound Off' : 'Turn Sound On'}
+                                                aria-pressed={!settings.audio}
+                                            >
+                                                {settings.audio ? 'Sound On' : 'Sound Off'}
                                             </button>
                                             {lifelinesUsedThisLevel > 0 && (
                                                 <span className="trivia-challenge-note">
@@ -1858,6 +1887,7 @@ export default function SurvivalGamePage() {
                                             <TriviaQuestionProgress
                                                 total={QUESTIONS_PER_LEVEL}
                                                 currentIndex={currentQuestionIndex}
+                                                streak={streak}
                                                 label={`Question ${currentQuestionIndex + 1} Of ${QUESTIONS_PER_LEVEL}`}
                                             />
                                         </div>

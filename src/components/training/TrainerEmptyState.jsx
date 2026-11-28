@@ -115,7 +115,7 @@ const TrainerEmptyState = React.memo(function TrainerEmptyState({
     height: compact ? 48 : 56,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 999,
+    borderRadius: 0,
     background: ToneTheme.glow,
     color: ToneTheme.color,
     marginBottom: compact ? 12 : 16,

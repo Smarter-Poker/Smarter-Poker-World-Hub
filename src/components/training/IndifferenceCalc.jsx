@@ -51,7 +51,7 @@ export default function IndifferenceCalc() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: spot.color, marginBottom: 8 }}>Bet: {spot.bet}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 10 }}>
           <div style={{ background: 'rgba(34,197,94,0.1)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
@@ -69,7 +69,7 @@ export default function IndifferenceCalc() {
             <div style={{ fontSize: 12, fontWeight: 700, color: spot.color }}>Implication</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.implication}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+          <div style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Practical Use</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.practical}</div>
           </div>

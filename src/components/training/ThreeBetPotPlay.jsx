@@ -51,7 +51,7 @@ export default function ThreeBetPotPlay() {
               <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 4, background: `${persp.color}15`, color: persp.color, fontWeight: 700 }}>
                 {s.cbet}
               </span>
-              <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 4, background: 'rgba(245,158,11,0.1)', color: '#f59e0b', fontWeight: 700 }}>
+              <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 4, background: 'rgba(56, 189, 248,0.1)', color: '#38bdf8', fontWeight: 700 }}>
                 Size: {s.sizing}
               </span>
             </div>

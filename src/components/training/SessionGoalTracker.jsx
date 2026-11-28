@@ -139,7 +139,7 @@ function SessionGoalTracker() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Session Goals</h3>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -148,7 +148,7 @@ function SessionGoalTracker() {
               onClick={() => setShowHistory(!showHistory)}
               style={{
                 padding: '5px 12px', borderRadius: 6, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                background: showHistory ? '#8b5cf6' : 'rgba(255,255,255,0.08)',
+                background: showHistory ? '#60a5fa' : 'rgba(255,255,255,0.08)',
                 color: showHistory ? '#fff' : 'rgba(255,255,255,0.7)',
               }}
             >History</button>
@@ -160,13 +160,13 @@ function SessionGoalTracker() {
         </div>
 
         {/* Overall Progress */}
-        <div style={{ marginBottom: 16, padding: 12, background: 'rgba(139,92,246,0.08)', borderRadius: 8, border: '1px solid rgba(139,92,246,0.2)' }}>
+        <div style={{ marginBottom: 16, padding: 12, background: 'rgba(96, 165, 250,0.08)', borderRadius: 8, border: '1px solid rgba(96, 165, 250,0.2)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
             <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>Session Progress</span>
             <span style={{ fontSize: 13, fontWeight: 700, color: totalPct >= 100 ? '#10b981' : '#86daff' }}>{totalPct}%</span>
           </div>
           <div style={{ height: 10, background: 'rgba(255,255,255,0.08)', borderRadius: 5, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${totalPct}%`, background: totalPct >= 100 ? '#10b981' : 'linear-gradient(90deg, #8b5cf6, #a78bfa)', borderRadius: 5, transition: 'width 0.3s ease' }} />
+            <div style={{ height: '100%', width: `${totalPct}%`, background: totalPct >= 100 ? '#10b981' : 'linear-gradient(90deg, #60a5fa, #60a5fa)', borderRadius: 5, transition: 'width 0.3s ease' }} />
           </div>
           <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
             <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Current Streak: <span style={{ color: '#86daff', fontWeight: 700 }}>{countLabel(currentStreak, 'Day')}</span></span>
@@ -182,7 +182,7 @@ function SessionGoalTracker() {
               onClick={() => applyPreset(p)}
               style={{
                 padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                background: activePreset === p.name ? '#8b5cf6' : 'rgba(255,255,255,0.06)',
+                background: activePreset === p.name ? '#60a5fa' : 'rgba(255,255,255,0.06)',
                 color: activePreset === p.name ? '#fff' : 'rgba(255,255,255,0.6)',
                 border: 'none',
               }}

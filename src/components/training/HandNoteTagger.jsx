@@ -86,7 +86,7 @@ export default function HandNoteTagger() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
@@ -118,7 +118,7 @@ export default function HandNoteTagger() {
           />
           <button onClick={() => setFilterStarred(!filterStarred)} style={{
             padding: '6px 10px', borderRadius: 6, border: 'none', cursor: 'pointer',
-            background: filterStarred ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.06)',
+            background: filterStarred ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.06)',
             color: filterStarred ? '#86daff' : '#94a3b8', fontSize: 13,
           }}>★</button>
         </div>
@@ -154,7 +154,7 @@ export default function HandNoteTagger() {
                   color: hand.starred ? '#86daff' : '#475569',
                 }}>★</button>
                 <span style={{ color: '#f1f5f9', fontSize: 16, fontWeight: 800 }}>{hand.hand}</span>
-                <span style={{ color: '#86daff', fontSize: 12, fontWeight: 700, padding: '1px 5px', borderRadius: 3, background: 'rgba(245,158,11,0.1)' }}>
+                <span style={{ color: '#86daff', fontSize: 12, fontWeight: 700, padding: '1px 5px', borderRadius: 3, background: 'rgba(56, 189, 248, 0.1)' }}>
                   {hand.position}
                 </span>
                 <span style={{ color: '#64748b', fontSize: 12, flex: 1 }}>{hand.board}</span>
@@ -236,7 +236,7 @@ export default function HandNoteTagger() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Hand Notes</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

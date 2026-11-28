@@ -409,7 +409,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                         width: 520,
                         height: 400,
                         background: 'linear-gradient(135deg, #1a2744, #0a1628)',
-                        borderRadius: 24,
+                        borderRadius: 0,
                         padding: 40,
                         animation: 'pulse 1.5s ease-in-out infinite'
                     }} />
@@ -430,20 +430,20 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                 <div style={{
                     background: 'linear-gradient(135deg, #1a2744, #0a1628)',
                     padding: '40px 50px',
-                    borderRadius: 24,
-                    border: passed ? '3px solid #4ade80' : '3px solid #f97316',
+                    borderRadius: 0,
+                    border: passed ? '3px solid #4ade80' : '3px solid #ff7a86',
                     textAlign: 'center',
                     maxWidth: 520,
                     width: '100%',
                     boxShadow: passed
                         ? '0 0 60px rgba(74, 222, 128, 0.3)'
-                        : '0 0 60px rgba(249, 115, 22, 0.2)'
+                        : '0 0 60px rgba(255, 122, 134, 0.2)'
                 }}>
                     {/* Level Badge */}
                     <div style={{
                         background: 'rgba(255,255,255,0.1)',
                         padding: '6px 16px',
-                        borderRadius: 20,
+                        borderRadius: 0,
                         display: 'inline-block',
                         marginBottom: 16,
                         fontSize: 14,
@@ -486,7 +486,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                         <div style={{
                             background: 'rgba(239, 68, 68, 0.1)',
                             border: '1px solid rgba(239, 68, 68, 0.3)',
-                            borderRadius: 12,
+                            borderRadius: 0,
                             padding: 16,
                             marginBottom: 20,
                             textAlign: 'left'
@@ -528,7 +528,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                                     padding: '18px 32px',
                                     background: 'linear-gradient(135deg, #4ade80, #22c55e)',
                                     border: 'none',
-                                    borderRadius: 12,
+                                    borderRadius: 0,
                                     color: '#fff',
                                     fontSize: 18,
                                     fontWeight: 'bold',
@@ -543,9 +543,9 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                                 onClick={handleReplay}
                                 style={{
                                     padding: '18px 32px',
-                                    background: passed ? '#2563eb' : '#f97316',
+                                    background: passed ? '#2563eb' : '#1d8fe0',
                                     border: 'none',
-                                    borderRadius: 12,
+                                    borderRadius: 0,
                                     color: '#fff',
                                     fontSize: 18,
                                     fontWeight: 'bold',
@@ -611,7 +611,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                     height: 400,
                     background: arenaTheme ? arenaTheme.feltLayers : 'linear-gradient(135deg, #166534, #14532d)',
                     borderRadius: '50%',
-                    border: '8px solid #78350f',
+                    border: '8px solid #1e3a5f',
                     animation: 'pulse 1.5s ease-in-out infinite'
                 }} />
             </div>
@@ -680,7 +680,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                 height: 400,
                 background: arenaTheme ? arenaTheme.feltLayers : 'linear-gradient(135deg, #166534, #14532d)',
                 borderRadius: '50%',
-                border: '8px solid #78350f',
+                border: '8px solid #1e3a5f',
                 boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
             }}>
                 {/* Table Center - Pot */}
@@ -736,7 +736,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                         background: 'linear-gradient(135deg, #1e3a5f, #0f2744)',
                         color: '#fff',
                         padding: '10px 20px',
-                        borderRadius: 12,
+                        borderRadius: 0,
                         fontWeight: 600,
                         fontSize: 14,
                         border: '1px solid rgba(0, 212, 255, 0.3)',
@@ -844,7 +844,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                             ? 'linear-gradient(135deg, #166534, #14532d)'
                             : 'linear-gradient(135deg, #991b1b, #7f1d1d)',
                         padding: '40px 20px',
-                        borderRadius: '20px 20px 0 0',
+                        borderRadius: 0,
                         zIndex: 200
                     }}
                 >
@@ -928,7 +928,7 @@ const ActionButton = memo(({
                 padding: '16px 32px',
                 background: disabled ? '#4b5563' : color,
                 border: 'none',
-                borderRadius: 12,
+                borderRadius: 0,
                 color: '#fff',
                 fontSize: 16,
                 fontWeight: 'bold',

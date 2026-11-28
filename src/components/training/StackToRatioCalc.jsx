@@ -39,7 +39,7 @@ function StackToRatioCalc() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#06b6d4' }}>Stack-To-Pot Ratio Calculator</h3>
 
         {/* Inputs */}
@@ -83,7 +83,7 @@ function StackToRatioCalc() {
                 borderRight: '1px solid rgba(0,0,0,0.3)',
               }}>{z.label}</div>
             ))}
-            <div style={{ flex: 4, background: '#8b5cf6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>Deep</div>
+            <div style={{ flex: 4, background: '#60a5fa', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>Deep</div>
           </div>
           {calc.spr <= 20 && (
             <div style={{ position: 'relative', height: 12 }}>

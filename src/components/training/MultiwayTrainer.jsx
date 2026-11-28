@@ -39,7 +39,7 @@ const StrategyCard = memo(({ numPlayers, strategy, isBaseline = false }) => {
     if (!strategy) return null;
     const betPct = (strategy.betFrequency * 100).toFixed(0);
     const checkPct = (strategy.checkFrequency * 100).toFixed(0);
-    const betColor = strategy.betFrequency >= 0.5 ? '#22c55e' : strategy.betFrequency >= 0.25 ? '#f59e0b' : '#ef4444';
+    const betColor = strategy.betFrequency >= 0.5 ? '#22c55e' : strategy.betFrequency >= 0.25 ? '#38bdf8' : '#ef4444';
 
     return (
         <div style={{
@@ -140,7 +140,7 @@ export default function MultiwayTrainer() {
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>

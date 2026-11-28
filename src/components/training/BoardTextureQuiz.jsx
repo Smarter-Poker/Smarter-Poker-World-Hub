@@ -101,7 +101,7 @@ function BoardTextureQuiz() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#f43f5e' }}>Board Texture Quiz</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
@@ -110,7 +110,7 @@ function BoardTextureQuiz() {
         </div>
 
         {/* Board Display */}
-        <div style={{ textAlign: 'center', padding: 24, background: 'rgba(244,63,94,0.06)', borderRadius: 12, border: '1px solid rgba(244,63,94,0.15)', marginBottom: 20 }}>
+        <div style={{ textAlign: 'center', padding: 24, background: 'rgba(244,63,94,0.06)', borderRadius: 0, border: '1px solid rgba(244,63,94,0.15)', marginBottom: 20 }}>
           <div style={{ fontSize: 42, fontWeight: 900, color: '#fff', letterSpacing: 10 }}>{board.cards}</div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)', marginTop: 6 }}>
             Step {phase === 'classify' ? 1 : phase === 'properties' ? 2 : 3} Of 3

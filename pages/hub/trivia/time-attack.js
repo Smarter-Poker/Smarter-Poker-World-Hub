@@ -98,6 +98,32 @@ export default function TimeAttackPage() {
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
     const streakRef = useRef(0);
+    const [muted, setMuted] = useState(triviaAudio.isMuted());
+    const [urgentClockSeconds, setUrgentClockSeconds] = useState(30);
+    const lastHeartbeatTickRef = useRef(null);
+
+    useEffect(() => triviaAudio.onMuteChange(setMuted), []);
+
+    // Synchronized 5-second Millionaire heartbeat pulse for the 30-second sprint
+    useEffect(() => {
+        if (gameState !== 'playing') {
+            lastHeartbeatTickRef.current = null;
+            setUrgentClockSeconds(30);
+            return undefined;
+        }
+        const deadlineMs = Date.now() + 30_000;
+        const syncClock = () => {
+            const remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+            setUrgentClockSeconds(remaining);
+            if (remaining <= 5 && remaining >= 1 && lastHeartbeatTickRef.current !== remaining) {
+                lastHeartbeatTickRef.current = remaining;
+                triviaAudio.clockHeartbeatTick(remaining);
+            }
+        };
+        syncClock();
+        const intervalId = setInterval(syncClock, 250);
+        return () => clearInterval(intervalId);
+    }, [gameState]);
 
     useEffect(() => {
         if (authLoading) return;
@@ -727,6 +753,22 @@ export default function TimeAttackPage() {
 
                             {!pageLoading && gameState === 'playing' && (
                                 <section className="trivia-challenge-stage trivia-challenge-stage--playing" aria-label="Time Attack Questions">
+                                    <div className="trivia-challenge-toolbar">
+                                        <button
+                                            type="button"
+                                            className="trivia-challenge-action trivia-sound-toggle"
+                                            onClick={() => triviaAudio.toggleMute()}
+                                            aria-label={muted ? 'Turn Sound On' : 'Turn Sound Off'}
+                                            aria-pressed={muted}
+                                        >
+                                            {muted ? 'Sound Off' : 'Sound On'}
+                                        </button>
+                                        {urgentClockSeconds <= 5 && urgentClockSeconds > 0 && (
+                                            <span className="trivia-play-topbar__badge trivia-clock-urgent" aria-live="off">
+                                                {formatTriviaDisplayNumber(urgentClockSeconds)} Sec Left
+                                            </span>
+                                        )}
+                                    </div>
                                     <TimeAttackGame
                                         questions={questions}
                                         onComplete={handleComplete}

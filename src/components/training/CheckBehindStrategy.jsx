@@ -62,13 +62,13 @@ function CheckBehindStrategy() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Check Behind Strategy</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{idx + 1}/{SPOTS.length}</span>
         </div>
 
-        <div style={{ padding: 14, background: 'rgba(139,92,246,0.06)', borderRadius: 10, border: '1px solid rgba(139,92,246,0.15)', marginBottom: 12, textAlign: 'center' }}>
+        <div style={{ padding: 14, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 10, border: '1px solid rgba(96, 165, 250, 0.15)', marginBottom: 12, textAlign: 'center' }}>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 4 }}>{spot.street} - In Position</div>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 2 }}>{spot.hand}</div>
           <div style={{ fontSize: 15, fontWeight: 800, color: '#86daff' }}>{spot.title}</div>
@@ -79,7 +79,7 @@ function CheckBehindStrategy() {
             <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>Should You Bet Or Check Behind?</div>
             <button onClick={() => setRevealed(true)} style={{
               padding: '10px 24px', borderRadius: 8, border: 'none', fontSize: 13, fontWeight: 700,
-              cursor: 'pointer', background: '#8b5cf6', color: '#fff',
+              cursor: 'pointer', background: '#60a5fa', color: '#fff',
             }}>Reveal Strategy</button>
           </div>
         ) : (
@@ -103,7 +103,7 @@ function CheckBehindStrategy() {
         <div style={{ textAlign: 'center' }}>
           <button onClick={next} style={{
             padding: '8px 24px', borderRadius: 8, border: 'none', cursor: 'pointer',
-            background: '#8b5cf6', color: '#fff', fontSize: 12, fontWeight: 600,
+            background: '#60a5fa', color: '#fff', fontSize: 12, fontWeight: 600,
           }}>Next Spot →</button>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
 import './training-counts-agree-with-their-number.test.mjs';
+import './training-components-smarterdesign-palette.law.test.mjs';
 import './image-header-scene-is-sized-for-the-device.test.mjs';
 import './video-library-breadcrumbs.test.mjs';
 import './video-library-mobile-phase8-delivery.test.mjs';
@@ -1047,6 +1048,7 @@ import './trivia-phase4-polish.test.mjs';
 import './trivia-phase5-launch-polish.test.mjs';
 import './trivia-question-bank-cleanup-migration.test.mjs';
 import './trivia-phase6-poker-truth-and-ux.test.mjs';
+import './trivia-phase7-master-enhancements.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
 import './store-header-art-manifest.test.mjs';
@@ -1106,6 +1108,8 @@ import './bankroll-accessibility.law.test.mjs';
 import './bankroll-fx-rates.test.mjs';
 import './no-crisp-edges-image-degradation.law.test.mjs';
 import './no-tilde-in-ui-copy.law.test.mjs';
+import './odds-calculator-sorting-and-spade.test.mjs';
+import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
 

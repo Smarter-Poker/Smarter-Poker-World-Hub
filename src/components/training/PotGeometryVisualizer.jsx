@@ -58,7 +58,7 @@ function PotGeometryVisualizer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Pot Geometry Visualizer</h3>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, marginBottom: 16 }}>
@@ -81,7 +81,7 @@ function PotGeometryVisualizer() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 16, alignItems: 'flex-end', height: 180 }}>
           {calc.streets.map((st, i) => {
             const height = Math.max(8, (st.pot / maxPot) * 160);
-            const colors = ['#8b5cf6', '#10b981', '#f59e0b', '#ef4444'];
+            const colors = ['#60a5fa', '#10b981', '#38bdf8', '#ef4444'];
             return (
               <div key={st.name} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{Math.round(st.pot * 10) / 10} BB</div>
@@ -103,14 +103,14 @@ function PotGeometryVisualizer() {
             </span>
           </div>
           <div style={{ height: 12, background: 'rgba(255,255,255,0.06)', borderRadius: 6, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${calc.pctStackUsed}%`, borderRadius: 6, background: calc.allIn ? '#ef4444' : calc.pctStackUsed > 70 ? '#f59e0b' : '#10b981', transition: 'width 0.3s' }} />
+            <div style={{ height: '100%', width: `${calc.pctStackUsed}%`, borderRadius: 6, background: calc.allIn ? '#ef4444' : calc.pctStackUsed > 70 ? '#38bdf8' : '#10b981', transition: 'width 0.3s' }} />
           </div>
           {calc.allIn && <div style={{ fontSize: 12, color: '#ef4444', marginTop: 4, fontWeight: 700, textAlign: 'center' }}>ALL-IN Before River Completes!</div>}
         </div>
 
         {/* Summary cards */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 16 }}>
-          <div style={{ padding: 10, background: 'rgba(139,92,246,0.06)', borderRadius: 8, textAlign: 'center' }}>
+          <div style={{ padding: 10, background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Final Pot</div>
             <div style={{ fontSize: 18, fontWeight: 900, color: '#86daff' }}>{Math.round(calc.potAfterRiver)} BB</div>
           </div>
@@ -125,7 +125,7 @@ function PotGeometryVisualizer() {
           </div>
         </div>
 
-        <div style={{ padding: 10, background: 'rgba(139,92,246,0.06)', borderRadius: 8, border: '1px solid rgba(139,92,246,0.12)' }}>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250,0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Pot Geometry Insight</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>
             {calc.pctStackUsed < 30 ? 'Small sizing - leaves room for multi-street play. Consider larger sizes with strong hands to build pot.' :

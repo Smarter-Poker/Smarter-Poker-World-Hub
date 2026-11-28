@@ -35,18 +35,18 @@ export default function PotCommittedCalc() {
         <span style={{ fontSize: 13, fontWeight: 800, color: '#e2e8f0' }}>{value} {unit}</span>
       </div>
       <input type="range" min={min} max={max} value={value} onChange={e => setValue(+e.target.value)}
-        style={{ width: '100%', accentColor: '#f59e0b' }} />
+        style={{ width: '100%', accentColor: '#38bdf8' }} />
     </div>
   );
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Pot Committed Calculator
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Know When You're Priced In And Can't Fold.</p>
 
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <InputSlider label="Your Stack" value={stack} setValue={setStack} min={5} max={200} />
         <InputSlider label="Current Pot" value={pot} setValue={setPot} min={2} max={200} />
         <InputSlider label="Bet to Call" value={betToCall} setValue={setBetToCall} min={1} max={Math.min(stack, 150)} />
@@ -54,7 +54,7 @@ export default function PotCommittedCalc() {
 
       {/* Verdict */}
       <motion.div key={analysis.verdict} initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-        style={{ background: `${analysis.color}15`, border: `1px solid ${analysis.color}40`, borderRadius: 12, padding: 16, textAlign: 'center', marginBottom: 16 }}>
+        style={{ background: `${analysis.color}15`, border: `1px solid ${analysis.color}40`, borderRadius: 0, padding: 16, textAlign: 'center', marginBottom: 16 }}>
         <div style={{ fontSize: 28 }}>{analysis.emoji}</div>
         <div style={{ fontSize: 16, fontWeight: 800, color: analysis.color, marginBottom: 4 }}>{analysis.verdict}</div>
         <div style={{ fontSize: 12, color: '#94a3b8' }}>SPR: {analysis.spr} → {analysis.sprAfterCall} After Call</div>

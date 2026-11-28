@@ -230,7 +230,7 @@ export default function BlockerScorePanel({ board, gridData, actions, heldCards 
             style={{
                 background: 'linear-gradient(145deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))',
                 border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: 12, padding: 16,
+                borderRadius: 0, padding: 16,
             }}
         >
             {/* Header */}

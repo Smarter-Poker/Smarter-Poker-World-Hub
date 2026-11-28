@@ -30,7 +30,7 @@ export default function ErrorBanner({ message, onRetry, style }) {
       aria-atomic="true"
       style={{
         padding: '14px 18px',
-        borderRadius: 12,
+        borderRadius: 0,
         background: 'rgba(239,68,68,0.06)',
         border: '1px solid rgba(239,68,68,0.18)',
         marginBottom: 16,

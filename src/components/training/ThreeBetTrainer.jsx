@@ -175,7 +175,7 @@ export default function ThreeBetTrainer() {
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>
@@ -244,9 +244,9 @@ export default function ThreeBetTrainer() {
                             style={{
                                 padding: '3px 8px', fontSize: 12, fontWeight: 600,
                                 borderRadius: 3, border: '1px solid', cursor: 'pointer',
-                                background: selectedSpot === key ? 'rgba(168,85,247,0.1)' : 'rgba(0,0,0,0.15)',
+                                background: selectedSpot === key ? 'rgba(96, 165, 250,0.1)' : 'rgba(0,0,0,0.15)',
                                 color: selectedSpot === key ? '#86daff' : '#94a3b8',
-                                borderColor: selectedSpot === key ? 'rgba(168,85,247,0.2)' : 'rgba(100,116,139,0.08)',
+                                borderColor: selectedSpot === key ? 'rgba(96, 165, 250,0.2)' : 'rgba(100,116,139,0.08)',
                             }}
                         >
                             {spot.label}
@@ -259,9 +259,9 @@ export default function ThreeBetTrainer() {
                             style={{
                                 padding: '3px 8px', fontSize: 12, fontWeight: 600,
                                 borderRadius: 3, border: '1px solid', cursor: 'pointer',
-                                background: selectedSpot === key ? 'rgba(245,158,11,0.1)' : 'rgba(0,0,0,0.15)',
+                                background: selectedSpot === key ? 'rgba(56, 189, 248,0.1)' : 'rgba(0,0,0,0.15)',
                                 color: selectedSpot === key ? '#86daff' : '#94a3b8',
-                                borderColor: selectedSpot === key ? 'rgba(245,158,11,0.2)' : 'rgba(100,116,139,0.08)',
+                                borderColor: selectedSpot === key ? 'rgba(56, 189, 248,0.2)' : 'rgba(100,116,139,0.08)',
                             }}
                         >
                             {spot.label}

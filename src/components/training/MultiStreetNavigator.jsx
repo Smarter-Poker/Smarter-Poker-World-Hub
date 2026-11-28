@@ -27,9 +27,9 @@ import { getPostflopStrategy } from '../../engines/PostflopStrategyEngine';
 
 const STREET_ORDER = ['preflop', 'flop', 'turn', 'river'];
 const STREET_META = {
-    preflop: { color: '#86daff', bg: 'rgba(167,139,250,0.12)', label: 'Preflop', boardCards: 0 },
+    preflop: { color: '#86daff', bg: 'rgba(96, 165, 250, 0.12)', label: 'Preflop', boardCards: 0 },
     flop: { color: '#4ade80', bg: 'rgba(74,222,128,0.12)', label: 'Flop', boardCards: 3 },
-    turn: { color: '#86daff', bg: 'rgba(251,146,60,0.12)', label: 'Turn', boardCards: 4 },
+    turn: { color: '#86daff', bg: 'rgba(56, 189, 248, 0.12)', label: 'Turn', boardCards: 4 },
     river: { color: '#f87171', bg: 'rgba(248,113,113,0.12)', label: 'River', boardCards: 5 },
 };
 
@@ -198,7 +198,7 @@ const StreetNode = memo(({ street, handData, isActive, isCompleted, onSelect, he
                         <div style={{
                             fontSize: 13, fontWeight: 700,
                             color: handData.classification === 'correct' || handData.classification === 'best'
-                                ? '#22c55e' : '#f59e0b',
+                                ? '#22c55e' : '#38bdf8',
                         }}>
                             {handData.action}
                         </div>
@@ -265,7 +265,7 @@ const SPRBadge = memo(({ potSize, effectiveStack = 100 }) => {
     if (!potSize) return null;
     const spr = effectiveStack / potSize;
     const sprLabel = spr > 10 ? 'Deep' : spr > 4 ? 'Medium' : spr > 2 ? 'Shallow' : 'Committed';
-    const sprColor = spr > 10 ? '#22c55e' : spr > 4 ? '#f59e0b' : spr > 2 ? '#fb923c' : '#ef4444';
+    const sprColor = spr > 10 ? '#22c55e' : spr > 4 ? '#38bdf8' : spr > 2 ? '#38bdf8' : '#ef4444';
     return (
         <div style={{
             display: 'flex', alignItems: 'center', gap: 4,
@@ -386,7 +386,7 @@ export default function MultiStreetNavigator({ handHistory = [] }) {
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>

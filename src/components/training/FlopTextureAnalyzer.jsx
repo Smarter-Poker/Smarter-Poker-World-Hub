@@ -130,7 +130,7 @@ const TEXTURES = [
 
 function getTextureColor(val) {
   if (val >= 75) return '#ef4444';
-  if (val >= 50) return '#f59e0b';
+  if (val >= 50) return '#38bdf8';
   if (val >= 25) return '#3b82f6';
   return '#22c55e';
 }
@@ -217,7 +217,7 @@ export default function FlopTextureAnalyzer() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
@@ -351,7 +351,7 @@ export default function FlopTextureAnalyzer() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Flop Texture Analyzer</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

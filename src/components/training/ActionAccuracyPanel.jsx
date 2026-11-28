@@ -122,9 +122,9 @@ export default function ActionAccuracyPanel({ actionAccuracy }) {
                             {action.avgEvLoss > 0 && (
                                 <div style={{
                                     ...styles.evBadge,
-                                    background: action.avgEvLoss > 0.5 ? 'rgba(239,68,68,0.15)' : 'rgba(251,191,36,0.1)',
+                                    background: action.avgEvLoss > 0.5 ? 'rgba(239,68,68,0.15)' : 'rgba(134, 218, 255, 0.1)',
                                     color: action.avgEvLoss > 0.5 ? '#ef4444' : '#86daff',
-                                    borderColor: action.avgEvLoss > 0.5 ? 'rgba(239,68,68,0.3)' : 'rgba(251,191,36,0.2)',
+                                    borderColor: action.avgEvLoss > 0.5 ? 'rgba(239,68,68,0.3)' : 'rgba(134, 218, 255, 0.2)',
                                 }}>
                                     -{action.avgEvLoss.toFixed(2)} EV
                                 </div>
@@ -186,7 +186,7 @@ const styles = {
         marginBottom: 16,
         padding: '12px 14px',
         background: 'rgba(0,0,0,0.2)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.04)',
     },
     title: {

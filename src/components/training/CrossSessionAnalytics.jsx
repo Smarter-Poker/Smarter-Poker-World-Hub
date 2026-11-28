@@ -347,7 +347,7 @@ const MilestoneBadges = memo(({ sessions }) => {
                     transition={{ delay: i * 0.05 }}
                     style={{
                         display: 'flex', alignItems: 'center', gap: 3,
-                        padding: '3px 8px', borderRadius: 12,
+                        padding: '3px 8px', borderRadius: 0,
                         background: `${m.color}10`,
                         border: `1px solid ${m.color}22`,
                     }}
@@ -422,7 +422,7 @@ const RecentSessionsList = memo(({ sessions }) => {
             {recent.map((s, i) => {
                 const hasVerifiedScore = Number.isFinite(s.gtoScore);
                 const score = hasVerifiedScore ? Math.round(s.gtoScore) : null;
-                const scoreColor = score === null ? '#64748b' : score >= 50 ? '#22c55e' : score >= 0 ? '#f59e0b' : '#ef4444';
+                const scoreColor = score === null ? '#64748b' : score >= 50 ? '#22c55e' : score >= 0 ? '#38bdf8' : '#ef4444';
                 const accRaw = s.accuracy;
                 const acc = accRaw === null || accRaw === undefined
                     ? null
@@ -533,7 +533,7 @@ export default function CrossSessionAnalytics({ sessionHistory = [], analytics =
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>

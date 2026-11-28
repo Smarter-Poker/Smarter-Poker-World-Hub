@@ -156,7 +156,7 @@ function ClassificationTrendChart({ data = [], height = 70 }) {
         best: '#3b82f6',
         correct: '#22c55e',
         inaccuracy: '#56d8ff',
-        wrong: '#f97316',
+        wrong: '#38bdf8',
         blunder: '#ef4444',
     };
 
@@ -475,7 +475,7 @@ function LeakDetectionPanel({ sessionHistory }) {
 
     if (!leaks || leaks.length === 0) return null;
 
-    const severityColors = { critical: '#ef4444', major: '#f97316', minor: '#56d8ff' };
+    const severityColors = { critical: '#ef4444', major: '#38bdf8', minor: '#56d8ff' };
 
     return (
         <motion.div
@@ -553,7 +553,7 @@ const styles = {
         marginBottom: 16,
         padding: '14px',
         background: 'linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.12) 100%)',
-        borderRadius: 14,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.06)',
     },
     header: {

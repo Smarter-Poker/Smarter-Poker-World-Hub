@@ -181,7 +181,7 @@ export function JarvisDashboard({ userId, compact = false }) {
 const styles = {
     container: {
         background: 'linear-gradient(135deg, rgba(0,20,40,0.9), rgba(0,40,60,0.8))',
-        borderRadius: 16,
+        borderRadius: 0,
         border: '1px solid rgba(0,212,255,0.3)',
         padding: 20
     },
@@ -234,7 +234,7 @@ const styles = {
         gap: 12,
         padding: 16,
         background: 'rgba(0,212,255,0.15)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(0,212,255,0.3)',
         marginBottom: 16
     },
