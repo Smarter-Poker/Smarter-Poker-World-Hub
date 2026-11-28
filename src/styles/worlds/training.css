@@ -5480,6 +5480,18 @@ body.world-training .sp-training-page-stage :where(.sd-panel, .sd-masthead):not(
     --sd-help-rim: 2px;
 }
 
+/* 3b. Clip the right-side header scene artwork to the 14px metallic chrome frame
+   (12px inner padding-box radius after the 2px chrome border) so the sharp scene
+   corners never paint over the curved upper-right or lower-right chrome rim. */
+body.world-training .sp-training-page-stage .sd-masthead {
+    overflow: hidden;
+    overflow: clip;
+}
+
+body.world-training .sp-training-page-stage .sd-masthead > img {
+    border-radius: 0 12px 12px 0;
+}
+
 /* 4. Every Training input, textarea, and select well */
 body.world-training .sp-training-page-stage :where(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):not(.universal-header *, .sp-arena-lobby-shell *) {
     min-height: 44px;
