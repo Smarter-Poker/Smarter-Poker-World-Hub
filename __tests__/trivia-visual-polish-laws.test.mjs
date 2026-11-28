@@ -72,22 +72,26 @@ test('Study SRS tabs have uniform row height, spaced label/count, and reduced-mo
     assert.match(study, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });
 
-test('Settled results deduplicate Share/Review buttons and raise Settlement Receipt UUID/hash contrast', () => {
+test('Settled results deduplicate Share/Review buttons and render metallic 3D summary card with zero visible UUIDs/hashes', () => {
     const result = read('src/components/trivia/TriviaResult.jsx');
     const receipt = read('src/components/trivia/phase9/Phase9SettlementReceipt.jsx');
-    const consoleCss = read('src/styles/worlds/trivia-console.css');
+    const summaryCard = read('src/components/trivia/TriviaResultSummaryCard.jsx');
 
     assert.match(result, /Share Result Card/);
     assert.doesNotMatch(result, /Share Score Card/);
     assert.doesNotMatch(result, />Review Questions</);
     assert.match(result, /Back To Lobby/);
 
+    assert.match(receipt, /<TriviaResultSummaryCard\b/);
     assert.match(receipt, /Share Result Card/);
     assert.match(receipt, /Review Answers/);
     assert.doesNotMatch(receipt, /Share Score Card/);
-    assert.match(receipt, /className="tc-ink--white" data-preserve-case="true"\{?\}?|>\{sessionId\}</);
-    assert.match(consoleCss, /\.phase9-settlement__rows dd\s*\{[\s\S]{0,120}#f2f7ff/);
-    assert.match(consoleCss, /\.phase9-settlement__transactions small\s*\{[\s\S]{0,120}#bdd0e2/);
+    assert.doesNotMatch(receipt, /Settlement Receipt|Settlement Reference|Score Record|Settlement Request|Result Hash/);
+    assert.match(receipt, /sessionId=\{sessionId\}/);
+    assert.match(receipt, /resultHash=\{receipt\?\.resultHash\}/);
+    assert.match(summaryCard, /data-trivia-summary-card="metallic-3d"/);
+    assert.match(summaryCard, /data-session-id=\{sessionId \|\| undefined\}/);
+    assert.match(summaryCard, /data-result-hash=\{resultHash \|\| undefined\}/);
 });
 
 test('Animations use composited transform/opacity, PrizeWheel has will-change: transform, and reduced-motion is honored', () => {

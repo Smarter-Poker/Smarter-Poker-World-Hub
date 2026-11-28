@@ -267,9 +267,10 @@ async function importComponentHelpers() {
   const end = src.indexOf('function DeletedRow(');
   const body = src.slice(start, end).replace(/export async function/g, 'async function');
   const lib = await import('../src/lib/bankroll/ledgerHistory.mjs');
+  const links = await import('../src/lib/bankroll/restoreLinks.mjs');
   // eslint-disable-next-line no-new-func
-  const make = new Function('lib', 'createLedgerEntry', `const { DELETED_PAGE_SIZE, deletedSince, restorableRow, restoreFailureText, restoreProblem } = lib;\n${body}\nreturn { fetchDeletedPage, fetchExistingIds, restoreDeletedEntry, deleteEntryHistory };`);
-  return make(lib, async () => { throw new Error('use the injected create'); });
+  const make = new Function('lib', 'createLedgerEntry', 'restoreEntryLinks', `const { DELETED_PAGE_SIZE, deletedSince, restorableRow, restoreFailureText, restoreProblem } = lib;\n${body}\nreturn { fetchDeletedPage, fetchExistingIds, restoreDeletedEntry, deleteEntryHistory };`);
+  return make(lib, async () => { throw new Error('use the injected create'); }, links.restoreEntryLinks);
 }
 
 function fakeClient({ ledger, history }) {
@@ -280,11 +281,15 @@ function fakeClient({ ledger, history }) {
       const chain = {
         select() { return chain; },
         delete() { op = 'delete'; return chain; },
+        update() { op = 'update'; return chain; },
         eq(c, v) { filters.push(['eq', c, v]); return chain; },
         in(c, v) { filters.push(['in', c, v]); return chain; },
         then(resolve, reject) {
           let result;
-          if (table === 'bankroll_ledger') {
+          // Receipts and staking history are empty here; restore-links has its own test.
+          if (table !== 'bankroll_ledger' && table !== 'bankroll_ledger_changes') {
+            result = { data: [], error: null };
+          } else if (table === 'bankroll_ledger') {
             const ids = (filters.find(([o]) => o === 'in') || [])[2] || [];
             result = { data: ids.filter((id) => ledger.has(id)).map((id) => ({ id })), error: null };
           } else {
@@ -379,7 +384,7 @@ test('every surface is mounted where the player reaches it', () => {
   const deleted = read('src/components/bankroll/RecentlyDeleted.jsx');
   assert.match(deleted, /\.eq\('op', 'DELETE'\)/);
   assert.match(deleted, /await create\(userId, insert\)/);
-  assert.match(deleted, /import \{ createLedgerEntry \} from '\.\.\/\.\.\/lib\/bankroll\/bankrollSelectors';/, 'the app\'s own creation path');
+  assert.match(deleted, /import \{ createLedgerEntry, loadStakingDeal \} from '\.\.\/\.\.\/lib\/bankroll\/bankrollSelectors';/, 'the app\'s own creation and replay paths');
   const sel = read('src/lib/bankroll/bankrollSelectors.ts');
   assert.match(sel, /const OPTIONAL_LEDGER_COLUMNS = \[\s*'id', 'created_at', 'external_ref',/);
   const tracker = read('src/components/bankroll/StakingTracker.jsx');

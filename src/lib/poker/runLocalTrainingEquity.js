@@ -2,10 +2,21 @@ import { localTrainingEquity } from './localTrainingEquity.js';
 
 export async function runLocalTrainingEquity(input) {
     // An offline tab already has this module. A new worker chunk may still
-    // need a network request on its first use.
-    if (navigator.onLine === false) return localTrainingEquity(input);
+    // need a network request on its first use, and restricted browsers may
+    // omit or refuse `new Worker(...)` synchronously.
+    if (
+        (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+        typeof Worker !== 'function'
+    ) {
+        return localTrainingEquity(input);
+    }
+    let worker;
+    try {
+        worker = new Worker(new URL('./trainingEquity.worker.js', import.meta.url));
+    } catch {
+        return localTrainingEquity(input);
+    }
     return new Promise((resolve, reject) => {
-        const worker = new Worker(new URL('./trainingEquity.worker.js', import.meta.url));
         worker.onmessage = ({ data }) => {
             worker.terminate();
             if (data.success) resolve(data);
@@ -13,7 +24,11 @@ export async function runLocalTrainingEquity(input) {
         };
         worker.onerror = () => {
             worker.terminate();
-            reject(new Error('Unable To Calculate This Spot'));
+            try {
+                resolve(localTrainingEquity(input));
+            } catch (err) {
+                reject(err instanceof Error ? err : new Error('Unable To Calculate This Spot'));
+            }
         };
         worker.postMessage(input);
     });

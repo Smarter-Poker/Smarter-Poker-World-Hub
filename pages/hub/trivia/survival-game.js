@@ -166,7 +166,10 @@ export default function SurvivalGamePage() {
     // Server-authoritative run: one session PER LEVEL. session-start deals
     // the level's 20 questions, session-answer grades each tap, and
     // session-submit settles the level. No client-side crediting.
-    const serverRun = useServerGradedRun('survival', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('survival', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     const survivalParentSessionRef = useRef(null);
     // Current question's server verdict (wasCorrect / correctDisplayIndex);
     // null until session-answer resolves, cleared on advance. The reveal is
@@ -1516,6 +1519,8 @@ export default function SurvivalGamePage() {
                                 titleId="survival-trivia-title"
                                 subtitle="Clear Every Level"
                                 pill={stateLabel}
+                                onPillClick={stateLabel === 'Resume' ? resumeServerLevel : undefined}
+                                onClose={gameState === 'playing' || gameState === 'paused' ? () => router.push('/hub/trivia') : undefined}
                                 headerAction={(
                                     <TriviaHelpButton
                                         ariaLabel="Survival Trivia Help"

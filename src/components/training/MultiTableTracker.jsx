@@ -130,12 +130,13 @@ function MultiTableTracker() {
   const aggregate = useMemo(() => {
     const totalHands = TABLES.reduce((s, t) => s + t.hands, 0);
     const totalProfit = TABLES.reduce((s, t) => s + t.profit, 0);
-    const avgVPIP = TABLES.reduce((s, t) => s + t.vpip, 0) / TABLES.length;
-    const avgPFR = TABLES.reduce((s, t) => s + t.pfr, 0) / TABLES.length;
-    const avgAF = TABLES.reduce((s, t) => s + t.af, 0) / TABLES.length;
-    const avgWinRate = TABLES.reduce((s, t) => s + t.winRate * t.hands, 0) / totalHands;
+    const tableCount = TABLES.length;
+    const avgVPIP = tableCount > 0 ? TABLES.reduce((s, t) => s + t.vpip, 0) / tableCount : 0;
+    const avgPFR = tableCount > 0 ? TABLES.reduce((s, t) => s + t.pfr, 0) / tableCount : 0;
+    const avgAF = tableCount > 0 ? TABLES.reduce((s, t) => s + t.af, 0) / tableCount : 0;
+    const avgWinRate = totalHands > 0 ? TABLES.reduce((s, t) => s + t.winRate * t.hands, 0) / totalHands : 0;
     const activeTables = TABLES.filter(t => t.status === 'active').length;
-    return { totalHands, totalProfit, avgVPIP, avgPFR, avgAF, avgWinRate, activeTables, totalTables: TABLES.length };
+    return { totalHands, totalProfit, avgVPIP, avgPFR, avgAF, avgWinRate, activeTables, totalTables: tableCount };
   }, []);
 
   const sorted = useMemo(() => {
