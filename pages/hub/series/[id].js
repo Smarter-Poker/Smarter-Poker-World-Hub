@@ -1752,7 +1752,7 @@ const styles = `
     background: radial-gradient(ellipse at 20% 50%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
                 radial-gradient(ellipse at 80% 20%, rgba(0, 212, 255, 0.06) 0%, transparent 50%),
                 linear-gradient(180deg, #030712 0%, #0f172a 100%);
-    padding: 80px 16px 60px;
+    padding: 20px 16px 60px;
     font-family: 'Rajdhani', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     color: #e2e8f0;
   }
@@ -1772,12 +1772,16 @@ const styles = `
     gap: 0;
   }
   .breadcrumb-item {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    min-height: 44px;
     font-size: 13px;
     font-weight: 500;
   }
   .breadcrumb-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     color: #94a3b8;
     text-decoration: none;
     transition: color 0.2s;
@@ -1786,6 +1790,8 @@ const styles = `
     color: #00D4FF;
   }
   .breadcrumb-sep {
+    display: inline-flex;
+    align-items: center;
     margin: 0 8px;
     color: #9fbacc;
   }
@@ -2717,7 +2723,7 @@ const styles = `
   /* Responsive */
   @media (max-width: 768px) {
     .series-page {
-      padding: 70px 12px 40px;
+      padding: 12px 12px 40px;
     }
 
     .series-header {
