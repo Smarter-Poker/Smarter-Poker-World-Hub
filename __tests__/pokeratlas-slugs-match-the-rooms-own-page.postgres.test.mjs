@@ -23,6 +23,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const PART_FILES = [
@@ -362,7 +363,7 @@ test('the six parts, as sent, on PostgreSQL', async (t) => {
       '-D', data, '-l', join(scratch, 'postgres.log'),
       '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,
       '-w', 'start',
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', env: postgresEnv() });
     started = true;
 
     // Without 20261128050500's function nothing starts.
