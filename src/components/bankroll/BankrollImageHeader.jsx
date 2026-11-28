@@ -22,6 +22,9 @@ export default function BankrollImageHeader({
   // line set underneath it instead of above.
   seal = true,
   parentBelow = false,
+  // Opt-in: the page's actions (Add +) sit on the title's own row, at its
+  // end, level with the seal (Dan, 2026-11-28, Bankroll Manager).
+  actionsInline = false,
 }) {
   const asset = '/images/smarterdesign/headers/' + art;
   // A return link never sits inside the image header (Dan, 2026-11-27): when a
@@ -29,7 +32,7 @@ export default function BankrollImageHeader({
   // class moves to the pair so the header keeps its place in the layout.
   const header = (
     <header
-      className={'sd-masthead ' + styles.header + (seal ? '' : ' ' + styles.noSeal) + (parentBelow ? ' ' + styles.titleFirst : '') + (back ? '' : ' ' + className)}
+      className={'sd-masthead ' + styles.header + (seal ? '' : ' ' + styles.noSeal) + (parentBelow ? ' ' + styles.titleFirst : '') + (actionsInline ? ' ' + styles.actionsInline : '') + (back ? '' : ' ' + className)}
       data-header-art={art}
     >
       <img className={styles.scene} src={artwork?.scene || asset + '-scene.webp'} alt="" width="1200" height="240" fetchpriority="high" decoding="async" aria-hidden="true" />
@@ -40,11 +43,20 @@ export default function BankrollImageHeader({
       )}
       <div className={styles.copy}>
         {parent && !parentBelow && <div className={styles.parent}>{parent}</div>}
-        <Heading id={titleId} className={styles.title}>
-          {title}
-        </Heading>
+        {actionsInline ? (
+          <div className={styles.titleRow} data-header-title-row="">
+            <Heading id={titleId} className={styles.title}>
+              {title}
+            </Heading>
+            {children}
+          </div>
+        ) : (
+          <Heading id={titleId} className={styles.title}>
+            {title}
+          </Heading>
+        )}
         {parent && parentBelow && <div className={styles.parent}>{parent}</div>}
-        {children}
+        {!actionsInline && children}
       </div>
       <BankrollHelp title={title} section={section} faqs={faqs} onTutorial={onTutorial}>
         {helpContent}
