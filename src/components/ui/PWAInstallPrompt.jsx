@@ -91,6 +91,8 @@ const PEAK_UTILITY_GTO_KEYS = new Set([
     'video-practice',
     'video-bookmark',
     'returning-guest-sync',
+    'google-one-tap',
+    'hand-paste-teaser',
 ]);
 
 export function resolvePeakUtilityPwaCopy(unlockKey) {

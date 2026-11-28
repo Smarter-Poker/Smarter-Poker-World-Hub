@@ -394,7 +394,7 @@ export default function GTOQuestionCard({
                 <div
                     style={{
                         ...styles.progressFill,
-                        width: `${(questionNumber / totalQuestions) * 100}%`
+                        width: `${Math.min(100, Math.max(0, (Number(questionNumber || 0) / Math.max(1, Number(totalQuestions) || 1)) * 100))}%`
                     }}
                 />
             </div>

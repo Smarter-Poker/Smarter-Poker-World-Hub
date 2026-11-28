@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { RECEIPT_UNASSIGN } from '../src/lib/bankroll/receiptGallery.mjs';
+import { RECEIPT_UNASSIGN, receiptReleaseFromEntry } from '../src/lib/bankroll/receiptGallery.mjs';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -13,8 +13,14 @@ test('deleting a ledger entry sends receipts filed to it back to Receipts Waitin
   const deleteAt = body.indexOf(".delete()");
   const releaseAt = body.indexOf(".from('bankroll_receipts')");
   assert.ok(deleteAt >= 0 && releaseAt > deleteAt, 'receipts are released after the entry delete succeeds');
-  assert.match(body.slice(releaseAt), /\.update\(RECEIPT_UNASSIGN\)[\s\S]*\.eq\('user_id', userId\)[\s\S]*\.eq\('assigned_id', entryId\)/);
+  // It records the entry it came from, so Recently Deleted -> Restore can file it back.
+  assert.match(body.slice(releaseAt), /\.update\(receiptReleaseFromEntry\(entryId\)\)[\s\S]*\.eq\('user_id', userId\)[\s\S]*\.eq\('assigned_id', entryId\)/);
   assert.deepEqual({ ...RECEIPT_UNASSIGN }, { status: 'unassigned', assigned_kind: null, assigned_id: null, assigned_at: null });
+  assert.deepEqual(receiptReleaseFromEntry('e1', new Date('2026-11-28T12:00:00Z')), {
+    status: 'unassigned', assigned_kind: null, assigned_id: null, assigned_at: null,
+    released_from_entry_id: 'e1', released_at: '2026-11-28T12:00:00.000Z',
+  });
+  assert.throws(() => receiptReleaseFromEntry(null), /needs the deleted entry id/);
 });
 
 test('the log form "new trip" link opens a view the page actually resolves', () => {

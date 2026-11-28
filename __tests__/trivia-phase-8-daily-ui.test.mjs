@@ -93,7 +93,7 @@ test('Daily route and owned components parse and carry the complete recovery con
 
     const page = read(files[0]);
     assert.match(page, /const resolvedAccountId = authLoading[\s\S]*avatarUser\?\.id \|\| getAuthUser\(\)\?\.id \|\| null/);
-    assert.match(page, /useServerGradedRun\(mode, \{ accountId: resolvedAccountId \}\)/);
+    assert.match(page, /useServerGradedRun\(mode, \{[\s\S]*?accountId: resolvedAccountId,[\s\S]*?accessTokenProvider: getAccessToken/);
     assert.match(page, /serverRun\.hasRecoverableSession/);
     assert.match(page, /serverRun\.resume\(/);
     assert.match(page, /resumed\?\.resumedSettlement && resumed\.settlement/);
@@ -123,12 +123,9 @@ test('Daily art is passive and the mobile-first broadcast becomes a separate des
     assert.match(component, /Loading Verified Standings/);
     assert.match(component, /No Verified Daily Finishes Are Posted Yet/);
     assert.match(component, /Retry Standings/);
-    assert.match(component, /Settlement Receipt/);
-    assert.match(component, /Settlement Reference/);
-    assert.match(component, /Result Hash/);
-    assert.match(component, /receipt\?\.transactions/);
-    assert.match(component, /Reward Transaction/);
-    assert.match(component, /Bonus Transaction/);
+    assert.match(component, /<TriviaResultSummaryCard\b/);
+    assert.match(component, /modeTitle="Daily Trivia"/);
+    assert.doesNotMatch(component, /Settlement Reference|Result Hash|Score Record|Settlement Request|Reward Transaction|Bonus Transaction/);
     assert.match(css, /\.broadcast \{[\s\S]*display: grid/);
     assert.match(css, /@media \(min-width: 1024px\)[\s\S]*grid-template-columns:/);
     assert.match(css, /\.artStage \{[\s\S]*grid-column: 1;[\s\S]*grid-row: 1;/);
@@ -136,18 +133,18 @@ test('Daily art is passive and the mobile-first broadcast becomes a separate des
     assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /:hover/);
 });
 
-test('Daily settlement keeps every authoritative receipt identifier byte-for-byte', () => {
+test('Daily settlement renders Club Arena 3D metallic summary card and binds non-visible receipt metadata without exposing raw UUIDs', () => {
     const component = read('src/components/trivia/daily/DailyTriviaBroadcast.jsx');
+    const summaryCard = read('src/components/trivia/TriviaResultSummaryCard.jsx');
     const receipt = component.slice(component.indexOf('export function DailySettlementReceipt'));
 
-    assert.match(receipt, /<dd data-preserve-case="true">\{receipt\?\.sessionId \|\| result\.sessionId\}<\/dd>/);
-    assert.match(receipt, /<dd data-preserve-case="true">\{receipt\.scoreId\}<\/dd>/);
-    assert.match(receipt, /<dd data-preserve-case="true">\{receipt\.settlementReference\}<\/dd>/);
-    assert.match(receipt, /<dd data-preserve-case="true">\{receipt\.requestId\}<\/dd>/);
-    assert.match(receipt, /<dd data-preserve-case="true">\{receipt\.resultHash\}<\/dd>/);
-    assert.match(receipt, /<dd data-preserve-case="true">\{transaction\.referenceId\}<\/dd>/);
-    assert.match(receipt, /<dd data-preserve-case="true">\{transaction\.id\}<\/dd>/);
-    assert.match(receipt, /<dd data-preserve-case="true">\{transaction\.kind\}<\/dd>/);
+    assert.match(receipt, /<TriviaResultSummaryCard\b/);
+    assert.match(receipt, /sessionId=\{receipt\?\.sessionId \|\| result\.sessionId\}/);
+    assert.match(receipt, /resultHash=\{receipt\?\.resultHash\}/);
+    assert.match(summaryCard, /data-trivia-summary-card="metallic-3d"/);
+    assert.match(summaryCard, /data-session-id=\{sessionId \|\| undefined\}/);
+    assert.match(summaryCard, /data-result-hash=\{resultHash \|\| undefined\}/);
+    assert.doesNotMatch(receipt, /Settlement Receipt|Settlement Reference|Result Hash|Score Record|Settlement Request/);
     assert.doesNotMatch(receipt, /toTitleCase|normalizeWorldCopy/);
     assert.doesNotMatch(receipt, /`trivia_(?:session|daily_bonus)_\$\{/);
 });

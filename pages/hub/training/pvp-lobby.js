@@ -399,8 +399,10 @@ export default function PvPLobbyPage() {
                           const oppGrade = scoreboard.opponent?.grades?.[idx] || null;
                           const chalCorrect = Boolean(chalGrade?.isCorrect);
                           const oppCorrect = Boolean(oppGrade?.isCorrect);
-                          const chalEvLoss = Number.isFinite(Number(chalGrade?.evLoss)) ? Number(Number(chalGrade.evLoss).toFixed(2)) : (chalCorrect ? 0 : 0.65);
-                          const oppEvLoss = Number.isFinite(Number(oppGrade?.evLoss)) ? Number(Number(oppGrade.evLoss).toFixed(2)) : (oppCorrect ? 0 : 0.65);
+                          const hasChalEv = chalGrade?.evLoss !== null && chalGrade?.evLoss !== undefined && String(chalGrade.evLoss).trim() !== '' && Number.isFinite(Number(chalGrade.evLoss));
+                          const hasOppEv = oppGrade?.evLoss !== null && oppGrade?.evLoss !== undefined && String(oppGrade.evLoss).trim() !== '' && Number.isFinite(Number(oppGrade.evLoss));
+                          const chalEvLoss = hasChalEv ? Number(Number(chalGrade.evLoss).toFixed(2)) : (chalCorrect ? 0 : 0.65);
+                          const oppEvLoss = hasOppEv ? Number(Number(oppGrade.evLoss).toFixed(2)) : (oppCorrect ? 0 : 0.65);
                           const chalAction = String(chalGrade?.selectedAction || chalGrade?.answerId || chalGrade?.classification || (chalCorrect ? 'Best Line' : 'Suboptimal'));
                           const oppAction = String(oppGrade?.selectedAction || oppGrade?.answerId || oppGrade?.classification || (oppCorrect ? 'Best Line' : 'Suboptimal'));
 

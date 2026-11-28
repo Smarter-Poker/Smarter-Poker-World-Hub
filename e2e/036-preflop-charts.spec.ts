@@ -67,7 +67,7 @@ const ACHIEVEMENTS = [
   { key: 'speed_60', unlocked: true, unlocked_at: '2026-11-25T12:00:00Z' },
 ];
 
-type Mode = { signedIn: boolean; slowScenario?: boolean };
+type Mode = { signedIn: boolean; slowScenario?: boolean; vip?: boolean };
 
 async function install(context: BrowserContext, baseURL: string, mode: Mode) {
   await installRealtimeSessionGuard(context);
@@ -96,9 +96,9 @@ async function install(context: BrowserContext, baseURL: string, mode: Mode) {
     if (url.origin === origin && path.startsWith('/api/')) {
       if (!mode.signedIn) return route.fulfill({ status: 401, json: { success: false } });
       if (path.includes('/api/user/get-header-stats')) {
-        return route.fulfill({ json: { success: true, profile: { id: UID, username: 'FixturePlayer', diamonds: 1250, is_vip: true, xp: 4200, level: 12 } } });
+        return route.fulfill({ json: { success: true, profile: { id: UID, username: 'FixturePlayer', diamonds: 1250, is_vip: mode.vip !== false, xp: 4200, level: 12 } } });
       }
-      if (path.includes('/api/vip/check-status')) return route.fulfill({ json: { isVip: true } });
+      if (path.includes('/api/vip/check-status')) return route.fulfill({ json: { isVip: mode.vip !== false } });
       if (path.includes('/api/gto/get-weak-spots')) {
         return route.fulfill({ json: { success: true, weakSpots: [{ area: 'BTN Opens', errorCount: 6 }, { area: 'BB Defense', errorCount: 4 }] } });
       }
@@ -291,3 +291,67 @@ for (const size of WIDTHS) {
     });
   });
 }
+
+// The guest save prompt and the on-demand VIP upsell, once, at phone width.
+test.describe('Preflop Charts account prompts at phone 393px', () => {
+  test.use({ viewport: { width: 393, height: 852 } });
+
+  test('signed out: a strong Range Lab run offers one free account, once per session', async ({ page, context, baseURL }) => {
+    test.setTimeout(150000);
+    await install(context, baseURL!, { signedIn: false });
+    await open(page, '/hub/preflop-charts');
+    const prompt = page.getByRole('region', { name: 'Save Your Progress' });
+
+    // Level 1 ranges are open-raise only. An empty submit scores 0 (no
+    // prompt, and the device best becomes 0); its feedback names every
+    // missed hand, so the retry paints exactly the solution.
+    await page.getByRole('button', { name: /Level 1, / }).first().click();
+    const submit = page.getByRole('button', { name: /^Submit Range/ });
+    await expect(submit).toBeEnabled({ timeout: 30000 });
+    await submit.click();
+    const missed = page.locator('[data-hand][data-feedback="missed"]');
+    await expect(missed.first()).toBeVisible({ timeout: 15000 });
+    const hands = await missed.evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-hand')));
+    expect(hands.length, 'the Level 1 range has hands to paint').toBeGreaterThan(5);
+    await expect(prompt).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Retry This Range' }).click();
+    await expect(submit).toBeEnabled();
+    for (const hand of hands) await page.locator(`[data-hand="${hand}"]`).first().click();
+    await submit.click();
+
+    await expect(prompt).toHaveCount(1, { timeout: 15000 });
+    await expect(prompt).toContainText(/Strong Run: 100% Accuracy|New Local Best: 100%/);
+    await expect(prompt).toContainText('This Run Is Saved On This Device Only.');
+    await expect(prompt).not.toContainText(/prize|reward|diamond/i);
+    await expectSmarterDesign(page, 'guest save prompt');
+
+    await prompt.getByRole('button', { name: 'Create Free Account' }).click();
+    await expect(page.getByRole('dialog').filter({ has: page.locator('#sp-quick-signup-title') })).toBeVisible({ timeout: 10000 });
+    await page.getByRole('button', { name: 'Close Quick Signup Dialog' }).click();
+
+    // Once per browser session: a second strong run stays quiet.
+    await page.getByRole('button', { name: 'Retry This Range' }).click();
+    await expect(submit).toBeEnabled();
+    for (const hand of hands) await page.locator(`[data-hand="${hand}"]`).first().click();
+    await submit.click();
+    await expect(page.locator('[data-hand][data-feedback="correct"]').first()).toBeVisible({ timeout: 15000 });
+    await expect(prompt).toHaveCount(0);
+  });
+
+  test('signed in, not VIP: the on-demand Go VIP panel renders and no guest prompt appears', async ({ page, context, baseURL }) => {
+    test.setTimeout(120000);
+    await install(context, baseURL!, { signedIn: true, vip: false });
+    await open(page, '/hub/preflop-charts');
+    const body = page.locator('body');
+    await expect(body).toContainText(/84%/, { timeout: 30000 });
+    // The upsell (and its checkout stack) loads only now, after the header
+    // stats say this player is not VIP. Phone verification may come first.
+    await expect(
+      page.locator('[data-vip-upgrade-prompt], .preflop-vip-upgrade').first(),
+      'the lazy VIP upsell mounts for a confirmed non-VIP player'
+    ).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('region', { name: 'Save Your Progress' })).toHaveCount(0);
+    await expectSmarterDesign(page, 'menu signed in, not VIP');
+  });
+});

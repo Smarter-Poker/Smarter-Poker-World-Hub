@@ -378,7 +378,14 @@ test('Vercel Build Parity job runs cached npm run build:vercel without mutating 
 
   const buildStep = job.steps.find((s) => typeof s.run === 'string' && s.run.includes('npm run build:vercel'));
   assert.ok(buildStep, 'vercel-build-parity must execute exact vercel.json buildCommand (npm run build:vercel)');
-  assert.equal(buildStep.run.trim(), vercelCfg.buildCommand);
+  const buildRun = buildStep.run.trim();
+  assert.ok(
+    buildRun === vercelCfg.buildCommand ||
+      (buildRun.includes('scripts/ci/measure-build-memory.py') &&
+        buildRun.includes('--max-pss-mb') &&
+        buildRun.endsWith(`-- ${vercelCfg.buildCommand}`)),
+    `vercel-build-parity must run exact vercel.json buildCommand (${vercelCfg.buildCommand}), directly or wrapped by measure-build-memory.py --max-pss-mb`
+  );
   assert.equal(buildStep.env?.NODE_ENV, 'production');
 
   // Verify build:vercel itself keeps the exact webpack build + bundle-budget pipeline.
