@@ -24,6 +24,7 @@ import { analyzeVerifiedTrainingWeaknesses } from '../../../src/lib/training/wea
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // TRAIN-CSS-MOTION-ADOPT-9 — durations routed through MOTION tokens matched to
 // --sp-motion-* CSS contract (TRAIN-CSS-MOTION-1). Values kept in seconds (the
 // framer-motion contract) while the CSS sweep still collapses them under
@@ -299,7 +300,7 @@ function DayCard({ dayPlan, isToday, onStartArea, completedGames }) {
           </span>
           <span className={st.small}>
             {dayPlan.areas.length} Focus {dayPlan.areas.length === 1 ? 'Area' : 'Areas'} ·{' '}
-            {dayPlan.totalQuestions} Questions
+            {countLabel(dayPlan.totalQuestions, 'Question')}
           </span>
         </span>
         <motion.span animate={{ rotate: expanded ? 180 : 0 }} className={st.chevron} aria-hidden>

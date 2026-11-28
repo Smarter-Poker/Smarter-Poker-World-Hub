@@ -104,10 +104,12 @@ test('secondary Training calculators and builders expose names for every audited
       'Total Prize Pool',
     ],
     'pages/hub/training/quiz-builder.js': [
-      'Question ${index + 1} Game Type',
-      'Question ${index + 1} Difficulty',
-      'Question ${index + 1} Position',
-      'Question ${index + 1} Correct Answer',
+      'Question ${index + 1} Your Position',
+      'Question ${index + 1} Villain Position',
+      'Question ${index + 1} Street',
+      'Question ${index + 1} Scenario',
+      'Question ${index + 1} Correct Action',
+      'Question ${index + 1} Explanation',
     ],
     'pages/hub/training/risk-analyzer.js': [
       'Expected Return Percentage',
@@ -181,4 +183,23 @@ test('runtime matrix keeps authenticated state outside disposable worktrees', ()
   assert.match(source, /process\.env\.TRAINING_AUDIT_AUTH_STATE/);
   assert.match(source, /runtime audit requires an authenticated test-user storage state/);
   assert.doesNotMatch(source, /writeFileSync\([^)]*user\.json/);
+});
+
+test('Quiz Builder controls are named for the field they edit, never a neighbour', () => {
+  const source = read('pages/hub/training/quiz-builder.js');
+  const pairs = [
+    ['Your Position', 'question.position'],
+    ['Villain Position', 'question.vilPosition'],
+    ['Street', 'question.street'],
+    ['Scenario', 'question.scenario'],
+    ['Correct Action', 'question.correctAction'],
+    ['Explanation', 'question.explanation'],
+  ];
+  for (const [name, field] of pairs) {
+    const pattern = new RegExp(
+      'aria-label=\\{`Question \\$\\{index \\+ 1\\} ' + name + '`\\}\\s*value=\\{' + field.replace('.', '\\.') + '\\}',
+    );
+    assert.match(source, pattern, `${name} must label the control bound to ${field}`);
+  }
+  assert.doesNotMatch(source, /Question \$\{index \+ 1\} (Game Type|Difficulty)`/);
 });

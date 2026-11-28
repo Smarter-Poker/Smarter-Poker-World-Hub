@@ -7,6 +7,7 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { accuracyToPercent } from '../../../src/lib/preflopRangeLab';
 import { supabase } from '../../../src/lib/supabase';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 const MODE_LABELS = { range: 'Range Lab', speed_drill: 'Speed Drill', pressure_cooker: 'Pressure', pattern_recognition: 'Patterns', mixed_strategy: 'Mixed Strategy', spot_trainer: 'Spot Trainer', tournament: 'Tournament' };
 
@@ -114,7 +115,7 @@ export default function MemoryGamesStats() {
 
           <div className="preflop-analytics-layout">
             <section className="preflop-subpage-panel" aria-labelledby="level-accuracy-title"><div className="preflop-panel-heading"><div><span>Levels 1 To 10</span><h2 id="level-accuracy-title">Accuracy By Level</h2></div></div><div className="preflop-level-telemetry">{levels.map((level) => <div key={level.level} data-empty={level.attempts === 0 || undefined}><span>L{level.level}</span><div><i style={{ '--level-accuracy': `${level.accuracy}%` }} /></div><strong>{level.attempts ? `${level.accuracy.toFixed(1)}%` : '-'}</strong><small>{`${level.attempts} ${level.attempts === 1 ? 'Run' : 'Runs'}`}</small></div>)}</div></section>
-            <section className="preflop-subpage-panel" aria-labelledby="mode-title"><div className="preflop-panel-heading"><div><span>Mode Distribution</span><h2 id="mode-title">Training Mix</h2></div></div>{modes.length ? <div className="preflop-mode-metrics">{modes.map((mode) => <div key={mode.key}><span>{MODE_LABELS[mode.key] || mode.key.replaceAll('_', ' ')}</span><strong>{mode.average.toFixed(1)}%</strong><small>{mode.attempts} Sessions · Best {mode.best}%</small></div>)}</div> : <EmptyInline />}</section>
+            <section className="preflop-subpage-panel" aria-labelledby="mode-title"><div className="preflop-panel-heading"><div><span>Mode Distribution</span><h2 id="mode-title">Training Mix</h2></div></div>{modes.length ? <div className="preflop-mode-metrics">{modes.map((mode) => <div key={mode.key}><span>{MODE_LABELS[mode.key] || mode.key.replaceAll('_', ' ')}</span><strong>{mode.average.toFixed(1)}%</strong><small>{countLabel(mode.attempts, 'Session')} · Best {mode.best}%</small></div>)}</div> : <EmptyInline />}</section>
           </div>
 
           <section className="preflop-subpage-panel" aria-labelledby="recent-title"><div className="preflop-panel-heading"><div><span>Recent Local Signals</span><h2 id="recent-title">Last 10 Archived Runs</h2></div>{loading && <span>Loading…</span>}</div>{sessions.length ? <div className="preflop-session-list">{sessions.slice(0, 10).map((session) => <article key={session.id}><div><span>{MODE_LABELS[session.game_mode] || session.game_mode || 'Range Lab'}</span><small>{new Date(session.created_at).toLocaleDateString()} · Level {session.level || 1}</small></div><strong data-pass={session.accuracyPercent >= 85}>{session.accuracyPercent.toFixed(1)}%</strong><span className="preflop-session-time">{`${session.time_taken || 0}s`}</span></article>)}</div> : !loading && <EmptyInline />}</section>

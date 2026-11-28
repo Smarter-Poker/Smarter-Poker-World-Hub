@@ -9,6 +9,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useSmartPractice from '../../hooks/useSmartPractice';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const TYPE_ICONS = {
     weak_position: '◎',
@@ -158,7 +159,7 @@ export default function SmartPracticeBanner({ gameId, onStartSmartPractice }) {
                 </div>
                 {analytics && (
                     <div style={styles.analyticsRow}>
-                        <span style={styles.analyticsStat}>{analytics.totalHands} Hands</span>
+                        <span style={styles.analyticsStat}>{countLabel(analytics.totalHands, 'Hand')}</span>
                         <span style={styles.analyticsStat}>{analytics.overallAccuracy}% Acc</span>
                     </div>
                 )}
