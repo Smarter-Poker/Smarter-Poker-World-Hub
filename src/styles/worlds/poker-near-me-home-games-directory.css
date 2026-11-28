@@ -731,10 +731,12 @@ body.world-poker-near-me .hgd-page .location-enable-modal__instructions > div:nt
   width: 36px !important;
   min-width: 36px !important;
   height: 36px !important;
-  border: 0 !important;
   border-radius: 0 !important;
   color: #9edcff !important;
-  background: transparent url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat !important;
+  box-sizing: border-box !important;
+  border: 3px solid transparent !important;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+  background: #06111d padding-box !important;
   font-size: 12px !important;
 }
 
