@@ -153,7 +153,7 @@ test('every Marketplace checkout caller leaves through the shared break-out', as
     'pages/hub/diamond-store/cart.js',
     'pages/hub/club-shop/[itemId].js',
     'src/components/store/MerchStore.jsx',
-    'pages/hub/memory-games.js',
+    'src/components/memory-games/PreflopVipUpsell.jsx',
   ];
   for (const path of callers) {
     const source = await read(path);

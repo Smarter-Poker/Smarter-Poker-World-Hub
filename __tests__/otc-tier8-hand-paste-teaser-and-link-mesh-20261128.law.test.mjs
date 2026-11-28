@@ -259,7 +259,7 @@ test('OTC TIER 8 LAW 2: SmarterHandPasteTeaser persists hand-review spots cleanl
   assert.ok(src.includes('Unlock Full Multi-Street GTO Breakdown Free'), 'must include unlock CTA copy');
   assert.ok(src.includes("new CustomEvent('sp:seo-tool-engaged'"), 'must dispatch sp:seo-tool-engaged');
   assert.ok(src.includes("kind: 'hand-review'"), 'must save spot with kind hand-review');
-  assert.ok(src.includes("unlockKey: 'solver-matrix'"), 'must wire openQuickSignup unlockKey solver-matrix');
+  assert.ok(src.includes("unlockKey: 'hand-paste-teaser'"), 'must wire openQuickSignup unlockKey hand-paste-teaser');
   assert.ok(src.includes("source: 'hand-paste-teaser'"), 'must wire openQuickSignup source hand-paste-teaser');
   assert.ok(
     src.includes("trackSeoFunnelEvent('seo_calculator_save_bar_click'"),

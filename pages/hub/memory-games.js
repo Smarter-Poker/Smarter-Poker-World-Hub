@@ -193,37 +193,17 @@ const PreflopGuestSavePrompt = dynamic(
   () => import('../../src/components/memory-games/PreflopGuestSavePrompt'),
   { ssr: false }
 );
+// Only a signed-in player confirmed NOT VIP sees the upsell, so the Stripe
+// checkout stack (authorization, durable request ids, verified URLs, the VIP
+// kit and the store catalog) loads with it instead of with every menu.
+const PreflopVipUpsell = dynamic(
+  () => import('../../src/components/memory-games/PreflopVipUpsell'),
+  { ssr: false }
+);
 
 import { filterScenarios } from '../../src/games/scenarioFilters';
 import { getAccessToken, authedFetch } from '../../src/lib/authUtils';
 import { getHeaderStats } from '../../src/lib/headerStats';
-import {
-  boundedCommerceFetch,
-  COMMERCE_REQUEST_TIMEOUT_MS,
-} from '../../src/lib/store/boundedCommerceFetch';
-import {
-  getOrCreateCommerceRequestId,
-  replaceCommerceRequestId,
-} from '../../src/lib/store/checkoutIntentStore';
-import {
-  checkoutRequestReplacementRequired,
-  normalizeVerifiedCheckoutSession,
-  subscriptionCheckoutOfferConfirmation,
-} from '../../src/lib/store/verifiedCheckoutUrl.mjs';
-import { getVerifiedCheckoutAuthorization } from '../../src/lib/store/checkoutAuthorization';
-import { useVipIntroOffer } from '../../src/lib/store/useVipIntroOffer';
-import { VIP_INTRO_VERIFY_REASON } from '../../src/lib/store/vipIntroPrompt.mjs';
-import {
-  VipCta,
-  VipPricePlate,
-  VipSeal,
-  vipIntroPlateProps,
-  vipKitStyles as vipKit,
-  VipPhoneOfferGate,
-} from '../../src/components/vip/VipKit';
-import { VIP_INTRO_OFFER } from '../../src/lib/store/vipIntroOffer.mjs';
-import { leaveForCheckout } from '../../src/lib/store/leaveForCheckout.mjs';
-import { VIP_MEMBERSHIP } from '../../src/data/diamondStoreData';
 import PreflopRangeMatrix from '../../src/components/memory-games/PreflopRangeMatrix';
 import PreflopMatrixPrimer from '../../src/components/memory-games/PreflopMatrixPrimer';
 import PreflopSubpageNav from '../../src/components/memory-games/PreflopSubpageNav';
@@ -615,7 +595,6 @@ export default function MemoryGamesPage() {
   const { user, initializing: authInitializing } = useAvatar();
   useTrainingBus('preflop-charts');
   const userId = user?.id;
-  const vipIntro = useVipIntroOffer(userId || null);
   const containerRef = useRef(null);
   const labRef = useRef(null);
   const haptic = useHaptics();
@@ -758,18 +737,6 @@ export default function MemoryGamesPage() {
   const [screenShake, setScreenShake] = useState(false);
   const [showComboPopup, setShowComboPopup] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [vipCheckoutPending, setVipCheckoutPending] = useState(false);
-  const vipCheckoutRef = useRef(false);
-  const vipCheckoutAbortRef = useRef(null);
-
-  useEffect(
-    () => () => {
-      const activeRequest = vipCheckoutAbortRef.current;
-      vipCheckoutAbortRef.current = null;
-      activeRequest?.abort();
-    },
-    []
-  );
 
   // Jarvis Explain Modal state
   const [explainModal, setExplainModal] = useState({
@@ -1752,130 +1719,6 @@ export default function MemoryGamesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dailyChallenge, requireOnline, haptic, setCurrentLevel]);
 
-  // Handle VIP upgrade - initiate Stripe checkout for VIP subscription
-  const handleVipUpgrade = useCallback(async () => {
-    if (!userId) {
-      router.push('/login?redirect=/hub/preflop-charts');
-      return;
-    }
-    if (!requireOnline()) return;
-
-    if (vipCheckoutRef.current) return;
-    vipCheckoutRef.current = true;
-    setVipCheckoutPending(true);
-    setGameNotice(null);
-    const requestController = new AbortController();
-    vipCheckoutAbortRef.current = requestController;
-    let commerceIntent = null;
-    let checkoutRequestId = null;
-    try {
-      const expectedAccountId = userId;
-      // $1 first month: reviewed terms carry it only when the server already
-      // confirmed this account is eligible; the API re-decides and refuses a
-      // checkout whose amount due today differs.
-      const offerConfirmation = subscriptionCheckoutOfferConfirmation(
-        expectedAccountId,
-        vipIntro.eligible === true
-          ? { ...VIP_MEMBERSHIP.monthly, introCents: VIP_INTRO_OFFER.firstPeriodCents }
-          : VIP_MEMBERSHIP.monthly
-      );
-      if (!offerConfirmation) {
-        throw new Error('The Current VIP Offer Could Not Be Verified. Review It And Try Again.');
-      }
-      const authorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
-        signal: requestController.signal,
-      });
-      if (!authorization) {
-        throw new Error('Your Signed-In Account Changed. Review This Purchase Again.');
-      }
-
-      commerceIntent = {
-        scope: 'preflop-vip-monthly',
-        userId: expectedAccountId,
-        paymentMethod: 'card',
-        intent: { plan: 'monthly' },
-      };
-      checkoutRequestId = getOrCreateCommerceRequestId(commerceIntent);
-      const response = await boundedCommerceFetch(
-        '/api/store/create-checkout-session',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Checkout-Request-ID': checkoutRequestId,
-            Authorization: `Bearer ${authorization.accessToken}`,
-          },
-          signal: requestController.signal,
-          body: JSON.stringify({
-            type: 'subscription',
-            // The server owns price resolution; the browser sends only
-            // the plan key accepted by create-checkout-session.
-            items: [{ plan: 'monthly' }],
-            offerConfirmation,
-            successUrl: `${window.location.origin}/hub/preflop-charts?vip_success=true`,
-            cancelUrl: `${window.location.origin}/hub/preflop-charts?vip_canceled=true`,
-          }),
-        },
-        COMMERCE_REQUEST_TIMEOUT_MS
-      );
-
-      const result = await response.json().catch(() => null);
-      if (!response.ok || !result?.success) {
-        const checkoutError = new Error(
-          result?.error?.message || `Request Failed (${response.status})`
-        );
-        checkoutError.code = result?.error?.code || null;
-        throw checkoutError;
-      }
-
-      const checkoutSession = normalizeVerifiedCheckoutSession(
-        result,
-        checkoutRequestId,
-        offerConfirmation
-      );
-      if (!checkoutSession) {
-        throw new Error('Checkout Session Could Not Be Bound To This Purchase Request.');
-      }
-      const confirmedAuthorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
-        signal: requestController.signal,
-      });
-      if (!confirmedAuthorization) {
-        throw new Error('Your Signed-In Account Changed. The Checkout Link Was Not Opened.');
-      }
-      // Retain the durable identity through navigation. If the browser
-      // loses Stripe's return, the same intent can recover this session.
-      // A refusal returns null and navigates nothing. Swallowed, the shopper saw
-      // a redirect toast, a re-enabled button and no redirect, with the durable
-      // request still claimed. It is an error, so it takes the error path.
-      if (!leaveForCheckout(checkoutSession.url)) {
-        throw new Error('The Checkout Page Could Not Be Opened. Please Try Again.');
-      }
-    } catch (error) {
-      if (error?.name === 'AbortError') return;
-      if (checkoutRequestReplacementRequired(error) && commerceIntent && checkoutRequestId) {
-        try {
-          replaceCommerceRequestId({
-            ...commerceIntent,
-            expectedRequestId: checkoutRequestId,
-          });
-        } catch (replacementError) {
-          error = replacementError;
-        }
-      }
-      console.warn('[MemoryGames] VIP upgrade error:', error);
-      setGameNotice({
-        type: 'warning',
-        context: 'checkout',
-        message: error?.message || 'VIP checkout could not start. Please try again.',
-      });
-    } finally {
-      if (vipCheckoutAbortRef.current === requestController) {
-        vipCheckoutAbortRef.current = null;
-        vipCheckoutRef.current = false;
-        setVipCheckoutPending(false);
-      }
-    }
-  }, [router, userId, requireOnline, vipIntro.eligible]);
 
   // ── Page tutorial hand-off (mobile phase 0c / 2) ──
   // The app shell opens the tour; every spotlight target lives on the menu
@@ -2871,63 +2714,14 @@ export default function MemoryGamesPage() {
                   {/* Phone verification reward first (Dan, 2026-11-27); Skip
                       shows the VIP upsell below unchanged. */}
                   {isVIP === false && (
-                    <VipPhoneOfferGate accountId={userId || null} className="preflop-vip-upgrade">
-                    <section
-                      className={`${vipKit.kit} ${vipKit.frame} ${vipKit.prompt} preflop-vip-upgrade`}
-                      aria-labelledby="preflop-vip-title"
-                      data-vip-upgrade-prompt=""
-                    >
-                      <div className={vipKit.promptHead}>
-                        <VipSeal />
-                        <div>
-                          <h3 id="preflop-vip-title" className={vipKit.promptTitle}>
-                            Go VIP
-                          </h3>
-                          <p className={vipKit.promptCopy}>
-                            Unlock Verified AI Scenario Generation And Other VIP Features.
-                          </p>
-                        </div>
-                      </div>
-                      {/* The price this account pays: $1 First Month only when the
-                          server confirmed it (vipIntro.display); checkout decides again. */}
-                      <VipPricePlate
-                        compact
-                        {...vipIntroPlateProps(
-                          vipIntro.display
-                            ? 'intro'
-                            : vipIntro.reason === VIP_INTRO_VERIFY_REASON
-                              ? 'verify'
-                              : 'regular'
-                        )}
-                      />
-                      <VipCta
-                        onClick={() => {
-                          haptic('light');
-                          handleVipUpgrade();
-                        }}
-                        disabled={vipCheckoutPending}
-                        sub={vipIntro.display ? 'Then $20/Month. Cancel Anytime.' : 'Cancel Anytime.'}
-                      >
-                        {vipCheckoutPending
-                          ? 'Opening Checkout...'
-                          : vipIntro.display
-                            ? 'Go VIP - $1 First Month'
-                            : 'Go VIP - $20/Month'}
-                      </VipCta>
-                      {gameNotice?.context === 'checkout' && (
-                        <div className="preflop-vip-notice" role="status">
-                          <span>{gameNotice.message}</span>
-                          <button
-                            type="button"
-                            onClick={() => setGameNotice(null)}
-                            aria-label="Dismiss checkout message"
-                          >
-                            Dismiss
-                          </button>
-                        </div>
-                      )}
-                    </section>
-                    </VipPhoneOfferGate>
+                    <PreflopVipUpsell
+                      userId={userId}
+                      router={router}
+                      requireOnline={requireOnline}
+                      haptic={haptic}
+                      gameNotice={gameNotice}
+                      setGameNotice={setGameNotice}
+                    />
                   )}
                 </div>
               </PullToRefresh>

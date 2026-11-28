@@ -150,7 +150,7 @@ test('every VIP and Diamond prompt shows the phone step first', async () => {
     'src/components/gates/OutOfDiamondsModal.jsx': /phoneStep\.show/,
     'src/components/gates/GameCostPopup.jsx': /phoneStep\.show/,
     'src/components/trivia/StrategyTrivia.jsx': /<VipUpgradePrompt/,
-    'pages/hub/memory-games.js': /<VipPhoneOfferGate/,
+    'src/components/memory-games/PreflopVipUpsell.jsx': /<VipPhoneOfferGate/,
     'pages/hub/diamond-store.js': /<VipPhoneOfferGate/,
   };
   for (const [path, pattern] of Object.entries(wired)) {
