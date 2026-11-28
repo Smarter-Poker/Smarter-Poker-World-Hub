@@ -118,7 +118,7 @@ test('a definition that names the platform also states it is play credit only', 
     }
   }
   const chips = getGlossaryTerm('club-chips-versus-diamonds').definition;
-  assert.match(chips, /Diamonds Are A Promotional Rewards Currency/);
+  assert.match(chips, /Diamonds Are Play-Money Virtual Currency With No Cash Value/);
   assert.match(chips, /Club Chips Are Play Credits/);
 });
 

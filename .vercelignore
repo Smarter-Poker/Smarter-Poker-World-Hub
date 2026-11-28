@@ -172,6 +172,8 @@ _legacy_sql/
 !/__tests__/printful-fulfillment.test.mjs
 !/__tests__/merch-catalog-admin.test.mjs
 !/__tests__/marketplace-operations.test.mjs
+!/__tests__/cash-value-diamond-redemption.test.mjs
+!/__tests__/meta-pixel-and-capi.test.mjs
 !/__tests__/marketplace-club-shop-signed-out-preview.test.mjs
 !/__tests__/marketplace-first-party-operations.test.mjs
 !/__tests__/marketplace-launch-migrations-postgres.test.mjs

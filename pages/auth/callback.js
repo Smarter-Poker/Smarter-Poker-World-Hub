@@ -39,6 +39,7 @@ import {
 } from '../../src/lib/authErrors';
 import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
 import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.mjs';
+import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
 import {
     cleanPromoTokenShape,
@@ -384,6 +385,10 @@ export default function AuthCallback() {
                         createdMs - nowMs <= 60 * 1000;
 
                     if (isBrandNewOAuth) {
+                        reportSignupConversion({
+                            userId: user.id,
+                            email: user.email,
+                        }).catch(() => null);
                         const existingMeta = {
                             ...(user.user_metadata || {}),
                             ...(wroteAttribution || {}),

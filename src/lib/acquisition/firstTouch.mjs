@@ -14,15 +14,18 @@
  *   select raw_user_meta_data->>'acquisition_utm_source', count(*)
  *   from auth.users group by 1;
  *
- * Only the three campaign tags, the landing path and the capture time are
+ * The campaign tags, click ids, the landing path and the capture time are
  * kept. Values are restricted to a short safe alphabet so nothing a link
  * author types can carry markup or personal data into the account record.
+ * utm_* tags are lowercased. fbclid and gclid keep their original case,
+ * because Meta and Google match those strings exactly.
  */
 
 export const FIRST_TOUCH_KEY = 'sp_first_touch_v1';
 export const FIRST_LANDING_KEY = 'sp_first_landing_v1';
 export const UNLOCK_INTENT_KEY = 'sp_unlock_intent_v1';
-const FIELDS = ['utm_source', 'utm_medium', 'utm_campaign'];
+const FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+const CLICK_IDS = ['fbclid', 'gclid'];
 const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 const UNLOCK_INTENT_MAX_AGE_MS = 60 * 60 * 1000;
 
@@ -158,6 +161,43 @@ export function cleanTag(value) {
   return /^[a-z0-9][a-z0-9._-]*$/.test(v) ? v : null;
 }
 
+/** Click ids stay case-sensitive and may be longer than a campaign tag. */
+export function cleanClickId(value) {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().slice(0, 256);
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(v) ? v : null;
+}
+
+function readCampaignFields(params, fields) {
+  const out = {};
+  for (const field of fields) {
+    const value = cleanTag(params.get(field));
+    if (value) out[field] = value;
+  }
+  return out;
+}
+
+function readClickIds(params) {
+  const out = {};
+  for (const field of CLICK_IDS) {
+    const value = cleanClickId(params.get(field));
+    if (value) out[field] = value;
+  }
+  return out;
+}
+
+function hasTouchSignal(record) {
+  if (!record || typeof record !== 'object') return false;
+  if (cleanTag(record.utm_source)) return true;
+  for (const field of FIELDS) {
+    if (cleanTag(record[field])) return true;
+  }
+  for (const field of CLICK_IDS) {
+    if (cleanClickId(record[field])) return true;
+  }
+  return false;
+}
+
 /** Parse a location.search string (or organic/AI referrer) into a first-touch record, or null. */
 export function parseFirstTouch(search, pathname, now = Date.now(), referrer = '') {
   let params;
@@ -169,17 +209,17 @@ export function parseFirstTouch(search, pathname, now = Date.now(), referrer = '
   const source = cleanTag(params.get('utm_source'));
   let record;
   if (source) {
-    record = { utm_source: source };
-    for (const f of FIELDS.slice(1)) {
-      const v = cleanTag(params.get(f));
-      if (v) record[f] = v;
-    }
+    record = { utm_source: source, ...readCampaignFields(params, FIELDS.slice(1)), ...readClickIds(params) };
   } else {
     const inferred = classifyReferrer(referrer);
-    if (!inferred) return null;
-    record = { utm_source: inferred.utm_source, utm_medium: inferred.utm_medium };
-    const campaign = cleanTag(params.get('utm_campaign'));
-    if (campaign) record.utm_campaign = campaign;
+    const extras = { ...readCampaignFields(params, ['utm_term', 'utm_content', 'utm_campaign']), ...readClickIds(params) };
+    if (inferred) {
+      record = { utm_source: inferred.utm_source, utm_medium: inferred.utm_medium, ...extras };
+    } else if (extras.utm_term || extras.utm_content || extras.utm_campaign || extras.fbclid || extras.gclid) {
+      record = extras;
+    } else {
+      return null;
+    }
   }
   // Keep public SEO slugs (up to 3 clean segments) while restricting private
   // paths like /hub/club-arena/invite/* to a single segment so invite codes,
@@ -194,7 +234,7 @@ function readStored(storage, now) {
     const raw = storage.getItem(FIRST_TOUCH_KEY);
     if (!raw) return null;
     const rec = JSON.parse(raw);
-    if (!rec || !cleanTag(rec.utm_source)) return null;
+    if (!hasTouchSignal(rec)) return null;
     if (now - Date.parse(rec.captured_at) > MAX_AGE_MS) return null;
     return rec;
   } catch (_) {
@@ -309,7 +349,8 @@ export function firstTouchMetadata(win = typeof window !== 'undefined' ? window 
     const unlock = readUnlockIntent(win, now);
     const out = {};
     if (rec) {
-      for (const f of FIELDS) if (rec[f]) out[`acquisition_${f}`] = rec[f];
+      for (const f of FIELDS) if (cleanTag(rec[f])) out[`acquisition_${f}`] = cleanTag(rec[f]);
+      for (const f of CLICK_IDS) if (cleanClickId(rec[f])) out[`acquisition_${f}`] = cleanClickId(rec[f]);
       out.acquisition_landing_path = rec.landing_path;
       out.acquisition_captured_at = rec.captured_at;
     } else if (landing?.landing_path) {
@@ -334,6 +375,12 @@ const OAUTH_INTENT_MAX_AGE_MS = 60 * 60 * 1000;
 const NONCE_RE = /^[a-f0-9]{32}$/;
 const ATTRIBUTION_PAYLOAD_KEYS = [
   'acquisition_utm_source',
+  'acquisition_utm_medium',
+  'acquisition_utm_campaign',
+  'acquisition_utm_term',
+  'acquisition_utm_content',
+  'acquisition_fbclid',
+  'acquisition_gclid',
   'acquisition_landing_path',
   'unlock_key',
   'seo_source',

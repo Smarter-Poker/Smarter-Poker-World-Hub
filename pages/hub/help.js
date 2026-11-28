@@ -41,7 +41,7 @@ export default function HelpPage() {
                 },
                 {
                     q: 'What is the Diamond economy?',
-                    a: 'Diamonds are a promotional rewards currency with no cash value and no cash-out. Optional purchases are separate from free play and do not improve reward chances. Current Official Rules and eligibility apply; funded Diamond games are not open for play yet.'
+                    a: 'Diamonds are play-money virtual currency with no cash value. They cannot be redeemed for cash, gift cards, cash-out prizes, or tournament buy-ins. Players may transfer Diamonds to each other; a transfer is not a sale for cash. Optional purchases are separate from free play and do not improve reward chances. Funded Diamond games are not open for play yet.'
                 }
             ]
         },

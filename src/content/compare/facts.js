@@ -444,7 +444,7 @@ function notPublished(why) {
  * it is stated in these words. Every club and app page prints it.
  */
 export const PLAY_CREDIT_DISCLOSURE = fact(
-  'There Is No Real-Money Gambling On Smarter.Poker: Club Chips Are Play Credits With No Cash Value, And Diamonds Are A Promotional Rewards Currency.',
+  'There Is No Real-Money Gambling On Smarter.Poker: Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.',
   'spHome'
 );
 
@@ -462,7 +462,7 @@ export const PRODUCTS = {
     facts: {
       maker: fact('Smarter.Poker', 'spPokerArena'),
       price: fact('Free To Play', 'spHome'),
-      purchases: notPublished('The Poker Arena Page Lists No Purchases, And The Site States Diamonds Are A Promotional Rewards Currency.'),
+      purchases: notPublished('The Poker Arena Page Lists No Purchases, And The Site States Diamonds Are Play-Money Virtual Currency With No Cash Value.'),
       games: fact("Hold'em, Omaha, Short Deck And Pineapple, With Multi Table Tournaments (Custom Blinds, Rebuys, Bounties)", 'spPokerArena'),
       tableOptions: fact('Straddles, Bomb Pots, Run It Twice And Insurance', 'spPokerArena'),
       clubs: fact('Private Clubs With Your Own Stakes And Rules, Unions For Shared Player Pools, And An Agent System', 'spPokerArena'),
