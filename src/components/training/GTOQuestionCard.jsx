@@ -12,6 +12,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useTrainingSettings } from '../../contexts/TrainingSettingsContext';
 import { formatScenario } from '../../utils/formatScenario';
+import { formatTrainingQuestionPrompt } from '../../lib/training/formatQuestionPrompt.mjs';
 import TrainingQuestionReport from './TrainingQuestionReport';
 
 const SD_DISPLAY_FONT = "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)";
@@ -411,7 +412,7 @@ export default function GTOQuestionCard({
                             {formatScenario(question.scenario, viewMode)}
                         </div>
                     )}
-                    <div style={styles.questionText}>{question.question}</div>
+                    <div style={styles.questionText}>{formatTrainingQuestionPrompt(question.question)}</div>
                 </div>
             </div>
 
