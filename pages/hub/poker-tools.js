@@ -488,7 +488,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                 <main className="odds-main">
                     {/* ─── TITLE ROW ─── */}
                     {!isEmbedMode && (
-                        <BankrollImageHeader art="poker-odds" section="odds" title="Poker Odds Calculator"
+                        <BankrollImageHeader art="poker-odds" section="odds" title="Poker Odds Calculator" seal={false} className="odds-masthead"
                             helpContent={<>
                                 <p>Tap A Card Slot To Choose From The Arena Deck. Tap A Selected Card To Remove It. Equity Includes Each Player's Share Of Split Pots.</p>
                                 <button className="odds-btn" onClick={() => openPicker(selectedSlot)}>Choose Cards</button>
@@ -1207,6 +1207,8 @@ const ODDS_CSS = `
 .odds-page .odds-main > .odds-actions .odds-btn:last-child,.odds-page .odds-card-dialog .odds-btn { background:linear-gradient(165deg,#236db8,#104780); border:1px solid #69abdc; color:white; }
 .odds-main > .odds-actions .odds-btn:last-child { grid-column:1/-1; }
 .odds-page .odds-add { justify-self:start; align-self:start; }
+.odds-page .odds-masthead > img { inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 48%; mask-image:none; -webkit-mask-image:none; }
+.odds-page .odds-masthead h1 { text-shadow:0 2px 6px #000000e6, 0 0 18px #020911e6; }
 .odds-page .odds-seat-name:not(.odds-seat-name--static):hover { color:#a9ddff; }
 .odds-page .odds-slot__face--empty { border-style:solid; border-color:#47647c; background:linear-gradient(155deg,#1a334a,#081421); color:#a9cbe3; }
 .odds-page .odds-slot__face--empty svg { border-radius:50%; background:#203c55; box-sizing:content-box; padding:3px; }
