@@ -4,7 +4,7 @@
  * FUTURISTIC METAL UI - Phase 4 Update
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 
 export default function LevelCompleteModal({
     level,
@@ -19,7 +19,17 @@ export default function LevelCompleteModal({
     onExit,
     isMaxLevel = false,
 }) {
-    const accuracy = Math.round((correctCount / totalQuestions) * 100);
+    const safeTotal = Number(totalQuestions) > 0 ? Number(totalQuestions) : 0;
+    const accuracy = safeTotal > 0 ? Math.round((Number(correctCount || 0) / safeTotal) * 100) : 0;
+
+    useEffect(() => {
+        if (typeof onExit !== 'function') return undefined;
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') onExit();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onExit]);
 
     return (
         <div className="level-modal-overlay smarterdesign">
@@ -78,21 +88,21 @@ export default function LevelCompleteModal({
                     </div>
 
                     <div className="button-row">
-                        <button className="btn btn-secondary" onClick={onExit}>
+                        <button type="button" className="btn btn-secondary" onClick={onExit}>
                             Exit
                         </button>
                         {passed ? (
                             isMaxLevel ? (
-                                <button className="btn btn-primary" onClick={onExit}>
+                                <button type="button" className="btn btn-primary" onClick={onExit}>
                                     Celebrate!
                                 </button>
                             ) : (
-                                <button className="btn btn-primary" onClick={onNextLevel}>
+                                <button type="button" className="btn btn-primary" onClick={onNextLevel}>
                                     Next Level
                                 </button>
                             )
                         ) : (
-                            <button className="btn btn-primary" onClick={onRetry}>
+                            <button type="button" className="btn btn-primary" onClick={onRetry}>
                                 Try Again
                             </button>
                         )}
