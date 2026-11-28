@@ -1064,6 +1064,7 @@ import './otc-tier8-preflop-quiz-and-venue-pulse-20261128.law.test.mjs';
 import './otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs';
 import './otc-tier8-hand-paste-teaser-and-link-mesh-20261128.law.test.mjs';
 import './otc-tier9-auth-og-sitemap-and-parity-20261128.law.test.mjs';
+import './otc-forensic-tiers-1-to-9-hardening-20261128.law.test.mjs';
 import './site-wide-payload-budget.test.mjs';
 import './jarvis-photo-reader-removed.test.mjs';
 import './an-internal-link-reaches-a-page.law.test.mjs';

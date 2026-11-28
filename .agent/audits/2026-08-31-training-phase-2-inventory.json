@@ -19,7 +19,7 @@
     "persistenceFiles": 100,
     "realtimeFiles": 7,
     "tests": 219,
-    "markerCandidates": 408,
+    "markerCandidates": 409,
     "possibleUnwiredFunctions": 524,
     "routeStateCells": 752,
     "routeStateCoverageGaps": 0,
@@ -49507,7 +49507,7 @@
         {
           "element": "link",
           "name": "Claim 30-Day VIP + 500 Diamonds",
-          "line": 619,
+          "line": 680,
           "handler": "() => dismiss('claim-vip')",
           "destination": "/hub/verify-phone?welcome=1",
           "type": null,
@@ -49517,7 +49517,7 @@
         {
           "element": "link",
           "name": "Launch 107 GTO Games",
-          "line": 627,
+          "line": 688,
           "handler": "() => dismiss('launch-training')",
           "destination": "/hub/training",
           "type": null,
@@ -49527,7 +49527,7 @@
         {
           "element": "button",
           "name": "Dismiss Account Unlocked Banner",
-          "line": 635,
+          "line": 696,
           "handler": "() => dismiss('dismiss')",
           "destination": null,
           "type": "button",
@@ -49537,7 +49537,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 699,
+          "line": 760,
           "handler": "() => markDay0Win(item.id)",
           "destination": "item.href",
           "type": null,
@@ -49547,7 +49547,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 761,
+          "line": 822,
           "handler": "() => dismiss(`gravity-${link.href}`)",
           "destination": "link.href",
           "type": null,
@@ -49557,7 +49557,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 808,
+          "line": 869,
           "handler": "handleCopyInviteLink",
           "destination": null,
           "type": "button",
@@ -49597,30 +49597,30 @@
       "functions": [
         {
           "name": "buildMemberShareReferralUrl",
-          "line": 24,
+          "line": 25,
           "references": 2,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "readStoredAuthRecord",
+          "line": 39,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "readStoredAccessToken",
-          "line": 38,
+          "line": 86,
           "references": 2,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
-          "name": "sanitizeGuestSpots",
-          "line": 50,
-          "references": 4,
-          "exported": true,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "mergeSavedSpotsPreservingReminders",
+          "name": "computeSpotsSyncSignature",
           "line": 92,
           "references": 2,
           "exported": true,
@@ -49628,8 +49628,24 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "sanitizeGuestSpots",
+          "line": 100,
+          "references": 4,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "mergeSavedSpotsPreservingReminders",
+          "line": 142,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "syncGuestSavedSpotsToCloud",
-          "line": 130,
+          "line": 180,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -49637,7 +49653,7 @@
         },
         {
           "name": "buildDay0ChecklistState",
-          "line": 241,
+          "line": 310,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -49645,7 +49661,7 @@
         },
         {
           "name": "resolveHubGravityLinks",
-          "line": 269,
+          "line": 338,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -49653,7 +49669,7 @@
         },
         {
           "name": "readLocalSavedSpotCount",
-          "line": 322,
+          "line": 391,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49661,7 +49677,7 @@
         },
         {
           "name": "readCompletedDay0Wins",
-          "line": 334,
+          "line": 403,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49669,7 +49685,7 @@
         },
         {
           "name": "hasStoredAuthSession",
-          "line": 346,
+          "line": 415,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49677,7 +49693,7 @@
         },
         {
           "name": "readStoredMemberIdentity",
-          "line": 358,
+          "line": 420,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49685,7 +49701,7 @@
         },
         {
           "name": "recordPendingSeoUnlock",
-          "line": 393,
+          "line": 454,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -49693,7 +49709,7 @@
         },
         {
           "name": "promotePendingSeoUnlock",
-          "line": 408,
+          "line": 469,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -49701,7 +49717,7 @@
         },
         {
           "name": "resolveWelcomeBody",
-          "line": 433,
+          "line": 494,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49709,7 +49725,7 @@
         },
         {
           "name": "SmarterUnlockedWelcomeBanner",
-          "line": 444,
+          "line": 505,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -49717,7 +49733,7 @@
         },
         {
           "name": "handleCopyInviteLink",
-          "line": 529,
+          "line": 590,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49725,7 +49741,7 @@
         },
         {
           "name": "markDay0Win",
-          "line": 551,
+          "line": 612,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49733,7 +49749,7 @@
         },
         {
           "name": "dismiss",
-          "line": 572,
+          "line": 633,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -49745,7 +49761,17 @@
         "promotePendingSeoUnlock",
         "SmarterUnlockedWelcomeBanner"
       ],
-      "markers": []
+      "markers": [
+        {
+          "kind": "FALLBACK",
+          "line": 48,
+          "excerpt": "/* try Supabase sb-*-auth-token fallback below */",
+          "disposition": "identity-or-persistence-resilience",
+          "review": "accepted",
+          "certifiedPhase": 8,
+          "rationale": "Auth/session/persistence resilience path certified for stale-client, expiry, offline outbox, and cross-device verification."
+        }
+      ]
     },
     {
       "file": "src/components/smarterdesign/headerHelp.js",
@@ -94995,11 +95021,11 @@
       "effectRef": "src/components/seo/SmarterQuickSignupSheet.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:619:1",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:680:1",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "link",
       "name": "Claim 30-Day VIP + 500 Diamonds",
-      "line": 619,
+      "line": 680,
       "handler": "() => dismiss('claim-vip')",
       "destination": "/hub/verify-phone?welcome=1",
       "type": null,
@@ -95008,11 +95034,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:627:2",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:688:2",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "link",
       "name": "Launch 107 GTO Games",
-      "line": 627,
+      "line": 688,
       "handler": "() => dismiss('launch-training')",
       "destination": "/hub/training",
       "type": null,
@@ -95021,11 +95047,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:635:3",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:696:3",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "button",
       "name": "Dismiss Account Unlocked Banner",
-      "line": 635,
+      "line": 696,
       "handler": "() => dismiss('dismiss')",
       "destination": null,
       "type": "button",
@@ -95034,11 +95060,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:699:4",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:760:4",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 699,
+      "line": 760,
       "handler": "() => markDay0Win(item.id)",
       "destination": "item.href",
       "type": null,
@@ -95047,11 +95073,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:761:5",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:822:5",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 761,
+      "line": 822,
       "handler": "() => dismiss(`gravity-${link.href}`)",
       "destination": "link.href",
       "type": null,
@@ -95060,11 +95086,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:808:6",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:869:6",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 808,
+      "line": 869,
       "handler": "handleCopyInviteLink",
       "destination": null,
       "type": "button",
@@ -127518,6 +127544,16 @@
         "rationale": "JSX placeholder attribute, not placeholder implementation."
       },
       {
+        "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
+        "kind": "FALLBACK",
+        "line": 48,
+        "excerpt": "/* try Supabase sb-*-auth-token fallback below */",
+        "disposition": "identity-or-persistence-resilience",
+        "review": "accepted",
+        "certifiedPhase": 8,
+        "rationale": "Auth/session/persistence resilience path certified for stale-client, expiry, offline outbox, and cross-device verification."
+      },
+      {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
         "line": 1467,
@@ -132932,7 +132968,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "recordPendingSeoUnlock",
-        "line": 393,
+        "line": 454,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -132948,7 +132984,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "promotePendingSeoUnlock",
-        "line": 408,
+        "line": 469,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -132965,7 +133001,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "SmarterUnlockedWelcomeBanner",
-        "line": 444,
+        "line": 505,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -132974,7 +133010,10 @@
         "review": "accepted",
         "rationale": "Default export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "pages/_app.js"
+          "pages/_app.js",
+          "pages/hub/tournaments/this-weekend.js",
+          "pages/tools/preflop-ranges/[position].js",
+          "src/components/seo/SmarterHandPasteTeaser.jsx"
         ]
       },
       {
@@ -140152,6 +140191,16 @@
         "rationale": "JSX placeholder attribute, not placeholder implementation."
       },
       {
+        "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
+        "kind": "FALLBACK",
+        "line": 48,
+        "excerpt": "/* try Supabase sb-*-auth-token fallback below */",
+        "disposition": "identity-or-persistence-resilience",
+        "review": "accepted",
+        "certifiedPhase": 8,
+        "rationale": "Auth/session/persistence resilience path certified for stale-client, expiry, offline outbox, and cross-device verification."
+      },
+      {
         "file": "src/components/store/DiamondWalletModal.jsx",
         "kind": "PLACEHOLDER",
         "line": 1467,
@@ -145566,7 +145615,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "recordPendingSeoUnlock",
-        "line": 393,
+        "line": 454,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -145582,7 +145631,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "promotePendingSeoUnlock",
-        "line": 408,
+        "line": 469,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -145599,7 +145648,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "SmarterUnlockedWelcomeBanner",
-        "line": 444,
+        "line": 505,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -145608,7 +145657,10 @@
         "review": "accepted",
         "rationale": "Default export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "pages/_app.js"
+          "pages/_app.js",
+          "pages/hub/tournaments/this-weekend.js",
+          "pages/tools/preflop-ranges/[position].js",
+          "src/components/seo/SmarterHandPasteTeaser.jsx"
         ]
       },
       {
