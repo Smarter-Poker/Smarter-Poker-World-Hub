@@ -18,7 +18,7 @@
     "dialogs": 26,
     "persistenceFiles": 100,
     "realtimeFiles": 7,
-    "tests": 218,
+    "tests": 219,
     "markerCandidates": 408,
     "possibleUnwiredFunctions": 524,
     "routeStateCells": 752,
@@ -90211,6 +90211,7 @@
     "__tests__/the-app-reopens-where-you-left-it.test.mjs",
     "__tests__/the-glossary-is-readable-by-an-engine.law.test.mjs",
     "__tests__/the-home-page-title-and-share-image-are-honest.law.test.mjs",
+    "__tests__/the-shell-artwork-is-in-the-server-html.law.test.mjs",
     "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
     "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
     "__tests__/training-acl-closeout-authority.test.mjs",
@@ -120577,6 +120578,7 @@
       "tests": [
         "__tests__/daily-challenges-casino-realism.test.mjs",
         "__tests__/global-header-approved.test.mjs",
+        "__tests__/the-shell-artwork-is-in-the-server-html.law.test.mjs",
         "__tests__/world-menu-mobile-phase3.test.mjs"
       ]
     },
