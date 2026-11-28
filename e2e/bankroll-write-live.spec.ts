@@ -318,6 +318,7 @@ test('bankroll write paths on the published site, as the service account', async
       for (const r of leftovers) {
         ctx.owned.ledger.add(r.id);
         await deleteRow(page, signedText(Math.round(Number(r.gross_out) * 100) - Math.round(Number(r.gross_in) * 100)), ctx, [r.id]);
+        ctx.owned.ledger.delete(r.id);
       }
       const leftoverTrips = await rest(page, ctx, `bankroll_trips?select=id,name,status&user_id=eq.${ctx.uid}`);
       for (const t of leftoverTrips.filter((t: any) => String(t.name || '').includes(TEST_MARKER))) {
@@ -336,6 +337,7 @@ test('bankroll write paths on the published site, as the service account', async
         }
         // Hard-delete leftover marked test trips (active or previously soft-deleted) so the account stays spotless.
         await restDelete(page, ctx, `bankroll_trips?user_id=eq.${ctx.uid}&id=eq.${t.id}`);
+        ctx.owned.trips.delete(t.id);
       }
       rows = await ledgerRows(page, ctx);
       expect(rows.filter(isTestRow), 'test rows from an earlier run could not be removed').toEqual([]);
@@ -512,6 +514,7 @@ test('bankroll write paths on the published site, as the service account', async
       }, { timeout: 20_000, message: 'the trip was not soft-deleted when the undo window closed' }).toEqual(['deleted']);
       // Clean up the suite's own soft-deleted test trip so runs never accumulate residue.
       await restDelete(page, ctx, `bankroll_trips?user_id=eq.${ctx.uid}&id=eq.${tripId}`);
+      ctx.owned.trips.delete(tripId);
       const remaining = await rest(page, ctx, `bankroll_trips?select=id&id=eq.${tripId}`);
       expect(remaining, 'owned test trip was not cleaned up').toEqual([]);
       noRefusals('trip');
