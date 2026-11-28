@@ -1083,6 +1083,8 @@ import './preflop-guest-save-prompt.law.test.mjs';
 import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
 import './the-build-compiles-in-a-worker.law.test.mjs';
+import './a-module-name-is-unique-without-its-case.law.test.mjs';
+import './the-mini-player-is-never-a-scroll-anchor.law.test.mjs';
 import './bankroll-chart-ticks-in-display-currency.test.mjs';
 import './repo-traps-stay-fixed.law.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
