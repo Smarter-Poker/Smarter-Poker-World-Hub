@@ -33,6 +33,24 @@ function getSupabase() {
     return _supabase;
 }
 
+const PROFILE_IN_BATCH_SIZE = 100;
+
+async function fetchProfilesIntoMap(supabase, ids, profilesMap) {
+    const missing = [...new Set((ids || []).filter((id) => id && !profilesMap[id]))];
+    for (let start = 0; start < missing.length; start += PROFILE_IN_BATCH_SIZE) {
+        const { data: profiles, error: profilesError } = await supabase
+            .from('profiles')
+            .select('id, username, avatar_url')
+            .in('id', missing.slice(start, start + PROFILE_IN_BATCH_SIZE));
+
+        if (profilesError) throw profilesError;
+
+        for (const p of profiles || []) {
+            profilesMap[p.id] = p;
+        }
+    }
+}
+
 export default async function handler(req, res) {
   try {
       res.setHeader('Vary', 'Authorization');
@@ -219,26 +237,13 @@ export default async function handler(req, res) {
               }
           }
 
-          // Fetch profiles separately for any entries
+          // Fetch profiles separately for any entries in bounded batches
           const userIds = [...new Set([
               ...candidateRows.map(e => e.user_id),
               ...(viewerRank.myEntry?.userId ? [viewerRank.myEntry.userId] : []),
           ])];
-          let profilesMap = {};
-
-          if (userIds.length > 0) {
-              const { data: profiles, error: profilesError } = await supabase
-                  .from('profiles')
-                  .select('id, username, avatar_url')
-                  .in('id', userIds);
-
-              if (profilesError) throw profilesError;
-
-              profilesMap = (profiles || []).reduce((acc, p) => {
-                  acc[p.id] = p;
-                  return acc;
-              }, {});
-          }
+          const profilesMap = {};
+          await fetchProfilesIntoMap(supabase, userIds, profilesMap);
 
           // Closed/deleted accounts stay in profiles as tombstones (`deleted-*`)
           // for financial journal integrity, so skip them on public boards.
@@ -304,15 +309,8 @@ export default async function handler(req, res) {
                       .order('user_id', { ascending: true })
                       .limit(500);
                   if (aheadError) throw aheadError;
-                  const aheadIds = [...new Set((aheadRows || []).map((r) => r.user_id).filter((id) => !profilesMap[id]))];
-                  if (aheadIds.length > 0) {
-                      const { data: extraProfiles, error: extraProfilesError } = await supabase
-                          .from('profiles')
-                          .select('id, username, avatar_url')
-                          .in('id', aheadIds);
-                      if (extraProfilesError) throw extraProfilesError;
-                      for (const p of extraProfiles || []) profilesMap[p.id] = p;
-                  }
+                  const aheadIds = (aheadRows || []).map((r) => r.user_id);
+                  await fetchProfilesIntoMap(supabase, aheadIds, profilesMap);
                   const activeAhead = (aheadRows || []).filter((entry) => {
                       if (entry.user_id === myEntry.userId) return false;
                       if (isDeletedLeaderboardProfile(profilesMap[entry.user_id])) return false;

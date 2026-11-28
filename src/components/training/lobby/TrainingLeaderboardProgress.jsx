@@ -26,7 +26,10 @@ export default function TrainingLeaderboardProgress({ initialEntry = undefined }
 
     let cancelled = false;
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    authedFetch('/api/training/leaderboard?period=alltime&limit=1', ctrl ? { signal: ctrl.signal } : undefined)
+    authedFetch('/api/training/leaderboard?period=alltime&limit=1', {
+      method: 'GET',
+      signal: ctrl ? ctrl.signal : undefined,
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data?.success) return;
