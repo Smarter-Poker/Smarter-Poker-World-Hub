@@ -357,11 +357,16 @@ export default function PlayerWaitlistPage() {
 
   if (!venue) {
     return (
-      <div style={S.page}>
-        <div style={S.loadingBox}>
+      <div className="cmd-page" style={S.page}>
+        <header className="cmd-header-full">
+          <div style={S.headerTop}>
+            <h1 style={S.headerTitle}>Poker Waiting List</h1>
+          </div>
+        </header>
+        <main style={S.loadingBox}>
           <MapPin style={{ width: 32, height: 32, color: '#9FB3C8' }} />
-          <h1 style={{ color: '#F2F7FF', fontSize: 20, marginTop: 12 }}>Venue Not Found</h1>
-        </div>
+          <p style={{ color: '#F2F7FF', fontSize: 20, marginTop: 12 }}>Venue Not Found</p>
+        </main>
       </div>
     );
   }

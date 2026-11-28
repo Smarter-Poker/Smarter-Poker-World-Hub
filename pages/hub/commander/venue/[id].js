@@ -156,22 +156,23 @@ export default function VenueDetail() {
 
   if (!venue) {
     return (
-      <div className="cmd-page flex items-center justify-center">
-        <div className="cmd-panel p-6 text-center">
-          <div className="cmd-rivets">
-            <div className="cmd-rivet cmd-rivet-tl" />
-            <div className="cmd-rivet cmd-rivet-tr" />
-            <div className="cmd-rivet cmd-rivet-bl" />
-            <div className="cmd-rivet cmd-rivet-br" />
+      <div className="cmd-page">
+        <header className="cmd-header-full">
+          <div className="max-w-lg mx-auto px-4 py-4">
+            <h1 className="text-xl font-bold text-white">Venue Details</h1>
           </div>
-          <p className="text-[#9FB3C8] mb-4">Venue Not Found</p>
-          <Link
-            href="/hub/commander"
-            className="text-[#22D3EE] font-medium hover:underline"
-          >
-            Back To Venues
-          </Link>
-        </div>
+        </header>
+        <main className="max-w-lg mx-auto px-4 py-12">
+          <div className="cmd-panel p-6 text-center">
+            <p className="text-[#9FB3C8] mb-4">Venue Not Found</p>
+            <Link
+              href="/hub/commander"
+              className="text-[#22D3EE] font-medium hover:underline"
+            >
+              Back To Venues
+            </Link>
+          </div>
+        </main>
       </div>
     );
   }

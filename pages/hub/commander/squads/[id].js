@@ -279,18 +279,24 @@ export default function SquadDetailPage() {
 
   if (error && !squad) {
     return (
-      <div className="min-h-screen bg-[#0B1426] flex items-center justify-center p-4">
-        <div className="text-center">
+      <div className="cmd-page">
+        <header className="cmd-header-bar">
+          <div className="max-w-lg mx-auto px-4 py-3">
+            <h1 className="text-lg font-bold text-white">Squad Details</h1>
+          </div>
+        </header>
+        <main className="max-w-lg mx-auto px-4 py-12 text-center">
           <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-4" />
-          <h1 className="text-xl font-bold text-white mb-2">Squad Not Found</h1>
+          <h2 className="text-xl font-bold text-white mb-2">Squad Not Found</h2>
           <p className="text-[#9FB3C8] mb-4">{error}</p>
           <button
+            type="button"
             onClick={() => router.push('/hub/commander/squads')}
             className="cmd-btn cmd-btn-primary"
           >
             Back To Squads
           </button>
-        </div>
+        </main>
       </div>
     );
   }
