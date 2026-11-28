@@ -30,11 +30,16 @@ import {
   warningText,
   writeLiveSession,
 } from '../../lib/bankroll/liveSession.mjs';
-import { toCents } from '../../lib/bankroll/ledgerMath.mjs';
+import { centsToDollars, toCents } from '../../lib/bankroll/ledgerMath.mjs';
 import { localDay } from '../../lib/bankroll/localDates.mjs';
 import { formatCentsCurrency } from '../../lib/bankroll/currencyUtils';
+import {
+  amountUnit, initialCurrencyState, isForeignCurrency, moneyIn, parseRate, rateProblem, refreshPreset,
+} from '../../lib/bankroll/entryCurrency.mjs';
+import { useFxRates } from './useFxRates';
 import { fetchBankrollRules, fetchReportLedger, getActiveTrip } from '../../lib/bankroll/bankrollSelectors';
 import { detectNearbyLocation } from '../../lib/bankroll/locationMemory';
+import EntryCurrencyFields from './EntryCurrencyFields';
 import VenueSelector from './VenueSelector';
 import toast from '../../stores/toastStore';
 import styles from './BankrollDock.module.css';
@@ -121,6 +126,14 @@ function Warnings({ list, displayEUR }) {
 // Rule warnings follow Display EUR, like the page's rule alert sheet.
 const moneyFormatter = (displayEUR) => (cents) => formatCentsCurrency(cents, displayEUR);
 
+// A session played in a foreign currency shows its own currency in the live
+// bar and sheets; a US dollar session follows Display EUR like the rest of the page.
+const sessionMoney = (session, cents, displayEUR) => (
+  isForeignCurrency(session?.currency)
+    ? moneyIn(session.currency, centsToDollars(cents))
+    : formatCentsCurrency(cents, displayEUR)
+);
+
 /** Today's saved rows for the session's day, or null when they could not be read. */
 async function todaysRows(userId, day) {
   try {
@@ -137,11 +150,17 @@ function StartSheet({ userId, balance, displayEUR, initialCategory, onClose, onS
   );
   const [detail, setDetail] = useState('');
   const [buyIn, setBuyIn] = useState('');
+  const [currencyState, setCurrencyState] = useState(() => initialCurrencyState(null));
+  const fxRates = useFxRates();
+  useEffect(() => { setCurrencyState((state) => refreshPreset(state, fxRates)); }, [fxRates]);
   const [venue, setVenue] = useState({ location_id: '', location_name: '', venue_type: 'casino', poker_venue_id: null, venue_lat: null, venue_lng: null });
   const [tripId, setTripId] = useState(null);
   const [warnings, setWarnings] = useState(null);
   const [checking, setChecking] = useState(false);
   const meta = LIVE_SESSION_CATEGORIES.find((c) => c.id === category);
+  const unit = amountUnit(currencyState.currency);
+  const rateError = rateProblem(currencyState.rate, currencyState.currency);
+  const fxRateToUsd = isForeignCurrency(currencyState.currency) ? parseRate(currencyState.rate) : null;
 
   // The same venue memory as the Log form: the player's saved venue nearby,
   // else the active trip's venue.
@@ -162,7 +181,7 @@ function StartSheet({ userId, balance, displayEUR, initialCategory, onClose, onS
   }, [userId]);
 
   const cents = toCents(buyIn);
-  const valid = buyIn !== '' && (cents > 0 || category === 'poker_mtt');
+  const valid = buyIn !== '' && (cents > 0 || category === 'poker_mtt') && !rateError;
 
   async function submit(e) {
     e.preventDefault();
@@ -176,12 +195,16 @@ function StartSheet({ userId, balance, displayEUR, initialCategory, onClose, onS
       ]);
       setChecking(false);
       const found = rules && today
-        ? startWarnings({ rules, userId, category, buyInCents: cents, now, todayEntries: today, balanceCents: Number.isFinite(balance) ? toCents(balance) : null })
+        ? startWarnings({
+          rules, userId, category, buyInCents: cents,
+          currency: currencyState.currency, fxRateToUsd,
+          now, todayEntries: today, balanceCents: Number.isFinite(balance) ? toCents(balance) : null,
+        })
         : [];
       if (!rules || !today) toast.error('Your Bankroll Rules Could Not Be Checked. Check Your Connection.');
       if (found.length > 0) { setWarnings(found); return; }
     }
-    onStart({ category, detail, venue, tripId, buyInCents: cents });
+    onStart({ category, detail, venue, tripId, buyInCents: cents, currency: currencyState.currency, fxRateToUsd });
   }
 
   return (
@@ -204,7 +227,18 @@ function StartSheet({ userId, balance, displayEUR, initialCategory, onClose, onS
         <label className={styles.field}>{meta.detailLabel}
           <input type="text" value={detail} maxLength={120} placeholder={meta.placeholder} onChange={(e) => setDetail(e.target.value)} />
         </label>
-        <label className={styles.field}>Buy-In (USD)
+        <EntryCurrencyFields
+          value={currencyState}
+          onChange={(next) => { setCurrencyState(next); setWarnings(null); }}
+          entryDay={localDay()}
+          idPrefix="bankroll-live"
+        />
+        {rateError && (
+          <p role="alert" style={{ margin: '-8px 0 0', fontSize: 13, color: '#f87171' }}>
+            {rateError}
+          </p>
+        )}
+        <label className={styles.field}>Buy-In ({unit})
           <input type="text" inputMode="decimal" autoComplete="off" value={buyIn} placeholder="0.00"
             onChange={(e) => { if (dollarsText(e.target.value)) { setBuyIn(e.target.value); setWarnings(null); } }} />
         </label>
@@ -254,9 +288,9 @@ function TopUpSheet({ userId, session, kind, balance, displayEUR, onClose, onAdd
     <Sheet title={label} onClose={onClose} labelId="bankroll-live-topup-title">
       <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
         {fixed ? (
-          <p className={styles.note}>A Tournament Rebuy Is One More Buy-In: <strong>{formatCentsCurrency(cents, false)}</strong> (USD).</p>
+          <p className={styles.note}>A Tournament Rebuy Is One More Buy-In: <strong>{sessionMoney(session, cents, false)}</strong>.</p>
         ) : (
-          <label className={styles.field}>{label} Amount (USD)
+          <label className={styles.field}>{label} Amount ({amountUnit(session.currency)})
             <input type="text" inputMode="decimal" autoComplete="off" value={amount} placeholder="0.00" autoFocus
               onChange={(e) => { if (dollarsText(e.target.value)) { setAmount(e.target.value); setWarnings(null); } }} />
           </label>
@@ -290,8 +324,8 @@ function EndSheet({ session, displayEUR, discardOnly = false, onClose, onEnd, on
         </>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); if (valid) onEnd(toCents(cashOut)); }} style={{ display: 'grid', gap: 14 }}>
-          <p className={styles.note}>Total In: <strong>{formatCentsCurrency(investedCents(session), displayEUR)}</strong></p>
-          <label className={styles.field}>Cash-Out (USD)
+          <p className={styles.note}>Total In: <strong>{sessionMoney(session, investedCents(session), displayEUR)}</strong></p>
+          <label className={styles.field}>Cash-Out ({amountUnit(session.currency)})
             <input type="text" inputMode="decimal" autoComplete="off" value={cashOut} placeholder="0.00" autoFocus
               onChange={(e) => { if (dollarsText(e.target.value)) setCashOut(e.target.value); }} />
           </label>
@@ -455,7 +489,7 @@ export default function LiveSession({ userId, displayEUR = false, balance = null
           <div className={styles.barTop}>
             <span className={styles.live}><span className={styles.dot} aria-hidden="true" />{session.ended ? 'Ended' : 'Live'}</span>
             <span className={styles.clock} role="timer" aria-label="Session Time">{formatElapsed(elapsedMs(session, now))}</span>
-            <span className={styles.invested}>Total In<strong>{formatCentsCurrency(investedCents(session), displayEUR)}</strong></span>
+            <span className={styles.invested}>Total In<strong>{sessionMoney(session, investedCents(session), displayEUR)}</strong></span>
           </div>
           {where && <div className={styles.where}>{where}</div>}
           {session.ended ? (
