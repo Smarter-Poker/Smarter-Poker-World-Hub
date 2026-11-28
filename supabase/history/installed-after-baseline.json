@@ -403,6 +403,12 @@
       "sha256": "bc515d268b68ed634055224981949077bd978c97602c176fd3c54517b85e0529",
       "installedVersion": "20261128164731",
       "installedName": "duplicate_rooms_retired_into_their_canonical_row"
+    },
+    {
+      "path": "supabase/migrations/20261128170447_bankroll_restore_puts_links_back.sql",
+      "sha256": "7e7e4843354b9e5533616f6ab11b9ca9b78e4eda345e8ccc03b071fcb1e6dc45",
+      "installedVersion": "20261128170447",
+      "installedName": "bankroll_restore_puts_links_back"
     }
   ]
 }
