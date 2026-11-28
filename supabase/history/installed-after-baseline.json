@@ -367,6 +367,12 @@
       "sha256": "c3b7ebb910e0d9abeff160f961789c936956d45283abaa609c17c5e3319d31b8",
       "installedVersion": "20261128103322",
       "installedName": "fn_bankroll_totals_expense_rule"
+    },
+    {
+      "path": "supabase/migrations/20261128170447_bankroll_restore_puts_links_back.sql",
+      "sha256": "7e7e4843354b9e5533616f6ab11b9ca9b78e4eda345e8ccc03b071fcb1e6dc45",
+      "installedVersion": "20261128170447",
+      "installedName": "bankroll_restore_puts_links_back"
     }
   ]
 }

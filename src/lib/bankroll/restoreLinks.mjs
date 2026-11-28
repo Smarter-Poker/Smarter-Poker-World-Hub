@@ -182,6 +182,7 @@ export async function restoreEntryLinks(client, userId, deleteRow, { replayDeal 
         .eq('user_id', userId)
         .eq('status', 'unassigned')
         .eq('released_from_entry_id', entryId)
+        // in-list: one ID_BATCH slice of this entry's released receipts
         .in('id', ids)
         .select('id');
       if (error) throw error;

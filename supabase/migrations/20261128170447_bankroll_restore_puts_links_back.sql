@@ -1,5 +1,7 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- 20261128140000_bankroll_restore_puts_links_back.sql   (PROVISIONAL VERSION)
+-- 20261128170447_bankroll_restore_puts_links_back.sql
+-- INSTALLED on production 2026-11-28 17:04 UTC as version 20261128170447 (supabase_migrations.schema_migrations).
+-- Repo SQL equals the installed statements (comments and blank lines aside). Never edit.
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        2 (additive: two nullable columns + one CHECK, one new table,
 --              RLS, one trigger function, one trigger)
