@@ -13,11 +13,11 @@
     "calculatorsCount": 52,
     "mcpToolsCount": 70,
     "streamerCommandsCount": 44,
-    "listedVenuesCount": 471,
+    "listedVenuesCount": 470,
     "listedVenuesLabel": "470+",
     "verifiedVenuesCount": 470,
     "venuesWithRecordedVerificationCount": 69,
-    "venueStatesCount": 40,
+    "venueStatesCount": 41,
     "deprecations": [
       {
         "field": "verifiedVenuesCount",

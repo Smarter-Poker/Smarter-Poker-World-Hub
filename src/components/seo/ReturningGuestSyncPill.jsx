@@ -157,8 +157,10 @@ export default function ReturningGuestSyncPill({ currentPath = '/', signedIn = f
     evaluate(true);
     const onStorage = () => evaluate(false);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('sp:saved-spots-updated', onStorage);
     return () => {
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('sp:saved-spots-updated', onStorage);
     };
   }, [signedIn]);
 

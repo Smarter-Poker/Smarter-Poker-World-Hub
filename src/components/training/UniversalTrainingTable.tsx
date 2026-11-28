@@ -318,6 +318,15 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
         }, 500);
     }, [questionIndex, questions, score, isCorrect]);
 
+    useEffect(() => {
+        if (!showFeedback) return undefined;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') handleDismissFeedback();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [showFeedback, handleDismissFeedback]);
+
     // Handle replay
     const handleReplay = useCallback(() => {
         setSessionComplete(false);
@@ -380,7 +389,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
     // PHASE 6: VICTORY SCREEN
     if (sessionComplete) {
         const totalQuestions = questions.length;
-        const accuracy = Math.round((score / totalQuestions) * 100);
+        const accuracy = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
         const passed = accuracy >= 85;
         const hasNextLevel = levelIndex < totalLevels - 1;
         const levelName = currentLevel?.name || `Level ${levelIndex + 1}`;

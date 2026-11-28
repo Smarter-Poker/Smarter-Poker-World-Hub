@@ -19,6 +19,7 @@ export const PENDING_UNLOCK_KEY = 'sp_pending_unlock_v1';
 export const JUST_UNLOCKED_KEY = 'sp_just_unlocked_v1';
 export const SAVED_SPOTS_STORAGE_KEY = 'sp_saved_spots_v1';
 export const SPOTS_SYNCED_SESSION_KEY = 'sp_spots_synced_v1';
+export const SPOTS_SYNCED_SIGNATURE_KEY = 'sp_spots_synced_sig_v1';
 export const DAY0_WINS_STORAGE_KEY = 'sp_day0_wins_v1';
 
 export function buildMemberShareReferralUrl({ userId, playerNumber, siteUrl = 'https://smarter.poker' } = {}) {
@@ -35,16 +36,65 @@ export function buildMemberShareReferralUrl({ userId, playerNumber, siteUrl = 'h
 
 let spotsSyncInflight = false;
 
-function readStoredAccessToken(localStorageRef) {
+function readStoredAuthRecord(localStorageRef) {
   try {
-    const raw = localStorageRef?.getItem('smarter-poker-auth');
-    if (!raw) return '';
-    const parsed = JSON.parse(raw);
-    const token = typeof parsed?.access_token === 'string' ? parsed.access_token.trim() : '';
-    return token.length > 10 ? token : '';
+    if (!localStorageRef || typeof localStorageRef.getItem !== 'function') return null;
+    const raw = localStorageRef.getItem('smarter-poker-auth');
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed.access_token || parsed.user)) return parsed;
+      } catch (_) {
+        /* try Supabase sb-*-auth-token fallback below */
+      }
+    }
+    const len = typeof localStorageRef.length === 'number' ? localStorageRef.length : 0;
+    if (len > 0 && typeof localStorageRef.key === 'function') {
+      for (let i = 0; i < len; i += 1) {
+        const key = localStorageRef.key(i);
+        if (key && /^sb-.*-auth-token$/.test(key)) {
+          const sbRaw = localStorageRef.getItem(key);
+          if (!sbRaw || sbRaw === '{}' || sbRaw === 'null') continue;
+          try {
+            const parsed = JSON.parse(sbRaw);
+            if (parsed && (parsed.access_token || parsed.user)) return parsed;
+          } catch (_) {
+            /* skip malformed key */
+          }
+        }
+      }
+    } else if (typeof Object.keys === 'function') {
+      for (const key of Object.keys(localStorageRef)) {
+        if (/^sb-.*-auth-token$/.test(key)) {
+          const sbRaw = localStorageRef.getItem(key);
+          if (!sbRaw || sbRaw === '{}' || sbRaw === 'null') continue;
+          try {
+            const parsed = JSON.parse(sbRaw);
+            if (parsed && (parsed.access_token || parsed.user)) return parsed;
+          } catch (_) {
+            /* skip malformed key */
+          }
+        }
+      }
+    }
+    return null;
   } catch (_) {
-    return '';
+    return null;
   }
+}
+
+function readStoredAccessToken(localStorageRef) {
+  const parsed = readStoredAuthRecord(localStorageRef);
+  const token = typeof parsed?.access_token === 'string' ? parsed.access_token.trim() : '';
+  return token.length > 10 ? token : '';
+}
+
+export function computeSpotsSyncSignature(spots) {
+  if (!Array.isArray(spots) || spots.length === 0) return '';
+  return spots
+    .map((s) => `${String(s?.id || '')}:${String(s?.savedAt || '')}`)
+    .join('|')
+    .slice(0, 1024);
 }
 
 export function sanitizeGuestSpots(rawList) {
@@ -137,7 +187,6 @@ export async function syncGuestSavedSpotsToCloud(deps = {}) {
   if (spotsSyncInflight && !deps.fetch) return false;
 
   try {
-    if (sessionStore.getItem(SPOTS_SYNCED_SESSION_KEY)) return false;
     const accessToken = readStoredAccessToken(localStore);
     if (!accessToken) return false;
 
@@ -146,6 +195,16 @@ export async function syncGuestSavedSpotsToCloud(deps = {}) {
     const parsedSpots = JSON.parse(rawSpots);
     const spots = sanitizeGuestSpots(parsedSpots);
     if (spots.length === 0) return false;
+
+    const syncSignature = computeSpotsSyncSignature(spots);
+    const prevSig = sessionStore.getItem(SPOTS_SYNCED_SIGNATURE_KEY);
+    const prevSynced = sessionStore.getItem(SPOTS_SYNCED_SESSION_KEY);
+    if (prevSig && prevSig === syncSignature) {
+      return false;
+    }
+    if (!prevSig && prevSynced === '1' && spots.length <= 1) {
+      return false;
+    }
 
     const payload = {
       toolId: 'calculator-saved-spots',
@@ -195,6 +254,9 @@ export async function syncGuestSavedSpotsToCloud(deps = {}) {
 
       try {
         sessionStore.setItem(SPOTS_SYNCED_SESSION_KEY, '1');
+        if (syncSignature) {
+          sessionStore.setItem(SPOTS_SYNCED_SIGNATURE_KEY, syncSignature);
+        }
       } catch (_) {
         /* ignore storage restrictions */
       }
@@ -236,6 +298,13 @@ const UNLOCK_COPY_MAP = {
   'editorial-wire': 'Weekly GTO Strategy Polls, Full Wire Archives & Pro Alerts Are Now Active.',
   'masthead': 'Your Free Smarter.Poker Pro Console, 107 GTO Games & Live Venue Intel Are Active.',
   'returning-guest-sync': 'Welcome Back - Your Saved Spots Are Synced & Your Free 30-Day VIP Offer Is Ready.',
+  'google-one-tap': 'One-Tap Sign-In Complete - Your Free Account, Saved Spots & 107 GTO Games Are Active.',
+  'guest-bar': 'Your Free Smarter.Poker Account Is Active - Explore 107 GTO Drills, Tools & Live Rooms.',
+  'engaged-tools': 'Your Interactive Poker Tool Workspace & Cloud Spot Sync Are Now Unlocked.',
+  'engaged-learn': 'Your Poker Strategy Library, Saved Study Notes & 107 GTO Games Are Now Unlocked.',
+  'engaged-venues': 'Live Poker Room Alerts, Saved Cardrooms & Tournament Schedules Are Now Active.',
+  'engaged-seo': 'Your Free Smarter.Poker Account Is Active With Full Tools, Ranges & Live Room Tracking.',
+  'hand-paste-teaser': 'Your Pasted Hand Is Saved To Cloud - Continue Your Multi-Street GTO Breakdown Free.',
 };
 
 export function buildDay0ChecklistState({ savedSpotCount = 0, completedIds = [] } = {}) {
@@ -345,14 +414,7 @@ function readCompletedDay0Wins() {
 
 function hasStoredAuthSession() {
   if (typeof window === 'undefined') return false;
-  try {
-    const raw = window.localStorage.getItem('smarter-poker-auth');
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    return Boolean(parsed && (parsed.access_token || parsed.user));
-  } catch (_) {
-    return false;
-  }
+  return Boolean(readStoredAuthRecord(window.localStorage));
 }
 
 function readStoredMemberIdentity() {
@@ -360,9 +422,8 @@ function readStoredMemberIdentity() {
   let userId = '';
   let playerNumber = null;
   try {
-    const rawAuth = window.localStorage.getItem('smarter-poker-auth');
-    if (rawAuth) {
-      const parsed = JSON.parse(rawAuth);
+    const parsed = readStoredAuthRecord(window.localStorage);
+    if (parsed) {
       const user = parsed?.user || null;
       if (user?.id) userId = String(user.id);
       const authPlayerNum =
