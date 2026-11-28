@@ -218,12 +218,6 @@ import {
 // 2026-05-07 - Lucide icons replace emoji in the menu surface (UI-UX-Pro-Max no-emoji-icons rule)
 import {
   Target,
-  Zap,
-  Bomb,
-  Puzzle,
-  Dices,
-  Crosshair,
-  Swords,
   Calendar,
   Trophy,
   Lock,
@@ -309,24 +303,55 @@ const SD_ICE = '#86daff';
 const SD_COBALT = '#1981ec';
 
 const MODES = [
-  { key: 'range', label: 'Range', Icon: Target, color: SD_ICE, desc: 'Authored Range Practice' },
-  { key: 'speed', label: 'Speed Drill', Icon: Zap, color: SD_ICE, desc: 'Beat The Clock' },
-  { key: 'pressure', label: 'Pressure', Icon: Bomb, color: SD_ICE, desc: 'Defuse The Bomb' },
-  { key: 'pattern', label: 'Pattern', Icon: Puzzle, color: SD_ICE, desc: 'Read The Range' },
-  { key: 'mixed', label: 'Mixed', Icon: Dices, color: SD_ICE, desc: 'Dial Frequencies' },
+  {
+    key: 'range',
+    label: 'Range',
+    color: SD_ICE,
+    desc: 'Authored Range Practice',
+    art: '/images/smarterdesign/preflop-modes/range.webp',
+    featured: true,
+  },
+  {
+    key: 'speed',
+    label: 'Speed Drill',
+    color: SD_ICE,
+    desc: 'Beat The Clock',
+    art: '/images/smarterdesign/preflop-modes/speed.webp',
+  },
+  {
+    key: 'pressure',
+    label: 'Pressure',
+    color: SD_ICE,
+    desc: 'Defuse The Bomb',
+    art: '/images/smarterdesign/preflop-modes/pressure.webp',
+  },
+  {
+    key: 'pattern',
+    label: 'Pattern',
+    color: SD_ICE,
+    desc: 'Read The Range',
+    art: '/images/smarterdesign/preflop-modes/pattern.webp',
+  },
+  {
+    key: 'mixed',
+    label: 'Mixed',
+    color: SD_ICE,
+    desc: 'Dial Frequencies',
+    art: '/images/smarterdesign/preflop-modes/mixed.webp',
+  },
   {
     key: 'spot',
     label: 'Spot Trainer',
-    Icon: Crosshair,
     color: SD_ICE,
     desc: 'Full Hand Trees',
+    art: '/images/smarterdesign/preflop-modes/spot.webp',
   },
   {
     key: 'tournament',
     label: 'Local VS',
-    Icon: Swords,
     color: SD_ICE,
     desc: 'Simulated Practice',
+    art: '/images/smarterdesign/preflop-modes/local-vs.webp',
   },
 ];
 const EXTRA_MODES = [
@@ -336,7 +361,7 @@ const EXTRA_MODES = [
 
 const MODE_CARDS = {
   speed: {
-    Icon: Zap,
+    art: '/images/smarterdesign/preflop-modes/speed.webp',
     title: 'Speed Drill',
     color: SD_ICE,
     gradient: [SD_COBALT, SD_ICE],
@@ -352,7 +377,7 @@ const MODE_CARDS = {
     btn: 'Start Speed Drill',
   },
   pressure: {
-    Icon: Bomb,
+    art: '/images/smarterdesign/preflop-modes/pressure.webp',
     title: 'Pressure Cooker',
     color: SD_ICE,
     gradient: [SD_COBALT, SD_ICE],
@@ -368,7 +393,7 @@ const MODE_CARDS = {
     btn: 'Start Pressure Cooker',
   },
   pattern: {
-    Icon: Puzzle,
+    art: '/images/smarterdesign/preflop-modes/pattern.webp',
     title: 'Pattern Recognition',
     color: SD_ICE,
     gradient: [SD_COBALT, SD_ICE],
@@ -384,7 +409,7 @@ const MODE_CARDS = {
     btn: 'Start Pattern Recognition',
   },
   mixed: {
-    Icon: Dices,
+    art: '/images/smarterdesign/preflop-modes/mixed.webp',
     title: 'Mixed Strategy',
     color: SD_ICE,
     gradient: [SD_COBALT, SD_ICE],
@@ -400,7 +425,7 @@ const MODE_CARDS = {
     btn: 'Start Mixed Trainer',
   },
   spot: {
-    Icon: Crosshair,
+    art: '/images/smarterdesign/preflop-modes/spot.webp',
     title: 'Spot Trainer',
     color: SD_ICE,
     gradient: [SD_COBALT, SD_ICE],
@@ -416,7 +441,7 @@ const MODE_CARDS = {
     btn: 'Start Spot Trainer',
   },
   tournament: {
-    Icon: Swords,
+    art: '/images/smarterdesign/preflop-modes/local-vs.webp',
     title: 'Local VS Practice',
     color: SD_ICE,
     gradient: [SD_COBALT, SD_ICE],
@@ -522,8 +547,13 @@ function DailyLocalPracticeCard({ challenge, loading, onPlay }) {
         aria-labelledby="preflop-daily-title"
         data-tutorial="daily"
       >
-        <div className="preflop-daily-card-mark" aria-hidden>
-          <Calendar size={21} />
+        <div className="preflop-daily-card-mark" aria-hidden="true">
+          <img
+            src="/images/smarterdesign/preflop-modes/daily-emblem.webp"
+            alt=""
+            width={56}
+            height={56}
+          />
         </div>
         <div className="preflop-daily-card-copy">
           <span>Daily Local Practice</span>
@@ -544,45 +574,47 @@ function DailyLocalPracticeCard({ challenge, loading, onPlay }) {
       aria-labelledby="preflop-daily-title"
       data-tutorial="daily"
     >
-      <div className="preflop-daily-card-mark" aria-hidden>
-        <Calendar size={21} />
+      <div className="preflop-daily-card-mark" aria-hidden="true">
+        <img
+          src="/images/smarterdesign/preflop-modes/daily-emblem.webp"
+          alt=""
+          width={56}
+          height={56}
+        />
       </div>
       <div className="preflop-daily-card-copy">
         <span>Daily Local Practice</span>
         <h2 id="preflop-daily-title">
           {challenge.title || `Level ${challenge.level || 1} Practice`}
         </h2>
-        <p>
-          This Unsigned Drill Does Not Record Challenge Completion, Streaks, Rankings, Or Diamond
-          Rewards.
-        </p>
       </div>
       <div className="preflop-daily-card-metrics">
         <div>
-          <Target size={15} aria-hidden />
           <span>
             <small>Mode</small>
             <strong>{challenge.game_mode || 'Range Lab'}</strong>
           </span>
         </div>
         <div>
-          <Clock3 size={15} aria-hidden />
           <span>
-            <small>Practice Goal</small>
+            <small>Goal</small>
             <strong>{target.toFixed(target % 1 ? 1 : 0)}% Accuracy</strong>
           </span>
         </div>
         <div>
-          <Gem size={15} aria-hidden />
           <span>
             <small>Settlement</small>
-            <strong>Local Practice Only</strong>
+            <strong>Local Only</strong>
           </span>
         </div>
       </div>
       <button type="button" onClick={onPlay}>
         Start Local Practice <ChevronRight size={17} aria-hidden />
       </button>
+      <p className="preflop-daily-card-note">
+        This Unsigned Drill Does Not Record Challenge Completion, Streaks, Rankings, Or Diamond
+        Rewards.
+      </p>
     </section>
   );
 }
@@ -597,6 +629,7 @@ export default function MemoryGamesPage() {
   const userId = user?.id;
   const containerRef = useRef(null);
   const labRef = useRef(null);
+  const launchCardRef = useRef(null);
   const haptic = useHaptics();
   const online = useOnlineStatus();
 
@@ -1798,6 +1831,10 @@ export default function MemoryGamesPage() {
     }
   }
 
+  const visibleSuggestions = lobbySuggestions.filter(
+    (suggestion) => !(dailyChallenge && suggestion.actionType === 'daily_challenge')
+  );
+
   const leaderboardRows = leaderboardData.map((entry, idx) => ({
     ...entry,
     id: entry.user_id || idx,
@@ -1819,12 +1856,17 @@ export default function MemoryGamesPage() {
         canonical="/hub/preflop-charts"
         jsonLd={PREFLOP_SCHEMA}
       />
-      {/* The Daily Local Practice card is the largest thing on a phone's first
-          screen, and its art is a CSS background the browser only finds after
-          building that card: it painted at ~3.2s on a cold visit, over the
-          2.5s phone budget. Fetch it with the document instead (2026-10-12). */}
+      {/* Preload the featured Range Lab mode card artwork so the hero visual
+          paints immediately with the first frame on mobile and desktop. */}
       <Head>
-        <link key="preflop-daily-art" rel="preload" as="image" href="/images/lobby-pods/daily.webp" type="image/webp" fetchPriority="high" />
+        <link
+          key="preflop-range-hero-art"
+          rel="preload"
+          as="image"
+          href="/images/smarterdesign/preflop-modes/range.webp"
+          type="image/webp"
+          fetchPriority="high"
+        />
       </Head>
 
     <PageTransition disableInitialAnimation>
@@ -1900,130 +1942,10 @@ export default function MemoryGamesPage() {
                     tutorialTarget="subnav"
                   />
 
-                  {/* Daily Challenge Card (tutorial target: daily) */}
-                  <DailyLocalPracticeCard
-                    challenge={dailyChallenge}
-                    loading={challengeLoading && !dailyChallenge}
-                    onPlay={startDailyPractice}
-                  />
-
-                  {/* Smart Practice Card - Adaptive Training (tutorial target: jarvis) */}
-                  <section
-                    className="preflop-smart-practice"
-                    aria-labelledby="smart-practice-title"
-                    data-tutorial="jarvis"
-                  >
-                    <div className="preflop-jarvis-medallion" aria-hidden="true">
-                      <img src="/images/jarvis-avatar-new.webp" alt="" />
-                    </div>
-                    <div className="preflop-smart-copy">
-                      <div className="preflop-panel-kicker">
-                        <BrainCircuit size={15} aria-hidden /> AI Training Link
-                      </div>
-                      <h2 id="smart-practice-title">Smart Practice</h2>
-                      <p>
-                        {userId
-                          ? 'Jarvis Analyzes Your History And Creates Personalized Training.'
-                          : 'Sign In And Jarvis Analyzes Your History, Builds Personalized Drills And Explains Every Mistake.'}
-                      </p>
-
-                      {/* Weak Spots Display */}
-                      {weakSpots.length > 0 && (
-                        <div className="preflop-weak-spots">
-                          <div className="preflop-weak-label">Areas To Improve</div>
-                          {weakSpots.slice(0, 2).map((spot, i) => (
-                            <div key={i} className="preflop-weak-row">
-                              <span>{spot.area}</span>
-                              <span>{spot.errorCount} Errors</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={startAdaptiveTraining}
-                      disabled={adaptiveLoading}
-                      className="preflop-primary-cta"
-                    >
-                      <span>
-                        {adaptiveLoading
-                          ? 'Generating...'
-                          : !userId
-                            ? 'Sign In For Smart Practice'
-                            : weakSpots.length > 0
-                              ? `Train ${weakSpots[0]?.area}`
-                              : 'Start Smart Practice'}
-                      </span>
-                      <ChevronRight size={20} aria-hidden />
-                    </button>
-                  </section>
-
-                  {/* Jarvis Suggestions Panel */}
-                  {userId && lobbySuggestions.length > 0 && (
-                    <section
-                      className="preflop-suggestions"
-                      aria-labelledby="jarvis-suggestions-title"
-                    >
-                      <div className="preflop-suggestions-title" id="jarvis-suggestions-title">
-                        Jarvis Suggestions
-                      </div>
-                      <div className="preflop-suggestions-list">
-                        {lobbySuggestions.map((suggestion, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => {
-                              haptic('light');
-                              if (suggestion.actionType === 'daily_challenge') {
-                                if (dailyChallenge) {
-                                  startDailyPractice();
-                                } else {
-                                  loadDailyChallenge();
-                                }
-                              } else if (suggestion.actionType === 'start_level') {
-                                const suggestedLevel = Number(suggestion.levelId);
-                                if (LEVELS.some((level) => level.level === suggestedLevel)) {
-                                  startGame(suggestedLevel);
-                                }
-                              } else if (suggestion.actionType === 'adaptive_training') {
-                                startAdaptiveTraining();
-                              } else if (suggestion.actionType === 'quick_game') {
-                                startGame(currentLevel);
-                              } else if (
-                                suggestion.actionType === 'position_training' &&
-                                suggestion.position
-                              ) {
-                                const suggestedFilters = {
-                                  ...scenarioFilters,
-                                  position: suggestion.position,
-                                };
-                                setScenarioFilters(suggestedFilters);
-                                startGame(currentLevel, suggestedFilters);
-                              }
-                            }}
-                            className="preflop-suggestion-row"
-                          >
-                            <span>
-                              {suggestion.actionType === 'daily_challenge'
-                                ? "Practice Today's Posted Range Assignment Locally."
-                                : suggestion.message}
-                            </span>
-                            <span>
-                              {suggestion.actionType === 'daily_challenge'
-                                ? 'Start Local Practice'
-                                : suggestion.action}
-                              <ChevronRight size={15} aria-hidden />
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                  )}
-
-                  {/* Game Mode Selector (tutorial target: mode-grid). A wrapping
-                                grid at every width: every mode card is always visible. */}
+                  {/* Game Mode Selector (tutorial target: mode-grid). Bespoke visual
+                      mode deck first so players can pick a drill immediately without
+                      scrolling past walls of text. Range spans full width above a
+                      balanced 2x3 (phone) / 3x2 (desktop) grid. */}
                   <div
                     className="preflop-mode-rail"
                     aria-label="Training modes"
@@ -2038,16 +1960,34 @@ export default function MemoryGamesPage() {
                           onClick={() => {
                             haptic('light');
                             setGameType(m.key);
+                            if (m.key !== 'range' && typeof window !== 'undefined') {
+                              window.requestAnimationFrame(() => {
+                                launchCardRef.current?.scrollIntoView({
+                                  behavior: 'smooth',
+                                  block: 'nearest',
+                                });
+                              });
+                            }
                           }}
-                          className={`preflop-mode-card${active ? ' is-active' : ''}`}
+                          className={`preflop-mode-card${m.featured ? ' is-featured' : ''}${active ? ' is-active' : ''}`}
                           style={{ '--mode-accent': m.color }}
                           aria-pressed={active}
                         >
-                          <span className="preflop-mode-icon">
-                            <m.Icon size={23} aria-hidden />
+                          <span className="preflop-mode-media" aria-hidden="true">
+                            <img
+                              src={m.art}
+                              alt=""
+                              width={640}
+                              height={360}
+                              loading={m.featured ? 'eager' : 'lazy'}
+                              decoding="async"
+                            />
                           </span>
-                          <span className="preflop-mode-label">{m.label}</span>
-                          <span className="preflop-mode-desc">{m.desc}</span>
+                          <span className="preflop-mode-scrim" aria-hidden="true" />
+                          <span className="preflop-mode-copy">
+                            <span className="preflop-mode-label">{m.label}</span>
+                            <span className="preflop-mode-desc">{m.desc}</span>
+                          </span>
                         </button>
                       );
                     })}
@@ -2082,6 +2022,7 @@ export default function MemoryGamesPage() {
                   {launchCard && (
                     <div
                       key={gameType}
+                      ref={launchCardRef}
                       className="preflop-launch-card"
                       style={{
                         '--launch-color': launchCard.color,
@@ -2089,76 +2030,86 @@ export default function MemoryGamesPage() {
                         '--launch-to': launchCard.gradient[1],
                       }}
                     >
-                      <div className="preflop-launch-difficulty">
-                        {launchCard.difficulty}
-                      </div>
-                      <div className="preflop-launch-icon" aria-hidden="true">
-                        <launchCard.Icon size={44} />
-                      </div>
-                      <h2 className="preflop-launch-title">{launchCard.title}</h2>
-                      <p className="preflop-launch-desc">{launchCard.desc}</p>
-
-                      <div className="preflop-launch-stats">
-                        {launchCard.stats.map((s, i) => (
-                          <div key={i}>
-                            <span>{s.label}</span>
-                            <strong>{s.value}</strong>
-                          </div>
-                        ))}
-                      </div>
-
-                      {personalBest && (
-                        <div className="preflop-launch-best">
-                          <Medal size={16} aria-hidden />
-                          <span>Local Best</span>
-                          <strong>{personalBest.score}</strong>
-                          {personalBest.grade && (
-                            <em
-                              style={{
-                                background:
-                                  {
-                                    S: '#86daff22',
-                                    A: '#22C55E22',
-                                    B: '#3B82F622',
-                                    C: '#bdd0e222',
-                                    D: '#EF444422',
-                                  }[personalBest.grade] || '#fff1',
-                                color:
-                                  {
-                                    S: '#86daff',
-                                    A: '#22C55E',
-                                    B: '#3B82F6',
-                                    C: '#bdd0e2',
-                                    D: '#EF4444',
-                                  }[personalBest.grade] || '#fff',
-                              }}
-                            >
-                              {personalBest.grade}
-                            </em>
-                          )}
-                          {personalBest.plays && <span>{personalBest.plays} Plays</span>}
+                      <div className="preflop-launch-hero">
+                        <img
+                          src={launchCard.art}
+                          alt=""
+                          width={640}
+                          height={360}
+                          decoding="async"
+                        />
+                        <div className="preflop-launch-hero-scrim" aria-hidden="true" />
+                        <div className="preflop-launch-difficulty">
+                          {launchCard.difficulty}
                         </div>
-                      )}
+                      </div>
 
-                      <button
-                        type="button"
-                        className="preflop-launch-button"
-                        onClick={() => {
-                          haptic('medium');
-                          if (
-                            PREFLOP_ONLY_LOCAL_MODES.has(launchCard.mode) &&
-                            Number(currentLevel) > 7
-                          ) {
-                            toast.info(
-                              'This Local Mode Uses The Level 7 Preflop Range Catalog. Postflop Levels Continue In Verified Spot Trainer.',
-                              5000
-                            );
-                          }
-                          setMode(launchCard.mode);
-                        }}
-                      >
-                        {launchCard.btn}
-                      </button>
+                      <div className="preflop-launch-body">
+                        <h2 className="preflop-launch-title">{launchCard.title}</h2>
+                        <p className="preflop-launch-desc">{launchCard.desc}</p>
+
+                        <div className="preflop-launch-stats">
+                          {launchCard.stats.map((s, i) => (
+                            <div key={i}>
+                              <span>{s.label}</span>
+                              <strong>{s.value}</strong>
+                            </div>
+                          ))}
+                        </div>
+
+                        {personalBest && (
+                          <div className="preflop-launch-best">
+                            <Medal size={16} aria-hidden />
+                            <span>Local Best</span>
+                            <strong>{personalBest.score}</strong>
+                            {personalBest.grade && (
+                              <em
+                                style={{
+                                  background:
+                                    {
+                                      S: '#86daff22',
+                                      A: '#22C55E22',
+                                      B: '#3B82F622',
+                                      C: '#bdd0e222',
+                                      D: '#EF444422',
+                                    }[personalBest.grade] || '#fff1',
+                                  color:
+                                    {
+                                      S: '#86daff',
+                                      A: '#22C55E',
+                                      B: '#3B82F6',
+                                      C: '#bdd0e2',
+                                      D: '#EF4444',
+                                    }[personalBest.grade] || '#fff',
+                                }}
+                              >
+                                {personalBest.grade}
+                              </em>
+                            )}
+                            {personalBest.plays && <span>{personalBest.plays} Plays</span>}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          className="preflop-launch-button"
+                          onClick={() => {
+                            haptic('medium');
+                            if (
+                              PREFLOP_ONLY_LOCAL_MODES.has(launchCard.mode) &&
+                              Number(currentLevel) > 7
+                            ) {
+                              toast.info(
+                                'This Local Mode Uses The Level 7 Preflop Range Catalog. Postflop Levels Continue In Verified Spot Trainer.',
+                                5000
+                              );
+                            }
+                            setMode(launchCard.mode);
+                          }}
+                        >
+                          {launchCard.btn}
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -2241,7 +2192,14 @@ export default function MemoryGamesPage() {
                   {gameType === 'daily' && (
                     <div className="preflop-board-panel is-green">
                       <div className="preflop-board-heading">
-                        <Calendar size={40} aria-hidden />
+                        <img
+                          className="preflop-board-emblem"
+                          src="/images/smarterdesign/preflop-modes/daily-emblem.webp"
+                          alt=""
+                          width={56}
+                          height={56}
+                          decoding="async"
+                        />
                         <h2>Daily Local Practice</h2>
                         <p>
                           Practice The Posted Assignment For Today Without Changing Your Account
@@ -2256,7 +2214,6 @@ export default function MemoryGamesPage() {
                       ) : dailyChallenge ? (
                         <div className="preflop-board-challenge">
                           <div className="preflop-board-challenge-head">
-                            <Target size={28} aria-hidden />
                             <div>
                               <strong>{dailyChallenge.title || "Today's Practice"}</strong>
                               <span>
@@ -2311,6 +2268,137 @@ export default function MemoryGamesPage() {
                       </div>
                     </div>
                   )}
+
+                  {/* Today & Coach Deck: Daily Assignment + Smart Practice + Unique Jarvis Suggestions */}
+                  <div className="preflop-coach-deck">
+                    {/* Daily Challenge Card (tutorial target: daily) */}
+                    <DailyLocalPracticeCard
+                      challenge={dailyChallenge}
+                      loading={challengeLoading && !dailyChallenge}
+                      onPlay={startDailyPractice}
+                    />
+
+                    {/* Smart Practice Card - Adaptive Training (tutorial target: jarvis) */}
+                    <section
+                      className="preflop-smart-practice"
+                      aria-labelledby="smart-practice-title"
+                      data-tutorial="jarvis"
+                    >
+                      <div className="preflop-jarvis-medallion" aria-hidden="true">
+                        <img
+                          src="/images/smarterdesign/preflop-modes/jarvis-emblem.webp"
+                          alt=""
+                          width={72}
+                          height={72}
+                          decoding="async"
+                        />
+                      </div>
+                      <div className="preflop-smart-copy">
+                        <div className="preflop-panel-kicker">
+                          <BrainCircuit size={15} aria-hidden /> AI Training Link
+                        </div>
+                        <h2 id="smart-practice-title">Smart Practice</h2>
+                        <p>
+                          {userId
+                            ? 'Jarvis Analyzes Your History And Creates Personalized Training.'
+                            : 'Sign In And Jarvis Analyzes Your History, Builds Personalized Drills And Explains Every Mistake.'}
+                        </p>
+
+                        {/* Weak Spots Display */}
+                        {weakSpots.length > 0 && (
+                          <div className="preflop-weak-spots">
+                            <div className="preflop-weak-label">Areas To Improve</div>
+                            {weakSpots.slice(0, 2).map((spot, i) => (
+                              <div key={i} className="preflop-weak-row">
+                                <span>{spot.area}</span>
+                                <span>{spot.errorCount} Errors</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={startAdaptiveTraining}
+                        disabled={adaptiveLoading}
+                        className="preflop-primary-cta"
+                      >
+                        <span>
+                          {adaptiveLoading
+                            ? 'Generating...'
+                            : !userId
+                              ? 'Sign In For Smart Practice'
+                              : weakSpots.length > 0
+                                ? `Train ${weakSpots[0]?.area}`
+                                : 'Start Smart Practice'}
+                        </span>
+                        <ChevronRight size={20} aria-hidden />
+                      </button>
+                    </section>
+
+                    {/* Jarvis Suggestions Panel (deduplicated against Daily Local Practice card) */}
+                    {userId && visibleSuggestions.length > 0 && (
+                      <section
+                        className="preflop-suggestions"
+                        aria-labelledby="jarvis-suggestions-title"
+                      >
+                        <div className="preflop-suggestions-title" id="jarvis-suggestions-title">
+                          Jarvis Suggestions
+                        </div>
+                        <div className="preflop-suggestions-list">
+                          {visibleSuggestions.map((suggestion, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => {
+                                haptic('light');
+                                if (suggestion.actionType === 'daily_challenge') {
+                                  if (dailyChallenge) {
+                                    startDailyPractice();
+                                  } else {
+                                    loadDailyChallenge();
+                                  }
+                                } else if (suggestion.actionType === 'start_level') {
+                                  const suggestedLevel = Number(suggestion.levelId);
+                                  if (LEVELS.some((level) => level.level === suggestedLevel)) {
+                                    startGame(suggestedLevel);
+                                  }
+                                } else if (suggestion.actionType === 'adaptive_training') {
+                                  startAdaptiveTraining();
+                                } else if (suggestion.actionType === 'quick_game') {
+                                  startGame(currentLevel);
+                                } else if (
+                                  suggestion.actionType === 'position_training' &&
+                                  suggestion.position
+                                ) {
+                                  const suggestedFilters = {
+                                    ...scenarioFilters,
+                                    position: suggestion.position,
+                                  };
+                                  setScenarioFilters(suggestedFilters);
+                                  startGame(currentLevel, suggestedFilters);
+                                }
+                              }}
+                              className="preflop-suggestion-row"
+                            >
+                              <span>
+                                {suggestion.actionType === 'daily_challenge'
+                                  ? "Practice Today's Posted Range Assignment Locally."
+                                  : suggestion.message}
+                              </span>
+                              <span>
+                                {suggestion.actionType === 'daily_challenge'
+                                  ? 'Start Local Practice'
+                                  : suggestion.action}
+                                <ChevronRight size={15} aria-hidden />
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                  </div>
 
                   {/* Level Grid - Only show for Range Memory */}
                   {gameType === 'range' && (

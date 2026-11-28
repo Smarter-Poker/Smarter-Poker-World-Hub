@@ -182,3 +182,35 @@ test('signed-in pass: no leftover gold or violet tokens, chrome SEO block, FAQ i
   assert.match(stats, /className="preflop-session-time"/);
 });
 
+test('visual and UX overhaul: bespoke mode art, centered Jarvis emblem, no rotated daily diamond, balanced featured grid', () => {
+  const modeArt = [
+    'range.webp',
+    'speed.webp',
+    'pressure.webp',
+    'pattern.webp',
+    'mixed.webp',
+    'spot.webp',
+    'local-vs.webp',
+    'daily-emblem.webp',
+    'jarvis-emblem.webp',
+  ];
+  for (const file of modeArt) {
+    assert.ok(
+      fs.existsSync(path.join(ROOT, 'public/images/smarterdesign/preflop-modes', file)),
+      `bespoke artwork ${file} exists on disk`,
+    );
+    assert.match(
+      PAGE,
+      new RegExp(`/images/smarterdesign/preflop-modes/${file.replace('.', '\\.')}`),
+      `pages/hub/memory-games.js references ${file}`,
+    );
+  }
+  assert.doesNotMatch(PAGE, /<m\.Icon\s+size=\{23\}/, 'mode cards use bespoke artwork instead of wireframe icons');
+  assert.doesNotMatch(PAGE, /<launchCard\.Icon\b/, 'launch card uses bespoke hero artwork instead of a wireframe icon');
+  assert.match(PAGE, /className="preflop-launch-hero"/, 'launch card renders full-bleed hero media');
+  assert.match(LAYER, /\.preflop-mode-card\.is-featured\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/, 'featured Range card spans full width to avoid an orphan card');
+  assert.match(LAYER, /\.preflop-jarvis-medallion img\s*\{[^}]*object-fit:\s*cover/, 'Jarvis emblem fills its circular chrome frame cleanly');
+  assert.doesNotMatch(LAYER, /translate\(-16%,\s*-18%\)/, 'broken Jarvis offset transform stays retired');
+  assert.doesNotMatch(LAYER, /\.preflop-daily-card-mark\s*\{[^}]*rotate\(45deg\)/, 'rotated wireframe daily diamond stays retired');
+});
+
