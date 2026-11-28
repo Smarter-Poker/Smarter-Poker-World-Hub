@@ -59,6 +59,7 @@ import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
+import './the-required-browser-gates-always-report.law.test.mjs';
 import './aeo-video-library-schema.test.mjs';
 import './llms-corpus-parity.law.test.mjs';
 import './phase31-security-txt.test.mjs';
