@@ -766,7 +766,7 @@ export function buildHabitDigestEmail({
 /**
  * Day-25 VIP Trial Graduation email for phone-verified organic users whose
  * Free 30-Day VIP welcome window is wrapping up. Links cleanly to
- * `${origin}/hub/vip?src=vip-trial-day25` with honest saved spot count only
+ * `${origin}/hub/vip-membership?src=vip-trial-day25` with honest saved spot count only
  * when `savedSpotCount > 0`, zero fabricated stats, zero em/en dashes,
  * Title Case headings, zero banned gold, and zero PII.
  */
@@ -787,7 +787,7 @@ export function buildVipTrialGraduationEmail({
       : 'Your 30-day free VIP access wraps up soon - keep unlimited GTO training, solver tools, and live poker features.',
   );
 
-  const ctaUrl = `${origin}/hub/vip?src=vip-trial-day25`;
+  const ctaUrl = `${origin}/hub/vip-membership?src=vip-trial-day25`;
   const secondaryCtaUrl = `${origin}/hub?src=vip-trial-day25`;
 
   const intro =
