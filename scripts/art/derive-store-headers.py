@@ -13,6 +13,8 @@ script cuts every runtime asset from them:
 
     python3 scripts/art/derive-store-headers.py <repo-root> .agent/art/store-headers
 """
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -124,6 +126,29 @@ def main():
         scene(c).save(OUT / f'{name}-scene.webp', 'WEBP', quality=80, method=6)
         phone_scene(c, name).save(OUT / f'{name}-scene-phone.webp', 'WEBP', quality=78, method=6)
         print(name)
+    write_manifest()
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def write_manifest():
+    # Ties the committed art to the exact script (crops, lifts, fades) and
+    # masters that produced it. __tests__/store-header-art-manifest.test.mjs
+    # fails if either the script or any output changes without a re-derive,
+    # which is how #3285 once shipped an older Diamonds seal.
+    files = {}
+    for name in NAMES:
+        for suffix in ('seal', 'scene', 'scene-phone'):
+            rel = f'public/images/smarterdesign/headers/{name}-{suffix}.webp'
+            files[rel] = sha256(ROOT / rel)
+    manifest = {
+        'script': {'scripts/art/derive-store-headers.py': sha256(Path(__file__).resolve())},
+        'masters': {f'.agent/art/store-headers/{p.name}': sha256(p) for p in sorted(MASTERS.glob('*.jpg'))},
+        'files': files,
+    }
+    (ROOT / 'scripts/art/store-headers.manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
 
 if __name__ == '__main__':

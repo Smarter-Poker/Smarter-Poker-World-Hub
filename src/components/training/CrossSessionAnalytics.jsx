@@ -22,6 +22,7 @@
 import React, { useState, useMemo, useCallback, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { detectLeaks } from '../../engines/LeakDetector';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 // ●● Time Range Selector ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
@@ -149,7 +150,7 @@ const PositionHeatmap = memo(({ sessions, positionAccuracy }) => {
                             {(acc * 100).toFixed(0)}%
                         </div>
                         <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                            {p.total} Hands
+                            {countLabel(p.total, 'Hand')}
                         </div>
                     </div>
                 );

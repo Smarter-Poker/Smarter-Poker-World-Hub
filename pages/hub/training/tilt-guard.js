@@ -22,6 +22,7 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // TRAIN-CSS-MOTION-ADOPT-28 - durations routed through MOTION tokens matched to
 // --sp-motion-* CSS contract (TRAIN-CSS-MOTION-1). Values kept in seconds.
 const MOTION = { fast: 0.12, standard: 0.2, slow: 0.32, glacial: 0.52 };
@@ -388,7 +389,7 @@ export default function TiltGuardPage() {
               {/* Trend Chart (simple bar chart) */}
               {tiltData.trend.length > 0 && (
                 <section className={`sd-panel ${st.panel}`} aria-labelledby="tilt-trend-title">
-                  <h2 id="tilt-trend-title" className={st.title}>Accuracy Trend (Last {tiltData.trend.length} Sessions)</h2>
+                  <h2 id="tilt-trend-title" className={st.title}>Accuracy Trend (Last {countLabel(tiltData.trend.length, 'Session')})</h2>
                   <div className={st.bars} role="img" aria-label={`Accuracy by session: ${tiltData.trend.map((t) => `${t.accuracy}%`).join(', ')}`}>
                     {tiltData.trend.map((t, i) => (
                       <div key={i} className={st.barCol}>

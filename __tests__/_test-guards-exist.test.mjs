@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
+import './training-counts-agree-with-their-number.test.mjs';
 import './image-header-scene-is-sized-for-the-device.test.mjs';
 import './video-library-breadcrumbs.test.mjs';
 import './video-library-mobile-phase8-delivery.test.mjs';
@@ -1041,6 +1042,7 @@ import './trivia-phase5-launch-polish.test.mjs';
 import './trivia-question-bank-cleanup-migration.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
+import './store-header-art-manifest.test.mjs';
 import './the-live-stream-sdk-stays-off-pages-that-never-stream.law.test.mjs';
 import './the-open-command-menu-paints-above-the-header.law.test.mjs';
 import './the-citation-box-loads-its-solver-on-demand.law.test.mjs';
@@ -1082,6 +1084,7 @@ import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
 import './the-build-compiles-in-a-worker.law.test.mjs';
 import './bankroll-chart-ticks-in-display-currency.test.mjs';
+import './repo-traps-stay-fixed.law.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
 

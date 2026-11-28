@@ -150,6 +150,9 @@ export default function Wishlist() {
       if (!attemptIsCurrent()) return;
       let catalogById = {};
       try {
+        // The wishlist rows come from wishlistService under the signed-in
+        // session above; this catalog read only enriches them for display.
+        // public-api: /api/store/merch-catalog is PUBLIC (no user, no token; see its header).
         const response = await fetch('/api/store/merch-catalog', {
           headers: { Accept: 'application/json' },
           signal: controller.signal,

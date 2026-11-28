@@ -38,6 +38,7 @@ import {
   fetchPublicTrainingLeaderboardSeed,
   requestOrigin,
 } from '../../../src/lib/training/publicLeaderboardSeed.mjs';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 
 // A Googlebot crawl measured this page at 130 words because the rankings
@@ -343,7 +344,7 @@ export default function TrainingLeaderboard({ seed = null }) {
                     {isVolumeSort
                       ? 'Ranked By Most Correct'
                       : minQuestions
-                        ? `Ranked By Accuracy · ${minQuestions}+ Verified`
+                        ? `Ranked By Accuracy · ${minQuestions}+ Answers`
                         : 'Ranked By Accuracy'}
                   </span>
                 </div>
@@ -352,7 +353,7 @@ export default function TrainingLeaderboard({ seed = null }) {
                     <Fragment key={entry.userId || `rank-${entry.rank}`}>
                       {!isVolumeSort && index === firstProvisional && (
                         <div className={sd.boardDivider} role="separator" data-provisional-divider="true">
-                          Provisional · Fewer Than {entry.minQuestions || minQuestions} Verified, Ordered By Correct
+                          Provisional · Fewer Than {countLabel(entry.minQuestions || minQuestions, 'Answer')}, Ordered By Correct Answers
                         </div>
                       )}
                       <LeaderboardEntry

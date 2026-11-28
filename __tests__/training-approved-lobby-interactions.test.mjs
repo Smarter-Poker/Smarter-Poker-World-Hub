@@ -8,6 +8,7 @@ import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
 import * as lobbyFilters from '../src/lib/training/trainingLobbyFilter.mjs';
 import * as trainingPresets from '../src/lib/training/trainingPresets.mjs';
 import * as leaderboardQualification from '../src/lib/training/leaderboardQualification.mjs';
+import * as countLabelModule from '../src/lib/format/countLabel.mjs';
 
 const require = createRequire(import.meta.url);
 const React = require('react');
@@ -44,6 +45,7 @@ function loadComponent(name) {
     if (specifier.endsWith('/trainingPresets.mjs')) return trainingPresets;
     if (specifier.endsWith('/leaderboardQualification.mjs')) return leaderboardQualification;
     if (specifier === '../../../lib/authUtils') return { getAuthUser: () => null, authedFetch: async () => ({ ok: false }) };
+    if (specifier.endsWith('/format/countLabel.mjs')) return countLabelModule;
     if (specifier.startsWith('./')) return loadComponent(specifier.slice(2));
     assert.fail(`Unexpected dependency in ${name}: ${specifier}`);
   };
