@@ -25,6 +25,7 @@ import TrainerEmptyState from '../../../src/components/training/TrainerEmptyStat
 import { TrainingConsoleSkeleton } from '../../../src/components/training/console/TrainingConsoleStates';
 import sd from '../../../src/styles/training/training-journey-sd.module.css';
 import { deriveTrainingSessionAccuracy } from '../../../src/lib/training/sessionEvidence.mjs';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 
 
@@ -419,7 +420,7 @@ export default function TrainingProgress() {
             <StatCard
               iconKind="streak"
               label="Current Streak"
-              value={`${stats.streak} Days`}
+              value={`${countLabel(stats.streak, 'Day')}`}
               tone={stats.streak >= 3 ? 'ice' : undefined}
             />
           </div>

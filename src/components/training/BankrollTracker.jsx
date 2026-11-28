@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 // ●●● SAMPLE SESSION DATA ●●●
 const INITIAL_SESSIONS = [
@@ -280,7 +281,7 @@ export default function BankrollTracker() {
         {/* Session Log */}
         <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 8, padding: 12 }}>
           <div style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
-            Session Log ({sessions.length} Sessions, {stats.totalHours.toFixed(1)}hrs)
+            Session Log ({countLabel(sessions.length, 'Session')}, {stats.totalHours.toFixed(1)}hrs)
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '80px 60px 60px 60px 60px 1fr', gap: 4, marginBottom: 6 }}>
             {['Date', 'Stakes', 'Buy-In', 'Out', 'P/L', 'Notes'].map(h => (

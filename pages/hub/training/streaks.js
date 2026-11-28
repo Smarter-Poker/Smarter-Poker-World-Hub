@@ -25,6 +25,7 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 
 
@@ -448,7 +449,7 @@ export default function StreaksPage() {
             <div className={sd.streakNumber} role="status" aria-label={`${streak.currentStreak} day streak`}>{streak.currentStreak}</div>
             <div className={sd.metricLabel}>Day Streak</div>
             {streak.longestStreak > streak.currentStreak && (
-              <div className={sd.copy}>Best: <strong className={sd.ice}>{streak.longestStreak} Days</strong></div>
+              <div className={sd.copy}>Best: <strong className={sd.ice}>{countLabel(streak.longestStreak, 'Day')}</strong></div>
             )}
 
             {streak.currentStreak >= 3 && (
@@ -602,7 +603,7 @@ export default function StreaksPage() {
                       <MilestoneIcon kind={kind} size={30} />
                     </div>
                     <div className={sd.title}>{baseData.name}</div>
-                    <div className={sd.copy}>{baseData.days} Days</div>
+                    <div className={sd.copy}>{countLabel(baseData.days, 'Day')}</div>
                     <div className={`${sd.value} ${sd.inline}`}>
                       <span aria-hidden className={sd.inline}><DiamondIcon size={14} /></span>
                       {entitlement}

@@ -29,6 +29,6 @@ test('community leaderboard preserves authoritative server rank and order', () =
 
 test('community leaderboard labels the available verified count honestly', () => {
   assert.match(source, /correctAnswers: entry\.questionsCorrect/);
-  assert.match(source, /Correct Answers/);
+  assert.match(source, /countLabel\(entry\.correctAnswers, 'Correct Answer'\)/);
   assert.doesNotMatch(source, /questionsCorrect \|\| 0, \/\/ Approx/);
 });
