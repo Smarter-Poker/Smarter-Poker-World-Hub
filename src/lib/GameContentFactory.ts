@@ -496,7 +496,9 @@ function generateQuestion(game: GameDefinition, hydration: HydrationResult): str
 
     switch (scenario.situation) {
         case 'Open_Raise':
-            return `It folds to you on the ${scenario.heroPosition}. What is your action?`;
+            return String(scenario.heroPosition || '').toUpperCase() === 'UTG'
+                ? 'You are first to act Under The Gun. What is your action?'
+                : `It folds to you on the ${scenario.heroPosition}. What is your action?`;
         case 'Facing_Raise':
             return `Facing a ${game.structure.bigBlindAmount * 2.5} open. What is your action?`;
         case 'Facing_3Bet':

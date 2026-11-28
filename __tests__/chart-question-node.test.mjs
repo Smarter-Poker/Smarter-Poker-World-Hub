@@ -96,7 +96,14 @@ test('push-node charts grade from the push frequency', () => {
     assert.equal(aa.correctAnswer, 'all_in', 'AA must be an all-in in an open-shove chart');
     assert.equal(aa.correctAnswerText, 'Push All-In');
     assert.match(aa.question, /Push or Fold\?$/);
-    assert.match(aa.question, /Action folds to you/);
+    assert.match(aa.question, /You are first to act Under The Gun/, 'UTG is first to act preflop and must never say action folds to you');
+    assert.doesNotMatch(aa.question, /Action folds to you/i);
+    assert.equal(aa.scenario.action, 'You are first to act');
+    const coChart = { ...PUSH_CHART, hero_position: 'CO', game_type: 'MTT' };
+    const coAa = build(b, coChart, 'AA');
+    assert.match(coAa.question, /Action folds to you in CO/);
+    assert.equal(coAa.scenario.pot, 2.5, 'tournament charts must include the 1 BB Big Blind Ante (0.5 + 1.0 + 1.0 = 2.5 BB)');
+    assert.equal(coAa.scenario.ante, 1);
     assert.deepEqual(aa.options.map(o => o.id), ['all_in', 'fold']);
     assert.deepEqual(aa.options.map(o => o.text), ['Push All-In', 'Fold']);
     assert.equal(aa.gtoFrequencies.all_in, 100);
@@ -107,6 +114,24 @@ test('push-node charts grade from the push frequency', () => {
     assert.doesNotMatch(aa.explanation, /\bICM:/, 'a cash chart must not invent an ICM model');
     assert.doesNotMatch(aa.explanation, /only a 100% push/i, 'an all-in answer must not render fold coaching');
     assert.equal(build(b, PUSH_CHART, '72o').correctAnswer, 'fold');
+});
+
+test('sparse positive-only push charts emit both push and omitted fold hands', () => {
+    const b = loadChartBuilder();
+    const sparseChart = {
+        chart_id: 'c_sparse', game_type: 'MTT', created_at: '2026-09-07T00:00:00.000Z',
+        hero_position: 'CO', stack_depth: 6, villain_action: 'fold_to_hero',
+        hand_matrix: { AA: { push: 1.0 }, KK: { push: 1.0 }, A8o: { push: 1.0 } },
+    };
+    const pushQ = b(sparseChart, 1, { preferFold: false, isTournament: true });
+    const foldQ = b(sparseChart, 1, { preferFold: true, isTournament: true });
+    assert.equal(pushQ.correctAnswer, 'all_in');
+    assert.equal(pushQ.scenario.pot, 2.5);
+    assert.equal(foldQ.correctAnswer, 'fold');
+    assert.equal(foldQ.gtoFrequencies.all_in, 0);
+    assert.equal(foldQ.gtoFrequencies.fold, 100);
+    assert.equal(foldQ.scenario.pot, 2.5);
+    assert.ok(!Object.prototype.hasOwnProperty.call(sparseChart.hand_matrix, foldQ.heroHand));
 });
 
 test('call-node charts grade from the call frequency and render a call decision', () => {

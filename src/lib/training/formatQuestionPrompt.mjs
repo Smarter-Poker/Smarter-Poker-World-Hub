@@ -84,6 +84,15 @@ export function formatTrainingQuestionPrompt(rawPrompt) {
     .replace(/\bOOP\b/g, 'Out Of Position')
     .replace(/\bIP\b/g, 'In Position');
 
+  // 1b. Poker rule: action can NEVER "fold to" UTG (Under The Gun is first to act preflop;
+  //     UTG+1 / UTG+2 are NOT first to act, so negative lookahead excludes +1/+2).
+  text = text
+    .replace(/\b(?:Action\s+)?folds?\s+to\s+you\s+(?:in\s+|from\s+|on\s+(?:the\s+)?)?Under\s+The\s+Gun\b(?!\s*\+)/gi, 'You Are First To Act Under The Gun')
+    .replace(/\bIt\s+folds\s+to\s+you\s+(?:in\s+|from\s+|on\s+(?:the\s+)?)?Under\s+The\s+Gun\b(?!\s*\+)/gi, 'You Are First To Act Under The Gun')
+    .replace(/\bUnder\s+The\s+Gun\b(?!\s*\+)(\s*[-–—]\s*)(?:Action\s+)?folds?\s+to\s+you\b/gi, 'Under The Gun$1You Are First To Act')
+    .replace(/\bAction\s+folds?\s+to\s+Under\s+The\s+Gun\b(?!\s*\+)\s*,?\s*who\b/gi, 'Under The Gun Is First To Act And')
+    .replace(/\bUnder\s+The\s+Gun\b(?!\s*\+)((?:\s*[•·]\s*[^•·]+)*?\s*[•·]\s*)(?:Action\s+)?folds?\s+to\s+you\b/gi, 'Under The Gun$1You Are First To Act');
+
   // 2. Natural phrasing requested by Dan ("With 5 BB Effective", "You Have 33")
   text = text
     .replace(/\bat\s+(\d+(?:\.\d+)?)\s*BB(?:\s+effective)?\b/gi, (match, num, offset, full) => {

@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 const LEAKS = [
   {
     id: 1, category: 'Preflop',
-    scenario: 'At a 9-handed table, action folds to you Under The Gun. You hold K♠ 9♠ and raise to 3 BB. What is the primary strategic leak?',
+    scenario: 'At a 9-handed table, you are first to act Under The Gun. You hold K♠ 9♠ and raise to 3 BB. What is the primary strategic leak?',
     options: [
       { text: 'The Hand Is Outside A Sound UTG Opening Range', correct: true },
       { text: 'The Raise Size Is Too Small For A Nine-Handed Table', correct: false },

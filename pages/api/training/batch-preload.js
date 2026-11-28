@@ -886,6 +886,21 @@ export default async function handler(req, res) {
           // close-spot recovery can otherwise miss a valid fifth row and claim
           // a false shortfall without ever reaching generation.
           const cachedQuestions = usable.slice(0, candidateQuestionCount);
+          const isAggressiveAnswer = (q) => {
+              const ca = q?.question_data?.correctAnswer || '';
+              return /^b|^r|all[_-]?in|jam|push/i.test(String(ca));
+          };
+          const cachedAggressiveCount = cachedQuestions.filter(isAggressiveAnswer).length;
+          const cachedPassiveCount = cachedQuestions.length - cachedAggressiveCount;
+          const minMinorityNeeded = Math.max(2, Math.floor(questionCount * 0.35));
+          const isChartGame = declaredCfg?.sourceOfTruth === 'ICMIZER';
+          const cachedNeedsClassBalance = !isSingleHandRecovery
+              && !syncedResolution?.questions?.length
+              && isChartGame
+              && (cachedAggressiveCount < minMinorityNeeded || cachedPassiveCount < minMinorityNeeded);
+          const preferFoldBalanceFill = cachedNeedsClassBalance
+              ? (cachedPassiveCount < cachedAggressiveCount)
+              : undefined;
           let solverQuestions = [];
           // Server-only count of engine-built parents before the four-choice
           // and campaign-eligibility contracts filtered them. It lets the
@@ -894,6 +909,7 @@ export default async function handler(req, res) {
           let generatedParentCandidates = 0;
 
           if (cachedQuestions.length < candidateQuestionCount
+              || cachedNeedsClassBalance
               || attestationContinuationPrecommit) {
               const pioConfig = effectiveVariant && declaredCfg
                   ? { ...declaredCfg, variant: effectiveVariant }
@@ -909,12 +925,13 @@ export default async function handler(req, res) {
                   deterministicEngine.setSupabaseClient(getSupabase());
                   try {
                       // A warm mutable cache can hold a full browsing pool
-                      // while containing zero exact continuation parents. The
-                      // audit cohort therefore performs one bounded, read-only
-                      // solver-catalog fetch even when cache capacity is full.
+                      // while containing zero exact continuation parents or
+                      // zero fold hands from legacy sparse-chart caching.
                       const needed = attestationContinuationPrecommit
                           ? 25
-                          : candidateQuestionCount - cachedQuestions.length;
+                          : cachedNeedsClassBalance
+                              ? Math.max(candidateQuestionCount - cachedQuestions.length, Math.ceil(questionCount * 0.75))
+                              : candidateQuestionCount - cachedQuestions.length;
                       const generationSeenIds = Array.from(new Set([
                           ...seenIds,
                           ...cachedQuestions.flatMap((row) => [row?.id, row?.question_data?.id]).filter(Boolean),
@@ -948,6 +965,7 @@ export default async function handler(req, res) {
                               spotTypes: scenarioConfig?.spotTypes || undefined,
                               stackDepths: scenarioConfig?.stackDepths || undefined,
                               seenIds: generationSeenIds,
+                              ...(typeof preferFoldBalanceFill === 'boolean' ? { preferFold: preferFoldBalanceFill } : {}),
                               // Campaign attempts admit only progress-bearing
                               // authority; the engine uses this to choose its
                               // honest fallback instead of rows this route
@@ -1053,14 +1071,8 @@ export default async function handler(req, res) {
               }
 
               // ●●● 2026-07-19 ENGINE AUDIT FIX — ANSWER-CLASS BALANCE ●●●
-              // Live sampling showed 73% of served questions graded "Check" as
-              // correct — a user who always checks passes levels. When the pool
-              // allows it, interleave passive-answer and aggressive-answer
-              // questions so no single action dominates the answer key.
-              const isAggressiveAnswer = (q) => {
-                  const ca = q?.question_data?.correctAnswer || '';
-                  return /^b|^r|allin|jam|push/i.test(String(ca));
-              };
+              // Interleave passive-answer (fold/check/call) and aggressive-answer
+              // (bet/raise/all_in/push/jam) questions so no single action dominates.
               const aggressive = shuffled.filter(isAggressiveAnswer);
               const passive = shuffled.filter(q => !isAggressiveAnswer(q));
               if (aggressive.length > 0 && passive.length > 0) {

@@ -409,6 +409,7 @@ import './training-history-outage-honesty.test.mjs';
 import './training-hub-outage-honesty.test.mjs';
 import './training-hub-media-audit.test.mjs';
 import './training-immersive-gameplay.test.mjs';
+import './training-ev-ante-stacks-utg-balance.law.test.mjs';
 import './training-phase-3-closeout.test.mjs';
 import './training-phase6-release-harness.test.mjs';
 import './training-production-smoke-auth.test.mjs';
