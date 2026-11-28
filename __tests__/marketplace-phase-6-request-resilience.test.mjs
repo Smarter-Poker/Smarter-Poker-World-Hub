@@ -15,7 +15,7 @@ test('every Marketplace settlement request has a terminal browser deadline', () 
       '/api/store/purchase-vip-with-diamonds',
       '/api/club-arena/marketplace-purchase',
     ],
-    'pages/hub/memory-games.js': ['/api/store/create-checkout-session'],
+    'src/components/memory-games/PreflopVipUpsell.jsx': ['/api/store/create-checkout-session'],
     'src/components/store/MerchStore.jsx': [
       '/api/store/create-checkout-session',
       '/api/store/purchase-with-diamonds',
@@ -60,7 +60,7 @@ test('every Marketplace settlement request has a terminal browser deadline', () 
   assert.match(helper, /clearTimeout\(timer\)/);
   assert.match(helper, /removeEventListener\?\.\('abort'/);
 
-  const memoryGames = read('pages/hub/memory-games.js');
+  const memoryGames = read('src/components/memory-games/PreflopVipUpsell.jsx');
   assert.match(memoryGames, /getOrCreateCommerceRequestId\(commerceIntent\)/);
   assert.match(memoryGames, /X-Checkout-Request-ID': checkoutRequestId/);
   assert.match(memoryGames, /COMMERCE_REQUEST_TIMEOUT_MS\s*\)/);

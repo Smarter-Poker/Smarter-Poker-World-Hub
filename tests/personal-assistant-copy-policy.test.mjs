@@ -32,13 +32,16 @@ async function sourceFiles(root) {
   return files;
 }
 
-test('Personal Assistant copy normalizer replaces separators and empty-value marks', () => {
+test('Personal Assistant copy normalizer replaces separators, strips tildes, and normalizes empty-value marks', () => {
   const mark = '\u2014';
   assert.equal(normalizePersonalAssistantCopy(mark), 'Not Available');
   assert.equal(normalizePersonalAssistantCopy(`Ready ${mark} Run Audit`), 'Ready · Run Audit');
   assert.equal(normalizePersonalAssistantCopy('Already Compliant'), 'Already Compliant');
   assert.equal(normalizePersonalAssistantCopy('open this shared hand'), 'Open This Shared Hand');
   assert.equal(normalizePersonalAssistantCopy("player's hand can't load"), "Player's Hand Can't Load");
+  assert.equal(normalizePersonalAssistantCopy('You Are Bleeding ~157.5 BB'), 'You Are Bleeding 157.5 BB');
+  assert.equal(normalizePersonalAssistantCopy('~35% By River'), '35% By River');
+  assert.equal(normalizePersonalAssistantCopy('(~$12.50 Total)'), '($12.50 Total)');
 });
 
 test('copy policy preserves technical content while normalizing ordinary UI copy', () => {
@@ -135,7 +138,7 @@ test('shared signed-out state links to the canonical login route', async () => {
   await readFile('pages/auth/login.js', 'utf8');
 });
 
-test('owned Personal Assistant surfaces contain no banned em dash in SSR or exported copy', async () => {
+test('owned Personal Assistant surfaces contain no banned em dash or approximation tilde in SSR or exported copy', async () => {
   const files = [
     ...new Set((await Promise.all(visibleSourceRoots.map(sourceFiles))).flat()),
     'pages/sandbox/[id].js',
@@ -146,5 +149,18 @@ test('owned Personal Assistant surfaces contain no banned em dash in SSR or expo
   for (const file of files) {
     const source = await readFile(file, 'utf8');
     assert.doesNotMatch(source, /—|&mdash;|&#8212;/i, `${file} contains a banned em dash`);
+    const codeOnly = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+    const lines = codeOnly.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/APPROX_TILDE|includes\('~'\)|https?:|RegExp/.test(line)) continue;
+      assert.doesNotMatch(
+        line,
+        /(?:>|['"`\s(])~\s*(?:\d|\$|\$\{|\{)/,
+        `${file}:${i + 1} contains a banned approximation tilde (~) in UI copy`
+      );
+    }
   }
 });

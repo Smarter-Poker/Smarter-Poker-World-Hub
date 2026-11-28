@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { useFxRates } from './useFxRates';
 import { Scale } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatCurrency, formatCurrencyWithSign } from '../../lib/bankroll/currencyUtils';
@@ -51,9 +52,11 @@ export default function StakeAffordability({ userId, bankroll, displayEUR = fals
     return () => { cancelled = true; };
   }, [userId, refreshKey, givenRows, givenRules]);
 
+  // The sentence carries euro figures, so it is rebuilt when today's rate arrives.
+  const fxRates = useFxRates();
   const answer = useMemo(
     () => (data ? stakeAffordability({ rows: data.rows, bankroll, rules: data.rules, displayEUR }) : null),
-    [data, bankroll, displayEUR],
+    [data, bankroll, displayEUR, fxRates],
   );
   const money = (value) => formatCurrency(value, displayEUR);
 

@@ -1,5 +1,5 @@
 import { sessionHours } from './ledgerMath.mjs';
-import { USD_TO_EUR, convertCurrency } from './currencyUtils.js';
+import { convertCurrency, getFxRates } from './currencyUtils.js';
 
 export const GAME_LABELS = {
   poker_cash: 'Cash Games',
@@ -273,5 +273,5 @@ export function chartTicks(minimum, maximum) {
 export function moneyChartTicks(minimum, maximum, displayEUR = false) {
   if (!displayEUR) return chartTicks(minimum, maximum);
   const toEur = (cents) => Math.round(convertCurrency(cents / 100, true) * 100);
-  return chartTicks(toEur(minimum), toEur(maximum)).map((eur) => eur / USD_TO_EUR);
+  return chartTicks(toEur(minimum), toEur(maximum)).map((eur) => eur / getFxRates().usdToEur);
 }

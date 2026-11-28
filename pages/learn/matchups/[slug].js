@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import {
   HAND_MATCHUPS,
@@ -436,6 +437,12 @@ export default function PokerMatchupDetailPage({ matchup, peerMatchups = [] }) {
             </div>
           </section>
         )}
+        <SmarterLearnBridgeCard
+          clusterType="matchups"
+          slug={matchup.slug}
+          label={matchup.title || matchup.name}
+          redirectPath={`/learn/matchups/${matchup.slug}`}
+        />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-matchup-${matchup.slug}`}

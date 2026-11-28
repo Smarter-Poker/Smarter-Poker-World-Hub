@@ -158,9 +158,9 @@ test('T8-1: buildAttributedEmbedSnippet produces clean iframe + UTM params + att
 
   assert.ok(
     snippet.includes(
-      '<iframe src="https://smarter.poker/tools/pot-odds-calculator?embed=1&utm_source=embed&utm_medium=widget&utm_campaign=pot-odds-calculator"'
+      '<iframe src="https://smarter.poker/tools/pot-odds-calculator?embed=true&utm_source=embed&utm_medium=widget&utm_campaign=pot-odds-calculator"'
     ),
-    'iframe src must include ?embed=1 and widget UTM parameters'
+    'iframe src must include ?embed=true and widget UTM parameters'
   );
   assert.ok(snippet.includes('height="560"'), 'default height must be 560');
   assert.ok(snippet.includes('title="Pot Odds Calculator"'), 'iframe must include escaped title');
@@ -185,7 +185,7 @@ test('T8-1: buildAttributedEmbedSnippet produces clean iframe + UTM params + att
   });
   assert.ok(
     custom.includes(
-      'https://staging.smarter.poker/tools/preflop-ranges?embed=1&utm_source=embed&utm_medium=widget&utm_campaign=preflop-ranges'
+      'https://staging.smarter.poker/tools/preflop-ranges?embed=true&utm_source=embed&utm_medium=widget&utm_campaign=preflop-ranges'
     ),
     'normalizes trailing slash on siteUrl and leading /tools/ on widgetSlug'
   );
@@ -194,7 +194,7 @@ test('T8-1: buildAttributedEmbedSnippet produces clean iframe + UTM params + att
 
   // Empty/invalid input fails safely without throwing
   const fallback = embedsMod.buildAttributedEmbedSnippet({});
-  assert.ok(fallback.includes('https://smarter.poker/tools/pot-odds-calculator?embed=1'));
+  assert.ok(fallback.includes('https://smarter.poker/tools/pot-odds-calculator?embed=true'));
   assert.ok(fallback.includes('height="560"'));
 });
 

@@ -582,10 +582,38 @@ function TournamentsThisWeekendPage({
       const existing = Array.isArray(parsed) ? parsed : [];
       const nextSaved = [spot, ...existing.filter((item) => item && item.id !== spot.id)].slice(0, 25);
       window.localStorage?.setItem('sp_saved_spots_v1', JSON.stringify(nextSaved));
+      if (typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('sp:saved-spots-updated', { detail: { count: nextSaved.length, id: spot.id } }));
+      }
     } catch (_) {
       /* ignore storage restrictions */
     }
     setRemindedIds((prev) => ({ ...prev, [spot.id]: true }));
+    let hasAuthToken = false;
+    try {
+      const storage = window.localStorage;
+      if (storage) {
+        const rawAuth = storage.getItem('smarter-poker-auth');
+        if (rawAuth) {
+          const parsedAuth = JSON.parse(rawAuth);
+          if (parsedAuth && (parsedAuth.access_token || parsedAuth.user)) hasAuthToken = true;
+        }
+        if (!hasAuthToken && typeof storage.length === 'number') {
+          for (let i = 0; i < storage.length; i += 1) {
+            const k = storage.key(i);
+            if (k && /^sb-.*-auth-token$/.test(k)) {
+              const sbRaw = storage.getItem(k);
+              if (sbRaw && sbRaw !== '{}' && sbRaw !== 'null') {
+                hasAuthToken = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {
+      hasAuthToken = false;
+    }
     try {
       window.dispatchEvent(
         new CustomEvent('sp:seo-tool-engaged', {
@@ -604,6 +632,17 @@ function TournamentsThisWeekendPage({
       action: 'weekend-remind-me',
       venue: spot.venue,
     });
+    if (hasAuthToken) {
+      import('../../../src/components/seo/SmarterUnlockedWelcomeBanner')
+        .then((mod) => {
+          if (typeof mod?.syncGuestSavedSpotsToCloud === 'function') {
+            return mod.syncGuestSavedSpotsToCloud();
+          }
+          return false;
+        })
+        .catch(() => {});
+      return;
+    }
     openQuickSignup({
       unlockKey: 'series-alerts-event-reminder',
       source: 'weekend-tournaments-remind-me',

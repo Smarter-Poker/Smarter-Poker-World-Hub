@@ -15,7 +15,7 @@ const FEATURES_FAQS = [
   {
     question: 'Are Smarter.Poker Calculators And Training Tools Free To Use?',
     answer:
-      'Yes. All 52 Browser-Native Poker Calculators, Preflop Range Charts, Bankroll And Form W-2G Tax Tracking, Live Poker Room Discovery, And Core GTO Training Modes Run Directly In The Browser With Zero Subscription Fees.',
+      'Yes. All 52 Browser-Native Poker Calculators, Preflop Range Charts, Bankroll Session Logging, Live Poker Room Discovery, And Core GTO Training Modes Run Directly In The Browser With Zero Subscription Fees. Bankroll Pro Tools (Form W-2G Tax Reports, Receipt Scanning, Exports) Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
   },
   {
     question: 'How Does Smarter.Poker Replace Paid Poker Apps?',
@@ -33,7 +33,7 @@ export const ALL_FEATURES = [
   {
     slug: 'bankroll-tax-tracker',
     title: 'Poker Bankroll & Form W-2G Tax Ledger',
-    badge: '100% Free Tax Ledger',
+    badge: 'Free Session Ledger',
     description: 'Track Session Wins And Losses, Scan Receipts, Log Form W-2G Jackpots, And Export IRS Schedule C CSV Spreadsheets For Your Certified Public Accountant.',
     href: '/features/bankroll-tax-tracker',
     appHref: '/hub/bankroll-manager',

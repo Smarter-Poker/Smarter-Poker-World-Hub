@@ -12,7 +12,7 @@ import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
-import { getAuthUser } from '../../../src/lib/authUtils';
+import { getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 // NOTE: ReportQuestionButton was imported here but never rendered — the
 // per-question UI for this mode lives in <TimeAttackGame>, which this page does
@@ -32,6 +32,8 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { getTodayStartCST } from '../../../src/lib/trivia/getTodayCST';
 import { DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
+import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
@@ -82,7 +84,10 @@ export default function TimeAttackPage() {
     const [startError, setStartError] = useState(null);
     // Server-authoritative run: session-start deals, session-answer grades
     // each tap, session-submit caps and pays. No client-side crediting.
-    const serverRun = useServerGradedRun('time-attack', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('time-attack', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     // Answers actually recorded via session-answer this game, in tap order:
     // { questionId, displayIndex }. This is what session-submit grades from;
     // unanswered served questions are deliberately omitted (the server counts
@@ -92,6 +97,7 @@ export default function TimeAttackPage() {
     const accountIdentityRef = useRef(null);
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
+    const streakRef = useRef(0);
 
     useEffect(() => {
         if (authLoading) return;
@@ -108,6 +114,7 @@ export default function TimeAttackPage() {
             savePhaseRef.current = 0;
             serverResultRef.current = null;
             sessionAnswersRef.current = [];
+            streakRef.current = 0;
             setQuestions([]);
             setResult(null);
             setSettlementResult(null);
@@ -332,6 +339,7 @@ export default function TimeAttackPage() {
         savePhaseRef.current = 0;
         serverResultRef.current = null;
         sessionAnswersRef.current = [];
+        streakRef.current = 0;
         setSaveErrorPayload(null);
         setResult(null);
         setSettlementResult(null);
@@ -402,11 +410,29 @@ export default function TimeAttackPage() {
         if (operationScope.identity !== (userId || null)) {
             throw new Error('stale_account_operation');
         }
+        if (displayIndex >= 0) {
+            triviaAudio.finalAnswerLock();
+            triggerTriviaHaptic('lock');
+        }
         const verdict = await serverRun.answer({ questionId, displayIndex });
         if (!accountOperationScopeRef.current.isCurrent(operationScope)) {
             throw new Error('stale_account_operation');
         }
         sessionAnswersRef.current.push({ questionId, displayIndex });
+        if (verdict?.wasCorrect === true) {
+            streakRef.current += 1;
+            if (streakRef.current > 0 && streakRef.current % 5 === 0) {
+                triviaAudio.milestoneFanfare();
+                triggerTriviaHaptic('streak');
+            } else {
+                triviaAudio.dramaticRevealCorrect(streakRef.current);
+                triggerTriviaHaptic(streakRef.current >= 3 ? 'streak' : 'correct');
+            }
+        } else {
+            streakRef.current = 0;
+            triviaAudio.dramaticRevealWrong();
+            triggerTriviaHaptic('wrong');
+        }
         return verdict;
     }
 
@@ -581,6 +607,7 @@ export default function TimeAttackPage() {
                             titleId="time-attack-title"
                             subtitle="Beat The Clock"
                             pill={stateLabel}
+                            onClose={gameState === 'playing' ? () => router.push('/hub/trivia') : undefined}
                             headerAction={(
                                 <TriviaHelpButton
                                     ariaLabel="Time Attack Trivia Help"

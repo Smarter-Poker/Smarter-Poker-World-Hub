@@ -88,6 +88,31 @@ Only assigned database changes require migrations. Follow `.agent/workflows/migr
    8: it is this rule. Reasoning: Club Arena
    `docs/changelog/2026-09-10-the-database-refuses-migrations-inside-the-break-window.md`.
 
+**AND NO DDL IN THE NIGHTLY RELEASE SCHEMA FREEZE, 23:45-04:15 America/Chicago.**
+   A second guard sits beside the hourly one. Every night from 23:45 to 04:15
+   Central (05:45-10:15 UTC under CST, 04:45-09:15 UTC under CDT) the 04:00
+   Club Arena cutover serves a Backup copy of the schema, so a migration
+   installed in that window would be missing from the copy. Event triggers
+   `ca_release_freeze_refuses_ddl` (ddl_command_end),
+   `ca_release_freeze_refuses_drops` (sql_drop) and
+   `ca_release_freeze_refuses_mgmt_api_ddl` (ddl_command_start), function
+   `smarter_private.fn_ca_release_freeze_ddl_guard`, refuse the whole
+   transaction with `55000 migration refused: ... inside the nightly release
+   schema freeze`. GRANT/REVOKE and temporary objects pass. Same rules as the
+   hourly window: a refusal applied nothing and wrote no history row; apply it
+   ONCE after 04:15 Central, never in a retry loop. The same
+   `SET LOCAL ca.break_window_migration_override = '<the outage>';` reason
+   (not a switch) is the only exception, it is logged in
+   `public.ca_break_window_migration_overrides`, and it makes that night's
+   Backup copy stale, so it is for an outage only.
+   **Plan around it:** a change whose code needs a new function must not
+   merge before the function is installed. When the freeze blocks the
+   install, ship the independent parts first and push the dependent PR only
+   after the install has been read back (2026-11-28: the Training leaderboard
+   minimum was held from 01:15 to 04:17 Central this way, while the emblem
+   and title fixes shipped). Check the clock in Central before every DDL:
+   `TZ=America/Chicago date`.
+
 ### 1.3 Push, merge and publication
 
 Use normal Git in an owned worktree and the configured authenticated GitHub

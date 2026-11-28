@@ -208,3 +208,46 @@ test('the rule popup shows cent amounts in the display currency and falls back t
   const page = readFileSync(new URL('../pages/hub/bankroll-manager.js', import.meta.url), 'utf8');
   assert.match(page, /<RuleViolationsPopup displayEUR=\{preferences\.currencyEUR\}/);
 });
+
+test('a live session in a foreign currency converts buy-ins to USD for rules and prefills LogEntryModal in its own currency', async () => {
+  const { investedUsdCents, parseLiveSession, projectedEntry } = await import('../src/lib/bankroll/liveSession.mjs');
+  assert.throws(
+    () => startLiveSession({ userId: 'u', id: 'f1', category: 'poker_cash', buyInCents: 50000, currency: 'EUR', fxRateToUsd: null, now: at(19) }),
+    /Enter The Rate/,
+    'a foreign session requires a valid FX rate',
+  );
+  let s = startLiveSession({
+    userId: 'u', id: 'f1', category: 'poker_cash', detail: '2/5 NLH',
+    buyInCents: 50000, currency: 'EUR', fxRateToUsd: 1.1, now: at(19),
+  });
+  s = addTopUp(s, { kind: 'rebuy', cents: 50000, now: at(20) });
+  // 1,000 EUR at 1.10 USD/EUR = $1,100 USD
+  assert.equal(investedCents(s), 100000);
+  assert.equal(investedUsdCents(s), 110000);
+  assert.equal(projectedEntry(s, { now: at(21) }).gross_in, 1100);
+  // Daily stop-loss of $1,000 USD is tripped by 1,000 EUR ($1,100 USD)
+  const w = topUpWarnings({
+    rules: [rule('stop_loss_day', 1000)],
+    session: startLiveSession({ userId: 'u', id: 'f2', category: 'poker_cash', buyInCents: 50000, currency: 'EUR', fxRateToUsd: 1.1, now: at(19) }),
+    addCents: 50000, now: at(20), todayEntries: [], balanceCents: 1000000,
+  });
+  assert.equal(w[0]?.rule, 'Daily Stop-Loss');
+  // Ending hands currency + rate + typed EUR amounts to LogEntryModal
+  const ended = endLiveSession(s, { cashOutCents: 145000, now: at(22) });
+  const prefill = toLogPrefill(ended);
+  assert.equal(prefill.currency, 'EUR');
+  assert.equal(prefill.fxRateToUsd, 1.1);
+  assert.equal(prefill.fields.gross_in, '1000');
+  assert.equal(prefill.fields.gross_out, '1450');
+  assert.match(prefill.fields.notes, /EUR 500/);
+  // Older stored v1 USD sessions without currency still parse as USD
+  const legacy = parseLiveSession({ v: 1, id: 'old', userId: 'u', category: 'poker_cash', startedAt: at(19), buyIns: [{ kind: 'buy_in', cents: 10000, at: at(19) }] }, 'u');
+  assert.equal(legacy.currency, 'USD');
+  assert.equal(legacy.fxRateToUsd, null);
+  // UI wiring: StartSheet renders EntryCurrencyFields and LogEntryModal seeds currencyState from live.currency
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../src/components/bankroll/LiveSession.jsx', import.meta.url), 'utf8');
+  assert.match(ui, /<EntryCurrencyFields\b/);
+  const modal = readFileSync(new URL('../src/components/bankroll/LogEntryModal.jsx', import.meta.url), 'utf8');
+  assert.match(modal, /liveCurrencySeed/);
+});

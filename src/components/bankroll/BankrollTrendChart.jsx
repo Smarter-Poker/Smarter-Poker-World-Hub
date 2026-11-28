@@ -1,5 +1,6 @@
 import ResponsiveTable from '../ui/ResponsiveTable';
 import { memo, useId, useMemo, useState } from 'react';
+import { useFxRates } from './useFxRates';
 import dynamic from 'next/dynamic';
 import { Activity, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getDateRangeFilter } from '../../lib/bankroll/bankrollSelectors';
@@ -173,6 +174,9 @@ function BankrollTrendChart({
   lineAxis,
   onLineAxisChange,
 }) {
+  // Memoised: subscribe so the one switch from the dated rate to today's ECB
+  // rate redraws every euro figure here (useFxRates.js).
+  useFxRates();
   const { startDate, endDate } = getDateRangeFilter(timeFilter);
   // The page persists the choice; without a handler the chart keeps it locally.
   const [localAxis, setLocalAxis] = useState('auto');

@@ -47,6 +47,8 @@ import { DAILY_DIAMOND_CAPS, calculateDiamonds } from '../../../src/lib/trivia/t
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { isRetiredTriviaRunError } from '../../../src/lib/trivia/runRecoveryPolicy.mjs';
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
+import { isCardOnlyHandOption } from '../../../src/lib/trivia/pokerCardText.mjs';
 import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
@@ -166,7 +168,10 @@ export default function SurvivalGamePage() {
     // Server-authoritative run: one session PER LEVEL. session-start deals
     // the level's 20 questions, session-answer grades each tap, and
     // session-submit settles the level. No client-side crediting.
-    const serverRun = useServerGradedRun('survival', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('survival', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     const survivalParentSessionRef = useRef(null);
     // Current question's server verdict (wasCorrect / correctDisplayIndex);
     // null until session-answer resolves, cleared on advance. The reveal is
@@ -207,7 +212,7 @@ export default function SurvivalGamePage() {
     useEffect(() => {
         if (!authLoading) return;
         timer.setIsTimerRunning(false);
-        setIsPaused(true);
+        setIsPaused(false);
         setGameState(previous => previous === 'lobby' ? previous : 'lobby');
     }, [authLoading, timer.setIsTimerRunning]);
 
@@ -257,6 +262,7 @@ export default function SurvivalGamePage() {
     // instead of a possibly stale state value.
     const correctCountRef = useRef(0);
     const incorrectCountRef = useRef(0);
+    const streakRef = useRef(0);
     const answerTimeoutRef = useRef(null); // Cleanup on unmount
     const isStartingRef = useRef(false); // Prevent double-click race
     // FIX(audit #8): synchronous in-flight lock for paid lifelines. The "used"
@@ -319,6 +325,8 @@ export default function SurvivalGamePage() {
             setIsTimeoutRetrying(false);
             setSaveErrorPayload(null);
             setActionError(null);
+            streakRef.current = 0;
+            setIsPaused(false);
             setGameState('lobby');
         }
         if (user) {
@@ -410,11 +418,11 @@ export default function SurvivalGamePage() {
     // Hook stops the countdown; page only sets isPaused so resume overlay appears.
     useEffect(() => {
         const handleVisibilityChange = () => {
-            if (document.hidden && timer.isTimerRunning) setIsPaused(true);
+            if (document.hidden && gameState === 'playing' && timer.isTimerRunning) setIsPaused(true);
         };
         document.addEventListener('visibilitychange', handleVisibilityChange);
         return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }, [timer.isTimerRunning]);
+    }, [gameState, timer.isTimerRunning]);
 
     // Side-effects only — reacts to timer.timeLeft ticks for haptics, screenShake, heartbeat audio.
     // useTriviaTimer owns the countdown; this effect only drives feedback.
@@ -506,6 +514,8 @@ export default function SurvivalGamePage() {
         setSaveErrorPayload(null);
         setSettlementResult(null);
         setLastLevelAwarded(null);
+        streakRef.current = 0;
+        setIsPaused(false);
         setGameState('lobby');
         setLevelLoadError('That Server Level Is Closed Or Expired. Its Custody Was Retired; Start A Fresh Level.');
         timer.setIsTimerRunning(false);
@@ -686,6 +696,7 @@ export default function SurvivalGamePage() {
             verdictsRef.current = restoredVerdicts;
             correctCountRef.current = projection.correctCount;
             incorrectCountRef.current = projection.wrongCount;
+            streakRef.current = 0;
             setCorrectCount(projection.correctCount);
             setIncorrectCount(projection.wrongCount);
             setCurrentQuestionIndex(Math.min(projection.questionIndex, resumedQuestions.length - 1));
@@ -836,6 +847,8 @@ export default function SurvivalGamePage() {
         setIncorrectCount(0);
         correctCountRef.current = 0;
         incorrectCountRef.current = 0;
+        streakRef.current = 0;
+        setIsPaused(false);
         trivia.reset();
         setVerdict(null);
         answerLockRef.current = false;
@@ -1017,7 +1030,11 @@ export default function SurvivalGamePage() {
             setTimeoutRetryQuestionId(q.id);
             setIsTimeoutRetrying(true);
         }
-        if (displayIndex >= 0) trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
+        if (displayIndex >= 0) {
+            trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
+            triviaAudio.finalAnswerLock();
+            triggerTriviaHaptic('lock');
+        }
         try {
             const v = await serverRun.answer({ questionId: q.id, displayIndex });
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
@@ -1097,12 +1114,23 @@ export default function SurvivalGamePage() {
 
         if (v?.wasCorrect === true) {
             correctCountRef.current += 1;
+            streakRef.current += 1;
             setCorrectCount(correctCountRef.current);
+            if (streakRef.current > 0 && streakRef.current % 5 === 0) {
+                triviaAudio.milestoneFanfare();
+                triggerTriviaHaptic('streak');
+            } else {
+                triviaAudio.dramaticRevealCorrect(streakRef.current);
+                triggerTriviaHaptic(streakRef.current >= 3 ? 'streak' : 'correct');
+            }
             busEmit.decisionCorrect(correctCountRef.current);
             scheduleAdvanceOrSettle(1200, operationScope, v?.runMissLimitReached === true);
         } else {
             if (!hasAuthoritativeFailureCount) incorrectCountRef.current += 1;
+            streakRef.current = 0;
             setIncorrectCount(incorrectCountRef.current);
+            triviaAudio.dramaticRevealWrong();
+            triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(correctCountRef.current);
             if (!reduceMotion) busEmit.screenShake('light');
             scheduleAdvanceOrSettle(1500, operationScope, v?.runMissLimitReached === true);
@@ -1136,6 +1164,8 @@ export default function SurvivalGamePage() {
     }
 
     function advanceToNextQuestion() {
+        triviaAudio.questionSpotlightDeal();
+        triggerTriviaHaptic('deal');
         setCurrentQuestionIndex(prev => prev + 1);
         trivia.reset();
         setVerdict(null);
@@ -1365,7 +1395,7 @@ export default function SurvivalGamePage() {
     const startNewRunLabel = `Start New Run (Level 1) - ${survivalCostLabel}`;
     const stateLabel = showOutOfDiamonds
         ? 'Balance'
-        : isPaused
+        : gameState === 'playing' && isPaused
             ? 'Paused'
             : {
                 lobby: balanceLabel,
@@ -1384,13 +1414,14 @@ export default function SurvivalGamePage() {
     };
 
     const pauseGame = () => {
+        if (gameState !== 'playing') return;
         timer.setIsTimerRunning(false);
         setIsPaused(true);
     };
 
     const primaryAction = showOutOfDiamonds
         ? { label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }
-        : isPaused
+        : gameState === 'playing' && isPaused
             ? { label: 'Resume Game', onClick: resumeGame }
             : gameState === 'lobby'
                 ? !userId
@@ -1516,6 +1547,8 @@ export default function SurvivalGamePage() {
                                 titleId="survival-trivia-title"
                                 subtitle="Clear Every Level"
                                 pill={stateLabel}
+                                onPillClick={stateLabel === 'Resume' ? resumeServerLevel : undefined}
+                                onClose={gameState === 'playing' || gameState === 'paused' ? () => router.push('/hub/trivia') : undefined}
                                 headerAction={(
                                     <TriviaHelpButton
                                         ariaLabel="Survival Trivia Help"
@@ -1864,7 +1897,7 @@ export default function SurvivalGamePage() {
                                         {trivia.showResult && verdict?.explanation && (
                                             <section className="trivia-challenge-explanation" aria-labelledby="survival-explanation-title">
                                                 <h3 id="survival-explanation-title">Why This Is Correct</h3>
-                                                <p>{verdict.explanation}</p>
+                                                <p><TriviaCardText text={verdict.explanation} formatText={toTitleCase} cardStyle="mini" /></p>
                                             </section>
                                         )}
 
@@ -1972,8 +2005,15 @@ export default function SurvivalGamePage() {
                                                     <ol id="survival-review-list" className="trivia-challenge-list">
                                                         {reviewMissed.map(item => (
                                                             <li key={item.id}>
-                                                                <p>{toTitleCase(item.question)}</p>
-                                                                <p>Correct Answer: {toTitleCase(item.correctOption || '')}</p>
+                                                                <p><TriviaCardText text={item.question} formatText={toTitleCase} cardStyle="mini" /></p>
+                                                                <p>
+                                                                    Correct Answer:{' '}
+                                                                    <TriviaCardText
+                                                                        text={item.correctOption || ''}
+                                                                        formatText={toTitleCase}
+                                                                        cardStyle={isCardOnlyHandOption(item.correctOption) ? 'hole' : 'mini'}
+                                                                    />
+                                                                </p>
                                                             </li>
                                                         ))}
                                                     </ol>

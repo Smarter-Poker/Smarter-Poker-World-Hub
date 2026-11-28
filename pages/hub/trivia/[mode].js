@@ -170,7 +170,10 @@ export default function TriviaModePage() {
     // sessions hydrate through getAuthUser() before AvatarContext does; binding
     // recovery only to avatarUser would make those authenticated starts
     // non-durable.
-    const serverRun = useServerGradedRun(mode, { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun(mode, {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
 
     useEffect(() => {
         if (gameState === 'results' && result?.receipt?.sessionId) {
@@ -1385,16 +1388,17 @@ export default function TriviaModePage() {
 
     const resumeDailyRun = async () => {
         if ((mode !== 'daily' && !PHASE9_KNOWLEDGE_MODES.has(mode)) || isStartingRef.current) return;
+        const activeAccountId = userId || resolvedAccountId || null;
+        if (!activeAccountId) {
+            router.push(`/auth/login?redirect=/hub/trivia/${mode}`);
+            return;
+        }
         const operationScope = accountOperationScopeRef.current.capture();
-        if (operationScope.identity !== (userId || null)) return;
+        if (operationScope.identity !== activeAccountId) return;
         const startOperation = { operationScope };
         if (resumeRetryRef.current) {
             soloJourneyTrackerRef.current.track(mode, 'retry', { surface: 'daily', retry_kind: 'resume' });
             resumeRetryRef.current = false;
-        }
-        if (!userId) {
-            router.push(`/auth/login?redirect=/hub/trivia/${mode}`);
-            return;
         }
         if (!isOnline) {
             setError('Reconnect Before Resuming Your Daily Run.');
@@ -1717,6 +1721,8 @@ export default function TriviaModePage() {
                         subtitle={modeTagFitsHead ? modeTag : undefined}
                         pill={gameState === 'ready' && (mode === 'daily' || isPhase9KnowledgeMode) && serverRun.hasRecoverableSession ? 'Resume' : gameState === 'ready' ? 'Ready' : gameState === 'playing' ? 'Live' : gameState === 'results' ? 'Results' : gameState === 'saving' ? 'Saving' : gameState === 'saving_error' || gameState === 'error' ? 'Attention' : 'Loading'}
                         pillInk={gameState === 'saving_error' || gameState === 'error' ? 'red' : gameState === 'playing' ? 'green' : 'blue'}
+                        onPillClick={gameState === 'ready' && (mode === 'daily' || isPhase9KnowledgeMode) && serverRun.hasRecoverableSession && !isStarting && isOnline ? resumeDailyRun : undefined}
+                        onClose={gameState === 'playing' ? () => router.push('/hub/trivia') : undefined}
                         headerAction={(
                             <TriviaHelpButton
                                 ariaLabel={`${modeName} Help`}
@@ -1935,6 +1941,7 @@ export default function TriviaModePage() {
                                 retry_kind: retryKind,
                             })}
                             onInvalidQuestionRefresh={mode === 'daily' ? resumeDailyRun : null}
+                            onLeaveAndSave={() => router.push('/hub/trivia')}
                             // onDiamondsChange is deliberately NOT passed. It
                             // existed to settle hint purchases and stake
                             // deltas by crediting/debiting from the browser,
@@ -1951,21 +1958,6 @@ export default function TriviaModePage() {
 
                     {gameState === 'results' && result && (
                         <div className="results-section">
-                            {result.beatPersonalBest && (
-                                <p className="trivia-console-copy tc-ink--green new-best-callout">New Personal Best!</p>
-                            )}
-                            {result.capReached && (
-                                <p className="trivia-console-copy tc-ink--muted cap-callout">
-                                    Daily Earning Cap Reached For This Mode. {formatTriviaDisplayNumber(result.diamondsEarned)} Of {formatTriviaDisplayNumber(result.rawDiamonds)} Diamonds Awarded. Come Back Tomorrow For Full Rewards!
-                                </p>
-                            )}
-                            {result.skippedCount > 0 && (
-                                <p className="trivia-console-copy tc-ink--muted cap-callout">
-                                    {result.skippedCount === 1
-                                        ? '1 Question Was Skipped And Scored Neutral. It Is Not Counted In Your Accuracy.'
-                                        : `${result.skippedCount} Questions Were Skipped And Scored Neutral. They Are Not Counted In Your Accuracy.`}
-                                </p>
-                            )}
                             {result.projectionWarning && (
                                 <p className="trivia-console-copy tc-ink--cyan cap-callout" role="status">
                                     {result.projectionWarning}
@@ -1976,6 +1968,12 @@ export default function TriviaModePage() {
                             )}
                             <TriviaResult
                                 {...result}
+                                modeTitle={modeName}
+                                sessionId={result.sessionId}
+                                resultHash={result.receipt?.resultHash}
+                                voidedCount={result.voidedCount}
+                                verifiedLabel={result.settlementReplayed ? 'Synced' : 'Verified'}
+                                receiptMissing={!result.receipt && (mode === 'daily' || isPhase9KnowledgeMode)}
                                 onPlayAgain={handlePlayAgain}
                                 personalBest={personalBest}
                                 showDailyBonusRow={mode === 'daily'}
@@ -1990,26 +1988,6 @@ export default function TriviaModePage() {
                                 // `false &&` guard, which is one keystroke from
                                 // re-offering a bet that cannot pay.
                             />
-
-                            {mode === 'daily' ? <DailySettlementReceipt result={result} /> : null}
-                            {isPhase9KnowledgeMode ? (
-                                <Phase9SettlementReceipt
-                                    settlement={{
-                                        ...result.receipt,
-                                        receipt: result.receipt,
-                                        sessionId: result.sessionId,
-                                        diamondsAwarded: result.diamondsEarned,
-                                        correct: result.correctCount,
-                                        total: result.totalQuestions,
-                                        voided: result.voidedCount,
-                                        replayed: result.settlementReplayed,
-                                    }}
-                                    modeLabel={modeName}
-                                    correctCount={result.correctCount}
-                                    totalQuestions={result.totalQuestions}
-                                    showShareReviewActions={false}
-                                />
-                            ) : null}
 
                             {mode === 'arcade' && (
                                 <div className="leaderboard-section">

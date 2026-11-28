@@ -3,13 +3,16 @@ import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import { openQuickSignup } from '../src/components/seo/SmarterQuickSignupSheet';
 import SmarterSeoMasthead from '../src/components/seo/SmarterSeoMasthead';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import { freerollEventSchema } from '../src/lib/seo/hubPageSchema';
 import { fitMetaDescription } from '../src/lib/seo/titleFit.js';
+import { trackSeoFunnelEvent } from '../src/lib/seo/seoFunnelTelemetry';
 import { FREE_BUY_SCHEDULE, FREE_BUY_GAME, FREE_BUY_SUMMARY, freeBuyPrizeLabel } from '../src/lib/freerolls/freeBuySchedule.mjs';
 import { setPublicSeoHtmlCache } from '../src/lib/seo/edgeCacheHeaders.mjs';
-import { 
+import {
+  Bell,
   Trophy, 
   Calendar, 
   Clock, 
@@ -27,6 +30,8 @@ import {
 
 const DAILY_SCHEDULE = FREE_BUY_SCHEDULE.map((ev) => ({
   time: ev.time,
+  hour: ev.hour,
+  minute: ev.minute,
   title: ev.name,
   game: FREE_BUY_GAME,
   format: 'Multi-Table Tournament',
@@ -35,6 +40,74 @@ const DAILY_SCHEDULE = FREE_BUY_SCHEDULE.map((ev) => ({
   tier: 'Open To All Players',
   status: 'Daily Event',
 }));
+
+const FREEROLL_SPOTS_KEY = 'sp_saved_spots_v1';
+
+function hasStoredFreerollAuth() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const storage = window.localStorage;
+    if (!storage) return false;
+    const explicit = storage.getItem('smarter-poker-auth');
+    if (explicit) {
+      try {
+        const parsed = JSON.parse(explicit);
+        if (parsed && (parsed.access_token || parsed.user)) return true;
+      } catch (_) {
+        if (explicit.length > 10) return true;
+      }
+    }
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key && /^sb-.*-auth-token$/.test(key)) {
+        const raw = storage.getItem(key);
+        if (raw && raw !== '{}' && raw !== 'null') return true;
+      }
+    }
+  } catch (_) {
+    return false;
+  }
+  return false;
+}
+
+export function buildFreerollReminderSpot(ev, nowDate = new Date()) {
+  const title = String(ev?.title || ev?.name || 'Daily Freeroll').trim();
+  const timeLabel = String(ev?.time || 'Daily CT').trim();
+  const slug = `${title}-${timeLabel}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const nextIso = new Date(nowDate.getTime() + 60 * 60 * 1000).toISOString();
+  const eventDate = nextIso.slice(0, 10);
+  return {
+    id: `freeroll-reminder-${slug || 'daily'}`,
+    kind: 'freeroll-reminder',
+    toolSlug: 'freeroll-reminder',
+    toolName: `${title} Reminder`,
+    label: `${title} (${timeLabel})`,
+    summaryText: `Remind Me Before ${title} (${timeLabel} - Free Buy, 3,000 Starting Chips) On Smarter.Poker Club Arena.`,
+    eventDate,
+    startDate: nextIso,
+    seriesName: 'Smarter.Poker Daily Freerolls',
+    venue: 'Smarter.Poker Club Arena',
+    path: '/freerolls',
+    url: '/freerolls',
+    savedAt: nowDate.toISOString(),
+  };
+}
+
+export function persistFreerollReminderSpot(ev) {
+  const entry = buildFreerollReminderSpot(ev);
+  if (typeof window === 'undefined') return entry;
+  try {
+    const raw = window.localStorage.getItem(FREEROLL_SPOTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    const next = [entry, ...list.filter((item) => item && item.id !== entry.id)].slice(0, 25);
+    window.localStorage.setItem(FREEROLL_SPOTS_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent('sp:saved-spots-updated', { detail: { count: next.length, entry } }));
+  } catch (_) {
+    /* ignore storage restrictions */
+  }
+  return entry;
+}
 
 const FREEROLLS_FAQS = [
   {
@@ -63,7 +136,7 @@ const FREEROLLS_FAQS = [
   },
 ];
 
-function NextFreerollCountdown() {
+function NextFreerollCountdown({ onRemindNext, remindedNext }) {
   const [countdown, setCountdown] = useState(null);
 
   useEffect(() => {
@@ -210,11 +283,73 @@ function NextFreerollCountdown() {
         <span>Register In Lobby</span>
         <ExternalLink size={14} />
       </Link>
+
+      {typeof onRemindNext === 'function' && (
+        <button
+          type="button"
+          data-testid="freeroll-next-remind-btn"
+          onClick={() => onRemindNext({ title: countdown.title, time: 'Next Daily Start' })}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '8px 14px',
+            borderRadius: 0,
+            backgroundColor: remindedNext ? 'rgba(0, 230, 118, 0.14)' : 'rgba(56, 189, 248, 0.12)',
+            border: remindedNext ? '1px solid #00E676' : '1px solid #38bdf8',
+            color: remindedNext ? '#00E676' : '#38bdf8',
+            fontSize: '13px',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          <Bell size={14} />
+          <span>{remindedNext ? 'Reminder Saved' : 'Remind Me'}</span>
+        </button>
+      )}
     </div>
   );
 }
 
 export default function FreerollsPage() {
+  const [remindedIds, setRemindedIds] = useState({});
+
+  const handleFreerollRemind = (ev, key) => {
+    const spot = persistFreerollReminderSpot(ev);
+    trackSeoFunnelEvent('seo_local_action_bar_click', {
+      vertical: 'freerolls',
+      slug: spot.id,
+      action: 'freeroll-remind',
+    });
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('sp:peak-utility-pwa', {
+            detail: { unlockKey: 'freeroll-reminder', source: 'freerolls-schedule' },
+          })
+        );
+      } catch (_) {
+        /* ignore */
+      }
+    }
+    setRemindedIds((prev) => ({ ...prev, [key]: true }));
+    if (hasStoredFreerollAuth()) {
+      return;
+    }
+    openQuickSignup({
+      unlockKey: 'freeroll-reminder',
+      source: 'freerolls-schedule',
+      redirectPath: '/freerolls',
+      eyebrow: 'Free Daily Freeroll Start Alert',
+      title: `Get Reminded Before ${ev?.title || 'The Next Freeroll'}`,
+      subtitle: 'Create Your Free Smarter.Poker Account To Save Daily Freeroll Reminders, Reserve Your 3,000-Chip Seat & Claim 30-Day VIP + 500 Diamonds.',
+      benefits: [
+        '5 Free Daily No-Limit Hold\'em Tournaments With Zero Buy-In',
+        '1-Tap Start Alerts & Instant Browser Play On Mobile Or Desktop',
+        'Free 30-Day VIP + 500 Diamonds On Phone Verification',
+      ],
+    });
+  };
   const howToSteps = [
     {
       name: 'Create Your Free Account',
@@ -386,7 +521,10 @@ export default function FreerollsPage() {
             </a>
           </div>
 
-          <NextFreerollCountdown />
+          <NextFreerollCountdown
+            onRemindNext={(ev) => handleFreerollRemind(ev, 'next')}
+            remindedNext={Boolean(remindedIds.next)}
+          />
         </section>
 
         {/* AI & Search Executive Citation Block */}
@@ -695,23 +833,46 @@ export default function FreerollsPage() {
                         {item.tier}
                       </td>
                       <td style={{ padding: '16px 18px', textAlign: 'right' }}>
-                        <Link
-                          href="/hub/club-arena?mode=tournament"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            padding: '6px 14px',
-                            borderRadius: 0,
-                            backgroundColor: item.title.includes('Diamond') ? 'rgba(56, 189, 248, 0.15)' : 'rgba(24, 119, 242, 0.15)',
-                            border: item.title.includes('Diamond') ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid rgba(24, 119, 242, 0.3)',
-                            color: item.title.includes('Diamond') ? '#38bdf8' : '#4E9CFF',
-                            fontSize: '13px',
-                            fontWeight: 600,
-                            textDecoration: 'none'
-                          }}
-                        >
-                          Register Free
-                        </Link>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            data-testid={`freeroll-remind-btn-${idx}`}
+                            onClick={() => handleFreerollRemind(item, `row-${idx}`)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              padding: '6px 12px',
+                              borderRadius: 0,
+                              backgroundColor: remindedIds[`row-${idx}`] ? 'rgba(0, 230, 118, 0.14)' : 'rgba(56, 189, 248, 0.12)',
+                              border: remindedIds[`row-${idx}`] ? '1px solid #00E676' : '1px solid rgba(56, 189, 248, 0.45)',
+                              color: remindedIds[`row-${idx}`] ? '#00E676' : '#38bdf8',
+                              fontSize: '12.5px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <Bell size={13} />
+                            <span>{remindedIds[`row-${idx}`] ? 'Saved' : 'Remind Me'}</span>
+                          </button>
+                          <Link
+                            href="/hub/club-arena?mode=tournament"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '6px 14px',
+                              borderRadius: 0,
+                              backgroundColor: item.title.includes('Diamond') ? 'rgba(56, 189, 248, 0.15)' : 'rgba(24, 119, 242, 0.15)',
+                              border: item.title.includes('Diamond') ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid rgba(24, 119, 242, 0.3)',
+                              color: item.title.includes('Diamond') ? '#38bdf8' : '#4E9CFF',
+                              fontSize: '13px',
+                              fontWeight: 600,
+                              textDecoration: 'none'
+                            }}
+                          >
+                            Register Free
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   ))}

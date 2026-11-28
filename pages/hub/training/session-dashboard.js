@@ -21,6 +21,7 @@ import { normalizeScoreToPercent } from '../../../src/engines/GTOScoreEngine';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import sc from '../../../src/styles/training/sessions-coaching.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // TRAIN-WIRE-EMPTY-1a — adoption: shared empty-state primitive
 
 
@@ -694,7 +695,7 @@ export default function SessionDashboard() {
                             {e.name}
                           </span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                            <span className={sc.rowValue}>{e.hands} Hands</span>
+                            <span className={sc.rowValue}>{countLabel(e.hands, 'Hand')}</span>
                             <strong className={e.acc >= 80 ? sc.up : e.acc >= 60 ? sc.ice : sc.down}>
                               {e.acc}%
                             </strong>

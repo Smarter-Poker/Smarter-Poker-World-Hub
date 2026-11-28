@@ -12,6 +12,7 @@ import useAccessibleDialog from '../../hooks/useAccessibleDialog';
 import BankrollHeaderAdd from './BankrollHeaderAdd';
 import shift from './toke/ShiftConsole.module.css';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useFxRates } from './useFxRates';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Activity, Camera, CarFront, CircleCheck, Download, Pencil, PlusCircle, Receipt, Trash2 } from 'lucide-react';
 import ReceiptScanner from './ReceiptScanner';
@@ -53,6 +54,7 @@ import { busEmit } from '../../engine/EventBus';
 import { localDay } from '../../lib/bankroll/localDates.mjs';
 import { buildGigReportCsv, downloadCsv, irsMileageRate, safeFileName } from '../../lib/bankroll/tokeReport.mjs';
 import { formatCurrency } from '../../lib/bankroll/currencyUtils';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 // ── Down type metadata ──
 const DOWN_TYPES = [
@@ -93,6 +95,9 @@ const EXPENSE_CATEGORIES = [
 const isAbortError = (err) => err?.name === 'AbortError' || (err?.message || '').includes('aborted');
 
 function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, tokePrefs = {}, displayEUR = false }) {
+    // Memoised: subscribe so the one switch from the dated rate to today's ECB
+    // rate redraws every euro figure here (useFxRates.js).
+    useFxRates();
     const [activeGig, setActiveGig] = useState(null);
     const [completedGigs, setCompletedGigs] = useState([]);
     const [locations, setLocations] = useState([]);
@@ -1862,7 +1867,7 @@ const styles = {
         transition: 'border-color 0.2s ease',
     },
     lightboxOverlay: {
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.9)', zIndex: 11000,
+        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.9)', zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
         paddingTop: 'max(env(safe-area-inset-top, 0px), 20px)',
         paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)',

@@ -52,7 +52,7 @@ const VERTICAL_APPLICATIONS = [
     name: 'Smarter.Poker Bankroll & Form W-2G Tax Ledger',
     category: 'FinanceApplication',
     url: `${SITE}/features/bankroll-tax-tracker`,
-    description: 'Free Cloud Poker Bankroll Accounting, Session Win-Rate Analytics, Receipt OCR And IRS Form W-2G / Schedule C Export.',
+    description: 'Free Cloud Poker Bankroll Session Accounting, With Win-Rate Analytics, Receipt OCR And IRS Form W-2G / Schedule C Export In Bankroll Pro.',
   },
   {
     id: 'poker-dealer-toke-tracker',

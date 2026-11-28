@@ -96,7 +96,15 @@ admitted. The qualified M1, digest and marketplace transitions above, and the
 pinned inventory, are unchanged.
 
 When this was added, one merged file had never been installed:
-`20261114163409_digest_error_spike_counts_people_not_test_browsers.sql`.
-Production's `fn_sp_digest_attention` does not contain its new block, and no
-installed migration has its name. It is deliberately left unrecorded, so this
-check names it until it is installed or retired.
+`20261114163409_digest_error_spike_counts_people_not_test_browsers.sql`. It was
+installed on 2026-11-28 at 17:04 UTC (after confirming its guarded block was
+present exactly once in the live function) and recorded in
+`supabase/history/installed-after-baseline.json` with production's installed
+version `20261128170420`.
+
+A refusal now prints the exact entry each unrecorded file needs, after the
+instruction to confirm the version in `supabase_migrations.schema_migrations`
+first. To print an entry on demand:
+`python3 scripts/ci/check-shared-schema-lineage.py --checkout . --propose supabase/migrations/<file>.sql`.
+A proposal admits nothing: an entry must still name the version production
+installed.

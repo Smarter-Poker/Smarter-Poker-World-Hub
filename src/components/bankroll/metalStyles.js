@@ -284,19 +284,9 @@ export const metalStyles = {
         color: METAL.success,
     },
 
-    // Modal overlay
-    modalOverlay: {
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0, 0, 0, 0.92)',
-        backdropFilter: 'blur(12px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-        padding: 16,
-        animation: 'fadeIn 0.2s ease-out',
-    },
+    // No shared modal overlay here: a full-screen overlay takes its level from
+    // Z_INDEX.ABOVE_GLOBAL_HEADER (src/lib/zIndexAuthority.js). The one that
+    // lived here (z-index 1000, under the global header) had no users.
 
     // Modal container
     modal: {

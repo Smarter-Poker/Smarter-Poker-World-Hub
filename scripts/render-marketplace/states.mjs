@@ -51,14 +51,28 @@ export const STATES = [
   { name: 'club-item-detail', path: `/hub/club-shop/${ITEM_ID}`, ready: 'text=/Time Bank Stack/' },
   { name: 'reward-detail-daily-login', path: '/hub/smarter-rewards/daily_login', ready: 'text=/Ledger Verified|Earned Today|Streak/i' },
   { name: 'vip-membership', path: '/hub/vip-membership', ready: 'text=/VIP Membership/' },
-  { name: 'vip-compare', path: '/hub/vip-membership/compare', ready: 'text=/VIP/' },
-  { name: 'vip-manage', path: '/hub/vip-membership/manage', ready: 'text=/VIP/' },
-  { name: 'vip-gift', path: '/hub/vip-membership/gift/monthly', ready: 'text=/Gift/i' },
+  { name: 'vip-compare', path: '/hub/vip-membership/compare', ready: '[data-vip-masthead]' },
+  { name: 'vip-manage', path: '/hub/vip-membership/manage', ready: '[data-vip-masthead]' },
+  { name: 'vip-gift', path: '/hub/vip-membership/gift/monthly', ready: '[data-vip-masthead], .sd-masthead' },
   { name: 'merch-fulfillment', path: '/hub/merch-store/fulfillment', ready: 'text=/Merch Fulfillment/' },
   { name: 'wallet-modal', path: '/hub/diamond-store', ready: 'button[aria-label="Diamond Wallet"]', viewport: true,
     act: async (p) => {
       await p.locator('button[aria-label="Diamond Wallet"]').first().click();
       await p.waitForTimeout(3000);
+    } },
+  // CapHitPopup: open the wallet, pick a friend, send, confirm; the mocked
+  // transfer is refused by the daily cap and the popup opens.
+  { name: 'wallet-cap-hit', path: '/hub/diamond-store', ready: 'button[aria-label="Diamond Wallet"]', viewport: true,
+    act: async (p) => {
+      await p.locator('button[aria-label="Diamond Wallet"]').first().click();
+      await p.getByRole('button', { name: 'Send Diamonds To A Friend' }).first().click();
+      await p.getByLabel('Search Your Friends').fill('River');
+      await p.getByRole('button', { name: /River Rat/ }).first().click();
+      await p.getByLabel('Diamonds To Send').fill('100');
+      await p.getByRole('button', { name: 'Send', exact: true }).click();
+      await p.getByRole('group', { name: 'Confirm Transfer' }).getByRole('button', { name: /Confirm|Send/ }).last().click();
+      await p.getByRole('dialog', { name: 'Daily Send Limit Reached' }).waitFor({ timeout: 15000 });
+      await p.waitForTimeout(600);
     } },
 ];
 
@@ -91,7 +105,7 @@ for (const width of opts.widths) {
       if (s.act) await s.act(p).catch((e) => { note += ` (action failed: ${e.message.split('\n')[0]})`; });
       await p.waitForTimeout(2000);
     } catch (e) { note += ` ERR ${e.message.split('\n')[0]}`; }
-    await settleForShot(p);
+    await settleForShot(p, { fullPage: !s.viewport });
     await p.screenshot({ path: `${opts.out}/${vp.tag}-${s.name}.png`, fullPage: !s.viewport, timeout: 60000 }).catch((e) => { note += ` SHOT ${e.message.split('\n')[0]}`; });
     console.log(vp.tag, s.name + note);
     for (const line of await visibleErrors(p)) console.log(`WARN ${s.name}: ${line}`);

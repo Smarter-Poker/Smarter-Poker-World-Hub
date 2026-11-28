@@ -87,14 +87,17 @@ export default function LeagueDetailPage() {
 
   // Get current user ID from Supabase session (set by useEffect below)
   const [currentUserId, setCurrentUserId] = React.useState(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   React.useEffect(() => {
     if (!router.isReady) return;
     const authUser = getAuthUser();
     if (authUser?.id) setCurrentUserId(authUser.id);
   }, [router.isReady]);
 
-  // SWR - parallel fetch of league details + standings
-  const swrKey = id ? `/api/commander/leagues/${id}` : null;
+  // SWR - parallel fetch of league details + standings (gated until mounted
+  // so swrLocalStorageProvider never mismatches SSR on repeat visits).
+  const swrKey = mounted && id ? `/api/commander/leagues/${id}` : null;
   const { data: swrData, isLoading: loading, mutate: refreshLeague } = useSWR(swrKey, async () => {
     const token = getAccessToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
@@ -154,12 +157,19 @@ export default function LeagueDetailPage() {
 
   const myRank = currentUserId ? standings.findIndex(s => s.player_id === currentUserId) + 1 : 0;
 
-  if (loading) return <div style={{ padding: 40 }}><SkeletonLoader variant="card" count={3} /></div>;
+  if (!mounted || loading) return <div style={{ padding: 40 }}><SkeletonLoader variant="card" count={3} /></div>;
 
   if (!league) {
     return (
-      <div className="cmd-page flex items-center justify-center">
-        <p className="text-[#9FB3C8]">League Not Found</p>
+      <div className="cmd-page">
+        <header className="cmd-header-bar">
+          <div className="max-w-lg mx-auto px-4 py-3">
+            <h1 className="text-lg font-bold text-white">League Details</h1>
+          </div>
+        </header>
+        <main className="max-w-lg mx-auto px-4 py-12 text-center">
+          <p className="text-[#9FB3C8]">League Not Found</p>
+        </main>
       </div>
     );
   }

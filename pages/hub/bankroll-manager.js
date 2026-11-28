@@ -26,7 +26,7 @@ const BANKROLL_MANAGER_FAQS = [
   {
     question: 'Is the Smarter.Poker Bankroll Manager free to use?',
     answer:
-      'Yes, Smarter.Poker Bankroll Manager is 100% free to use. You can log sessions, analyze leaks, export records, and visualize bankroll trends with zero subscription fees.',
+      'Logging sessions, tracking wins and losses, and the profit graph are free. Trips, staking, receipt scanning, tax reports, exports, leak analysis and the other Pro tools are included with VIP, or with a 24-hour pass for 25 diamonds.',
   },
   {
     question: 'What is risk of ruin in poker bankroll management?',
@@ -109,7 +109,7 @@ import BankrollProGate from '../../src/components/bankroll/BankrollProGate';
 import ManageVenuesModal from '../../src/components/bankroll/ManageVenuesModal';
 import { requestPageTutorial, TUTORIAL_WILL_OPEN_EVENT } from '../../src/tutorials';
 import BankrollDock, { UndoDeleteToasts } from '../../src/components/bankroll/BankrollDock';
-import { usePendingDeletes, scheduleLedgerDelete } from '../../src/components/bankroll/usePendingDeletes';
+import { isHidden, usePendingDeletes, scheduleLedgerDelete } from '../../src/components/bankroll/usePendingDeletes';
 import { hiddenRowsIn, withoutHidden, withoutHiddenFromStats } from '../../src/lib/bankroll/pendingDeletes.mjs';
 import { finishLiveSession } from '../../src/lib/bankroll/liveSession.mjs';
 
@@ -137,7 +137,8 @@ import { requestPermission, showVenueAlert } from '../../src/lib/pushAlerts';
 import { sendGeofenceNotification } from '../../src/lib/geofencePush';
 import { getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
 import { loadGeofenceVenues } from '../../src/lib/bankroll/geofenceVenues.mjs';
-import { listHeld, releaseHeld, noteAttempt } from '../../src/lib/bankroll/receiptHold.mjs';
+import { bankrollSectionNeedsPro, LOGGING_NEEDS_PRO } from '../../src/lib/bankroll/bankrollAccess.mjs';
+import { listHeld, releaseHeld, noteAttempt, alreadySavedRow } from '../../src/lib/bankroll/receiptHold.mjs';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
@@ -150,6 +151,7 @@ import { BankrollActionTarget } from '../../src/components/bankroll/BankrollHead
 import { styles } from '../../src/components/bankroll/sections/bankrollPageStyles';
 import { CATEGORY_LABELS } from '../../src/components/bankroll/sections/bankrollPageConstants';
 import { lazySection } from '../../src/components/bankroll/sections/lazySection';
+import { useLoadFxRates } from '../../src/components/bankroll/useFxRates';
 import DashboardSection from '../../src/components/bankroll/sections/DashboardSection';
 const ReportsSection = lazySection(() => import('../../src/components/bankroll/sections/ReportsSection'));
 const SettingsSection = lazySection(() => import('../../src/components/bankroll/sections/SettingsSection'));
@@ -298,7 +300,7 @@ export default function BankrollManagerPage() {
   // signed-in player (src/lib/bankroll/funnelSteps.mjs).
   useEffect(() => { if (userId) noteBankrollOpened({ signedIn: true }); }, [userId]);
 
-  // ═══ ACTION GATE: Users can explore dashboard, but logging/pro tools are gated ═══
+  // ═══ ACTION GATE: logging and the dashboard are free; Pro sections are gated ═══
   const { guardAction, UpgradePopup, loading: featureAccessLoading, isVip: isGloballyVip, hasAccess: hasProAccess, expiresAt: proExpiresAt } = useFeatureGate('bankroll_pro');
 
   // UI State - use persisted filters
@@ -416,6 +418,9 @@ export default function BankrollManagerPage() {
   });
   const notificationsRef = useRef(true);
   notificationsRef.current = preferences.notifications !== false;
+  // Today's ECB rate for Display EUR and the entry currency picker, asked
+  // once per page load; the dated constant serves until it answers.
+  useLoadFxRates();
 
   // Filters. The location lives for the visit (a stored id can outlive the
   // venue); the game types persist with the time range and chart type.
@@ -449,8 +454,10 @@ export default function BankrollManagerPage() {
     [loadedStats, loadedEntries, analysisLedger, hiddenDeletes],
   );
   const latestLoad = useRef(0);
-  const [trips, setTrips] = useState([]);
-  const [activeSeries, setActiveSeries] = useState(null);
+  const [loadedTrips, setTrips] = useState([]);
+  const [loadedActiveSeries, setActiveSeries] = useState(null);
+  const trips = useMemo(() => withoutHidden(loadedTrips, hiddenDeletes, 'trip'), [loadedTrips, hiddenDeletes]);
+  const activeSeries = loadedActiveSeries && !isHidden(hiddenDeletes, 'series', loadedActiveSeries.id) ? loadedActiveSeries : null;
   const [locations, setLocations] = useState([]);
   const [showVenueModal, setShowVenueModal] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
@@ -474,6 +481,8 @@ export default function BankrollManagerPage() {
   // The receipt this scan looks like, if the player has photographed it before.
   const [scannerDuplicate, setScannerDuplicate] = useState(null);
   const [recentHashes, setRecentHashes] = useState([]);
+  // Held scans wait for this: they are checked against it before sending.
+  const [recentHashesLoaded, setRecentHashesLoaded] = useState(false);
   const [bulkFiling, setBulkFiling] = useState(false);
   // The receipt a LogEntryModal was opened for, so its save marks the receipt assigned.
   const receiptAwaitingEntryRef = useRef(null);
@@ -682,8 +691,8 @@ export default function BankrollManagerPage() {
   const handleLogClick = useCallback(async () => {
     if (!userId) { setShowLogModal(true); return true; } // Will show login prompt
     if (!requireOnline()) return;
-    // ═══ ACTION GATE: Log entry requires access ═══
-    if (!guardAction()) return;
+    // Logging is free (src/lib/bankroll/bankrollAccess.mjs, from the feature matrix).
+    if (LOGGING_NEEDS_PRO && !guardAction()) return;
     if (bankrollInitialized === false) {
       setShowStartingBankroll(true);
       return;
@@ -814,6 +823,12 @@ export default function BankrollManagerPage() {
   const resumeHeldScan = useCallback(async (record) => {
     if (!record || !record.blob) return;
     if (!requireOnline()) return;
+    if (alreadySavedRow(record, recentHashes)) {
+      await releaseHeld(record.id);
+      refreshHeldScans();
+      toast.show('That Scan Was Already Saved. It Is Under Receipts Waiting Or Already Filed.');
+      return;
+    }
     await noteAttempt(record.id);
     setResumingHeld(record);
     setScannerStep('scan');
@@ -823,7 +838,7 @@ export default function BankrollManagerPage() {
     setScannerRoute(null);
     setScannerReceiptId(null);
     setShowScanner(true);
-  }, [requireOnline]);
+  }, [requireOnline, recentHashes, refreshHeldScans]);
 
   /**
    * A HELD SCAN SENDS ITSELF WHEN THE SIGNAL COMES BACK.
@@ -849,15 +864,24 @@ export default function BankrollManagerPage() {
   useEffect(() => {
     if (!online || !userId) return;
     if (autoFlushing || resumingHeld || showScanner) return;
+    // Not before the stored hashes are known: the check below needs them.
+    if (!recentHashesLoaded) return;
     const next = heldScans.find((h) => h && h.blob && (h.attempts || 0) < 3);
     if (!next) return;
     let cancelled = false;
     (async () => {
+      // Saved last time, then the tab closed before the device copy went:
+      // it already has its row, so release it instead of filing it twice.
+      if (alreadySavedRow(next, recentHashes)) {
+        await releaseHeld(next.id);
+        if (!cancelled) refreshHeldScans();
+        return;
+      }
       await noteAttempt(next.id);
       if (!cancelled) setAutoFlushing(next);
     })();
     return () => { cancelled = true; };
-  }, [online, userId, autoFlushing, resumingHeld, showScanner, heldScans]);
+  }, [online, userId, autoFlushing, resumingHeld, showScanner, heldScans, recentHashesLoaded, recentHashes, refreshHeldScans]);
 
   /**
    * The row exists, so the device copy has done its job.
@@ -937,14 +961,16 @@ export default function BankrollManagerPage() {
 
       // Everything recently scanned, FILED OR NOT, so a receipt photographed
       // again next week is still recognised as one already dealt with.
-      const { data: hashes } = await supabase
+      const { data: hashes, error: hashError } = await supabase
         .from('bankroll_receipts')
         .select('id, summary, status, created_at, image_hash')
         .eq('user_id', userId)
         .not('image_hash', 'is', null)
         .order('created_at', { ascending: false })
         .limit(200);
+      if (hashError) throw hashError;
       setRecentHashes(hashes || []);
+      setRecentHashesLoaded(true);
     } catch (err) {
       console.warn('[bankroll] pending receipts load failed:', err?.message || err);
     }
@@ -1295,8 +1321,8 @@ export default function BankrollManagerPage() {
 
   const handleSidebarClick = (sectionId) => {
     haptic('light');
-    // ═══ ACTION GATE: Pro tool sidebar actions require access ═══
-    if (sectionId !== 'dashboard' && !guardAction()) return;
+    // ═══ ACTION GATE: Pro sections ask for Bankroll Pro (bankrollAccess.mjs) ═══
+    if (bankrollSectionNeedsPro(sectionId) && !guardAction()) return;
     if (sectionId === 'scan-receipt') {
       // NO ONLINE GATE HERE, AND ONLY HERE.
       //
@@ -1554,7 +1580,7 @@ export default function BankrollManagerPage() {
             bottomLinks={menuConfig.bottomLinks}
           />
 
-          <BankrollImageHeader className={layout.mast} title={sectionTitle}
+          <BankrollImageHeader className={layout.mast} title={sectionTitle} actionsInline
             art={HEADER_ART[headerSection] || headerSection} section={headerSection}
             parent={sectionTitle !== 'Bankroll Manager' ? 'Bankroll Manager' : undefined}
             onTutorial={requestPageTutorial}

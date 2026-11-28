@@ -51,10 +51,13 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 // ---------------------------------------------------------------------------
 // Entry currency
 
-test('the EUR default is the Display EUR rate inverted, and only EUR has one', () => {
+// Before /api/bankroll/fx-rates answers (and in these tests, which fetch
+// nothing) the picker has the dated fallback: EUR only. With today's rates
+// GBP, CAD and AUD get one too (__tests__/bankroll-fx-rates.test.mjs).
+test('the fallback EUR default is the Display EUR rate inverted, and only EUR has one', () => {
   assert.equal(EUR_RATE_TO_USD, 1.0957, '1 / 0.9127 to 4 places is the ECB 1.0957 of 2026-11-27');
-  assert.deepEqual(defaultRateFor('EUR'), { rate: 1.0957, asOf: '2026-11-27', source: 'ecb' });
-  assert.equal(defaultRateFor('GBP'), null, 'any other currency asks the player');
+  assert.deepEqual(defaultRateFor('EUR'), { rate: 1.0957, asOf: '2026-11-27', source: 'ecb', live: false });
+  assert.equal(defaultRateFor('GBP'), null, 'without today\'s rates another currency asks the player');
   assert.deepEqual(ENTRY_CURRENCY_CODES, ['USD', 'EUR', 'GBP', 'CAD', 'AUD']);
 });
 
@@ -129,13 +132,13 @@ test('editing a foreign entry shows it in its own currency', () => {
 
 test('the picker defaults EUR, asks for other rates and says where a rate came from', () => {
   const start = initialCurrencyState(null);
-  assert.deepEqual(chooseCurrency(start, 'EUR'), { currency: 'EUR', rate: '1.0957', source: 'ecb' });
+  assert.deepEqual(chooseCurrency(start, 'EUR'), { currency: 'EUR', rate: '1.0957', source: 'ecb', asOf: '2026-11-27', live: false });
   assert.deepEqual(chooseCurrency(start, 'GBP'), { currency: 'GBP', rate: '', source: 'player' });
   assert.deepEqual(chooseCurrency(start, 'USD'), { currency: 'USD', rate: '', source: 'usd' });
   assert.deepEqual(typeRate({ currency: 'EUR', rate: '1.0957', source: 'ecb' }, '1.1'), { currency: 'EUR', rate: '1.1', source: 'player' });
   const saved = { entry_currency: 'CAD', fx_rate_to_usd: 0.71, original_gross_in: 1, original_gross_out: 1 };
   assert.deepEqual(chooseCurrency(start, 'CAD', saved), { currency: 'CAD', rate: '0.71', source: 'saved' });
-  assert.match(rateSourceNote({ code: 'EUR', source: 'ecb' }), /European Central Bank Reference Rate For EUR, Nov 27, 2026/);
+  assert.match(rateSourceNote({ code: 'EUR', source: 'ecb', asOf: '2026-11-27', live: false }), /European Central Bank Reference Rate For EUR, Nov 27, 2026 \(Saved Rate/);
   assert.match(rateSourceNote({ code: 'GBP', source: 'player', day: '2026-11-20' }), /Your Rate For Nov 20, 2026/);
   assert.match(rateSourceNote({ code: 'CAD', source: 'saved' }), /Saved With This Entry/);
 });
@@ -267,9 +270,10 @@ async function importComponentHelpers() {
   const end = src.indexOf('function DeletedRow(');
   const body = src.slice(start, end).replace(/export async function/g, 'async function');
   const lib = await import('../src/lib/bankroll/ledgerHistory.mjs');
+  const links = await import('../src/lib/bankroll/restoreLinks.mjs');
   // eslint-disable-next-line no-new-func
-  const make = new Function('lib', 'createLedgerEntry', `const { DELETED_PAGE_SIZE, deletedSince, restorableRow, restoreFailureText, restoreProblem } = lib;\n${body}\nreturn { fetchDeletedPage, fetchExistingIds, restoreDeletedEntry, deleteEntryHistory };`);
-  return make(lib, async () => { throw new Error('use the injected create'); });
+  const make = new Function('lib', 'createLedgerEntry', 'restoreEntryLinks', `const { DELETED_PAGE_SIZE, deletedSince, restorableRow, restoreFailureText, restoreProblem } = lib;\n${body}\nreturn { fetchDeletedPage, fetchExistingIds, restoreDeletedEntry, deleteEntryHistory };`);
+  return make(lib, async () => { throw new Error('use the injected create'); }, links.restoreEntryLinks);
 }
 
 function fakeClient({ ledger, history }) {
@@ -280,11 +284,15 @@ function fakeClient({ ledger, history }) {
       const chain = {
         select() { return chain; },
         delete() { op = 'delete'; return chain; },
+        update() { op = 'update'; return chain; },
         eq(c, v) { filters.push(['eq', c, v]); return chain; },
         in(c, v) { filters.push(['in', c, v]); return chain; },
         then(resolve, reject) {
           let result;
-          if (table === 'bankroll_ledger') {
+          // Receipts and staking history are empty here; restore-links has its own test.
+          if (table !== 'bankroll_ledger' && table !== 'bankroll_ledger_changes') {
+            result = { data: [], error: null };
+          } else if (table === 'bankroll_ledger') {
             const ids = (filters.find(([o]) => o === 'in') || [])[2] || [];
             result = { data: ids.filter((id) => ledger.has(id)).map((id) => ({ id })), error: null };
           } else {
@@ -379,7 +387,7 @@ test('every surface is mounted where the player reaches it', () => {
   const deleted = read('src/components/bankroll/RecentlyDeleted.jsx');
   assert.match(deleted, /\.eq\('op', 'DELETE'\)/);
   assert.match(deleted, /await create\(userId, insert\)/);
-  assert.match(deleted, /import \{ createLedgerEntry \} from '\.\.\/\.\.\/lib\/bankroll\/bankrollSelectors';/, 'the app\'s own creation path');
+  assert.match(deleted, /import \{ createLedgerEntry, loadStakingDeal \} from '\.\.\/\.\.\/lib\/bankroll\/bankrollSelectors';/, 'the app\'s own creation and replay paths');
   const sel = read('src/lib/bankroll/bankrollSelectors.ts');
   assert.match(sel, /const OPTIONAL_LEDGER_COLUMNS = \[\s*'id', 'created_at', 'external_ref',/);
   const tracker = read('src/components/bankroll/StakingTracker.jsx');

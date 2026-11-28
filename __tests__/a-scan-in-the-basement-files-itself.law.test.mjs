@@ -68,7 +68,7 @@ test('the scanner opens with no signal', () => {
 test('the nine page-owned actions keep their offline guards before their effects', () => {
     const code = withoutLineComments(read('pages/hub/bankroll-manager.js'));
     const actions = [
-        ['const handleLogClick', 'if (!guardAction())'],
+        ['const handleLogClick', 'if (bankrollInitialized === false)'],
         ['const handleDeleteEntry', 'scheduleLedgerDelete('],
         ['const openAdjustModal', 'setShowAdjustModal(true)'],
         ['const resumeHeldScan', 'await noteAttempt('],
@@ -281,7 +281,12 @@ test('the device copy is released only after the row exists', () => {
     const from = page.indexOf('const resumeHeldScan');
     const resume = page.slice(from, page.indexOf('}, [', from));
     assert.ok(resume.length > 40 && resume.length < 1200, 'the slice must be one function');
-    assert.ok(!/releaseHeld\(/.test(resume),
+    // The one release allowed here is for a scan whose row ALREADY exists
+    // (saved last time, tab closed before the device copy went). Cut that
+    // branch out, then nothing else in resume may release.
+    const savedBranch = /if \(alreadySavedRow\(record, recentHashes\)\) \{[\s\S]*?return;\n\s*\}/;
+    assert.match(resume, savedBranch, 'an already-saved scan is released, not re-sent');
+    assert.ok(!/releaseHeld\(/.test(resume.replace(savedBranch, '')),
         'resuming must not release: the upload has not happened yet');
 });
 
@@ -361,4 +366,58 @@ test('the device copy survives a send that did not land', () => {
     const sender = page.slice(page.indexOf('{autoFlushing && ('), page.indexOf('{(heldScans.length > 0'));
     assert.match(sender, /finishAutoFlush\(autoFlushing, Boolean\(id\)\)/,
         'a null row id must not count as filed');
+});
+
+test('a held scan that already saved its row is released, never sent twice', async () => {
+    const { alreadySavedRow } = await import('../src/lib/bankroll/receiptHold.mjs');
+    const taken = Date.parse('2026-11-28T03:00:00Z');
+    const record = { id: 'h1', imageHash: 'abcd1234abcd1234', capturedAt: taken };
+    const savedAfter = { id: 'r1', image_hash: 'abcd1234abcd1234', created_at: '2026-11-28T03:00:05Z' };
+    const savedBefore = { id: 'r0', image_hash: 'abcd1234abcd1234', created_at: '2026-11-27T20:00:00Z' };
+    const nearMiss = { id: 'r2', image_hash: 'abcd1234abcd1235', created_at: '2026-11-28T03:00:05Z' };
+    assert.equal(alreadySavedRow(record, [nearMiss, savedAfter]).id, 'r1');
+    assert.equal(alreadySavedRow(record, [savedBefore]), null, 'an older identical photo is the duplicate warning, not this');
+    assert.equal(alreadySavedRow(record, [nearMiss]), null, "a near match is the player's call");
+    assert.equal(alreadySavedRow({ id: 'h2', imageHash: null }, [savedAfter]), null);
+    assert.equal(alreadySavedRow(record, null), null);
+});
+
+test('the page checks stored hashes before a held scan sends itself or is sent', () => {
+    const page = read('pages/hub/bankroll-manager.js');
+    const auto = page.slice(page.indexOf('A HELD SCAN SENDS ITSELF'));
+    assert.ok(auto.indexOf('if (!recentHashesLoaded) return;') > -1);
+    assert.ok(auto.indexOf('alreadySavedRow(next, recentHashes)') < auto.indexOf('setAutoFlushing(next)'));
+    const manual = page.slice(page.indexOf('const resumeHeldScan'));
+    assert.ok(manual.indexOf('alreadySavedRow(record, recentHashes)') < manual.indexOf('setShowScanner(true)'));
+});
+
+test('currency rule violations carry limitCents and actualCents so alerts follow Display EUR', async () => {
+    const { evaluateRuleViolations } = await import('../src/lib/bankroll/ruleViolations.mjs');
+    const lossEntry = { id: 'e1', category: 'poker_cash', entry_date: '2026-11-28', gross_in: 1000, gross_out: 200 };
+    const winEntry = { id: 'e2', category: 'poker_cash', entry_date: '2026-11-28', gross_in: 200, gross_out: 1200 };
+    const lossViolations = evaluateRuleViolations({
+        rules: [
+            { rule_type: 'stop_loss_session', value: 500, is_active: true },
+            { rule_type: 'stop_loss_day', value: 500, is_active: true },
+            { rule_type: 'stop_loss_month', value: 500, is_active: true },
+        ],
+        entry: lossEntry,
+        monthEntries: [lossEntry],
+        bankrollCents: 1000000,
+    });
+    assert.equal(lossViolations.length, 3);
+    for (const v of lossViolations) {
+        assert.equal(v.limitCents, 50000);
+        assert.equal(v.actualCents, -80000);
+    }
+    const winViolations = evaluateRuleViolations({
+        rules: [{ rule_type: 'win_goal_session', value: 500, is_active: true }],
+        entry: winEntry,
+        monthEntries: [winEntry],
+        bankrollCents: 1000000,
+    });
+    assert.equal(winViolations.length, 1);
+    assert.equal(winViolations[0].limitCents, 50000);
+    assert.equal(winViolations[0].actualCents, 100000);
+    assert.equal(winViolations[0].signedActual, true);
 });

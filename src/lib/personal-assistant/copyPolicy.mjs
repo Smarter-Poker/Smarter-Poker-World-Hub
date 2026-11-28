@@ -2,13 +2,22 @@ export const PERSONAL_ASSISTANT_COPY_CLASS = 'pa-copy-policy';
 
 const EM_DASH_CHARACTER = String.fromCharCode(0x2014);
 const EM_DASH = new RegExp(`\\s*${EM_DASH_CHARACTER}\\s*`, 'g');
+// Owner rule (2026-11-28): never render the tilde (~) approximation symbol in UI copy.
+const APPROX_TILDE = /(^|[\s([{-])~\s*(?=[\d$€£+\-])/g;
 const WORD_START = /(^|[\s·/|:;,.!?()[\]{}"+\-–])([a-z])/g;
 const VERBATIM_SELECTOR = 'pre,code,[data-pa-verbatim]';
 
 export function normalizePersonalAssistantSeparators(value) {
-  if (typeof value !== 'string' || !value.includes(EM_DASH_CHARACTER)) return value;
-  if (value.trim() === EM_DASH_CHARACTER) return 'Not Available';
-  return value.replace(EM_DASH, ' · ');
+  if (typeof value !== 'string') return value;
+  let next = value;
+  if (next.includes(EM_DASH_CHARACTER)) {
+    if (next.trim() === EM_DASH_CHARACTER) return 'Not Available';
+    next = next.replace(EM_DASH, ' · ');
+  }
+  if (next.includes('~')) {
+    next = next.replace(APPROX_TILDE, '$1');
+  }
+  return next;
 }
 
 export function titleCasePersonalAssistantCopy(value) {

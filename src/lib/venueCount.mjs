@@ -41,19 +41,21 @@
  *
  *   SELECT count(*) FROM l;  -- 473
  *
- * The snapshot below is 471, not 473, on purpose: ids 2834 (Charity Series
- * of Poker) and 2835 (Poker For Good) are tournament series stored as
- * venue_type 'charity' with state 'MULTI', and a pending migration
- * reclassifies them as 'series'. Leaving them out keeps the snapshot at or
- * below live both before and after that migration (CI fails on any figure
- * above live; one below live is only a warning).
+ * The first snapshot was 471, not 473: ids 2834 (Charity Series of Poker)
+ * and 2835 (Poker For Good) are tournament series that were stored as
+ * venue_type 'charity' with state 'MULTI'; 20261128112757 reclassified them
+ * as 'series'. The snapshot is now 470: 20261128164731 retired the listed
+ * duplicates 2037 and 1948 (FL) and 1892 (RI), 20261128164646 retired the
+ * already-hidden 3435, and Missouri's two rooms were added
+ * (.agent/audits/2026-11-28-venue-directory-migrations-installed.md).
+ * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
  * every active, unsuppressed row (564) and called it the directory. 77 of
  * those rows are tournament series, 13 are tours and 1 is the excluded
  * duplicate 3109, none of which the directory serves, so "560+ Poker Rooms"
  * still counted 90 events as rooms. Counted the way the directory serves
- * them, there are 473 (471 without the two series above), and the label is 470+.
+ * them, there were 473 (471 without the two series above); 470 now, label 470+.
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
@@ -139,24 +141,25 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
 }
 
 /*
- * Rooms by game. games_offered is filled on 401 of the 473 listed rows, so
+ * Rooms by game. games_offered is filled on 439 of the 470 listed rows, so
  * each figure is a floor: at least this many listed rooms say they spread it.
- * NLH is 340 live less the two series rows above (both list NLH): 338.
+ * Re-read 2026-11-28 after 20261128164501 filled 58 empty lists from each
+ * room's own saved PokerAtlas catalog (it was 401 of 473: 338, 135, 31, 20).
  *
- *   SELECT count(*) FILTER (WHERE 'NLH' = ANY(games_offered))  AS nlh,   -- 340
- *          count(*) FILTER (WHERE 'PLO' = ANY(games_offered))  AS plo,   -- 135
+ *   SELECT count(*) FILTER (WHERE 'NLH' = ANY(games_offered))  AS nlh,   -- 379
+ *          count(*) FILTER (WHERE 'PLO' = ANY(games_offered))  AS plo,   -- 154
  *          count(*) FILTER (WHERE games_offered && ARRAY['Limit HE','Limit','Mixed','7-Stud'])
- *                                                               AS limit_mixed, -- 31
- *          count(*) FILTER (WHERE 'Mixed' = ANY(games_offered)) AS mixed  -- 20
+ *                                                               AS limit_mixed, -- 47
+ *          count(*) FILTER (WHERE 'Mixed' = ANY(games_offered)) AS mixed  -- 23
  *   FROM l;
  *
  * Big O, Stud and bomb pots are too thin or absent to state a count, and no
  * venue column records bad beat jackpots, so none of those carries a number.
  */
-export const VENUES_SPREADING_NLH = 338;
-export const VENUES_SPREADING_PLO = 135;
-export const VENUES_SPREADING_LIMIT_OR_MIXED = 31;
-export const VENUES_SPREADING_MIXED = 20;
+export const VENUES_SPREADING_NLH = 379;
+export const VENUES_SPREADING_PLO = 154;
+export const VENUES_SPREADING_LIMIT_OR_MIXED = 47;
+export const VENUES_SPREADING_MIXED = 23;
 
 /** The games_offered tags each per-game count matches (shared with venueStats). */
 export const GAME_COUNT_TAGS = Object.freeze({

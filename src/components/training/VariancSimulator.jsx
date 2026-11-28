@@ -5,6 +5,7 @@
  * probability distributions for given win rates and sample sizes.
  */
 import React, { useState, useMemo, useCallback } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 function generateSimulation(winRate, stdDev, numHands, numSims, simulationRun) {
   // A new run intentionally invalidates the memoized Monte Carlo sample.
@@ -123,7 +124,7 @@ function VarianceSimulator() {
         {/* Graph */}
         <div style={{ marginBottom: 16, padding: 12, background: 'rgba(236,72,153,0.04)', borderRadius: 10, border: '1px solid rgba(236,72,153,0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
-            {simCount} Simulated Paths ({numHands.toLocaleString()} Hands Each)
+            {simCount} Simulated Paths ({countLabel(numHands, 'Hand')} Each)
           </div>
           <MiniGraph paths={results.map(r => r.path)} width={500} height={180} />
         </div>
@@ -149,7 +150,7 @@ function VarianceSimulator() {
         <div style={{ padding: 12, background: 'rgba(236,72,153,0.06)', borderRadius: 8, border: '1px solid rgba(236,72,153,0.15)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>Key Insights</div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.7 }}>
-            At {winRate} BB/100 With {stdDev} BB/100 Std Dev Over {numHands.toLocaleString()} Hands:
+            At {winRate} BB/100 With {stdDev} BB/100 Std Dev Over {countLabel(numHands, 'Hand')}:
             {' '}{stats.losingPct > 0
               ? `You have a ${stats.losingPct}% chance of being a losing player despite being a winner. `
               : 'All simulations were profitable. '}

@@ -596,7 +596,7 @@ export function buildAttributedEmbedSnippet({
     String(title || 'Smarter.Poker Interactive Poker Widget').trim() ||
       'Smarter.Poker Interactive Poker Widget'
   );
-  const iframeSrc = `${origin}/tools/${slug}?embed=1&utm_source=embed&utm_medium=widget&utm_campaign=${slug}`;
+  const iframeSrc = `${origin}/tools/${slug}?embed=true&utm_source=embed&utm_medium=widget&utm_campaign=${slug}`;
   const backlinkHref = `${origin}/tools/${slug}?utm_source=embed&utm_medium=backlink&utm_campaign=${slug}`;
   return [
     `<iframe src="${iframeSrc}" width="100%" height="${safeHeight}" frameborder="0" loading="lazy" style="border:0;border-radius:0;overflow:hidden;max-width:100%;" title="${safeTitle}"></iframe>`,

@@ -22,6 +22,7 @@ import TrainingSignInPrompt from '../../../src/components/training/TrainingSignI
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import s from '../../../src/styles/training/sessions-coaching.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // TRAIN-CSS-MOTION-ADOPT-17 — durations routed through MOTION tokens matched to
 // --sp-motion-* CSS contract (TRAIN-CSS-MOTION-1). Values kept in seconds.
 const MOTION = { fast: 0.12, standard: 0.2, slow: 0.32, glacial: 0.52 };
@@ -418,8 +419,8 @@ export default function PositionMasteryPage() {
                       </div>
                       <p className={s.copy} style={{ fontSize: 13, textTransform: 'capitalize' }}>{pos.desc}</p>
                       <p className={s.facts} style={{ fontSize: 12 }}>
-                        <span>{data.drills || 0} Drills</span>
-                        <span>{data.totalQ || 0} Hands</span>
+                        <span>{countLabel(data.drills || 0, 'Drill')}</span>
+                        <span>{countLabel(data.totalQ || 0, 'Hand')}</span>
                         {data.streak > 0 && <span className={s.ice}>{data.streak} Streak</span>}
                       </p>
                       <span className={s.metricLabel} style={{ color: getAccuracyColor(acc) }}>
