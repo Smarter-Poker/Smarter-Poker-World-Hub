@@ -11,7 +11,9 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import { Code, Copy, Check, ExternalLink, ShieldCheck, Zap } from 'lucide-react';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 
 const WIDGETS = [
@@ -670,7 +672,8 @@ export const PARTNER_BADGES = [
   {
     id: 'badge-award-top50',
     title: 'US Live Poker Room Benchmark Index Badge',
-    description: `For poker rooms and casino properties included in the US Live Poker Room Rake & Jackpot Benchmark Report (${VENUE_COUNT_LABEL} venues).`,
+    // Read at render time: the page renders it inside its own room-count read.
+    get description() { return `For poker rooms and casino properties included in the US Live Poker Room Rake & Jackpot Benchmark Report (${currentRoomLabel()} venues).`; },
     badgeUrl: 'https://smarter.poker/api/seo/badge?type=award-top50',
     targetUrl: 'https://smarter.poker/research/us-live-poker-room-rake-and-jackpot-benchmark',
     altText: 'US Live Poker Room Index: Smarter.Poker Directory',
@@ -1238,7 +1241,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
 
 const WIDGET_CATEGORY_MAP = {
@@ -1296,7 +1299,11 @@ const WIDGET_CATEGORY_MAP = {
   'home-game-director': 'bankroll',
 };
 
-export default function WebmasterEmbedPortal() {
+function WebmasterEmbedPortal() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const withPageStats = useWithVenueStats();
+  const partnerBadges = withPageStats(() => PARTNER_BADGES.map((badge) => ({ ...badge })));
   const [copiedId, setCopiedId] = useState(null);
   const [embedFormat, setEmbedFormat] = useState('iframe');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -1913,7 +1920,7 @@ export default function WebmasterEmbedPortal() {
               Card Rooms, Club Operators, Strategy Bloggers, And Journalists Can Embed These Lightweight Dynamic SVG Badges On Their Websites, Footers, Or GitHub Readmes With Direct Canonical Attribution.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              {PARTNER_BADGES.map((badge) => {
+              {partnerBadges.map((badge) => {
                 const badgeSnippet = `<a href="${badge.targetUrl}" target="_blank" rel="noopener" title="${badge.altText}"><img src="${badge.badgeUrl}" alt="${badge.altText}" height="28" /></a>`;
                 const isBadgeCopied = copiedId === badge.id;
                 return (
@@ -2611,7 +2618,7 @@ export default function WebmasterEmbedPortal() {
             compact
             eyebrow="Free Smarter.Poker Account"
             title="Unlock All 52 Poker Calculators, 107 GTO Drills & Live Room Data"
-            description={`Create A Free Smarter.Poker Account To Save Custom Calculator Presets, Track Bankroll Sessions, And Access ${VENUE_COUNT_LABEL} Poker Rooms.`}
+            description={`Create A Free Smarter.Poker Account To Save Custom Calculator Presets, Track Bankroll Sessions, And Access ${roomLabel} Poker Rooms.`}
             primaryLabel="Create Free Account"
             primaryHref="/auth/signup?redirect=/tools/embeds&src=tools-embeds"
             secondaryLabel="Sign In"
@@ -2638,3 +2645,6 @@ export default function WebmasterEmbedPortal() {
     </>
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(WebmasterEmbedPortal);

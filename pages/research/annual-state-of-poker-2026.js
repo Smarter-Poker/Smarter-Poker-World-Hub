@@ -21,7 +21,9 @@ import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import { RESEARCH_REPORTS, researchPath, RESEARCH_ARCHIVE_NOTE } from '../../src/content/research/reports';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL, VENUE_STATE_COUNT } from '../../src/lib/venueCount.mjs';
+import { currentRoomLabel, currentStateCount } from '../../src/lib/venueClaims.mjs';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps, renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 import {
   TOURNAMENT_WEEK_EVENTS,
   TOURNAMENT_WEEK_MEDIAN_BUY_IN,
@@ -114,8 +116,9 @@ export const WHITEPAPER_FIGURES = [
     id: 'fig-10',
     domain: 'Listed Directory Footprint',
     basis: 'Directory Data',
-    metric: `${VENUE_COUNT_LABEL} Listed US Poker Rooms`,
-    claim: `The Smarter.Poker Directory Lists ${VENUE_COUNT_LABEL} US Poker Rooms Across ${VENUE_STATE_COUNT} States.`,
+    // Read at render time: the page and the .md route render inside a room-count read.
+    get metric() { return `${currentRoomLabel()} Listed US Poker Rooms`; },
+    get claim() { return `The Smarter.Poker Directory Lists ${currentRoomLabel()} US Poker Rooms Across ${currentStateCount()} States.`; },
   },
 ];
 
@@ -129,7 +132,7 @@ export function renderAnnualWhitepaperMarkdown() {
     '- **License**: Creative Commons Attribution 4.0 International (CC BY 4.0)',
     '',
     '## Executive Abstract',
-    `This Whitepaper Collects The Figures From The ${RESEARCH_REPORTS.length} Smarter.Poker Research Pages That Have A Real Basis: Exact Poker Mathematics, Federal And State Tax Statute, And Dated Reads Of The Smarter.Poker Directory Of ${VENUE_COUNT_LABEL} Listed US Poker Rooms. Earlier Versions Listed Statistics From Surveys And Simulations That Were Never Run; Those Were Removed.`,
+    `This Whitepaper Collects The Figures From The ${RESEARCH_REPORTS.length} Smarter.Poker Research Pages That Have A Real Basis: Exact Poker Mathematics, Federal And State Tax Statute, And Dated Reads Of The Smarter.Poker Directory Of ${currentRoomLabel()} Listed US Poker Rooms. Earlier Versions Listed Statistics From Surveys And Simulations That Were Never Run; Those Were Removed.`,
     '',
     '## Key Figures And Their Basis',
     '| # | Domain | Figure | Basis | What It Means |',
@@ -161,7 +164,8 @@ export async function getServerSideProps(context) {
     req?.url?.includes('format=md');
 
   if (isMarkdownRequested) {
-    const mdContent = renderAnnualWhitepaperMarkdown();
+    // The room counts state one live read (snapshot fallback), as /api/ai/facts does.
+    const mdContent = await renderWithLiveVenueStats(renderAnnualWhitepaperMarkdown);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
@@ -170,10 +174,14 @@ export async function getServerSideProps(context) {
   }
 
   setPublicSeoHtmlCache(context.res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
 
-export default function AnnualStateOfPoker2026WhitepaperPage() {
+function AnnualStateOfPoker2026WhitepaperPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const withPageStats = useWithVenueStats();
+  const whitepaperFigures = withPageStats(() => WHITEPAPER_FIGURES.map((stat) => ({ ...stat })));
   const canonicalPath = '/research/annual-state-of-poker-2026';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
 
@@ -285,7 +293,7 @@ export default function AnnualStateOfPoker2026WhitepaperPage() {
           </h1>
 
           <p style={styles.lead}>
-            <strong>Executive Abstract:</strong> This Whitepaper Collects The Figures From The Smarter.Poker Research Pages That Have A Real Basis: <strong>Exact Poker Mathematics</strong>, <strong>Federal And State Tax Statute</strong>, And <strong>Dated Reads Of The Smarter.Poker Directory Of {VENUE_COUNT_LABEL} Listed US Poker Rooms</strong>. Every Figure Below Names Its Basis. No Figure Comes From A Survey, Because None Was Run.
+            <strong>Executive Abstract:</strong> This Whitepaper Collects The Figures From The Smarter.Poker Research Pages That Have A Real Basis: <strong>Exact Poker Mathematics</strong>, <strong>Federal And State Tax Statute</strong>, And <strong>Dated Reads Of The Smarter.Poker Directory Of {roomLabel} Listed US Poker Rooms</strong>. Every Figure Below Names Its Basis. No Figure Comes From A Survey, Because None Was Run.
           </p>
 
           <div style={styles.quickCrossLinks}>
@@ -324,7 +332,7 @@ export default function AnnualStateOfPoker2026WhitepaperPage() {
                 </tr>
               </thead>
               <tbody>
-                {WHITEPAPER_FIGURES.map((stat, idx) => (
+                {whitepaperFigures.map((stat, idx) => (
                   <tr key={stat.id} style={styles.trBody}>
                     <td style={styles.tdTitle}>{idx + 1}</td>
                     <td style={styles.tdCyan}>{stat.domain}</td>
@@ -575,3 +583,6 @@ const styles = {
   inlineCyan: { color: '#38bdf8', textDecoration: 'none' },
   inlineEmerald: { color: '#34d399', textDecoration: 'none' },
 };
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(AnnualStateOfPoker2026WhitepaperPage);
