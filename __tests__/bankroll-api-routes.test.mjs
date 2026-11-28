@@ -331,7 +331,12 @@ test('callers send the token and never name the player in a URL', () => {
 });
 
 test('every bankroll route uses the guard, keeps answers private and leaks nothing', () => {
-  const routes = fs.readdirSync(new URL('../pages/api/bankroll/', import.meta.url)).filter((f) => f.endsWith('.js'));
+  // fx-rates.js is the one public route: exchange rates are the same for every
+  // caller, carry nothing about a player, and are meant for the CDN. Its own
+  // contract is pinned in __tests__/bankroll-fx-rates.test.mjs.
+  const PUBLIC = new Set(['fx-rates.js']);
+  const routes = fs.readdirSync(new URL('../pages/api/bankroll/', import.meta.url))
+    .filter((f) => f.endsWith('.js') && !PUBLIC.has(f));
   // Seven since the uncalled geofence-visit route was removed (2026-11-28).
   assert.ok(routes.length >= 7);
   for (const f of routes) {

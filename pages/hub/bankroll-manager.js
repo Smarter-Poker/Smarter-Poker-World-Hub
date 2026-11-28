@@ -151,6 +151,7 @@ import { BankrollActionTarget } from '../../src/components/bankroll/BankrollHead
 import { styles } from '../../src/components/bankroll/sections/bankrollPageStyles';
 import { CATEGORY_LABELS } from '../../src/components/bankroll/sections/bankrollPageConstants';
 import { lazySection } from '../../src/components/bankroll/sections/lazySection';
+import { useLoadFxRates } from '../../src/components/bankroll/useFxRates';
 import DashboardSection from '../../src/components/bankroll/sections/DashboardSection';
 const ReportsSection = lazySection(() => import('../../src/components/bankroll/sections/ReportsSection'));
 const SettingsSection = lazySection(() => import('../../src/components/bankroll/sections/SettingsSection'));
@@ -417,6 +418,9 @@ export default function BankrollManagerPage() {
   });
   const notificationsRef = useRef(true);
   notificationsRef.current = preferences.notifications !== false;
+  // Today's ECB rate for Display EUR and the entry currency picker, asked
+  // once per page load; the dated constant serves until it answers.
+  useLoadFxRates();
 
   // Filters. The location lives for the visit (a stored id can outlive the
   // venue); the game types persist with the time range and chart type.
@@ -1555,7 +1559,7 @@ export default function BankrollManagerPage() {
             bottomLinks={menuConfig.bottomLinks}
           />
 
-          <BankrollImageHeader className={layout.mast} title={sectionTitle}
+          <BankrollImageHeader className={layout.mast} title={sectionTitle} actionsInline
             art={HEADER_ART[headerSection] || headerSection} section={headerSection}
             parent={sectionTitle !== 'Bankroll Manager' ? 'Bankroll Manager' : undefined}
             onTutorial={requestPageTutorial}

@@ -40,8 +40,9 @@ export default function PlayerCard() {
     return () => clearInterval(intervalRef.current);
   }, []);
 
-  // SWR-backed profile fetch
-  const { data: player, isLoading: loading } = useSWR('/api/user/profile', (url) => {
+  // SWR-backed profile fetch (gated until auth ready so swrLocalStorageProvider
+  // never mismatches SSR on repeat visits).
+  const { data: player, isLoading: loading } = useSWR(authChecking ? null : '/api/user/profile', (url) => {
     const token = getToken();
     if (!token) return null; // useRequireAuth handles redirect
     return fetch(url, { headers: { Authorization: `Bearer ${token}` } })

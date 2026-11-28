@@ -10,6 +10,7 @@ import desk from './toke/DealerAnalytics.module.css';
 import { Activity, BarChart3, CalendarDays, ChevronDown, Clock3, Coins, Copy, Download, List, Trophy } from 'lucide-react';
 import { safeCopyToClipboard } from '../../lib/clipboard';
 import { memo, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useFxRates } from './useFxRates';
 import dynamic from 'next/dynamic';
 import ResponsiveTable from '../ui/ResponsiveTable';
 import { getTokeAnalytics } from '../../lib/bankroll/tokeSelectors';
@@ -64,6 +65,9 @@ function ChartDataTable({ activeChart, trendData, monthlyData, donutData, show }
 
 // ── Main Component ─────────────────────────────────────────────
 function TokeDashboard({ userId, refreshTrigger, initiallyExpanded = false, displayEUR = false }) {
+    // Memoised: subscribe so the one switch from the dated rate to today's ECB
+    // rate redraws every euro figure here (useFxRates.js).
+    useFxRates();
     const show = (n) => formatCurrency(n || 0, displayEUR, { cents: true });
     const [snapshot, setSnapshot] = useState(null);
     const [fetching, setFetching] = useState(true);
