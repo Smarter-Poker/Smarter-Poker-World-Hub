@@ -10,8 +10,10 @@ test('Phase 6 queue controls and canonical social handoff reach both actual view
         assert.match(source, /nextTitle=\{/);
         assert.match(source, /<VideoQueue/);
         assert.match(source, /videoLibrarySocialShareHref/);
-        assert.match(source, /<StudyStatus/);
     }
+    // Diamond Study Streak stays on watch pages and is removed from the browse index (Dan, 2026-11-28).
+    assert.match(read('pages/hub/video-library/watch/[videoId]/[[...slug]].js'), /<StudyStatus/);
+    assert.doesNotMatch(read('pages/hub/video-library.js'), /<StudyStatus/);
     assert.match(read('pages/hub/video-library.js'), /playlistPath\(list\.id\)/);
     assert.match(read('pages/hub/video-library.js'), /libraryFilter === 'recommended' \|\|/);
 });

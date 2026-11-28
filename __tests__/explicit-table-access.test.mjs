@@ -83,3 +83,15 @@ test('the CLI hands each migration only the migrations after it in the same chan
   assert.match(cli, /\.filter\(path => path\.endsWith\('\.sql'\)\)\.sort\(\);/);
   assert.match(cli, /paths\.slice\(index \+ 1\)/);
 });
+
+test('a transient staging table dropped by a later migration still requires RLS at creation', () => {
+  const createdWithRls = `CREATE TABLE public.staging_tmp(id int);
+ALTER TABLE public.staging_tmp ENABLE ROW LEVEL SECURITY;`;
+  assert.deepEqual(auditMigration(createdWithRls, { laterSql: 'DROP TABLE public.staging_tmp;' }), []);
+  // Without RLS in the creation file, even a dropped table fails.
+  assert.equal(auditMigration('CREATE TABLE public.staging_tmp(id int);', { laterSql: 'DROP TABLE public.staging_tmp;' }).length, 1);
+  // If recreated after being dropped, explicit revokes are still required.
+  assert.equal(auditMigration(createdWithRls, { laterSql: 'DROP TABLE public.staging_tmp; CREATE TABLE public.staging_tmp(id int);' }).length, 4);
+  // A DROP inside a comment does not count.
+  assert.equal(auditMigration(createdWithRls, { laterSql: '-- DROP TABLE public.staging_tmp;' }).length, 4);
+});

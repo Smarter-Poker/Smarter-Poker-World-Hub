@@ -36,11 +36,11 @@ test('source cards and article pages reject synthetic rows at every interaction 
   assert.match(PAGE, /function isRealArticle\(article\)/);
   assert.match(PAGE, /if \(!isRealArticle\(article\)\) return/);
   assert.match(PAGE, /onOpen=\{isRealArticle\(article\) \? openArticle : undefined\}/);
-  assert.match(PAGE, /onBookmark=\{isRealArticle\(article\) \? toggleBookmark : undefined\}/);
-  assert.match(PAGE, /onShare=\{isRealArticle\(article\) \? handleShare : undefined\}/);
+  assert.match(PAGE, /className="list-actions"/);
+  assert.doesNotMatch(PAGE, /readlater-overlay-btn/);
   assert.match(NEWS_BOX, /const canOpen = typeof onOpen === 'function'/);
   assert.match(NEWS_BOX, /\{canOpen && \(/);
-  assert.match(NEWS_BOX, /\{\(onBookmark \|\| onShare\) && \(/);
+  assert.doesNotMatch(NEWS_BOX, /className="box-actions"/);
 });
 
 test('article opening is immediate and view tracking remains non-blocking', () => {
