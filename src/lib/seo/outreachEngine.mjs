@@ -15,13 +15,14 @@
  *
  * House style: Title Case, zero em dashes.
  */
-import { VENUE_COUNT_LABEL } from '../venueCount.mjs';
+import { currentRoomLabel } from '../venueClaims.mjs';
 
 export const SUPPORTED_OUTREACH_LANGUAGES = {
   en: {
     code: 'en',
     name: 'English',
-    anchorTitle: `Smarter.Poker Free GTO Poker Calculators, ICM Solver & ${VENUE_COUNT_LABEL} Live Room Directory`,
+    // Read at request time: /api/seo/outreach-generator renders inside one live room-count read.
+    get anchorTitle() { return `Smarter.Poker Free GTO Poker Calculators, ICM Solver & ${currentRoomLabel()} Live Room Directory`; },
     badgeLabel: 'Verified Poker Resource',
     badgeValue: 'Smarter.Poker Official',
     ctaText: 'Launch Free Poker Odds & ICM Calculator On Smarter.Poker',
@@ -148,9 +149,10 @@ Smarter.Poker Engineering Team`,
       '"florida" "poker room" "high hand" promotions',
     ],
     emailSubjectTemplate: 'Smarter.Poker Live Venue Directory Listing & Benchmark Badge For {{target}}',
-    emailBodyTemplate: `Hi {{target}} Poker Room Management,
+    get emailBodyTemplate() {
+      return `Hi {{target}} Poker Room Management,
 
-{{target}} is listed in the Smarter.Poker US Live Poker Room Directory (${VENUE_COUNT_LABEL} tracked venues) and regional rake/tournament benchmark studies.
+{{target}} is listed in the Smarter.Poker US Live Poker Room Directory (${currentRoomLabel()} tracked venues) and regional rake/tournament benchmark studies.
 
 If your team would like to link to your listing or display our Live Poker Room Index SVG Badge on your website footer or poker room information page, here is the zero-dependency HTML snippet:
 
@@ -160,7 +162,8 @@ US Rake & Jackpot Benchmark Study: https://smarter.poker/research/us-live-poker-
 Club Commander Floor & Waitlist Platform: https://smarter.poker/features/club-commander
 
 Best regards,
-Smarter.Poker Live Venue Directory Team`,
+Smarter.Poker Live Venue Directory Team`;
+    },
   },
   {
     id: 'cpa-tax-w2g',
