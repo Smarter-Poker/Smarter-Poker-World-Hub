@@ -83,80 +83,290 @@ export function resolveDrillShortcutAction(event, {
     return null;
 }
 
+const CARD_SUIT_ASSET_NAME = Object.freeze({
+    s: 'spades',
+    h: 'hearts',
+    d: 'diamonds',
+    c: 'clubs',
+});
+
+const CARD_RANK_ASSET_NAME = Object.freeze({
+    A: 'a', K: 'k', Q: 'q', J: 'j', T: '10',
+    '9': '9', '8': '8', '7': '7', '6': '6', '5': '5', '4': '4', '3': '3', '2': '2',
+});
+
+const CARD_SUIT_LABEL = Object.freeze({
+    s: 'Spades',
+    h: 'Hearts',
+    d: 'Diamonds',
+    c: 'Clubs',
+});
+
+const FOUR_COLOR_CARD_INK = Object.freeze({
+    s: '#111827',
+    h: '#dc2626',
+    d: '#2563eb',
+    c: '#15803d',
+});
+
+function buildCardDescriptor(rawRank, rawSuit) {
+    const upRank = String(rawRank || '').toUpperCase();
+    const canonicalRank = upRank === '10' ? 'T' : upRank;
+    if (!CARD_RANK_ASSET_NAME[canonicalRank]) return null;
+    const displayRank = canonicalRank === 'T' ? '10' : canonicalRank;
+    const suitKey = SUIT_SYMBOL_TO_KEY[String(rawSuit || '').toLowerCase()] || SUIT_SYMBOL_TO_KEY[rawSuit];
+    if (!suitKey) return null;
+    return {
+        rank: displayRank,
+        canonicalRank,
+        suitKey,
+        suit: SUITS[suitKey] || '?',
+        color: SUIT_COLORS[suitKey] || '#F1F5FC',
+        code: `${canonicalRank}${suitKey}`,
+    };
+}
+
 /**
  * Parse a concrete 2-card combo (e.g., "As Kd", "AhKh", "10s 10d", "A♠ K♦")
  * into two 4-color card descriptors. Returns null for range notation ("AKs", "QQ", "T9o")
- * or invalid/duplicate cards so the caller renders a styled range pill instead.
+ * or invalid/duplicate cards so callers that distinguish concrete combos remain intact.
  */
 export function parseDrillHeroHandCards(rawHand) {
     if (!rawHand || typeof rawHand !== 'string') return null;
     const trimmed = rawHand.trim();
     const match = trimmed.match(/^(10|[2-9TJQKA])([cdhs♣♦♥♠])\s*[,/\s-]*\s*(10|[2-9TJQKA])([cdhs♣♦♥♠])$/i);
     if (!match) return null;
-    const toCard = (rawRank, rawSuit) => {
-        const upRank = rawRank.toUpperCase();
-        const canonicalRank = upRank === '10' ? 'T' : upRank;
-        const displayRank = canonicalRank === 'T' ? '10' : canonicalRank;
-        const suitKey = SUIT_SYMBOL_TO_KEY[rawSuit.toLowerCase()] || SUIT_SYMBOL_TO_KEY[rawSuit];
-        if (!suitKey) return null;
-        return {
-            rank: displayRank,
-            canonicalRank,
-            suitKey,
-            suit: SUITS[suitKey] || '?',
-            color: SUIT_COLORS[suitKey] || '#F1F5FC',
-            code: `${canonicalRank}${suitKey}`,
-        };
-    };
-    const c1 = toCard(match[1], match[2]);
-    const c2 = toCard(match[3], match[4]);
+    const c1 = buildCardDescriptor(match[1], match[2]);
+    const c2 = buildCardDescriptor(match[3], match[4]);
     if (!c1 || !c2 || c1.code === c2.code) return null;
     return [c1, c2];
 }
 
-function HeroHandBadge({ hand, testId = null }) {
-    if (!hand) return null;
-    const cards = parseDrillHeroHandCards(hand);
-    if (cards) {
-        return (
-            <span
-                data-testid={testId || undefined}
-                data-hand-notation="combo"
-                aria-label={`Hero Hand ${hand}`}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
-            >
-                {cards.map((card, idx) => (
-                    <span
-                        key={`${card.code}-${idx}`}
-                        data-card={card.code}
+/**
+ * Resolve any hero hand representation (concrete combo like "AhKd", range notation
+ * like "66", "AKs", "AKo", or an embedded hand inside scenario text like "You Hold AhKd")
+ * into concrete playing card descriptors so Quick Drill always renders real cards.
+ */
+export function resolveDrillVisualCards(rawHand, scenarioText = '') {
+    const tryParseToken = (token) => {
+        if (!token || typeof token !== 'string') return null;
+        const trimmed = token.trim();
+        const concrete = parseDrillHeroHandCards(trimmed);
+        if (concrete) return concrete;
+        // Pocket pair (e.g., "66", "AA", "TT")
+        const pairMatch = trimmed.match(/^([2-9TJQKA])\1$/i);
+        if (pairMatch) {
+            const r = pairMatch[1].toUpperCase();
+            return [buildCardDescriptor(r, 's'), buildCardDescriptor(r, 'h')].filter(Boolean);
+        }
+        // Suited or offsuit two-rank notation (e.g., "AKs", "QJo", "T9s", "AK")
+        const rangeMatch = trimmed.match(/^([2-9TJQKA])([2-9TJQKA])([so])?$/i);
+        if (rangeMatch) {
+            const r1 = rangeMatch[1].toUpperCase();
+            const r2 = rangeMatch[2].toUpperCase();
+            if (r1 === r2) {
+                return [buildCardDescriptor(r1, 's'), buildCardDescriptor(r2, 'h')].filter(Boolean);
+            }
+            const suited = String(rangeMatch[3] || '').toLowerCase() === 's';
+            return [
+                buildCardDescriptor(r1, 's'),
+                buildCardDescriptor(r2, suited ? 's' : 'h'),
+            ].filter(Boolean);
+        }
+        return null;
+    };
+
+    const fromProp = tryParseToken(rawHand);
+    if (fromProp && fromProp.length === 2) return fromProp;
+
+    if (typeof scenarioText === 'string' && scenarioText.trim()) {
+        // Match explicit "You Hold AhKd", "Holding As Kd", "With AhKd", "With 66", "With AKs"
+        const explicitCombo = scenarioText.match(/\b(?:you\s+hold|holding|with|hand[:\s]+)\s*((?:10|[2-9TJQKA])[cdhs♣♦♥♠]\s*(?:10|[2-9TJQKA])[cdhs♣♦♥♠])\b/i);
+        if (explicitCombo) {
+            const parsed = parseDrillHeroHandCards(explicitCombo[1]);
+            if (parsed) return parsed;
+        }
+        const explicitRange = scenarioText.match(/\b(?:you\s+hold|holding|with)\s+([2-9TJQKA]{2}[so]?)\b/i);
+        if (explicitRange) {
+            const parsed = tryParseToken(explicitRange[1]);
+            if (parsed && parsed.length === 2) return parsed;
+        }
+    }
+    return null;
+}
+
+/**
+ * Extract concrete board cards from structured board prop or embedded text
+ * (e.g., "Board: Kh 7c 2d", "Flop Is Qs 8h 3d").
+ */
+export function resolveDrillBoardCards(rawBoard, scenarioText = '', excludeCodes = []) {
+    const excluded = new Set(excludeCodes);
+    const out = [];
+    const pushToken = (tok) => {
+        if (!tok || typeof tok !== 'string') return;
+        const m = tok.trim().match(/^(10|[2-9TJQKA])([cdhs♣♦♥♠])$/i);
+        if (!m) return;
+        const card = buildCardDescriptor(m[1], m[2]);
+        if (card && !excluded.has(card.code) && !out.some((c) => c.code === card.code)) {
+            out.push(card);
+        }
+    };
+
+    if (Array.isArray(rawBoard)) {
+        rawBoard.forEach(pushToken);
+    } else if (typeof rawBoard === 'string') {
+        const matches = rawBoard.match(/(?:10|[2-9TJQKA])[cdhs♣♦♥♠]/gi) || [];
+        matches.forEach(pushToken);
+    }
+
+    if (out.length === 0 && typeof scenarioText === 'string') {
+        const boardSection = scenarioText.match(/\b(?:board|flop|turn|river)(?:\s+is|\s+comes|\s+runs\s+out|\s*:)?\s+((?:(?:10|[2-9TJQKA])[cdhs♣♦♥♠][\s,/-]*){3,5})/i);
+        if (boardSection) {
+            const matches = boardSection[1].match(/(?:10|[2-9TJQKA])[cdhs♣♦♥♠]/gi) || [];
+            matches.forEach(pushToken);
+        }
+    }
+    return out.slice(0, 5);
+}
+
+/**
+ * Clean raw shorthand like "You Hold AhKd." from drill prose when crisp visual cards
+ * are already rendered right above the prompt.
+ */
+export function formatDrillScenarioText(scenarioText, hasVisualHeroCards) {
+    if (typeof scenarioText !== 'string') return '';
+    if (!hasVisualHeroCards) return scenarioText;
+    let cleaned = scenarioText
+        .replace(/\bYou\s+hold\s+(?:10|[2-9TJQKA])[cdhs♣♦♥♠]\s*(?:10|[2-9TJQKA])[cdhs♣♦♥♠]\s*[.,]?\s*/gi, '')
+        .replace(/\bwith\s+(?:10|[2-9TJQKA])[cdhs♣♦♥♠]\s*(?:10|[2-9TJQKA])[cdhs♣♦♥♠]\b/gi, 'With Your Hand')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    return cleaned || scenarioText;
+}
+
+function DrillPlayingCard({ card, size = 'md' }) {
+    const [fallbackTier, setFallbackTier] = useState(0);
+    useEffect(() => { setFallbackTier(0); }, [card?.code]);
+    if (!card) return null;
+
+    const dims = size === 'sm' ? { w: 35, h: 49, r: 4 } : { w: 45, h: 63, r: 6 };
+    const suitName = CARD_SUIT_ASSET_NAME[card.suitKey];
+    const rankName = CARD_RANK_ASSET_NAME[card.canonicalRank];
+    const showText = fallbackTier >= 2 || !suitName || !rankName;
+    const src = fallbackTier === 0
+        ? `/hub/club-arena/cards/4color/${suitName}_${rankName}.webp`
+        : `/cards/${suitName}_${rankName}.png`;
+
+    return (
+        <span
+            data-card={card.code}
+            data-drill-playing-card={card.code}
+            data-pa-verbatim="true"
+            aria-label={`${card.rank} Of ${CARD_SUIT_LABEL[card.suitKey] || 'Cards'}`}
+            style={{
+                position: 'relative',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: dims.w,
+                height: dims.h,
+                borderRadius: dims.r,
+                background: '#ffffff',
+                border: '1px solid rgba(15, 23, 42, 0.24)',
+                boxShadow: '0 4px 10px rgba(0, 0, 0, 0.54), 0 1px 2px rgba(0, 0, 0, 0.42)',
+                overflow: 'hidden',
+                flexShrink: 0,
+                boxSizing: 'border-box',
+            }}
+        >
+            {showText ? (
+                <span style={{
+                    display: 'inline-flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: FOUR_COLOR_CARD_INK[card.suitKey] || '#111827',
+                    fontWeight: 900,
+                    lineHeight: 1,
+                    fontFamily: "'Inter', Arial, sans-serif",
+                }}>
+                    <span style={{ fontSize: size === 'sm' ? 13 : 16 }}>{card.rank}</span>
+                    <span style={{ fontSize: size === 'sm' ? 12 : 14 }} aria-hidden="true">{card.suit}</span>
+                </span>
+            ) : (
+                <>
+                    <img
+                        src={src}
+                        alt={`${card.rank} Of ${CARD_SUIT_LABEL[card.suitKey] || 'Cards'}`}
+                        decoding="async"
+                        onError={() => setFallbackTier((prev) => prev + 1)}
                         style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 2,
-                            minWidth: 32,
-                            height: 36,
-                            padding: '0 6px',
-                            borderRadius: 5,
-                            background: 'linear-gradient(165deg, #0D1E32 0%, #07111C 72%, #040B13 100%)',
-                            border: '1px solid rgba(86, 216, 255, 0.34)',
-                            borderTopColor: '#56d8ff',
-                            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.36)',
-                            color: card.color,
-                            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                            fontWeight: 800,
-                            fontSize: 14,
-                            letterSpacing: -0.5,
-                            ...numeric,
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                            background: '#ffffff',
+                            display: 'block',
+                            imageRendering: 'auto',
+                            WebkitBackfaceVisibility: 'hidden',
+                            transform: 'translateZ(0)',
                         }}
-                    >
-                        <span>{card.rank}</span>
-                        <span style={{ fontSize: 13 }} aria-hidden="true">{card.suit}</span>
+                    />
+                    <span className="pa-vh">{card.rank}{card.suit}</span>
+                </>
+            )}
+        </span>
+    );
+}
+
+function HeroHandBadge({ hand, scenarioText = '', board = null, size = 'md', testId = null }) {
+    const heroCards = resolveDrillVisualCards(hand, scenarioText);
+    const boardCards = resolveDrillBoardCards(board, scenarioText, heroCards ? heroCards.map((c) => c.code) : []);
+
+    if (heroCards && heroCards.length > 0) {
+        return (
+            <div
+                data-testid={testId || undefined}
+                data-hand-notation={parseDrillHeroHandCards(hand) ? 'combo' : 'visual'}
+                aria-label={hand ? `Your Hand ${hand}` : 'Your Hand'}
+                style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: size === 'sm' ? 8 : 14,
+                    padding: size === 'sm' ? '6px 8px' : '10px 12px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(112, 168, 148, 0.34)',
+                    background: 'radial-gradient(ellipse at 50% 25%, rgba(20, 88, 62, 0.65) 0%, rgba(10, 44, 32, 0.85) 62%, rgba(5, 22, 17, 0.96) 100%)',
+                    boxShadow: 'inset 0 2px 10px rgba(0, 0, 0, 0.55)',
+                }}
+            >
+                <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: '#b8dfcf', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.1 }}>
+                        Your Hand
                     </span>
-                ))}
-            </span>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        {heroCards.map((card, idx) => (
+                            <DrillPlayingCard key={`${card.code}-${idx}`} card={card} size={size} />
+                        ))}
+                    </div>
+                </div>
+                {boardCards.length > 0 && (
+                    <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 4 }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: '#b8dfcf', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.1 }}>
+                            Board
+                        </span>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            {boardCards.map((card, idx) => (
+                                <DrillPlayingCard key={`b-${card.code}-${idx}`} card={card} size={size} />
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </div>
         );
     }
+
+    if (!hand) return null;
     return (
         <span
             data-testid={testId || undefined}
@@ -331,6 +541,7 @@ function mapDrillRow(row) {
         id: row.id ?? null,
         scenario_text: row.scenario_text || row.context || row.question || meta.scenario_text || 'What is the GTO play here?',
         hero_hand: row.hero_hand || meta.hero_hand || scenario.heroHand || null,
+        board: row.board || row.board_cards || meta.board || meta.board_cards || scenario.board || null,
         hero_position: row.hero_position || meta.hero_position || scenario.heroPosition || null,
         street: (row.street || meta.street || scenario.street || 'preflop'),
         pot: row.pot ?? row.pot_size ?? meta.pot ?? meta.pot_size ?? scenario.potSize ?? null,
@@ -1017,6 +1228,7 @@ export default function QuickSpotDrill({
     return (
         <BottomSheet
             open
+            centered
             onClose={requestClose}
             title="Quick Drill"
             titleIcon={<Zap size={18} strokeWidth={2} color={T.accent} aria-hidden="true" />}
@@ -1292,7 +1504,7 @@ export default function QuickSpotDrill({
                                         }}
                                     >
                                         <div style={{ display: 'flex', alignItems: 'center', gap: S.sm, flexWrap: 'wrap', marginBottom: S.xs }}>
-                                            {m.hand && <HeroHandBadge hand={m.hand} />}
+                                            {m.hand && <HeroHandBadge hand={m.hand} size="sm" />}
                                             {m.position && <span style={pill('accent')}>{m.position}</span>}
                                         </div>
                                         <div style={{ fontSize: F.caption, color: T.textMuted, lineHeight: 1.45 }}>
@@ -1381,11 +1593,17 @@ export default function QuickSpotDrill({
                             borderRadius: R.sm,
                         }}
                     >
-                        {(q?.hero_hand || q?.hero_position || q?.street || potDisplay || revealed || answer) && (
+                        {(q?.hero_hand || resolveDrillVisualCards(q?.hero_hand, q?.scenario_text)) && (
+                            <HeroHandBadge
+                                hand={q?.hero_hand}
+                                scenarioText={q?.scenario_text}
+                                board={q?.board}
+                                testId="drill-hero-cards"
+                            />
+                        )}
+
+                        {(q?.hero_position || q?.street || potDisplay || revealed || answer) && (
                             <div style={{ display: 'flex', gap: S.sm, alignItems: 'center', flexWrap: 'wrap' }}>
-                                {q?.hero_hand && (
-                                    <HeroHandBadge hand={q.hero_hand} testId="drill-hero-cards" />
-                                )}
                                 {q?.hero_position && <span style={pill('accent')}>{q.hero_position}</span>}
                                 {q?.street && <span style={pill('neutral')}>{String(q.street).replace(/_/g, ' ')}</span>}
                                 {potDisplay && (
@@ -1405,7 +1623,7 @@ export default function QuickSpotDrill({
                         )}
 
                         <p data-testid="drill-question-prompt" style={{ fontSize: F.bodySm, color: T.text, lineHeight: 1.45, margin: 0 }}>
-                            {q?.scenario_text}
+                            {formatDrillScenarioText(q?.scenario_text, Boolean(resolveDrillVisualCards(q?.hero_hand, q?.scenario_text)))}
                         </p>
                     </div>
 

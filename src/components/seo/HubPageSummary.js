@@ -34,6 +34,7 @@ import Link from 'next/link';
 import { summarySchema } from '../../lib/seo/summarySchema';
 import SmarterConversionCta from './SmarterConversionCta';
 import { VENUE_COUNT_LABEL } from '../../lib/venueCount.mjs';
+import { WEEKLY_TOURNAMENT_LABEL } from '../../lib/research/tournamentDirectoryFacts.mjs';
 
 
 /**
@@ -50,14 +51,14 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Poker Arena', href: '/hub/club-arena', text: 'Private Online Poker Clubs With Chips, Tournaments And Hand Histories.' },
       { name: 'Club Commander', href: '/hub/commander', text: 'Live Poker Room Waitlists, Tournament Clocks And Seat Alerts.' },
       { name: 'GTO Training', href: '/hub/training', text: 'Over 100 Scenario Games With Solver-Grade Hand Analysis.' },
-      { name: 'Personal Poker Assistant', href: '/hub/personal-assistant', text: 'Jarvis AI Coaching, Leak Finder And Priority Study Queue.' },
+      { name: 'Personal Poker Assistant', href: '/hub/personal-assistant', text: 'Leak Finder, Hand Review And The Virtual Sandbox.' },
       { name: 'Poker Near Me', href: '/hub/poker-near-me/lobby', text: 'Live Poker Rooms And Card Rooms By State And City.' },
       { name: 'Home Games', href: '/hub/home-games', text: 'Find And Host Home Poker Games Near You.' },
-      { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Track Sessions, Results And Bankroll With Exports.' },
+      { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Track Sessions, Results And Your Bankroll Over Time.' },
       { name: 'Poker App Comparisons', href: '/compare', text: 'How These Products Compare With The Alternatives, With Sources.' },
-      { name: 'Platform Features', href: '/features', text: 'All Fifteen Free Smarter.Poker Verticals And Plain-Text Markdown Specs.' },
-      { name: 'Original Poker Research', href: '/research', text: 'First-Party Benchmark Studies On Live Rake, Solver EV And Field Sizes.' },
-      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Free Poker Quiz Games With Leaderboards And Daily Runs.' },
+      { name: 'Platform Features', href: '/features', text: 'All Fifteen Smarter.Poker Verticals And Plain-Text Markdown Specs.' },
+      { name: 'Original Poker Research', href: '/research', text: 'Computed Poker Math, US Tax Rules, A Dated Tournament Buy-In Index And Guides To Rake.' },
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Poker Quiz Games With Leaderboards: Some Rooms Are Free, Challenges Cost Diamonds To Enter.' },
       { name: 'Install App Guide', href: '/hub/install', text: 'Add Smarter Poker To Your iPad, iPhone Or Android Home Screen.' },
     ],
   },
@@ -95,29 +96,29 @@ export const HUB_PAGE_SUMMARIES = {
   training: {
     heading: 'About GTO Training On Smarter Poker',
     lead:
-      'GTO Training Is The Smarter Poker Practice Room. Play Scenario Games Against Solver-Grade Ranges, Read Back Where A Decision Left Value Behind, Work Through Daily Challenges And Tournaments Against Other Players, And Upload Real Hand Histories For Review. Training Is Free And Uses Play Credits Only: There Is No Real-Money Gambling Anywhere On Smarter Poker.',
+      'GTO Training Is The Smarter Poker Practice Room. Play Over 100 Scenario Games Graded By The Server, Read Back Where A Decision Left Value Behind, Take The Daily Hand Challenge, And Upload Real Hand Histories For Review. The First Three Levels Of Each Game Are Free; Higher Levels, Autopilot And Some Chart Sets Need VIP Or A Diamond Day Pass. There Is No Real-Money Gambling Anywhere On Smarter Poker.',
     links: [
-      { name: 'Jarvis Hand Review', href: '/hub/training/jarvis', text: 'Walk A Hand Back Street By Street With A Solver-Grade Second Opinion.' },
+      { name: 'Jarvis Training Insights', href: '/hub/training/jarvis', text: 'A Priority Leak Curriculum Ranked By EV Loss From Your Recorded Sessions.' },
       { name: 'Hand History Upload', href: '/hub/training/hand-history-upload', text: 'Bring Real Sessions In And Have Them Read For Leaks.' },
-      { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Worked Spots And The Reasoning Behind Each Line.' },
+      { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Audited PioSOLVER Flop Solutions With Action Frequencies And Hand-Class EV.' },
       { name: 'Weak Spot Autopilot', href: '/hub/training/autopilot', text: 'Stream Continuous Drills Targeting Your Lowest-Accuracy Positions.' },
-      { name: 'Guided Coach Mode', href: '/hub/training/coach-mode', text: 'Step-By-Step GTO Lessons Paired With Interactive Decision Quizzes.' },
+      { name: 'Guided Coach Mode', href: '/hub/training/coach-mode', text: 'Six Guided Strategy Lessons, Each With A Practice Quiz.' },
       { name: 'Solver Spot Study', href: '/hub/training/spot-trainer', text: 'Inspect Answer-Revealed Solver Policies At Your Own Pace.' },
-      { name: 'Tournament ICM Simulator', href: '/hub/training/icm-simulator', text: 'Calculate Malmuth-Harville Prize Pool Equity And Bubble Pressure.' },
-      { name: 'Final Table Simulator', href: '/hub/training/final-table-sim', text: 'Model 9-Handed To Heads-Up Pay Jumps And ICM Chop Numbers.' },
-      { name: 'Hand Lab Analyzer', href: '/hub/training/hand-lab', text: 'Run 10,000-Iteration Monte Carlo Board And Equity Breakdowns.' },
+      { name: 'Tournament ICM Simulator', href: '/hub/training/icm-simulator', text: 'Turn Stacks And Payouts Into Malmuth-Harville Prize Equity.' },
+      { name: 'Final Table Simulator', href: '/hub/training/final-table-sim', text: 'Play Final Table Spots And Review Each Decision.' },
+      { name: 'Hand Lab Analyzer', href: '/hub/training/hand-lab', text: 'Hand Versus Hand Equity For Holdem And PLO On Any Board.' },
       { name: 'Position Mastery Heatmap', href: '/hub/training/position-mastery', text: 'Track Solver Accuracy Across All Six Table Positions.' },
       { name: 'Weakness Scanner', href: '/hub/training/weakness-scanner', text: 'Pinpoint Expected Value Leaks By Street And Scenario Category.' },
       { name: 'Custom Drill Builder', href: '/hub/training/drill-builder', text: 'Assemble Filtered Practice Sessions By Position, Street And Stack.' },
       { name: 'Spaced-Repetition Flashcards', href: '/hub/training/flashcards', text: 'Memorize GTO Frequencies With SuperMemo SM-2 Scheduling.' },
-      { name: '6-Max Preflop Browser', href: '/hub/training/preflop-charts', text: 'Compare 100BB Opening, 3-Bet And Defense Matrices.' },
-      { name: 'Multiway Preflop Ranges', href: '/hub/training/multiway-preflop', text: 'Explore 3-Way And 4-Way Cold-Calling And Squeeze Ranges.' },
-      { name: 'Interactive Range Builder', href: '/hub/training/range-builder', text: 'Paint And Drill Custom 13x13 Preflop Hand Matrices.' },
-      { name: 'Rake Cost Estimator', href: '/hub/training/custom-rake', text: 'Calculate Hourly And BB/100 Rake Impact Across Stakes.' },
-      { name: 'Rake Sensitivity Explorer', href: '/hub/training/rake-solutions', text: 'See How Pot Drop Shifts Preflop Opening And Defense Curves.' },
-      { name: 'Risk Of Ruin Analyzer', href: '/hub/training/risk-analyzer', text: 'Simulate Monte Carlo Bankroll Trajectories And Downswings.' },
-      { name: 'Poker Skill Tree', href: '/hub/training/skill-tree', text: 'Follow The Competency Map From Preflop Foundations To ICM.' },
-      { name: 'Training Tournaments', href: '/hub/training/tournaments', text: 'Scheduled Training Events With Standings And Prizes.' },
+      { name: '6-Max Preflop Browser', href: '/hub/training/preflop-charts', text: 'Compare 100BB Raise-First-In, Versus 3-Bet And Big Blind Defense Charts.' },
+      { name: 'Multiway Preflop Ranges', href: '/hub/training/multiway-preflop', text: 'Authored 3-Way And 4-Way Cold-Call And Squeeze Teaching Examples.' },
+      { name: 'Interactive Range Builder', href: '/hub/training/range-builder', text: 'Build A 100BB Raise-First-In Range And Compare It With A Reference.' },
+      { name: 'Rake Cost Estimator', href: '/hub/training/custom-rake', text: 'Estimate Rake Paid Per Pot And Per Hour Across Stakes.' },
+      { name: 'Rake Sensitivity Explorer', href: '/hub/training/rake-solutions', text: 'An Authored Illustration Of How Rake Moves Reference Preflop Values.' },
+      { name: 'Risk Of Ruin Analyzer', href: '/hub/training/risk-analyzer', text: 'Simulate 1,000 Bankroll Careers To Estimate Risk Of Ruin.' },
+      { name: 'Poker Skill Tree', href: '/hub/training/skill-tree', text: 'Four Branches From Preflop Foundations To GTO Mastery.' },
+      { name: 'Training Tournaments', href: '/hub/training/tournaments', text: 'Training Events With Standings; Registration Is Currently Paused.' },
       { name: 'Preflop Charts', href: '/hub/preflop-charts', text: 'Opening And Defending Ranges By Position And Stack Depth.' },
       { name: 'Poker Glossary', href: '/glossary', text: 'Plain Definitions For The Terms Used Across The Site.' },
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Quiz Games On Rules, Odds And History, With Leaderboards.' },
@@ -127,7 +128,7 @@ export const HUB_PAGE_SUMMARIES = {
   'bankroll-manager': {
     heading: 'About The Bankroll Manager',
     lead:
-      'The Bankroll Manager Is The Smarter Poker Session Tracker. Log Cash Game And Tournament Sessions With Stakes, Venue, Duration And Result; Group Them Into Trips And Series; And Read Your Win Rate, Hourly, Variance And Bankroll Over Time. Results Export To CSV, And Nothing Here Is Tied To Real-Money Play: It Is A Record Of Sessions You Enter Yourself.',
+      'The Bankroll Manager Is The Smarter Poker Session Tracker. Log Cash Game And Tournament Sessions With Stakes, Venue, Duration And Result, And Follow Your Bankroll Balance, Net Results And Trend Chart For Free. Trip And Series Tracking, Win Rate, Hourly And Variance Analytics, Reports And CSV Exports Need VIP Or A Diamond Day Pass. Nothing Here Is Tied To Real-Money Play: It Is A Record Of Sessions You Enter Yourself.',
     links: [
       { name: 'GTO Training', href: '/hub/training', text: 'Work On The Leaks The Numbers Point At.' },
       { name: 'Poker Near Me', href: '/hub/poker-near-me/lobby', text: 'Find The Room Or Tournament For The Next Session.' },
@@ -140,9 +141,9 @@ export const HUB_PAGE_SUMMARIES = {
   news: {
     heading: 'About Poker News On Smarter Poker',
     lead:
-      'Poker News Is The Smarter Poker Feed Of Headlines From The Poker World, Gathered Hourly From Published Sources And Read In One Place. Tournament Results, Industry Updates, Player Interviews And Strategy Articles Are Sorted By Recency Or By Source, And Every Story Links Back To The Outlet That Published It. Reading Is Free And Needs No Account.',
+      'Poker News Is The Smarter Poker Feed Of Headlines From The Poker World, Gathered Several Times A Day From Published Sources And Read In One Place. Tournament Results, Industry Updates, Player Interviews And Strategy Articles Are Sorted By Recency Or By Source, And Every Story Links Back To The Outlet That Published It. Reading Is Free And Needs No Account.',
     links: [
-      { name: 'News Sources', href: '/hub/news/sources', text: 'Every Outlet The Feed Reads, And How Often It Checks.' },
+      { name: 'News Sources', href: '/hub/news/sources', text: 'Every Outlet The Feed Reads, With A Switch To Hide Any Of Them.' },
       { name: 'Video Library', href: '/hub/video-library', text: 'Strategy Videos And Tournament Coverage In One Place.' },
       { name: 'Events Calendar', href: '/hub/events-calendar', text: 'Tournaments And Series By Date.' },
       { name: 'GTO Training', href: '/hub/training', text: 'Turn What You Read Into Hands You Play Better.' },
@@ -151,10 +152,10 @@ export const HUB_PAGE_SUMMARIES = {
   'video-library': {
     heading: 'About The Video Library',
     lead:
-      'The Video Library Is The Smarter Poker Collection Of Poker Video Content: Strategy Breakdowns, Tournament Coverage And Training Series, Curated Rather Than Scraped. Watch Progress Is Remembered So A Long Session Picks Up Where It Stopped, And Jarvis Adds Tactical Analysis To The Hands A Video Covers. Watching Is Free And Needs No Account.',
+      'The Video Library Is The Smarter Poker Collection Of Poker Video Content: Strategy Breakdowns, Tournament Coverage And Training Series, Gathered From Poker Channels And Filtered So The Default Feed Is Poker. Signed In, Watch Progress Is Remembered So A Long Session Picks Up Where It Stopped, And Some Videos Carry Pause Quizzes And Links To The Training Games That Cover The Same Spot. Watching Is Free.',
     links: [
       { name: 'GTO Training', href: '/hub/training', text: 'Drill The Spot A Video Just Explained.' },
-      { name: 'Poker News', href: '/hub/news', text: 'Headlines And Results From The Poker World, Hourly.' },
+      { name: 'Poker News', href: '/hub/news', text: 'Headlines And Results From The Poker World, Several Times A Day.' },
       { name: 'Poker Glossary', href: '/glossary', text: 'Every Term A Commentator Uses, Defined.' },
     ],
   },
@@ -164,7 +165,7 @@ export const HUB_PAGE_SUMMARIES = {
       'The Preflop Range Lab Is Free Local Practice Against Authored Preflop Reference Ranges. Drill Opening, Three-Betting And Defending From Every Position, See Which Combos You Misplace, And Repeat The Ones You Miss. Results Stay On The Page: This Is Practice, So It Does Not Change Account Progress, Rank Or Rewards, And There Is Nothing To Wager.',
     links: [
       { name: 'GTO Training', href: '/hub/training', text: 'Over 100 Scenario Games With Solver-Grade Analysis.' },
-      { name: 'Poker Glossary', href: '/glossary', text: 'Three-Bet, Squeeze, Range Advantage And 71 More, Defined.' },
+      { name: 'Poker Glossary', href: '/glossary', text: 'Three-Bet, Squeeze, Range Advantage And Every Other Term, Defined.' },
       { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Track What The Practice Changes In Real Sessions.' },
     ],
   },
@@ -175,7 +176,7 @@ export const HUB_PAGE_SUMMARIES = {
     links: [
       { name: 'Preflop Charts', href: '/hub/preflop-charts', text: 'Drill Opening, Three-Bet And Defending Ranges By Position.' },
       { name: 'GTO Training', href: '/hub/training', text: 'Over 100 Scenario Games With Solver-Grade Hand Analysis.' },
-      { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Log Real Sessions And Track Results And Hourly Win Rate.' },
+      { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Log Real Sessions And Track Results And Your Bankroll Over Time.' },
       { name: 'Poker Strategy Lessons', href: '/learn', text: 'Free Lessons On Pot Odds, Implied Odds And Expected Value.' },
     ],
   },
@@ -213,10 +214,10 @@ export const HUB_PAGE_SUMMARIES = {
   'pnm-venues': {
     heading: 'About The Poker Venue Directory',
     lead:
-      'This Is The Live Poker Venue Directory: Casinos, Card Rooms And Poker Rooms Across The United States, With The Games They Spread, The Stakes They Run, Their Hours And Their Location. Each Venue Has Its Own Page Carrying Its Schedule And What The Room Was Last Verified To Offer, With The Date It Was Checked. Filter By State And City, By Game, Or By Distance From Where You Are.',
+      'This Is The Live Poker Venue Directory: Casinos, Card Rooms And Poker Rooms Across The United States, With The Games They Spread, The Stakes They Run, Their Hours And Their Location. Each Venue Has Its Own Page Carrying Its Schedule And A Freshness Note Saying When That Schedule Was Last Read. Filter By State And City, By Game, Or By Distance From Where You Are.',
     links: [
       { name: 'Browse By Location', href: '/hub/poker-near-me/in', text: 'Every State And City With A Poker Room, One Page Each.' },
-      { name: 'Live Cash Games', href: '/hub/poker-near-me/live-games', text: 'What Is Running Right Now, Room By Room.' },
+      { name: 'Live Cash Games', href: '/hub/poker-near-me/live-games', text: 'The Cash Games Each Room Spreads, With Table Counts Only Where Observed.' },
       { name: 'Poker Room Map', href: '/hub/poker-near-me/map', text: 'The Same Directory As A Map You Can Pan.' },
       { name: 'Events Calendar Near You', href: '/hub/poker-near-me/events-calendar', text: 'What Is Scheduled At These Rooms, By Date.' },
     ],
@@ -229,18 +230,18 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Poker Venue Directory', href: '/hub/poker-near-me/venues', text: 'The Same Rooms As A Filterable List.' },
       { name: 'Road Trip Planner', href: '/hub/poker-near-me/roadtrip', text: 'Poker Rooms Along A Route You Are Driving.' },
       { name: 'Browse By Location', href: '/hub/poker-near-me/in', text: 'Every State And City With A Poker Room.' },
-      { name: 'Discovery Tools', href: '/hub/poker-near-me/more', text: 'Compare Rooms, Read Game Trends And Set Alerts.' },
+      { name: 'Discovery Tools', href: '/hub/poker-near-me/more', text: 'Best Time To Go, Road Trips, Alerts And Trip Costs.' },
     ],
   },
   'pnm-live-games': {
     heading: 'About Live Cash Games Near You',
     lead:
-      'Live Cash Games Shows What Is Actually Running: Which Rooms Have Tables Open, At What Stakes And In What Games. Observed Table Counts Come From The Room Or Its Feed And Are Labelled As Observed. Where No Feed Exists, A Modelled Estimate Is Shown And Labelled As Modelled, Because A Guess Presented As A Fact Is Worse Than No Number At All.',
+      'Live Cash Games Lists The Cash Games Each Room Spreads, With Their Stakes. A Running Table Count Appears Only When Observation Backs It: A Count Read From The Room Is Labelled Live, An Estimate Built From Repeated Past Observations Is Labelled As An Estimate, And Where Neither Exists The Count Is Shown As Unavailable, Because A Guess Presented As A Fact Is Worse Than No Number At All.',
     links: [
       { name: 'Poker Venue Directory', href: '/hub/poker-near-me/venues', text: 'Every Room In The Directory With Its Full Detail.' },
       { name: 'Daily Tournaments', href: '/hub/daily-tournaments', text: 'The Tournaments Running Today And Tomorrow.' },
       { name: 'Poker Room Map', href: '/hub/poker-near-me/map', text: 'See Which Of These Rooms Is Closest.' },
-      { name: 'Daily Tournaments Near You', href: '/hub/poker-near-me/daily-tournaments', text: 'The Recurring Events These Rooms Run, Filtered By Distance.' },
+      { name: 'Daily Tournaments Near You', href: '/hub/poker-near-me/daily-tournaments', text: 'The Recurring Events These Rooms Run, Filtered By Day, Game, Buy In And Guarantee.' },
     ],
   },
   'pnm-tours': {
@@ -266,7 +267,7 @@ export const HUB_PAGE_SUMMARIES = {
   'pnm-daily-tournaments': {
     heading: 'About Daily Poker Tournaments Near You',
     lead:
-      'Daily Tournaments Are The Recurring Events A Room Runs On A Schedule Rather Than As Part Of A Series: The Nightly Bounty, The Weekend Deepstack, The Morning Turbo. This Tab Filters Them By Day, Game, Buy In, Guarantee And Distance, So A Tournament You Can Actually Get To Is The One You See First.',
+      'Daily Tournaments Are The Recurring Events A Room Runs On A Schedule Rather Than As Part Of A Series: The Nightly Bounty, The Weekend Deepstack, The Morning Turbo. This Tab Filters Them By Day, Game, Buy In Range And Minimum Guarantee, And Sorts Them By Start Time, Buy In Or Guarantee.',
     links: [
       { name: 'Daily Tournaments', href: '/hub/daily-tournaments', text: 'The Full Daily Tournament Listing Across Every Room.' },
       { name: 'Events Calendar', href: '/hub/events-calendar', text: 'Everything Scheduled, Laid Out By Date.' },
@@ -286,7 +287,7 @@ export const HUB_PAGE_SUMMARIES = {
   'pnm-more': {
     heading: 'About The Poker Discovery Tools',
     lead:
-      'Discovery Tools Are The Parts Of Poker Near Me That Answer A Question Rather Than List A Place: Compare Two Venues Side By Side, Read Game Trends And Peak Hours For A Room, Estimate What A Trip Will Cost, And Set Alerts For Games And Tournaments You Want To Hear About. Every Tool Reads The Same Venue Directory.',
+      'Discovery Tools Are The Parts Of Poker Near Me That Answer A Question Rather Than List A Place: The Best Time To Go When Enough Observed History Exists, A Road Trip Planner, A Social Feed For Nearby Venues, Tournament Alerts, The Closest Rooms To You Right Now, And A Trip Cost Calculator. The Road Trip Planner And Trip Cost Calculator Need VIP Or A Diamond Day Pass. Every Tool Reads The Same Venue Directory.',
     links: [
       { name: 'Road Trip Planner', href: '/hub/poker-near-me/roadtrip', text: 'Poker Rooms Along A Route You Are Driving.' },
       { name: 'Poker Room Map', href: '/hub/poker-near-me/map', text: 'See The Whole Directory Geographically.' },
@@ -296,7 +297,7 @@ export const HUB_PAGE_SUMMARIES = {
   'pnm-roadtrip': {
     heading: 'About The Poker Road Trip Planner',
     lead:
-      'The Road Trip Planner Takes A Start And An End Point And Finds The Poker Rooms Along The Way Rather Than The Ones Nearest Your Home. Stops Are Shown With Their Games, Stakes And Hours, And With Whatever Tournaments Or Series Are Running While You Would Be Passing Through, So A Drive Can Be Built Around The Poker Instead Of The Other Way Round.',
+      'The Road Trip Planner Takes A Start And An End Point And Finds The Poker Rooms Along The Way Rather Than The Ones Nearest Your Home. Stops Are Shown With Their Games, Stakes And Hours, And With Whatever Tournaments Or Series Are Running While You Would Be Passing Through, So A Drive Can Be Built Around The Poker Instead Of The Other Way Round. Planning A Route Needs VIP Or A Diamond Day Pass.',
     links: [
       { name: 'Poker Room Map', href: '/hub/poker-near-me/map', text: 'See The Route And The Rooms On One Map.' },
       { name: 'Poker Venue Directory', href: '/hub/poker-near-me/venues', text: 'Full Detail On Any Room On The Route.' },
@@ -306,7 +307,7 @@ export const HUB_PAGE_SUMMARIES = {
   'pnm-saved': {
     heading: 'About Saved Poker Places',
     lead:
-      'Saved Places Is Your Own Shortlist Of Poker Rooms, Home Games, Tours And Series, Kept In One Workspace So You Do Not Have To Search For The Same Venue Twice. Save A Room You Plan To Visit, A Series You Are Watching The Schedule Of, Or A Home Game You Have Asked To Join, And They Stay Together With Their Current Details Rather Than A Snapshot. Saved Places Is Private To Your Account, So This Page Is Not Published Or Indexed.',
+      'Saved Places Is Your Own Shortlist Of Poker Rooms, Tours And Series, Kept In One Workspace So You Do Not Have To Search For The Same Venue Twice. Save A Room You Plan To Visit Or A Series Whose Schedule You Are Watching, And Find Them Together Here. Saved Places Is Private To Your Account, So This Page Is Not Published Or Indexed.',
     links: [
       { name: 'Poker Venue Directory', href: '/hub/poker-near-me/venues', text: 'Find More Rooms To Save.' },
       { name: 'Browse By Location', href: '/hub/poker-near-me/in', text: 'Every State And City With A Poker Room.' },
@@ -316,9 +317,9 @@ export const HUB_PAGE_SUMMARIES = {
   'pnm-alerts': {
     heading: 'About Poker Tournament Alerts',
     lead:
-      'Alerts Tell You When Something You Care About Is Happening Nearby: A Tournament At A Buy In You Play, A Cash Game Running At Your Stakes, Or A Series Starting Within A Distance You Set. Set The Radius, The Days And The Games Once, And The Alert Watches The Same Directory The Rest Of Poker Near Me Reads. Alerts Are Configured Per Account And Are Private, So This Page Is Not Published Or Indexed.',
+      'Alerts Tell You When A Published Tournament Matches What You Play: Set The Game Types, A Buy In Range, A Distance And The Days Of The Week Once, And The Alert Checks The Same Directory The Rest Of Poker Near Me Reads. Preferences Save On This Device, And To Your Account When You Are Signed In; Push Delivery Depends On Notification Permission. Alerts Are Private, So This Page Is Not Published Or Indexed.',
     links: [
-      { name: 'Live Cash Games', href: '/hub/poker-near-me/live-games', text: 'What Is Running Right Now Without Waiting For An Alert.' },
+      { name: 'Live Cash Games', href: '/hub/poker-near-me/live-games', text: 'The Cash Games Each Room Spreads, With Table Counts Only Where Observed.' },
       { name: 'Poker Venue Directory', href: '/hub/poker-near-me/venues', text: 'Pick The Rooms Worth Hearing About.' },
       { name: 'Poker Near Me Lobby', href: '/hub/poker-near-me/lobby', text: 'The Command Deck For Live Poker Discovery.' },
     ],
@@ -339,7 +340,7 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Live Poker Rooms', href: '/hub/commander/venues', text: 'Every Venue Running Club Commander, With The Games Running Now.' },
       { name: 'Tournaments', href: '/hub/commander/tournaments', text: 'Register Remotely And Follow The Clock, Blinds And Payouts.' },
       { name: 'Home Games', href: '/hub/commander/home-games', text: 'Recurring Private Games A Venue Or Host Runs On The Same Rails.' },
-      { name: 'Leagues', href: '/hub/commander/leagues', text: 'Season Standings, Points And Final Table Qualification.' },
+      { name: 'Leagues', href: '/hub/commander/leagues', text: 'Season Standings, Points And Each League Scoring Table.' },
       { name: 'Commander FAQ', href: '/hub/commander/faq', text: 'Waitlists, Check In, Rewards And Responsible Gaming, Answered.' },
       { name: 'Responsible Gaming', href: '/hub/commander/responsible-gaming', text: 'Spending Limits, Cooling Off Periods And Self Exclusion.' },
     ],
@@ -367,17 +368,17 @@ export const HUB_PAGE_SUMMARIES = {
   'commander-home-games': {
     heading: 'About Home Games On Club Commander',
     lead:
-      'Recurring Private Games Run On The Same Rails As A Card Room: An Invite List, A Seating Chart, A Waitlist When The Table Is Full, A Tournament Clock If The Game Is A Tournament, And Results That Carry Into A Season League. A Host Publishes The Stakes, Format And Schedule Once, And Players Join From Their Phones Instead Of A Group Chat. Hosting Is Free, And Smarter Poker Takes No Rake And Handles No Money.',
+      'Recurring Private Games Run On The Same Rails As A Card Room: An Invite List, Reserved Seats Up To The Table Limit, A Waitlist When The Table Is Full, And A Schedule Of The Games Coming Up. A Host Publishes The Stakes, Format And Schedule Once, And Players Join From Their Phones Instead Of A Group Chat. Hosting Is Free, And Smarter Poker Takes No Rake And Handles No Money.',
     links: [
       { name: 'Home Games Directory', href: '/hub/home-games', text: 'Find A Public Home Game Near You By State And City.' },
       { name: 'Live Poker Rooms', href: '/hub/commander/venues', text: 'Venues Running The Same Software For Their Public Games.' },
-      { name: 'Leagues', href: '/hub/commander/leagues', text: 'Turn A Recurring Game Into A Season With Standings.' },
+      { name: 'Leagues', href: '/hub/commander/leagues', text: 'Season Standings And Points From Venue Leagues.' },
     ],
   },
   'commander-leagues': {
     heading: 'About Leagues On Club Commander',
     lead:
-      'A League Turns A Season Of Games At One Venue Or One Home Game Into Standings: Points Per Finish, A Running Leaderboard, Qualification Rules For A Final, And A History Every Player Can Check. The Venue Or The Host Sets The Scoring Once And Club Commander Applies It To Every Result, So Nobody Keeps A Spreadsheet And Nobody Argues About Points In The Car Park.',
+      'A League Turns A Season Of Games Into Standings: Points Per Finishing Place Under The Scoring Table The Organizer Publishes, A Running Leaderboard, And Standings Every Player Can Check. The Scoring Is Shown On The League Page, So Nobody Keeps A Spreadsheet And Nobody Argues About Points In The Car Park.',
     links: [
       { name: 'Tournaments', href: '/hub/commander/tournaments', text: 'The Events A Season Is Made Of, With Clocks And Payouts.' },
       { name: 'Live Poker Rooms', href: '/hub/commander/venues', text: 'Venues Running Leagues, And What Is On Tonight.' },
@@ -393,9 +394,9 @@ export const HUB_PAGE_SUMMARIES = {
       'The Social Hub Is Where Smarter Poker Players Post: Hands They Want An Opinion On, Results They Are Pleased With, Questions About A Rule Nobody At The Table Could Settle, And The Occasional Bad Beat. Follow The Players You Actually Play With, Join Discussions On Someone Else Post, And Build A Feed That Is Poker Rather Than Everything. Free To Read And Free To Post, And Nothing On It Is A Wager.',
     links: [
       { name: 'Reels', href: '/hub/reels', text: 'Short Poker Video From The Community And The Circuit.' },
-      { name: 'Poker News', href: '/hub/news', text: 'Headlines And Results From Published Sources, Hourly.' },
+      { name: 'Poker News', href: '/hub/news', text: 'Headlines And Results From Published Sources, Several Times A Day.' },
       { name: 'Community Pages', href: '/hub/social-pages', text: 'Pages For Venues, Groups, Communities And Brands.' },
-      { name: 'Leaderboards', href: '/hub/leaderboards', text: 'Who Is Ahead Across Every Game On The Platform.' },
+      { name: 'Leaderboards', href: '/hub/leaderboards', text: 'Community Rankings For Venue Check Ins, Reviews And Posts.' },
     ],
   },
   reels: {
@@ -411,7 +412,7 @@ export const HUB_PAGE_SUMMARIES = {
   lives: {
     heading: 'About Lives',
     lead:
-      'Lives Lists The Poker Streams Running Right Now And The Ones Scheduled Next, From Players Streaming Their Own Sessions To Tournament Coverage With Hole Cards On A Delay. Open One And It Plays Here, With The Chat Beside It. Watching Is Free And Needs No Account, And Nothing On The Page Is A Wager.',
+      'Lives Lists The Poker Streams Running Right Now, The Ones Scheduled Next And Recent Recordings, From Players Streaming Their Own Sessions To Tournament Coverage. Open One And It Plays Here. Watching Is Free; Likes, Chat And Sharing Need VIP Or A Diamond Day Pass, And Nothing On The Page Is A Wager.',
     links: [
       { name: 'Reels', href: '/hub/reels', text: 'Short Clips When There Is Nothing Live.' },
       { name: 'Video Library', href: '/hub/video-library', text: 'Recorded Strategy Content And Coverage.' },
@@ -421,7 +422,7 @@ export const HUB_PAGE_SUMMARIES = {
   'social-pages': {
     heading: 'About Community Pages',
     lead:
-      'A Community Page Is A Public Home For A Venue, A Home Game, A Local Group Or A Poker Brand: Who You Are, What You Run, When It Runs And How To Join. Pages Are Free To Create And Free To Follow, Followers See Posts In Their Feed, And A Venue Page Can Carry The Same Games And Waitlists Club Commander Publishes. Nothing On A Page Is A Wager.',
+      'A Community Page Is A Public Home For A Venue, A Home Game, A Local Group Or A Poker Brand: Who You Are, What You Run, When It Runs And How To Join. Pages Are Free To Create And Free To Follow, And Followers See Posts In Their Feed. Nothing On A Page Is A Wager.',
     links: [
       { name: 'Home Games', href: '/hub/home-games', text: 'Find Or Host A Private Game Near You.' },
       { name: 'Club Commander', href: '/hub/commander', text: 'Run A Venue With Waitlists And Tournament Clocks.' },
@@ -441,17 +442,17 @@ export const HUB_PAGE_SUMMARIES = {
   leaderboards: {
     heading: 'About The Leaderboards',
     lead:
-      'The Leaderboards Collect Every Ranking On Smarter Poker In One Place: Training Accuracy, Trivia Runs, Preflop Practice, Arena Results And Season Leagues, Each On Daily, Weekly And All Time Windows. Every Board Shows The Sample It Was Measured Over, Because A Ranking With No Volume Behind It Is Not A Ranking. Free To Appear On, And Nothing On Any Board Is A Payout.',
+      'The Leaderboards Rank Smarter Poker Players On Community Activity: Venue Check Ins, Venue Reviews, Posts, And An Overall Score That Weighs All Three, Over This Week, This Month Or All Time. GTO Training And Poker Trivia Keep Their Own Boards, Linked Below. Free To Appear On, And Nothing On Any Board Is A Payout.',
     links: [
-      { name: 'GTO Training', href: '/hub/training', text: 'The Drills The Accuracy Boards Come From.' },
-      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Six Modes, One Question Bank, One Board.' },
+      { name: 'GTO Training', href: '/hub/training', text: 'Scenario Games With Their Own Accuracy Leaderboard.' },
+      { name: 'Poker Trivia', href: '/hub/trivia', text: 'Quiz Modes With A Leaderboard Per Mode.' },
       { name: 'Poker Arena', href: '/hub/club-arena', text: 'Private Club Games, Results And Club Leaderboards.' },
     ],
   },
   promotions: {
     heading: 'About Promotions',
     lead:
-      'Promotions Lists What Is Currently Being Given Away On Smarter Poker: Diamond Drops, Free Entry Windows, Seasonal Events And Venue Offers From Rooms Running Club Commander. Each Entry Carries Its Own Rules, Its Dates And Who Is Eligible, And Every Reward Is A Promotional Rewards Currency Or A Free Entry. Nothing Here Pays Cash, And Nothing Here Is A Wager.',
+      'Promotions Lists The Active Offers Published By The Poker Venues, Tours And Series In The Smarter Poker Directory, Filtered By Venues, Tours Or Series, With When Each One Was Posted. Each Offer Is Run By The Venue Or Tour That Published It, Under Its Own Rules. Smarter Poker Only Lists It: Nothing Here Pays Cash, Any Diamonds Involved Are A Promotional Rewards Currency, And Nothing Here Is A Wager.',
     links: [
       { name: 'Smarter Rewards', href: '/hub/smarter-rewards', text: 'What Playing Regularly Earns You.' },
       { name: 'Official Rules', href: '/legal/official-rules', text: 'The Rules Every Promotion Runs Under.' },
@@ -461,7 +462,7 @@ export const HUB_PAGE_SUMMARIES = {
   help: {
     heading: 'About The Help Center',
     lead:
-      'The Help Center Answers The Questions People Actually Ask: Getting Into An Account, Joining A Club Or A Waitlist, What Chips And Diamonds Are And Are Not, How Training Scores Work, What Happens To Your Data, And How To Set A Limit Or Exclude Yourself. Every Answer Is Written For Someone Who Has Not Used The Platform Before. Free To Read, And No Account Is Needed.',
+      'The Help Center Answers Common Questions In Four Groups: Getting Started (Creating An Account, Your Profile And What Diamonds Are), Social Features (Friends, Messages And Going Live), Training And Gameplay (GTO Training, Joining A Tournament And Diamond Arena) And Account And Security (Passwords, Two-Factor Authentication And Deleting An Account). Limits And Self Exclusion Are On The Responsible Gaming Page Linked Below. Free To Read, And No Account Is Needed.',
     links: [
       { name: 'Commander FAQ', href: '/hub/commander/faq', text: 'Waitlists, Check In, Rewards And Venue Questions.' },
       { name: 'Responsible Gaming', href: '/hub/commander/responsible-gaming', text: 'Limits, Cooling Off Periods And Self Exclusion.' },
@@ -472,7 +473,7 @@ export const HUB_PAGE_SUMMARIES = {
   'news-sources': {
     heading: 'About The News Sources',
     lead:
-      'This Page Lists Every Outlet The Smarter Poker News Feed Reads, How Often It Checks Each One, And When It Last Succeeded. Nothing Is Rewritten And Nothing Is Republished In Full: A Story In The Feed Is A Headline, A Summary And A Link Back To The Outlet That Wrote It. If A Source Stops Updating, This Page Is Where That Shows. Free To Read.',
+      'This Page Lists Every Outlet The Smarter Poker News Feed Reads, With The Latest Headline The Feed Took From Each One. Turn A Source Off To Hide Its Stories And Back On At Any Time: Signed In, Your Choices Save To Your Account, Otherwise To This Device. Nothing Is Republished In Full: A Story In The Feed Is A Headline, A Summary And A Link Back To The Outlet That Wrote It. Free To Read.',
     links: [
       { name: 'Poker News', href: '/hub/news', text: 'The Feed These Sources Fill.' },
       { name: 'Video Library', href: '/hub/video-library', text: 'Curated Strategy Video And Tournament Coverage.' },
@@ -486,7 +487,7 @@ export const HUB_PAGE_SUMMARIES = {
   trivia: {
     heading: 'About Poker Trivia',
     lead:
-      'Poker Trivia Presents A Gallery Of 12 Games With Server Scored Questions On Hand Rankings, Pot Odds, Tournament Strategy, History And Rules. Choose A Knowledge Room Or A Challenge, Sign In To Start Or Recover Your Run, And Review The Entry Cost, VIP Eligibility And Reward Limits Before Playing. Challenge Modes Include Three Miss, Progressive Survival And Time Attack. Results And Diamond Activity Are Confirmed By Server Receipts.',
+      'Poker Trivia Presents A Gallery Of Knowledge Rooms And Challenges With Server Scored Questions On Hand Rankings, Pot Odds, Tournament Strategy, History And Rules. Choose A Knowledge Room Or A Challenge, Sign In To Start Or Recover Your Run, And Review The Entry Cost, VIP Eligibility And Reward Limits Before Playing. Challenge Modes Include Three Miss, Progressive Survival And Time Attack. Results And Diamond Activity Are Confirmed By Server Receipts.',
     links: [
       // Head To Head and Trivia Tournaments ARE NOT LINKED from these
       // summaries while their release gates are closed
@@ -538,7 +539,7 @@ export const HUB_PAGE_SUMMARIES = {
       'Mixed Combines Poker Questions From Different Categories In One Dealt Round. Sign In To Start Or Recover Your Run, And Review Entry Cost, VIP Eligibility And Reward Limits Before Playing. The Server Records Each Answer And Confirms The Final Score And Diamond Result. Recovery Retains Your Original Run And Recorded Answers.',
     links: [
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
-      { name: 'Poker Glossary', href: '/glossary', text: 'Seventy Four Terms Defined, For The Category You Keep Missing.' },
+      { name: 'Poker Glossary', href: '/glossary', text: 'Plain Definitions, For The Category You Keep Missing.' },
       { name: 'Endless', href: '/hub/trivia/endless', text: 'A Dealt Round With A Three Miss Limit.' },
     ],
   },
@@ -563,7 +564,7 @@ export const HUB_PAGE_SUMMARIES = {
   'trivia-leaderboard': {
     heading: 'About The Trivia Leaderboard',
     lead:
-      'The Trivia Leaderboard Ranks Players On Daily, Weekly And All Time Windows, Across Every Mode: Deepest Survival Run, Highest Time Attack Count, Longest Streak And Best Mixed Category Score. Rankings Update As Runs Finish, So The Board Is What Happened Today Rather Than A Weekly Snapshot. Free To Appear On, And Nothing On It Is A Wager Or A Payout.',
+      'The Trivia Leaderboard Ranks Players Mode By Mode, From The Daily Quiz And The Knowledge Rooms To Endless, Survival And Mixed, Over Today, The Last 7 Days, The Last 30 Days Or All Time. Rankings Update As Runs Finish, So The Board Is What Happened Today Rather Than A Weekly Snapshot. Free To Appear On, And Nothing On It Is A Wager Or A Payout.',
     links: [
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
       { name: 'Survival', href: '/hub/trivia/survival-game', text: 'Progress Through Levels With Increasing Accuracy Requirements.' },
@@ -574,70 +575,70 @@ export const HUB_PAGE_SUMMARIES = {
   // The training sub-pages: seven routes in the sitemap returning between
   // 10 and 77 words each, for the same reason (AEO phase 3, 2026-09-17).
   'training-challenges': {
-    heading: 'About Daily Challenges',
+    heading: 'About Training Challenges',
     lead:
-      'Daily Challenges Are A Short Set Of Hands Chosen For You Each Day, Drawn From The Spots You Have Been Getting Wrong Rather Than From A Fixed List. A Challenge Takes A Few Minutes, Scores Every Decision Against A Solver Baseline, And Explains The Ones You Missed. Streaks Count Consecutive Days Completed. Free To Play, And Nothing In It Is A Wager.',
+      'Training Challenges Lists The Weekly And Monthly Challenge Definitions And Links To The Daily Solver Assignment. Live Challenge Tracking And Rewards Are Paused Until Challenges Are Settled From Verified Training Attempts, So Any Progress Shown Is A Historical Snapshot Recorded Before The Pause. Free To Open, And Nothing In It Is A Wager.',
     links: [
       { name: 'GTO Training', href: '/hub/training', text: 'Over 100 Scenario Games And The Full Drill Library.' },
-      { name: 'Training Leaderboard', href: '/hub/training/leaderboard', text: 'How Today\u2019s Scores Compare.' },
+      { name: 'Training Leaderboard', href: '/hub/training/leaderboard', text: 'Accuracy Rankings From Verified Training Answers.' },
       { name: 'Poker Glossary', href: '/glossary', text: 'Every Term A Solution Uses, Defined.' },
     ],
   },
   'training-leaderboard': {
     heading: 'About The Training Leaderboard',
     lead:
-      'The Training Leaderboard Ranks Players On Decision Accuracy Against The Solver Baseline Rather Than On Volume, So Playing More Hands Does Not Move You Up On Its Own. Daily, Weekly And All Time Windows Are Kept Separately, And Each Entry Shows The Sample It Was Measured Over, Because An Accuracy Number With No Hand Count Behind It Is Not A Number. Free To Appear On.',
+      'The Training Leaderboard Ranks Players On Decision Accuracy From Verified Training Answers Rather Than On Volume, So Playing More Hands Does Not Move You Up On Its Own. Daily, Weekly And All Time Windows Are Kept Separately, Each Can Be Narrowed To A Game Category, And Every Row Shows The Questions Answered Behind Its Accuracy, Because An Accuracy Number With No Sample Behind It Is Not A Number. Free To Appear On.',
     links: [
       { name: 'GTO Training', href: '/hub/training', text: 'The Drills The Scores Come From.' },
-      { name: 'Daily Challenges', href: '/hub/training/challenges', text: 'The Fastest Way Onto The Daily Board.' },
-      { name: 'Training Tournaments', href: '/hub/training/tournaments', text: 'Scheduled Events With A Field And A Final Standing.' },
+      { name: 'Daily Challenges', href: '/hub/training/challenges', text: 'Weekly And Monthly Challenge Definitions; Live Tracking Is Paused.' },
+      { name: 'Training Tournaments', href: '/hub/training/tournaments', text: 'Training Events With Standings; Registration Is Currently Paused.' },
     ],
   },
   'training-tournaments': {
     heading: 'About Training Tournaments',
     lead:
-      'Training Tournaments Put A Field Of Players Through The Same Hands In The Same Order And Rank Them On Decision Quality Against The Solver, Not On Chips Won. That Removes The Variance A Real Tournament Adds, So The Standing At The End Is A Measure Of How Well People Played Rather Than How The Cards Fell. Free To Enter, And Nothing In It Is A Wager.',
+      'Training Tournaments Lists Scheduled, Live And Completed Training Events, With Live And Final Standings For Each One. Registration Is Paused Until Server-Authoritative Settlement Is Certified, So A Scheduled Event Cannot Be Entered Yet, But Its Listing Stays Visible. Free To View, And Nothing In It Is A Wager Or A Payout.',
     links: [
       { name: 'GTO Training', href: '/hub/training', text: 'The Drill Library These Events Are Drawn From.' },
-      { name: 'Training Leaderboard', href: '/hub/training/leaderboard', text: 'Standings Across Every Event And Drill.' },
+      { name: 'Training Leaderboard', href: '/hub/training/leaderboard', text: 'Accuracy Rankings From Verified Training Answers.' },
       { name: 'Poker Arena', href: '/hub/club-arena', text: 'Play The Real Thing In A Private Club.' },
     ],
   },
   'training-jarvis': {
-    heading: 'About Jarvis',
+    heading: 'About Jarvis Training Insights',
     lead:
-      'Jarvis Is The Coaching Layer Over Smarter Poker Training: It Reads The Hand In Front Of You, Compares Your Line To The Solver Baseline, And Explains The Difference In Words Rather Than In A Frequency Table. Ask It Why A Fold Was Wrong, What Range It Assumed, Or What Changes If The Stack Is Shorter, And It Answers Against That Hand. Free To Use While Training.',
+      'Jarvis Is The Training Insights Dashboard: It Reads Your Recorded Training Sessions And Ranks A Priority Leak Curriculum By Module, Showing The Sample Count, Total EV Loss And Average EV Loss Behind Each One, Beside Your Sessions, Accuracy, Current Streak And Achievements. Sign In To See Your Own Insights. Free To Use While Training.',
     links: [
-      { name: 'GTO Training', href: '/hub/training', text: 'The Drills Jarvis Coaches You Through.' },
-      { name: 'Hand History Upload', href: '/hub/training/hand-history-upload', text: 'Upload A Hand From Anywhere And Have It Graded.' },
+      { name: 'GTO Training', href: '/hub/training', text: 'The Scenario Games Your Insights Come From.' },
+      { name: 'Hand History Upload', href: '/hub/training/hand-history-upload', text: 'Upload A Hand From Another Site And Have It Graded Where The Server Can Match It.' },
       { name: 'Poker Glossary', href: '/glossary', text: 'Every Term Jarvis Uses, Defined.' },
     ],
   },
   'training-hand-history-upload': {
     heading: 'About Hand History Upload',
     lead:
-      'Hand History Upload Takes A Hand You Already Played Somewhere Else And Scores It Here. Paste Or Drop A History From PokerStars, GGPoker, ACR Or 888, Replay It Street By Street With The Ranges Shown, And See Where Your Line Left Value. A Grade And An EV Figure Appear Only When The Server Can Match The Exact Node, So A Hand It Cannot Match Is Shown Without A Score Rather Than With A Guess. Free To Use.',
+      'Hand History Upload Takes A Hand You Already Played Somewhere Else And Scores It Here. Paste Or Drop A History From PokerStars, GGPoker, ACR Or 888, Replay It Street By Street, And See Where Your Line Left Value. A Grade And An EV Figure Appear Only When The Server Can Match The Exact Node, So A Hand It Cannot Match Is Shown Without A Score Rather Than With A Guess. Free To Use.',
     links: [
       { name: 'GTO Training', href: '/hub/training', text: 'Drill The Spots Your Uploads Keep Exposing.' },
-      { name: 'Jarvis', href: '/hub/training/jarvis', text: 'Ask Why A Line Was Wrong, In Words.' },
+      { name: 'Jarvis', href: '/hub/training/jarvis', text: 'Your Priority Leak Curriculum From Recorded Training Sessions.' },
       { name: 'Poker Glossary', href: '/glossary', text: 'Every Term A Hand Review Uses, Defined.' },
     ],
   },
   'training-solutions': {
     heading: 'About Solutions',
     lead:
-      'Solutions Is The Library Of Solver Baselines Every Drill Is Scored Against: Opening, Three Betting And Defending Ranges By Position And Stack Depth, With The Frequencies And The Reasoning Behind Them. Browse A Spot Directly Rather Than Waiting For A Drill To Show It To You, And Compare What The Solver Does With What You Have Been Doing. Free To Read.',
+      'Solutions Is The Browser For Audited PioSOLVER Flop Solutions: Pick A Flop And Read Its Action Frequencies, Hand-Class EV Values And Solver Provenance, And Bookmark The Spots You Return To. Only The Fields An Audited Solution Returns Are Shown, So Nothing Is Inferred Or Filled In. Free To Read.',
     links: [
-      { name: 'GTO Training', href: '/hub/training', text: 'The Drills That Use These Baselines.' },
+      { name: 'GTO Training', href: '/hub/training', text: 'Scenario Games For Practising What You Read Here.' },
       { name: 'Preflop Range Lab', href: '/hub/preflop-charts', text: 'Practise The Preflop Ranges Directly.' },
-      { name: 'Poker Glossary', href: '/glossary', text: 'Range Advantage, Squeeze, Polarised And 71 More.' },
+      { name: 'Poker Glossary', href: '/glossary', text: 'Range Advantage, Squeeze, Polarized And The Rest Of The Glossary.' },
     ],
   },
   // Wave 3 (2026-10-31): Personal Assistant Suite, PWA Install & 36 Public Training Tools
   'personal-assistant': {
     heading: 'About Personal Poker Assistant And Jarvis AI',
     lead:
-      'Personal Poker Assistant Is The Central Command Center For Jarvis Coaching, Deterministic Leak Detection, And Evidence-Backed Training Reviews On Smarter Poker. Review Recent Session History, Inspect Active Statistical Leaks Across Preflop And Postflop Streets, And Launch Signed Training Drills That Target Your Highest-Cost Expected Value Mistakes Without Leaving The Browser. Free To Open And Explore.',
+      'Personal Assistant Is The Home Of Jarvis Coaching, Deterministic Leak Detection, And Evidence-Backed Training Reviews On Smarter Poker. Review Recent Session History, Inspect Active Statistical Leaks Across Preflop And Postflop Streets, And Launch Signed Training Drills That Target Your Highest-Cost Expected Value Mistakes Without Leaving The Browser. Opening It Is Free; Live Spot Analysis And Leak Audits Need VIP Or A Personal Assistant Day Pass Paid In Diamonds.',
     links: [
       { name: 'Leak Finder', href: '/hub/personal-assistant/leaks', text: 'Run Deterministic Post-Session Audits To Find Repeated EV Leaks.' },
       { name: 'Virtual Sandbox', href: '/hub/personal-assistant/sandbox', text: 'Explore Poker Scenarios And Runout Equity Inside Your Assistant.' },
@@ -648,7 +649,7 @@ export const HUB_PAGE_SUMMARIES = {
   'personal-assistant-leaks': {
     heading: 'About Leak Finder Post-Session Audit',
     lead:
-      'Leak Finder Audits Your Recorded Poker Hands And Training Decisions To Surface Repeated, Statistically Significant Expected Value Leaks By Position, Street, And Action Line. Instead Of Flagging Isolated Single-Hand Variance, The Engine Groups Recurring Situations, Ranks Each Leak By Big Blind Bleed Rate, And Schedules Spaced-Repetition Corrective Drills Until The Mistake Is Resolved. Post-Session Review Only.',
+      'Leak Finder Audits Your Recorded Poker Hands And Training Decisions To Surface Repeated Expected Value Leaks By Position, Street, And Action Line. Instead Of Flagging Isolated Single-Hand Variance, The Engine Groups Recurring Situations, Ranks Each Leak By How Much It Costs, And Schedules Spaced-Repetition Review Drills. Running An Audit Needs VIP Or A Personal Assistant Day Pass Paid In Diamonds. Post-Session Review Only.',
     links: [
       { name: 'Personal Assistant', href: '/hub/personal-assistant', text: 'Return To The Jarvis Strategy Hub And Priority Queue.' },
       { name: 'Weakness Scanner', href: '/hub/training/weakness-scanner', text: 'Inspect Position And Street Accuracy Across Training Drills.' },
@@ -656,9 +657,9 @@ export const HUB_PAGE_SUMMARIES = {
     ],
   },
   'personal-assistant-sandbox': {
-    heading: 'About Scenario Analysis Evidence Gate',
+    heading: 'About The Virtual Poker Sandbox',
     lead:
-      'The Scenario Analysis Evidence Gate Explains Why Smarter Poker Retired Approximate Heuristic Hand Grading In Favor Of Provably Verified Solver Baselines. Every Graded Decision On The Platform Requires An Exact Node Match From A Signed Training Attempt Or Audited Spot Archive, Ensuring No Player Receives A Guessed Frequency Or Approximate Expected Value Score. Free To Read.',
+      'The Virtual Sandbox Is An Ungraded Poker Scenario Lab Inside Personal Assistant. Set Up A Table With Hero And Villain Seats, Stacks, Antes And Board Cards, Give Each Opponent A Range Or An Archetype Preset, Build The Action Street By Street, And Read Monte Carlo Equity Against Those Ranges. Saved Studies, Templates And Bookmarks Need An Account. Sandbox Scenarios Are Never Graded: Solver-Graded Practice Lives In GTO Training.',
     links: [
       { name: 'GTO Training', href: '/hub/training', text: 'Start A Signed Training Attempt With Verified Solver Grading.' },
       { name: 'Solver Spot Study', href: '/hub/training/spot-trainer', text: 'Inspect Answer-Revealed Solver Nodes In An Ungraded Study Mode.' },
@@ -668,17 +669,17 @@ export const HUB_PAGE_SUMMARIES = {
   install: {
     heading: 'About Installing Smarter Poker On iPad, iPhone And Android',
     lead:
-      'Install Smarter Poker Directly To Your iPad, iPhone, Or Android Home Screen As A Full-Screen Progressive Web Application Without Visiting An App Store Or Paying Any Download Fee. The Installed App Launches Instantly Without Browser Toolbars, Enables Real-Time Push Notifications For Club Commander Waitlists And Tournament Clocks, And Caches Core Training Tools For Offline Access.',
+      'Install Smarter Poker Directly To Your iPad, iPhone, Or Android Home Screen As A Full-Screen Progressive Web Application Without Visiting An App Store Or Paying Any Download Fee. The Installed App Opens Without Browser Toolbars, Keeps Itself Up To Date, And Is Where Notifications Work: Notifications Only Arrive Through The Installed App.',
     links: [
       { name: 'World Hub', href: '/hub', text: 'Open The Main Smarter Poker World Hub Dashboard.' },
       { name: 'Poker Near Me', href: '/hub/poker-near-me/lobby', text: 'Find Live Poker Rooms, Series And Waitlists Near Your Location.' },
-      { name: 'Offline GTO Preloader', href: '/hub/training/gto-preloader', text: 'Cache GTO Training Scenarios For Airplane And Offline Study.' },
+      { name: 'Offline GTO Preloader', href: '/hub/training/gto-preloader', text: 'Store Signed Training Question Packs To Ride Out A Short Loss Of Connection.' },
     ],
   },
   'training-autopilot': {
     heading: 'About Weak Spot Autopilot Trainer',
     lead:
-      'Weak Spot Autopilot Automatically Selects Poker Training Hands From The Positions, Streets, And Scenario Categories Where Your Historical Accuracy Trails The Solver Baseline Most. Instead Of Picking Drills Manually, Toggle Autopilot To Stream Continuous Corrective Hands With Instant Expected Value Feedback And Adaptive Difficulty Scaling Until Your Weakest Spots Match Equilibrium Frequencies. Free To Practice.',
+      'Weak Spot Autopilot Selects Poker Training Hands From The Positions And Streets Where Your Recorded Accuracy Is Lowest, So You Do Not Have To Pick Drills Manually. Start Autopilot To Stream Hands From Those Spots, With A Per-Spot Breakdown Of Hands, Correct Answers And EV Loss Where It Was Measured. Starting Autopilot Needs VIP Or A GTO Training Day Pass Paid In Diamonds.',
     links: [
       { name: 'Weakness Scanner', href: '/hub/training/weakness-scanner', text: 'See Which Positions And Streets Autopilot Prioritizes.' },
       { name: 'GTO Training', href: '/hub/training', text: 'Browse All 100+ Scenario Games In The Training Hub.' },
@@ -688,49 +689,49 @@ export const HUB_PAGE_SUMMARIES = {
   'training-coach-mode': {
     heading: 'About Guided GTO Coach Mode',
     lead:
-      'Guided GTO Coach Mode Combines Structured Poker Strategy Lessons With Interactive Check-For-Understanding Quizzes On C-Betting, Three-Bet Pots, River Bluff Catching, And Independent Chip Model Pressure. Each Module Walks Through The Strategic Principles Behind Solver Frequencies Before Testing Your Execution On Curated Table Spots With Immediate Coaching Explanations. Free To Study On Smarter Poker.',
+      'Guided GTO Coach Mode Teaches Six Lessons: Preflop Basics, 3-Bet Strategy, C-Bet Fundamentals, Pot Odds And MDF, Turn Strategy And River Mastery. Each Lesson Explains The Concepts First And Then Runs A Short Practice Quiz With An Explanation After Every Answer. Quiz Results Are Local Practice: They Are Not Saved And Do Not Unlock Progress, Which Belongs To The Verified Training Arena. Free To Study.',
     links: [
       { name: 'Strategy Concept Tutorial', href: '/hub/training/scenario-demo', text: 'Learn How Solver Baselines, Frequencies And EV Loss Work.' },
       { name: 'Poker Strategy Library', href: '/learn', text: 'Read Full Long-Form Guides On GTO And Exploitative Play.' },
-      { name: 'Jarvis AI Coach', href: '/hub/training/jarvis', text: 'Ask Natural-Language Questions About Any Training Hand.' },
+      { name: 'Jarvis Training Insights', href: '/hub/training/jarvis', text: 'Your Priority Leak Curriculum From Recorded Training Sessions.' },
     ],
   },
   'training-community-leaderboard': {
     heading: 'About The GTO Training Community Leaderboard',
     lead:
-      'The GTO Training Community Leaderboard Ranks Smarter Poker Players Across Daily, Weekly, Monthly, And All-Time Windows By Solver Decision Accuracy, Hands Completed, And Streak Consistency. Every Entry Displays The Underlying Hand Sample Alongside The Accuracy Rating So Volume Grinders And High-Precision Specialists Can Benchmark Their Progress Fairly. Free To Compete And Free To View.',
+      'The GTO Training Community Leaderboard Ranks Smarter Poker Players This Week Or All Time On Training Accuracy, Sessions And Streaks, Overall Or Within One Category: Cash, MTT, Spins, Psychology Or Advanced. Rankings Come From Graded Training Sessions, Not From Chips Won. Free To Compete, Free To View, And Nothing On The Board Is A Payout.',
     links: [
       { name: 'Training Leaderboard', href: '/hub/training/leaderboard', text: 'Compare Pure Solver Decision Accuracy Across All Drills.' },
-      { name: 'Community Training Feed', href: '/hub/training/training-feed', text: 'See Live Milestones, Streaks And High Scores From The Community.' },
-      { name: 'Daily Challenge', href: '/hub/training/daily-challenge', text: 'Play Today Featured Spot To Climb The Daily Standings.' },
+      { name: 'Community Training Feed', href: '/hub/training/training-feed', text: 'Recent Sessions, Streaks, Badges And Rank Ups From The Community.' },
+      { name: 'Daily Challenge', href: '/hub/training/daily-challenge', text: 'One Graded Spot Per Day, With A Streak And A Thirty Day History.' },
     ],
   },
   'training-custom-rake': {
     heading: 'About The Poker Rake Cost Estimator',
     lead:
-      'The Poker Rake Cost Estimator Calculates How Pot Percentage Rake, Maximum Dollar Caps, And No-Flop-No-Drop Rules Impact Your Hourly Win Rate And Big-Blind-Per-Hundred-Hands Bottom Line Across Cash Game Stakes. Compare Live Card Room Structures Against Online Poker Formats To See Which Games Remain Beatable And How Tighter Preflop Selection Offsets High Drop. Free Calculator.',
+      'The Poker Rake Cost Estimator Turns A Rake Percentage, A Cap And A Big Blind Into An Estimate Of Rake Paid Per Pot, Per Hour And Per 40-Hour Month, In Big Blinds. Presets Cover Online And Live Rake Structures, Or Enter Your Own. The Estimate States Its Assumptions (An Average Pot Size, 28 Hands Per Hour And The Share Of Pots Raked) And Does Not Solve A Poker Tree Or Prescribe A Range. Free Calculator.',
     links: [
-      { name: 'Rake Sensitivity Explorer', href: '/hub/training/rake-solutions', text: 'See How Preflop Opening And Defending Ranges Shift Under High Rake.' },
-      { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Track Real Session Results, Expenses And Hourly Win Rates.' },
-      { name: 'Preflop Range Charts', href: '/hub/training/preflop-charts', text: 'Compare 6-Max Opening And Defense Matrices By Position.' },
+      { name: 'Rake Sensitivity Explorer', href: '/hub/training/rake-solutions', text: 'An Authored Illustration Of How Rake Moves Reference Preflop Values.' },
+      { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Log Real Sessions And Track Results And Your Bankroll Over Time.' },
+      { name: 'Preflop Range Charts', href: '/hub/training/preflop-charts', text: 'Compare 6-Max 100BB Raise-First-In And Defense Charts By Position.' },
     ],
   },
   'training-custom-solve': {
     heading: 'About Custom GTO Spot And Preflop Query',
     lead:
-      'Custom GTO Spot And Preflop Query Lets You Configure Exact Table Parameters Including Game Format, Effective Stack Depth From Ten To Two Hundred Big Blinds, Hero Position, And Preflop Action Line To Inspect Matching Solver Reference Ranges. Instead Of Guessing How Stack Depth Alters Three-Bet Or Jamming Thresholds, Query The Audited Matrix Directly. Free Reference Tool.',
+      'Custom GTO Spot And Preflop Query Lets You Set Hero And Villain Positions, An Effective Stack From 20 To 200 Big Blinds And Optional Board Cards For 6-Max Cash. Before A Flop Is Chosen It Queries The Authored 100BB Raise-First-In Reference; With A Full Board It Shows An Audited Exact Root Decision Only When One Exists, And Otherwise Shows No Result Rather Than A Modelled One. Free Reference Tool.',
     links: [
       { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Browse The Full Collection Of Audited Solver Baselines.' },
-      { name: 'Hand Lab Analyzer', href: '/hub/training/hand-lab', text: 'Break Down Specific Hole Cards And Flop Textures Street By Street.' },
+      { name: 'Hand Lab Analyzer', href: '/hub/training/hand-lab', text: 'Hand Versus Hand Equity For Holdem And PLO On Any Board.' },
       { name: 'Preflop Charts Matrix', href: '/tools/preflop-ranges', text: 'Interactive Public 13x13 Preflop Range Viewer.' },
     ],
   },
   'training-daily-challenge': {
     heading: 'About The Daily Poker Hand Of The Day Challenge',
     lead:
-      'The Daily Poker Hand Of The Day Challenge Presents One High-Leverage Cash Game Or Tournament Spot Every Twenty-Four Hours For The Entire Smarter Poker Community To Solve. Submit Your Action Before The Reveal To Earn Accuracy Points, Compare Your Choice Against The Exact Solver Frequency Distribution, And Extend Your Consecutive Daily Training Streak. Free Daily Entry.',
+      'The Daily Poker Hand Challenge Deals One Spot Per Day, Changing At Midnight Central Time, For Everyone On Smarter Poker. Submit Your Decision And The Server Grades It, Records It Against Your Consecutive Daily Streak, And Keeps A Thirty Day History Of Your Results. Free Daily Entry.',
     links: [
-      { name: 'Daily Challenges Hub', href: '/hub/training/challenges', text: 'Complete Personalized Multi-Hand Daily Challenge Sets.' },
+      { name: 'Daily Challenges Hub', href: '/hub/training/challenges', text: 'Weekly And Monthly Challenge Definitions; Live Tracking Is Paused.' },
       { name: 'Community Leaderboard', href: '/hub/training/community-leaderboard', text: 'See How Your Daily Streak Ranks Against Other Players.' },
       { name: 'GTO Training', href: '/hub/training', text: 'Continue Practicing In Over 100 Full Scenario Games.' },
     ],
@@ -738,87 +739,87 @@ export const HUB_PAGE_SUMMARIES = {
   'training-drill-builder': {
     heading: 'About The Custom Poker Drill Builder',
     lead:
-      'The Custom Poker Drill Builder Lets You Assemble Targeted Practice Sessions By Filtering For Exact Hero Positions, Street Focus From Preflop Through River, Stack Depth Tiers, Pot Types, And Question Counts. Save Custom Drill Templates For Pre-Session Warmups Or Intense Leak Remediation So Every Practice Hand Matches The Exact Situations You Play Most. Free To Build.',
+      'The Custom Poker Drill Builder Assembles A Practice Session From The Format, Game Variant, Hero Position, Street And Stack Depth You Choose, Then Opens It In The Training Arena. Sign In To Save Drills And Reload Them, Or Copy A Share Link For A Study Partner. Free To Build.',
     links: [
       { name: 'Quiz Builder', href: '/hub/training/quiz-builder', text: 'Create Shareable Multi-Question GTO Strategy Quizzes.' },
-      { name: 'Range Builder', href: '/hub/training/range-builder', text: 'Construct And Drill Your Own 13x13 Preflop Hand Matrices.' },
+      { name: 'Range Builder', href: '/hub/training/range-builder', text: 'Build A 100BB Raise-First-In Range And Compare It With A Reference.' },
       { name: 'Weak Spot Autopilot', href: '/hub/training/autopilot', text: 'Let The Engine Automatically Queue Your Lowest-Accuracy Spots.' },
     ],
   },
   'training-famous-finals': {
     heading: 'About The Famous Finals Training Archive',
     lead:
-      'The Famous Finals Training Archive Catalogs Historic Championship Final Table Concepts And High-Pressure Tournament Situations Alongside Their Modern Independent Chip Model And Game Theory Optimal Counterparts. Review How Pay Jumps, Chip Leader Leverage, And Short-Stack Survival Reshape Optimal Ranges At Major Final Tables, Then Practice The Equivalent Audited Training Scenarios Directly. Free Archive.',
+      'The Famous Finals Archive Is An Ungraded Navigation Page. Its Earlier Final Table Reconstructions Had No Cited Hand Histories And No Sealed Solver Artifacts, So Their Stacks, Frequencies, EVs And Outcomes Are Not Shown As Historical Fact, And Nothing Here Is Scored. It Links Instead To The Final Table And ICM Training That Is Verified. Free To Open.',
     links: [
-      { name: 'Final Table Simulator', href: '/hub/training/final-table-sim', text: 'Practice ICM Decisions Across 9-Handed To Heads-Up Final Tables.' },
-      { name: 'ICM Simulator', href: '/hub/training/icm-simulator', text: 'Model Tournament Prize Pool Equity And Bubble Factors.' },
+      { name: 'Final Table Simulator', href: '/hub/training/final-table-sim', text: 'Play Final Table Spots In The Training Arena.' },
+      { name: 'ICM Simulator', href: '/hub/training/icm-simulator', text: 'Turn Stacks And Payouts Into Malmuth-Harville Prize Equity.' },
       { name: 'Poker Tours Directory', href: '/hub/poker-tours', text: 'Follow Current WSOP, WPT And Regional Championship Stops.' },
     ],
   },
   'training-final-table-sim': {
-    heading: 'About The Final Table ICM And Deal Simulator',
+    heading: 'About The Final Table Sim',
     lead:
-      'The Final Table ICM And Deal Simulator Models Multi-Way Tournament Prize Pool Equity, Bubble Factors, And Even-Chop Versus ICM-Chop Payout Numbers From Nine Players Down To Heads-Up. Adjust Payout Structures, Stack Distributions, And Risk Premiums To See How Pay Jumps Constrain Calling Ranges And When A Final Table Deal Increases Guaranteed Expected Value. Free Simulator.',
+      'Final Table Sim Is A GTO Training Game: Play Final Table Spots In The Training Arena And Review Each Decision Before The Next Hand. The First Three Levels Are Free; Higher Levels Need VIP Or A GTO Training Day Pass Paid In Diamonds. For Prize Equity Math From Stacks And Payouts, Use The ICM Calculator Linked Below.',
     links: [
       { name: 'ICM Calculator', href: '/tools/icm-calculator', text: 'Compute Instant Malmuth-Harville Tournament Equity Shares.' },
-      { name: 'Tournament ICM Simulator', href: '/hub/training/icm-simulator', text: 'Run Interactive Push-Fold And Pay-Jump Training Scenarios.' },
-      { name: 'Famous Finals Archive', href: '/hub/training/famous-finals', text: 'Study Historic Championship Final Table Situations.' },
+      { name: 'Tournament ICM Simulator', href: '/hub/training/icm-simulator', text: 'Turn Stacks And Payouts Into Malmuth-Harville Prize Equity.' },
+      { name: 'Famous Finals Archive', href: '/hub/training/famous-finals', text: 'An Ungraded Archive Page Linking To Verified Final Table Training.' },
     ],
   },
   'training-flashcards': {
     heading: 'About Spaced-Repetition GTO Poker Flashcards',
     lead:
-      'Spaced-Repetition GTO Poker Flashcards Apply The SuperMemo SM-2 Memory Scheduling Algorithm To Preflop Opening Frequencies, Three-Bet Defense Thresholds, Pot Odds Math, And Postflop Heuristic Rules. Rate Your Recall Confidence On Each Card So Challenging Concepts Reappear Frequently While Mastered Ranges Schedule Further Out For Long-Term Retention At The Table. Free Study Tool.',
+      'Spaced-Repetition GTO Poker Flashcards Apply The SuperMemo SM-2 Scheduling Algorithm To Decks Of Preflop, Postflop, Math, Theory And PLO8 Cards. Tap A Card To Reveal The Answer, Then Rate Your Recall So Hard Cards Come Back Sooner And Mastered Ones Are Scheduled Further Out, With A Mastery Progress Count Per Deck. Free Study Tool.',
     links: [
       { name: 'Quick Warmup', href: '/hub/training/quick-warmup', text: 'Run A Five-Minute Speed Drill Before Sitting Down To Play.' },
-      { name: 'Preflop Reference Charts', href: '/hub/training/preflop-charts', text: 'Review The 6-Max 100BB Ranges Behind The Flashcards.' },
+      { name: 'Preflop Reference Charts', href: '/hub/training/preflop-charts', text: 'Review The 6-Max 100BB Preflop Reference Charts.' },
       { name: 'Poker Glossary', href: '/glossary', text: 'Definitions For Every Mathematical And GTO Term On The Cards.' },
     ],
   },
   'training-focus-timer': {
     heading: 'About The Poker Session Pomodoro Focus Timer',
     lead:
-      'The Poker Session Pomodoro Focus Timer Structures Your Study Blocks And Live Grinding Sessions Into Timed High-Concentration Intervals Paired With Scheduled Mental Reset Breaks. Track Completed Study Pomodoros, Prevent Decision Fatigue During Long Multi-Table Sessions, And Pair Timed Intervals With Pre-Session Warmups And Tilt Guard Check-Ins To Protect Your A-Game. Free Utility.',
+      'The Poker Session Pomodoro Focus Timer Runs 25-Minute Focus Blocks With Break Timers Between Them And Logs Completed Sessions On Your Device, So Your Recent Sessions Are There When You Come Back. Use It To Break Study Or A Long Playing Session Into Timed Intervals With Scheduled Breaks Before Fatigue Sets In. Free Utility.',
     links: [
       { name: 'Session Warmup Protocol', href: '/hub/training/session-warmup', text: 'Complete A Six-Step Mental Readiness Check Before Playing.' },
-      { name: 'Tilt Guard Coach', href: '/hub/training/tilt-guard', text: 'Monitor Emotional Baseline And Trigger Cooldown Protocols.' },
+      { name: 'Tilt Guard Coach', href: '/hub/training/tilt-guard', text: 'Spot Accuracy Drops In Recent Sessions And Run Cool Down Exercises.' },
       { name: 'Quick Warmup Drill', href: '/hub/training/quick-warmup', text: 'Calibrate Decision Speed In Five Minutes Before Your Timer Starts.' },
     ],
   },
   'training-gto-news': {
     heading: 'About GTO Strategy Tips And Training Articles',
     lead:
-      'GTO Strategy Tips And Training Articles Delivers Bite-Sized Analytical Breakdowns On Range Advantage, Minimum Defense Frequency, Blocker Selection, ICM Bubble Adjustments, And Multi-Street Barrel Sizing. Each Digest Connects Directly To Interactive Smarter Poker Drills And Calculators So You Can Immediately Test New Theoretical Concepts Against Audited Solver Baselines. Free To Read.',
+      'GTO Strategy Tips And Training Articles Collects Short Strategy Pieces On Topics Such As Range Advantage, Minimum Defense Frequency, Blockers And ICM, With Category Filters, Search, Bookmarks, Reading Progress And A Daily Tip. When Live Articles Cannot Load, The Page Says It Is Showing Sample Content. Free To Read.',
     links: [
       { name: 'Poker Strategy Library', href: '/learn', text: 'Deep-Dive Syllabus Lessons On Preflop, Postflop And ICM.' },
-      { name: 'Original Poker Research', href: '/research', text: 'First-Party Data Studies And Benchmark Reports From Smarter Poker.' },
-      { name: 'Poker News Feed', href: '/hub/news', text: 'Hourly Live Tournament Headlines And Industry Coverage.' },
+      { name: 'Original Poker Research', href: '/research', text: 'Computed Poker Math, US Tax Rules And Guides From Smarter Poker.' },
+      { name: 'Poker News Feed', href: '/hub/news', text: 'Tournament Headlines And Industry Coverage, Several Times A Day.' },
     ],
   },
   'training-gto-preloader': {
     heading: 'About The Offline GTO Training Pack Preloader',
     lead:
-      'The Offline GTO Training Pack Preloader Lets You Download And Cache Solved Scenario Packs, Preflop Range Matrices, And Flashcard Decks Directly Into Browser Storage Before Travelling Or Entering A Casino With Poor Reception. Verify Cached Storage Footprints And Practice Uninterrupted In Airplane Mode With Full Instant Grading. Free Offline Utility.',
+      'The Offline GTO Training Pack Preloader Downloads Signed Training Question Packs For The Levels You Have Unlocked Into This Device, So A Training Session Can Ride Out A Short Loss Of Connection. Grading Still Waits For The Server, So The Cache Covers A Brief Drop In Signal Rather Than A Whole Offline Session. Free Offline Utility.',
     links: [
-      { name: 'Install Smarter Poker App', href: '/hub/install', text: 'Add Smarter Poker To Your Home Screen For Full Offline Support.' },
-      { name: 'GTO Flashcards', href: '/hub/training/flashcards', text: 'Review Spaced-Repetition Strategy Decks Anywhere Offline.' },
-      { name: 'GTO Training Hub', href: '/hub/training', text: 'Launch Cached Scenario Games And Drills.' },
+      { name: 'Install Smarter Poker App', href: '/hub/install', text: 'Add Smarter Poker To Your Home Screen As An App.' },
+      { name: 'GTO Flashcards', href: '/hub/training/flashcards', text: 'Review Spaced-Repetition Strategy Decks.' },
+      { name: 'GTO Training Hub', href: '/hub/training', text: 'Over 100 Scenario Games And Drills.' },
     ],
   },
   'training-hand-comparison': {
     heading: 'About The A/B Poker Hand Equity Comparison Tool',
     lead:
-      'The A/B Poker Hand Equity Comparison Tool Evaluates Two Starting Hands Or Postflop Combos Side By Side Across Specific Board Textures, Measuring Raw Showdown Equity, Nut Advantage, Playability, And Postflop Realization Factors. Use It To Understand Why Suited Connectors And Ace-Wheel Blockers Outperform Dominated Offsuit Broadways In Deep-Stacked Pots. Free Analytical Tool.',
+      'The A/B Poker Hand Equity Comparison Tool Puts Two Holdem Hands Side By Side, With Or Without Board Cards, And Runs 3,000 Monte Carlo Run-Outs To Show Each Hand Equity, How Often Each Wins And How Often They Chop. Re-Run For Fresh Run-Outs Or Change The Board To Study How The Result Moves. Free Analytical Tool.',
     links: [
-      { name: 'Poker Odds Calculator', href: '/tools/poker-odds-calculator', text: 'Run Exact Multi-Hand Monte Carlo And Enumerated Equity Checks.' },
+      { name: 'Poker Odds Calculator', href: '/tools/poker-odds-calculator', text: 'Hand Equity For Holdem, Omaha, Stud And Razz, Counted Exactly Once A Flop Is Set.' },
       { name: 'Starting Hands Encyclopedia', href: '/learn/hands', text: 'Complete Strategic Profiles For All 169 Texas Holdem Starting Hands.' },
-      { name: 'Hand Lab Analyzer', href: '/hub/training/hand-lab', text: 'Inspect Street-By-Street Board Texture And Range Interactions.' },
+      { name: 'Hand Lab Analyzer', href: '/hub/training/hand-lab', text: 'Hand Versus Hand Equity For Holdem And PLO On Any Board.' },
     ],
   },
   'training-hand-lab': {
-    heading: 'About The Interactive Poker Hand Lab And Board Analyzer',
+    heading: 'About The Interactive Poker Hand Lab',
     lead:
-      'The Interactive Poker Hand Lab And Board Analyzer Breaks Down How Preflop Ranges Interact With Specific Flop, Turn, And River Runouts. Inspect Texture Classifications, Draw Density, Range Equity Splits, And Positional Nut Advantage So You Can Construct Balanced Continuation-Betting, Check-Raising, And Barrel Plans Grounded In Combinatorics. Free Strategy Lab.',
+      'The Poker Hand Lab Compares Your Hand Against One Opponent Hand In Holdem, PLO4, PLO5, PLO6 Or PLO8, On Any Board From Preflop To The River, And Reports Each Hand Equity With The Number Of Iterations Run. It Is Hand Versus Hand Equity, Not A Range Estimate, And It Does Not Classify Textures Or Recommend Bet Plans. Free Strategy Lab.',
     links: [
       { name: 'Hand Comparison Tool', href: '/hub/training/hand-comparison', text: 'Compare Two Exact Starting Hands Across Different Boards.' },
       { name: 'Custom Solve Query', href: '/hub/training/custom-solve', text: 'Look Up Audited Solver Reference Ranges By Position And Stack.' },
@@ -828,11 +829,11 @@ export const HUB_PAGE_SUMMARIES = {
   'training-icm-simulator': {
     heading: 'About The Tournament ICM Equity Simulator',
     lead:
-      'The Tournament ICM Equity Simulator Computes Exact Malmuth-Harville Prize Pool Equity, Risk Premiums, And Push-Fold Thresholds Across Money Bubbles, Final Table Pay Jumps, And Satellite Qualifiers. Compare Chip Expected Value Against Dollar Expected Value To See Why Survival Pressure Forces Tighter Calling Ranges Against Covering Stacks. Free Tournament Tool.',
+      'The Tournament ICM Equity Simulator Turns Chip Stacks And A Prize Pool Structure Into Each Player Malmuth-Harville Prize Equity, Shown Beside Their Chips, So You Can See What A Stack Is Worth In Prize Money Rather Than In Chips. It Also Links To An ICM Practice Spot In The Training Arena At The Hero Stack Depth. Free Tournament Tool.',
     links: [
       { name: 'Public ICM Calculator', href: '/tools/icm-calculator', text: 'Calculate Instant Multi-Stack Tournament Payout Equities.' },
-      { name: 'Final Table Simulator', href: '/hub/training/final-table-sim', text: 'Model 9-Max Final Table Pay Jumps And Chop Negotiations.' },
-      { name: 'Tournament Prep Planner', href: '/hub/training/tournament-prep', text: 'Plan Blind Level Pacing, M-Ratios And Stack Targets.' },
+      { name: 'Final Table Simulator', href: '/hub/training/final-table-sim', text: 'Play Final Table Spots And Review Each Decision.' },
+      { name: 'Tournament Prep Planner', href: '/hub/training/tournament-prep', text: 'Starting Stack, M-Ratio And Blind Level Projections.' },
     ],
   },
   'training-multi-table': {
@@ -846,39 +847,39 @@ export const HUB_PAGE_SUMMARIES = {
     ],
   },
   'training-multiway-preflop': {
-    heading: 'About The Multiway 3+ Player Preflop Range Viewer',
+    heading: 'About The Multiway Preflop Reference Viewer',
     lead:
-      'The Multiway 3+ Player Preflop Range Viewer Illustrates How Optimal Cold-Calling, Squeezing, And Over-Calling Ranges Contract When Multiple Players Enter The Pot Before The Flop. Compare Heads-Up Single-Raised Pot Baselines Against Three-Way And Four-Way Configurations To Avoid Dominated Offsuit Traps And Multiway Reverse Implied Odds Mistakes. Free Reference Viewer.',
+      'The Multiway Preflop Reference Viewer Shows Authored Teaching Examples Of How Cold-Calling, Squeezing And Over-Calling Ranges Tighten When Three Or Four Players Enter The Pot Before The Flop. These Hand Sets Are Teaching References, Not Solver Exports, So They Are Ungraded And Carry No GTO Or EV Claim. Free Reference Viewer.',
     links: [
-      { name: 'Preflop Reference Charts', href: '/hub/training/preflop-charts', text: 'Compare Standard 6-Max 100BB Opening And 3-Bet Ranges.' },
+      { name: 'Preflop Reference Charts', href: '/hub/training/preflop-charts', text: 'Compare 6-Max 100BB Raise-First-In And Versus 3-Bet Charts.' },
       { name: 'Public Preflop Range Matrix', href: '/tools/preflop-ranges', text: 'Explore 13x13 Positional Charts Across Stack Depths.' },
-      { name: 'Rake Sensitivity Explorer', href: '/hub/training/rake-solutions', text: 'See How Pot Rake Further Tightens Cold-Calling Ranges.' },
+      { name: 'Rake Sensitivity Explorer', href: '/hub/training/rake-solutions', text: 'An Authored Illustration Of How Rake Moves Reference Preflop Values.' },
     ],
   },
   'training-position-mastery': {
     heading: 'About The Poker Table Position Mastery Heatmap',
     lead:
-      'The Poker Table Position Mastery Heatmap Tracks Your Cumulative Solver Accuracy, Expected Value Retention, And Hand Volume Across All Six Seats From Under The Gun Through The Big Blind. Identify Whether Your Biggest Win-Rate Leaks Originate In Blind Defense, Small Blind Three-Bet Pots, Or Late-Position Button Steals, And Launch Seat-Specific Drills Instantly. Free Diagnostic Tool.',
+      'The Poker Table Position Mastery Heatmap Shows Your Recorded Training Accuracy, Hands And Expected Value Loss Seat By Seat Across All Six 6-Max Positions, From Under The Gun To The Big Blind. It Names Your Weakest Position And Links Straight To Drills For It. Free Diagnostic Tool.',
     links: [
       { name: 'Weakness Scanner', href: '/hub/training/weakness-scanner', text: 'Scan Street-By-Street And Action-Line Accuracy Breakdowns.' },
-      { name: 'Preflop Reference Charts', href: '/hub/training/preflop-charts', text: 'Review Exact Opening Frequencies For Every Seat At The Table.' },
+      { name: 'Preflop Reference Charts', href: '/hub/training/preflop-charts', text: 'Review The 6-Max 100BB Preflop Reference Charts.' },
       { name: 'Weak Spot Autopilot', href: '/hub/training/autopilot', text: 'Automatically Drill Your Lowest-Scoring Table Positions.' },
     ],
   },
   'training-preflop-charts': {
     heading: 'About The 6-Max 100BB Preflop Range Browser',
     lead:
-      'The 6-Max 100BB Preflop Range Browser Displays Interactive 13x13 Starting Hand Matrices For Raise-First-In, Facing Open, Three-Bet, And Four-Bet Scenarios Across All Six Table Positions. Use Side-By-Side Comparison Mode To Contrast Early-Position Tightness With Cutoff And Button Expansion, Complete With Exact Combo Counts And Percentage Summaries. Free Reference Tool.',
+      'The 6-Max 100BB Preflop Range Browser Displays 13x13 Starting Hand Matrices For Raise-First-In, Versus 3-Bet And Big Blind Defense Spots Across The Table Positions, With Percentage Summaries And A Side-By-Side Compare Mode. The Raise-First-In Charts Are Free; The Other Spots And Compare Mode Need VIP Or A GTO Training Day Pass Paid In Diamonds.',
     links: [
       { name: 'Preflop Range Lab', href: '/hub/preflop-charts', text: 'Test Your Range Memory In Interactive Preflop Drills.' },
-      { name: 'Multiway Preflop Viewer', href: '/hub/training/multiway-preflop', text: 'See How Ranges Adjust In Three-Way And Squeeze Pots.' },
+      { name: 'Multiway Preflop Viewer', href: '/hub/training/multiway-preflop', text: 'Authored Examples Of Ranges In Three-Way And Squeeze Pots.' },
       { name: 'Range Builder', href: '/hub/training/range-builder', text: 'Paint And Practice Your Own Custom 13x13 Hand Matrices.' },
     ],
   },
   'training-qre-explorer': {
-    heading: 'About The Quantal Response Equilibrium Explorer',
+    heading: 'About The Quantal Response Toy Model Explorer',
     lead:
-      'The Quantal Response Equilibrium Explorer Models How Bounded Rationality And Softmax Noise Parameter Lambda Transform Sharp Nash Equilibrium Mixed Strategies Into Smooth Probability Distributions. Adjust Decision Precision And Payoff Sensitivity To Understand Why Human Opponents Deviate On Close-EV Indifference Nodes And How Modern Solvers Model Imperfect Execution. Free Game Theory Tool.',
+      'The Quantal Response Explorer Is A Toy Model: It Shows How A Softmax With A Concentration Parameter, Lambda, Turns A Set Of Authored Utility Weights Into Action Probabilities, From Nearly Even At Low Lambda To Concentrated At High Lambda. It Contains No Solver Output, No Nash Frequencies, No Measured Player Data And No Strategy Advice. Free Game Theory Illustration.',
     links: [
       { name: 'Strategy Concept Tutorial', href: '/hub/training/scenario-demo', text: 'Foundational Guide To Nash Equilibrium And EV Loss.' },
       { name: 'Original Poker Research', href: '/research', text: 'Read First-Party Studies On Solver Benchmarks And Strategy.' },
@@ -888,7 +889,7 @@ export const HUB_PAGE_SUMMARIES = {
   'training-quick-warmup': {
     heading: 'About The 5-Minute Pre-Session Poker Speed Warmup',
     lead:
-      'The 5-Minute Pre-Session Poker Speed Warmup Runs A Fast Ten-Hand Calibration Sprint Covering Preflop Range Boundaries, Pot Odds Thresholds, And Standard Continuation-Betting Spots Before You Sit Down At A Real Table. Shake Off Rust, Measure Your Reaction Speed And Baseline Accuracy, And Catch Mental Fatigue Before Putting Your Bankroll In Play. Free Warmup Drill.',
+      'The 5-Minute Pre-Session Poker Speed Warmup Is A Timed Five Minute Session: Answer GTO Questions As Fast As You Can While The Clock Tracks Your Pace, With The Game Picking From Your Weakest Area Unless You Choose A Focus. It Reports How Many Questions You Answered And How Accurately, So You Can Check Your Speed Before Sitting Down At A Real Table. Free Warmup Drill.',
     links: [
       { name: 'Session Warmup Protocol', href: '/hub/training/session-warmup', text: 'Pair Speed Drills With The Six-Step Mental Readiness Checklist.' },
       { name: 'GTO Flashcards', href: '/hub/training/flashcards', text: 'Review Key Frequencies With Spaced-Repetition Cards.' },
@@ -898,7 +899,7 @@ export const HUB_PAGE_SUMMARIES = {
   'training-quiz-builder': {
     heading: 'About The Custom GTO Poker Quiz Builder',
     lead:
-      'The Custom GTO Poker Quiz Builder Allows Coaches, Study Group Leaders, And Serious Players To Author Multi-Question Strategy Quizzes With Custom Board Textures, Stack Sizes, Action Options, And Detailed Solver Explanations. Share Quiz Packs With Study Partners Or Run Self-Graded Assessments To Verify Mastery Of Specific Tournament Or Cash Game Concepts. Free Authoring Tool.',
+      'The Custom GTO Poker Quiz Builder Lets Coaches, Study Group Leaders And Players Write Multi-Question Strategy Quizzes With A Board Texture, Stack Size, Answer Options And An Optional Explanation For Each Question. Name A Quiz To Save It, Practise It Yourself, Or Copy A Share Link That Opens It As A Study Pack In The Training Arena. Free Authoring Tool.',
     links: [
       { name: 'Custom Drill Builder', href: '/hub/training/drill-builder', text: 'Assemble Filtered Practice Sets From Existing Solver Spots.' },
       { name: 'Study Group Finder', href: '/hub/training/study-group-finder', text: 'Connect With Poker Study Partners To Share Custom Quizzes.' },
@@ -910,7 +911,7 @@ export const HUB_PAGE_SUMMARIES = {
     lead:
       'The Poker Rake Sensitivity Curve Explorer Visualizes How Preflop Opening Frequencies, Cold-Calling Shares, And Three-Bet Ratios Shift Across Zero-Rake Tournament Environments, Low-Rake High Stakes, And High-Rake Micro Or Live Games. Inspect Why High Pot Drop Eliminates Marginal Flat Calls And Pushes Profitable Pre-Flop Strategy Toward Three-Bet-Or-Fold Constructions. Free Model Explorer.',
     links: [
-      { name: 'Rake Cost Estimator', href: '/hub/training/custom-rake', text: 'Calculate Hourly And BB/100 Rake Costs For Your Exact Stake.' },
+      { name: 'Rake Cost Estimator', href: '/hub/training/custom-rake', text: 'Estimate Rake Paid Per Pot And Per Hour Across Stakes.' },
       { name: 'Preflop Reference Charts', href: '/hub/training/preflop-charts', text: 'Browse Baseline 6-Max 100BB Opening And Defense Charts.' },
       { name: 'Multiway Preflop Viewer', href: '/hub/training/multiway-preflop', text: 'See How Multiway Pots And Squeezes Interact With Rake.' },
     ],
@@ -918,27 +919,27 @@ export const HUB_PAGE_SUMMARIES = {
   'training-range-builder': {
     heading: 'About The Interactive 13x13 Preflop Range Builder',
     lead:
-      'The Interactive 13x13 Preflop Range Builder Lets You Paint Raise, Call, Three-Bet, And Fold Frequencies Across Every Starting Hand Combination, Calculate Exact Combo Proportions, And Test Your Memory In Self-Graded Reconstruction Drills. Build Custom Exploitative Or Home-Game Ranges And Practice Reproducing Them From Blank Grids Until Recall Is Automatic. Free Range Tool.',
+      'The Interactive 13x13 Preflop Range Builder Lets You Build A 6-Max Cash Raise-First-In Range At 100BB Position By Position, Then Compares It With An Authored Practice Reference: Hands In Both, Hands You Left Out And Hands You Added, With Combo Counts. The Reference Is A Teaching Range, Not A Verified Solver Artifact. Free Range Tool.',
     links: [
-      { name: 'Preflop Reference Charts', href: '/hub/training/preflop-charts', text: 'Compare Your Custom Grid Against Baseline 6-Max Charts.' },
+      { name: 'Preflop Reference Charts', href: '/hub/training/preflop-charts', text: 'Compare Your Grid Against The 6-Max 100BB Reference Charts.' },
       { name: 'Starting Hands Guide', href: '/learn/hands', text: 'Read Detailed Strategy Profiles For All 169 Starting Hands.' },
-      { name: 'Custom Drill Builder', href: '/hub/training/drill-builder', text: 'Create Postflop Practice Sets Around Your Target Positions.' },
+      { name: 'Custom Drill Builder', href: '/hub/training/drill-builder', text: 'Assemble A Practice Session By Position, Street And Stack.' },
     ],
   },
   'training-risk-analyzer': {
-    heading: 'About The Poker Risk Of Ruin And Variance Simulator',
+    heading: 'About The Poker Risk Of Ruin Simulator',
     lead:
-      'The Poker Risk Of Ruin And Variance Simulator Runs Thousands Of Monte Carlo Bankroll Trajectories Using Your True Win Rate In Big Blinds Per Hundred Hands, Format Standard Deviation, And Total Buy-In Cushion. Visualize Confidence Intervals, Downswing Probability Tables, And Required Bankroll Multipliers For Cash Games, Spin-And-Gos, And Large-Field Tournaments. Free Quantitative Calculator.',
+      'The Poker Risk Of Ruin Simulator Runs 1,000 Simulated Careers Of 10,000 Hands Each From Your Win Rate In Big Blinds Per Hundred Hands, Your Standard Deviation And Your Dedicated Bankroll In Big Blinds, And Reports The Share Of Careers That Went Broke As Your Risk Of Ruin. Typical Standard Deviations For Live Full Ring, Online 6-Max And PLO Are Shown As A Guide. Free Quantitative Calculator.',
     links: [
-      { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Track Real Session Ledger Results, Buy-Ins And Net Profit.' },
-      { name: 'Rake Cost Estimator', href: '/hub/training/custom-rake', text: 'Measure How Rake Changes Your Net Win Rate Input.' },
+      { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Log Real Sessions And Track Results And Your Bankroll Over Time.' },
+      { name: 'Rake Cost Estimator', href: '/hub/training/custom-rake', text: 'Estimate Rake Paid Per Pot And Per Hour Across Stakes.' },
       { name: 'Bankroll Tax Tracker Guide', href: '/features/bankroll-tax-tracker', text: 'Learn How Smarter Poker Tracks Bankroll Health And Sessions.' },
     ],
   },
   'training-scenario-demo': {
     heading: 'About The Interactive GTO Strategy And Solver Tutorial',
     lead:
-      'The Interactive GTO Strategy And Solver Tutorial Teaches New And Intermediate Players How Game Theory Optimal Solvers Compute Mixed Frequencies, Expected Value Loss In Big Blinds, Range Advantage, And Minimum Defense Thresholds. Walk Through Guided Interactive Examples Before Entering Timed Drills So Every Chart And Feedback Metric Makes Immediate Strategic Sense. Free Onboarding Guide.',
+      'The Interactive GTO Strategy Tutorial Teaches New And Intermediate Players How To Read Solver Output: Mixed Action Frequencies, Expected Value Loss In Big Blinds, Range Advantage And Minimum Defense. It Walks Through Guided Examples And Ends With A Concept Quiz. Every Chart On The Page Is An Illustrative Teaching Example, Not A Solve. Free Onboarding Guide.',
     links: [
       { name: 'Guided Coach Mode', href: '/hub/training/coach-mode', text: 'Continue With Structured Lessons And Check-For-Understanding Quizzes.' },
       { name: 'Solver Spot Study', href: '/hub/training/spot-trainer', text: 'Explore Answer-Revealed Solver Nodes At Your Own Pace.' },
@@ -948,17 +949,17 @@ export const HUB_PAGE_SUMMARIES = {
   'training-session-warmup': {
     heading: 'About The 6-Step Pre-Session Poker Mental Readiness Protocol',
     lead:
-      'The 6-Step Pre-Session Poker Mental Readiness Protocol Walks Players Through Physical Alertness Checks, Emotional Tilt Screening, Stop-Loss Commitment, Bankroll Verification, And Strategic Focus Goal-Setting Before Sitting Down At A Live Or Online Table. Completing The Protocol Generates A Readiness Score So You Never Start A Session Tired, Distracted, Or Chasing Losses. Free Mental Game Tool.',
+      'The 6-Step Pre-Session Poker Mental Readiness Protocol Walks Through A Mental Check, A Strategy Focus For The Session, A Bankroll Stop-Loss And A Warmup Timer Before You Sit Down At A Live Or Online Table, And Logs Each Completed Warmup On Your Device. Free Mental Game Tool.',
     links: [
-      { name: 'Tilt Guard Coach', href: '/hub/training/tilt-guard', text: 'Monitor Mid-Session Emotional Triggers And Cooldown Exercises.' },
-      { name: '5-Minute Quick Warmup', href: '/hub/training/quick-warmup', text: 'Run A Ten-Hand Tactical Speed Drill After Your Mental Check.' },
+      { name: 'Tilt Guard Coach', href: '/hub/training/tilt-guard', text: 'Spot Accuracy Drops In Recent Sessions And Run Cool Down Exercises.' },
+      { name: '5-Minute Quick Warmup', href: '/hub/training/quick-warmup', text: 'A Timed Five Minute Speed Drill After Your Mental Check.' },
       { name: 'Focus Timer', href: '/hub/training/focus-timer', text: 'Lock In Timed High-Concentration Grinding Intervals.' },
     ],
   },
   'training-short-deck-trainer': {
     heading: 'About The Short Deck 6+ Holdem Rules And Equity Trainer',
     lead:
-      'The Short Deck 6+ Holdem Rules And Equity Trainer Covers The 36-Card Deck Format Where Twos Through Fives Are Removed, Flushes Outrank Full Houses, And Ace-Six-Seven-Eight-Nine Completes The Wheel Straight. Master The Shifted Draw Probabilities, Rule-Of-Three-And-Six Equity Multipliers, And Deep Ante-Only Preflop Jamming Ranges Unique To Six-Plus Holdem. Free Variant Trainer.',
+      'The Short Deck 6+ Holdem Rules And Equity Trainer Practises The 36-Card Format Where Twos Through Fives Are Removed, Using The Ruleset The Page States: A Flush Beats A Full House, And Ace-Six-Seven-Eight-Nine Is The Low Straight. It Combines Hand Versus Hand Monte Carlo Equity Estimates With Factual Rules Questions. Practice Only, And Free.',
     links: [
       { name: 'Poker Odds Calculator', href: '/tools/poker-odds-calculator', text: 'Compare Standard Holdem And Omaha Hand Equities.' },
       { name: 'Hand Comparison Tool', href: '/hub/training/hand-comparison', text: 'Evaluate Starting Hand Playability And Nut Potential.' },
@@ -968,67 +969,67 @@ export const HUB_PAGE_SUMMARIES = {
   'training-skill-tree': {
     heading: 'About The Interactive Poker Skill Tree Progression Map',
     lead:
-      'The Interactive Poker Skill Tree Progression Map Organizes Poker Mastery Into Connected Competency Branches Spanning Preflop Foundations, Continuation Betting, Three-Bet Pots, Turn Barrel Geometry, River Bluff Catching, And Tournament ICM. Track Which Nodes You Have Unlocked Through Verified Training Accuracy And Follow A Clear Prerequisite Roadmap From Beginner To Elite Solver Execution. Free Curriculum Map.',
+      'The Interactive Poker Skill Tree Organizes Training Into Four Branches, Preflop Foundations, Postflop Mastery, Advanced Theory And GTO Mastery, With Nodes Such As Open Raise, 3-Bet Ranges, C-Bet Basics, Turn Barrels, River Decisions, Pot Geometry And ICM Mastery. Nodes Unlock As Your Recorded Training Accuracy Passes Each Threshold; Sign In To Track Your Progress. Free Curriculum Map.',
     links: [
-      { name: 'Guided Coach Mode', href: '/hub/training/coach-mode', text: 'Take Interactive Lessons Matched To Each Skill Tree Branch.' },
-      { name: 'Poker Strategy Syllabus', href: '/learn', text: 'Read The Complete Written Curriculum Behind Every Node.' },
+      { name: 'Guided Coach Mode', href: '/hub/training/coach-mode', text: 'Six Guided Strategy Lessons, Each With A Practice Quiz.' },
+      { name: 'Poker Strategy Syllabus', href: '/learn', text: 'Forty Free Written Strategy Lessons.' },
       { name: 'Position Mastery Heatmap', href: '/hub/training/position-mastery', text: 'Check Your Seat-By-Seat Accuracy Across The Table.' },
     ],
   },
   'training-spot-trainer': {
     heading: 'About The Answer-Revealed Solver Spot Study Utility',
     lead:
-      'The Answer-Revealed Solver Spot Study Utility Lets You Inspect Audited Solver Scenarios With Full Action Frequencies, Expected Value Breakdowns, And Strategic Explanations Visible Up Front. Designed For Open-Book Study Rather Than Timed Grading, It Allows Players To Step Through Complex Preflop And Postflop Decision Trees Without Affecting Their Ranked Accuracy Score. Free Study Mode.',
+      'The Answer-Revealed Solver Spot Study Utility Lets You Inspect Audited PioSOLVER Postflop Spots With The Solver Action Frequencies Visible Up Front. It Is Built For Open-Book Study Rather Than Timed Grading, So Nothing You Do Here Is Graded, Saved Or Counted Toward Your Ranked Training Accuracy. Free Study Mode.',
     links: [
-      { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Browse The Master Index Of Solver Baselines And Ranges.' },
-      { name: 'Scenario Evidence Gate', href: '/hub/personal-assistant/sandbox', text: 'Learn How Smarter Poker Separates Open Study From Graded Attempts.' },
+      { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Audited PioSOLVER Flop Solutions With Action Frequencies And Hand-Class EV.' },
+      { name: 'Virtual Sandbox', href: '/hub/personal-assistant/sandbox', text: 'An Ungraded Scenario Lab, Kept Apart From Graded Training.' },
       { name: 'GTO Training Hub', href: '/hub/training', text: 'Switch To Signed, Server-Graded Training Scenarios.' },
     ],
   },
   'training-study-group-finder': {
     heading: 'About The Poker Study Group Finder And Directory',
     lead:
-      'The Poker Study Group Finder Connects Players Who Grind Similar Stakes, Formats, And Time Zones So They Can Review Hand Histories Together, Exchange Custom Quiz Packs, And Hold Weekly Accountability Sessions. Browse Public Study Groups For Cash Games, Multi-Table Tournaments, And Pot-Limit Omaha, Or Launch Your Own Focused Cohort On Smarter Poker. Free Community Directory.',
+      'The Poker Study Group Finder Lists Public Study Groups With Their Format, Stakes, Time Zone, Focus, Schedule And Level, Filtered By Cash, Tournament, Live Cash, PLO Or Spins. Join A Group That Fits, Or Create Your Own And Set Its Member Limit. Free Community Directory.',
     links: [
-      { name: 'Community Training Feed', href: '/hub/training/training-feed', text: 'See Active Players Completing Drills And Streaks Today.' },
+      { name: 'Community Training Feed', href: '/hub/training/training-feed', text: 'Recent Sessions, Streaks, Badges And Rank Ups From The Community.' },
       { name: 'Custom Quiz Builder', href: '/hub/training/quiz-builder', text: 'Build Strategy Quizzes To Test Your Study Group.' },
       { name: 'Poker Social Hub', href: '/hub/social-media', text: 'Discuss Hands And Strategy With The Wider Community.' },
     ],
   },
   'training-tilt-guard': {
-    heading: 'About The Poker Tilt Guard And Emotional Intelligence Coach',
+    heading: 'About The Poker Tilt Guard',
     lead:
-      'The Poker Tilt Guard And Emotional Intelligence Coach Helps Players Recognize Early Behavioral Signals Of Revenge Tilt, Entitlement Tilt, And Winner Complacency Before They Destroy A Session Bankroll. Log Real-Time Emotional Check-Ins, Run Guided Breathing And Cognitive Reframing Resets, And Enforce Automatic Stop-Loss Cooldown Rules When Variance Runs Cold. Free Mental Game Coach.',
+      'The Poker Tilt Guard Reads The Accuracy Of Your Recent Verified Training Sessions And Flags A Sharp Drop As A Tilt Signal: Sessions At 75 Percent Or Better Read As Steady, 60 To 74 Percent As Watch, And Under 60 Percent As At Risk. A Guided Breathing Exercise, Cool Down Drills And Mental Game Tips, Including Deciding A Stop-Loss In Advance, Work At Any Time. Free Mental Game Coach.',
     links: [
       { name: 'Session Warmup Protocol', href: '/hub/training/session-warmup', text: 'Establish Stop-Loss Rules And Readiness Before You Play.' },
-      { name: 'Focus Timer', href: '/hub/training/focus-timer', text: 'Schedule Mandatory Breaks During Long Grinding Sessions.' },
+      { name: 'Focus Timer', href: '/hub/training/focus-timer', text: 'Timed Focus Blocks With Scheduled Breaks.' },
       { name: 'Responsible Gaming', href: '/hub/commander/responsible-gaming', text: 'Platform Tools For Limits, Cooling-Off Periods And Self-Exclusion.' },
     ],
   },
   'training-tournament-prep': {
-    heading: 'About The Tournament Structure And M-Ratio Prep Planner',
+    heading: 'About The Tournament Structure And M-Ratio Planner',
     lead:
-      'The Tournament Structure And M-Ratio Prep Planner Analyzes Blind Level Duration, Starting Stack Depth In Big Blinds, Ante Formats, And Late-Registration Cutoffs To Classify Any Event From Hyper-Turbo To Deep-Stack Championship. Calculate Harrington M-Ratio Zones And Plan Your Stack Accumulation Milestones Before Paying Your Tournament Buy-In. Free Tournament Planner.',
+      'The Tournament Structure And M-Ratio Planner Takes A Starting Stack And A Blind And Ante Schedule And Shows Your Starting Stack In Big Blinds, Its Harrington M-Ratio, And How Deep The Stack Would Be At Each Level If No Hands Were Played, With A Push Or Fold View For Short Stacks. Free Tournament Planner.',
     links: [
-      { name: 'Tournament ICM Simulator', href: '/hub/training/icm-simulator', text: 'Practice Bubble And Pay-Jump Decisions For Your Next Event.' },
+      { name: 'Tournament ICM Simulator', href: '/hub/training/icm-simulator', text: 'Turn Stacks And Payouts Into Malmuth-Harville Prize Equity.' },
       { name: 'Events Calendar', href: '/hub/events-calendar', text: 'Find Upcoming Live Poker Series And Daily Tournaments.' },
-      { name: 'Final Table Simulator', href: '/hub/training/final-table-sim', text: 'Model Final Table Payouts And Deal-Making Math.' },
+      { name: 'Final Table Simulator', href: '/hub/training/final-table-sim', text: 'Play Final Table Spots And Review Each Decision.' },
     ],
   },
   'training-training-feed': {
     heading: 'About The Community Training Activity Feed',
     lead:
-      'The Community Training Activity Feed Streams Verified Milestones, Perfect Drill Runs, Streak Achievements, And High-Accuracy Completions From Players Training Across Smarter Poker. Follow Top Performers, Discover Which Scenario Games The Community Is Grinding Most Today, And Jump Directly Into The Same Drill To Benchmark Your Own Solver Execution. Free Live Feed.',
+      'The Community Training Activity Feed Shows Recent Training Activity From Players Across Smarter Poker: Completed Sessions, Streak Milestones, Badges, Mastery And Rank Ups, With A Filter For Each Kind So You Can Read Only The Activity You Care About. It Is A Way To See What Others Are Practising Before You Pick Your Own Next Drill. Free Live Feed.',
     links: [
-      { name: 'Community Leaderboard', href: '/hub/training/community-leaderboard', text: 'View Daily, Weekly And All-Time Training Standings.' },
-      { name: 'Daily Hand Challenge', href: '/hub/training/daily-challenge', text: 'Play Today Featured Community Spot.' },
-      { name: 'Study Group Finder', href: '/hub/training/study-group-finder', text: 'Join A Study Cohort With Active Grinders From The Feed.' },
+      { name: 'Community Leaderboard', href: '/hub/training/community-leaderboard', text: 'Weekly And All Time Training Standings.' },
+      { name: 'Daily Hand Challenge', href: '/hub/training/daily-challenge', text: 'One Graded Spot Per Day, With A Streak And A Thirty Day History.' },
+      { name: 'Study Group Finder', href: '/hub/training/study-group-finder', text: 'Find Or Start A Study Group By Format And Stakes.' },
     ],
   },
   'training-weakness-scanner': {
-    heading: 'About The Automated Position And Street Leak Scanner',
+    heading: 'About The Position And Street Leak Scanner',
     lead:
-      'The Automated Position And Street Leak Scanner Aggregates Your Graded Training History To Pinpoint Where Your Decisions Lose The Most Expected Value Across Preflop, Flop, Turn, And River Nodes. Filter By Table Seat, Action Type, And Scenario Category To Uncover Systematic Blindspots, Then Launch Targeted Remediation Drills With One Click. Free Diagnostic Scanner.',
+      'The Position And Street Leak Scanner Reads Your Verified Training Sessions Over The Last 7 Days, The Last 30 Days Or All Time, Ranks The Weaknesses It Can Measure By Severity Across Seats, Streets And Scenario Categories, And Links Each One To A Practice Spot. Free Diagnostic Scanner.',
     links: [
       { name: 'Weak Spot Autopilot', href: '/hub/training/autopilot', text: 'Stream Continuous Drills Targeting Your Lowest-Rated Spots.' },
       { name: 'Position Mastery Heatmap', href: '/hub/training/position-mastery', text: 'Compare Your Accuracy Across All Six Table Positions.' },
@@ -1041,7 +1042,7 @@ export const HUB_PAGE_SUMMARIES = {
       'The PLO Straight Wrap And Flush Redraw Outs Calculator Computes Exact Hypergeometric Turn And River Completion Equities For Four-Card And Five-Card Omaha Wraps (9, 13, 16, 17, And 20 Outs), Separating Nut Straight Outs From Dominated Dirty Outs And Accounting For Single Or Double Flush Redraws Across Multiway Pots, With Pot-Odds Break-Even Calling Thresholds. Free Omaha Tool.',
     links: [
       { name: 'PLO Max Bet Calculator', href: '/tools/plo-bet-calculator', text: 'Compute Exact Dealer 3x Plus Trail Plus Pot Raises.' },
-      { name: 'Holdem And PLO Odds Calculator', href: '/tools/poker-odds-calculator', text: 'Run Full Multiway Card-Vs-Card Omaha Simulations.' },
+      { name: 'Holdem And PLO Odds Calculator', href: '/tools/poker-odds-calculator', text: 'Card-Versus-Card Equity For Omaha Hands.' },
       { name: 'Poker Outs Calculator', href: '/tools/outs-calculator', text: 'Review Standard 1-To-21 Out Rule Of 4 And 2 Tables.' },
     ],
   },
@@ -1068,7 +1069,7 @@ export const HUB_PAGE_SUMMARIES = {
   'tools-poker-trip-planner': {
     heading: 'About The Poker Festival And Vegas Trip Expense Overhead Calculator',
     lead:
-      'The Poker Festival Trip Expense Planner Totals Airfare, Hotel Nights, Resort Fees, Dining, And Ground Transport To Compute Your Effective Travel Expense Rake As A Percentage Of Planned Tournament Or Cash Buy-Ins, Along With Your Net Trip Expected Value, Recommended Travel Bankroll Cushion, And Break-Even Series Target Before You Fly. Free Travel Tool.',
+      'The Poker Festival Trip Expense Planner Totals Airfare, Hotel Nights, Food And Ground Transport To Compute Your Effective Travel Expense Rake As A Percentage Of Planned Tournament Or Cash Buy-Ins, Along With Your Net Trip Expected Value, A Travel Bankroll Cushion, And The Winnings Needed To Break Even Before You Fly. Free Travel Tool.',
     links: [
       { name: 'Poker Series Schedule', href: '/hub/poker-series', text: 'Browse Upcoming WSOP, WPT, MSPT And Wynn Series.' },
       { name: 'Tournament Staking Calculator', href: '/tools/staking-calculator', text: 'Model Markup Packages To Offset Travel Overhead.' },
@@ -1078,7 +1079,7 @@ export const HUB_PAGE_SUMMARIES = {
   'tools-shot-clock': {
     heading: 'About The Live Poker Tournament Shot Clock And Time-Bank Timer',
     lead:
-      'The Live Poker Tournament Shot Clock Provides A High-Visibility 15-Second Preflop And 30-Second Postflop Action Countdown With 10-Second Audio Alerts, One-Tap Time-Bank Card Extensions, Per-Seat Time-Bank Tracking Across All Nine Seats, And Printable Physical Time-Bank Cards For High-Roller Events, Charity Tournaments, And Home Games. Free Table Utility.',
+      'The Live Poker Tournament Shot Clock Is A WPT And Triton-Style Action Clock: A Primary Decision Timer Of 15, 20, 30 Or 45 Seconds, Time-Bank Extensions Of 30 Or 60 Seconds, A Time-Bank Card Counter For Seats One To Nine, And Audio Alerts As Time Runs Down. Built For High-Roller Events, Charity Tournaments And Home Games. Free Table Utility.',
     links: [
       { name: 'Blind Structure Generator', href: '/tools/blind-structure-calculator', text: 'Build TDA-Compliant Tournament Blind Schedules.' },
       { name: 'Home Game Setup Kit', href: '/tools/home-game-kit', text: 'Calculate Starting Chip Denominations And Printable Rules.' },
@@ -1098,7 +1099,7 @@ export const HUB_PAGE_SUMMARIES = {
   'tools-table-selection-calculator': {
     heading: 'About The Live Cash Game Table Selection And Profitability Scorer',
     lead:
-      'The Live Cash Game Table Selection Scorer Grades Any Live Table From S-Tier To F-Tier On A 100-Point Quantitative Scale Using Recreational VPIP Whale Count, Average Table Stack Depth In Big Blinds, Casino Pot Rake Cap Or Timed Seat Charge, And Active Straddle Or Bomb-Pot Frequency Per Orbit. Free Live Cash Tool.',
+      'The Live Cash Game Table Selection Scorer Grades A Live Table From S-Tier To F-Tier Using The Number Of Recreational Players Above 40 Percent VPIP, Average Table Stack Depth In Big Blinds, The Rake And Its Cap, And Straddle Or Bomb-Pot Frequency Per Orbit, And Estimates How The Table Changes Your Hourly Win Rate. Free Live Cash Tool.',
     links: [
       { name: 'Live Rake Calculator', href: '/tools/rake-calculator', text: 'Compare Pot Rake Caps Against Timed Seat Rentals.' },
       { name: 'Straddle And Bomb Pot Calculator', href: '/tools/straddle-calculator', text: 'Measure Effective Stack Compression And Dead Money EV.' },
@@ -1140,8 +1141,8 @@ export const HUB_PAGE_SUMMARIES = {
     lead:
       'The Poker Mental Game And Tilt Control Hub Covers The Seven Diagnostic Categories Of Poker Tilt, Pre-Session Warmup Protocols, Mid-Session Breathing And Logic-Injection Resets, A-Game To C-Game Inchworm Progression, Sleep And Nutrition Routines For Marathon Sessions, And Hard Stop-Loss Enforcement For Live And Online Grinders. Free Psychology Guide.',
     links: [
-      { name: 'Tilt Guard Coach', href: '/hub/training/tilt-guard', text: 'Launch Interactive Mid-Session Emotional Check-Ins.' },
-      { name: 'Pre-Session Warmup Protocol', href: '/hub/training/session-warmup', text: 'Complete The 6-Step Mental Readiness Checklist.' },
+      { name: 'Tilt Guard Coach', href: '/hub/training/tilt-guard', text: 'Spot Accuracy Drops In Recent Sessions And Run Cool Down Exercises.' },
+      { name: 'Pre-Session Warmup Protocol', href: '/hub/training/session-warmup', text: 'Complete The 6-Step Mental Readiness Protocol.' },
       { name: 'Winrate Confidence Calculator', href: '/tools/winrate-confidence-calculator', text: 'Separate Normal Statistical Variance From Tilt Leaks.' },
     ],
   },
@@ -1181,7 +1182,7 @@ export const HUB_PAGE_SUMMARIES = {
       'The MTT Tournament Stage Strategy Playbooks Deconstruct Multi-Table Tournament Progression Across Eight Chronological Phases From Level 1 Deepstack Play Through Late Registration Entry, Pre-Bubble Stack Accumulation, Direct Money Bubble Pressure, In-The-Money Laddering, Final Two Tables Reshoving, 9-Handed Final Table ICM Combat, And Heads-Up For The Title. Free Tournament Blueprint.',
     links: [
       { name: 'Late-Reg ICM Calculator', href: '/tools/late-reg-calculator', text: 'Measure Instant Dollar Equity Gained By Entering At 15BB To 30BB.' },
-      { name: 'Final Table ICM Simulator', href: '/hub/training/final-table-sim', text: 'Practice Pay-Jump And Deal Decisions Across 9-Max Final Tables.' },
+      { name: 'Final Table ICM Simulator', href: '/hub/training/final-table-sim', text: 'Play Final Table Spots And Review Each Decision.' },
       { name: 'Push-Fold Nash Calculator', href: '/tools/push-fold-calculator', text: 'Inspect Short-Stack All-In Jamming Ranges By Seat And Stack.' },
     ],
   },
@@ -1208,7 +1209,7 @@ export const HUB_PAGE_SUMMARIES = {
   'learn-poker-myths-debunked': {
     heading: 'About Poker Myths Debunked By GTO Solvers',
     lead:
-      'Poker Myths Debunked By GTO Solvers Fact-Checks Fifteen Widespread Table Folklore Claims Against Counterfactual Regret Minimization Equilibrium And Exact 52-Card Hypergeometric Combinatorics, Disproving Full-Pot Dry-Flop Protection Bets, UTG Small-Pair Limping, Passive Ace-King Flatting, Cold-Calling 3-Bets Out Of Position, And Risk-Averse Bubble Chip-Leader Play Across Live And Online Games. Free Fact-Check Hub.',
+      'Poker Myths Debunked Fact-Checks Fifteen Widespread Table Folklore Claims With Combinatorics And Expected Value Math, Covering Full-Pot Dry-Flop Protection Bets, Early-Position Small-Pair Limping, Ace-King As A Drawing Hand, Always Continuation Betting, Quitting When Up Two Buy-Ins, And Risk-Averse Bubble Chip-Leader Play Across Live And Online Games. Free Fact-Check Hub.',
     links: [
       { name: 'Flop Board Texture Hub', href: '/learn/board-textures', text: 'See Why Dry High-Card Boards Favor Small 33% Range C-Bets.' },
       { name: '25 All-In Hand Matchups', href: '/learn/matchups', text: 'Verify Exact Combinatorial Equities For Classic Preflop Matchups.' },
@@ -1240,7 +1241,7 @@ export const HUB_PAGE_SUMMARIES = {
     lead:
       'The Poker Decision And Recommendation Matrix Evaluates Twenty Specific Player Personas And Scenarios To Recommend The Optimal Calculator, GTO Trainer, Live Tax Jurisdiction, Bankroll Tracker, Venue Operating System, Or AI MCP Endpoint, Complete With Explicit Selection Criteria, Quantitative Justifications, And Runner-Up Comparisons. Free Decision Guide.',
     links: [
-      { name: 'All 30 Comparison Reports', href: '/compare', text: 'Read Full Side-By-Side Feature And Pricing Comparisons.' },
+      { name: 'All Comparison Reports', href: '/compare', text: 'Every Side-By-Side Feature And Pricing Comparison Report.' },
       { name: '52 Free Poker Calculators', href: '/tools', text: 'Launch Every Browser-Native Solver And Table Utility Instantly.' },
       { name: 'Editorial Audit Desks', href: '/authors', text: 'Meet The 4 Quantitative And Venue Verification Teams.' },
     ],
@@ -1263,11 +1264,11 @@ export const HUB_PAGE_SUMMARIES = {
   'tools-mystery-bounty-tracker': {
     heading: 'About The Live Mystery Bounty Pool Tracker And Envelope EV Calculator',
     lead:
-      'The Live Mystery Bounty Pool Tracker Dynamically Recalculates Remaining Unopened Envelope Expected Value As Prizes Are Pulled On Day 2, Converting Average Envelope Dollar Value Into Starting-Stack Chip Equivalence, Top-Chest Hit Probability, And Adjusted All-In Calling Equity Thresholds For Covering Stacks. Free Tournament Bounty Tool.',
+      'The Live Mystery Bounty Pool Tracker Recalculates The Expected Value Of The Remaining Unopened Envelopes As Prizes Are Pulled On Day 2, Converting The Average Envelope Value Into Starting-Stack Chip Equivalents, Tracking Whether The Top Bounty Is Still In The Drum, And Adjusting All-In Calling Equity For Covering Stacks. Free Tournament Bounty Tool.',
     metrics: [
       { label: 'Core Valuation Model', value: 'Remaining Pool / Live Envelopes' },
       { label: 'Chip Conversion Basis', value: 'Avg Envelope EV To Starting Stack' },
-      { label: 'Top-Prize Tracking', value: 'Live Hypergeometric Draw Odds' },
+      { label: 'Top-Prize Tracking', value: 'Whether The Top Bounty Is Still In The Drum' },
     ],
     links: [
       { name: 'PKO And Bounty Calculator', href: '/tools/bounty-calculator', text: 'Compute Progressive Knockout Bounty Power Factors And Chip Discounts.' },
@@ -1282,7 +1283,7 @@ export const HUB_PAGE_SUMMARIES = {
     metrics: [
       { label: 'Bubble Factor Formula', value: 'BF = DollarEV_Lost / DollarEV_Gained' },
       { label: 'Required All-In Equity', value: 'Eq_Req = BF / (BF + 1)' },
-      { label: 'Typical Final Table Range', value: '1.25x Short To 3.80x+ Mid-Stack' },
+      { label: 'Matrix Shape', value: 'One Bubble Factor For Every Pair Of Seats' },
     ],
     links: [
       { name: 'Tournament ICM Calculator', href: '/tools/icm-calculator', text: 'Convert Full Final Table Chip Counts Into Real Dollar Equities.' },
@@ -1308,7 +1309,7 @@ export const HUB_PAGE_SUMMARIES = {
   'tools-multi-street-ev-calculator': {
     heading: 'About The Multi-Street Flop-Turn-River Barrel And Cumulative Fold Equity Calculator',
     lead:
-      'The Multi-Street Barrel And Cumulative Fold Equity Calculator Models Street-By-Street Pot Growth, Remaining Stack-To-Pot Ratio Compression, Sequential Villain Call-Through Probability, And Cumulative Double-Barrel And Triple-Barrel Bluff Breakeven Thresholds Across Flop, Turn, And River Betting Lines In Single-Raised, Three-Bet, And Four-Bet Pots For Cash And Tournament Play. Free Postflop Planner.',
+      'The Multi-Street Barrel And Cumulative Fold Equity Calculator Models Street-By-Street Pot Growth, Sequential Villain Call-Through Probability, And Cumulative Double-Barrel And Triple-Barrel Bluff Breakeven Thresholds Across Flop, Turn, And River Betting Lines, With Presets For Single-Raised And 3-Bet Pots, So You Can See How Often A Planned Barrel Must Work To Break Even. Free Postflop Planner.',
     metrics: [
       { label: 'Call-Through Formula', value: 'P_SD = (1 - f1)*(1 - f2)*(1 - f3)' },
       { label: 'Cumulative Fold Equity', value: 'FE_Total = 1 - P_Showdown' },
@@ -1331,18 +1332,18 @@ export const HUB_PAGE_SUMMARIES = {
     ],
     links: [
       { name: '6-Max Push/Fold Calculator', href: '/tools/push-fold-calculator', text: 'Compare Full-Table 6-Max And 9-Max Short-Stack Shove Charts.' },
-      { name: 'Blind-Vs-Blind GTO Matrix', href: '/tools/blind-vs-blind-calculator', text: 'Transition To 20BB-100BB Deep SB Vs BB Limp And Raise Strategy.' },
+      { name: 'Blind-Vs-Blind GTO Matrix', href: '/tools/blind-vs-blind-calculator', text: 'Move To 25BB, 50BB And 100BB Small Blind Versus Big Blind Strategy.' },
       { name: '13x13 GTO Preflop Ranges', href: '/tools/preflop-ranges', text: 'Browse Full 100BB 6-Max Opening And 3-Betting Matrices.' },
     ],
   },
   'tools-blind-vs-blind-calculator': {
     heading: 'About The Blind-Vs-Blind (SB Vs BB) GTO Range And Limp-Raise Matrix Calculator',
     lead:
-      'The Blind-Vs-Blind GTO Range And Limp-Raise Matrix Calculator Solves Small Blind Versus Big Blind Confrontations When Folded To The Small Blind From 20BB To 100BB Effective Stacks, Detailing SB Limp/Complete Frequencies, SB 3x Open-Raise Shares, BB Isolation-Raise Thresholds, And SB Limp-3-Bet Traps Across Live And Online Rake Regimes. Free BvB Solver.',
+      'The Blind-Vs-Blind GTO Range And Limp-Raise Matrix Calculator Explores Small Blind Versus Big Blind Spots When The Action Folds To The Small Blind, At 25BB, 50BB And 100BB Effective Stacks: Small Blind Raise-Or-Fold And Mixed Limp And Raise Strategies, 3.0x And 3.5x Open-Raises, Big Blind Isolation Raises Against A Limp, And 3-Bet Defense, Each On A 13x13 Hand Matrix. Free BvB Explorer.',
     metrics: [
-      { label: '100BB Low-Rake SB VPIP', value: '54.0% (26.5% Limp / 27.5% Raise)' },
-      { label: '40BB MTT Ante SB VPIP', value: '78.5% (52.0% Limp / 26.5% Raise)' },
-      { label: 'BB Iso-Raise Target', value: '3.5x - 4.0x vs Capped SB Limps' },
+      { label: 'Stack Depths', value: '25BB, 50BB And 100BB Effective' },
+      { label: 'Small Blind Strategies', value: 'Raise-Or-Fold Or Mixed Limp And Raise' },
+      { label: 'Big Blind Responses', value: 'Isolation Raise And 3-Bet Defense' },
     ],
     links: [
       { name: 'Small Blind 100BB GTO Chart', href: '/tools/preflop-ranges/sb', text: 'Inspect The Complete 13x13 Small Blind Opening Matrix.' },
@@ -1368,37 +1369,37 @@ export const HUB_PAGE_SUMMARIES = {
   'tools-warmup-cooldown-routine': {
     heading: 'About The Pre-Session Mental Game Warm-Up And Post-Session Cooldown Builder',
     lead:
-      'The Pre-Session Mental Game Warm-Up And Post-Session Cooldown Builder Evaluates Your Sleep Quality, Emotional Baseline, C-Game Tilt Triggers, And Hard Buy-In Stop-Loss Contract To Generate A 0-To-100 A-Game Readiness Score Before You Sit Down, Paired With A Structured Post-Session Decision Grading Journal. Free Mental Game Utility.',
+      'The Pre-Session Warmup And Post-Session Cooldown Tool Pairs A Quick Warmup Math Drill With An A-Game Readiness Score Built From Your Game, Session Length, Tilt And Focus, Suggests A Stop-Loss For That Readiness Level, And Closes The Session With A Cooldown Audit Of Leaks And Decision Quality. Free Mental Game Utility.',
     metrics: [
-      { label: 'A-Game Readiness Scale', value: '0 To 100 Diagnostic Score' },
-      { label: 'Pre-Session Duration', value: '3-Minute Checklist & Reset' },
-      { label: 'Stop-Loss Contract', value: '1.5 To 3.0 Buy-Ins Hard Cap' },
+      { label: 'A-Game Readiness', value: 'Score From Game, Session Length, Tilt And Focus' },
+      { label: 'Pre-Session Warmup', value: 'Quick Math Flash Drill' },
+      { label: 'Stop-Loss Guidance', value: '1.5 To 3 Buy-Ins By Readiness Level' },
     ],
     links: [
       { name: 'Poker Mental Game Guide', href: '/learn/mental-game', text: 'Master The 7 Types Of Tilt And Jared Tendler Logic Injection.' },
-      { name: 'Tilt Guard Emotional Coach', href: '/hub/training/tilt-guard', text: 'Run Mid-Session Breathing And Cognitive Reframing Resets.' },
-      { name: '5-Minute Speed Warmup Drill', href: '/hub/training/quick-warmup', text: 'Calibrate Tactical Decision Speed On 10 Solved Hands.' },
+      { name: 'Tilt Guard Emotional Coach', href: '/hub/training/tilt-guard', text: 'Guided Breathing, Cool Down Drills And Mental Game Tips.' },
+      { name: '5-Minute Speed Warmup Drill', href: '/hub/training/quick-warmup', text: 'A Timed Five Minute GTO Speed Drill.' },
     ],
   },
   'tools-home-game-director': {
-    heading: 'About The Home Game Host Director: Live Waitlist, Seat Draw And Payout Ledger',
+    heading: 'About The Home Game Tournament Director: Blind Clock, Rebuys And Payouts',
     lead:
-      'The Home Game Host Director Is An All-In-One Browser Console For Private Poker Hosts That Combines Fisher-Yates Cryptographic Table And Seat Randomization, Live Waitlist Management, Initial Buy-In And Rebuy Accounting, Cage Balance Verification (Total Buy-Ins Equal Total Cashouts), And Minimum-Transfer Net Settlement Pairing. Free Host Console.',
+      'The Home Game Tournament Director Is A Browser Console For Private Tournament Hosts: A Blind Level Clock With A Big Blind Ante, A Prize Pool Counter That Adds Rebuys And Add-Ons, A Table Average M-Ratio Monitor, And Automatic Top-3 Or Top-4 Payout Splits. Free Host Console.',
     metrics: [
-      { label: 'Seat Draw Algorithm', value: 'Fisher-Yates Balanced Table Assignment' },
-      { label: 'Ledger Integrity Rule', value: 'Total Buy-Ins == Total Cashouts' },
-      { label: 'Settlement Optimization', value: 'Minimum Pairwise Transfer Graph' },
+      { label: 'Blind Clock', value: 'Level Timer With Big Blind Ante' },
+      { label: 'Prize Pool', value: 'Buy-Ins, Rebuys And Add-Ons Counted' },
+      { label: 'Payouts', value: 'Automatic Top-3 Or Top-4 Splits' },
     ],
     links: [
       { name: 'Home Game Chip Set Calculator', href: '/tools/home-game-kit', text: 'Calculate Optimal 300/500/1000 Chip Denominations And Tubes.' },
       { name: 'Blind Structure Generator', href: '/tools/blind-structure-calculator', text: 'Generate TDA-Compliant Home Tournament Blind Schedules.' },
-      { name: 'Club Commander Software', href: '/features/club-commander', text: 'Upgrade To Multi-Screen TV Clocks And Two-Way Player SMS.' },
+      { name: 'Club Commander Software', href: '/features/club-commander', text: 'Venue Waitlists, Tournament Clocks And Player Tools For Card Rooms.' },
     ],
   },
   'poker-rooms-corridors': {
     heading: 'About The 10 Major Airport, Interstate And Cross-Border Live Poker Travel Corridors',
     lead:
-      'The Live Poker Travel Corridors Directory Maps The Ten Highest-Traffic North American Airport, Interstate, And Cross-Border Poker Routes, Connecting Non-Casino Metropolitan Areas To Their Closest Legal Commercial, Tribal, And Social-Membership Cardrooms With Exact Driving Times, Flagship Venues, Rake Caps, And State Tax Rules. Free Travel Hub.',
+      'The Live Poker Travel Corridors Directory Maps Ten North American Airport, Interstate And Cross-Border Poker Routes, Connecting Metro Areas Without A Local Casino To Their Closest Legal Commercial, Tribal And Social-Membership Cardrooms, With Driving Times, Flagship Venues, Rake And State Tax Notes. Free Travel Hub.',
     metrics: [
       { label: 'Indexed Travel Corridors', value: '10 Major Airport & Border Routes' },
       { label: 'Connected Venue Database', value: `${VENUE_COUNT_LABEL} US Rooms` },
@@ -1411,13 +1412,13 @@ export const HUB_PAGE_SUMMARIES = {
     ],
   },
   'poker-rooms-by-game': {
-    heading: 'About The Live Poker Rooms By Game Variant Directory (PLO, Big O, Mixed And High-Stakes)',
+    heading: 'About The Live Poker Rooms By Game Directory',
     lead:
-      'The Live Poker Rooms By Game Variant Directory Groups Listed US Cardrooms By The Specific Action They Spread Regularly: 4-Card And 5-Card Pot-Limit Omaha (PLO), 5-Card Omaha Hi-Lo (Big O), Fixed-Limit Mixed Games (HORSE / 8-Game / 2-7 Triple Draw), 7-Card Stud, Deepstack $5/$10+ NLH, And Daily Guaranteed MTTs. Free Variant Directory.',
+      'The Live Poker Rooms By Game Directory Groups Listed US Cardrooms Into Six Guides: Pot-Limit Omaha Including 5-Card PLO, Double-Board PLO Bomb Pots And Action Games, Daily No-Limit Holdem Tournaments With Nightly Guarantees, Bad Beat Jackpots And Promotional Drops, Time-Collection And Membership Clubs With No Pot Rake, And High-Stakes Cash Games From 5/10 Up. Free Variant Directory.',
     metrics: [
       { label: 'Variant Directories', value: '6 Specialized Game Categories' },
       { label: 'Listed Room Coverage', value: `${VENUE_COUNT_LABEL} US Venues` },
-      { label: 'Tracked Action Metrics', value: 'Typical Stakes, Caps & Peak Days' },
+      { label: 'Listed For Each Room', value: 'Typical Stakes And Rake Or Time Charge' },
     ],
     links: [
       { name: '15 Poker Game Variant Rules', href: '/games', text: 'Review Official Dealing Rules And Starting Hands For Every Game.' },
@@ -1428,11 +1429,11 @@ export const HUB_PAGE_SUMMARIES = {
   'poker-rooms-security-and-disputes-guide': {
     heading: 'About The Live Poker Room Security, Floor Dispute Escalation And Angle-Shot Protection Guide',
     lead:
-      'The Live Poker Room Security And Floor Disputes Guide Details Official TDA And Robert Rules Of Poker Protocols For Protecting Your Hand At Showdown, Requesting Overhead Surveillance Camera Reviews Before The Next Deal, Defending Against Eight Classic Table Angle Shots, And Managing Casino Cage Boxes And FinCEN $10,000 CTR Filings. Free Protection Guide.',
+      'The Live Poker Room Security And Floor Disputes Guide Covers Protecting Your Hand At Showdown, Calling The Floor And Asking For A Surveillance Review Before The Next Deal, Defending Against Common Table Angle Shots, And Cage Security, Including When A Casino Files A FinCEN Currency Transaction Report. Free Protection Guide.',
     metrics: [
       { label: 'Official Rule Citations', value: '2024/2026 TDA & RROP Standards' },
-      { label: 'Angle Shots Documented', value: '8 Common Live Table Traps & Defenses' },
-      { label: 'Cash Compliance Threshold', value: '$10,000 FinCEN CTR & $5,000 W-2G' },
+      { label: 'Angle Shots Documented', value: 'Common Live Table Traps And Defenses' },
+      { label: 'Cash Compliance', value: 'FinCEN CTR And W-2G Reporting Thresholds' },
     ],
     links: [
       { name: '30 Official TDA Floor Rulings', href: '/rules', text: 'Look Up Exact Rulings For String Bets, One-Chip Calls And Showdowns.' },
@@ -1446,7 +1447,7 @@ export const HUB_PAGE_SUMMARIES = {
       'The 12-Month Live Poker Seasonal Planning Calendar Maps The Annual Global Tournament And Cash-Game Migration Cycle From January Through December, Highlighting When Liquidity Peaks In South Florida, Los Angeles, Texas, Las Vegas (Summer WSOP And December WPT/WSOP Paradise), Atlantic City, Cherokee, And European EPT Stops. Free Circuit Planner.',
     metrics: [
       { label: 'Annual Planning Horizon', value: '12 Months (January - December)' },
-      { label: 'Tracked Weekly Tournaments', value: '800+ Recurring & Festival Events' },
+      { label: 'Directory Tournaments In A Week', value: `${WEEKLY_TOURNAMENT_LABEL} Listed Live Events` },
       { label: 'Major Tour Coverage', value: 'WSOP, WPT, MSPT, RGPS, PGT & EPT' },
     ],
     links: [
@@ -1461,27 +1462,27 @@ export const HUB_PAGE_SUMMARIES = {
       `The 2026 Annual State Of Poker Whitepaper Collects The Smarter.Poker Research Figures That Have A Real Basis: Exact Poker Math, US Tax Statute, And Dated Reads Of The Directory Of ${VENUE_COUNT_LABEL} Listed US Cardrooms. Each Figure Names Its Basis, And Figures From Surveys Or Simulations That Were Never Run Have Been Removed. Free Report.`,
     metrics: [
       { label: 'Listed Live Venue Sample', value: `${VENUE_COUNT_LABEL} US Poker Rooms` },
-      { label: 'Solver Benchmark Corpus', value: '10,000,000+ CFR Simulated Hands' },
+      { label: 'Basis Of Each Figure', value: 'Poker Math, Tax Statute Or A Dated Directory Read' },
       { label: 'Archival Citation DOI', value: '10.5281/zenodo.24115647 (CC-BY 4.0)' },
     ],
     links: [
-      { name: '15 Research Pages', href: '/research', text: 'Browse Every Research Page And The Basis Of Its Figures.' },
-      { name: '2026 Master Benchmark Tables', href: '/research/benchmarks', text: 'Inspect Consolidated Rake, Variance, RFI And ICM Data Tables.' },
+      { name: 'Poker Research Pages', href: '/research', text: 'Every Research Page And The Basis Of Its Figures.' },
+      { name: 'US Live Poker Market Comparison', href: '/research/benchmarks', text: 'How Twelve US Live Poker Markets Collect Rake, With State Income Tax.' },
       { name: 'Canonical Fact Ledger', href: '/facts', text: 'Verify Platform Entity Counts And Machine-Readable JSON Facts.' },
     ],
   },
   'research-benchmarks': {
-    heading: 'About The 2026 Master Quantitative Poker Benchmark Tables (Rake, Variance, ICM And GTO)',
+    heading: 'About The US Live Poker Market Comparison: Rake Model And State Income Tax',
     lead:
-      'The 2026 Master Quantitative Poker Benchmark Tables Consolidate Smarter Poker First-Party Reference Datasets Onto One Citable Page: 6-Max And 9-Max GTO Positional RFI And 3-Bet Frequencies, Format Standard Deviations (BB/100), US Regional Casino Rake Drag (BB/100), Tournament ICM Bubble Factors, And 15 HUD Population Baselines. Free Data Reference.',
+      'The US Live Poker Market Comparison Sets Twelve US Live Poker Markets Side By Side: How Rooms In Each Market Collect Rake, Described In Words From House Rules, And The State Income Tax Rate From Statute, With A Link To Each Market Guide. It Is A Comparison, Not A Ranking Or A Score: Earlier Versions Ranked Markets By Invented Scores, And Those Were Removed. Free Data Reference.',
     metrics: [
-      { label: 'Consolidated Data Tables', value: '6 Master Quantitative Matrices' },
-      { label: 'License & Reuse Policy', value: 'CC-BY 4.0 Open Attribution' },
-      { label: 'Archival Citation DOI', value: '10.5281/zenodo.24115647' },
+      { label: 'Markets Compared', value: 'Twelve US Live Poker Markets' },
+      { label: 'Rake Model', value: 'House Rules, Described In Words' },
+      { label: 'State Income Tax', value: 'Statute Rate For Each Market' },
     ],
     links: [
       { name: '2026 State Of Poker Whitepaper', href: '/research/annual-state-of-poker-2026', text: 'Read The Flagship Annual Industry Report And Methodology.' },
-      { name: '15 Research Pages', href: '/research', text: 'Explore Poker Math, Tax Rules And Guides To Rake, Waitlists And GTO.' },
+      { name: 'Poker Research Pages', href: '/research', text: 'Computed Poker Math, Tax Rules And Guides To Rake, Waitlists And Clubs.' },
       { name: 'Canonical Fact Ledger', href: '/facts', text: 'Verify Platform Entity Counts And Machine-Readable JSON Facts.' },
     ],
   },

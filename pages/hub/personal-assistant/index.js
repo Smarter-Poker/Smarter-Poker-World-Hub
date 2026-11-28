@@ -450,21 +450,6 @@ export default function PersonalAssistantPage() {
                       <div className={styles.featureBody}>
                         <div className={styles.featureEyebrowRow}>
                           <span className={styles.featureEyebrow}>Recommended</span>
-                          {hasDebriefPending && (
-                            <Link
-                              href="/hub/personal-assistant/review"
-                              className={styles.debriefBadge}
-                              data-post-session-debrief="true"
-                              onClick={(event) => {
-                                event.preventDefault();
-                                recordPaMilestone('post_session_debrief_clicked', { surface: 'landing' });
-                                openInternalRoute('/hub/personal-assistant/review');
-                              }}
-                            >
-                              <span>Post-Session Debrief</span>
-                              <ChevronRight size={14} aria-hidden="true" />
-                            </Link>
-                          )}
                         </div>
                         <h2 id="card-review-title" className={styles.featureTitle}>Review My Play</h2>
                         <p className={styles.featureFocus}>
@@ -530,7 +515,7 @@ export default function PersonalAssistantPage() {
                       </div>
                     </section>
 
-                    {/* 3. My Leaks (Third Illustrated Selection: K♥ Q♥) */}
+                    {/* 3. My Leaks (Third Illustrated Selection: K♥ Q♥, Aligned 1:1 With Virtual Sandbox Above It) */}
                     <section
                       className={`${styles.featureCard} ${styles.featureCardLeaks}`}
                       aria-labelledby="card-leaks-title"
@@ -550,34 +535,57 @@ export default function PersonalAssistantPage() {
                         />
                       </div>
                       <div className={styles.featureBody}>
-                        <h2 id="card-leaks-title" className={styles.featureTitle}>My Leaks</h2>
+                        <div className={styles.leaksHeadRow}>
+                          <h2 id="card-leaks-title" className={styles.featureTitle}>My Leaks</h2>
+                          <p className={styles.featureStatusRow} aria-live="polite">
+                            <ApprovedIllustration kind="check" className={styles.statusIcon} />
+                            {resolvedLeakCount !== null && activeLeakCount !== null ? (
+                              <span>
+                                <strong title={`${activeLeakCount.toLocaleString()} Open`}>{resolvedLeakCount.toLocaleString()} Leaks Fixed</strong>
+                              </span>
+                            ) : <span className={styles.statusMessage}>{leaksSummaryText}</span>}
+                          </p>
+                        </div>
                         <p className={styles.featureSubtitle}>
                           See The Patterns In Your Play That Need Work.
                         </p>
                         <div className={styles.featureActions}>
                           <Link
                             href="/hub/personal-assistant/leaks"
-                            className={styles.leaksLink}
+                            className={styles.featureCtaSecondary}
                             onClick={(event) => {
                               event.preventDefault();
                               openInternalRoute('/hub/personal-assistant/leaks');
                             }}
                           >
-                            View My Leaks
-                            <ChevronRight size={24} aria-hidden="true" />
+                            <ApprovedChrome kind="secondaryButton" className={styles.chromeOverlay} />
+                            <span>View My Leaks</span>
                           </Link>
                         </div>
                       </div>
-                      <p className={styles.featureStatusRow} aria-live="polite">
-                        <ApprovedIllustration kind="check" className={styles.statusIcon} />
-                        {resolvedLeakCount !== null && activeLeakCount !== null ? (
-                          <span>
-                            <strong title={`${activeLeakCount.toLocaleString()} Open`}>{resolvedLeakCount.toLocaleString()} Leaks Fixed</strong>
-                          </span>
-                        ) : <span className={styles.statusMessage}>{leaksSummaryText}</span>}
-                      </p>
                     </section>
                   </div>
+
+                  {/* Dedicated Matching Metallic Chrome Post-Session Debrief Action (Never Crowding Review My Play) */}
+                  {hasDebriefPending && (
+                    <div className={styles.debriefStrip}>
+                      <Link
+                        href="/hub/personal-assistant/review"
+                        className={styles.debriefChromeBtn}
+                        data-post-session-debrief="true"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          recordPaMilestone('post_session_debrief_clicked', { surface: 'landing' });
+                          openInternalRoute('/hub/personal-assistant/review');
+                        }}
+                      >
+                        <ApprovedChrome kind="secondaryButton" className={styles.chromeOverlay} />
+                        <ApprovedIllustration kind="target" className={styles.debriefIcon} />
+                        <span>Post-Session Debrief</span>
+                        <ChevronRight size={20} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  )}
 
                   {/* Quick Access Utility Strip: Log A Hand & My Coaching Plan (All Inside Personal Assistant) */}
                   <section className={styles.utilityBar} aria-label="Quick Assistant Tools" data-tutorial="loop">

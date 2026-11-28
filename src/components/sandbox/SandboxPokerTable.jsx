@@ -151,16 +151,16 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
     const showTextFallback = fallbackTier >= maxImageTier || !suitName || !rankName;
 
     const wrapperStyle = {
-        width: 46, height: 64,
+        width: 45, height: 63,
         background: '#ffffff', borderRadius: 6,
-        boxShadow: '0 6px 14px rgba(0,0,0,0.62), 0 1px 2px rgba(0,0,0,0.48)',
-        overflow: 'hidden', border: '1px solid rgba(255,255,255,0.42)',
+        boxShadow: '0 6px 14px rgba(0,0,0,0.62), 0 1px 3px rgba(0,0,0,0.48)',
+        overflow: 'hidden', border: '1px solid rgba(15, 23, 42, 0.24)',
         boxSizing: 'border-box',
         ...style,
     };
 
     if (showTextFallback) {
-        const h = Number(wrapperStyle.height) || 64;
+        const h = Number(wrapperStyle.height) || 63;
         return (
             <span style={{
                 ...wrapperStyle,
@@ -184,7 +184,16 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
             <img
                 src={imagePath}
                 alt={raw}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                    background: '#ffffff',
+                    display: 'block',
+                    imageRendering: 'auto',
+                    WebkitBackfaceVisibility: 'hidden',
+                    transform: 'translateZ(0)',
+                }}
                 onError={() => setFallbackTier((prev) => prev + 1)}
                 decoding="async"
             />
@@ -228,7 +237,14 @@ function ArenaCardBackFan({ cardBackUrl, w = 22, h = 31, side = 'right', count =
                         <img
                             src={src}
                             alt=""
-                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                            style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block',
+                                imageRendering: 'auto',
+                                WebkitBackfaceVisibility: 'hidden',
+                            }}
                             onError={() => { if (!useFallback) setUseFallback(true); }}
                             decoding="async"
                         />

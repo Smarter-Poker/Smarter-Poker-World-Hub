@@ -91,7 +91,9 @@
   box-shadow: 0 0 6px #ff4d5e99;
 }
 
-@media (min-width: 760px) {
+/* Keep tablets (768px-959px) on the 5x2 grid so 10-column tabs never squeeze
+   "Locations" past its pill border. At 960px+ each pill is ~83px wide. */
+@media (min-width: 960px) {
   .pnm-console-family-nav__rail {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }

@@ -210,11 +210,12 @@ body.world-poker-near-me .pnm-sd-stats .lobby-stat__value {
 
 body.world-poker-near-me .pnm-sd-stats .lobby-stat__value.pnc-ink--muted {
   color: #bdd0e2 !important;
+  -webkit-text-fill-color: #bdd0e2 !important;
   font-size: clamp(16px, 4.4vw, 20px) !important;
 }
 
-body.world-poker-near-me .pnm-sd-stats .lobby-stat__value.pnc-ink--blue { color: #86daff !important; }
-body.world-poker-near-me .pnm-sd-stats .lobby-stat__value.pnc-ink--silver { color: #f2f7ff !important; }
+body.world-poker-near-me .pnm-sd-stats .lobby-stat__value.pnc-ink--blue { color: #86daff !important; -webkit-text-fill-color: #86daff !important; }
+body.world-poker-near-me .pnm-sd-stats .lobby-stat__value.pnc-ink--silver { color: #f2f7ff !important; -webkit-text-fill-color: #f2f7ff !important; }
 
 body.world-poker-near-me .pnm-sd-stats .lobby-stat__label {
   margin-top: 6px !important;
@@ -348,10 +349,10 @@ body.world-poker-near-me .pnc-panel > .pnc-panel__body {
 }
 
 /* Inks: titles white, support silver, emphasis ice. No gold anywhere. */
-body.world-poker-near-me .pnc-ink--gold { color: #86daff !important; }
-body.world-poker-near-me .pnc-ink--muted { color: #bdd0e2 !important; }
+body.world-poker-near-me .pnc-ink--gold { color: #86daff !important; -webkit-text-fill-color: #86daff !important; }
+body.world-poker-near-me .pnc-ink--muted { color: #bdd0e2 !important; -webkit-text-fill-color: #bdd0e2 !important; }
 body.world-poker-near-me .pnc-ink--silver,
-body.world-poker-near-me .pnc-ink--white { color: #f2f7ff !important; }
+body.world-poker-near-me .pnc-ink--white { color: #f2f7ff !important; -webkit-text-fill-color: #f2f7ff !important; }
 
 body.world-poker-near-me [data-tone='gold'] {
   color: #86daff !important;
