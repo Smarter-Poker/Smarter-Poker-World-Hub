@@ -11,7 +11,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import {
-    makeCard, GAME_CONFIGS, PRESETS, parsePresetHands
+    makeCard, GAME_CONFIGS, PRESETS, parsePresetHands, calculateEquity
 } from '../../src/lib/poker/pokerOddsEngine';
 import { getWorldMenuById, getWorldMenuStyleVariables } from '../../src/config/worldMenuNavigation';
 import BankrollImageHeader from '../../src/components/bankroll/BankrollImageHeader';
@@ -398,17 +398,40 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
         setError('');
         setCalculating(ready);
         if (!ready) return;
-        const worker = new Worker(new URL('../../src/lib/poker/odds.worker.js', import.meta.url));
+        const payload = { game, hands, board, dead: deadCards, iterations: 10000 };
+        const runOnMainThread = () => {
+            try {
+                setResults(calculateEquity(payload));
+                setError('');
+            } catch (err) {
+                setError(err?.message || 'Calculation failed. Change the spot to retry.');
+            } finally {
+                setCalculating(false);
+            }
+        };
+        if (typeof Worker !== 'function') {
+            runOnMainThread();
+            return;
+        }
+        let worker;
+        try {
+            worker = new Worker(new URL('../../src/lib/poker/odds.worker.js', import.meta.url));
+        } catch {
+            // Sandboxed/restricted browsers can refuse `new Worker(...)` synchronously;
+            // compute directly instead of crashing React into the root ErrorBoundary.
+            runOnMainThread();
+            return;
+        }
         worker.onmessage = ({ data }) => {
             setResults(data.results || null);
             setError(data.error || '');
             setCalculating(false);
         };
         worker.onerror = () => {
-            setError('Calculation failed. Change the spot to retry.');
-            setCalculating(false);
+            worker.terminate();
+            runOnMainThread();
         };
-        worker.postMessage({ game, hands, board, dead: deadCards, iterations: 10000 });
+        worker.postMessage(payload);
         return () => worker.terminate();
     }, [ready, game, hands, board, deadCards]);
 
