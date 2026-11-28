@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { MessageCircle, X, ExternalLink, Settings, Check } from './DockIcons';
-import { DOCK_STORAGE_PREFIX, dockId, dockName, dockLayout, dockNotificationLayout, dockHasSurface, dockFailureText, dockPreviewLayout, isDockResolutionCurrent, restoreDock, updateDock, updateDockPreviews } from './messengerDock.mjs';
+import { DOCK_STORAGE_PREFIX, dockId, dockName, dockLayout, dockNotificationLayout, dockHasSurface, dockFailureText, dockPreviewLayout, isDockResolutionCurrent, restoreDock, updateDock, updateDockPreviews } from './dockState.mjs';
 import MessengerChat from './MessengerChat';
 import { createDockContinuityOwner } from './dockContinuityOwner.mjs';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
