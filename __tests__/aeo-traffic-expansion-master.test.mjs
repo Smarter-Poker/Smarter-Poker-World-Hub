@@ -122,8 +122,8 @@ test('Phase 2 of 6: Starting Hand 8-Matchup Equity Matrix, Video Watch Markdown 
   assert.ok(fs.existsSync(path.join(ROOT, 'pages/hub/video-library/channels/index.js')));
 });
 
-test('Phase 3 of 6: 30 verified comparison pages with HRC, Flopzilla, Wynn vs Venetian, Borgata vs Parx, and Florida Rooms', () => {
-  assert.equal(COMPARE_PAGES.length, 30);
+test('Phase 3 of 6: 30+ verified comparison pages with HRC, Flopzilla, Wynn vs Venetian, Borgata vs Parx, Florida Rooms, and PLO4 vs PLO5', () => {
+  assert.ok(COMPARE_PAGES.length >= 30);
   for (const slug of [
     'smarter-poker-vs-holdem-resources-calculator',
     'smarter-poker-vs-flopzilla',
@@ -171,8 +171,8 @@ test('Phase 4 of 6: Home Games Geo FAQPage + Host Tools and Poker Tour RFC 5545 
   assert.ok(ics.includes('DTSTART;VALUE=DATE:20260526'));
 });
 
-test('Phase 5 of 6: 35 MCP tools, Sitemaps, RSS Feed, llms.txt, and 404 recovery routes', async () => {
-  assert.equal(MCP_TOOLS.length, 45);
+test('Phase 5 of 6: 70 MCP tools, Sitemaps, RSS Feed, llms.txt, and 404 recovery routes', async () => {
+  assert.equal(MCP_TOOLS.length, 70);
 
   const sidePotRes = await executeMcpTool('calculate_side_pots', {
     contributions: [
@@ -219,7 +219,7 @@ test('Phase 5 of 6: 35 MCP tools, Sitemaps, RSS Feed, llms.txt, and 404 recovery
   ]) {
     assert.ok(staticPaths.has(requiredPath), `STATIC_PAGES includes ${requiredPath}`);
   }
-  assert.equal(RESEARCH_PAGES.length, 16);
+  assert.equal(RESEARCH_PAGES.length, 18);
   assert.ok(LEARN_PAGES.length >= 210);
 
   const rss = buildRssFeedXml();
@@ -275,9 +275,9 @@ test('Phase 6 of 6: 12-Item Master Expansion — 30 Official Rules, 15 Game Vari
   assert.ok(renderPokerHandRankingsMarkdown().includes('Royal Flush'));
   assert.ok(renderHubToolMarkdown('/learn/poker-hand-rankings').includes('2,598,960'));
 
-  // 5. Top 12 US Regional Poker Market Strategy Guides (/poker-rooms/guides and /poker-rooms/guides/[city]) + First-Time Guide + 15 State Guides + Comps Guide
+  // 5. Top 12 US Regional Poker Market Strategy Guides (/poker-rooms/guides and /poker-rooms/guides/[city]) + First-Time Guide + 51 State & DC Guides + Comps Guide + Corridors + By-Game
   assert.equal(POKER_MARKET_GUIDES.length, 12);
-  assert.equal(MARKET_GUIDE_PAGES.length, 31);
+  assert.equal(MARKET_GUIDE_PAGES.length, 87);
   assert.ok(renderMarketGuidesIndexMarkdown().includes('US Regional Live Poker Market Strategy Guides'));
   assert.ok(renderMarketGuideCityMarkdown('las-vegas-nevada').includes('Las Vegas'));
   assert.ok(renderHubToolMarkdown('/poker-rooms/guides/houston-texas').includes('Houston'));
@@ -298,6 +298,9 @@ test('Phase 6 of 6: 12-Item Master Expansion — 30 Official Rules, 15 Game Vari
     assert.equal(nonCommentLines.includes('\u2014'), false, `${trainingRel} UI copy has zero em dashes`);
     assert.ok(
       src.includes('achievements-casino.module.css') ||
+      src.includes('training-journey-sd.module.css') ||
+      src.includes('training-smarterdesign.module.css') ||
+      src.includes('training-play.module.css') ||
       src.includes('daily-challenge-casino.module.css') ||
       src.includes('#25c8ff') ||
       src.includes("borderRadius: '2px'") ||
@@ -305,7 +308,8 @@ test('Phase 6 of 6: 12-Item Master Expansion — 30 Official Rules, 15 Game Vari
       `${trainingRel} adopts #SmarterCasinoRealism visual tokens`
     );
   }
-  const dailySrc = read('pages/hub/training/daily-challenge.js');
+  // The family links live in the shared Daily tabs the page renders.
+  const dailySrc = `${read('pages/hub/training/daily-challenge.js')}\n${read('src/components/training/TrainingPageHead.jsx')}`;
   assert.ok(dailySrc.includes('CitationBacklinkBox'), 'daily-challenge.js wires CitationBacklinkBox');
   assert.ok(dailySrc.includes('/hub/training/achievements'), 'daily-challenge.js links to Achievements Vault');
   assert.ok(dailySrc.includes('/hub/training/streaks'), 'daily-challenge.js links to Streaks Vault');

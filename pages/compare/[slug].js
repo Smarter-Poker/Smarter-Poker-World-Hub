@@ -21,6 +21,10 @@ import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterHandPasteTeaser from '../../src/components/seo/SmarterHandPasteTeaser';
+import { resolveCompareLinkMesh } from '../../src/lib/seo/internalLinkMesh.mjs';
 import { COMPARE_CSS } from '../../src/components/compare/CompareStyles';
 import {
   CHECKED_LABEL,
@@ -36,6 +40,7 @@ import {
   glossaryHref,
   pageSources,
 } from '../../src/content/compare/pages';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 export async function getStaticPaths() {
   return {
@@ -63,6 +68,7 @@ export default function ComparePage({ slug }) {
   const page = getComparePage(slug);
   const sources = pageSources(page);
   const related = page.related.map((relatedSlug) => getComparePage(relatedSlug)).filter(Boolean);
+  const linkMesh = resolveCompareLinkMesh(page.slug);
 
   return (
     <>
@@ -88,12 +94,12 @@ export default function ComparePage({ slug }) {
           <p className="cmp-disclosure">{PLAY_CREDIT_DISCLOSURE.value}</p>
 
           {page.table && (
-            <div className="cmp-table-wrap">
+            <div className="cmp-table-wrap" style={{ overflowX: 'auto' }}>
               <table className="cmp-table">
                 <caption>{page.table.caption}</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Product</th>
+                    <th scope="col">{page.table.subjectLabel || 'Product'}</th>
                     {page.table.columns.map((column) => (
                       <th scope="col" key={column.key}>
                         {column.label}
@@ -178,7 +184,127 @@ export default function ComparePage({ slug }) {
                 </Link>
               </li>
             ))}
+            {(page.extraLinks || []).map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} className="cmp-link">
+                  {item.label}
+                </Link>
+              </li>
+            ))}
           </ul>
+
+          <SmarterConversionCta
+            eyebrow="Switch To 100% Free Poker Tools"
+            title="Start Using Smarter.Poker Free With Zero Subscriptions"
+            description={`Get 107 Free GTO Training Games, Browser-Native Odds & ICM Calculators, And ${VENUE_COUNT_LABEL} Live Poker Room Listings In One Free Account.`}
+            primaryLabel="Create Free Account"
+            primaryHref={`/auth/signup?redirect=/hub/training&src=compare-${encodeURIComponent(page.slug)}`}
+            secondaryLabel="Browse Free Poker Tools"
+            secondaryHref="/tools"
+          />
+
+          <SmarterHandPasteTeaser
+            context={`compare-${page.slug}`}
+            redirectPath={comparePath(page.slug)}
+          />
+
+          <section
+            data-testid="internal-link-mesh"
+            aria-label="Recommended Free Poker Tools And Training"
+            style={{
+              boxSizing: 'border-box',
+              width: '100%',
+              maxWidth: '100%',
+              margin: '24px 0',
+              padding: 20,
+              background: '#0b1120',
+              border: '1px solid #1e3a5f',
+              borderRadius: 0,
+            }}
+          >
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                color: '#38bdf8',
+                marginBottom: 6,
+              }}
+            >
+              Matched Smarter.Poker Tools
+            </div>
+            <h2
+              style={{
+                margin: '0 0 14px',
+                fontSize: 19,
+                fontWeight: 800,
+                color: '#f2f7ff',
+              }}
+            >
+              Continue With Free Calculators & GTO Training
+            </h2>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: 12,
+              }}
+            >
+              {linkMesh.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  style={{
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    minHeight: 44,
+                    padding: '14px 16px',
+                    background: '#060c18',
+                    border: '1px solid #1e3a5f',
+                    borderLeft: '3px solid #2563eb',
+                    borderRadius: 0,
+                    textDecoration: 'none',
+                    color: '#f2f7ff',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: '0.05em',
+                      textTransform: 'uppercase',
+                      color: '#38bdf8',
+                    }}
+                  >
+                    {item.eyebrow}
+                  </span>
+                  <span
+                    style={{
+                      marginTop: 6,
+                      fontSize: 15,
+                      fontWeight: 800,
+                      color: '#f2f7ff',
+                    }}
+                  >
+                    {item.label}
+                  </span>
+                  <span
+                    style={{
+                      marginTop: 6,
+                      fontSize: 13,
+                      lineHeight: 1.5,
+                      color: '#bdd0e2',
+                    }}
+                  >
+                    {item.description}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
 
           {page.glossary.length > 0 && (
             <>
@@ -222,6 +348,14 @@ export default function ComparePage({ slug }) {
             canonicalUrl={`https://smarter.poker${comparePath(page.slug)}`}
             markdownUrl={`https://smarter.poker${comparePath(page.slug)}.md`}
           />
+
+          <div style={{ margin: '24px 0' }}>
+            <SmarterAccountUnlockGate
+              variant="dataset-export"
+              context="compare-detail"
+              redirectPath={comparePath(page.slug)}
+            />
+          </div>
 
           <CitationBacklinkBox
             title={page.h1}

@@ -19,7 +19,7 @@ const walk = (dir) => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name);
   return statSync(path).isDirectory()
     ? walk(path)
-    : /\.(js|jsx|tsx)$/.test(name)
+    : /\.(js|jsx|tsx)$/.test(name) && !/\.xml\.(js|jsx|tsx)$/.test(name)
       ? [path]
       : [];
 });
@@ -118,13 +118,13 @@ test('World Hub header wires all approved controls and replaces the profile icon
  * only frame is the 0.5px hairline. The binding version, by arithmetic, is
  * __tests__/global-header-profile-frame-law.test.mjs and
  * GLOBAL_HEADER_PROFILE_FRAME_LAW.md; this block keeps the wiring. The header
- * still paints no background of its own (Dan, 2026-09-01) - that part stands.
+ * now backs the artwork with an opaque surface to cover scrolling content.
  */
-test('World Hub masks the ornament with a black disc, seats the hairlined portrait in it, and paints no header background', () => {
+test('World Hub masks the ornament with a black disc, seats the hairlined portrait in it, and locks the opaque header to the viewport', () => {
   assert.match(header, /approved-global-header__avatar-slot/);
-  assert.match(header, /\.approved-global-header\s*\{[\s\S]*?background: transparent;/);
-  // the header's own rule only: the profile disc below is #000 on purpose.
-  assert.doesNotMatch(header, /\.approved-global-header\s*\{[^}]*background: #000;/);
+  assert.match(header, /\.approved-global-header\s*\{[^}]*position: fixed;[^}]*inset: 0 0 auto;[^}]*background: #[a-f0-9]{6};/);
+  assert.match(header, /createPortal\(header, document.body\)/);
+  assert.match(header, /approved-global-header__clearance" aria-hidden="true"/);
   assert.match(header, /\.approved-global-header__profile\s*\{[\s\S]*?position: absolute !important;[\s\S]*?contain: layout paint;/);
   assert.match(header, /\.approved-global-header__profile\s*\{[\s\S]*?aspect-ratio: 1;/);
   // THE MASK. Opaque, round, over the ring and its glow.
@@ -248,7 +248,7 @@ test('mobile unread badges keep the notification bell visible and the number rea
   assert.match(header, /font-size: clamp\(7px, 1vw, 10px\)/);
 });
 
-test('all 279 Hub page modules own the shared header or inherit the app-root fallback', () => {
+test('all 289 Hub page modules own the shared header or inherit the app-root fallback', () => {
   const files = walk(join(root, 'pages/hub'));
   const filesByRoute = new Map(files.map((file) => [pageRoute(file), file]));
   const fallbackBlock = appRoot.match(
@@ -274,7 +274,7 @@ test('all 279 Hub page modules own the shared header or inherit the app-root fal
 
   // Individual membership and gift product modules inherit the shared store header.
   // Preserve the complete route inventory and the same uncovered/duplicate assertions.
-  assert.equal(files.length, 279);
+  assert.equal(files.length, 289);
   assert.deepEqual(uncovered, []);
   assert.deepEqual(duplicateHeaders, []);
   assert.match(appRoot, /!trainingPageOwnsHeader && <UniversalHeader/);

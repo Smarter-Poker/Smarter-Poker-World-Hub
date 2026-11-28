@@ -10,6 +10,7 @@
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { requireMfaEnrolled, verifyMfaCookie, verifyTrustedDevice, TRUSTED_DEVICE_MAX_AGE_SEC } from '../../../src/lib/mfaGate';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import {
@@ -134,7 +135,7 @@ async function getSnapshot(req, res, client, operator) {
         client.from('trivia_tournament_scheduler_runs')
             .select('run_id,job_identity,holder_id,outcome,fencing_token,started_at,finished_at,ticks,alerts,healthy')
             .eq('job_identity', 'openclaw:trivia-nightly-tournament')
-            .order('started_at', { ascending: false }).limit(12),
+            .order('started_at', { ascending: false }).limit(25),
         client.from('trivia_ops_alert_state')
             .select('alertname,severity,episode_key,firing_since,last_seen_at,last_summary')
             .is('resolved_at', null).order('firing_since', { ascending: true }).limit(100),
@@ -144,6 +145,21 @@ async function getSnapshot(req, res, client, operator) {
         client.from('trivia_pvp_engine_config')
             .select('joins_enabled,horses_enabled,lease_seconds,heartbeat_seconds,dead_ticket_grace_seconds,max_search_seconds,horse_concurrency_ceiling,dealing_seconds,result_visible_seconds,updated_at')
             .eq('id', 1).maybeSingle(),
+        client.from('trivia_ledger_switches')
+            .select('key,enabled,reason,updated_at')
+            .eq('key', 'solo_journal').maybeSingle(),
+        client.rpc('trivia_ledger_health_v1'),
+        client.from('trivia_ledger_accounts')
+            .select('account_code,kind,balance,min_balance,state')
+            .in('account_code', ['treasury:trivia', 'house:rake:tournament', 'house:rake:pvp']),
+        client.from('trivia_ledger_config')
+            .select('key,value')
+            .in('key', ['treasury_warning_level', 'treasury_floor', 'treasury_daily_subsidy_ceiling', 'treasury_exposure_ceiling']),
+        client.rpc('trivia_integrity_review_queue_v1', { p_limit: 25 }),
+        client.rpc('trivia_player_funnel_metrics_v1', { p_hours: 24 }),
+        client.rpc('trivia_nightly_burnin_scorecard_v1', { p_start_date: '2026-11-24', p_days: 7 }),
+        client.rpc('trivia_legacy_observation_status_v1', { p_record_baseline: false }),
+        client.rpc('trivia_launch_readiness_v1'),
     ];
     if (lookup) {
         reads.push(lookup.kind === 'settlement'
@@ -163,8 +179,30 @@ async function getSnapshot(req, res, client, operator) {
         operationsHealthResult, cutoverStatusResult, operatorEventsResult, upcomingResult, activeResult,
         recentResult, tournamentRoundsResult, tournamentMatchupsResult,
         schedulerLeaseResult, schedulerRunsResult, alertsResult, quarantineResult,
-        questionQuarantineResult, pvpConfigResult, supportLookupResult,
+        questionQuarantineResult, pvpConfigResult, soloJournalSwitchResult,
+        ledgerHealthResult, ledgerAccountsResult, ledgerConfigResult,
+        integrityReviewResult, playerFunnelResult, burnInScorecardResult,
+        legacyObservationResult, launchReadinessResult, supportLookupResult,
     ] = await Promise.all(reads);
+
+    const sessionCheck = verifyMfaCookie(req, operator.user.id);
+    const trustedCheck = verifyTrustedDevice(req, operator.user.id);
+    const sessionOk = sessionCheck?.ok === true && Number.isFinite(sessionCheck.issuedAt);
+    const trustedOk = trustedCheck?.ok === true && Number.isFinite(trustedCheck.issuedAt);
+    const sessionExpiresMs = sessionOk ? sessionCheck.issuedAt + (12 * 60 * 60 * 1000) : null;
+    const trustedExpiresMs = trustedOk ? trustedCheck.issuedAt + (TRUSTED_DEVICE_MAX_AGE_SEC * 1000) : null;
+    // Report the longest-lived valid proof so the operator sees the true window.
+    const mfaMethod = sessionOk || trustedOk
+        ? ((trustedOk && (!sessionOk || trustedExpiresMs > sessionExpiresMs)) ? 'trusted_device' : 'session')
+        : null;
+    const mfaExpiresMs = mfaMethod === 'trusted_device' ? trustedExpiresMs : sessionExpiresMs;
+    const operatorMfa = {
+        verified: mfaMethod !== null,
+        method: mfaMethod,
+        expiresAt: mfaMethod !== null ? new Date(mfaExpiresMs).toISOString() : null,
+        reason: mfaMethod !== null ? null : (sessionCheck?.reason || 'MFA challenge required'),
+        stepUpUrl: '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-operations',
+    };
 
     const namedResults = {
         question_health: questionHealthResult,
@@ -184,6 +222,15 @@ async function getSnapshot(req, res, client, operator) {
         historical_quarantine: quarantineResult,
         question_quarantine: questionQuarantineResult,
         pvp_config: pvpConfigResult,
+        solo_journal_switch: soloJournalSwitchResult,
+        ledger_health: ledgerHealthResult,
+        ledger_accounts: ledgerAccountsResult,
+        ledger_config: ledgerConfigResult,
+        integrity_review: integrityReviewResult,
+        player_funnel: playerFunnelResult,
+        burnin_scorecard: burnInScorecardResult,
+        legacy_observation: legacyObservationResult,
+        launch_readiness: launchReadinessResult,
     };
     if (lookup) namedResults.support_lookup = supportLookupResult;
     const sourceErrors = {};
@@ -215,6 +262,16 @@ async function getSnapshot(req, res, client, operator) {
         quarantineRows: quarantineResult.data || [],
         questionQuarantineRows: questionQuarantineResult.data || [],
         pvpConfig: pvpConfigResult.data || null,
+        soloJournalSwitch: soloJournalSwitchResult.data || null,
+        ledgerHealth: ledgerHealthResult.data || null,
+        ledgerAccounts: ledgerAccountsResult.data || [],
+        ledgerConfig: ledgerConfigResult.data || [],
+        integrityReview: integrityReviewResult.data || null,
+        playerFunnel: playerFunnelResult.data || null,
+        burnInScorecard: burnInScorecardResult.data || null,
+        legacyObservation: legacyObservationResult.data || null,
+        launchReadiness: launchReadinessResult.data || null,
+        operatorMfa,
         sourceErrors,
     });
     return res.status(snapshot.healthy ? 200 : 503).json(snapshot);
@@ -235,6 +292,16 @@ export default async function handler(req, res) {
 
     try {
         if (req.method === 'POST') {
+            // Full HMAC verification: middleware only checks cookie shape/expiry.
+            const mfaGate = await requireMfaEnrolled(req, client, operator.user);
+            if (!mfaGate.ok) {
+                return res.status(mfaGate.status || 403).json({
+                    success: false,
+                    error: mfaGate.reason || 'MFA challenge required',
+                    requiresMfa: true,
+                    requiresEnrollment: mfaGate.requiresEnrollment === true,
+                });
+            }
             const parsed = parseOperationsActionRequest(req.body);
             if (!parsed.ok) {
                 const status = parsed.error === 'request_too_large' ? 413 : 400;
@@ -252,6 +319,23 @@ export default async function handler(req, res) {
             if (error) {
                 console.warn('[trivia-operations] action RPC failed:', error.code || 'rpc_failed');
                 return res.status(503).json({ success: false, error: 'action_authority_unavailable' });
+            }
+            if (data?.success === true && data?.receipt_id) {
+                if (mfaGate.ok === true && Number.isFinite(mfaGate.verifiedAt)) {
+                    try {
+                        const { error: proofError } = await client.rpc('trivia_record_mfa_write_proof_v1', {
+                            p_operator_id: operator.user.id,
+                            p_action: action.action,
+                            p_receipt_id: data.receipt_id,
+                            p_mfa_verified_at: new Date(mfaGate.verifiedAt).toISOString(),
+                        });
+                        if (proofError) {
+                            console.warn('[trivia-operations] mfa proof rpc failed:', proofError.code || proofError.message);
+                        }
+                    } catch (proofException) {
+                        console.warn('[trivia-operations] mfa proof rpc failed:', proofException?.message || proofException);
+                    }
+                }
             }
             const item = actionDto(data);
             return res.status(statusForAction({ ...data, result: item.result })).json({

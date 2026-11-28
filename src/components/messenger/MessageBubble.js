@@ -10,7 +10,7 @@ import ReliabilityIncidentControls, { ReliabilityMessageHeader, ReliabilityMessa
 import { isUnverifiedCorrectionPlaceholder } from '../../lib/accountingMessage.mjs';
 import { unionEcoRows } from '../../lib/unionEco.mjs';
 import { getAccessToken, authedFetch } from '../../lib/authUtils';
-import { parseMessageMedia, isMediaMessage, mediaThumbnailUrl } from '../../lib/messenger/messageMedia.mjs';
+import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl } from '../../lib/messenger/messageMedia.mjs';
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
 import { reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
@@ -161,7 +161,7 @@ LinkPreviewCard.displayName = 'LinkPreviewCard';
 // src/lib/messenger/messageMedia.mjs. If the file itself cannot load, the
 // bubble shows a tappable card — never the raw markup it was stored as.
 // ═══════════════════════════════════════════════════════════════════════════
-export function MediaAttachment({ media, isOwn, theme: C = defaultTheme }) {
+export function MediaAttachment({ media, dimensions = null, isOwn, theme: C = defaultTheme }) {
     const [failed, setFailed] = useState(false);
     const [viewing, setViewing] = useState(false);
     // The thread draws a fitted copy; `fitted` drops to the original if the
@@ -174,16 +174,41 @@ export function MediaAttachment({ media, isOwn, theme: C = defaultTheme }) {
     // scroll position and the draft. MediaViewer owns everything after that.
     if (!media) return null;
 
+    const isVisual = isVisualMediaKind(media.kind);
     const caption = media.caption
-        ? <div style={{ marginTop: 6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{media.caption}</div>
+        ? (
+            <div style={isVisual ? {
+                padding: '8px 12px',
+                background: isOwn ? C.ownBubble : C.otherBubble,
+                color: isOwn ? 'white' : C.text,
+                fontSize: 15,
+                lineHeight: 1.4,
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+            } : { marginTop: 6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                {media.caption}
+            </div>
+        )
         : null;
     const forwarded = media.forwarded
-        ? <span style={{ display: 'block', fontSize: 11, color: '#58a6ff', marginBottom: 4, fontStyle: 'italic' }}>Forwarded</span>
+        ? (
+            <span style={isVisual ? {
+                display: 'block',
+                padding: '6px 10px',
+                background: C.card,
+                borderBottom: `1px solid ${C.border}`,
+                fontSize: 11,
+                color: '#58a6ff',
+                fontStyle: 'italic',
+            } : { display: 'block', fontSize: 11, color: '#58a6ff', marginBottom: 4, fontStyle: 'italic' }}>
+                Forwarded
+            </span>
+        )
         : null;
 
     if (failed) {
         return (
-            <span>
+            <div style={{ display: 'block', background: isVisual ? C.card : 'transparent' }}>
                 {forwarded}
                 <a
                     href={media.url}
@@ -191,10 +216,11 @@ export function MediaAttachment({ media, isOwn, theme: C = defaultTheme }) {
                     rel="noopener noreferrer"
                     onClick={e => e.stopPropagation()}
                     style={{
-                        display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px',
-                        borderRadius: 10, textDecoration: 'none',
-                        border: `1px solid ${isOwn ? 'rgba(255,255,255,0.35)' : C.border}`,
-                        color: isOwn ? 'white' : C.text,
+                        display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
+                        borderRadius: isVisual ? 0 : 10, textDecoration: 'none',
+                        border: isVisual ? 'none' : `1px solid ${isOwn ? 'rgba(255,255,255,0.35)' : C.border}`,
+                        background: isVisual ? C.card : 'transparent',
+                        color: isVisual ? C.text : (isOwn ? 'white' : C.text),
                     }}
                 >
                     <span style={{ fontSize: 20 }} aria-hidden="true">📎</span>
@@ -203,60 +229,88 @@ export function MediaAttachment({ media, isOwn, theme: C = defaultTheme }) {
                     </span>
                 </a>
                 {caption}
-            </span>
+            </div>
         );
     }
 
     if (media.kind === 'video') {
+        const videoSrc = videoPreviewUrl(media.url) || media.url;
         return (
-            <span>
+            <div style={{ display: 'block' }}>
                 {forwarded}
-                <video
-                    src={media.url}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    onError={() => setFailed(true)}
-                    onClick={e => e.stopPropagation()}
-                    style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8, display: 'block' }}
-                />
+                <div style={{ display: 'block', background: '#000' }}>
+                    <video
+                        src={videoSrc}
+                        width={dimensions?.width}
+                        height={dimensions?.height}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        onError={() => setFailed(true)}
+                        onClick={e => e.stopPropagation()}
+                        style={{
+                            display: 'block',
+                            margin: '0 auto',
+                            width: 'auto',
+                            height: 'auto',
+                            maxWidth: '100%',
+                            maxHeight: 'min(520px, 68dvh)',
+                            ...(dimensions?.aspectRatio ? { aspectRatio: dimensions.aspectRatio } : {}),
+                            objectFit: 'contain',
+                            background: '#000',
+                            borderRadius: 0,
+                        }}
+                    />
+                </div>
                 {caption}
-            </span>
+            </div>
         );
     }
 
     if (media.kind === 'audio') {
         return (
-            <span>
+            <div style={{ display: 'block' }}>
                 {forwarded}
                 <AudioMessage src={media.url} isOwn={isOwn} duration={media.duration} theme={C} />
                 {caption}
-            </span>
+            </div>
         );
     }
 
     const label = media.kind === 'gif' ? 'GIF' : 'Photo Attachment';
     const threadSrc = fitted ? (mediaThumbnailUrl(media.url, { kind: media.kind }) || media.url) : media.url;
+    const hasMediaChrome = Boolean(media.caption || media.forwarded);
     return (
-        <span>
+        <div style={{ display: 'block' }}>
             {forwarded}
-            <img
-                src={threadSrc}
-                alt={label}
-                loading="lazy"
-                decoding="async"
-                onError={() => { if (threadSrc !== media.url) setFitted(false); else setFailed(true); }}
-                onClick={e => { e.stopPropagation(); setViewing(true); }}
-                {...{ [ATTACHMENT_ATTRIBUTE]: media.url }}
-                style={{
-                    maxWidth: media.kind === 'gif' ? 260 : '100%',
-                    maxHeight: media.kind === 'gif' ? 260 : 280,
-                    borderRadius: 8, display: 'block', cursor: 'zoom-in',
-                }}
-            />
+            <div style={{ display: 'block', background: hasMediaChrome ? C.bg : 'transparent' }}>
+                <img
+                    src={threadSrc}
+                    alt={label}
+                    width={dimensions?.width}
+                    height={dimensions?.height}
+                    loading="lazy"
+                    decoding="async"
+                    onError={() => { if (threadSrc !== media.url) setFitted(false); else setFailed(true); }}
+                    onClick={e => { e.stopPropagation(); setViewing(true); }}
+                    {...{ [ATTACHMENT_ATTRIBUTE]: media.url }}
+                    style={{
+                        display: 'block',
+                        margin: '0 auto',
+                        width: 'auto',
+                        height: 'auto',
+                        maxWidth: media.kind === 'gif' ? 'min(320px, 100%)' : '100%',
+                        maxHeight: media.kind === 'gif' ? 'min(360px, 60dvh)' : 'min(520px, 68dvh)',
+                        ...(dimensions?.aspectRatio ? { aspectRatio: dimensions.aspectRatio } : {}),
+                        objectFit: 'contain',
+                        borderRadius: 0,
+                        cursor: 'zoom-in',
+                    }}
+                />
+            </div>
             {caption}
             {viewing && <MediaViewer url={media.url} label={label} onClose={() => setViewing(false)} />}
-        </span>
+        </div>
     );
 }
 MediaAttachment.displayName = 'MediaAttachment';
@@ -312,8 +366,19 @@ export function AudioMessage({ src, isOwn, duration: durationProp, theme: C = de
     const audioRef = useRef(null);
     const [playing, setPlaying] = useState(false);
     const [progress, setProgress] = useState(0);
+    const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(durationProp || 0);
+    const [scrubberFocused, setScrubberFocused] = useState(false);
     const animFrameRef = useRef(null);
+
+    useEffect(() => {
+        return () => {
+            if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+            if (audioRef.current) {
+                try { audioRef.current.pause(); } catch { /* unmounting */ }
+            }
+        };
+    }, []);
 
     const togglePlay = (e) => {
         e.stopPropagation();
@@ -321,13 +386,16 @@ export function AudioMessage({ src, isOwn, duration: durationProp, theme: C = de
         if (playing) {
             audioRef.current.pause();
             setPlaying(false);
-            cancelAnimationFrame(animFrameRef.current);
+            if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
         } else {
-            audioRef.current.play().catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+            audioRef.current.play().catch(err => console.warn('[App] Handled promise rejection:', err?.message || err));
             setPlaying(true);
             const tick = () => {
                 if (audioRef.current) {
-                    setProgress(audioRef.current.currentTime / (audioRef.current.duration || 1));
+                    const dur = audioRef.current.duration || duration || 1;
+                    const cur = audioRef.current.currentTime || 0;
+                    setCurrentTime(cur);
+                    setProgress(Math.max(0, Math.min(1, cur / dur)));
                 }
                 animFrameRef.current = requestAnimationFrame(tick);
             };
@@ -335,10 +403,24 @@ export function AudioMessage({ src, isOwn, duration: durationProp, theme: C = de
         }
     };
 
+    const handleSeek = (e) => {
+        e.stopPropagation();
+        const ratio = Math.max(0, Math.min(1, Number(e.target.value) / 1000));
+        const dur = (audioRef.current?.duration && isFinite(audioRef.current.duration))
+            ? audioRef.current.duration
+            : duration;
+        if (audioRef.current && dur > 0) {
+            audioRef.current.currentTime = ratio * dur;
+        }
+        setCurrentTime(dur > 0 ? ratio * dur : 0);
+        setProgress(ratio);
+    };
+
     const handleEnded = () => {
         setPlaying(false);
         setProgress(0);
-        cancelAnimationFrame(animFrameRef.current);
+        setCurrentTime(0);
+        if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
 
     const handleLoadedMetadata = () => {
@@ -361,6 +443,9 @@ export function AudioMessage({ src, isOwn, duration: durationProp, theme: C = de
         })
     );
 
+    const sliderValue = Math.round(progress * 1000);
+    const activeTimeLabel = playing || currentTime > 0 ? formatDur(currentTime) : formatDur(duration);
+
     return (
         <div style={{
             display: 'flex',
@@ -377,6 +462,8 @@ export function AudioMessage({ src, isOwn, duration: durationProp, theme: C = de
                 onLoadedMetadata={handleLoadedMetadata}
             />
             <button
+                type="button"
+                aria-label={playing ? 'Pause Voice Message' : 'Play Voice Message'}
                 onClick={togglePlay}
                 style={{
                     width: 34,
@@ -395,23 +482,33 @@ export function AudioMessage({ src, isOwn, duration: durationProp, theme: C = de
                 onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
             >
                 {playing ? (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="white">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="white" aria-hidden="true">
                         <rect x="6" y="4" width="4" height="16" rx="1" />
                         <rect x="14" y="4" width="4" height="16" rx="1" />
                     </svg>
                 ) : (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="white">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="white" aria-hidden="true">
                         <path d="M8 5v14l11-7z" />
                     </svg>
                 )}
             </button>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 1, height: 24 }}>
+                <div style={{
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    height: 24,
+                    borderRadius: 6,
+                    outline: scrubberFocused ? `2px solid ${isOwn ? '#FFFFFF' : C.blue}` : 'none',
+                    outlineOffset: 3,
+                }}>
                     {bars.current.map((h, i) => {
                         const filled = i / bars.current.length <= progress;
                         return (
                             <div
                                 key={i}
+                                aria-hidden="true"
                                 style={{
                                     width: 3,
                                     height: `${h * 100}%`,
@@ -420,16 +517,39 @@ export function AudioMessage({ src, isOwn, duration: durationProp, theme: C = de
                                         ? (isOwn ? 'white' : C.blue)
                                         : (isOwn ? 'rgba(255,255,255,0.3)' : '#D0D0D0'),
                                     transition: 'background 0.1s',
+                                    pointerEvents: 'none',
                                 }}
                             />
                         );
                     })}
+                    <input
+                        type="range"
+                        min={0}
+                        max={1000}
+                        step={1}
+                        value={sliderValue}
+                        onChange={handleSeek}
+                        onFocus={() => setScrubberFocused(true)}
+                        onBlur={() => setScrubberFocused(false)}
+                        onClick={e => e.stopPropagation()}
+                        aria-label="Voice Message Progress"
+                        aria-valuetext={`${formatDur(currentTime)} Of ${formatDur(duration)}`}
+                        style={{
+                            position: 'absolute',
+                            inset: 0,
+                            width: '100%',
+                            height: '100%',
+                            margin: 0,
+                            opacity: 0,
+                            cursor: 'pointer',
+                        }}
+                    />
                 </div>
                 <span style={{
                     fontSize: 11,
                     color: isOwn ? 'rgba(255,255,255,0.7)' : C.textSec,
                 }}>
-                    {playing ? formatDur(audioRef.current?.currentTime || 0) : formatDur(duration)}
+                    {activeTimeLabel}
                 </span>
             </div>
         </div>
@@ -624,12 +744,36 @@ export function MessageBubble({
         if (longPressFired.current && e?.cancelable) e.preventDefault();
     };
 
+    const [rowHovered, setRowHovered] = useState(false);
+
     useEffect(() => {
         if (!showReactions && !showMenu) return;
         const dismiss = () => { setShowReactions(false); setShowMenu(false); };
-        const t = setTimeout(() => document.addEventListener('click', dismiss), 50);
-        return () => { clearTimeout(t); document.removeEventListener('click', dismiss); };
+        const onKeyDown = (event) => { if (event.key === 'Escape') dismiss(); };
+        const t = setTimeout(() => {
+            document.addEventListener('click', dismiss);
+            document.addEventListener('contextmenu', dismiss);
+            document.addEventListener('keydown', onKeyDown);
+        }, 50);
+        return () => {
+            clearTimeout(t);
+            document.removeEventListener('click', dismiss);
+            document.removeEventListener('contextmenu', dismiss);
+            document.removeEventListener('keydown', onKeyDown);
+        };
     }, [showReactions, showMenu]);
+
+    const handleContextMenu = (e) => {
+        if (status === 'sending') return;
+        const target = e.target;
+        if (target && typeof target.closest === 'function' && target.closest('a, video, input, textarea')) {
+            return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        setShowReactions(true);
+        setShowMenu(true);
+    };
 
     if (!message) return null;
 
@@ -672,6 +816,30 @@ export function MessageBubble({
         return acc;
     }, {});
 
+    const rawBubbleContent = message.content || message.text || '';
+    const strippedBubbleContent = rawBubbleContent.replace(/^\[REPLY:[^\]]+\]\s*/, '');
+    const bubbleMeta = message.media_metadata || message.metadata;
+    const isSpecialCard = isInvoice
+        || (bubbleMeta?.kind === 'cashout_request' && bubbleMeta?.event_kind === 'hold' && bubbleMeta?.cashout_id)
+        || isLiveInvite(strippedBubbleContent)
+        || isCallReceipt(strippedBubbleContent);
+    const parsedVisualMedia = !message.is_deleted && !isSpecialCard
+        ? parseMessageMedia(strippedBubbleContent)
+        : null;
+    const isVisualMedia = Boolean(parsedVisualMedia && isVisualMediaKind(parsedVisualMedia.kind));
+    const mediaDimensions = isVisualMedia ? extractMediaDimensions(bubbleMeta) : null;
+    const isMediaAttachment = Boolean(parsedVisualMedia);
+    const copyableText = isMediaAttachment
+        ? (parsedVisualMedia.caption || '')
+        : (!isSpecialCard ? strippedBubbleContent : '');
+    const canEditMessage = isOwn
+        && !isFinancialDocument
+        && !isSpecialCard
+        && !isMediaAttachment
+        && !message.is_deleted
+        && (Date.now() - new Date(message.created_at).getTime()) < 300000;
+    const showDesktopActions = status !== 'sending' && (rowHovered || showReactions || showMenu);
+
     return (
         <div
             className="sp-message-row"
@@ -687,6 +855,9 @@ export function MessageBubble({
                 position: 'relative',
                 WebkitTouchCallout: 'none',
             }}
+            onPointerEnter={(e) => { if (e.pointerType !== 'touch') setRowHovered(true); }}
+            onPointerLeave={() => setRowHovered(false)}
+            onContextMenu={handleContextMenu}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
@@ -699,7 +870,7 @@ export function MessageBubble({
                 )
             )}
 
-            <div style={{ position: 'relative', maxWidth: '70%' }}>
+            <div style={{ position: 'relative', maxWidth: isVisualMedia ? 'min(400px, 78%)' : '70%', minWidth: 0 }}>
                 {showReactions && status !== 'sending' && (
                     <div style={{
                         position: 'absolute',
@@ -775,7 +946,7 @@ export function MessageBubble({
                         borderRadius: 8,
                         boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
                         overflow: 'hidden',
-                        zIndex: 20,
+                        zIndex: 60,
                         minWidth: 180,
                     }}>
                         {onSave && !message.is_deleted && !String(message.id).startsWith('temp-') && (
@@ -785,11 +956,10 @@ export function MessageBubble({
                                 {isSaved ? 'Remove Saved Message' : 'Save Message'}
                             </button>
                         )}
-                        {!message.is_deleted && (
+                        {!message.is_deleted && copyableText && (
                             <button
                                 onClick={() => {
-                                    const text = message.content || message.text || '';
-                                    navigator.clipboard?.writeText(text).then(() => {
+                                    navigator.clipboard?.writeText(copyableText).then(() => {
                                         if (navigator.vibrate) navigator.vibrate(10);
                                     }).catch(e => console.warn('[App] Handled exception:', e?.message || e));
                                     setShowMenu(false);
@@ -828,7 +998,7 @@ export function MessageBubble({
                             onMouseEnter={e => e.currentTarget.style.background = C.hoverBg}
                             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                         >Delete For Me</button>
-                        {isOwn && !isFinancialDocument && !message.is_deleted && (Date.now() - new Date(message.created_at).getTime()) < 300000 && (
+                        {canEditMessage && (
                             <button
                                 onClick={() => {
                                     onEdit?.(message);
@@ -936,29 +1106,51 @@ export function MessageBubble({
                     </div>
                 )}
 
-                <div data-user-content style={{
-                    padding: isInvoice ? 0 : '8px 12px',
-                    borderRadius: 18,
-                    background: isInvoice ? 'transparent' : isOwn ? C.ownBubble : (senderIsVip ? 'linear-gradient(135deg, rgba(255,215,0,0.08), rgba(255,215,0,0.03))' : C.otherBubble),
-                    color: isOwn ? 'white' : C.text,
-                    fontSize: 15,
-                    lineHeight: 1.4,
-                    borderBottomRightRadius: isOwn && !isLastInGroup ? 4 : 18,
-                    borderBottomLeftRadius: !isOwn && !isLastInGroup ? 4 : 18,
-                    wordBreak: 'break-word',
-                    overflow: 'hidden',
-                    ...(senderIsVip && !isOwn ? {
-                        borderLeft: '3px solid #FFD700',
-                        boxShadow: '0 0 6px rgba(255,215,0,0.15)',
-                    } : {}),
-                }}>
+                <div
+                    data-user-content
+                    data-media-frame={isVisualMedia ? parsedVisualMedia.kind : undefined}
+                    style={{
+                        padding: isInvoice || isVisualMedia ? 0 : '8px 12px',
+                        borderRadius: isVisualMedia ? 14 : 18,
+                        background: isInvoice || isVisualMedia
+                            ? 'transparent'
+                            : isOwn
+                                ? C.ownBubble
+                                : (senderIsVip ? 'linear-gradient(135deg, rgba(255,215,0,0.08), rgba(255,215,0,0.03))' : C.otherBubble),
+                        border: isVisualMedia ? `1px solid ${C.border}` : undefined,
+                        color: isOwn ? 'white' : C.text,
+                        fontSize: 15,
+                        lineHeight: 1.4,
+                        borderBottomRightRadius: isOwn && !isLastInGroup ? 4 : (isVisualMedia ? 14 : 18),
+                        borderBottomLeftRadius: !isOwn && !isLastInGroup ? 4 : (isVisualMedia ? 14 : 18),
+                        wordBreak: 'break-word',
+                        overflow: 'hidden',
+                        ...(senderIsVip && !isOwn && !isVisualMedia ? {
+                            borderLeft: '3px solid #FFD700',
+                            boxShadow: '0 0 6px rgba(255,215,0,0.15)',
+                        } : {}),
+                    }}
+                >
                     {(() => {
                         const content = message.content || message.text || '';
                         const replyMatch = content.match(/^\[REPLY:([^\]]+)\]/);
                         if (replyMatch) {
                             const replyText = replyMatch[1];
                             return (
-                                <div style={{
+                                <div style={isVisualMedia ? {
+                                    padding: '8px 10px',
+                                    marginBottom: 0,
+                                    borderLeft: `3px solid ${C.blue}`,
+                                    borderBottom: `1px solid ${C.border}`,
+                                    background: C.bg,
+                                    fontSize: 12,
+                                    lineHeight: 1.3,
+                                    color: C.textSec,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                    maxWidth: '100%',
+                                } : {
                                     padding: '6px 10px',
                                     marginBottom: 6,
                                     borderLeft: `3px solid ${isOwn ? 'rgba(255,255,255,0.5)' : C.blue}`,
@@ -1104,7 +1296,7 @@ export function MessageBubble({
                         // Photos, videos, GIFs and voice notes — current and
                         // retired payloads alike — go through the one dialect.
                         const media = parseMessageMedia(content);
-                        if (media) return <MediaAttachment media={media} isOwn={isOwn} theme={C} />;
+                        if (media) return <MediaAttachment media={media} dimensions={mediaDimensions} isOwn={isOwn} theme={C} />;
 
                         // A Reliability Controller body is a list of lines. Only
                         // a message entitled to the controls keeps its breaks.
@@ -1147,6 +1339,113 @@ export function MessageBubble({
                             theme={C} />;
                     })()}
                 </div>
+
+                {status !== 'sending' && (
+                    <div
+                        data-message-actions
+                        className="sp-message-actions"
+                        style={{
+                            position: 'absolute',
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            [isOwn ? 'right' : 'left']: 'calc(100% + 6px)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 2,
+                            padding: '2px 4px',
+                            borderRadius: 16,
+                            background: C.card,
+                            border: `1px solid ${C.border}`,
+                            boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                            zIndex: 15,
+                            opacity: showDesktopActions ? 1 : 0,
+                            pointerEvents: showDesktopActions ? 'auto' : 'none',
+                            transition: 'opacity 0.14s ease',
+                        }}
+                        onFocus={() => setRowHovered(true)}
+                        onBlur={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget)) setRowHovered(false);
+                        }}
+                    >
+                        <button
+                            type="button"
+                            aria-label="React To Message"
+                            aria-expanded={showReactions}
+                            title="React"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setShowMenu(false);
+                                setShowReactions(prev => !prev);
+                            }}
+                            style={{
+                                width: 28,
+                                height: 28,
+                                borderRadius: '50%',
+                                border: 'none',
+                                background: showReactions ? C.hoverBg : 'transparent',
+                                color: C.textSec,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: 15,
+                                padding: 0,
+                            }}
+                        >☺</button>
+                        {!message.is_deleted && onReply && (
+                            <button
+                                type="button"
+                                aria-label="Reply To Message"
+                                title="Reply"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setShowReactions(false);
+                                    setShowMenu(false);
+                                    onReply(message);
+                                }}
+                                style={{
+                                    width: 28,
+                                    height: 28,
+                                    borderRadius: '50%',
+                                    border: 'none',
+                                    background: 'transparent',
+                                    color: C.textSec,
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: 15,
+                                    padding: 0,
+                                }}
+                            >↩</button>
+                        )}
+                        <button
+                            type="button"
+                            aria-label="More Message Actions"
+                            aria-expanded={showMenu}
+                            title="More"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setShowReactions(false);
+                                setShowMenu(prev => !prev);
+                            }}
+                            style={{
+                                width: 28,
+                                height: 28,
+                                borderRadius: '50%',
+                                border: 'none',
+                                background: showMenu ? C.hoverBg : 'transparent',
+                                color: C.textSec,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: 15,
+                                padding: 0,
+                            }}
+                        >⋯</button>
+                    </div>
+                )}
 
                 {reactions.length > 0 && (
                     <div style={{

@@ -8,7 +8,7 @@
  */
 
 // TRAIN-CSS-TOKENS-BATCH5-10 — hex sweep batch 5: literals routed to --sp-* tokens
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -20,16 +20,24 @@ import {
   buildCustomTrainingArenaHref,
   resolveCustomTrainingLaunch,
 } from '../../../src/lib/training/customTrainingLaunchContract.mjs';
+import { encodeSharedDrillPack } from '../../../src/lib/training/trainingPresets.mjs';
+
+
+
+
+import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
+import st from '../../../src/styles/training/study-tools.module.css';
+import { createResilientWebSocketTransport, hardenSupabaseRealtime } from '../../../src/lib/realtimeTransportGuard';
 
 let _supabase = null;
 function getSupabase() {
   if (typeof window === 'undefined') return null;
   if (!_supabase) {
     const { createClient } = require('@supabase/supabase-js');
-    _supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    );
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    const key = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+    if (!url || !key) return null;
+    _supabase = typeof window !== 'undefined' ? hardenSupabaseRealtime(createClient(url, key, { realtime: { transport: createResilientWebSocketTransport() } })) : null;
   }
   return _supabase;
 }
@@ -82,7 +90,7 @@ const PRESETS = [
       stackDepth: 100,
       scenarios: ['3bet_pot'],
     },
-    color: 'var(--sp-accent-purple)',
+    color: '#86daff',
   },
   {
     id: 'cbet-spots',
@@ -97,7 +105,7 @@ const PRESETS = [
       stackDepth: 100,
       scenarios: ['cbet'],
     },
-    color: 'var(--sp-accent-orange)',
+    color: '#86daff',
   },
   {
     id: 'mtt-push-fold',
@@ -128,7 +136,7 @@ const PRESETS = [
       stackDepth: 100,
       scenarios: ['river'],
     },
-    color: 'var(--sp-accent-amber)',
+    color: '#86daff',
   },
   {
     id: 'plo4-pot-limit',
@@ -160,7 +168,56 @@ const PRESETS = [
       stackDepth: 100,
       scenarios: ['cbet'],
     },
-    color: 'var(--sp-accent-purple)',
+    color: '#86daff',
+  },
+  {
+    id: 'plo6-double-board-prep',
+    name: 'PLO6 Double-Board Prep',
+    desc: '6-Card PLO nut-exclusivity, blocker pressure, and pot-limit math',
+    config: {
+      format: 'cash',
+      variant: 'plo6',
+      positions: ['BTN'],
+      streets: ['flop'],
+      stackMin: 100,
+      stackMax: 100,
+      stackDepth: 100,
+      scenarios: ['cbet'],
+    },
+    color: '#86daff',
+  },
+  {
+    id: 'plo8_scoop_quartering_defense',
+    name: 'PLO8 Scoop & Quartering Defense',
+    desc: '4-Card Omaha Hi-Lo 8-or-Better two-way scoop and nut-low protection',
+    config: {
+      format: 'cash',
+      variant: 'plo8',
+      positions: ['BTN'],
+      streets: ['flop'],
+      stackMin: 100,
+      stackMax: 100,
+      stackDepth: 100,
+      scenarios: ['plo8_scoop'],
+    },
+    color: 'var(--sp-accent-green)',
+  },
+  {
+    id: 'fixed_limit_cap_geometry',
+    name: 'Fixed-Limit Cap & Turn Geometry',
+    desc: 'Fixed-Limit 1 BB small-bet / 2 BB big-bet transitions and 4-raise caps',
+    config: {
+      format: 'cash',
+      variant: 'nlh',
+      bettingStructure: 'fixed_limit',
+      positions: ['BTN'],
+      streets: ['turn'],
+      stackMin: 60,
+      stackMax: 60,
+      stackDepth: 60,
+      scenarios: ['fixed_limit_cap'],
+    },
+    color: 'var(--sp-accent-blue)',
   },
 ];
 
@@ -175,6 +232,7 @@ const DRILL_VARIANTS = [
   { id: 'plo4', label: 'PLO4' },
   { id: 'plo5', label: 'PLO5' },
   { id: 'plo6', label: 'PLO6' },
+  { id: 'plo8', label: 'PLO8' },
 ];
 
 const STACK_DEPTHS = {
@@ -196,23 +254,15 @@ const STREETS = [
 // CHIP BUTTON
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
-function Chip({ label, selected, onClick, color = 'var(--sp-accent-cyan)', ...rest }) {
+function Chip({ label, selected, onClick, color: _color, ...rest }) {
   return (
     <motion.button
+      type="button"
       whileTap={{ scale: 0.95 }}
       onClick={onClick}
+      aria-pressed={Boolean(selected)}
+      className="sd-button"
       {...rest}
-      style={{
-        padding: '8px 16px',
-        borderRadius: 8,
-        border: `1px solid ${selected ? `${color}55` : 'rgba(255,255,255,0.08)'}`,
-        background: selected ? `${color}15` : 'rgba(255,255,255,0.03)',
-        color: selected ? color : 'var(--sp-fg-muted)',
-        fontSize: 13,
-        fontWeight: 600,
-        cursor: 'pointer',
-        transition: 'all 0.15s ease',
-      }}
     >
       {label}
     </motion.button>
@@ -233,15 +283,70 @@ export default function DrillBuilderPage() {
   const [selectedStreets, setSelectedStreets] = useState([]);
   const [stackDepth, setStackDepth] = useState(100);
   const [savedDrills, setSavedDrills] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [sharedPackCopied, setSharedPackCopied] = useState(false);
+
+  const sharedDrillPackToken = useMemo(
+    () =>
+      encodeSharedDrillPack({
+        title: drillName.trim() || `${variant.toUpperCase()} ${format.toUpperCase()} Study Pack`,
+        format,
+        variant,
+        heroPosition: selectedPositions[0] || 'BTN',
+        targetStreet: selectedStreets[0] || 'flop',
+        stackDepthBb: stackDepth,
+        questionsCount: 10,
+      }),
+    [drillName, format, variant, selectedPositions, selectedStreets, stackDepth],
+  );
+
+  const copySharedDrillPackLink = async () => {
+    const baseHref = buildCustomTrainingArenaHref(
+      {
+        format,
+        variant,
+        positions: selectedPositions,
+        streets: selectedStreets,
+        stackDepth,
+      },
+      'shared-drill-pack',
+    );
+    const sep = baseHref.includes('?') ? '&' : '?';
+    const relativeUrl = `${baseHref}${sep}pack=${encodeURIComponent(sharedDrillPackToken)}`;
+    const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${relativeUrl}` : relativeUrl;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(fullUrl);
+      }
+    } catch (_) {
+      /* ignore clipboard restrictions */
+    }
+    setSharedPackCopied(true);
+    setTimeout(() => setSharedPackCopied(false), 2600);
+  };
+
+
+
 
   // Load saved drills
   const loadDrills = async () => {
-    if (!getSupabase()) return;
+    setLoading(true);
+    if (!getSupabase()) {
+      setLoading(false);
+      return;
+    }
     try {
+      const { data: sessionData } = await getSupabase().auth.getSession();
+      if (!sessionData?.session?.user) {
+        return;
+      }
       const { data: userData, error: userError } = await getSupabase().auth.getUser();
-      if (userError) throw userError;
+      if (userError) {
+        if (/session missing/i.test(userError?.message || '')) return;
+        throw userError;
+      }
       if (!userData?.user) {
         setSaveError('Sign In To Load Saved Drills.');
         return;
@@ -257,6 +362,8 @@ export default function DrillBuilderPage() {
     } catch (e) {
       console.warn('[DrillBuilder] Load error:', e?.message || e);
       setSaveError('Saved Drills Could Not Be Loaded. Retry The Page Before Editing Them.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -301,6 +408,8 @@ export default function DrillBuilderPage() {
     try {
       const client = getSupabase();
       if (!client) throw new Error('Training Storage Is Unavailable.');
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session?.user) throw new Error('Sign In To Save A Drill.');
       const { data: userData, error: userError } = await client.auth.getUser();
       if (userError) throw userError;
       if (!userData?.user) throw new Error('Sign In To Save A Drill.');
@@ -352,157 +461,53 @@ export default function DrillBuilderPage() {
         description="Build Custom GTO Poker Practice Drills Filtered By Table Position, Street Focus, Stack Depth, And Pot Type To Target Specific Game Leaks On Smarter.Poker."
         canonical="/hub/training/drill-builder"
       />
-      <div
-        style={{
-          minHeight: '100dvh', paddingBottom: 70, width: '100%', maxWidth: '100vw', overflowX: 'clip', boxSizing: 'border-box',
-          background: 'linear-gradient(180deg, #0a0a1a 0%, #0f172a 50%, #0a0a1a 100%)',
-          color: 'var(--sp-fg)',
-          fontFamily: "'Inter', -apple-system, sans-serif",
-        }}
-      >
-        {/* Header */}
-        <div
-          style={{
-            padding: '16px 20px',
-            borderBottom: '1px solid rgba(255,255,255,0.06)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-          }}
-        >
-          <button
-            onClick={() => router.push('/hub/training')}
-            style={{
-              background: 'rgba(255,255,255,0.05)',
-              border: 'none',
-              color: 'var(--sp-fg-muted)',
-              fontSize: 18,
-              cursor: 'pointer',
-              width: 36,
-              height: 36,
-              borderRadius: 8,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            \U2190
-          </button>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--sp-fg)' }}>
-              Custom Drill Builder
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--sp-fg-dim)' }}>Create Focused Practice Sessions</div>
-          </div>
-        </div>
+      <div className={st.shell}>
+        <TrainingPageHead slug="training-drill-builder" note="Create Focused Practice Sessions" />
 
-        <div style={{ padding: '20px 16px', maxWidth: 600, margin: '0 auto' }}>
+        <div className={st.page}>
           {saveError && (
-            <div role="alert" style={{
-              marginBottom: 14, padding: '10px 12px', borderRadius: 8,
-              border: '1px solid rgba(248,113,113,0.35)',
-              background: 'rgba(127,29,29,0.14)', color: '#fca5a5', fontSize: 12,
-            }}>
+            <div role="alert" className={st.error}>
               {saveError}
             </div>
           )}
           {/* Quick Presets */}
-          <div style={{ marginBottom: 24 }}>
-            <div
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: 'var(--sp-fg-dim)',
-                textTransform: 'uppercase',
-                letterSpacing: 1,
-                marginBottom: 10,
-              }}
-            >
-              Quick Presets
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+          <section className={`sd-panel ${st.panel}`} aria-labelledby="drill-presets-title">
+            <h2 id="drill-presets-title" className={st.title}>Quick Presets</h2>
+            <div className={st.presetGrid}>
               {PRESETS.map((preset) => (
                 <motion.button
                   key={preset.id}
+                  type="button"
                   whileTap={{ scale: 0.97 }}
                   onClick={() => applyPreset(preset)}
-                  style={{
-                    padding: '14px 12px',
-                    borderRadius: 10,
-                    textAlign: 'left',
-                    background: 'rgba(0,0,0,0.2)',
-                    border: `1px solid ${preset.color}22`,
-                    cursor: 'pointer',
-                  }}
+                  aria-pressed={drillName === preset.name}
+                  className={`sd-button ${st.presetButton}`}
                 >
-                  <div
-                    style={{ fontSize: 13, fontWeight: 700, color: preset.color, marginBottom: 2 }}
-                  >
-                    {preset.name}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--sp-fg-dim)' }}>{preset.desc}</div>
+                  <span className={st.presetName}>{preset.name}</span>
+                  <span className={st.presetDesc}>{preset.desc}</span>
                 </motion.button>
               ))}
             </div>
-          </div>
+          </section>
 
           {/* Custom Builder */}
-          <div
-            style={{
-              padding: '20px 16px',
-              borderRadius: 12,
-              background: 'rgba(0,0,0,0.2)',
-              border: '1px solid rgba(255,255,255,0.05)',
-              marginBottom: 24,
-            }}
-          >
+          <section className={`sd-panel ${st.panel}`} aria-labelledby="drill-custom-title">
+            <h2 id="drill-custom-title" className={st.title}>Custom Drill</h2>
             {/* Drill Name */}
-            <div style={{ marginBottom: 16 }}>
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--sp-fg-dim)',
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  marginBottom: 6,
-                }}
-              >
-                Drill Name
-              </div>
+            <label className={st.field}>
+              <span className={st.label}>Drill Name</span>
               <input
                 value={drillName}
                 onChange={(e) => setDrillName(e.target.value)}
-                placeholder="e.g., SB vs BB 3-Bet Defense"
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  borderRadius: 8,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  color: 'var(--sp-fg)',
-                  fontSize: 13,
-                  outline: 'none',
-                  fontFamily: "'Inter', -apple-system, sans-serif",
-                }}
+                placeholder="Example: SB Vs BB 3-Bet Defense"
+                className={st.input}
               />
-            </div>
+            </label>
 
             {/* Format */}
-            <div style={{ marginBottom: 16 }}>
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--sp-fg-dim)',
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  marginBottom: 6,
-                }}
-              >
-                Format
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+            <fieldset className={st.fieldset}>
+              <legend className={st.label}>Format</legend>
+              <div className={st.chips}>
                 {FORMATS.map((f) => (
                   <Chip
                     key={f.id}
@@ -512,23 +517,12 @@ export default function DrillBuilderPage() {
                   />
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             {/* Game Variant */}
-            <div data-drill-variant-selector="true" style={{ marginBottom: 16 }}>
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--sp-fg-dim)',
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  marginBottom: 6,
-                }}
-              >
-                Variant
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <fieldset className={st.fieldset} data-drill-variant-selector="true">
+              <legend className={st.label}>Variant</legend>
+              <div className={st.chips}>
                 {DRILL_VARIANTS.map((v) => (
                   <Chip
                     key={v.id}
@@ -536,202 +530,133 @@ export default function DrillBuilderPage() {
                     label={v.label}
                     selected={variant === v.id}
                     onClick={() => setVariant(v.id)}
-                    color="#06b6d4"
                   />
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             {/* Positions */}
-            <div style={{ marginBottom: 16 }}>
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--sp-fg-dim)',
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  marginBottom: 6,
-                }}
-              >
-                Position (Choose One Or Leave Empty For Any)
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <fieldset className={st.fieldset}>
+              <legend className={st.label}>Position (Choose One Or Leave Empty For Any)</legend>
+              <div className={st.chips}>
                 {POSITIONS.map((pos) => (
                   <Chip
                     key={pos}
                     label={pos}
                     selected={selectedPositions.includes(pos)}
                     onClick={() => togglePosition(pos)}
-                    color="#a855f7"
                   />
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             {/* Streets */}
-            <div style={{ marginBottom: 16 }}>
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--sp-fg-dim)',
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  marginBottom: 6,
-                }}
-              >
-                Street (Choose One Or Leave Empty For All)
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+            <fieldset className={st.fieldset}>
+              <legend className={st.label}>Street (Choose One Or Leave Empty For All)</legend>
+              <div className={st.chips}>
                 {STREETS.map((s) => (
                   <Chip
                     key={s.id}
                     label={s.label}
                     selected={selectedStreets.includes(s.id)}
                     onClick={() => toggleStreet(s.id)}
-                    color="#22c55e"
                   />
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             {/* Exact supported stack */}
-            <div style={{ marginBottom: 16 }}>
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--sp-fg-dim)',
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  marginBottom: 6,
-                }}
-              >
-                Stack Depth (Big Blinds)
-              </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <fieldset className={st.fieldset}>
+              <legend className={st.label}>Stack Depth (Big Blinds)</legend>
+              <div className={st.chips}>
                 {STACK_DEPTHS[format].map((depth) => (
                   <Chip
                     key={depth}
                     label={`${depth}BB`}
                     selected={stackDepth === depth}
                     onClick={() => setStackDepth(depth)}
-                    color="var(--sp-accent-amber)"
                   />
                 ))}
               </div>
-            </div>
+            </fieldset>
 
+            <hr className={st.divider} />
             {/* Actions */}
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className={st.actions}>
               <motion.button
+                type="button"
                 whileTap={{ scale: 0.97 }}
                 onClick={saveDrill}
                 disabled={saving || !drillName.trim()}
-                style={{
-                  flex: 1,
-                  padding: '12px 0',
-                  borderRadius: 10,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'rgba(255,255,255,0.05)',
-                  color: drillName.trim() ? 'var(--sp-fg)' : 'var(--sp-fg-faint)',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
+                className="sd-button"
               >
                 {saving ? 'Saving...' : 'Save Drill'}
               </motion.button>
               <motion.button
                 whileTap={{ scale: 0.97 }}
-                onClick={() =>
-                  startDrill({
-                    format,
-                    variant,
-                    positions: selectedPositions,
-                    streets: selectedStreets,
-                    stackDepth,
-                  })
-                }
-                style={{
-                  flex: 1,
-                  padding: '12px 0',
-                  borderRadius: 10,
-                  border: '1px solid rgba(0,212,255,0.3)',
-                  background:
-                    'linear-gradient(180deg, rgba(0,212,255,0.15) 0%, rgba(0,212,255,0.05) 100%)',
-                  color: 'var(--sp-accent-cyan)',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
+                type="button"
+                data-copy-shared-drill-pack="true"
+                data-shared-pack-token={sharedDrillPackToken}
+                onClick={copySharedDrillPackLink}
+                className="sd-button"
               >
-                Start Drill
+                {sharedPackCopied ? 'Shared Pack Link Copied!' : 'Copy Shared Drill Pack Link'}
               </motion.button>
             </div>
-          </div>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              data-launch-club-arena-cta="true"
+              onClick={() =>
+                startDrill({
+                  format,
+                  variant,
+                  positions: selectedPositions,
+                  streets: selectedStreets,
+                  stackDepth,
+                })
+              }
+              className={`sd-button sd-primary ${st.block}`}
+            >
+              Start Drill
+            </motion.button>
+          </section>
+
+          {loading && (
+            <div role="status" className={st.small}>
+              Loading Saved Drills...
+            </div>
+          )}
 
           {/* Saved Drills */}
           {savedDrills.length > 0 && (
-            <div>
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--sp-fg-dim)',
-                  textTransform: 'uppercase',
-                  letterSpacing: 1,
-                  marginBottom: 10,
-                }}
-              >
-                Saved Drills
-              </div>
+            <section className={`sd-panel ${st.panel}`} aria-labelledby="drill-saved-title">
+              <h2 id="drill-saved-title" className={st.title}>Saved Drills</h2>
+              <div className={st.list}>
               {savedDrills.map((drill, i) => (
                 <motion.button
                   key={drill.id || i}
+                  type="button"
                   whileTap={{ scale: 0.98 }}
                   onClick={() => startDrill(drill.config)}
-                  style={{
-                    width: '100%',
-                    padding: '14px',
-                    borderRadius: 10,
-                    marginBottom: 8,
-                    background: 'rgba(0,0,0,0.2)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
+                  className={`sd-button ${st.savedRow}`}
                 >
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--sp-fg)' }}>
+                  <span className={st.savedText}>
+                    <span className={st.presetName}>
                       {drill.title || drill.name}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--sp-fg-dim)', marginTop: 2 }}>
+                    </span>
+                    <span className={st.presetDesc}>
                       {drill.config?.format?.toUpperCase()} |{' '}
+                      {drill.config?.variant?.toUpperCase() || 'NLH'} |{' '}
                       {(drill.config?.positions || []).join(', ') || 'All Positions'} |{' '}
                       {(drill.config?.streets || []).join(', ') || 'All Streets'}
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      padding: '4px 12px',
-                      borderRadius: 6,
-                      background: 'rgba(0,212,255,0.08)',
-                      border: '1px solid rgba(0,212,255,0.15)',
-                      color: 'var(--sp-accent-cyan)',
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
-                    Play
+                    </span>
                   </span>
+                  <span className={st.tag}>Play</span>
                 </motion.button>
               ))}
-            </div>
+              </div>
+            </section>
           )}
         </div>
       </div>

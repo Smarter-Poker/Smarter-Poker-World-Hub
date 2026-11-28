@@ -19,11 +19,57 @@
  * and the message falls back to plain text rather than reaching an <img src>.
  */
 
+import { isLiveInvite } from './liveInvite.mjs';
+import { isCallReceipt, describeCallReceipt } from './callReceipt.mjs';
+
 export const MEDIA_KINDS = ['image', 'video', 'gif', 'audio'];
+export const VISUAL_MEDIA_KINDS = ['image', 'video', 'gif'];
 
 const MARKER_BY_KIND = { image: 'Image', video: 'Video', gif: 'GIF', audio: 'Audio' };
 const KIND_BY_MARKER = { image: 'image', video: 'video', gif: 'gif', audio: 'audio' };
 const LABEL_BY_KIND = { image: 'Photo', video: 'Video', gif: 'GIF', audio: 'Voice Message' };
+const UPLOAD_EXT_MIME = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+    gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif',
+    mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v',
+    webm: 'video/webm', avi: 'video/x-msvideo', '3gp': 'video/3gpp',
+    '3g2': 'video/3gpp2', hevc: 'video/hevc', mkv: 'video/x-matroska',
+};
+const BLOCKED_UPLOAD_MIMES = new Set(['image/svg+xml']);
+
+/** True when an attachment renders as visual media (1px frameless card, no thick bubble padding). */
+export function isVisualMediaKind(kind) {
+    return VISUAL_MEDIA_KINDS.includes(kind);
+}
+
+/**
+ * Resolve a browser File's upload kind and MIME type, with extension fallback
+ * for iOS Photo Library picks that omit file.type or report application/octet-stream.
+ */
+export function resolveUploadMedia(file) {
+    if (!file) return null;
+    const rawMime = String(file.type || '').split(';')[0].trim().toLowerCase();
+    let mimeType = rawMime;
+    if (!mimeType || mimeType === 'application/octet-stream') {
+        const ext = String(file.name || '').split('.').pop().toLowerCase();
+        mimeType = UPLOAD_EXT_MIME[ext] || '';
+    }
+    if (!mimeType || BLOCKED_UPLOAD_MIMES.has(mimeType)) return null;
+    if (mimeType.startsWith('image/')) return { kind: 'image', mimeType };
+    if (mimeType.startsWith('video/')) return { kind: 'video', mimeType };
+    return null;
+}
+
+/**
+ * Append the iOS Safari first-frame media fragment (#t=0.001) to safe https
+ * video URLs so uploaded videos render a decoded first frame instead of a blank box.
+ */
+export function videoPreviewUrl(url) {
+    if (!isSafeMediaUrl(url)) return null;
+    const trimmed = url.trim();
+    if (/^blob:/i.test(trimmed) || trimmed.includes('#')) return trimmed;
+    return `${trimmed}#t=0.001`;
+}
 
 const MAX_URL_LENGTH = 2048;
 const FORWARD_PREFIX = '[Forwarded] ';
@@ -58,12 +104,103 @@ function normalizedDuration(value) {
 }
 
 /** The single writer. Returns null rather than emitting an unsafe message. */
-export function encodeMessageMedia({ kind, url, duration } = {}) {
+export function encodeMessageMedia({ kind, url, duration, caption } = {}) {
     const marker = MARKER_BY_KIND[kind];
     if (!marker || !isSafeMediaUrl(url)) return null;
-    const body = `[${marker}](${url.trim()})`;
-    if (kind !== 'audio') return body;
-    return `${body}|dur:${normalizedDuration(duration)}`;
+    const base = `[${marker}](${url.trim()})`;
+    const body = kind === 'audio' ? `${base}|dur:${normalizedDuration(duration)}` : base;
+    const cleanCaption = typeof caption === 'string'
+        ? caption.replace(/\r\n?/g, '\n').trim()
+        : '';
+    if (!cleanCaption) return body;
+    return `${body} ${cleanCaption}`;
+}
+
+const VOICE_MIME_CANDIDATES = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4;codecs=mp4a.40.2',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+    'audio/ogg',
+];
+
+/**
+ * Pick the best MediaRecorder MIME type supported by the current browser.
+ * Returns '' when the browser should choose its native default (e.g. older iOS Safari).
+ */
+export function selectVoiceRecordingMime(isTypeSupported) {
+    if (typeof isTypeSupported !== 'function') return '';
+    for (const candidate of VOICE_MIME_CANDIDATES) {
+        try {
+            if (isTypeSupported(candidate)) return candidate;
+        } catch {
+            /* ignore unsupported check */
+        }
+    }
+    return '';
+}
+
+/**
+ * Map a recorded MediaRecorder MIME type to an upload-url-allowed MIME and extension.
+ */
+export function resolveVoiceUploadMeta(rawMime = '') {
+    const clean = String(rawMime || '').split(';')[0].trim().toLowerCase();
+    if (clean === 'audio/mp4' || clean === 'audio/x-m4a' || clean === 'audio/m4a') {
+        return { mimeType: 'audio/mp4', ext: 'm4a' };
+    }
+    if (clean === 'audio/aac') return { mimeType: 'audio/aac', ext: 'aac' };
+    if (clean === 'audio/ogg') return { mimeType: 'audio/ogg', ext: 'ogg' };
+    if (clean === 'audio/mpeg') return { mimeType: 'audio/mpeg', ext: 'mp3' };
+    if (clean === 'audio/wav') return { mimeType: 'audio/wav', ext: 'wav' };
+    return { mimeType: 'audio/webm', ext: 'webm' };
+}
+
+const MIN_MEDIA_ASPECT = 0.25;
+const MAX_MEDIA_ASPECT = 4;
+
+/**
+ * Extract validated positive pixel dimensions and a clamped CSS aspect ratio
+ * from a message's media_metadata so visual frames reserve space before decode
+ * without layout shift (CLS).
+ */
+export function extractMediaDimensions(meta) {
+    if (!meta || typeof meta !== 'object') return null;
+    const width = Number(meta.media_width ?? meta.width);
+    const height = Number(meta.media_height ?? meta.height);
+    if (!Number.isFinite(width) || !Number.isFinite(height)) return null;
+    const w = Math.round(width);
+    const h = Math.round(height);
+    if (w < 16 || h < 16 || w > 16384 || h > 16384) return null;
+    const ratio = w / h;
+    if (!Number.isFinite(ratio) || ratio < MIN_MEDIA_ASPECT || ratio > MAX_MEDIA_ASPECT) return null;
+    return { width: w, height: h, aspectRatio: `${w} / ${h}` };
+}
+
+/**
+ * Extract all visual media items (photos, GIFs, videos) from a thread's
+ * message list for the Shared Media gallery drawer, newest first.
+ */
+export function extractSharedThreadMedia(messages) {
+    if (!Array.isArray(messages)) return [];
+    const items = [];
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+        const message = messages[i];
+        if (!message || message.is_deleted || message.message_type === 'invoice') continue;
+        const content = String(message.content || message.text || '');
+        const parsed = parseMessageMedia(content);
+        if (!parsed || !isVisualMediaKind(parsed.kind)) continue;
+        items.push({
+            id: message.id || `${parsed.kind}-${i}`,
+            kind: parsed.kind,
+            url: parsed.url,
+            caption: parsed.caption || '',
+            createdAt: message.created_at || message.timestamp || null,
+            sender: message.profiles || null,
+            dimensions: extractMediaDimensions(message.media_metadata || message.metadata),
+        });
+    }
+    return items;
 }
 
 function fromLegacyMedia(rest) {
@@ -79,6 +216,55 @@ function fromLegacyMedia(rest) {
     return isSafeMediaUrl(url) ? { kind, url: String(url).trim(), duration: 0, caption: '' } : null;
 }
 
+/** Strip leading [REPLY:...] header, returning { replyQuote, body }. */
+export function extractReplyPrefix(content) {
+    if (typeof content !== 'string') return { replyQuote: null, body: '' };
+    const match = /^\[REPLY:([^\]]+)\]\s*/.exec(content);
+    if (!match) return { replyQuote: null, body: content };
+    return { replyQuote: match[1].trim(), body: content.slice(match[0].length) };
+}
+
+/** Strip repeated leading [Forwarded] prefixes so forwarding never double-wraps. */
+export function stripForwardPrefix(content) {
+    if (typeof content !== 'string') return '';
+    let text = content.trim();
+    while (text.startsWith(FORWARD_PREFIX)) {
+        text = text.slice(FORWARD_PREFIX.length).trim();
+    }
+    return text;
+}
+
+/**
+ * Plain-text quote safe to embed inside [REPLY:...].
+ * Media attachments resolve to their human label (never raw `[Image](url)` whose
+ * inner `]` would prematurely terminate `[REPLY:...]` and corrupt the message).
+ */
+export function formatReplyQuote(content, maxLength = 80) {
+    const raw = extractReplyPrefix(String(content || '')).body.trim();
+    if (!raw) return 'Attachment';
+    const media = parseMessageMedia(raw);
+    let summary;
+    if (media) {
+        const label = mediaPreviewLabel(media.kind);
+        summary = media.caption ? `${label}: ${media.caption}` : label;
+    } else if (isLiveInvite(raw)) {
+        summary = 'Live Stream Invite';
+    } else if (isCallReceipt(raw)) {
+        summary = describeCallReceipt(raw);
+    } else {
+        summary = stripForwardPrefix(raw);
+    }
+    const safe = summary.replace(/[\r\n]+/g, ' ').replace(/\]/g, '').replace(/\s+/g, ' ').trim();
+    if (!safe) return 'Attachment';
+    return maxLength > 0 && safe.length > maxLength ? safe.slice(0, maxLength).trimEnd() : safe;
+}
+
+/** True when a message payload is structured (media, call receipt, live invite) and must not be edited as plain text. */
+export function isStructuredMessageContent(content) {
+    const raw = extractReplyPrefix(String(content || '')).body.trim();
+    return Boolean(parseMessageMedia(raw) || isLiveInvite(raw) || isCallReceipt(raw));
+}
+
 /**
  * The single reader. Returns { kind, url, duration, caption, forwarded } for a
  * media message, or null for anything else — including a media marker whose
@@ -87,8 +273,11 @@ function fromLegacyMedia(rest) {
 export function parseMessageMedia(content) {
     if (typeof content !== 'string') return null;
     let text = content.replace(REPLY_PREFIX, '').trim();
-    const forwarded = text.startsWith(FORWARD_PREFIX);
-    if (forwarded) text = text.slice(FORWARD_PREFIX.length).trim();
+    let forwarded = false;
+    while (text.startsWith(FORWARD_PREFIX)) {
+        forwarded = true;
+        text = text.slice(FORWARD_PREFIX.length).trim();
+    }
 
     text = text.replace(LEADING_DECORATION, '');
 
@@ -122,12 +311,10 @@ export function isMediaMessage(content) {
     return parseMessageMedia(content) !== null;
 }
 
-// A thread photo is drawn at most 280 CSS pixels tall, but the file behind it
-// is whatever came off the phone. Jimmy's screenshot is 1,209,873 bytes of
-// 1080x2340 JPEG, displayed 129 pixels wide — every reader downloaded all of
-// it. Storage renders a fitted copy on demand: the same image at width 560
-// (twice the drawn size, so it stays sharp on a retina screen) is 96,180
-// bytes of WebP. 92% less, measured 2026-11-09.
+// A thread photo is drawn up to 400 CSS pixels wide on desktop, but the file
+// behind it is whatever came off the phone (often 1080x2340+ JPEG, >1 MB).
+// Storage renders a fitted WebP copy on demand: width 800 stays 2x retina
+// sharp across the full 400px desktop width while cutting payload by ~85-90%.
 //
 // The viewer is deliberately NOT transformed: it fills the screen and may be
 // zoomed, so it loads the original.
@@ -138,7 +325,7 @@ const STORAGE_OBJECT = /^(https:\/\/[a-z0-9-]+\.supabase\.co)\/storage\/v1\/obje
  * Never returns a transform for an animated GIF, which would come back as a
  * still frame, and never for anything that is not our own storage.
  */
-export function mediaThumbnailUrl(url, { kind = 'image', width = 560, quality = 72 } = {}) {
+export function mediaThumbnailUrl(url, { kind = 'image', width = 800, quality = 72 } = {}) {
     if (!isSafeMediaUrl(url)) return null;
     if (kind !== 'image') return url;
     if (!Number.isInteger(width) || width < 16 || width > 4096) return url;

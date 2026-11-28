@@ -74,7 +74,7 @@ const LEVEL_DESCRIPTIONS = Array.from({ length: Object.keys(LEVEL_REGISTRY || {}
     return reg?.description || ['Learn the fundamentals', 'Reinforce core concepts', 'Apply what you know', 'Test your knowledge', 'Handle complex spots', 'Advanced decision making', 'Expert-level scenarios', 'Master the subtleties', 'Elite performance required', 'Prove your mastery'][i];
 });
 
-// Passing grades from LevelRegistry — masteryThreshold is 0.85 (85%) for L1-10, 0.90 for Boss Mode
+// Passing grades from LevelRegistry -- masteryThreshold is 0.85 (85%) for L1-10, 0.90 for Boss Mode
 // EV tolerance tightens each level, so we scale passing grades based on registry complexity
 const PASSING_GRADES = Array.from({ length: Object.keys(LEVEL_REGISTRY || {}).length }, (_, i) => {
     const reg = LEVEL_REGISTRY[i + 1];
@@ -91,6 +91,42 @@ const LEVEL_COLORS = Array.from({ length: Object.keys(LEVEL_REGISTRY || {}).leng
 // registry. Remote game/progress reads enrich that map, but they must never
 // leave the page on "Loading Levels..." when an upstream request stalls.
 const LEVEL_DATA_TIMEOUT_MS = 8_000;
+
+const FORWARDED_ARENA_QUERY_KEYS = [
+    'variant',
+    'bettingStructure',
+    'street',
+    'position',
+    'targetStreet',
+    'targetPositions',
+    'hands',
+    'source',
+    'duelToken',
+    'duelRole',
+    'syncedHandId',
+    'stackDepth',
+    'format',
+] as const;
+
+function buildForwardedArenaQuery(
+    query: Record<string, string | string[] | undefined> | undefined,
+    gameId: string,
+    level: number,
+): Record<string, string> {
+    const forwarded: Record<string, string> = {
+        gameId: String(gameId),
+        level: String(level),
+    };
+    if (!query) return forwarded;
+    for (const key of FORWARDED_ARENA_QUERY_KEYS) {
+        const raw = query[key];
+        const value = Array.isArray(raw) ? raw[0] : raw;
+        if (typeof value === 'string' && value.trim()) {
+            forwarded[key] = value.trim();
+        }
+    }
+    return forwarded;
+}
 
 async function withLevelDataDeadline<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
     const controller = new AbortController();
@@ -127,37 +163,51 @@ const LevelCard: React.FC<{
     const getCardStyle = () => {
         if (isCompleted) {
             return {
-                background: 'linear-gradient(145deg, rgba(38, 65, 78, 0.98), rgba(4, 16, 24, 0.98) 48%, rgba(14, 37, 49, 0.98))',
-                border: '1px solid rgba(139, 234, 255, 0.72)',
-                boxShadow: '0 20px 45px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.28), inset 0 -2px 0 rgba(0,0,0,.84), 0 0 24px rgba(35,215,255,.12)',
+                background: 'linear-gradient(180deg, #13253a 0%, #091727 52%, #060e18 100%)',
+                border: '1px solid #56d8ff',
+                borderTopColor: '#b3eaff',
+                borderRadius: 7,
+                boxShadow: '0 16px 36px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.32)',
             };
         }
         if (isUnlocked) {
             return {
-                background: 'linear-gradient(145deg, rgba(28, 52, 67, 0.98), rgba(3, 13, 22, 0.98) 48%, rgba(10, 29, 41, 0.98))',
-                border: '1px solid rgba(139, 234, 255, 0.45)',
-                boxShadow: '0 18px 38px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.2), inset 0 -2px 0 rgba(0,0,0,.8)',
+                background: 'linear-gradient(180deg, #13253a 0%, #091727 52%, #060e18 100%)',
+                border: '1px solid #688299',
+                borderTopColor: '#aec0d0',
+                borderRadius: 7,
+                boxShadow: '0 14px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.22)',
             };
         }
         return {
-            background: 'linear-gradient(145deg, rgba(20, 31, 40, 0.9), rgba(3, 9, 14, 0.96))',
-            border: '1px solid rgba(107, 133, 147, 0.28)',
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,.08), inset 0 -2px 0 rgba(0,0,0,.75)',
+            background: 'linear-gradient(180deg, #091727 0%, #030b14 100%)',
+            border: '1px solid #688299',
+            borderTopColor: '#aec0d0',
+            borderRadius: 7,
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,.1)',
             opacity: 0.72,
         };
     };
 
     const cardStyle = getCardStyle();
+    const handleCardClick = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (!isUnlocked) return;
+        const target = event.target as HTMLElement | null;
+        if (target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
+        onPlay(level);
+    };
 
     return (
         <motion.div
-            className={`sp-level-card ${isCompleted ? 'is-complete' : isUnlocked ? 'is-open' : 'is-locked'}`}
+            className={`sp-level-card sd-panel ${isCompleted ? 'is-complete' : isUnlocked ? 'is-open' : 'is-locked'}`}
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: index * 0.08, duration: 0.4 }}
+            onClick={handleCardClick}
             style={{
                 ...styles.levelCard,
                 ...cardStyle,
+                cursor: isUnlocked ? 'pointer' : 'default',
             }}
         >
             {/* Level Number Badge */}
@@ -199,7 +249,7 @@ const LevelCard: React.FC<{
                         </span>
                     )}
                     {diamondMultiplier && diamondMultiplier > 1.0 && (
-                        <span style={{ color: '#FBBF24', fontSize: 12, marginLeft: 12, fontWeight: 600 }}>
+                        <span style={{ color: '#86daff', fontSize: 12, marginLeft: 12, fontWeight: 600 }}>
                             {diamondMultiplier}x Diamonds
                         </span>
                     )}
@@ -213,7 +263,7 @@ const LevelCard: React.FC<{
                         {highScore !== null ? (
                             <div style={{
                                 ...styles.highScore,
-                                color: highScore >= passingGrade ? '#4CAF50' : '#FF6B35',
+                                color: highScore >= passingGrade ? '#4CAF50' : '#fca5a5',
                             }}>
                                 <span style={styles.highScoreLabel}>Best</span>
                                 <span style={styles.highScoreValue}>{highScore}%</span>
@@ -260,8 +310,8 @@ const LevelCard: React.FC<{
                 <div style={{
                     ...styles.connectionLine,
                     background: isCompleted
-                        ? 'linear-gradient(180deg, #FFD700, rgba(255, 215, 0, 0.3))'
-                        : 'linear-gradient(180deg, rgba(100, 100, 120, 0.5), rgba(100, 100, 120, 0.1))',
+                        ? 'linear-gradient(180deg, #56d8ff, rgba(8, 124, 250, 0.28))'
+                        : 'linear-gradient(180deg, rgba(100, 120, 140, 0.5), rgba(100, 120, 140, 0.1))',
                 }} />
             )}
         </motion.div>
@@ -348,7 +398,7 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
 
             // Fetch user progress for this game
             // 2026-07-19 AUDIT FIX: this fetch sent NO Authorization header, so
-            // the endpoint always returned anonymous defaults — combined with
+            // the endpoint always returned anonymous defaults -- combined with
             // the dead-table read server-side, progress never displayed.
             let levelProgress: any = {};
             let highestUnlocked = 1;
@@ -480,16 +530,25 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
 
             if (!authToken) {
                 setStartingLevel(null);
+                const loginQuery = buildForwardedArenaQuery(router.query, gameId, level);
+                const redirectParams = new URLSearchParams();
+                for (const [k, v] of Object.entries(loginQuery)) {
+                    if (k !== 'gameId' && v) {
+                        redirectParams.set(k, v);
+                    }
+                }
+                const redirectQs = redirectParams.toString();
                 await router.push({
                     pathname: '/auth/login',
-                    query: { redirect: `/hub/training/arena/${gameId}?level=${level}` },
+                    query: { redirect: redirectQs ? `/hub/training/arena/${gameId}?${redirectQs}` : `/hub/training/arena/${gameId}?level=${level}` },
                 });
                 return;
             }
 
+            const forwardedQuery = buildForwardedArenaQuery(router.query, gameId, level);
             const navigated = await router.push({
                 pathname: '/hub/training/arena/[gameId]',
-                query: { gameId, level: String(level) },
+                query: forwardedQuery,
             });
             if (navigated === false) {
                 throw new Error('The Training Arena Did Not Accept This Launch.');
@@ -518,6 +577,10 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
 
     // Calculate overall progress
     const completedLevels = levels.filter(l => l.isCompleted).length;
+    const activeQuickLevel = levels.find((l) => l.isUnlocked && !l.isCompleted)
+        || levels.filter((l) => l.isUnlocked).slice(-1)[0]
+        || levels[0]
+        || { level: 1, title: 'The Basics', isCompleted: false };
     const totalProgress = progressUnavailable
         ? null
         : levels.length > 0
@@ -529,11 +592,15 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
 
     if (!loading && launchError && !gameData) {
         return (
-            <main className="sp-level-selector" style={{ ...styles.container, ...styles.errorShell }}>
-                <div role="alert" style={styles.errorPanel}>
+            <main
+                className="sp-level-selector smarterdesign"
+                data-level-selector-forwarded-variant={String(router.query?.variant || 'nlh')}
+                style={{ ...styles.container, ...styles.errorShell }}
+            >
+                <div role="alert" className="sd-panel" style={styles.errorPanel}>
                     <h1 style={styles.errorTitle}>Training Launch Unavailable</h1>
                     <p style={styles.errorCopy}>{launchError}</p>
-                    <button type="button" onClick={handleBack} style={styles.backButton}>
+                    <button type="button" className="sd-button sd-primary" onClick={handleBack} style={styles.backButton}>
                         Return To Training
                     </button>
                 </div>
@@ -542,7 +609,11 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
     }
 
     return (
-        <div className="sp-level-selector" style={styles.container}>
+        <div
+            className="sp-level-selector smarterdesign"
+            data-level-selector-forwarded-variant={String(router.query?.variant || 'nlh')}
+            style={styles.container}
+        >
             {launchError && (
                 <div role="alert" style={styles.inlineError}>
                     {launchError}
@@ -554,10 +625,10 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
                 </div>
             )}
             {/* Game-specific command deck shared by all catalog games. */}
-            <header className="sp-level-header" style={styles.header}>
-                <div className="sp-level-command-copy">
-                    <div className="sp-level-command-nav">
-                        <button className="sp-level-back" onClick={handleBack} style={styles.backButton}>
+            <header className="sp-level-header sd-panel" style={styles.header}>
+                <div className="sp-level-command-copy" style={{ width: '100%' }}>
+                    <div className="sp-level-command-nav" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
+                        <button className="sp-level-back sd-button" onClick={handleBack} style={styles.backButton}>
                             ← Back To Training
                         </button>
                         <div className="sp-level-category" style={styles.categoryBadge}>
@@ -566,9 +637,37 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
                     </div>
 
                     <div className="sp-level-game-info" style={styles.gameInfo}>
-                        <div className="sp-level-eyebrow">Training Campaign / {categoryLabel}</div>
+                        <div className="sp-level-eyebrow" style={{ fontSize: 12, color: '#83deff', fontWeight: 700 }}>Training Campaign / {categoryLabel}</div>
                         <h1 style={styles.gameTitle}>{gameData?.title || 'Loading...'}</h1>
-                        <p className="sp-level-focus">{gameData?.focus || 'Build table-ready instincts through progressively harder decisions.'}</p>
+                        <p className="sp-level-focus" style={{ fontSize: 14, color: '#c7e0ec', margin: '6px 0 12px' }}>{gameData?.focus || 'Build table-ready instincts through progressively harder decisions.'}</p>
+
+                        <div style={{ margin: '10px 0 14px' }}>
+                            <button
+                                type="button"
+                                data-level-quick-start="true"
+                                onClick={() => handlePlayLevel(activeQuickLevel.level || 1)}
+                                disabled={loading}
+                                style={{
+                                    width: '100%',
+                                    minHeight: 48,
+                                    padding: '12px 20px',
+                                    borderRadius: 7,
+                                    border: '1px solid #56d8ff',
+                                    borderTopColor: '#b3eaff',
+                                    background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
+                                    color: '#f5fdff',
+                                    fontSize: 15,
+                                    fontWeight: 800,
+                                    cursor: loading ? 'default' : 'pointer',
+                                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 8px 20px rgba(8,124,250,0.35)',
+                                }}
+                            >
+                                {completedLevels > 0
+                                    ? `Continue Level ${activeQuickLevel.level || 1}: ${activeQuickLevel.title || 'Campaign'} →`
+                                    : `Start Current Level (${activeQuickLevel.level || 1}: ${activeQuickLevel.title || 'The Basics'}) →`}
+                            </button>
+                        </div>
+
                         <div className="sp-level-stats">
                             <div><strong>{totalProgress === null ? '-' : completedLevels}</strong><span>Levels Cleared</span></div>
                             <div><strong>{levels.length || 12}</strong><span>Total Levels</span></div>
@@ -588,7 +687,15 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
                     </div>
                 </div>
 
-                <div className="sp-level-command-art" aria-hidden="true">
+                <button
+                    type="button"
+                    className="sp-level-command-art"
+                    data-level-art-launch={gameId}
+                    onClick={() => handlePlayLevel(activeQuickLevel.level || 1)}
+                    disabled={loading}
+                    aria-label={`Start Level ${activeQuickLevel.level || 1} Of ${gameData?.title || 'Training'}`}
+                    style={{ padding: 0, border: 0, cursor: loading ? 'default' : 'pointer', textAlign: 'left', background: '#03111d' }}
+                >
                     <TrainingGameArt
                         gameId={gameId}
                         sizes="(max-width: 700px) 100vw, 620px"
@@ -600,7 +707,7 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
                         <span>Live Training System</span>
                         <strong>{gameData?.difficulty ? `Difficulty ${gameData.difficulty} / 5` : 'Adaptive Difficulty'}</strong>
                     </div>
-                </div>
+                </button>
             </header>
 
             {/* Level Map */}
@@ -662,17 +769,17 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
                 )}
             </AnimatePresence>
 
+            <VIPGateModal
+                visible={upgradeModalVisible}
+                onClose={hideUpgradeModal}
+                featureName="gto-training"
+                featureConfig={featureConfig}
+            />
+
             <style jsx global>{`
                 .sp-level-selector {
-                    position: relative
                     position: relative;
-                    isolation: isolate
                     isolation: isolate;
-                    /* clip, not hidden. A lone overflow-x: hidden computes the
-                       other axis to auto, which makes this a scroll container,
-                       and WebKit then resolves the position: fixed ::before
-                       backdrop below against IT instead of the viewport. */
-                    overflow-x: clip
                     /* clip, not hidden. A lone overflow-x: hidden computes the
                        other axis to auto, which makes this a scroll container,
                        and WebKit then resolves the position: fixed ::before
@@ -681,19 +788,11 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
                 }
 
                 .sp-level-selector::before {
-                    content: ''
                     content: '';
-                    position: fixed
                     position: fixed;
-                    inset: 0
                     inset: 0;
-                    z-index: -1
                     z-index: -1;
-                    pointer-events: none
                     pointer-events: none;
-                    background:
-                        repeating-linear-gradient(90deg, rgba(121, 220, 255, .018) 0 1px, transparent 1px 5px),
-                        linear-gradient(115deg, transparent 20%, rgba(93, 211, 255, .035) 48%, transparent 72%)
                     background:
                         repeating-linear-gradient(90deg, rgba(121, 220, 255, .018) 0 1px, transparent 1px 5px),
                         linear-gradient(115deg, transparent 20%, rgba(93, 211, 255, .035) 48%, transparent 72%);
@@ -701,109 +800,75 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
 
                 .sp-level-card.is-open:hover,
                 .sp-level-card.is-complete:hover {
-                    transform: translateY(-2px)
                     transform: translateY(-2px);
-                    border-color: rgba(174, 239, 255, .82) !important
                     border-color: rgba(174, 239, 255, .82) !important;
-                    box-shadow: 0 22px 48px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 255, 255, .28), 0 0 28px rgba(35, 215, 255, .14) !important
                     box-shadow: 0 22px 48px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 255, 255, .28), 0 0 28px rgba(35, 215, 255, .14) !important;
                 }
 
                 .sp-level-play:hover {
-                    filter: brightness(1.14)
                     filter: brightness(1.14);
-                    box-shadow: inset 0 1px 0 rgba(255,255,255,.52), inset 0 -2px 0 rgba(0,0,0,.72), 0 10px 24px rgba(0, 153, 214, .3) !important
                     box-shadow: inset 0 1px 0 rgba(255,255,255,.52), inset 0 -2px 0 rgba(0,0,0,.72), 0 10px 24px rgba(0, 153, 214, .3) !important;
                 }
 
                 @media (max-width: 768px) {
                     .sp-level-map {
-                        padding: 16px 10px 24px !important
                         padding: 16px 10px 24px !important;
                     }
 
                     .sp-level-card {
-                        display: grid !important
                         display: grid !important;
-                        grid-template-columns: 42px minmax(0, 1fr)
                         grid-template-columns: 42px minmax(0, 1fr);
-                        gap: 0 12px
                         gap: 0 12px;
-                        align-items: center !important
                         align-items: center !important;
-                        padding: 15px 14px !important
                         padding: 15px 14px !important;
-                        margin-bottom: 10px !important
                         margin-bottom: 10px !important;
                     }
 
                     .sp-level-badge {
-                        width: 42px !important
                         width: 42px !important;
-                        height: 42px !important
                         height: 42px !important;
-                        grid-column: 1
                         grid-column: 1;
-                        grid-row: 1
                         grid-row: 1;
                     }
 
                     .sp-level-info {
-                        grid-column: 2
                         grid-column: 2;
-                        grid-row: 1
                         grid-row: 1;
-                        margin-left: 0 !important
                         margin-left: 0 !important;
                     }
 
                     .sp-level-info h3 {
-                        font-size: 15px !important
                         font-size: 15px !important;
                     }
 
                     .sp-level-info p {
-                        font-size: 12px !important
                         font-size: 12px !important;
                     }
 
                     .sp-level-score {
-                        grid-column: 1 / -1
                         grid-column: 1 / -1;
-                        grid-row: 2
                         grid-row: 2;
-                        min-width: 0 !important
                         min-width: 0 !important;
-                        margin-top: 13px
                         margin-top: 13px;
-                        padding-top: 12px
                         padding-top: 12px;
-                        border-top: 1px solid rgba(139, 234, 255, .16)
                         border-top: 1px solid rgba(139, 234, 255, .16);
-                        flex-direction: row !important
                         flex-direction: row !important;
-                        align-items: center !important
                         align-items: center !important;
-                        justify-content: space-between
                         justify-content: space-between;
                     }
 
                     .sp-level-score .sp-level-play {
-                        min-width: 116px
                         min-width: 116px;
-                        min-height: 40px
                         min-height: 40px;
                     }
                 }
 
                 @media (max-width: 600px) {
                     .sp-level-card {
-                        padding-inline: 12px !important
                         padding-inline: 12px !important;
                     }
 
                     .sp-level-info p {
-                        line-height: 1.32 !important
                         line-height: 1.32 !important;
                     }
                 }
@@ -811,7 +876,6 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
                 @media (prefers-reduced-motion: reduce) {
                     .sp-level-card,
                     .sp-level-play {
-                        transition: none !important
                         transition: none !important;
                     }
                 }
@@ -827,67 +891,66 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
 const styles: { [key: string]: React.CSSProperties } = {
     container: {
         minHeight: 'calc(100dvh - 59px)',
-        background: 'radial-gradient(circle at 50% 0%, rgba(13,112,174,.22), transparent 38%), linear-gradient(180deg, rgba(2,10,18,.9), rgba(1,6,11,.98))',
-        color: '#eefbff',
-        fontFamily: "var(--font-rajdhani, 'Rajdhani'), sans-serif",
+        background: 'linear-gradient(180deg, #040d18 0%, #030b14 100%)',
+        color: '#f2f7ff',
+        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        fontVariantNumeric: 'tabular-nums',
+        padding: '16px 12px',
     },
     header: {
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18,
-        padding: '18px clamp(16px, 4vw, 56px)',
-        background: 'linear-gradient(180deg, rgba(35,57,71,.98), rgba(5,16,24,.98) 48%, rgba(13,32,43,.98))',
-        borderTop: '1px solid rgba(217,248,255,.35)', borderBottom: '2px solid rgba(35,215,255,.66)',
-        boxShadow: '0 14px 32px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.16)',
+        display: 'flex', flexDirection: 'column' as const, alignItems: 'stretch', justifyContent: 'space-between', gap: 14,
+        maxWidth: 1180, margin: '0 auto 18px',
+        padding: '18px 20px',
     },
     backButton: {
-        padding: '8px 16px', background: 'linear-gradient(180deg, #294858, #0a1c28 52%, #020b12)',
-        border: '1px solid rgba(159,229,255,.55)', borderRadius: 0, color: '#eefbff',
+        padding: '8px 16px',
         fontSize: 14, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
     },
     gameInfo: { textAlign: 'center' as const, flex: 1, minWidth: 0 },
     gameTitle: {
-        margin: 0, fontSize: 24, fontWeight: 800, color: '#f5fdff', letterSpacing: 1.2,
-        fontFamily: "var(--font-orbitron, 'Orbitron'), sans-serif",
+        margin: 0, fontSize: 24, fontWeight: 750, color: '#f2f7ff', letterSpacing: 0.4,
+        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
     },
     progressSummary: { marginTop: 8, display: 'flex', flexDirection: 'column' as const, alignItems: 'center', gap: 6 },
-    progressText: { fontSize: 12, color: '#9eb8c6', letterSpacing: 0.8 },
+    progressText: { fontSize: 12, color: '#bdd0e2', letterSpacing: 0.4 },
     progressTrack: {
         width: 220, maxWidth: '100%', height: 6, background: 'rgba(0,0,0,.72)',
-        border: '1px solid rgba(139,234,255,.2)', borderRadius: 0, overflow: 'hidden',
+        border: '1px solid #445e77', overflow: 'hidden',
     },
     progressFill: {
-        height: '100%', background: 'linear-gradient(90deg, #087faf, #70e8ff, #d9f8ff)',
-        borderRadius: 0, boxShadow: '0 0 12px rgba(35,215,255,.5)',
+        height: '100%', background: 'linear-gradient(90deg, #0c55c0, #56d8ff, #d9f8ff)',
+        boxShadow: '0 0 12px rgba(8,124,250,.5)',
     },
     categoryBadge: {
-        padding: '7px 12px', background: 'linear-gradient(180deg, rgba(43,73,89,.95), rgba(4,16,24,.96))',
-        border: '1px solid rgba(139,234,255,.4)', borderRadius: 0, fontSize: 12, fontWeight: 700,
-        color: '#cceef8', letterSpacing: 1.2, whiteSpace: 'nowrap',
+        padding: '7px 12px', background: 'rgba(10, 24, 41, 0.85)',
+        border: '1px solid #445e77', fontSize: 12, fontWeight: 700,
+        color: '#86daff', letterSpacing: 0.6, whiteSpace: 'nowrap',
     },
-    levelMap: { padding: '28px clamp(14px, 4vw, 40px)', maxWidth: 980, margin: '0 auto' },
+    levelMap: { padding: '8px 0 28px', maxWidth: 1180, margin: '0 auto' },
     loading: { display: 'flex', flexDirection: 'column' as const, alignItems: 'center', justifyContent: 'center', height: 400, gap: 16 },
-    spinner: { fontSize: 48, color: '#7be9ff', textShadow: '0 0 24px rgba(35,215,255,.7)' },
+    spinner: { fontSize: 48, color: '#86daff', textShadow: '0 0 24px rgba(35,215,255,.55)' },
     levelList: { display: 'flex', flexDirection: 'column' as const, gap: 0 },
     levelCard: {
-        position: 'relative' as const, display: 'flex', alignItems: 'center', padding: '18px 20px',
-        borderRadius: 0, marginBottom: 14, transition: 'transform .2s ease, border-color .2s ease, box-shadow .2s ease',
+        position: 'relative' as const, display: 'flex', alignItems: 'center', padding: '16px 18px',
+        marginBottom: 12, transition: 'transform .2s ease, border-color .2s ease, box-shadow .2s ease',
     },
     levelBadge: {
-        width: 48, height: 48, borderRadius: 0, border: '1px solid rgba(221,249,255,.72)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,.5), 0 0 18px rgba(35,215,255,.25)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 800,
-        flexShrink: 0, fontFamily: "var(--font-orbitron, 'Orbitron'), sans-serif",
+        width: 46, height: 46, border: '1px solid #688299', borderTopColor: '#aec0d0',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,.45), 0 0 14px rgba(35,215,255,.22)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 800,
+        flexShrink: 0, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
     },
-    levelInfo: { flex: 1, marginLeft: 18, minWidth: 0 },
-    levelTitle: { margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: 0.4 },
+    levelInfo: { flex: 1, marginLeft: 16, minWidth: 0 },
+    levelTitle: { margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: 0.2 },
     levelDesc: { margin: '4px 0 0 0', fontSize: 13, lineHeight: 1.45 },
     requirement: { marginTop: 8, display: 'flex', alignItems: 'center', flexWrap: 'wrap' as const, rowGap: 4 },
     scoreSection: { display: 'flex', flexDirection: 'column' as const, alignItems: 'flex-end', gap: 8, minWidth: 112 },
     highScore: { display: 'flex', flexDirection: 'column' as const, alignItems: 'flex-end' },
-    highScoreLabel: { fontSize: 12, color: '#829cab', letterSpacing: 1 },
-    highScoreValue: { fontSize: 22, fontWeight: 800, fontFamily: "var(--font-orbitron, 'Orbitron'), sans-serif" },
+    highScoreLabel: { fontSize: 12, color: '#829cab', letterSpacing: 0.6 },
+    highScoreValue: { fontSize: 22, fontWeight: 800, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" },
     notAttempted: { fontSize: 12, color: '#829cab' },
     playButton: {
-        padding: '9px 18px', border: '1px solid rgba(217,248,255,.7)', borderRadius: 0,
+        padding: '9px 18px', border: '1px solid #56d8ff', borderTopColor: '#b3eaff', borderRadius: 7,
         fontSize: 12, fontWeight: 800, cursor: 'pointer', letterSpacing: 0.8,
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,.42), inset 0 -2px 0 rgba(0,0,0,.72), 0 8px 18px rgba(0,0,0,.34)',
     },

@@ -15,7 +15,13 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const PAYOUT_STRUCTURE_PRESETS = [
   {
@@ -125,6 +131,63 @@ export default function PayoutCalculatorPage({
   const [houseFee, setHouseFee] = useState(initialHouseFee);
   const [addedMoney, setAddedMoney] = useState(initialAddedMoney);
   const [presetId, setPresetId] = useState(initialPresetId);
+  const [activeScenarioId, setActiveScenarioId] = useState('club-nightly');
+
+  const PAYOUT_SCENARIO_PRESETS = [
+    {
+      id: 'sng-9max',
+      label: '9-Max Single-Table SNG ($50)',
+      values: { entries: 9, rebuys: 0, buyIn: 50, fee: 5, added: 0, preset: 'top-15-tda' },
+    },
+    {
+      id: 'club-nightly',
+      label: '45-Entry Nightly Club MTT ($100)',
+      values: { entries: 45, rebuys: 15, buyIn: 100, fee: 15, added: 500, preset: 'top-15-tda' },
+    },
+    {
+      id: 'weekend-deep',
+      label: '150-Entry Weekend Deepstack ($250)',
+      values: { entries: 150, rebuys: 40, buyIn: 250, fee: 35, added: 1500, preset: 'top-15-tda' },
+    },
+    {
+      id: 'home-flat',
+      label: '20-Player Home Game Top 20% ($40)',
+      values: { entries: 20, rebuys: 6, buyIn: 40, fee: 0, added: 0, preset: 'top-20-flat' },
+    },
+  ];
+
+  const handleSelectScenario = (preset) => {
+    setActiveScenarioId(preset.id);
+    setTotalEntries(preset.values.entries);
+    setRebuysAddOns(preset.values.rebuys);
+    setBuyIn(preset.values.buyIn);
+    setHouseFee(preset.values.fee);
+    setAddedMoney(preset.values.added);
+    setPresetId(preset.values.preset);
+  };
+
+  useSolvedSpotUrlSync(
+    {
+      entries: totalEntries,
+      rebuys: rebuysAddOns,
+      buyIn,
+      fee: houseFee,
+      added: addedMoney,
+      preset: presetId,
+    },
+    {
+      entries: (v) => setTotalEntries(Math.max(2, Math.min(5000, Math.round(Number(v) || 45)))),
+      rebuys: (v) => setRebuysAddOns(Math.max(0, Math.min(5000, Math.round(Number(v) || 0)))),
+      buyIn: (v) => setBuyIn(Math.max(1, Number(v) || 100)),
+      fee: (v) => setHouseFee(Math.max(0, Number(v) || 0)),
+      added: (v) => setAddedMoney(Math.max(0, Number(v) || 0)),
+      preset: (v) => {
+        if (PAYOUT_STRUCTURE_PRESETS.some((p) => p.id === String(v))) {
+          setPresetId(String(v));
+        }
+      },
+    }
+  );
 
   const payoutData = useMemo(() => {
     const safeEntries = Math.max(2, Math.min(5000, Math.round(Number(totalEntries) || 45)));
@@ -265,6 +328,15 @@ export default function PayoutCalculatorPage({
         <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
           <strong>Direct Answer:</strong> Standard Tournament Directors Association (TDA) Payout Schedules Reward <strong>15% Of Total Entrants</strong> With A Minimum Cash Between <strong>1.6x And 2.0x The Initial Buy-In</strong>, Scaling Smoothly Via A Power-Law Curve So Every Elimination Jump Increases Net Dollar Equity.
         </p>
+
+        <CalculatorShareAndPresets
+          toolTitle="Poker Tournament Payout Calculator"
+          toolPath={canonicalPath}
+          summaryText={`${payoutData.safeEntries} Entries (+${payoutData.safeRebuys} Rebuys) @ $${payoutData.safeBuyIn}: Net Prize Pool = $${payoutData.netPrizePool.toLocaleString('en-US')} | ${payoutData.placesPaid} Places Paid | 1st Place = $${payoutData.firstPrize.toLocaleString('en-US')} | Min-Cash = $${payoutData.minCashPrize.toLocaleString('en-US')}`}
+          presets={PAYOUT_SCENARIO_PRESETS}
+          onSelectPreset={handleSelectScenario}
+          activePresetId={activeScenarioId}
+        />
 
         {/* Interactive Payout Structure Generator */}
         <section
@@ -443,11 +515,11 @@ export default function PayoutCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 1st Place Championship Prize
               </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 ${payoutData.firstPrize.toLocaleString('en-US')}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -497,7 +569,7 @@ export default function PayoutCalculatorPage({
               <tbody>
                 {payoutData.rows.map((row) => (
                   <tr key={row.place} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: row.place === 1 ? '#f2b84b' : '#f8fafc' }}>
+                    <td style={{ padding: '10px 14px', fontWeight: 700, color: row.place === 1 ? '#38bdf8' : '#f8fafc' }}>
                       Place #{row.place}
                     </td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.sharePct}%</td>
@@ -511,6 +583,24 @@ export default function PayoutCalculatorPage({
             </table>
           </div>
         </section>
+
+        <div style={{ marginBottom: 32 }}>
+          <SmarterCalculatorSaveBar
+            toolSlug="payout-calculator"
+            toolName="Tournament Payout & Prize Pool Calculator"
+            eyebrow="Free Payout Cloud Sync"
+            title="Save This Tournament Payout Structure Free"
+            description="Store Net Prize Pools, Places Paid & Top-Heavy Payout Curves In Your Free Cloud Account."
+            ctaLabel="Save Payout Plan Free"
+            summaryText={`${payoutData.safeEntries} Entries (+${payoutData.safeRebuys} Rebuys) @ ${payoutData.safeBuyIn}: Net Prize Pool = ${payoutData.netPrizePool.toLocaleString('en-US')} | ${payoutData.placesPaid} Places Paid | 1st Place = ${payoutData.firstPrize.toLocaleString('en-US')} | Min-Cash = ${payoutData.minCashPrize.toLocaleString('en-US')}`}
+            redirectPath={canonicalPath}
+          />
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context="tools-payout-calculator"
+            redirectPath={canonicalPath}
+          />
+        </div>
 
         {/* Reference Table: TDA Field Size Payout Benchmarks */}
         <section style={{ marginBottom: 36 }}>
@@ -536,7 +626,7 @@ export default function PayoutCalculatorPage({
                   <tr key={row.fieldSize} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.fieldSize}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.standardPlacesPaid}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.firstPlaceShare}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.firstPlaceShare}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.minCashMultiple}</td>
                     <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.bubbleFactorNote}</td>
                   </tr>
@@ -555,7 +645,7 @@ export default function PayoutCalculatorPage({
             <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Malmuth-Harville ICM Calculator
             </Link>
-            <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Blind Structure &amp; Clock Generator
             </Link>
             <Link href="/tools/bounty-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -569,6 +659,17 @@ export default function PayoutCalculatorPage({
             </Link>
           </div>
         </section>
+
+        <SmarterConversionCta
+          compact
+          eyebrow="Free Smarter.Poker Account"
+          title="Save Tournament Payout Tables & Track MTT Cashes Free"
+          description="Bookmark TDA Prize Pool Structures, Log Live Results, And Unlock 107 Free GTO Training Games."
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/tools/payout-calculator&src=payout-calc"
+          secondaryLabel="Sign In"
+          secondaryHref="/auth/login?redirect=/tools/payout-calculator"
+        />
 
         <FaqSection faqs={PAYOUT_CALCULATOR_FAQS} />
 
@@ -614,6 +715,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       initialEntries: Number(query?.entries || query?.totalEntries) || 45,

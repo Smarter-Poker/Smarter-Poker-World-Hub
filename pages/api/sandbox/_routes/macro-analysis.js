@@ -15,8 +15,11 @@ import { availabilityFailure } from '../../../../src/lib/personal-assistant/pers
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!url || !key) {
+            throw new Error('SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL are required');
+        }
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -26,15 +29,21 @@ const STREET_LABELS = { preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: '
 
 export default async function handler(req, res) {
   try {
-      if (!applyRateLimit(req, res, LIMITS.read || { max: 120, windowMs: 60_000 })) return;
+      if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
+          return res.status(405).json({ success: false, error: 'Method not allowed' });
+      }
 
-      if (req.method !== 'GET') return res.status(405).json({ success: false, error: 'Method not allowed' });
+      if (!applyRateLimit(req, res, LIMITS.read || { max: 120, windowMs: 60_000 })) return;
 
       try {
           const supabase = getSupabase();
 
           let userId = null;
-          const { user: authUser } = await getServerUserWithFallback(req, supabase);
+          const { user: authUser, status: authStatus } = await getServerUserWithFallback(req, supabase);
+          if (authStatus === 503) {
+              return res.status(503).json({ success: false, error: 'Session verification unavailable' });
+          }
           if (authUser) userId = authUser.id;
 
           if (!userId) return res.status(401).json({ success: false, error: 'Authentication required' });
@@ -61,12 +70,17 @@ export default async function handler(req, res) {
           // Deterministic analysis. Streets are stored lowercase — bucket on the
           // normalized value and capitalize only for display.
           let totalEvLost = 0;
+          let measuredEvCount = 0;
           const streetErrors = { preflop: 0, flop: 0, turn: 0, river: 0 };
           const positionErrors = {};
 
           rows.forEach(r => {
-              if (r.is_correct) return;
-              totalEvLost += Math.abs(Number(r.ev_delta) || 0);
+              if (r.is_correct !== false) return;
+              const evNum = Number(r.ev_delta);
+              if (r.ev_delta !== null && r.ev_delta !== undefined && Number.isFinite(evNum)) {
+                  totalEvLost += Math.abs(evNum);
+                  measuredEvCount += 1;
+              }
 
               const s = String(r.street || 'preflop').toLowerCase();
               if (s in streetErrors) streetErrors[s] += 1;
@@ -84,14 +98,14 @@ export default async function handler(req, res) {
               ? Object.keys(positionErrors).reduce((a, b) => (positionErrors[a] >= positionErrors[b] ? a : b))
               : 'Unknown';
 
-          const insights = [
-              `Over the last ${rows.length} hands, you've lost ${totalEvLost.toFixed(2)} EV due to suboptimal decisions.`,
-          ];
+          const insights = measuredEvCount > 0
+              ? [`Over the last ${rows.length} archived spots, ${measuredEvCount} measured errors totaled ${totalEvLost.toFixed(2)} BB EV.`]
+              : [`Reviewed ${rows.length} archived spots (${totalStreetErrors} marked suboptimal; EV loss unmeasured).`];
 
           if (biggestStreetKey) {
               insights.push(`Your most problematic street is the **${biggestStreet}**, accounting for ${streetErrors[biggestStreetKey]} errors.`);
           } else {
-              insights.push('No street stands out as a systemic leak - your errors are evenly spread.');
+              insights.push('No street stands out as a systemic leak across these archived spots.');
           }
 
           if (biggestPos !== 'Unknown') {
@@ -99,12 +113,14 @@ export default async function handler(req, res) {
           }
 
           // Basic heuristic
-          if (streetErrors.river > streetErrors.flop * 1.5 && streetErrors.river > 0) {
+          if (totalStreetErrors === 0) {
+              insights.push('No suboptimal spots were recorded in this sample.');
+          } else if (streetErrors.river > streetErrors.flop * 1.5 && streetErrors.river > 0) {
               insights.push('You are bleeding EV on the River. Focus on polarized range calling logic.');
           } else if (streetErrors.preflop > rows.length * 0.1) {
               insights.push('Your Preflop fundamentals need work. Review opening and 3-betting charts before tackling postflop.');
           } else {
-              insights.push('Your preflop baseline is solid, but you have systemic postflop leaks requiring deeper solver study.');
+              insights.push('Your preflop baseline is solid, but you have postflop spots worth reviewing in verified training.');
           }
 
           return res.status(200).json({

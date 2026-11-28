@@ -21,12 +21,12 @@ const PLAYER_TYPES = [
     style: 'Calls everything, rarely raises. Hates folding. Will call with any pair or draw.',
     exploit: 'NEVER bluff. Value bet relentlessly with any pair or better. Bet thin for value.',
     beware: 'They\'ll crack your big hands occasionally. Don\'t tilt - just keep value betting.' },
-  { type: 'Nit (Ultra-Tight)', icon: '■', color: '#f59e0b',
+  { type: 'Nit (Ultra-Tight)', icon: '■', color: '#86daff',
     stats: 'VPIP: 10-16% | PFR: 8-14% | AF: 2.0-3.5',
     style: 'Only plays premium hands. When they bet, they have the goods. Very predictable.',
     exploit: 'Steal their blinds relentlessly. Fold to their raises and bets - they always have it.',
     beware: 'If a nit 3-bets you, it\'s QQ+ or AKs. Just fold everything except AA/KK.' },
-  { type: 'Maniac', icon: '↻', color: '#8b5cf6',
+  { type: 'Maniac', icon: '↻', color: '#86daff',
     stats: 'VPIP: 45-70% | PFR: 30-50% | AF: 4.0+',
     style: 'Raises everything, bluffs constantly, creates chaos. Very high variance.',
     exploit: 'Tighten up preflop. Call down with medium hands. Let them donate. Don\'t try to outplay them.',
@@ -61,7 +61,7 @@ export default function PlayerTyping() {
           <span style={{ fontSize: 24 }}>{ptype.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: ptype.color }}>{ptype.type}</span>
         </div>
-        <div style={{ background: `${ptype.color}08`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'monospace' }}>
+        <div style={{ background: `${ptype.color}08`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: ptype.color }}>{ptype.stats}</div>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{ptype.style}</p>

@@ -1,5 +1,12 @@
-import CanonicalTrainingRedirect from '../../../src/components/training/CanonicalTrainingRedirect';
+import TrainingGameEntry from '../../../src/components/training/TrainingGameEntry';
 
 export default function BluffCatcherPage() {
-  return <CanonicalTrainingRedirect title="Bluff Catcher" description="Opening the authored Bluff Catcher game with four contextual actions, unmistakable Correct or Incorrect feedback, and manual Next progression." href="/hub/training/arena/cash-005?level=1&source=bluff-catcher" action="Continue To Bluff Catcher" />;
+  return (
+    <TrainingGameEntry
+      title="Bluff Catcher"
+      description="Practice Deciding When To Call A Bet With A Hand That Beats A Bluff."
+      gameId="cash-005"
+      gameHref="/hub/training/arena/cash-005?level=1&source=bluff-catcher"
+    />
+  );
 }

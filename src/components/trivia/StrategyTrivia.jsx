@@ -12,6 +12,7 @@
  */
 
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -28,13 +29,23 @@ import {
     getCategoryName,
 } from '../../../src/lib/trivia/triviaEngine';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
+import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
+import { isTriviaAutoAdvanceEnabled } from '../../hooks/useTriviaPreferenceRuntime';
+import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
+import { getTrainingSpotForCategory } from '../../lib/trivia/trainingSpotMap.mjs';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
 import { formatTriviaDisplayNumber } from '../../lib/trivia/formatTriviaDisplayNumber';
 import GTOScenarioDisplay from './GTOScenarioDisplay';
 import ReportQuestionButton from './ReportQuestionButton';
+import TriviaCardText from './TriviaCardText';
+import TriviaQuestionProgress from './TriviaQuestionProgress';
+import TriviaNetworkBanner from './TriviaNetworkBanner';
 import TriviaSkeleton from './TriviaSkeleton';
+import { triggerTriviaHaptic } from '../../lib/trivia/triviaHaptics';
 import TriviaConsole from './console/TriviaConsole';
+import TriviaHelpButton from './TriviaHelpButton';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
+import { VipUpgradePrompt } from '../vip/VipKit';
 import ResponsiveModeArt from './console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_CASH, TRIVIA_INTRO_ART_GTO, TRIVIA_INTRO_ART_ICM, TRIVIA_INTRO_ART_MTT } from '../../config/triviaIntroArt.mjs';
 import {
@@ -264,6 +275,7 @@ export default function StrategyTrivia({ mode }) {
     const [selectedAnswer, setSelectedAnswer] = useState(null);
     const [showResult, setShowResult] = useState(false);
     const [correctCount, setCorrectCount] = useState(0);
+    const [questionOutcomes, setQuestionOutcomes] = useState([]);
 
     // Current question's server verdict (wasCorrect / correctDisplayIndex /
     // explanation); null until session-answer resolves, cleared on advance.
@@ -399,6 +411,7 @@ export default function StrategyTrivia({ mode }) {
             setSelectedAnswer(null);
             setShowResult(false);
             setCorrectCount(0);
+            setQuestionOutcomes([]);
             setVerdict(null);
             setAnswerPending(false);
             setAnswerFailure(null);
@@ -517,6 +530,13 @@ export default function StrategyTrivia({ mode }) {
         setGameState('playing');
         setCurrentQuestionIndex(progress.firstUnanswered >= 0 ? progress.firstUnanswered : Math.max(0, set.length - 1));
         setCorrectCount(restoredCorrect);
+        setQuestionOutcomes(set.map((question) => {
+            const state = question?.answerState || question?.answer || null;
+            if (!state) return null;
+            if (state?.voided === true || state?.outcome === 'voided') return null;
+            if (typeof state?.wasCorrect === 'boolean') return state.wasCorrect ? 'correct' : 'wrong';
+            return null;
+        }));
         setVerdict(null);
         setSelectedAnswer(null);
         setAnswerPending(false);
@@ -683,7 +703,10 @@ export default function StrategyTrivia({ mode }) {
         }
         const q = questions[currentQuestionIndex];
         if (!q || typeof q.id !== 'string') return;
-        if (!isOnline) {
+        const currentlyOnline = typeof window !== 'undefined'
+            ? window.navigator.onLine !== false
+            : isOnline;
+        if (!currentlyOnline) {
             setAnswerFailure({
                 questionId: q.id,
                 displayIndex,
@@ -700,6 +723,7 @@ export default function StrategyTrivia({ mode }) {
         answerOperationRef.current = answerOperation;
         setAnswerPending(true);
         setAnswerFailure(null);
+        if (displayIndex >= 0 && !invalidQuestion) triggerTriviaHaptic('tap');
         if (displayIndex >= 0) setSelectedAnswer(displayIndex); // instant visual lock on the tap
         try {
             const v = await serverRun.answer({ questionId: q.id, displayIndex, invalidQuestion });
@@ -727,9 +751,21 @@ export default function StrategyTrivia({ mode }) {
             if (v?.voided === true || v?.outcome === 'voided') {
                 setResumeNotice('The Server Verified This Question As Unavailable. It Was Voided And Does Not Count Against The Run.');
             } else if (v?.wasCorrect === true) {
+                setQuestionOutcomes((prev) => {
+                    const next = [...prev];
+                    next[currentQuestionIndex] = 'correct';
+                    return next;
+                });
                 setCorrectCount(prev => prev + 1);
+                triggerTriviaHaptic('correct');
                 busEmit.decisionCorrect(correctCount + 1);
             } else {
+                setQuestionOutcomes((prev) => {
+                    const next = [...prev];
+                    next[currentQuestionIndex] = 'wrong';
+                    return next;
+                });
+                triggerTriviaHaptic('wrong');
                 busEmit.decisionIncorrect(correctCount);
                 busEmit.screenShake('light');
             }
@@ -765,6 +801,24 @@ export default function StrategyTrivia({ mode }) {
                 if (accountOperationScopeRef.current.isCurrent(operationScope)) setAnswerPending(false);
             }
         }
+    }
+
+    function retryPendingStrategyAnswer() {
+        if (gameState !== 'playing' || showResult || answerPending || answerLockRef.current) return;
+        if (!answerFailure || answerFailure.requiresRefresh) return;
+        if (answerFailure.questionId !== currentQuestion?.id) return;
+        if (
+            hasAuthoritativeShotClock
+            && Number.isFinite(timerDeadlineMs)
+            && Date.now() >= timerDeadlineMs
+            && answerFailure.displayIndex >= 0
+        ) {
+            return;
+        }
+        gradeAnswer(answerFailure.displayIndex, {
+            retry: true,
+            invalidQuestion: Boolean(answerFailure.invalidQuestion),
+        });
     }
 
     // Strategy tables are untimed unless the server-issued run contract says
@@ -963,28 +1017,32 @@ export default function StrategyTrivia({ mode }) {
     // Keyboard shortcuts are scoped to the focused strategy surface. A key
     // pressed in the global header, report dialog or any interactive control
     // can never answer or advance a question behind that control.
-    function handleGameKeyDown(event) {
-        if (gameState !== 'playing' || event.metaKey || event.ctrlKey || event.altKey) return;
-        const target = event.target;
-        if (!gameSurfaceRef.current?.contains(target)) return;
-        if (target?.closest?.('button, a, input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+    useTriviaKeyboardControls({
+        enabled: gameState === 'playing' && Boolean(currentQuestion),
+        optionCount: currentQuestion?.options?.length || 0,
+        canSelect: !showResult && selectedAnswer === null && !answerFailure && currentQuestionIntegrity.ok && !answerPending,
+        canAdvance: showResult && Boolean(verdict),
+        onSelectOption: (index) => {
+            void gradeAnswer(index);
+        },
+        onAdvance: () => {
+            void nextQuestion();
+        },
+    });
 
-        if (!showResult && selectedAnswer === null && !answerFailure && currentQuestionIntegrity.ok) {
-            let index = -1;
-            if (/^[1-9]$/.test(event.key)) index = Number(event.key) - 1;
-            else if (/^[a-jA-J]$/.test(event.key)) index = event.key.toLowerCase().charCodeAt(0) - 97;
-            if (index >= 0 && index < (currentQuestion?.options?.length || 0)) {
-                event.preventDefault();
-                gradeAnswer(index);
-            }
-            return;
-        }
+    useEffect(() => {
+        if (gameState !== 'playing') return;
+        preloadTriviaDeckAhead(questions, currentQuestionIndex);
+    }, [gameState, questions, currentQuestionIndex]);
 
-        if (showResult && (event.key === 'Enter' || event.key === ' ')) {
-            event.preventDefault();
-            nextQuestion();
-        }
-    }
+    useEffect(() => {
+        if (gameState !== 'playing' || !showResult || verdict?.wasCorrect !== true) return undefined;
+        if (!isTriviaAutoAdvanceEnabled()) return undefined;
+        const timer = window.setTimeout(() => {
+            void nextQuestion();
+        }, 1100);
+        return () => window.clearTimeout(timer);
+    }, [gameState, showResult, verdict, currentQuestionIndex]);
 
 
     if (isLoading) {
@@ -1002,7 +1060,7 @@ export default function StrategyTrivia({ mode }) {
         );
     }
 
-    const timerInk = hasAuthoritativeShotClock && timerSeconds != null && timerSeconds <= 10 ? 'red' : 'gold';
+    const timerInk = hasAuthoritativeShotClock && timerSeconds != null && timerSeconds <= 10 ? 'red' : 'cyan';
     const timerDisplay = showResult
         ? 'Locked'
         : hasAuthoritativeShotClock && timerSeconds != null
@@ -1039,7 +1097,7 @@ export default function StrategyTrivia({ mode }) {
                 <title>{config.title} - Smarter.Poker Trivia</title>
             </Head>
 
-            <div className="strategy-trivia" data-strategy-mode={mode} data-game-state={gameState}>
+            <div className="smarterdesign strategy-trivia" data-strategy-mode={mode} data-game-state={gameState}>
                 <UniversalHeader pageDepth={2} />
 
                 <TriviaConsoleDialog
@@ -1049,7 +1107,7 @@ export default function StrategyTrivia({ mode }) {
                     title="Not Enough Diamonds"
                     subtitle={`This Table Requires ${entryCost} Diamonds`}
                     pill="Balance"
-                    pillInk="gold"
+                    pillInk="blue"
                     secondaryAction={{ label: 'Close', onClick: () => setShowOutOfDiamonds(false) }}
                     primaryAction={{ label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }}
                 >
@@ -1068,6 +1126,17 @@ export default function StrategyTrivia({ mode }) {
                             </li>
                         </ul>
                     ) : null}
+                    {/* A non-VIP account that has not claimed the phone
+                        verification reward sees that offer here first; Skip
+                        shows the VIP price (Dan, 2026-11-27). */}
+                    {userId && isVip === false && !vipInitializing ? (
+                        <VipUpgradePrompt
+                            accountId={userId}
+                            enabled={showOutOfDiamonds}
+                            title="Play Unlimited With VIP"
+                            copy="VIP Members Play Every Trivia Mode Free."
+                        />
+                    ) : null}
                 </TriviaConsoleDialog>
 
                 <main className="content">
@@ -1078,8 +1147,45 @@ export default function StrategyTrivia({ mode }) {
                         subtitle={config.subtitle}
                         pill={gameState === 'lobby' ? (isPreparing ? 'Dealing' : 'Ready') : gameState === 'playing' ? 'Live' : 'Results'}
                         pillInk={gameState === 'playing' ? 'green' : 'blue'}
+                        headerAction={(
+                            <TriviaHelpButton
+                                ariaLabel={`${config.title} Help`}
+                                eyebrow="Strategy Table"
+                                title={`About ${config.title}`}
+                                subtitle={config.subtitle}
+                            >
+                                <p>{config.description || 'Test Your Poker Strategy Across Server-Scored Scenarios With Detailed Coaching Explanations.'}</p>
+                                <p>Every Run Confirms Entry Terms And VIP Eligibility Upfront And Records Verified Results To Your Stats And Study Deck.</p>
+                                {gameState === 'playing' && (runExpiryLabel || entryReceipt) && (
+                                    <ul className="tc-rows" aria-label="Run Contract">
+                                        <li className="tc-row">
+                                            <span className="tc-row__label">Entry State</span>
+                                            <span className="tc-row__value">{toTitleCase(entryReceipt?.entryState || 'Confirmed')}</span>
+                                        </li>
+                                        {runExpiryLabel && (
+                                            <li className="tc-row">
+                                                <span className="tc-row__label">Session Expires</span>
+                                                <span className="tc-row__value">{runExpiryLabel}</span>
+                                            </li>
+                                        )}
+                                    </ul>
+                                )}
+                                {gameState === 'playing' && currentContext?.items?.length > 0 && (
+                                    <ul className="tc-rows" aria-label={currentContext.heading}>
+                                        {currentContext.items
+                                            .filter((item) => item?.value && item.value !== 'Not Stated In This Spot')
+                                            .map((item) => (
+                                                <li className="tc-row" key={item.label}>
+                                                    <span className="tc-row__label">{item.label}</span>
+                                                    <span className={`tc-row__value${item.ink ? ` tc-ink--${item.ink}` : ''}`}>{item.value}</span>
+                                                </li>
+                                            ))}
+                                    </ul>
+                                )}
+                            </TriviaHelpButton>
+                        )}
                         titleAs="h1"
-                        secondaryAction={gameState === 'results'
+                        secondaryAction={(gameState === 'lobby' || gameState === 'results')
                             ? { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') }
                             : undefined}
                         primaryAction={primaryAction}
@@ -1089,8 +1195,20 @@ export default function StrategyTrivia({ mode }) {
                             {entryError}
                         </p>
                     )}
+                    <TriviaNetworkBanner
+                        hasPendingRetry={Boolean(
+                            gameState === 'playing'
+                            && !showResult
+                            && answerFailure
+                            && !answerFailure.requiresRefresh
+                            && answerFailure.questionId === currentQuestion?.id
+                        )}
+                        isRetrying={answerPending}
+                        onRetryNow={retryPendingStrategyAnswer}
+                        onReconnect={retryPendingStrategyAnswer}
+                    />
                     {!isOnline && (
-                        <p className="strategy-alert tc-ink--gold" role="status">
+                        <p className="strategy-alert tc-ink--cyan" role="status">
                             Offline. Your Current Run Identity Is Preserved. Reconnect To Continue.
                         </p>
                     )}
@@ -1112,7 +1230,7 @@ export default function StrategyTrivia({ mode }) {
                                 <p className="strategy-station tc-label">{config.station}</p>
                                 <p className="strategy-description">{config.description}</p>
                                 {serverRun.hasRecoverableSession && (
-                                    <p className="strategy-recovery tc-ink--gold" role="status">
+                                    <p className="strategy-recovery tc-ink--cyan" role="status">
                                         A Previous Run Is Ready To Resume. Its Locked Answers And Entry Receipt Stay Binding.
                                     </p>
                                 )}
@@ -1154,7 +1272,7 @@ export default function StrategyTrivia({ mode }) {
                                 {userId && (
                                     <li className="tc-row">
                                         <span className="tc-row__label">Your Balance</span>
-                                        <span className="tc-row__value tc-ink--gold">{formatTriviaDisplayNumber(userDiamonds)} Diamonds</span>
+                                        <span className="tc-row__value tc-ink--cyan">{formatTriviaDisplayNumber(userDiamonds)} Diamonds</span>
                                     </li>
                                 )}
                                 </ul>
@@ -1168,74 +1286,45 @@ export default function StrategyTrivia({ mode }) {
                             ref={gameSurfaceRef}
                             className="game-area"
                             tabIndex={-1}
-                            onKeyDown={handleGameKeyDown}
                         >
-                            {/* The contract rail never invents a clock. These
-                                four strategy modes are untimed today; a live
-                                countdown appears only for a server-issued
-                                shot-clock deadline. */}
-                            <div className="game-header">
-                                <div className="progress tc-label" role="status" aria-live="polite">
-                                    Question {currentQuestionIndex + 1} Of {questions.length}
+                            {/* Clean, minimal top strip: Question counter, optional live server
+                                countdown (never an "Untimed" placeholder), and slim 20-step ticker. */}
+                            <div className="game-top-bar">
+                                <div className="game-header">
+                                    <div className="progress tc-label" role="status" aria-live="polite">
+                                        Question {currentQuestionIndex + 1} Of {questions.length}
+                                    </div>
+                                    {hasAuthoritativeShotClock && (
+                                        <div className="strategy-clock" data-warning={timerInk === 'red' ? 'true' : 'false'}>
+                                            <span className={`strategy-clock__value tc-ink--${timerInk}`} aria-hidden="true">
+                                                {timerDisplay}
+                                            </span>
+                                            <span className="sr-only" role="timer" aria-live="assertive">
+                                                {showResult
+                                                    ? 'Decision Locked'
+                                                    : [30, 10, 5, 0].includes(timerSeconds)
+                                                    ? `${timerSeconds} seconds remaining`
+                                                    : ''}
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
-                                <div className="strategy-clock" data-warning={timerInk === 'red' ? 'true' : 'false'}>
-                                    <span className="strategy-clock__label">Decision Clock</span>
-                                    <span className={`strategy-clock__value tc-ink--${timerInk}`} aria-hidden="true">
-                                        {timerDisplay}
-                                    </span>
-                                    <span className="sr-only" role="timer" aria-live="assertive">
-                                        {showResult
-                                            ? 'Decision Locked'
-                                            : hasAuthoritativeShotClock && [30, 10, 5, 0].includes(timerSeconds)
-                                            ? `${timerSeconds} seconds remaining`
-                                            : 'Untimed Decision'}
-                                    </span>
-                                </div>
+
+                                <TriviaQuestionProgress
+                                    total={questions.length}
+                                    currentIndex={currentQuestionIndex}
+                                    outcomes={questionOutcomes}
+                                    label={`Question ${currentQuestionIndex + 1} Of ${questions.length}`}
+                                />
                             </div>
 
-                            {(runExpiryLabel || entryReceipt) && (
-                                <ul className="tc-rows strategy-run-contract" aria-label="Run Contract">
-                                    <li className="tc-row">
-                                        <span className="tc-row__label">Entry State</span>
-                                        <span className="tc-row__value">{toTitleCase(entryReceipt?.entryState || 'Confirmed')}</span>
-                                    </li>
-                                    {runExpiryLabel && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Session Expires</span>
-                                            <span className="tc-row__value">{runExpiryLabel}</span>
-                                        </li>
-                                    )}
-                                </ul>
-                            )}
-
-                            <section className="strategy-context" aria-labelledby="strategy-context-heading">
-                                <h2 id="strategy-context-heading" className="strategy-context__heading tc-label">
-                                    {currentContext.heading}
-                                </h2>
-                                <ul className="tc-rows">
-                                    {currentContext.items.map(item => (
-                                        <li className="tc-row" key={item.label}>
-                                            <span className="tc-row__label">{item.label}</span>
-                                            <span className={`tc-row__value${item.ink ? ` tc-ink--${item.ink}` : ''}`}>{item.value}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
-
                             <div className="question-content-area">
-                                <p className="category-badge tc-label">
-                                    {toTitleCase(getCategoryName(currentQuestion.category))}
-                                </p>
-
                                 <h2 ref={questionHeadingRef} className="question-text" tabIndex={-1}>
-                                    {/* Card detection runs on the RAW text and the
-                                        title-caser is applied to the remaining
-                                        fragments — title-casing first turned every
-                                        mid-sentence "as" into the ace of spades. */}
-                                    {renderTextWithCards(
-                                        currentQuestion.question,
-                                        s => formatPokerText(toTitleCase(s))
-                                    )}
+                                    <TriviaCardText
+                                        text={currentQuestion.question}
+                                        formatText={s => formatPokerText(toTitleCase(s))}
+                                        structured
+                                    />
                                 </h2>
                             </div>
 
@@ -1421,19 +1510,21 @@ export default function StrategyTrivia({ mode }) {
                                                     <li className="tc-row">
                                                         <span className="tc-row__label">Best Line</span>
                                                         <span className="tc-row__value coaching-notes__answer">
-                                                            {renderTextWithCards(
-                                                                correctText,
-                                                                s => formatPokerText(toTitleCase(s))
-                                                            )}
+                                                            <TriviaCardText
+                                                                text={correctText}
+                                                                formatText={s => formatPokerText(toTitleCase(s))}
+                                                                cardStyle="mini"
+                                                            />
                                                         </span>
                                                     </li>
                                                 </ul>
                                                 {verdict.explanation && (
                                                     <p className="coaching-notes__body">
-                                                        {renderTextWithCards(
-                                                            verdict.explanation,
-                                                            s => formatPokerText(s)
-                                                        )}
+                                                        <TriviaCardText
+                                                            text={verdict.explanation}
+                                                            formatText={s => formatPokerText(s)}
+                                                            cardStyle="mini"
+                                                        />
                                                     </p>
                                                 )}
                                                 {!verdict.explanation && (
@@ -1443,6 +1534,25 @@ export default function StrategyTrivia({ mode }) {
                                                 )}
                                             </div>
                                         )}
+                                        {!wasCorrect && (() => {
+                                            const trainingSpot = getTrainingSpotForCategory(currentQuestion.category);
+                                            return (
+                                                <div className="trivia-coaching-actions" data-train-similar-spot="true">
+                                                    <Link
+                                                        href={trainingSpot.href}
+                                                        className="tc-word tc-ink--blue"
+                                                    >
+                                                        Train Similar Spot: {trainingSpot.label}
+                                                    </Link>
+                                                    <Link
+                                                        href="/hub/trivia/study"
+                                                        className="tc-word"
+                                                    >
+                                                        Study My Misses
+                                                    </Link>
+                                                </div>
+                                            );
+                                        })()}
                                         <ReportQuestionButton
                                             key={currentQuestion.id}
                                             questionId={currentQuestion.id}
@@ -1493,7 +1603,7 @@ export default function StrategyTrivia({ mode }) {
                                     </li>
                                     <li className="tc-row">
                                         <span className="tc-row__label">Diamonds Awarded</span>
-                                        <span className={`tc-row__value diamonds-earned tc-ink--${awarded == null ? 'red' : awarded > 0 ? 'gold' : 'muted'}`}>
+                                        <span className={`tc-row__value diamonds-earned tc-ink--${awarded == null ? 'red' : awarded > 0 ? 'green' : 'muted'}`}>
                                             {awarded == null ? 'Pending Authoritative Settlement' : `+${formatTriviaDisplayNumber(awarded)} Diamonds`}
                                         </span>
                                     </li>
@@ -1597,15 +1707,27 @@ export default function StrategyTrivia({ mode }) {
                                 )}
 
                                 {resultCapped && (
-                                    <p className="results-note tc-ink--gold">
+                                    <p className="results-note tc-ink--cyan">
                                         Daily Reward Cap Reached For {config.title}. Play For The Score, Come Back Tomorrow For More Diamonds.
                                     </p>
                                 )}
 
                                 {balanceRefreshDelayed && !settlementPending && (
-                                    <p className="results-note tc-ink--gold" role="status">
+                                    <p className="results-note tc-ink--cyan" role="status">
                                         Settlement Is Confirmed, But The Wallet Balance Refresh Is Delayed. The Transaction Receipt Above Remains Authoritative.
                                     </p>
+                                )}
+
+                                {!settlementPending && (summary.total - summary.correct > 0) && (
+                                    <div className="results-study-cta" style={{ marginTop: '14px', textAlign: 'center' }}>
+                                        <Link
+                                            href="/hub/trivia/study"
+                                            className="tc-word tc-ink--blue"
+                                            data-strategy-study-misses="true"
+                                        >
+                                            Study Your Misses
+                                        </Link>
+                                    </div>
                                 )}
 
                                 {resultAwardError && (

@@ -1,5 +1,12 @@
-import CanonicalTrainingRedirect from '../../../src/components/training/CanonicalTrainingRedirect';
+import TrainingGameEntry from '../../../src/components/training/TrainingGameEntry';
 
 export default function VillainRangePage() {
-  return <CanonicalTrainingRedirect title="Range Advantage" description="Opening the authored Range Advantage curriculum. Profile configuration and three-choice heuristics no longer affect training accuracy." href="/hub/training/arena/adv-008?level=1&source=villain-range" action="Continue To Range Advantage" />;
+  return (
+    <TrainingGameEntry
+      title="Range Advantage"
+      description="Practice Recognizing Which Player Has The Stronger Range."
+      gameId="adv-008"
+      gameHref="/hub/training/arena/adv-008?level=1&source=villain-range"
+    />
+  );
 }

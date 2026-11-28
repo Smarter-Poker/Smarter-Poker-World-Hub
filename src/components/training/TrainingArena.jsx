@@ -739,7 +739,7 @@ const styles = {
     potValue: {
         fontSize: 16,
         fontWeight: 700,
-        color: '#FFD700',
+        color: '#86daff',
         fontFamily: "var(--font-rajdhani), 'Rajdhani', sans-serif",
     },
 
@@ -796,7 +796,7 @@ const styles = {
     timerValue: {
         fontSize: 28,
         fontWeight: 800,
-        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
     },
 
     timerLabel: {
@@ -814,7 +814,7 @@ const styles = {
         fontSize: 16,
         fontWeight: 600,
         marginBottom: 8,
-        color: '#FFD700',
+        color: '#86daff',
     },
 
     situationText: {

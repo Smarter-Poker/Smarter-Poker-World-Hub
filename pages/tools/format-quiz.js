@@ -16,8 +16,15 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderFormatQuizMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const FORMAT_PROFILES = {
   'live-cash': {
@@ -136,6 +143,14 @@ export default function FormatQuizPage({
     if (q.focus && ['postflop', 'icm', 'multiway'].includes(String(q.focus))) setFocus(String(q.focus));
     if (q.env && ['live', 'online'].includes(String(q.env))) setEnv(String(q.env));
   }, [router.isReady, router.query]);
+
+  useSolvedSpotUrlSync({
+    hours,
+    br: bankroll,
+    var: variance,
+    focus,
+    env,
+  });
 
   const diagnosis = useMemo(() => {
     const scores = {
@@ -298,9 +313,29 @@ export default function FormatQuizPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> Choosing The Right Primary Poker Format Depends On Five Quantitative Constraints: <strong>Session Block Duration</strong>, <strong>Bankroll Depth In Buy-Ins</strong>, <strong>Standard Deviation Tolerance</strong>, <strong>Mathematical Preference</strong>, And <strong>Live Vs. Online Environment</strong>. Use This 5-Parameter Diagnostic To Match Your Profile And Generate A Custom 7-Day Study Roadmap.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> Choosing The Right Primary Poker Format Depends On Five Quantitative Constraints: <strong>Session Block Duration</strong>, <strong>Bankroll Depth In Buy-Ins</strong>, <strong>Standard Deviation Tolerance</strong>, <strong>Mathematical Preference</strong>, And <strong>Live Vs. Online Environment</strong>. Use This 5-Parameter Diagnostic To Match Your Profile And Generate A Custom 7-Day Study Roadmap.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Poker Format Selector And Study Plan Quiz"
+              toolPath={canonicalPath}
+              summaryText={`Primary Match: ${diagnosis.winner.profile.name} (${diagnosis.winner.matchPct}% Match) | Bankroll Cushion: ${diagnosis.winner.profile.bankrollCushion}`}
+              presets={[
+                { id: 'p_live_cash', label: 'Evening Live $1/$3-$2/$5 Grinder (3-5h / Low Variance)', hours: '3-5h', br: '20-30', var: 'low', focus: 'postflop', env: 'live' },
+                { id: 'p_online_6max', label: 'Online 6-Max Solver Grinder (1-2h / 50-100 BI)', hours: '1-2h', br: '50-100', var: 'balanced', focus: 'postflop', env: 'online' },
+                { id: 'p_mtt_pro', label: 'Weekend Circuit MTT Trophy Hunter (6-10h / 150+ BI)', hours: '6-10h', br: '150+', var: 'high', focus: 'icm', env: 'live' },
+                { id: 'p_plo_specialist', label: 'High-Action PLO4/PLO5 Specialist (3-5h / 150+ BI)', hours: '3-5h', br: '150+', var: 'high', focus: 'multiway', env: 'live' },
+              ]}
+              onSelectPreset={(p) => {
+                setHours(p.hours);
+                setBankroll(p.br);
+                setVariance(p.var);
+                setFocus(p.focus);
+                setEnv(p.env);
+              }}
+            />
+          </>
         )}
 
         {/* Interactive 5-Parameter Diagnostic */}
@@ -400,7 +435,7 @@ export default function FormatQuizPage({
                     borderRadius: '2px',
                     border: '1px solid #334155',
                     background: '#020608',
-                    color: '#f2b84b',
+                    color: '#38bdf8',
                     fontSize: 14,
                     fontWeight: 700,
                   }}
@@ -483,7 +518,7 @@ export default function FormatQuizPage({
             <p style={{ fontSize: 14, color: '#cbd5e1', margin: '12px 0 8px 0', lineHeight: 1.6 }}>
               {diagnosis.winner.profile.summary}
             </p>
-            <div style={{ fontSize: 13, color: '#f2b84b', fontWeight: 600 }}>
+            <div style={{ fontSize: 13, color: '#38bdf8', fontWeight: 600 }}>
               Target Winrate: {diagnosis.winner.profile.targetWinrate} | Secondary Format Match: {diagnosis.runnerUp.profile.name} ({diagnosis.runnerUp.matchPct}%)
             </div>
           </div>
@@ -534,6 +569,26 @@ export default function FormatQuizPage({
           </div>
         </section>
 
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="format-quiz"
+              toolName="Poker Format Selector & Study Plan Quiz"
+              eyebrow="Free Study Plan Cloud Sync"
+              title="Save Your Poker Format Match & Study Plan Free"
+              description="Keep Your Recommended Game Format, Bankroll Cushion & Weekly GTO Study Roadmap Synced Free."
+              ctaLabel="Save Study Plan Free"
+              summaryText={`Primary Match: ${diagnosis.winner.profile.name} (${diagnosis.winner.matchPct}% Match) | Bankroll Cushion: ${diagnosis.winner.profile.bankrollCushion}`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-format-quiz"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
+
         {/* All 4 Format Comparison Table */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
@@ -560,7 +615,7 @@ export default function FormatQuizPage({
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 800 }}>{item.matchPct}% Match</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{item.profile.bankrollCushion}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{item.profile.stdDevProfile}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 600 }}>{item.profile.targetWinrate}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 600 }}>{item.profile.targetWinrate}</td>
                   </tr>
                 ))}
               </tbody>
@@ -575,9 +630,9 @@ export default function FormatQuizPage({
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
-              All 24 Free Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
             <Link href="/tools/variance-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -594,6 +649,17 @@ export default function FormatQuizPage({
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Start Your Personalized Poker Study Plan Free"
+              description={`Unlock 107 Free GTO Training Games, Track Sessions In Bankroll Manager, And Find ${VENUE_COUNT_LABEL} Live Poker Rooms.`}
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/format-quiz&src=format-quiz"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/format-quiz"
+            />
+
             <FaqSection faqs={FORMAT_QUIZ_FAQS} />
 
             <CitationBacklinkBox
@@ -637,5 +703,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

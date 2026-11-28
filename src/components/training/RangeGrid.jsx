@@ -300,7 +300,7 @@ const GridCell = memo(({ hand, handType, freqs, isSelected, isHero, onClick, siz
                     whiteSpace: 'nowrap',
                 }}
                 >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--sp-accent-cyan)', marginBottom: 3, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--sp-accent-cyan)', marginBottom: 3, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         {hand}
                     </div>
                     {classificationInfo && (
@@ -348,7 +348,7 @@ function FrequencyBar({ action, frequency, actionPresentation }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
             <div style={{
                 width: 32, fontSize: 12, fontWeight: 700, color: display.color,
-                fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
             }}>
                 {display.short}
             </div>
@@ -414,14 +414,14 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{
                         fontSize: 22, fontWeight: 800, color: 'var(--sp-accent-cyan)',
-                        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                     }}>
                         {hand}
                     </span>
                     {isMixed && (
                         <span style={{
-                            fontSize: 12, color: 'var(--sp-accent-amber)',
-                            background: 'rgba(251, 191, 36, 0.15)',
+                            fontSize: 12, color: '#86daff',
+                            background: 'rgba(86, 216, 255, 0.15)',
                             padding: '2px 8px', borderRadius: 20, fontWeight: 600,
                         }}>
                             MIXED
@@ -457,7 +457,7 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
                 )}
                 {handEV !== undefined && handEV !== null && (
                     <span style={{
-                        fontSize: 12, fontWeight: 800, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontSize: 12, fontWeight: 800, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         color: handEV >= 0 ? 'var(--sp-accent-green)' : 'var(--sp-accent-red)',
                     }}>
                         {handEV >= 0 ? '+' : ''}{(typeof handEV === 'number' ? handEV.toFixed(2) : handEV)} BB
@@ -471,7 +471,7 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
                     display: 'flex', alignItems: 'center', gap: 6,
                     marginBottom: 8, fontSize: 12, color: 'var(--sp-fg-muted)',
                 }}>
-                    <span style={{ color: 'var(--sp-accent-amber)' }}>★</span>
+                    <span style={{ color: '#86daff' }}>★</span>
                     <span>Best:</span>
                     <span style={{ color: bestDisplay.color, fontWeight: 700 }}>
                         {bestDisplay.label} ({bestAction[1].toFixed(1)}%)
@@ -660,7 +660,7 @@ export default function RangeGrid({ gridData, actions = [], cellSize = 30, onHan
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12,
                     padding: '4px 8px', background: 'rgba(0,0,0,0.2)', borderRadius: 8,
                 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-cyan)', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-cyan)', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         Range: {rangeStats.rangePercent.toFixed(1)}%
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--sp-fg-dim)' }}>
@@ -677,6 +677,9 @@ export default function RangeGrid({ gridData, actions = [], cellSize = 30, onHan
                 }}>
                     {/* "All" filter */}
                     <button
+                        type="button"
+                        className="sd-button"
+                        aria-pressed={!actionFilter}
                         onClick={() => setActionFilter(null)}
                         style={{
                             display: 'flex', alignItems: 'center', gap: 4,
@@ -694,6 +697,9 @@ export default function RangeGrid({ gridData, actions = [], cellSize = 30, onHan
                         return (
                             <button
                                 key={a.code}
+                                type="button"
+                                className="sd-button"
+                                aria-pressed={isActive}
                                 onClick={() => setActionFilter(isActive ? null : a.code)}
                                 style={{
                                     display: 'flex', alignItems: 'center', gap: 4,
@@ -707,7 +713,7 @@ export default function RangeGrid({ gridData, actions = [], cellSize = 30, onHan
                                     width: 10, height: 10, borderRadius: 2,
                                     backgroundColor: a.color, opacity: 0.85,
                                 }} />
-                                <span style={{ fontSize: 12, color: isActive ? a.color : 'var(--sp-fg-muted)', fontWeight: 600 }}>
+                                <span style={{ fontSize: 12, color: isActive ? 'var(--sd-text, #f2f7ff)' : 'var(--sp-fg-muted)', fontWeight: 600 }}>
                                     {a.label}{pct ? ` ${pct}%` : ''}
                                 </span>
                             </button>

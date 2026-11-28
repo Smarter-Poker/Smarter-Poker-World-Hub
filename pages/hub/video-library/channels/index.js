@@ -1,8 +1,16 @@
+// World stylesheets load with the pages that use them, not from _app
+// (__tests__/site-wide-payload-budget.test.mjs). First, so they keep the
+// cascade position they had at the end of the global sheet.
+import '../../../../src/styles/worlds/video-library.css';
+import '../../../../src/styles/worlds/video-library-pages.css';
 import { useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import SEOHead from '../../../../src/components/video-library/VideoLibrarySEOHead';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
+import VideoLibraryWorkspaceHeader from '../../../../src/components/video-library/VideoLibraryWorkspaceHeader';
+import { VIDEO_LIBRARY_HELP_STEPS } from '../../../../src/lib/videoLibraryHelpSteps.mjs';
+import SmarterAccountUnlockGate from '../../../../src/components/seo/SmarterAccountUnlockGate';
 import { getMenuConfig } from '../../../../src/config/hamburgerMenus';
 import { buildVideoLibraryBreadcrumbs } from '../../../../src/lib/videoLibraryBreadcrumbs.mjs';
 
@@ -29,6 +37,9 @@ export async function getServerSideProps({ res }) {
         };
     }
 }
+
+// Help steps live in the shared Video Library help standard (src/lib/videoLibraryHelpSteps.mjs).
+const CHANNELS_HELP_STEPS = VIDEO_LIBRARY_HELP_STEPS.channels;
 
 export default function VideoLibraryChannelsDirectory({ channels = [] }) {
     const [menuOpen, setMenuOpen] = useState(false);
@@ -63,7 +74,7 @@ export default function VideoLibraryChannelsDirectory({ channels = [] }) {
             />
             <div className="video-library-page">
                 <HubPageShell className="video-library" maxWidth={1760} header={header}>
-                    <article className="vl-player-directory">
+                    <article className="vl-player-directory vl-console-page">
                         <nav className="vl-breadcrumbs" aria-label="Breadcrumb">
                             <Link href="/hub">World Hub</Link>
                             <span aria-hidden="true">/</span>
@@ -71,19 +82,27 @@ export default function VideoLibraryChannelsDirectory({ channels = [] }) {
                             <span aria-hidden="true">/</span>
                             <span aria-current="page">Poker Channels</span>
                         </nav>
-                        <h1>Poker Video Channels</h1>
-                        <p>Explore Verified Poker Channels And Broadcast Archives In The Smarter.Poker Video Library.</p>
-                        {channels.length > 0 ? (
-                            <nav className="vl-player-directory-links" aria-label="Poker Channels">
-                                {channels.map(ch => (
-                                    <Link key={ch.id} className="vl-pill-button" href={ch.path}>
-                                        {ch.name}
-                                    </Link>
-                                ))}
-                            </nav>
-                        ) : (
-                            <p>Browse All Verified Channels Directly From The <Link href="/hub/video-library">Poker Video Library</Link>.</p>
-                        )}
+                        <VideoLibraryWorkspaceHeader title="Poker Video Channels" eyebrow="Video Library" emblem="channel" helpId="channels" helpSteps={CHANNELS_HELP_STEPS} />
+                        <section className="vl-console-frame" data-tutorial="channel-directory" aria-label="Poker Channels Directory">
+                            {channels.length > 0 ? (
+                                <nav className="vl-player-directory-links" aria-label="Poker Channels">
+                                    {channels.map(ch => (
+                                        <Link key={ch.id} className="vl-pill-button" href={ch.path}>
+                                            {ch.name}
+                                        </Link>
+                                    ))}
+                                </nav>
+                            ) : (
+                                <p className="vl-console-copy">Browse All Verified Channels Directly From The <Link href="/hub/video-library">Poker Video Library</Link>.</p>
+                            )}
+                        </section>
+                        <div style={{ marginTop: 24 }}>
+                            <SmarterAccountUnlockGate
+                                variant="video-drill"
+                                context="video-library-channels-index"
+                                redirectPath="/hub/video-library/channels"
+                            />
+                        </div>
                     </article>
                 </HubPageShell>
             </div>

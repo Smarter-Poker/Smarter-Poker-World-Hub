@@ -19,7 +19,9 @@ import {
   cacheRowIsServingEligible,
 } from '../../../../src/lib/training/cacheTruthPersistence.mjs';
 import { readLeakStatsAggregate } from '../../../../src/lib/personal-assistant/leakStats';
-import { syncClubArenaHandsForAudit } from '../../../../src/lib/training/handAuditEngine';
+import { MATCHER_VERSION, syncClubArenaHandsForAudit } from '../../../../src/lib/training/handAuditEngine';
+import { incrementalBoundaryFromCompletedJob, isFullRescanRequested } from '../../../../src/lib/personal-assistant/auditJobRuntime.mjs';
+import { analyzeCaHandFacts } from '../../../../src/lib/personal-assistant/caHandFactsAnalyzer.mjs';
 import {
   toUserLeakPersistenceRow,
   generateLeakFix,
@@ -28,6 +30,7 @@ import {
   patternIsMeasured,
   deviationFromRange,
   parseHandSummary,
+  classifyHandAuditEligibility,
   normalizeAuditHand,
   computeStatsFromAuditHands,
   classifyLeakStatus,
@@ -52,6 +55,10 @@ const AUDIT_HAND_BATCH_SIZE = 200;
 const AUDIT_DECISION_BATCH_SIZE = 500;
 
 let _supabase = null;
+export function _setSupabaseForTesting(client) {
+    _supabase = client;
+}
+
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -66,46 +73,205 @@ function getSupabase() {
 // LEAK DETECTION ENGINE
 // ═══════════════════════════════════════════════════════════════════════
 
+function mergeSeparatedStatsSlices(slices) {
+  const valid = (slices || []).filter(slice => slice?.data?.overall?.total_hands > 0);
+  if (valid.length === 0) return null;
+
+  const totalHands = valid.reduce((sum, slice) => sum + Number(slice.data.overall.total_hands || 0), 0);
+  const lifetimeHands = valid.reduce((sum, slice) => sum + Number(slice.data?.lifetime?.hands ?? slice.data.overall.total_hands ?? 0), 0);
+
+  const weightedRate = (readValue, readWeight, isAvailable) => {
+    let numerator = 0;
+    let denominator = 0;
+    for (const slice of valid) {
+      const o = slice.data.overall;
+      const avail = slice.data?.quality?.metric_availability || o.metric_availability || {};
+      if (!isAvailable(o, avail)) continue;
+      const val = readValue(o, avail);
+      const weight = Number(readWeight(o, avail));
+      if (val === null || val === undefined || !Number.isFinite(Number(val)) || !Number.isFinite(weight) || weight <= 0) continue;
+      numerator += Number(val) * weight;
+      denominator += weight;
+    }
+    return denominator > 0 ? numerator / denominator : null;
+  };
+
+  const sumCount = (readCount) => {
+    let total = 0;
+    let seen = false;
+    for (const slice of valid) {
+      const o = slice.data.overall;
+      const avail = slice.data?.quality?.metric_availability || o.metric_availability || {};
+      const val = readCount(o, avail);
+      if (val !== null && val !== undefined && Number.isFinite(Number(val))) {
+        total += Number(val);
+        seen = true;
+      }
+    }
+    return seen ? total : null;
+  };
+
+  const cashHands = valid
+    .filter(slice => slice.mode === 'cash')
+    .reduce((sum, slice) => sum + Number(slice.data.overall.total_hands || 0), 0);
+  const tournamentHands = valid
+    .filter(slice => slice.mode === 'tournament')
+    .reduce((sum, slice) => sum + Number(slice.data.overall.total_hands || 0), 0);
+
+  const isAfSliceMeasured = (o, avail) => {
+    if (avail.aggression_factor === false) return false;
+    if (o.aggression_factor === null || o.aggression_factor === undefined || !Number.isFinite(Number(o.aggression_factor)) || Number(o.aggression_factor) < 0) {
+      return false;
+    }
+    if (avail.aggression_factor_denominator !== undefined) {
+      return Number(avail.aggression_factor_denominator) > 0;
+    }
+    if (avail.aggression_factor_actions !== undefined || avail.postflop_actions !== undefined) {
+      return Number(avail.aggression_factor_actions ?? avail.postflop_actions) > 0;
+    }
+    return Number(o.aggression_factor) > 0;
+  };
+
+  const readSlicePostflopActions = (o, avail) => {
+    const explicit = avail.aggression_factor_actions ?? avail.postflop_actions;
+    if (explicit !== null && explicit !== undefined && Number.isFinite(Number(explicit)) && Number(explicit) >= 0) {
+      return Number(explicit);
+    }
+    const calls = Number(avail.aggression_factor_denominator);
+    const af = Number(o.aggression_factor);
+    if (isAfSliceMeasured(o, avail) && Number.isFinite(calls) && calls > 0 && Number.isFinite(af) && af >= 0) {
+      return Math.round(calls * (1 + af));
+    }
+    return null;
+  };
+
+  const normalized = normalizeStats({
+    hands_played: totalHands,
+    vpip: weightedRate((o) => o.vpip, (o) => o.total_hands, () => true),
+    pfr: weightedRate((o) => o.pfr, (o) => o.total_hands, () => true),
+    three_bet_percentage: weightedRate(
+      (o) => o.three_bet_percent,
+      (o, avail) => avail.three_bet_opportunities ?? o.total_hands,
+      (_o, avail) => avail.three_bet_percent !== false
+        && (avail.three_bet_opportunities === undefined || Number(avail.three_bet_opportunities) > 0),
+    ),
+    cbet_percentage: weightedRate(
+      (o) => o.cbet_flop,
+      (o, avail) => avail.cbet_flop_opportunities ?? o.total_hands,
+      (_o, avail) => avail.cbet_flop !== false,
+    ),
+    cbet_opportunities: sumCount((_o, avail) => avail.cbet_flop_opportunities),
+    aggression_factor: weightedRate(
+      (o) => o.aggression_factor,
+      (o, avail) => avail.aggression_factor_denominator ?? avail.aggression_factor_actions ?? avail.postflop_actions ?? o.total_hands,
+      (o, avail) => isAfSliceMeasured(o, avail),
+    ),
+    postflop_actions: sumCount((o, avail) => readSlicePostflopActions(o, avail)),
+    wtsd: weightedRate(
+      (o) => o.wtsd,
+      (o, avail) => avail.wtsd_opportunities ?? o.total_hands,
+      (_o, avail) => avail.wtsd !== false,
+    ),
+  });
+  normalized.analysisWindowHands = totalHands;
+  normalized.lifetimeHands = lifetimeHands;
+  normalized.cashHands = cashHands;
+  normalized.tournamentHands = tournamentHands;
+  normalized.formatBreakdown = {
+    cashHands,
+    tournamentHands,
+    scope: cashHands > 0 && tournamentHands > 0
+      ? 'cash_and_tournament'
+      : (tournamentHands > 0 ? 'tournament_only' : (cashHands > 0 ? 'cash_only' : 'no_hands')),
+    sources: valid.map(slice => `${slice.mode}:${slice.asset}`),
+  };
+  return normalized;
+}
+
 async function getPlayerStats(supabase, userId) {
   let finalStats = null;
 
-  // 0. PREFERRED: the same RPC the Club Arena stats page reads.
-  //
-  // Two reasons this comes first. Correctness: the player_stats read below is
-  // `.eq('user_id', …).maybeSingle()`, and player_stats holds ONE ROW PER CLUB ·
-  // so for any player in two or more clubs it errors and silently falls through,
-  // which is the same bug that made the stats page show "No Stats Yet".
-  // Consistency: the assistant told a player one story about their game while
-  // the stats page told another. Both now derive from hand_history.
+  // 0. PREFERRED: the same RPC the Club Arena stats page reads, covering BOTH
+  // live Cash games AND Tournaments (chips and diamonds) before falling back to
+  // ca_player_stats_full for legacy aggregate rows.
   //
   // Only exactly-mappable fields are passed through. Anything this RPC does not
   // measure (opportunity counts, street-by-street fold frequencies) is left
   // absent so patternIsMeasured skips those patterns · the house rule that a
   // number which was never measured is never presented as if it was.
   try {
-    const { data: rpcStats, error: rpcErr } = await supabase.rpc('ca_player_stats_full', {
-      p_user: userId,
-    });
-    if (rpcErr) {
-      console.warn('[LeakDetect] ca_player_stats_full failed:', rpcErr.message);
-    } else if (rpcStats?.overall?.total_hands > 0) {
-      const o = rpcStats.overall;
-      finalStats = normalizeStats({
-        // normalizeStats scales anything in (0,1] from fraction to percent, and
-        // every value below is a fraction, so the units line up.
-        hands_played: o.total_hands,
-        vpip: o.vpip,
-        pfr: o.pfr,
-        three_bet_percentage: o.three_bet_percent,
-        cbet_percentage: o.cbet_flop,
-        aggression_factor: o.aggression_factor,
+    const separatedQueries = [
+      { mode: 'cash', asset: 'chips' },
+      { mode: 'cash', asset: 'diamonds' },
+      { mode: 'tournament', asset: 'chips' },
+      { mode: 'tournament', asset: 'diamonds' },
+    ];
+    const separatedResults = await Promise.all(
+      separatedQueries.map(async ({ mode, asset }) => {
+        try {
+          const res = await supabase.rpc('ca_player_stats_overview_separated', {
+            p_user: userId,
+            p_game_mode: mode,
+            p_asset: asset,
+          });
+          return { mode, asset, data: res?.error ? null : res?.data, error: res?.error || null };
+        } catch (err) {
+          return { mode, asset, data: null, error: err };
+        }
+      }),
+    );
+
+    finalStats = mergeSeparatedStatsSlices(separatedResults);
+
+    if (!finalStats) {
+      const fullRes = await supabase.rpc('ca_player_stats_full', {
+        p_user: userId,
       });
-      // The window this was computed over, so callers can say so honestly.
-      finalStats.analysisWindowHands = o.total_hands;
-      finalStats.lifetimeHands = rpcStats?.lifetime?.hands ?? o.total_hands;
+      const rpcStats = fullRes?.data;
+      const rpcErr = fullRes?.error || separatedResults.find(r => r.error)?.error;
+      if (rpcErr && !rpcStats) {
+        console.warn('[LeakDetect] Club Arena stats RPC failed:', rpcErr.message);
+      } else if (rpcStats?.overall?.total_hands > 0) {
+        const o = rpcStats.overall;
+        const avail = rpcStats?.quality?.metric_availability || o.metric_availability || {};
+        const threeBetMeasured = avail.three_bet_percent !== false
+          && (avail.three_bet_opportunities === undefined || Number(avail.three_bet_opportunities) > 0);
+        const afMeasured = avail.aggression_factor !== false
+          && (avail.aggression_factor_denominator === undefined || Number(avail.aggression_factor_denominator) > 0);
+        const derivedPostflopActions = avail.aggression_factor_actions
+          ?? avail.postflop_actions
+          ?? (afMeasured && Number(avail.aggression_factor_denominator) > 0 && Number.isFinite(Number(o.aggression_factor))
+            ? Math.round(Number(avail.aggression_factor_denominator) * (1 + Number(o.aggression_factor)))
+            : null);
+        finalStats = normalizeStats({
+          hands_played: o.total_hands,
+          vpip: o.vpip,
+          pfr: o.pfr,
+          three_bet_percentage: threeBetMeasured ? o.three_bet_percent : null,
+          cbet_percentage: avail.cbet_flop === false ? null : o.cbet_flop,
+          cbet_opportunities: avail.cbet_flop_opportunities ?? null,
+          aggression_factor: afMeasured ? o.aggression_factor : null,
+          postflop_actions: derivedPostflopActions,
+          wtsd: avail.wtsd === false ? null : o.wtsd,
+        });
+        finalStats.analysisWindowHands = o.total_hands;
+        finalStats.lifetimeHands = rpcStats?.lifetime?.hands ?? o.total_hands;
+        const fullCashHands = Number.isFinite(Number(o.cash_hands)) ? Number(o.cash_hands) : null;
+        const fullTourneyHands = Number.isFinite(Number(o.tourney_hands)) ? Number(o.tourney_hands) : null;
+        finalStats.formatBreakdown = {
+          cashHands: fullCashHands,
+          tournamentHands: fullTourneyHands,
+          scope: fullCashHands !== null && fullTourneyHands !== null
+            ? (fullCashHands > 0 && fullTourneyHands > 0
+                ? 'cash_and_tournament'
+                : (fullTourneyHands > 0 ? 'tournament_only' : (fullCashHands > 0 ? 'cash_only' : 'no_hands')))
+            : 'combined_or_unavailable',
+          sources: ['ca_player_stats_full'],
+        };
+      }
     }
   } catch (e) {
-    console.warn('[LeakDetect] ca_player_stats_full threw:', e?.message || e);
+    console.warn('[LeakDetect] Club Arena stats RPC threw:', e?.message || e);
   }
 
   // 1. Try to get aggregated stats from live hand history
@@ -132,10 +298,12 @@ async function getPlayerStats(supabase, userId) {
     if (altStats) {
       finalStats = normalizeStats(altStats);
     } else {
-      // Try to compute from live hand history · only fetch what we read
+      // Try to compute from live hand history · fetch variant & special-format
+      // metadata so non-NLH variants, bomb/kill pots, and multi-board RIT are
+      // excluded and Cash vs Tournament counts stay explicit.
       const queryHands = (key) => supabase
         .from('hand_history')
-        .select('id, actions, players, summary, created_at')
+        .select('id, tournament_id, game_variant, bomb_pot, kill_pot, rit_boards, community_cards, community_cards2, community_cards3, hole_cards, actions, players, summary, created_at')
         .contains('players', JSON.stringify([{ [key]: userId }]))
         .order('created_at', { ascending: false })
         .limit(2000);
@@ -158,11 +326,15 @@ async function getPlayerStats(supabase, userId) {
 }
 
 function normalizeStats(stats) {
-  // Return the first numeric value, or null when the column is absent ·
-  // never fabricate frequencies or sample sizes for missing columns.
+  // Return the first finite numeric value, or null when the column is absent,
+  // blank, boolean, NaN, or Infinity · never fabricate frequencies or sample
+  // sizes for missing or non-finite columns.
   const num = (...vals) => {
     for (const v of vals) {
-      if (v !== null && v !== undefined && !Number.isNaN(Number(v))) return Number(v);
+      if (v === null || v === undefined || typeof v === 'boolean') continue;
+      if (typeof v === 'string' && v.trim() === '') continue;
+      const parsed = Number(v);
+      if (Number.isFinite(parsed)) return parsed;
     }
     return null;
   };
@@ -200,6 +372,44 @@ function normalizeStats(stats) {
     return v === null || v === 0 ? null : v;
   };
 
+  // Postflop Aggression Factor = (bets + raises) / calls (checks & folds excluded).
+  // Zero calls or zero postflop actions MUST normalize to null (never NaN,
+  // Infinity, or a fabricated 0 when 0 calls occurred).
+  const rawBetsRaises = num(stats.af_bet_raise_actions, stats.postflop_aggressive_actions, stats.postflopAggressiveActions);
+  const rawCalls = num(stats.af_call_actions, stats.postflop_passive_actions, stats.postflopPassiveActions, stats.aggression_factor_denominator);
+  let postflopActions = num(stats.postflop_actions, stats.aggression_factor_actions, stats.postflopActions);
+  if (postflopActions === null && rawBetsRaises !== null && rawCalls !== null && rawBetsRaises >= 0 && rawCalls >= 0) {
+    postflopActions = rawBetsRaises + rawCalls;
+  }
+
+  let aggFactor = num(stats.aggression_factor, stats.af, stats.aggFactor);
+  const hasExplicitCalls = stats.af_call_actions !== undefined
+    || stats.postflop_passive_actions !== undefined
+    || stats.postflopPassiveActions !== undefined;
+  if (rawBetsRaises !== null && hasExplicitCalls) {
+    const callsVal = num(stats.af_call_actions, stats.postflop_passive_actions, stats.postflopPassiveActions);
+    const betsVal = rawBetsRaises ?? 0;
+    if (callsVal === null || callsVal <= 0 || betsVal < 0) {
+      aggFactor = null;
+    } else if (aggFactor === null || aggFactor < 0) {
+      aggFactor = +(betsVal / callsVal).toFixed(2);
+    }
+  } else if (hasExplicitCalls) {
+    const callsVal = num(stats.af_call_actions, stats.postflop_passive_actions, stats.postflopPassiveActions);
+    if (callsVal === null || callsVal <= 0) {
+      aggFactor = null;
+    }
+  }
+  if (rawCalls !== null && rawCalls <= 0) {
+    aggFactor = null;
+  } else if (postflopActions !== null && postflopActions <= 0) {
+    aggFactor = null;
+  } else if (aggFactor !== null && (aggFactor < 0 || (aggFactor === 0 && (postflopActions === null || postflopActions <= 0) && (rawCalls === null || rawCalls <= 0)))) {
+    aggFactor = null;
+  } else if (aggFactor !== null) {
+    aggFactor = +aggFactor.toFixed(2);
+  }
+
   return {
     handsPlayed: num(stats.hands_played, stats.total_hands) ?? 0,
     vpip: asMeasuredPercent(stats.vpip),
@@ -230,14 +440,32 @@ function normalizeStats(stats) {
     riverFaced: num(stats.river_bets_faced) ?? 0,
     riverValueBetFreq: asPercent(stats.river_value_bet_freq),
     riverBetOpps: num(stats.river_bet_opportunities) ?? 0,
-    aggFactor: num(stats.aggression_factor, stats.af),
-    wtsd: num(stats.wtsd, stats.went_to_showdown),
+    aggFactor,
+    postflopActions,
+    wtsd: asPercent(stats.wtsd, stats.went_to_showdown),
   };
 }
 
 function computeStatsFromHands(hands, userId) {
   return computeStatsFromAuditHands(hands, userId);
 }
+
+export function computeAggressionFactor(betRaiseActions, callActions) {
+  const parseCount = (v) => {
+    if (v === null || v === undefined || typeof v === 'boolean') return null;
+    if (typeof v === 'string' && v.trim() === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  const betsAndRaises = parseCount(betRaiseActions);
+  const calls = parseCount(callActions);
+  if (betsAndRaises === null || calls === null || (betsAndRaises + calls) === 0 || calls === 0) {
+    return null;
+  }
+  return +(betsAndRaises / calls).toFixed(2);
+}
+
+export { normalizeStats, mergeSeparatedStatsSlices };
 
 function canonicalSpotType(question, fallback) {
   const scenario = question?.scenario || {};
@@ -390,9 +618,11 @@ async function getSolverTrainingEvidence(db, userId) {
     }
   }
 
-  const auditResult = await fetchPagedRows((from, to) => db
+  const auditModernColumns = 'hand_external_id, game_id, question_id, hero_position, villain_position, street, classification, ev_loss, spot_type, audited_at, solver_verified, solver_source, selected_frequency, optimal_frequency, ev_loss_measured, evidence_scope';
+  const auditLegacyColumns = 'hand_external_id, game_id, question_id, hero_position, villain_position, street, classification, ev_loss, spot_type, audited_at, solver_verified, solver_source, selected_frequency, optimal_frequency, ev_loss_measured';
+  const readHandAudits = columns => fetchPagedRows((from, to) => db
       .from('hand_audit_decisions')
-      .select('hand_external_id, game_id, question_id, hero_position, villain_position, street, classification, ev_loss, spot_type, audited_at, solver_verified, solver_source, selected_frequency, optimal_frequency, ev_loss_measured')
+      .select(columns)
       .eq('user_id', userId)
       .eq('solver_verified', true)
       // Matcher v3 additionally proves normalized pot, sizing, villain and
@@ -404,6 +634,10 @@ async function getSolverTrainingEvidence(db, userId) {
       .order('audited_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, to));
+  let auditResult = await readHandAudits(auditModernColumns);
+  if (auditResult.error?.code === '42703' || /column .* does not exist/i.test(auditResult.error?.message || '')) {
+    auditResult = await readHandAudits(auditLegacyColumns);
+  }
   const auditAvailable = !auditResult.error;
   const auditComplete = auditAvailable && auditResult.complete === true;
   if (auditResult.error && auditResult.error.code !== '42P01') {
@@ -411,6 +645,7 @@ async function getSolverTrainingEvidence(db, userId) {
   }
   let handAuditDecisionCount = 0;
   for (const row of auditResult.data || []) {
+    if (row.evidence_scope && row.evidence_scope !== 'club_arena') continue;
     decisions.push({ ...row, evidence_scope: 'club_arena', answered_at: row.audited_at });
     handAuditDecisionCount += 1;
   }
@@ -457,13 +692,105 @@ function evidenceReceipt({ liveHands, solverEvidence, clubArenaSync }) {
   };
 }
 
+function isMissingColumnError(error) {
+  const code = String(error?.code || '');
+  const message = String(error?.message || '').toLowerCase();
+  return code === '42703' || code === 'PGRST204' || message.includes('does not exist') || message.includes('schema cache');
+}
+
+async function readAuditWatermark(db, userId) {
+  try {
+    const { data, error } = await db
+      .from('user_assistant_stats')
+      .select('last_audited_hand_at, last_audited_hand_id, last_audited_matcher_version')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) return null;
+    if (!data?.last_audited_hand_at || !data?.last_audited_hand_id) return null;
+    return {
+      createdAt: data.last_audited_hand_at,
+      id: String(data.last_audited_hand_id),
+      matcherVersion: data.last_audited_matcher_version || null,
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+// Fallback incremental boundary: the user's latest COMPLETED audit job, used
+// only when the per-user hand watermark is missing (for example the watermark
+// columns were not yet installed when the last audit finished). Fail closed to
+// a full scan on any read error or doubt.
+async function readCompletedJobBoundary(db, userId) {
+  try {
+    const { data, error } = await db
+      .from('pa_leak_audit_jobs')
+      .select('id, status, progress, result, started_at, created_at, completed_at')
+      .eq('user_id', userId)
+      .eq('status', 'completed')
+      .order('completed_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error || !data) return null;
+    return incrementalBoundaryFromCompletedJob(data, MATCHER_VERSION);
+  } catch (_) {
+    return null;
+  }
+}
+
+export async function readCaHandFactsAnalysis(db, userId) {
+  try {
+    const { data, error } = await db
+      .from('ca_hand_facts')
+      .select('hand_id, tournament_id, played_at, game_variant, effective_stack_bb_at_deal, position, vpip, pfr, three_bet, three_bet_opportunity, faced_three_bet, folded_to_three_bet, squeeze_opportunity, squeezed, steal_opportunity, stole, blind_defense_opportunity, defended_blind, had_cbet_flop_opp, cbet_flop_opportunity, cbet_flop, barrel_turn_opportunity, barreled_turn, barrel_river_opportunity, barreled_river, check_raise_opportunity, check_raised, donk_opportunity, donk_bet, probe_opportunity, probe_bet, saw_flop, went_to_showdown, won_at_showdown, aggressive_actions_flop, passive_actions_flop, aggressive_actions_turn, passive_actions_turn, aggressive_actions_river, passive_actions_river, af_bet_raise_actions, af_call_actions, created_at')
+      .eq('user_id', userId)
+      .order('played_at', { ascending: false })
+      .limit(2000);
+    if (error) {
+      console.warn('[LeakDetect] ca_hand_facts query failed:', error.message || error);
+      return { ok: false, error, analysis: null };
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      return { ok: true, error: null, analysis: null };
+    }
+    const analysis = analyzeCaHandFacts(data);
+    return { ok: true, error: null, analysis, ...analysis };
+  } catch (error) {
+    console.warn('[LeakDetect] ca_hand_facts query threw:', error?.message || error);
+    return { ok: false, error, analysis: null };
+  }
+}
+
+async function upsertAssistantStatsWithWatermark(db, payload, watermark) {
+  const withWatermark = watermark?.createdAt && watermark?.id
+    ? {
+        ...payload,
+        last_audited_hand_at: watermark.createdAt,
+        last_audited_hand_id: watermark.id,
+        last_audited_matcher_version: watermark.matcherVersion || null,
+      }
+    : payload;
+  const firstAttempt = await db.from('user_assistant_stats').upsert(withWatermark, { onConflict: 'user_id' });
+  if (!firstAttempt.error) return firstAttempt;
+  if (withWatermark !== payload && isMissingColumnError(firstAttempt.error)) {
+    return db.from('user_assistant_stats').upsert(payload, { onConflict: 'user_id' });
+  }
+  return firstAttempt;
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // API HANDLER
 // ═══════════════════════════════════════════════════════════════════════
 
 export default async function handler(req, res) {
   attachPersonalAssistantTiming(res, 'leak_detection');
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
   try {
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST');
+      return res.status(405).json({ success: false, error: 'Method not allowed' });
+    }
     const workerAuth = openAuditJobToken(req.headers['x-pa-audit-worker'], 'detect');
     // One complete audit may require several signed continuation requests.
     // The generic AI limit (5/minute) made accounts with >500 hands impossible
@@ -490,8 +817,13 @@ export default async function handler(req, res) {
       } else {
         const _token = req.headers.authorization?.replace('Bearer ', '');
         if (!_token) return res.status(401).json({ success: false, error: 'Authentication required' });
-        const { user: _authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
-        if (authErr || !_authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
+        const { user: _authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+        if (authErr || !_authUser) {
+          return res.status(authStatus === 503 ? 503 : 401).json({
+            success: false,
+            error: authStatus === 503 ? 'Session verification unavailable' : 'Invalid token',
+          });
+        }
         authenticatedUser = _authUser;
         if (!await applyDurableRateLimit(getSupabase(), res, {
           key: `pa:leaks:detect:${_authUser.id}`, max: LEAK_AUDIT_LIMIT.max, windowSeconds: 60,
@@ -510,16 +842,17 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'userId required' });
     }
 
-    if (!workerAuth) {
-      const contextAccess = await checkSandboxAccess(getSupabase(), authenticatedUser?.id);
-      if (!contextAccess.allowed || !isFeatureAccessible(contextAccess.accessLevel, 'leak_finder_detect')) {
-        return res.status(403).json({
-          success: false,
-          blocked: true,
-          contextState: contextAccess.contextState,
-          error: contextAccess.message || 'Leak detection is unavailable in the current session context.',
-        });
-      }
+    const contextAccess = await checkSandboxAccess(getSupabase(), authenticatedUser?.id);
+    if (!contextAccess.allowed || !isFeatureAccessible(contextAccess.accessLevel, 'leak_finder_detect')) {
+      return res.status(403).json({
+        success: false,
+        blocked: true,
+        retryable: Boolean(workerAuth),
+        code: workerAuth ? 'paused_for_live_play' : (contextAccess.contextState || 'live_play_restricted'),
+        contextState: contextAccess.contextState,
+        accessLevel: contextAccess.accessLevel,
+        error: contextAccess.message || 'Leak detection is unavailable in the current session context.',
+      });
     }
 
     let auditCursor = null;
@@ -534,11 +867,30 @@ export default async function handler(req, res) {
     }
 
     try {
+      // `forceFullRescan: true` (or the durable job flag `fullRescan`) always
+      // overrides every incremental boundary and scans the whole account.
+      const fullRescan = isFullRescanRequested(req.body);
+      let sinceBoundary = null;
+      let incrementalSource = null;
+      if (!auditCursor && !fullRescan) {
+        sinceBoundary = await readAuditWatermark(getSupabase(), userId);
+        incrementalSource = sinceBoundary ? 'watermark' : null;
+        if (!sinceBoundary) {
+          sinceBoundary = await readCompletedJobBoundary(getSupabase(), userId);
+          incrementalSource = sinceBoundary ? 'completed_job' : null;
+        }
+      }
       const clubArenaSync = await syncClubArenaHandsForAudit(getSupabase(), userId, {
         limit: AUDIT_HAND_BATCH_SIZE,
         maxDecisions: AUDIT_DECISION_BATCH_SIZE,
         cursor: auditCursor,
+        sinceBoundary,
+        fullRescan,
       });
+      if (incrementalSource && clubArenaSync && typeof clubArenaSync === 'object') {
+        clubArenaSync.incrementalSource = incrementalSource;
+        clubArenaSync.incrementalSince = sinceBoundary?.createdAt || null;
+      }
       if (clubArenaSync?.continuation) {
         const continuation = clubArenaSync.continuation;
         delete clubArenaSync.continuation;
@@ -584,18 +936,41 @@ export default async function handler(req, res) {
         });
       }
 
-      // Live tendencies and solver-graded training decisions are separate
-      // evidence sets. They must never be blended into one invented frequency.
-      const stats = await getPlayerStats(getSupabase(), userId);
+      // Live tendencies, format-scoped ca_hand_facts, and solver-graded decisions
+      // are separate evidence sets. They must never be blended into one invented frequency.
+      const [stats, caHandFactsOutcome] = await Promise.all([
+        getPlayerStats(getSupabase(), userId),
+        readCaHandFactsAnalysis(getSupabase(), userId),
+      ]);
+      const caHandFactsFailed = caHandFactsOutcome?.ok === false;
+      const caHandFactsResult = caHandFactsOutcome?.analysis || null;
       // Read solver evidence after syncing so newly audited Club Arena
       // decisions are included in this same scan.
       const solverEvidence = await getSolverTrainingEvidence(getSupabase(), userId);
-      const liveHands = stats?.handsPlayed || 0;
+      const liveHands = Math.max(stats?.handsPlayed || 0, caHandFactsResult?.totalEligibleHands || 0);
       const solverDecisions = solverEvidence.decisions.length;
+      const watermarkToSave = clubArenaSync?.complete === true && clubArenaSync?.latestHandWatermark
+        ? clubArenaSync.latestHandWatermark
+        : null;
+      const caHandFactsSummary = caHandFactsResult
+        ? {
+            totalEligibleHands: caHandFactsResult.totalEligibleHands,
+            excludedUnsupportedHands: caHandFactsResult.excludedUnsupportedHands,
+            cashHands: caHandFactsResult.cash?.hands || 0,
+            tournamentHands: caHandFactsResult.tournament?.hands || 0,
+            tournamentByStack: {
+              short: caHandFactsResult.tournamentByStack?.short?.hands || 0,
+              mid: caHandFactsResult.tournamentByStack?.mid?.hands || 0,
+              deep: caHandFactsResult.tournamentByStack?.deep?.hands || 0,
+            },
+            detectedCount: caHandFactsResult.detectedLeaks?.length || 0,
+          }
+        : null;
       const sourceCompleteness = {
         trainingSolver: solverEvidence.sources?.training?.complete === true,
         handAudit: solverEvidence.sources?.handAudit?.complete === true,
         clubArena: clubArenaSync.complete === true,
+        caHandFacts: !caHandFactsFailed,
       };
       const evidenceCoverage = {
         ...evidenceReceipt({ liveHands, solverEvidence, clubArenaSync }),
@@ -606,6 +981,7 @@ export default async function handler(req, res) {
         trainingSolver: solverEvidence.sources?.training?.available === true,
         handAudit: solverEvidence.sources?.handAudit?.available === true,
         clubArena: clubArenaSync.available === true,
+        caHandFacts: !caHandFactsFailed,
       };
 
       // Record the completed signed-snapshot hand total even when the account
@@ -616,11 +992,11 @@ export default async function handler(req, res) {
         const { data: current, error: readError } = await getSupabase()
           .from('user_assistant_stats').select('total_hands_analyzed').eq('user_id', userId).maybeSingle();
         if (readError) return false;
-        const { error: writeError } = await getSupabase().from('user_assistant_stats').upsert({
+        const { error: writeError } = await upsertAssistantStatsWithWatermark(getSupabase(), {
           user_id: userId,
           total_hands_analyzed: Math.max(Number(current?.total_hands_analyzed) || 0, auditedHandTotal),
           updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id' });
+        }, watermarkToSave);
         return !writeError;
       };
 
@@ -634,11 +1010,11 @@ export default async function handler(req, res) {
           clubArenaSync,
           evidenceSources,
           evidenceCoverage,
-          evidencePartial: !sourceCompleteness.trainingSolver || !sourceCompleteness.handAudit,
+          evidencePartial: !sourceCompleteness.trainingSolver || !sourceCompleteness.handAudit || caHandFactsFailed,
           leaksDetected: 0,
           leaks: [],
           persisted: statsPersisted,
-          partial: !statsPersisted,
+          partial: !statsPersisted || caHandFactsFailed,
         });
       }
 
@@ -716,10 +1092,68 @@ export default async function handler(req, res) {
         }
       }
 
+      // Append format-scoped, position- & street-specific deterministic leaks
+      // measured directly from Club Arena ca_hand_facts opportunity columns
+      // (separating Cash NLH vs. stack-depth-aware Tournament NLH baselines).
+      const solverSourceHands = new Map();
+      const detectedLeakTypeSet = new Set(detectedLeaks.map(l => l.leak_type));
+      for (const factLeak of (caHandFactsResult?.detectedLeaks || [])) {
+        if (detectedLeakTypeSet.has(factLeak.leak_type)) continue;
+        const existingLeak = existingLeakMap[factLeak.leak_type];
+        // caHandFactsAnalyzer has already enforced opportunity-sample and pattern trigger gates.
+        // Use minDeviation: 2 for percentage patterns (ratio metrics like AF auto-use 0.3).
+        const isRatioRange = Array.isArray(factLeak.optimal_range) && Number(factLeak.optimal_range[1]) <= 10;
+        const status = classifyLeakStatus(
+          existingLeak,
+          factLeak.current_frequency,
+          factLeak.optimal_range,
+          isRatioRange ? {} : { minDeviation: 2 },
+        );
+        if (!status) continue;
+        const confidence = factLeak.total_samples >= 80 ? 'high' : factLeak.total_samples >= 40 ? 'medium' : 'low';
+        detectedLeaks.push({
+          user_id: userId,
+          leak_type: factLeak.leak_type,
+          leak_category: factLeak.leak_category,
+          situation_class: factLeak.situation_class,
+          status,
+          source_system: 'ca_hand_facts',
+          confidence,
+          avg_ev_loss_bb: factLeak.avg_ev_loss_bb,
+          ev_loss_measured: false,
+          occurrence_count: factLeak.occurrence_count,
+          optimal_frequency: factLeak.optimal_frequency,
+          current_frequency: factLeak.current_frequency,
+          recommended_drill: factLeak.recommended_drill,
+          first_detected_at: existingLeak?.first_detected_at || now,
+          last_detected_at: now,
+          trend_data: updateTrendData(existingLeak?.trend_data, factLeak.current_frequency),
+          explanation: factLeak.explanation,
+          why_leaking_ev: factLeak.why_leaking_ev,
+          suggested_fix: existingLeak?.suggested_fix || generateLeakFix(factLeak),
+        });
+        detectedLeakTypeSet.add(factLeak.leak_type);
+        persistenceEvidence.set(factLeak.leak_type, {
+          totalSamples: factLeak.total_samples,
+          mistakeCount: factLeak.occurrence_count,
+        });
+        const sampleHandIds = [
+          ...(Array.isArray(factLeak.sample_hand_ids) ? factLeak.sample_hand_ids : []),
+          ...(factLeak.representative_hand_id ? [factLeak.representative_hand_id] : []),
+        ]
+          .map(id => String(id || '').trim())
+          .filter(Boolean);
+        if (sampleHandIds.length > 0) {
+          solverSourceHands.set(
+            factLeak.leak_type,
+            [...new Set(sampleHandIds.map(id => (id.startsWith('club-arena:') ? id : `club-arena:${id}`)))],
+          );
+        }
+      }
+
       // Append solver-derived leaks. Their occurrence count is the number of
       // actual mistaken decisions, their denominator is the situation group's
       // sample count, and BB loss is zero unless exact per-action EVs exist.
-      const solverSourceHands = new Map();
       for (const solverLeak of solverEvidence.leaks) {
         const {
           _sample_count,
@@ -871,9 +1305,58 @@ export default async function handler(req, res) {
           || solverEvidence.sources?.training?.integrityComplete !== true) return false;
         return detectedTypes.has(canonicalType) || solverRecoveryByType.get(canonicalType) === true;
       };
+      const canResolveCaFactLeak = (leakType) => {
+        if (caHandFactsFailed || !caHandFactsResult) return false;
+        const key = String(leakType || '');
+        let metrics = null;
+        let posMetrics = null;
+        let slug = '';
+        if (key.startsWith('cash_')) {
+          metrics = caHandFactsResult.cash;
+          posMetrics = caHandFactsResult.positions?.cash;
+          slug = key.slice('cash_'.length);
+        } else if (key.startsWith('mtt_short_')) {
+          metrics = caHandFactsResult.tournamentByStack?.short;
+          posMetrics = caHandFactsResult.positions?.tournament;
+          slug = key.slice('mtt_short_'.length);
+        } else if (key.startsWith('mtt_mid_')) {
+          metrics = caHandFactsResult.tournamentByStack?.mid;
+          posMetrics = caHandFactsResult.positions?.tournament;
+          slug = key.slice('mtt_mid_'.length);
+        } else if (key.startsWith('mtt_deep_')) {
+          metrics = caHandFactsResult.tournamentByStack?.deep;
+          posMetrics = caHandFactsResult.positions?.tournament;
+          slug = key.slice('mtt_deep_'.length);
+        } else if (key.startsWith('mtt_')) {
+          metrics = caHandFactsResult.tournament;
+          posMetrics = caHandFactsResult.positions?.tournament;
+          slug = key.slice('mtt_'.length);
+        } else {
+          return false;
+        }
+        if (!metrics || (metrics.hands || 0) < 30) return false;
+        // Require the exact pattern's opportunity denominator to meet its sample gate
+        // before auto-resolving so a temporary dip in opportunities never falsely resolves a leak.
+        const gateBySlug = {
+          blind_defense_too_tight: (metrics.blindDefenseOpps || 0) >= 30,
+          steal_too_rare: (metrics.stealOpps || 0) >= 30,
+          squeeze_too_rare: (metrics.squeezeOpps || 0) >= 20,
+          fold_to_3bet_too_high: (metrics.facedThreeBet || 0) >= 25,
+          turn_barrel_too_rare_facts: (metrics.barrelTurnOpps || 0) >= 25,
+          river_barrel_too_rare_facts: (metrics.barrelRiverOpps || 0) >= 20,
+          check_raise_too_rare_facts: (metrics.checkRaiseOpps || 0) >= 25,
+          passive_turn_river: (metrics.turnRiverActions || 0) >= 30,
+          passive_postflop_facts: (metrics.postflopActions || 0) >= 40,
+          btn_too_tight: (posMetrics?.BTN?.hands || 0) >= 40,
+          utg_too_loose: (posMetrics?.UTG?.hands || 0) >= 40,
+        };
+        return slug in gateBySlug ? gateBySlug[slug] : (metrics.hands || 0) >= 100;
+      };
       const resolutionCandidates = Object.entries(existingLeakMap || {})
         .filter(([leakType, existingLeak]) =>
+          existingLeak.detector_managed !== false &&
           ((LEAK_PATTERNS[leakType] && stats && patternIsMeasured(stats, leakType)) ||
+            (existingLeak.source_system === 'ca_hand_facts' && canResolveCaFactLeak(leakType)) ||
             (['training_solver', 'solver_engine'].includes(existingLeak.source_system)
               && (solverScopeCanResolve(leakType)
                 || supersededSolverScopeCanResolve(leakType, existingLeak)))) &&
@@ -931,15 +1414,13 @@ export default async function handler(req, res) {
           // Atomic Upsert for Stats Sync · SET (not accumulate) hands analyzed so
           // re-running detection on the same hands doesn't inflate the counter.
           // Solver decisions are not hands; one hand can expose many decisions.
-          const { error: statsWriteErr } = await getSupabase()
-            .from('user_assistant_stats')
-            .upsert({
-              user_id: userId,
-              total_hands_analyzed: Math.max(currentHands, auditedHandTotal),
-              active_leaks_count: activeLeaks,
-              resolved_leaks_count: resolvedLeaksCount,
-              updated_at: new Date().toISOString()
-            }, { onConflict: 'user_id' });
+          const { error: statsWriteErr } = await upsertAssistantStatsWithWatermark(getSupabase(), {
+            user_id: userId,
+            total_hands_analyzed: Math.max(currentHands, auditedHandTotal),
+            active_leaks_count: activeLeaks,
+            resolved_leaks_count: resolvedLeaksCount,
+            updated_at: new Date().toISOString(),
+          }, watermarkToSave);
           if (statsWriteErr) {
             statsSynced = false;
             console.warn('[LeakDetect] Assistant stats sync failed:', statsWriteErr.message);
@@ -952,8 +1433,8 @@ export default async function handler(req, res) {
       // misreport successfully persisted Club Arena findings as a failed
       // transaction. Recovery already fails closed per affected solver scope.
       const evidencePartial = !sourceCompleteness.trainingSolver ||
-        !sourceCompleteness.handAudit || existingResult.complete !== true;
-      const partial = !resolutionsSynced || !statsSynced ||
+        !sourceCompleteness.handAudit || existingResult.complete !== true || caHandFactsFailed;
+      const partial = !resolutionsSynced || !statsSynced || caHandFactsFailed ||
         clubArenaSync.persisted === false || clubArenaSync.complete === false ||
         secondarySync.handExamples?.persisted === false || !secondarySync.suggestionsPersisted;
 
@@ -970,6 +1451,8 @@ export default async function handler(req, res) {
           },
         },
         evidencePartial,
+        formatCoverage: stats?.formatBreakdown || null,
+        caHandFactsSummary,
         clubArenaSync,
         leaksDetected: detectedLeaks.length,
         leaks: detectedLeaks,
@@ -1007,23 +1490,30 @@ export default async function handler(req, res) {
  * candidates for statistical leaks, then saves one idempotent batch.
  * `leaksWithIds` entries need: id, leak_type, avg_ev_loss_bb.
  */
+const HAND_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function linkHandExamples(userId, leaksWithIds, db = getSupabase()) {
   try {
     const exactExternalIds = [...new Set(leaksWithIds
       .flatMap(leak => Array.isArray(leak.sourceHandExternalIds) ? leak.sourceHandExternalIds : [])
       .filter(id => String(id).startsWith('club-arena:'))
-      .map(id => String(id).slice('club-arena:'.length))
-      .filter(Boolean))];
+      .map(id => String(id).slice('club-arena:'.length).trim())
+      .filter(id => HAND_UUID_RE.test(id)))];
     const needsStatisticalCandidates = leaksWithIds.some(leak => leak.sourceHandExternalIds === null);
     const handsById = new Map();
     const readErrors = [];
-    const select = 'id, actions, players, summary, hole_cards, board, button_seat, pot_size, created_at';
-    const readOwnedHands = async (membershipKey, ids = null) => {
+    const select = 'id, tournament_id, game_variant, bomb_pot, kill_pot, rit_boards, actions, players, summary, hole_cards, board, community_cards, community_cards2, community_cards3, button_seat, pot_size, created_at';
+    const readOwnedHands = async (membershipKey, rawIds = null) => {
+      const ids = Array.isArray(rawIds)
+        ? rawIds.map(id => String(id || '').trim()).filter(id => HAND_UUID_RE.test(id))
+        : null;
+      if (Array.isArray(rawIds) && ids.length === 0) return;
       let query = db.from('hand_history')
         .select(select)
         // Both writer generations are owner-scoped here. Never fetch an exact
         // audit id first and check ownership in application code afterward.
         .contains('players', JSON.stringify([{ [membershipKey]: userId }]));
+      // in-list: bounded 100 validated UUIDs per batch
       if (ids) query = query.in('id', ids);
       const result = await query.order('created_at', { ascending: false }).limit(ids ? ids.length : 100);
       if (result.error) readErrors.push(result.error);
@@ -1034,7 +1524,8 @@ export async function linkHandExamples(userId, leaksWithIds, db = getSupabase())
       await Promise.all([readOwnedHands('userId'), readOwnedHands('id')]);
     }
     for (let index = 0; index < exactExternalIds.length; index += 100) {
-      const batch = exactExternalIds.slice(index, index + 100);
+      const batch = exactExternalIds.slice(index, index + 100).filter(id => HAND_UUID_RE.test(id));
+      if (batch.length === 0) continue;
       await Promise.all([readOwnedHands('userId', batch), readOwnedHands('id', batch)]);
     }
 
@@ -1043,9 +1534,37 @@ export async function linkHandExamples(userId, leaksWithIds, db = getSupabase())
       return { persisted: false, linked: 0, reason: 'hand_history_read_failed' };
     }
     const hands = [...handsById.values()]
+      .filter(hand => exactExternalIds.includes(String(hand.id)) || classifyHandAuditEligibility(hand).eligible)
       .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))
         || String(b.id).localeCompare(String(a.id)));
     if (!hands || hands.length === 0) return { persisted: true, linked: 0 };
+
+    // Hydrate the authenticated player's own private cards from owner-scoped
+    // ca_hand_facts so folded/mucked Club Arena leak examples still display
+    // hero's real holding instead of null. Never leaks opponent cards.
+    const privateHeroCardsByHand = new Map();
+    const handIds = hands.map(h => String(h.id)).filter(Boolean);
+    for (let index = 0; index < handIds.length; index += 200) {
+      const batch = handIds.slice(index, index + 200);
+      try {
+        const factRes = await db
+          .from('ca_hand_facts')
+          .select('hand_id, hole_cards')
+          .eq('user_id', userId)
+          .in('hand_id', batch)
+          .limit(batch.length);
+        if (!factRes?.error && Array.isArray(factRes?.data)) {
+          for (const fact of factRes.data) {
+            const normalizedCards = toCardCodes(fact?.hole_cards);
+            if (normalizedCards && normalizedCards.length >= 2) {
+              privateHeroCardsByHand.set(String(fact.hand_id), normalizedCards);
+            }
+          }
+        }
+      } catch (_) {
+        // Optional enrichment: fall back to hand_history.hole_cards / summary.
+      }
+    }
 
     const examples = [];
 
@@ -1088,13 +1607,12 @@ export async function linkHandExamples(userId, leaksWithIds, db = getSupabase())
           leak_id: leak.id,
           hand_history_id: hand.id,
           hand_data: {
-            // Hero's own showdown holding, if this hand reached showdown and
-            // they were in it. Null when the hand ended before showdown or the
-            // hero mucked · mucked cards are deliberately never persisted.
-            // Both normalised to "Ah"-style codes · see toCardCode() above for
-            // why the raw engine shapes could not be stored as-is.
-            hero_cards: toCardCodes(rawHand.hole_cards?.[userId] || summaryHero?.holeCards),
-            board: toCardCodes(rawHand.board || summary?.communityCards),
+            // Hero's own cards: owner-scoped ca_hand_facts covers folded/mucked
+            // hands privately for this user; showdown hole_cards / summary are
+            // fallback sources. Never leaks opponent holdings.
+            hero_cards: privateHeroCardsByHand.get(String(rawHand.id))
+              || toCardCodes(rawHand.hole_cards?.[userId] || summaryHero?.holeCards),
+            board: toCardCodes(rawHand.community_cards || rawHand.board || summary?.communityCards),
             button_seat: rawHand.button_seat ?? summary?.buttonSeat ?? null,
             pot_size: rawHand.pot_size ?? (summary?.pots || []).reduce((sum, p) => sum + (Number(p?.amount) || 0), 0),
             leak_action: leakMatch.action,
@@ -1124,13 +1642,17 @@ export async function linkHandExamples(userId, leaksWithIds, db = getSupabase())
       console.warn('[LeakDetect] Batch example upsert failed, falling back:', upsertErr.message);
       let linked = 0;
       for (const example of examples) {
-        const { data: existing } = await db
+        const { data: existing, error: selErr } = await db
           .from('leak_hand_examples')
           .select('id')
           .eq('leak_id', example.leak_id)
           .eq('hand_history_id', example.hand_history_id)
           .maybeSingle();
 
+        if (selErr) {
+          console.warn('[LeakDetect] Failed to verify existing hand example:', selErr.message);
+          return { persisted: false, linked, reason: 'example_read_failed' };
+        }
         if (existing) {
           linked += 1;
         } else {

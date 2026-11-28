@@ -270,7 +270,7 @@ const RunoutCell = memo(({ rank, suit, strategy, isDead, isSelected, onClick }) 
                     <div style={{ fontSize: 12, fontWeight: 800, color: suit.color, marginBottom: 2 }}>
                         {rank}{suit.symbol}
                     </div>
-                    <div style={{ fontSize: 12, color: '#fbbf24', textTransform: 'uppercase', marginBottom: 3 }}>
+                    <div style={{ fontSize: 12, color: '#86daff', textTransform: 'uppercase', marginBottom: 3 }}>
                         {strategy.runoutType?.replace(/_/g, ' ')}
                     </div>
                     <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 3 }}>
@@ -325,12 +325,12 @@ function RunoutDetail({ card, strategy, suitInfo, onClose }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{
                         fontSize: 24, fontWeight: 800, color: suitInfo?.color || '#fff',
-                        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                     }}>
                         {rank}{suitInfo?.symbol || ''}
                     </span>
                     <span style={{
-                        fontSize: 12, color: '#fbbf24', fontWeight: 700,
+                        fontSize: 12, color: '#86daff', fontWeight: 700,
                         background: 'rgba(251,191,36,0.1)',
                         padding: '2px 8px', borderRadius: 12,
                         textTransform: 'uppercase',
@@ -469,7 +469,7 @@ function RunoutSummary({ strategies }) {
             padding: '6px 10px', background: 'rgba(0,0,0,0.2)',
             borderRadius: 8, flexWrap: 'wrap', justifyContent: 'center',
         }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#00d4ff', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#00d4ff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                 Avg: Bet {stats.avgBet}% / Check {stats.avgCheck}%
             </div>
             <div style={{ fontSize: 12, color: '#64748b' }}>
@@ -543,7 +543,7 @@ export default function RunoutStrategyMatrix({
             }}>
                 <div style={{
                     fontSize: 13, fontWeight: 800, color: '#e2e8f0',
-                    fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 }}>
                     {street === 'turn' ? 'TURN' : 'RIVER'} ILLUSTRATIVE RUNOUT MODEL
                 </div>

@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
+import { checkSandboxAccess, isFeatureAccessible } from '../../../../src/lib/personal-assistant/contextAuthority';
 import { MIN_VERIFIED_QUESTIONS, sealDrillBatch } from '../../../../src/lib/personal-assistant/drillTelemetry';
 import { leakToDrill } from '../../../../src/lib/sandbox/leakReview';
 import { enforceSolverClaimHonesty, isVerifiedSolverQuestion, solverDecisionGroupKey } from '../../../../src/lib/training/solverDecisionEvidence';
@@ -30,10 +31,17 @@ import {
 } from '../../../../src/lib/training/cacheTruthPersistence.mjs';
 
 let _supabase = null;
+export function _setSupabaseForTesting(client) {
+    _supabase = client;
+}
+
 function getSupabase() {
     if (!_supabase) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!url || !key) {
+            throw new Error('SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL are required');
+        }
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -93,7 +101,9 @@ async function loadOwnedLeak(supabase, userId, leakId) {
         if (!error && data) return { drill: source.map(data), sourceTable: source.table };
         if (error && !['42P01', '22P02', 'PGRST205'].includes(error.code)) {
             console.warn(`[custom-drill] ${source.table} ownership check failed:`, error.message);
-            return null;
+            const lookupErr = new Error('Leak ownership lookup failed');
+            lookupErr.status = 503;
+            throw lookupErr;
         }
     }
     return null;
@@ -205,10 +215,15 @@ function mapCacheRow(row) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
   try {
-      if (!applyRateLimit(req, res, LIMITS.read || { max: 60, windowMs: 60_000 })) return;
+      if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
+          return res.status(405).json({ success: false, error: 'Method not allowed' });
+      }
 
-      if (req.method !== 'GET') return res.status(405).json({ success: false, error: 'Method not allowed' });
+      if (!applyRateLimit(req, res, LIMITS.read || { max: 60, windowMs: 60_000 })) return;
 
       try {
           const supabase = getSupabase();
@@ -219,9 +234,23 @@ export default async function handler(req, res) {
           let ownedDrillParams = null;
           if (leakId) {
               if (!LEAK_ID_RE.test(leakId)) return res.status(400).json({ success: false, error: 'Invalid leak id' });
-              const { user, error: authError } = await getServerUserWithFallback(req, supabase);
-              if (authError || !user) return res.status(401).json({ success: false, error: 'Authentication required' });
-              const ownedLeak = await loadOwnedLeak(supabase, user.id, leakId);
+          }
+          const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, supabase);
+          if (authStatus === 503) return res.status(503).json({ success: false, error: 'Session verification unavailable' });
+          if (authError || !user) return res.status(401).json({ success: false, error: 'Authentication required' });
+          const authedUser = user;
+          const contextAccess = await checkSandboxAccess(supabase, user.id);
+          if (!contextAccess?.allowed || !isFeatureAccessible(contextAccess.accessLevel, 'leak_finder_detect')) {
+              return res.status(403).json({
+                  success: false,
+                  blocked: true,
+                  contextState: contextAccess?.contextState || 'session_active_unknown',
+                  accessLevel: contextAccess?.accessLevel || 'hard_block',
+                  error: contextAccess?.message || 'Practice drills are unavailable during live play or post-session cooldown.',
+              });
+          }
+          if (leakId && authedUser) {
+              const ownedLeak = await loadOwnedLeak(supabase, authedUser.id, leakId);
               if (!ownedLeak) {
                   return res.status(404).json({ success: false, error: 'Leak not found' });
               }
@@ -229,21 +258,42 @@ export default async function handler(req, res) {
               if (!ownedDrillParams) {
                   return res.status(422).json({ success: false, error: 'This leak has no deterministic drill mapping' });
               }
-              drillUserId = user.id;
+              drillUserId = authedUser.id;
               ownedDrillParams.rewardEligible = isRewardEligibleLeak(ownedLeak);
               ownedDrillParams.leak = ownedLeak.drill;
           }
 
           // parseInt('abc') is NaN; slice(0, NaN) silently returns [].
-          // Upper bound is 50 (the drill builder's longest set); the 200-row
-          // candidate window below still comfortably covers it.
-          const n = Math.min(Math.max(parseInt(ownedDrillParams?.limit ?? limit, 10) || 10, 1), MAX_DRILL_LIMIT);
+          // Honor caller's explicit practice length (5/10/20) ahead of leak default
+          // while preserving the verified minimum (MIN_VERIFIED_QUESTIONS) when reward-eligible.
+          const rawLimit = Array.isArray(limit) ? limit[0] : limit;
+          const requestedLimit = parseInt(rawLimit, 10);
+          const baseLimit = Number.isFinite(requestedLimit) && requestedLimit > 0
+            ? requestedLimit
+            : (parseInt(ownedDrillParams?.limit, 10) || 10);
+          const minLimit = ownedDrillParams?.rewardEligible ? MIN_VERIFIED_QUESTIONS : 1;
+          const n = Math.min(Math.max(baseLimit, minLimit), MAX_DRILL_LIMIT);
           const effectiveStreet = ownedDrillParams?.street ?? street;
           const effectivePosition = ownedDrillParams?.position ?? position;
           const effectiveGame = ownedDrillParams?.game ?? game;
 
-          // Apply filters. Stored values are lowercase ("flop", "BTN") while
-          // the builder sends "Flop"/"BTN"; ilike is case-insensitive.
+          const ALLOWED_STREETS = new Set(['preflop', 'flop', 'turn', 'river']);
+          const ALLOWED_POSITIONS = new Set(['UTG', 'UTG1', 'UTG+1', 'UTG2', 'UTG+2', 'LJ', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
+          const rawStreet = Array.isArray(effectiveStreet) ? effectiveStreet[0] : effectiveStreet;
+          const cleanStreet = rawStreet && String(rawStreet).trim().toLowerCase() !== 'any'
+            ? String(rawStreet).trim().toLowerCase()
+            : null;
+          const rawPosition = Array.isArray(effectivePosition) ? effectivePosition[0] : effectivePosition;
+          const cleanPosition = rawPosition && String(rawPosition).trim().toLowerCase() !== 'any'
+            ? String(rawPosition).trim().toUpperCase()
+            : null;
+          if (cleanStreet && !ALLOWED_STREETS.has(cleanStreet)) {
+            return res.status(400).json({ success: false, error: 'Invalid street filter' });
+          }
+          if (cleanPosition && !ALLOWED_POSITIONS.has(cleanPosition)) {
+            return res.status(400).json({ success: false, error: 'Invalid position filter' });
+          }
+
           // A solver leak knows which Training Arena game produced it. Keep
           // that identity through the review handoff instead of serving an
           // unrelated question that only shares street and position.
@@ -253,11 +303,11 @@ export default async function handler(req, res) {
               let query = supabase.from('training_question_cache')
                   .select('id, question_id, question_data, canonical_policy, source_classification, quality_status, policy_version, policy_checksum')
                   .in('quality_status', ['active', 'active_fallback']);
-              if (effectiveStreet && effectiveStreet !== 'Any') {
-                  query = query.ilike('question_data->scenario->>street', `${String(effectiveStreet).slice(0, 20)}%`);
+              if (cleanStreet) {
+                  query = query.eq('question_data->scenario->>street', cleanStreet);
               }
-              if (effectivePosition && effectivePosition !== 'Any') {
-                  query = query.ilike('question_data->scenario->>heroPosition', `${String(effectivePosition).slice(0, 20)}%`);
+              if (cleanPosition) {
+                  query = query.eq('question_data->scenario->>heroPosition', cleanPosition);
               }
               if (gameIds.length === 1) query = query.eq('game_id', gameIds[0]);
               else if (gameIds.length > 1) query = query.in('game_id', gameIds);
@@ -265,24 +315,33 @@ export default async function handler(req, res) {
           };
 
           // Page deterministically until the exact shared solver scope has
-          // enough rows or the documented 2,000-candidate safety bound ends.
+          // enough UNIQUE rows or the documented 2,000-candidate safety bound ends.
           const mappedRows = [];
+          const seenMappedIds = new Set();
           const exactPracticeRows = [];
           const scopedPracticeRows = [];
           const PAGE_SIZE = 200;
+          const pushUniqueMapped = (candidate) => {
+              if (!candidate) return;
+              const qid = String(candidate.question_id || candidate.id || '');
+              if (qid && seenMappedIds.has(qid)) return;
+              if (qid) seenMappedIds.add(qid);
+              mappedRows.push(candidate);
+          };
           for (let from = 0; from < 2000 && mappedRows.length < n; from += PAGE_SIZE) {
               const { data, error } = await buildQuery().range(from, from + PAGE_SIZE - 1);
               if (error) {
                   if (error.code === '42P01') {
-                      return res.status(200).json({ success: true, pool: [], questions: [] });
+                      return res.status(503).json({ success: false, error: 'Practice drill bank is temporarily unavailable.' });
                   }
                   throw error;
               }
               const page = data || [];
               if (ownedDrillParams?.rewardEligible) {
                   for (const row of page) {
+                      if (!cacheRowIsServingEligible(row)) continue;
                       const hydratedQuestion = cacheQuestionFromRow(row);
-                      if (!hydratedQuestion || !cacheRowIsServingEligible(row)) continue;
+                      if (!hydratedQuestion) continue;
                       const exactScope = matchesExactSolverScope(hydratedQuestion, ownedDrillParams.leak);
                       const honestQuestion = honestPracticeQuestion(hydratedQuestion);
                       const mapped = mapCacheRow(honestQuestion ? {
@@ -296,23 +355,45 @@ export default async function handler(req, res) {
                           exactScope
                           && row.source_classification === TRAINING_SOURCE_CLASSIFICATION.SOLVER_EXACT
                           && isVerifiedSolverQuestion(hydratedQuestion)
-                      ) mappedRows.push(mapCacheRow({ ...row, question_data: hydratedQuestion }));
+                      ) pushUniqueMapped(mapCacheRow({ ...row, question_data: hydratedQuestion }));
                   }
               } else {
-                  mappedRows.push(...page.map((row) => ({
-                      ...row,
-                      question_data: honestPracticeQuestion(cacheQuestionFromRow(row)),
-                  })).map(mapCacheRow).filter(Boolean));
+                  // Verify serving eligibility on the raw row BEFORE injecting canonical_policy
+                  // via cacheQuestionFromRow so tampered question_data is always rejected.
+                  for (const row of page) {
+                      if (!cacheRowIsServingEligible(row)) continue;
+                      const hydratedQuestion = cacheQuestionFromRow(row);
+                      if (!hydratedQuestion) continue;
+                      const mapped = mapCacheRow({
+                          ...row,
+                          question_data: honestPracticeQuestion(hydratedQuestion),
+                      });
+                      pushUniqueMapped(mapped);
+                  }
               }
               if (page.length < PAGE_SIZE) break;
           }
 
-          const verifiedPool = shuffle(mappedRows.filter(Boolean)).slice(0, n);
+          const dedupeByQuestionId = (list) => {
+              const seen = new Set();
+              const out = [];
+              for (const row of list) {
+                  if (!row) continue;
+                  const qid = String(row.question_id || row.id || '');
+                  if (qid && seen.has(qid)) continue;
+                  if (qid) seen.add(qid);
+                  out.push(row);
+              }
+              return out;
+          };
+          const verifiedPool = shuffle(dedupeByQuestionId(mappedRows)).slice(0, n);
           const verifiedReady = ownedDrillParams?.rewardEligible
               && verifiedPool.length >= MIN_VERIFIED_QUESTIONS;
-          const practiceCandidates = exactPracticeRows.length >= Math.min(n, MIN_VERIFIED_QUESTIONS)
-              ? exactPracticeRows
-              : scopedPracticeRows;
+          const practiceCandidates = dedupeByQuestionId(
+              exactPracticeRows.length >= Math.min(n, MIN_VERIFIED_QUESTIONS)
+                  ? exactPracticeRows
+                  : scopedPracticeRows,
+          );
           const pool = ownedDrillParams?.rewardEligible && !verifiedReady
               ? shuffle(practiceCandidates).slice(0, n)
               : verifiedPool;
@@ -379,7 +460,13 @@ export default async function handler(req, res) {
           });
       } catch (err) {
           console.warn('[custom-drill] Error:', err);
-          return res.status(500).json({ success: false, error: 'Internal server error' });
+          const status = Number.isInteger(err?.status) && err.status >= 400 && err.status <= 599
+              ? err.status
+              : 500;
+          return res.status(status).json({
+              success: false,
+              error: status !== 500 && err?.message ? err.message : 'Internal server error',
+          });
       }
 
   } catch (err) {

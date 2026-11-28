@@ -41,6 +41,17 @@ import { POKER_STAKES, STAKES_AS_OF, stakePath } from '../../content/learn/stake
 import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF, famousHandPath } from '../../content/learn/famousHands.js';
 import { POKER_ROADMAPS, ROADMAPS_AS_OF, roadmapPath } from '../../content/learn/roadmaps.js';
 import { US_POKER_STATES, STATES_AS_OF, stateGuidePath } from '../../content/guides/states.js';
+import { PLAYER_ARCHETYPES, PLAYER_TYPES_AS_OF, playerTypePath } from '../../content/learn/playerTypes.js';
+import { BOARD_TEXTURES, BOARD_TEXTURES_AS_OF, boardTexturePath } from '../../content/learn/boardTextures.js';
+import { INTERNATIONAL_POKER_GUIDES, INTERNATIONAL_GUIDES_AS_OF, internationalGuidePath } from '../../content/guides/internationalMarkets.js';
+import { POKER_FORMULAS, FORMULAS_AS_OF, formulaPath } from '../../content/learn/formulas.js';
+import { TOURNAMENT_STAGES, TOURNAMENT_STAGES_AS_OF, tournamentStagePath } from '../../content/learn/tournamentStages.js';
+import { POKER_LEAKS, LEAKS_AS_OF, leakPath } from '../../content/learn/leaks.js';
+import { HUD_STATS, HUD_STATS_AS_OF, hudStatPath } from '../../content/learn/hudStats.js';
+import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../../content/authors.js';
+import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../../content/guides/corridors.js';
+import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../../content/guides/byGame.js';
+import { isWeeklyWireDigestCampaign } from '../newsletter/wireCampaignPredicate.mjs';
 
 export const SITE_URL = 'https://smarter.poker';
 export const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -57,13 +68,41 @@ export const SITEMAP_SERIES_EVIDENCE_COLUMNS = [
   'scrape_batch_id',
 ].join(', ');
 
+export const FORMULAS_SLUG_LIST = POKER_FORMULAS.map((f) => f.slug);
+export const MTT_STAGE_SLUG_LIST = TOURNAMENT_STAGES.map((s) => s.slug);
+export const POKER_LEAK_SLUG_LIST = POKER_LEAKS.map((l) => l.slug);
+export const HUD_STAT_SLUG_LIST = HUD_STATS.map((h) => h.slug);
+export const AUTHOR_SLUG_LIST = EDITORIAL_AUTHORS.map((a) => a.slug);
+export const CORRIDOR_SLUG_LIST = POKER_TRAVEL_CORRIDORS.map((c) => c.slug);
+export const ROOMS_BY_GAME_SLUG_LIST = POKER_ROOMS_BY_GAME.map((g) => g.slug);
+
+export const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
+
 export const LEARN_PAGES = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
+  ...PREFLOP_POSITIONS.map((pos) => ({ path: `/tools/preflop-ranges/${pos}`, priority: '0.85', changefreq: 'monthly' })),
   { path: '/learn/poker-hand-rankings', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/poker-math', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/cheat-sheets', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/online-vs-live-poker', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/live-poker-tells', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/mental-game', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/best-poker-players', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/poker-as-a-business', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/formulas', priority: '0.85', changefreq: 'monthly', lastmod: FORMULAS_AS_OF },
+  ...POKER_FORMULAS.map((f) => ({ path: formulaPath(f.slug), priority: '0.8', changefreq: 'monthly', lastmod: FORMULAS_AS_OF })),
+  { path: '/learn/tournament-stages', priority: '0.85', changefreq: 'monthly', lastmod: TOURNAMENT_STAGES_AS_OF },
+  ...TOURNAMENT_STAGES.map((s) => ({ path: tournamentStagePath(s.slug), priority: '0.8', changefreq: 'monthly', lastmod: TOURNAMENT_STAGES_AS_OF })),
+  { path: '/learn/leaks', priority: '0.85', changefreq: 'monthly', lastmod: LEAKS_AS_OF },
+  ...POKER_LEAKS.map((l) => ({ path: leakPath(l.slug), priority: '0.8', changefreq: 'monthly', lastmod: LEAKS_AS_OF })),
+  { path: '/learn/hud-stats', priority: '0.85', changefreq: 'monthly', lastmod: HUD_STATS_AS_OF },
+  ...HUD_STATS.map((h) => ({ path: hudStatPath(h.slug), priority: '0.8', changefreq: 'monthly', lastmod: HUD_STATS_AS_OF })),
+  { path: '/learn/poker-myths-debunked', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/format-migration-guide', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/player-types', priority: '0.85', changefreq: 'monthly', lastmod: PLAYER_TYPES_AS_OF },
+  ...PLAYER_ARCHETYPES.map((a) => ({ path: playerTypePath(a.slug), priority: '0.8', changefreq: 'monthly', lastmod: PLAYER_TYPES_AS_OF })),
+  { path: '/learn/board-textures', priority: '0.85', changefreq: 'monthly', lastmod: BOARD_TEXTURES_AS_OF },
+  ...BOARD_TEXTURES.map((b) => ({ path: boardTexturePath(b.slug), priority: '0.8', changefreq: 'monthly', lastmod: BOARD_TEXTURES_AS_OF })),
   { path: '/learn/hands', priority: '0.8', changefreq: 'monthly' },
   { path: '/learn/matchups', priority: '0.85', changefreq: 'monthly', lastmod: MATCHUPS_AS_OF },
   ...HAND_MATCHUPS.map((m) => ({ path: matchupPath(m.slug), priority: '0.8', changefreq: 'monthly', lastmod: MATCHUPS_AS_OF })),
@@ -82,6 +121,8 @@ export const LEARN_PAGES = [
 
 export const RESEARCH_PAGES = [
   { path: '/research', priority: '0.85', changefreq: 'monthly' },
+  { path: '/research/annual-state-of-poker-2026', priority: '0.9', changefreq: 'monthly' },
+  { path: '/research/benchmarks', priority: '0.85', changefreq: 'monthly' },
   ...RESEARCH_REPORTS.map((r) => ({ path: `/research/${r.slug}`, priority: '0.8', changefreq: 'monthly', lastmod: r.updated })),
 ];
 
@@ -99,9 +140,20 @@ export const MARKET_GUIDE_PAGES = [
   { path: '/poker-rooms/guides', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
   { path: '/poker-rooms/first-time-guide', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
   { path: '/poker-rooms/comps-and-tipping-guide', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
+  { path: '/poker-rooms/security-and-disputes-guide', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
+  { path: '/poker-rooms/seasonal-calendar', priority: '0.85', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF },
+  { path: '/poker-rooms/corridors', priority: '0.85', changefreq: 'monthly', lastmod: CORRIDORS_AS_OF },
+  ...POKER_TRAVEL_CORRIDORS.map((c) => ({ path: corridorGuidePath(c.slug), priority: '0.8', changefreq: 'monthly', lastmod: CORRIDORS_AS_OF })),
+  { path: '/poker-rooms/by-game', priority: '0.85', changefreq: 'monthly', lastmod: BY_GAME_AS_OF },
+  ...POKER_ROOMS_BY_GAME.map((g) => ({ path: byGameGuidePath(g.slug), priority: '0.8', changefreq: 'monthly', lastmod: BY_GAME_AS_OF })),
   { path: '/poker-rooms/states', priority: '0.85', changefreq: 'monthly', lastmod: STATES_AS_OF },
   ...US_POKER_STATES.map((s) => ({ path: stateGuidePath(s.slug), priority: '0.8', changefreq: 'monthly', lastmod: STATES_AS_OF })),
   ...POKER_MARKET_GUIDES.map((m) => ({ path: marketGuidePath(m.slug), priority: '0.8', changefreq: 'monthly', lastmod: MARKET_GUIDES_AS_OF })),
+];
+
+export const INTERNATIONAL_POKER_PAGES = [
+  { path: '/poker-rooms/international', priority: '0.85', changefreq: 'monthly', lastmod: INTERNATIONAL_GUIDES_AS_OF },
+  ...INTERNATIONAL_POKER_GUIDES.map((g) => ({ path: internationalGuidePath(g.slug), priority: '0.8', changefreq: 'monthly', lastmod: INTERNATIONAL_GUIDES_AS_OF })),
 ];
 
 export const SERIES_GUIDE_PAGES = [
@@ -109,55 +161,12 @@ export const SERIES_GUIDE_PAGES = [
   ...SERIES_GUIDES.map((g) => ({ path: seriesGuidePath(g.slug), priority: '0.8', changefreq: 'monthly', lastmod: SERIES_GUIDES_AS_OF })),
 ];
 
-export const STATIC_PAGES = [
-  { path: '/', priority: '1.0', changefreq: 'weekly' },
-  { path: '/about', priority: '0.8', changefreq: 'monthly' },
-  { path: '/press', priority: '0.8', changefreq: 'monthly' },
-  { path: '/search', priority: '0.8', changefreq: 'weekly' },
-  { path: '/verification-methodology', priority: '0.7', changefreq: 'monthly' },
-  { path: '/editorial-standards', priority: '0.75', changefreq: 'monthly' },
-  ...RESEARCH_PAGES,
-  ...RULES_PAGES,
-  ...GAMES_PAGES,
-  ...MARKET_GUIDE_PAGES,
-  ...SERIES_GUIDE_PAGES,
-  { path: '/terms', priority: '0.3', changefreq: 'yearly' },
-  { path: '/privacy', priority: '0.3', changefreq: 'yearly' },
-  { path: '/legal/official-rules', priority: '0.3', changefreq: 'yearly' },
+export const AUTHORS_PAGES = [
+  { path: '/authors', priority: '0.8', changefreq: 'monthly', lastmod: AUTHORS_AS_OF },
+  ...EDITORIAL_AUTHORS.map((a) => ({ path: authorPath(a.slug), priority: '0.75', changefreq: 'monthly', lastmod: AUTHORS_AS_OF })),
+];
 
-  // Hub — Core
-  { path: '/hub', priority: '0.9', changefreq: 'daily' },
-  { path: '/hub/poker-near-me/lobby', priority: '0.9', changefreq: 'daily' },
-  { path: '/hub/poker-near-me/in', priority: '0.8', changefreq: 'daily' },
-  ...POKER_DISCOVERY_SITEMAP_ROUTES,
-  { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
-  { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },
-  { path: '/hub/news', priority: '0.9', changefreq: 'hourly' },
-  { path: '/hub/video-library', priority: '0.8', changefreq: 'daily' },
-  { path: '/hub/video-library/channels', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/video-library/players', priority: '0.8', changefreq: 'weekly' },
-  ...VIDEO_LIBRARY_PLAYERS.map((p) => ({ path: p.path, priority: '0.75', changefreq: 'weekly' })),
-  { path: '/hub/diamond-store', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/vip-membership', priority: '0.9', changefreq: 'weekly' },
-  { path: '/hub/vip-membership/monthly', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/vip-membership/yearly', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/vip-membership/lifetime', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/vip-membership/gift/monthly', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/vip-membership/gift/yearly', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/vip-membership/gift/lifetime', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/vip-membership/compare', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/install', priority: '0.7', changefreq: 'monthly' },
-  { path: '/hub/personal-assistant', priority: '0.85', changefreq: 'weekly' },
-  { path: '/hub/personal-assistant/leaks', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/personal-assistant/sandbox', priority: '0.7', changefreq: 'monthly' },
-  { path: '/hub/merch-store', priority: '0.7', changefreq: 'weekly' },
-  { path: '/hub/smarter-rewards', priority: '0.7', changefreq: 'weekly' },
-  { path: '/hub/club-shop', priority: '0.5', changefreq: 'weekly' },
-  { path: '/hub/bankroll-manager', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/preflop-charts', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/poker-tools', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/training/icm-calculator', priority: '0.8', changefreq: 'weekly' },
-  { path: '/hub/training/equity-calculator', priority: '0.8', changefreq: 'weekly' },
+export const TOOLS_PAGES = [
   { path: '/tools', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/poker-odds-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/icm-calculator', priority: '0.9', changefreq: 'weekly' },
@@ -191,14 +200,88 @@ export const STATIC_PAGES = [
   { path: '/tools/who-wins-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/mixed-game-placards', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/poker-iq-test', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/plo-outs-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/late-reg-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/winrate-confidence-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/poker-trip-planner', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/shot-clock', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/geometric-bet-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/table-selection-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/mtt-grind-planner', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/multiway-all-in-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/mystery-bounty-tracker', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/bubble-factor-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/bluff-catching-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/multi-street-ev-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/heads-up-push-fold-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/blind-vs-blind-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/shot-taking-calculator', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/warmup-cooldown-routine', priority: '0.9', changefreq: 'weekly' },
+  { path: '/tools/home-game-director', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/preflop-ranges', priority: '0.9', changefreq: 'weekly' },
-  { path: '/tools/preflop-ranges/utg', priority: '0.85', changefreq: 'monthly' },
-  { path: '/tools/preflop-ranges/mp', priority: '0.85', changefreq: 'monthly' },
-  { path: '/tools/preflop-ranges/hj', priority: '0.85', changefreq: 'monthly' },
-  { path: '/tools/preflop-ranges/co', priority: '0.85', changefreq: 'monthly' },
-  { path: '/tools/preflop-ranges/btn', priority: '0.85', changefreq: 'monthly' },
-  { path: '/tools/preflop-ranges/sb', priority: '0.85', changefreq: 'monthly' },
+  ...PREFLOP_POSITIONS.map((pos) => ({ path: `/tools/preflop-ranges/${pos}`, priority: '0.85', changefreq: 'monthly' })),
   { path: '/tools/embeds', priority: '0.8', changefreq: 'monthly' },
+];
+
+export const STATIC_PAGES = [
+  { path: '/', priority: '1.0', changefreq: 'weekly' },
+  { path: '/about', priority: '0.8', changefreq: 'monthly' },
+  { path: '/press', priority: '0.8', changefreq: 'monthly' },
+  { path: '/facts', priority: '0.85', changefreq: 'monthly' },
+  { path: '/sitemap', priority: '0.8', changefreq: 'weekly' },
+  { path: '/search', priority: '0.8', changefreq: 'weekly' },
+  { path: '/verification-methodology', priority: '0.7', changefreq: 'monthly' },
+  { path: '/editorial-standards', priority: '0.75', changefreq: 'monthly' },
+  ...AUTHORS_PAGES,
+  { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  ...RESEARCH_PAGES,
+  ...RULES_PAGES,
+  ...GAMES_PAGES,
+  ...MARKET_GUIDE_PAGES,
+  ...INTERNATIONAL_POKER_PAGES,
+  ...SERIES_GUIDE_PAGES,
+  { path: '/terms', priority: '0.3', changefreq: 'yearly' },
+  { path: '/privacy', priority: '0.3', changefreq: 'yearly' },
+  { path: '/legal/official-rules', priority: '0.3', changefreq: 'yearly' },
+
+  // Hub — Core
+  { path: '/hub', priority: '0.9', changefreq: 'daily' },
+  { path: '/hub/poker-near-me/lobby', priority: '0.9', changefreq: 'daily' },
+  { path: '/hub/poker-near-me/in', priority: '0.8', changefreq: 'daily' },
+  ...POKER_DISCOVERY_SITEMAP_ROUTES,
+  { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
+  { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },
+  { path: '/hub/news', priority: '0.9', changefreq: 'hourly' },
+  { path: '/hub/wire', priority: '0.85', changefreq: 'weekly' },
+  { path: '/hub/magazine', priority: '0.85', changefreq: 'monthly' },
+  { path: '/hub/magazine/poker-rooms', priority: '0.8', changefreq: 'monthly' },
+  { path: '/hub/magazine/table-tent', priority: '0.75', changefreq: 'monthly' },
+  { path: '/hub/video-library', priority: '0.8', changefreq: 'daily' },
+  { path: '/hub/video-library/channels', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/video-library/players', priority: '0.8', changefreq: 'weekly' },
+  ...VIDEO_LIBRARY_PLAYERS.map((p) => ({ path: p.path, priority: '0.75', changefreq: 'weekly' })),
+  { path: '/hub/diamond-store', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/vip-membership', priority: '0.9', changefreq: 'weekly' },
+  { path: '/hub/vip-membership/monthly', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/vip-membership/yearly', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/vip-membership/lifetime', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/vip-membership/gift/monthly', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/vip-membership/gift/yearly', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/vip-membership/gift/lifetime', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/vip-membership/compare', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/install', priority: '0.7', changefreq: 'monthly' },
+  { path: '/hub/personal-assistant', priority: '0.85', changefreq: 'weekly' },
+  { path: '/hub/personal-assistant/leaks', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/personal-assistant/sandbox', priority: '0.7', changefreq: 'monthly' },
+  { path: '/hub/merch-store', priority: '0.7', changefreq: 'weekly' },
+  { path: '/hub/smarter-rewards', priority: '0.7', changefreq: 'weekly' },
+  { path: '/hub/club-shop', priority: '0.5', changefreq: 'weekly' },
+  { path: '/hub/bankroll-manager', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/preflop-charts', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/poker-tools', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/training/icm-calculator', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/training/equity-calculator', priority: '0.8', changefreq: 'weekly' },
+  ...TOOLS_PAGES,
 
   // High-Intent Public Feature Landers (AEO Phase 3 & Vertical Expansion)
   { path: '/features', priority: '0.9', changefreq: 'weekly' },
@@ -311,12 +394,28 @@ export const GLOSSARY_PAGES = [
   ...GLOSSARY_TERMS.map((t) => ({ path: glossaryTermPath(t.slug), priority: '0.6', changefreq: 'monthly' })),
 ];
 
-export const COMPARE_PAGES = compareRoutes().map((path) => ({
-  path,
-  priority: '0.7',
-  changefreq: 'monthly',
-  lastmod: COMPARE_AS_OF,
-}));
+export const COMPARE_PAGES = [
+  ...compareRoutes().map((path) => ({
+    path,
+    priority: '0.7',
+    changefreq: 'monthly',
+    lastmod: COMPARE_AS_OF,
+  })),
+  { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+];
+
+export const AUTHORITY_PAGES = [
+  ...LEARN_PAGES,
+  ...RESEARCH_PAGES,
+  ...RULES_PAGES,
+  ...GAMES_PAGES,
+  ...MARKET_GUIDE_PAGES,
+  ...INTERNATIONAL_POKER_PAGES,
+  ...SERIES_GUIDE_PAGES,
+  ...AUTHORS_PAGES,
+  ...COMPARE_PAGES,
+  { path: '/facts', priority: '0.85', changefreq: 'monthly' },
+];
 
 export function getReleaseGatedPages() {
   return [
@@ -329,11 +428,21 @@ export function getReleaseGatedPages() {
   ];
 }
 
+export function escapeXml(value) {
+  return String(value == null ? '' : value)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 export function sitemapLastmodLine(lastmod) {
   if (!lastmod) return '';
   const time = new Date(lastmod).getTime();
   if (!Number.isFinite(time) || time <= 0) return '';
-  return `    <lastmod>${new Date(time).toISOString()}</lastmod>\n`;
+  return `    <lastmod>${escapeXml(new Date(time).toISOString())}</lastmod>\n`;
 }
 
 export function generateSitemapXml(urls) {
@@ -344,11 +453,18 @@ export function generateSitemapXml(urls) {
         http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
 ${urls
   .map(
-    (url) => `  <url>
-    <loc>${SITE_URL}${url.path}</loc>
-${sitemapLastmodLine(url.lastmod)}    <changefreq>${url.changefreq}</changefreq>
-    <priority>${url.priority}</priority>
-  </url>`
+    (url) => {
+      const loc = url.loc ? url.loc : (url.path ? (url.path.startsWith('http') ? url.path : `${SITE_URL}${url.path}`) : '');
+      const escapedLoc = escapeXml(loc);
+      const lastmodLine = sitemapLastmodLine(url.lastmod);
+      const changefreq = escapeXml(url.changefreq || 'monthly');
+      const priority = escapeXml(url.priority || '0.5');
+      return `  <url>
+    <loc>${escapedLoc}</loc>
+${lastmodLine}    <changefreq>${changefreq}</changefreq>
+    <priority>${priority}</priority>
+  </url>`;
+    }
   )
   .join('\n')}
 </urlset>`;
@@ -363,11 +479,110 @@ export function generateSitemapIndexXml(sitemaps) {
 ${sitemaps
   .map(
     (s) => `  <sitemap>
-    <loc>${s.loc.startsWith('http') ? s.loc : `${SITE_URL}${s.loc}`}</loc>
+    <loc>${escapeXml(s.loc.startsWith('http') ? s.loc : `${SITE_URL}${s.loc}`)}</loc>
 ${sitemapLastmodLine(s.lastmod)}  </sitemap>`
   )
   .join('\n')}
 </sitemapindex>`;
+}
+
+export function buildStaticCoreUrls(today = new Date().toISOString().slice(0, 10)) {
+  return STATIC_PAGES;
+}
+
+export async function buildWireEditionUrls(wireCampaignRows) {
+  let rows = Array.isArray(wireCampaignRows) ? wireCampaignRows : null;
+  if (!rows) {
+    const sb = (wireCampaignRows && typeof wireCampaignRows.from === 'function')
+      ? wireCampaignRows
+      : null;
+    if (sb) {
+      const { data, error } = await sb
+        .from('newsletter_campaigns')
+        .select('id, subject, status, completed_at, created_at, article_ids')
+        .in('status', ['sent', 'partial'])
+        .order('created_at', { ascending: true })
+        .limit(200);
+      if (!error && Array.isArray(data)) rows = data;
+    } else {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (url && key) {
+        try {
+          const { createClient } = await import('@supabase/supabase-js');
+          const client = createClient(url, key);
+          const { data, error } = await client
+            .from('newsletter_campaigns')
+            .select('id, subject, status, completed_at, created_at, article_ids')
+            .in('status', ['sent', 'partial'])
+            .order('created_at', { ascending: true })
+            .limit(200);
+          if (!error && Array.isArray(data)) rows = data;
+        } catch {
+          // Non-fatal
+        }
+      }
+    }
+  }
+
+  const list = Array.isArray(rows) ? rows : [];
+  const used = new Set();
+  return list.filter(isWeeklyWireDigestCampaign).map((row, idx) => {
+    const match = String(row.subject || '').match(/wire\s*#(\d+)/i);
+    const fromSubject = match ? parseInt(match[1], 10) : null;
+    let num = Number.isFinite(fromSubject) && fromSubject > 0 && !used.has(fromSubject) ? fromSubject : idx + 1;
+    while (used.has(num)) num += 1;
+    used.add(num);
+    const day = String(row.completed_at || row.created_at || '').slice(0, 10);
+    const entry = { path: `/hub/wire/${num}`, priority: '0.7', changefreq: 'monthly' };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) entry.lastmod = day;
+    return entry;
+  });
+}
+
+export async function buildMagazineIssueUrls(issueRows) {
+  let rows = Array.isArray(issueRows) ? issueRows : null;
+  if (!rows) {
+    const sb = issueRows && typeof issueRows.from === 'function' ? issueRows : null;
+    if (sb) {
+      try {
+        const { data, error } = await sb
+          .from('magazine_issues')
+          .select('slug, issue_period, issue_number, status, published_at, updated_at')
+          .eq('status', 'published')
+          .order('issue_number', { ascending: false })
+          .limit(120);
+        if (!error && Array.isArray(data)) rows = data;
+      } catch {
+        rows = [];
+      }
+    }
+  }
+
+  const list = Array.isArray(rows) ? rows : [];
+  const seenSlugs = new Set();
+  const out = [];
+
+  for (const row of list) {
+    if (!row || (row.status && String(row.status).toLowerCase() !== 'published')) continue;
+    const rawSlug = String(row.slug || row.issue_period || row.issue_number || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(rawSlug) || seenSlugs.has(rawSlug)) continue;
+    seenSlugs.add(rawSlug);
+
+    const entry = {
+      path: `/hub/magazine/${rawSlug}`,
+      priority: '0.8',
+      changefreq: 'monthly',
+    };
+    const evidence = row.published_at || row.updated_at || '';
+    const day = String(evidence).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      entry.lastmod = day;
+    }
+    out.push(entry);
+  }
+
+  return out;
 }
 
 /**
@@ -771,4 +986,143 @@ export async function buildPokerEventDetailUrls() {
   }
 
   return Array.from(urls.values());
+}
+
+/**
+ * Return the newest valid ISO date string across real content evidence timestamps
+ * (never fabricates wall-clock generation time).
+ */
+export function latestEvidenceDate(dates = []) {
+  let maxTime = 0;
+  for (const d of dates) {
+    if (!d) continue;
+    const t = new Date(d).getTime();
+    if (Number.isFinite(t) && t > maxTime) maxTime = t;
+  }
+  return maxTime > 0 ? new Date(maxTime).toISOString() : undefined;
+}
+
+export const AUTHORITY_EVIDENCE_LASTMOD = latestEvidenceDate([
+  COMPARE_AS_OF,
+  RULES_AS_OF,
+  GAMES_AS_OF,
+  MARKET_GUIDES_AS_OF,
+  STATES_AS_OF,
+  SERIES_GUIDES_AS_OF,
+  MATCHUPS_AS_OF,
+  POSITIONS_AS_OF,
+  STAKES_AS_OF,
+  FAMOUS_HANDS_AS_OF,
+  ROADMAPS_AS_OF,
+  PLAYER_TYPES_AS_OF,
+  BOARD_TEXTURES_AS_OF,
+  INTERNATIONAL_GUIDES_AS_OF,
+  FORMULAS_AS_OF,
+  TOURNAMENT_STAGES_AS_OF,
+  LEAKS_AS_OF,
+  HUD_STATS_AS_OF,
+  AUTHORS_AS_OF,
+  CORRIDORS_AS_OF,
+  BY_GAME_AS_OF,
+]);
+
+export const LEARN_EVIDENCE_LASTMOD = latestEvidenceDate([
+  MATCHUPS_AS_OF,
+  POSITIONS_AS_OF,
+  STAKES_AS_OF,
+  FAMOUS_HANDS_AS_OF,
+  ROADMAPS_AS_OF,
+  PLAYER_TYPES_AS_OF,
+  BOARD_TEXTURES_AS_OF,
+  FORMULAS_AS_OF,
+  TOURNAMENT_STAGES_AS_OF,
+  LEAKS_AS_OF,
+  HUD_STATS_AS_OF,
+]);
+
+/**
+ * Fetch published poker_news articles for /sitemap-news.xml.
+ * Supports passing a pre-fetched row array or Supabase client for deterministic testing.
+ */
+export async function buildNewsArticleUrls(supabaseOrRows = null, { limit = 1000 } = {}) {
+  let rows = Array.isArray(supabaseOrRows) ? supabaseOrRows : null;
+  if (!rows) {
+    const sb = supabaseOrRows && typeof supabaseOrRows.from === 'function' ? supabaseOrRows : null;
+    try {
+      let client = sb;
+      if (!client) {
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        if (!url || !key) return [];
+        const { createClient } = await import('@supabase/supabase-js');
+        client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+      }
+      const { data, error } = await client
+        .from('poker_news')
+        .select('id, title, published_at, updated_at')
+        .eq('is_published', true)
+        .order('published_at', { ascending: false })
+        .limit(limit);
+      if (!error && Array.isArray(data)) rows = data;
+    } catch (err) {
+      console.warn('[sitemap-news] poker_news fetch failed:', err.message);
+      return [];
+    }
+  }
+
+  return (Array.isArray(rows) ? rows : [])
+    .filter((row) => row && row.id && typeof row.title === 'string' && row.title.trim())
+    .map((row) => {
+      const id = String(row.id).trim();
+      const publishedAt = row.published_at || null;
+      const lastmod = row.updated_at || publishedAt || null;
+      return {
+        path: `/hub/article?id=${encodeURIComponent(id)}`,
+        title: row.title.trim(),
+        publishedAt,
+        ...(lastmod ? { lastmod } : {}),
+        priority: '0.75',
+        changefreq: 'daily',
+      };
+    });
+}
+
+/**
+ * Generate Google News + Articles XML sitemap for /sitemap-news.xml.
+ * Emits <news:news> metadata for articles published within the last 48 hours
+ * (Google News specification) while indexing the full recent published catalog.
+ */
+export function generateNewsSitemapXml(entries, { nowMs = Date.now() } = {}) {
+  const cutoffMs = nowMs - 48 * 60 * 60 * 1000;
+  const list = Array.isArray(entries) ? entries : [];
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+${list
+  .map((entry) => {
+    const loc = entry.loc
+      ? entry.loc
+      : (entry.path ? (entry.path.startsWith('http') ? entry.path : `${SITE_URL}${entry.path}`) : '');
+    const escapedLoc = escapeXml(loc);
+    const lastmodLine = sitemapLastmodLine(entry.lastmod);
+    const pubMs = entry.publishedAt ? new Date(entry.publishedAt).getTime() : NaN;
+    const includeNewsBlock = Number.isFinite(pubMs) && pubMs >= cutoffMs && entry.title;
+    const newsBlock = includeNewsBlock
+      ? `    <news:news>
+      <news:publication>
+        <news:name>Smarter.Poker</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>${escapeXml(new Date(pubMs).toISOString())}</news:publication_date>
+      <news:title>${escapeXml(entry.title)}</news:title>
+    </news:news>\n`
+      : '';
+    return `  <url>
+    <loc>${escapedLoc}</loc>
+${lastmodLine}${newsBlock}    <changefreq>${escapeXml(entry.changefreq || 'daily')}</changefreq>
+    <priority>${escapeXml(entry.priority || '0.75')}</priority>
+  </url>`;
+  })
+  .join('\n')}
+</urlset>`;
 }

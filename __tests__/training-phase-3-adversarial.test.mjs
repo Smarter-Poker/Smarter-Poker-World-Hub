@@ -44,10 +44,11 @@ test('Table Dynamics uses the straight metallic Training design system', () => {
 });
 
 test('Training Hub categories and progress indicators expose valid accessible semantics', () => {
-  const source = read('pages/hub/training.js');
+  const source = `${read('pages/hub/training.js')}\n${read('src/components/training/lobby/TrainingLobbyControls.jsx')}`;
 
-  assert.match(source, /className="sp-cat-chips" role="group" aria-label="Game Categories"/);
-  assert.doesNotMatch(source, /className="sp-cat-chip" role="tab" aria-pressed/);
+  assert.match(source, /className=\{styles\.categoryGrid\} role="group" aria-label="Training Game Categories"/);
+  assert.match(source, /aria-pressed=\{filters.category === id && !filters.favoritesOnly\}/);
+  assert.doesNotMatch(source, /role="tab" aria-pressed/);
   assert.match(source, /aria-label="Thirty Day GTO Accuracy"/);
   assert.match(source, /aria-label=\{`\$\{game\.name\} Training Calibration`\}/);
 });
@@ -55,8 +56,8 @@ test('Training Hub categories and progress indicators expose valid accessible se
 test('Training Hub browse recovery and mobile library title remain fully visible', () => {
   const source = read('pages/hub/training.js');
 
-  assert.match(source, /const resetBrowseFilters = useCallback\(\(\) => \{[\s\S]*?setActiveCat\('ALL'\);[\s\S]*?setQuery\(''\);[\s\S]*?setDebouncedQuery\(''\);/);
-  assert.match(source, /className="sp-empty" role="status"[\s\S]*?Reset Browse Filters/);
+  assert.match(source, /const resetBrowseFilters = useCallback\(\(\) => \{[\s\S]*?setFilters\(DEFAULT_LOBBY_FILTERS\);/);
+  assert.match(source, /className="sp-arena-empty" role="status"[\s\S]*?Reset All Filters/);
   assert.match(source, /#training-library \.sp-section-title \{[\s\S]*?overflow:\s*visible;[\s\S]*?text-overflow:\s*clip;[\s\S]*?white-space:\s*normal;/);
 });
 
@@ -64,7 +65,8 @@ test('Coach and Tournament controls retain explicit accessible names', () => {
   const coach = read('pages/hub/training/coach-mode.js');
   const tournament = read('pages/hub/training/tournament-prep.js');
 
-  assert.match(coach, /className="sp-coach-back sp-coach-hero-back" aria-label="Back To Training Hub"/);
+  // The Training back control now sits above the image header (TrainingPageHead).
+  assert.match(coach, /<TrainingPageHead\s+slug="training-coach-mode"/);
   for (const id of [
     'tournament-buy-in',
     'tournament-starting-stack',

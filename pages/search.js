@@ -3,7 +3,7 @@
  *  UNIVERSAL POKER SEARCH & COMMAND DIRECTORY (/search)
  * ═══════════════════════════════════════════════════════════════════════════════
  * Real-time search engine across Smarter.Poker's entire structured corpus:
- * 24 Interactive Calculators, 25 Hand Matchups, 30 Official Rules, 15 Game
+ * 52 Interactive Calculators, 25 Hand Matchups, 30 Official Rules, 15 Game
  * Variants, 12 Regional Markets, 10 Major Series Guides, 15 Research Reports,
  * plus Top Starting Hands and Product/Venue Comparisons.
  *
@@ -17,6 +17,7 @@ import SEOHead from '../src/components/seo/SEOHead';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../src/components/seo/AiPromptLauncher';
+import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
 import { HAND_MATCHUPS, matchupPath } from '../src/content/learn/matchups';
 import { POKER_RULES, rulePath } from '../src/content/rules/rules';
 import { POKER_VARIANTS, gameVariantPath } from '../src/content/games/variants';
@@ -32,6 +33,10 @@ import { POKER_STAKES, stakePath } from '../src/content/learn/stakes';
 import { FAMOUS_HANDS, famousHandPath } from '../src/content/learn/famousHands';
 import { POKER_ROADMAPS, roadmapPath } from '../src/content/learn/roadmaps';
 import { US_POKER_STATES, stateGuidePath } from '../src/content/guides/states';
+import { PLAYER_ARCHETYPES, playerTypePath } from '../src/content/learn/playerTypes';
+import { BOARD_TEXTURES, boardTexturePath } from '../src/content/learn/boardTextures';
+import { INTERNATIONAL_POKER_GUIDES, internationalGuidePath } from '../src/content/guides/internationalMarkets';
+import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
 
 export const POKER_GAMES = POKER_VARIANTS;
 export const POKER_MARKETS = POKER_MARKET_GUIDES;
@@ -179,31 +184,7 @@ const CALCULATOR_ITEMS = [
     title: 'Embeddable Webmaster Poker Widgets & Streamer Bot Suite',
     href: '/tools/embeds',
     badge: 'Free HTML5 Iframes',
-    summary: 'Copy-And-Paste Responsive Calculator Iframe Embeds And 14 Nightbot/StreamElements Commands.',
-  },
-  {
-    title: 'Poker Hand Vs Hand Matchup Odds Directory (25 Matchups)',
-    href: '/learn/matchups',
-    badge: 'Matchup Index',
-    summary: 'Interactive Preflop Equity Directory Covering 25 Canonical Hold\'em All-In Confrontations And Flop Shifts.',
-  },
-  {
-    title: 'Major Live Poker Tournament Series Guides (WSOP, WPT, Wynn)',
-    href: '/poker-series/guides',
-    badge: '10 Series Guides',
-    summary: 'Complete Player Logistics, Rake Comparison, And Registration Timing For 10 Premier North American Series.',
-  },
-  {
-    title: 'First-Time Live Casino Poker Room Etiquette & Survival Guide',
-    href: '/poker-rooms/first-time-guide',
-    badge: 'Live Etiquette',
-    summary: 'Step-By-Step Check-In, Chip Buying, One-Chip Call Rule, And Tipping Etiquette For First-Time Live Players.',
-  },
-  {
-    title: 'Official Smarter.Poker Press Kit, DOIs & Media Fast Facts',
-    href: '/press',
-    badge: 'Media & DOIs',
-    summary: 'Quotable 2026 Industry Benchmarks, 6 Zenodo DOIs, Software Heritage SWHIDs, And Brand Boilerplates.',
+    summary: 'Copy-And-Paste Responsive Calculator Iframe Embeds And 44 Nightbot/StreamElements/Discord Commands.',
   },
   {
     title: 'Interactive Flop Board Texture & GTO C-Bet Frequency Analyzer',
@@ -266,64 +247,425 @@ const CALCULATOR_ITEMS = [
     summary: 'Ten-Question Quantitative Poker Assessment Grading Pot Odds, MDF, ICM, Bounties, Board Textures, And TDA Floor Rules.',
   },
   {
+    title: '60-Second GTO Poker Leak Finder Diagnostic',
+    href: '/tools/gto-leak-finder',
+    badge: '5-Hand Solver Test',
+    summary: 'Five-Hand 100BB Cash And MTT ICM Diagnostic Measuring GTO Accuracy, Estimated BB/100 Leak Rate, And Primary Strategy Leaks Free.',
+  },
+  {
+    title: 'PLO Wrap, Redraw & Nut-Out Probability Analyzer',
+    href: '/tools/plo-outs-calculator',
+    badge: 'PLO Wrap Solver',
+    summary: 'Calculates Turn, River, And Combined Flop-To-River Equity For 13/16/17/20-Out PLO Straight Wraps And Nut Flush Redraws.',
+  },
+  {
+    title: 'Tournament Late-Registration & Re-Entry ICM EV Calculator',
+    href: '/tools/late-reg-calculator',
+    badge: 'Late-Reg ICM Boost',
+    summary: 'Computes ICM Chip Appreciation And Free Dollar Equity Gained When Late-Registering At 15BB To 30BB.',
+  },
+  {
+    title: 'Poker Winrate Confidence-Interval & Sample Size Calculator',
+    href: '/tools/winrate-confidence-calculator',
+    badge: '70%/95%/99% CI',
+    summary: 'Calculates 70%, 95%, And 99% Winrate Confidence Bounds, True Losing Probability, And Sample Size Requirements.',
+  },
+  {
+    title: 'Live Poker Trip & Festival Budget Planner',
+    href: '/tools/poker-trip-planner',
+    badge: 'Series Budget & ROI',
+    summary: 'Computes Total Travel Overhead, Effective Expense Rake % On Buy-Ins, Break-Even Gross Winnings, And Net Trip EV.',
+  },
+  {
+    title: 'Poker Action Clock & Home Game Shot-Clock Timer',
+    href: '/tools/shot-clock',
+    badge: 'WPT/Triton Shot Clock',
+    summary: 'Interactive 15s-45s Tournament Action Clock With 30s/60s Time-Bank Extension Cards Across All 9 Seats.',
+  },
+  {
+    title: 'GTO Geometric Bet-Sizing & Overbet Planner (2e / 3e)',
+    href: '/tools/geometric-bet-calculator',
+    badge: '2e / 3e Overbet Math',
+    summary: 'Calculates Constant Pot-Fraction Geometric Bet Sizes Across 2 Or 3 Streets To Put The Final Chip All-In On The River.',
+  },
+  {
+    title: 'Live Cash Game Table-Selection & Profitability Scorecard',
+    href: '/tools/table-selection-calculator',
+    badge: 'Table Selection Grader',
+    summary: 'Grades Live Cash Game Tables From S-Tier Whale Table To F Immediate Table Change Based On Rec Density And Rake Drag.',
+  },
+  {
+    title: 'MTT Session Schedule & Average Buy-In (ABI) Planner',
+    href: '/tools/mtt-grind-planner',
+    badge: 'MTT ABI & Exposure',
+    summary: 'Calculates Single-Session Tournament Capital Exposure, Effective ABI Ratios, And Session 0-ITM Brick Probability.',
+  },
+  {
+    title: '3-Way & 4-Way Multiway All-In Main & Side-Pot EV Calculator',
+    href: '/tools/multiway-all-in-calculator',
+    badge: '3-Way/4-Way All-In EV',
+    summary: 'Computes Exact Main-Pot And Sequential Side-Pot Expected Value, Dead-Money Allocation, And Multiway Calling Equity Thresholds.',
+  },
+  {
+    title: 'Live Mystery Bounty Pool Tracker & Envelope EV Calculator',
+    href: '/tools/mystery-bounty-tracker',
+    badge: 'Live Envelope Tracker',
+    summary: 'Tracks Remaining Unopened Mystery Bounty Envelopes In Real Time To Compute Average Knockout EV, Chip Equivalence, And Top-Chest Odds.',
+  },
+  {
+    title: 'Tournament ICM Bubble Factor & Risk Premium Matrix Calculator',
+    href: '/tools/bubble-factor-calculator',
+    badge: 'Pairwise ICM Matrix',
+    summary: 'Computes Pairwise Malmuth-Harville ICM Bubble Factors, Risk Premium Percentages, And Final Table All-In Calling Equity Thresholds.',
+  },
+  {
+    title: 'River Bluff-Catching, Minimum Defense Frequency & Blocker EV Calculator',
+    href: '/tools/bluff-catching-calculator',
+    badge: 'River Blocker & MDF',
+    summary: 'Evaluates River Bluff-Catching Expected Value Using Pot-Odds Alpha, Defender MDF, And Card-Removal Blocker Ratios.',
+  },
+  {
+    title: 'Multi-Street Flop-Turn-River Barrel & Cumulative Fold Equity Calculator',
+    href: '/tools/multi-street-ev-calculator',
+    badge: '3-Street Barrel EV',
+    summary: 'Models Street-By-Street Pot Growth, Remaining SPR Compression, And Cumulative Triple-Barrel Bluff Breakeven Thresholds.',
+  },
+  {
+    title: 'Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver',
+    href: '/tools/heads-up-push-fold-calculator',
+    badge: '1BB-25BB HU Nash',
+    summary: 'Unexploitable 1BB-To-25BB Heads-Up And 3-Max Small Blind Push/Limp And Big Blind Call Nash Equilibrium Charts.',
+  },
+  {
+    title: 'Blind-Vs-Blind (SB Vs BB) GTO Range & Limp-Raise Matrix Calculator',
+    href: '/tools/blind-vs-blind-calculator',
+    badge: 'SB Vs BB Equilibrium',
+    summary: 'Solves Small Blind Versus Big Blind Limp, Open-Raise, Iso-Raise, And Limp-3-Bet Frequencies From 20BB To 100BB.',
+  },
+  {
+    title: 'Bankroll Shot-Taking, Stake Move-Up & Stop-Loss Ladder Calculator',
+    href: '/tools/shot-taking-calculator',
+    badge: '2-Tier Move-Up Plan',
+    summary: 'Builds A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Combined RoR.',
+  },
+  {
+    title: 'Pre-Session Mental Game Warm-Up & Post-Session Cooldown Builder',
+    href: '/tools/warmup-cooldown-routine',
+    badge: 'A-Game Readiness',
+    summary: 'Three-Minute Pre-Session A-Game Readiness Diagnostic, Hard Stop-Loss Contract, And Post-Session Decision Grading Journal.',
+  },
+  {
+    title: 'Home Game Host Director: Live Waitlist, Random Seat Draw & Payout Ledger',
+    href: '/tools/home-game-director',
+    badge: 'Host Console & Ledger',
+    summary: 'Browser-Native Home Poker Table Seat Randomizer, Buy-In And Rebuy Audit Ledger, And Minimum-Transfer Net Settlement Solver.',
+  },
+];
+
+const AUTHORITY_HUB_ITEMS = [
+  {
+    category: 'Hand Matchups',
+    title: 'Poker Hand Vs Hand Matchup Odds Directory (25 Matchups)',
+    href: '/learn/matchups',
+    badge: 'Matchup Index',
+    summary: 'Interactive Preflop Equity Directory Covering 25 Canonical Hold\'em All-In Confrontations And Flop Shifts.',
+  },
+  {
+    category: 'Major Series Guides',
+    title: 'Major Live Poker Tournament Series Guides (WSOP, WPT, Wynn)',
+    href: '/poker-series/guides',
+    badge: '10 Series Guides',
+    summary: 'Complete Player Logistics, Rake Comparison, And Registration Timing For 10 Premier North American Series.',
+  },
+  {
+    category: 'Regional Poker Markets',
+    title: 'First-Time Live Casino Poker Room Etiquette & Survival Guide',
+    href: '/poker-rooms/first-time-guide',
+    badge: 'Live Etiquette',
+    summary: 'Step-By-Step Check-In, Chip Buying, One-Chip Call Rule, And Tipping Etiquette For First-Time Live Players.',
+  },
+  {
+    category: 'Research Studies',
+    title: 'Official Smarter.Poker Press Kit, DOIs & Media Fast Facts',
+    href: '/press',
+    badge: 'Media & DOIs',
+    summary: 'Quotable 2026 Industry Benchmarks, 6 Zenodo DOIs, Software Heritage SWHIDs, And Brand Boilerplates.',
+  },
+  {
+    category: 'Table Positions',
     title: '9-Seat Poker Position Strategy Encyclopedia (UTG To Button & Blinds)',
     href: '/learn/positions',
     badge: '9 Table Positions',
     summary: 'Seat-By-Seat GTO Raise First In (RFI), 3-Bet, Cold-Call, And Expected BB/100 Winrates Across All Nine Table Positions.',
   },
   {
+    category: 'Stake Guides',
     title: 'Poker Stake Level & Move-Up Readiness Authority Hub',
     href: '/learn/stakes',
     badge: '7 Stake Tiers',
     summary: 'Bankroll Thresholds, Population Tendencies, And Shot-Taking Checklists From $1/$2 Live Cash To $5/$10 And Circuit MTTs.',
   },
   {
+    category: 'Famous Hands',
     title: 'Famous Historic Poker Hands & GTO Solver Breakdown Archive',
     href: '/learn/famous-hands',
     badge: '12 Iconic Hands',
     summary: 'Twelve Historic Championship And High-Stakes Broadcast Hands Analyzed Street By Street Through A Modern GTO Solver Lens.',
   },
   {
+    category: 'Player Roadmaps',
     title: '90-Day Poker Player Progression & Study Roadmaps',
     href: '/learn/roadmaps',
     badge: '5 Career Tracks',
     summary: 'Step-By-Step 90-Day Study Curriculums For Live Cash Beginners, $2/$5 Pros, Circuit MTT Grinders, PLO Players, And Hosts.',
   },
   {
+    category: 'US State Guides',
     title: 'US State-By-State Poker Legality, Tax Withholding & Room Directory',
     href: '/poker-rooms/states',
-    badge: '15 US State Guides',
-    summary: 'State-By-State Legal Status, Minimum Age, W-2G State Tax Withholding Rates, And Rake Models Across Fifteen Top States.',
+    badge: '51 States & DC',
+    summary: 'State-By-State Legal Status, Minimum Age, W-2G State Tax Withholding Rates, And Rake Models Across All 50 US States And DC.',
   },
   {
+    category: 'GTO Lessons',
     title: 'Complete Poker Math Formulas, Equations & Solver Proofs Hub',
     href: '/learn/poker-math',
     badge: '12 Core Equations',
     summary: 'Master Reference For Pot Odds, EV, MDF, Alpha, Geometric Bet Sizing, SPR, ICM, Risk Of Ruin, And Hypergeometric Draws.',
   },
   {
+    category: 'GTO Lessons',
     title: 'Printable One-Page Poker Cheat Sheets & Reference Cards Hub',
     href: '/learn/cheat-sheets',
     badge: 'Print-Ready Cards',
     summary: 'Print-Optimized Reference Cards For Hand Rankings, Rule Of 4 And 2, 6-Max RFI Ranges, 10BB Push/Fold, And Chip Counts.',
   },
   {
+    category: 'GTO Lessons',
     title: 'Online Vs. Live Poker Strategy Transition Authority Guide',
     href: '/learn/online-vs-live-poker',
     badge: 'Online To Live',
     summary: 'Side-By-Side Adjustments For Open-Raise Sizing, Hands Per Hour, Multiway Pots, Rake Caps, And Physical Live Dynamics.',
   },
   {
+    category: 'GTO Lessons',
     title: 'Live Poker Tells, Betting Timing & Anti-Angle-Shooting Encyclopedia',
     href: '/learn/live-poker-tells',
     badge: 'Physical Tells & Defense',
     summary: 'Behavioral Tells, Action-Timing Clues, Chip-Handling Mechanics, And Official TDA Protection Against Live Angle Shots.',
   },
   {
+    category: 'Regional Poker Markets',
     title: 'Live Casino Poker Comps, Rewards Cards & Dealer Tipping Guide',
     href: '/poker-rooms/comps-and-tipping-guide',
     badge: 'Comps & Toke Math',
     summary: 'Hourly Comp Earning Rates ($1-$3/Hr), Tier Multipliers, Dealer Tipping Standards, And Monthly Comp Offset Calculator.',
+  },
+  {
+    category: 'Player Archetypes',
+    title: 'Poker Player Types & Exploitative Counter-Strategy Encyclopedia',
+    href: '/learn/player-types',
+    badge: '8 Player Archetypes',
+    summary: 'HUD Stat Profiles (VPIP/PFR/3-Bet) And Exploitative Adjustments Against TAG, LAG, Nit, Calling Station, And Maniac Seats.',
+  },
+  {
+    category: 'Board Textures',
+    title: 'Flop Board Texture & GTO C-Bet Strategy Authority Encyclopedia',
+    href: '/learn/board-textures',
+    badge: '12 Flop Archetypes',
+    summary: 'Range Advantage, Nut Advantage, And Optimal 33% Vs 75% C-Bet Frequencies Across Canonical Flop Board Textures.',
+  },
+  {
+    category: 'GTO Lessons',
+    title: 'Poker Mental Game, Tilt Control & A-Game Performance Authority Hub',
+    href: '/learn/mental-game',
+    badge: 'Tilt & Performance',
+    summary: 'Diagnostic Triggers And Counter-Protocols For Injustice Tilt, Revenge Tilt, Downswing Despair, And Stop-Loss Discipline.',
+  },
+  {
+    category: 'GTO Lessons',
+    title: 'Poker As A Business: Professional Bankroll, Taxes, Staking & LLC Guide',
+    href: '/learn/poker-as-a-business',
+    badge: 'Pro Operations',
+    summary: 'Complete Operations Manual For Professional Poker Players Covering Schedule C Filing, Staking Contracts, And Bankroll Reserves.',
+  },
+  {
+    category: 'International Poker Guides',
+    title: 'International Live Poker Destinations & Global Casino Authority Guide',
+    href: '/poker-rooms/international',
+    badge: '10 Global Poker Hubs',
+    summary: 'International Rake Structures, Currency Rules, And Tax Treaties Across London, Rozvadov, Barcelona, Monte Carlo, And Manila.',
+  },
+  {
+    category: 'GTO Lessons',
+    title: 'Poker Math Formulas Encyclopedia: 15 Core Equations, LaTeX & Worked Examples',
+    href: '/learn/formulas',
+    badge: '15 Algebraic Proofs',
+    summary: 'Complete Algebraic Derivations, LaTeX Equations, And Worked Table Examples For Pot Odds, MDF, ICM, Bubble Factor, SPR, And RoR.',
+  },
+  {
+    category: 'GTO Lessons',
+    title: '8 Multi-Table Tournament (MTT) Stages Strategy Playbook',
+    href: '/learn/tournament-stages',
+    badge: '8 MTT Phases',
+    summary: 'Chronological MTT Playbook Covering Early Deepstack Levels, Antes, Late-Reg Close, Money Bubble, ITM, Final Table ICM, And Heads-Up.',
+  },
+  {
+    category: 'GTO Lessons',
+    title: '12 Common Poker Leaks, BB/100 Winrate Cost & GTO Solver Cure Directory',
+    href: '/learn/leaks',
+    badge: '12 Leak Diagnostics',
+    summary: 'Diagnostic Database Of The 12 Most Expensive Preflop, Postflop, And ICM Leaks With HUD Thresholds And Solver Remediation Drills.',
+  },
+  {
+    category: 'GTO Lessons',
+    title: '15 Poker HUD Statistics Encyclopedia: Formulas, GTO Targets & Exploits',
+    href: '/learn/hud-stats',
+    badge: '15 HUD Metrics',
+    summary: 'Quantitative Reference For 15 Essential HUD Statistics (VPIP, PFR, 3-Bet, C-Bet, WTSD, W$SD, WWSF, AF) With 6-Max/9-Max GTO Targets.',
+  },
+  {
+    category: 'GTO Lessons',
+    title: '15 Common Poker Myths Debunked By GTO Solvers & Combinatorics',
+    href: '/learn/poker-myths-debunked',
+    badge: '15 Solver Fact-Checks',
+    summary: 'Fact-Checked Debunking Of 15 Widespread Table Folklore Claims Using CFR Solver Equilibriums And 52-Card Combinatorics.',
+  },
+  {
+    category: 'GTO Lessons',
+    title: 'Cross-Format Poker Strategy Migration Matrix (6 Transition Blueprints)',
+    href: '/learn/format-migration-guide',
+    badge: '6 Format Blueprints',
+    summary: 'Six Mathematical Transition Blueprints For Players Switching Between Live Cash, Online 6-Max, MTT Tournaments, And PLO.',
+  },
+  {
+    category: 'Research Studies',
+    title: 'Smarter.Poker Quantitative Research Faculty & Editorial Verification Team',
+    href: '/authors',
+    badge: '4 Research Desks',
+    summary: 'Profiles And Audit Credentials For Smarter.Poker Quantitative Solver, Cardroom Operations, Tournament ICM, And PLO Research Desks.',
+  },
+  {
+    category: 'Comparisons',
+    title: 'Interactive Poker Software, Solver, Bankroll & Cardroom Decision Matrix',
+    href: '/compare/decision-matrix',
+    badge: '20-Scenario Matrix',
+    summary: 'Twenty-Scenario Quantitative Recommendation Matrix Comparing GTO Solvers, Calculators, Venue Directories, And Private Club Platforms.',
+  },
+  {
+    category: 'Regional Poker Markets',
+    title: '10 Major Airport, Interstate & Cross-Border Live Poker Travel Corridors',
+    href: '/poker-rooms/corridors',
+    badge: '10 Travel Corridors',
+    summary: 'Geographic Routing Directory Connecting Major Non-Casino Metros And Airports To Their Closest Legal Live Poker Rooms.',
+  },
+  {
+    category: 'Regional Poker Markets',
+    title: 'Best Live Poker Rooms By Game Variant (PLO, Big O, Mixed, Stud & High-Stakes)',
+    href: '/poker-rooms/by-game',
+    badge: '6 Variant Directories',
+    summary: `Curated Directory Grouping ${VENUE_COUNT_LABEL} US Poker Rooms By PLO, Big O, Mixed Games, 7-Card Stud, High-Stakes NLH, And Daily MTTs.`,
+  },
+  {
+    category: 'Regional Poker Markets',
+    title: 'Live Poker Room Security, Floor Dispute Escalation & Angle-Shot Protection Guide',
+    href: '/poker-rooms/security-and-disputes-guide',
+    badge: 'Security & Disputes',
+    summary: 'Official TDA And RROP Protocols For Floor Disputes, Surveillance Reviews, Cage Safety, And Defending Against 8 Common Angle Shots.',
+  },
+  {
+    category: 'Regional Poker Markets',
+    title: '12-Month Live Poker Series, Circuit & Festival Seasonal Planning Calendar',
+    href: '/poker-rooms/seasonal-calendar',
+    badge: '12-Month Circuit',
+    summary: 'Month-By-Month Global Live Poker Circuit Planner Mapping Peak Tournament Festivals And Cash Game Liquidity From January To December.',
+  },
+  {
+    category: 'Research Studies',
+    title: '2026 Annual State Of Live & Online Poker Industry Whitepaper',
+    href: '/research/annual-state-of-poker-2026',
+    badge: '2026 Flagship Whitepaper',
+    summary: `The 2026 Smarter.Poker Whitepaper: Exact Poker Math, US Poker Tax Rules, And Dated Directory Data, Each Figure Labelled With Its Basis.`,
+  },
+  {
+    category: 'Research Studies',
+    title: '2026 Master Quantitative Poker Benchmark Tables (Rake, Variance, ICM & GTO)',
+    href: '/research/benchmarks',
+    badge: '6 Master Tables',
+    summary: 'Single-Page Master Reference Consolidating All First-Party Smarter.Poker Rake, Winrate, Standard Deviation, ICM, And HUD Benchmark Tables.',
+  },
+  {
+    category: 'Research Studies',
+    title: 'Smarter.Poker Canonical Fact Ledger, Entity Provenance & AI Verification Hub',
+    href: '/facts',
+    badge: 'Entity Fact Ledger',
+    summary: 'Authoritative Fact Sheet And Machine-Verifiable Provenance Ledger Synchronized With /.well-known/ai-facts.json.',
+  },
+];
+
+const QUICK_ANSWERS = [
+  {
+    keywords: ['mdf', 'minimum defense frequency'],
+    title: 'Minimum Defense Frequency (MDF) Formula',
+    answer: 'MDF = Current Pot / (Current Pot + Opponent Bet). Versus A 50% Half-Pot Bet, MDF = 66.7%; Versus A 100% Pot Bet, MDF = 50.0%.',
+    toolLabel: 'Open Pot Odds & MDF Calculator',
+    toolHref: '/tools/pot-odds-calculator',
+  },
+  {
+    keywords: ['pot odds', 'required equity', 'calling odds'],
+    title: 'Pot Odds & Required Break-Even Calling Equity',
+    answer: 'Required Equity % = Call Amount / (Pot + Opponent Bet + Your Call). Calling A Full Pot Bet Requires Exactly 33.3% Equity.',
+    toolLabel: 'Open Pot Odds Calculator',
+    toolHref: '/tools/pot-odds-calculator',
+  },
+  {
+    keywords: ['spr', 'stack to pot ratio', 'geometric', '2e', '3e'],
+    title: 'Stack-To-Pot Ratio (SPR) & Geometric Sizing (g)',
+    answer: 'SPR = Effective Stack / Flop Pot. Constant n-Street Geometric Bet Fraction g = (((2 * Stack + Pot) / Pot)^(1 / n) - 1) / 2.',
+    toolLabel: 'Open GTO Geometric Bet Calculator',
+    toolHref: '/tools/geometric-bet-calculator',
+  },
+  {
+    keywords: ['m-ratio', 'm ratio', 'harrington', 'effective m', 'q-ratio'],
+    title: 'Dan Harrington M-Ratio & Short-Handed Effective M',
+    answer: 'M = Stack / (Small Blind + Big Blind + Total Orbit Antes). Effective M = M * (Active Players / 10). Red Zone Push/Fold Begins At M <= 5.',
+    toolLabel: 'Open Tournament M-Ratio Calculator',
+    toolHref: '/tools/m-ratio-calculator',
+  },
+  {
+    keywords: ['icm', 'independent chip model', 'bubble factor', 'chop'],
+    title: 'Malmuth-Harville ICM & Tournament Bubble Factor',
+    answer: 'P(1st Place) = Player Chips / Total Chips In Play. Bubble Factor = Dollar Equity Lost On Elimination / Dollar Equity Gained On Double-Up.',
+    toolLabel: 'Open Tournament ICM Calculator',
+    toolHref: '/tools/icm-calculator',
+  },
+  {
+    keywords: ['aa vs kk', 'aces vs kings', 'kk vs aa'],
+    title: 'Pocket Aces (AA) Vs Pocket Kings (KK) All-In Equity',
+    answer: 'Pre-Flop All-In Equity: Pocket Aces Wins 81.95% | Pocket Kings Wins 17.59% | Tie Split 0.46% (Approximately 4.5-To-1 Favorite).',
+    toolLabel: 'Open Multiway Poker Odds Calculator',
+    toolHref: '/tools/poker-odds-calculator',
+  },
+  {
+    keywords: ['aks', 'big slick', 'ace king suited'],
+    title: 'Ace-King Suited (AKs - Big Slick) Starting Hand Profile',
+    answer: 'Rank #4 Of 169 Starting Hands (4 Combos, 0.30% Deal Frequency). Holds 67.0% Equity Vs Random Hand And 46.2% Flip Equity Vs Pocket Queens.',
+    toolLabel: 'Inspect AKs Strategy Profile',
+    toolHref: '/learn/hands/aks',
+  },
+  {
+    keywords: ['string bet', 'one chip rule', 'oversized chip'],
+    title: 'Official TDA String Bet & Oversized One-Chip Call Rule',
+    answer: 'TDA Rule 42 & 45: Raising Requires Either A Single Verbal Declaration ("Raise") Before Touching Chips Or Pushing Out The Full Amount In One Motion.',
+    toolLabel: 'Read Official TDA Rules Directory',
+    toolHref: '/rules',
+  },
+  {
+    keywords: ['plo wrap', 'wrap outs', '13-out', '17-out', '20-out'],
+    title: 'Pot-Limit Omaha (PLO) Straight Wrap Hit Probabilities',
+    answer: 'Out Of 45 Unseen Turn Cards: 13-Out Wrap Hits 50.1% By River | 16-Out Wrap Hits 59.1% | 17-Out Wrap Hits 61.9% | 20-Out Mega Wrap Hits 69.7%.',
+    toolLabel: 'Open PLO Wrap & Nut-Out Calculator',
+    toolHref: '/tools/plo-outs-calculator',
   },
 ];
 
@@ -337,7 +679,10 @@ const CATEGORIES = [
   'Stake Guides',
   'Famous Hands',
   'Player Roadmaps',
+  'Player Archetypes',
+  'Board Textures',
   'US State Guides',
+  'International Poker Guides',
   'Official Poker Rules',
   'Game Variants',
   'Regional Poker Markets',
@@ -350,6 +695,13 @@ const CATEGORIES = [
 export const SEARCH_INDEX = [
   ...CALCULATOR_ITEMS.map((item) => ({
     category: 'Interactive Calculators',
+    href: item.href,
+    title: item.title,
+    summary: item.summary,
+    badge: item.badge,
+  })),
+  ...AUTHORITY_HUB_ITEMS.map((item) => ({
+    category: item.category,
     href: item.href,
     title: item.title,
     summary: item.summary,
@@ -383,12 +735,33 @@ export const SEARCH_INDEX = [
     summary: rm.summary,
     badge: '90-Day Track',
   })),
+  ...PLAYER_ARCHETYPES.map((pa) => ({
+    category: 'Player Archetypes',
+    href: playerTypePath(pa.slug),
+    title: pa.title,
+    summary: pa.summary,
+    badge: `${pa.code} (${pa.vpipRange} VPIP)`,
+  })),
+  ...BOARD_TEXTURES.map((bt) => ({
+    category: 'Board Textures',
+    href: boardTexturePath(bt.slug),
+    title: bt.title,
+    summary: bt.summary,
+    badge: `${bt.code} (${bt.optimalCbetSize})`,
+  })),
   ...US_POKER_STATES.map((st) => ({
     category: 'US State Guides',
     href: stateGuidePath(st.slug),
     title: st.title,
     summary: st.summary,
     badge: `${st.code} (${st.minAge})`,
+  })),
+  ...INTERNATIONAL_POKER_GUIDES.map((ig) => ({
+    category: 'International Poker Guides',
+    href: internationalGuidePath(ig.slug),
+    title: ig.title,
+    summary: ig.summary,
+    badge: `${ig.city} (${ig.country})`,
   })),
   ...LESSONS.map((l) => ({
     category: 'GTO Lessons',
@@ -484,6 +857,15 @@ export default function UniversalPokerSearchPage() {
   const allGroups = useMemo(() => {
     const q = query.trim().toLowerCase();
     const matchText = (text) => !q || String(text || '').toLowerCase().includes(q);
+    const hubsFor = (cat) =>
+      AUTHORITY_HUB_ITEMS.filter(
+        (item) => item.category === cat && (matchText(item.title) || matchText(item.badge) || matchText(item.summary))
+      ).map((item) => ({
+        title: item.title,
+        href: item.href,
+        badge: item.badge,
+        summary: item.summary,
+      }));
 
     const calculators = CALCULATOR_ITEMS.filter(
       (item) => matchText(item.title) || matchText(item.badge) || matchText(item.summary)
@@ -494,19 +876,22 @@ export default function UniversalPokerSearchPage() {
       summary: item.summary,
     }));
 
-    const matchups = HAND_MATCHUPS.filter(
-      (m) =>
-        matchText(m.title) ||
-        matchText(m.handA) ||
-        matchText(m.handB) ||
-        matchText(m.category) ||
-        matchText(m.summary)
-    ).map((m) => ({
-      title: m.title,
-      href: matchupPath(m.slug),
-      badge: `${m.handA} (${m.handAEquity}%) Vs ${m.handB} (${m.handBEquity}%)`,
-      summary: m.summary,
-    }));
+    const matchups = [
+      ...hubsFor('Hand Matchups'),
+      ...HAND_MATCHUPS.filter(
+        (m) =>
+          matchText(m.title) ||
+          matchText(m.handA) ||
+          matchText(m.handB) ||
+          matchText(m.category) ||
+          matchText(m.summary)
+      ).map((m) => ({
+        title: m.title,
+        href: matchupPath(m.slug),
+        badge: `${m.handA} (${m.handAEquity}%) Vs ${m.handB} (${m.handBEquity}%)`,
+        summary: m.summary,
+      })),
+    ];
 
     const rules = POKER_RULES.filter(
       (r) => matchText(r.title) || matchText(r.category) || matchText(r.tdaRef) || matchText(r.summary)
@@ -526,37 +911,46 @@ export default function UniversalPokerSearchPage() {
       summary: g.summary,
     }));
 
-    const markets = POKER_MARKETS.filter(
-      (m) => matchText(m.regionName) || matchText(m.title) || matchText(m.stateCode) || matchText(m.summary)
-    ).map((m) => ({
-      title: m.title,
-      href: marketGuidePath(m.slug),
-      badge: `${m.stateCode} Market`,
-      summary: m.summary,
-    }));
+    const markets = [
+      ...hubsFor('Regional Poker Markets'),
+      ...POKER_MARKETS.filter(
+        (m) => matchText(m.regionName) || matchText(m.title) || matchText(m.stateCode) || matchText(m.summary)
+      ).map((m) => ({
+        title: m.title,
+        href: marketGuidePath(m.slug),
+        badge: `${m.stateCode} Market`,
+        summary: m.summary,
+      })),
+    ];
 
-    const series = SERIES_GUIDES.filter(
-      (s) =>
-        matchText(s.name) ||
-        matchText(s.shortName) ||
-        matchText(s.hostVenue) ||
-        matchText(s.cityState) ||
-        matchText(s.registrationStrategy)
-    ).map((s) => ({
-      title: s.name,
-      href: seriesGuidePath(s.slug),
-      badge: s.cityState,
-      summary: `${s.hostVenue} (${s.buyInRange} Buy-Ins, ${s.mainEventBuyIn}).`,
-    }));
+    const series = [
+      ...hubsFor('Major Series Guides'),
+      ...SERIES_GUIDES.filter(
+        (s) =>
+          matchText(s.name) ||
+          matchText(s.shortName) ||
+          matchText(s.hostVenue) ||
+          matchText(s.cityState) ||
+          matchText(s.registrationStrategy)
+      ).map((s) => ({
+        title: s.name,
+        href: seriesGuidePath(s.slug),
+        badge: s.cityState,
+        summary: `${s.hostVenue} (${s.buyInRange} Buy-Ins, ${s.mainEventBuyIn}).`,
+      })),
+    ];
 
-    const research = RESEARCH_REPORTS.filter(
-      (r) => matchText(r.title) || matchText(r.category) || matchText(r.summary)
-    ).map((r) => ({
-      title: r.title,
-      href: researchPath(r.slug),
-      badge: r.category,
-      summary: r.summary,
-    }));
+    const research = [
+      ...hubsFor('Research Studies'),
+      ...RESEARCH_REPORTS.filter(
+        (r) => matchText(r.title) || matchText(r.category) || matchText(r.summary)
+      ).map((r) => ({
+        title: r.title,
+        href: researchPath(r.slug),
+        badge: r.category,
+        summary: r.summary,
+      })),
+    ];
 
     const handsSubset = (q ? STARTING_HANDS : STARTING_HANDS.slice(0, 24))
       .filter(
@@ -584,15 +978,18 @@ export default function UniversalPokerSearchPage() {
       summary: c.description,
     }));
 
-    const lessons = LESSONS.filter(
-      (l) => matchText(l.title) || matchText(l.category) || matchText(l.summary)
-    ).map((l) => ({
-      category: 'GTO Lessons',
-      href: `/learn/${l.slug}`,
-      title: l.title,
-      summary: l.summary,
-      badge: 'Lesson',
-    }));
+    const lessons = [
+      ...hubsFor('GTO Lessons'),
+      ...LESSONS.filter(
+        (l) => matchText(l.title) || matchText(l.category) || matchText(l.summary)
+      ).map((l) => ({
+        category: 'GTO Lessons',
+        href: `/learn/${l.slug}`,
+        title: l.title,
+        summary: l.summary,
+        badge: 'Lesson',
+      })),
+    ];
 
     const glossary = GLOSSARY_TERMS.filter(
       (g) =>
@@ -608,50 +1005,101 @@ export default function UniversalPokerSearchPage() {
       badge: 'Term',
     }));
 
-    const positions = POKER_POSITIONS.filter(
-      (p) => matchText(p.name) || matchText(p.code) || matchText(p.title) || matchText(p.summary)
-    ).map((p) => ({
-      title: p.title,
-      href: positionPath(p.slug),
-      badge: `${p.code} (${p.rfiPct} RFI)`,
-      summary: p.summary,
-    }));
+    const positions = [
+      ...hubsFor('Table Positions'),
+      ...POKER_POSITIONS.filter(
+        (p) => matchText(p.name) || matchText(p.code) || matchText(p.title) || matchText(p.summary)
+      ).map((p) => ({
+        title: p.title,
+        href: positionPath(p.slug),
+        badge: `${p.code} (${p.rfiPct} RFI)`,
+        summary: p.summary,
+      })),
+    ];
 
-    const stakes = POKER_STAKES.filter(
-      (s) => matchText(s.name) || matchText(s.title) || matchText(s.summary)
-    ).map((s) => ({
-      title: s.title,
-      href: stakePath(s.slug),
-      badge: s.code || 'Stake Tier',
-      summary: s.summary,
-    }));
+    const stakes = [
+      ...hubsFor('Stake Guides'),
+      ...POKER_STAKES.filter(
+        (s) => matchText(s.name) || matchText(s.title) || matchText(s.summary)
+      ).map((s) => ({
+        title: s.title,
+        href: stakePath(s.slug),
+        badge: s.code || 'Stake Tier',
+        summary: s.summary,
+      })),
+    ];
 
-    const famousHands = FAMOUS_HANDS.filter(
-      (fh) => matchText(fh.title) || matchText(fh.players) || matchText(fh.event) || matchText(fh.summary)
-    ).map((fh) => ({
-      title: fh.title,
-      href: famousHandPath(fh.slug),
-      badge: fh.year ? `${fh.year}` : 'Historic Hand',
-      summary: fh.summary,
-    }));
+    const famousHands = [
+      ...hubsFor('Famous Hands'),
+      ...FAMOUS_HANDS.filter(
+        (fh) => matchText(fh.title) || matchText(fh.players) || matchText(fh.event) || matchText(fh.summary)
+      ).map((fh) => ({
+        title: fh.title,
+        href: famousHandPath(fh.slug),
+        badge: fh.year ? `${fh.year}` : 'Historic Hand',
+        summary: fh.summary,
+      })),
+    ];
 
-    const roadmaps = POKER_ROADMAPS.filter(
-      (rm) => matchText(rm.title) || matchText(rm.name) || matchText(rm.summary)
-    ).map((rm) => ({
-      title: rm.title,
-      href: roadmapPath(rm.slug),
-      badge: '90-Day Track',
-      summary: rm.summary,
-    }));
+    const roadmaps = [
+      ...hubsFor('Player Roadmaps'),
+      ...POKER_ROADMAPS.filter(
+        (rm) => matchText(rm.title) || matchText(rm.name) || matchText(rm.summary)
+      ).map((rm) => ({
+        title: rm.title,
+        href: roadmapPath(rm.slug),
+        badge: '90-Day Track',
+        summary: rm.summary,
+      })),
+    ];
 
-    const stateGuides = US_POKER_STATES.filter(
-      (st) => matchText(st.name) || matchText(st.code) || matchText(st.title) || matchText(st.summary)
-    ).map((st) => ({
-      title: st.title,
-      href: stateGuidePath(st.slug),
-      badge: `${st.code} (${st.minAge})`,
-      summary: st.summary,
-    }));
+    const playerArchetypes = [
+      ...hubsFor('Player Archetypes'),
+      ...PLAYER_ARCHETYPES.filter(
+        (pa) => matchText(pa.name) || matchText(pa.code) || matchText(pa.title) || matchText(pa.summary)
+      ).map((pa) => ({
+        title: pa.title,
+        href: playerTypePath(pa.slug),
+        badge: `${pa.code} (${pa.vpipRange} VPIP)`,
+        summary: pa.summary,
+      })),
+    ];
+
+    const boardTextures = [
+      ...hubsFor('Board Textures'),
+      ...BOARD_TEXTURES.filter(
+        (bt) => matchText(bt.name) || matchText(bt.code) || matchText(bt.title) || matchText(bt.summary)
+      ).map((bt) => ({
+        title: bt.title,
+        href: boardTexturePath(bt.slug),
+        badge: `${bt.code} (${bt.optimalCbetSize})`,
+        summary: bt.summary,
+      })),
+    ];
+
+    const stateGuides = [
+      ...hubsFor('US State Guides'),
+      ...US_POKER_STATES.filter(
+        (st) => matchText(st.name) || matchText(st.code) || matchText(st.title) || matchText(st.summary)
+      ).map((st) => ({
+        title: st.title,
+        href: stateGuidePath(st.slug),
+        badge: `${st.code} (${st.minAge})`,
+        summary: st.summary,
+      })),
+    ];
+
+    const internationalGuides = [
+      ...hubsFor('International Poker Guides'),
+      ...INTERNATIONAL_POKER_GUIDES.filter(
+        (ig) => matchText(ig.city) || matchText(ig.country) || matchText(ig.title) || matchText(ig.summary)
+      ).map((ig) => ({
+        title: ig.title,
+        href: internationalGuidePath(ig.slug),
+        badge: `${ig.city} (${ig.country})`,
+        summary: ig.summary,
+      })),
+    ];
 
     return [
       { category: 'Interactive Calculators', items: calculators },
@@ -662,7 +1110,10 @@ export default function UniversalPokerSearchPage() {
       { category: 'Stake Guides', items: stakes },
       { category: 'Famous Hands', items: famousHands },
       { category: 'Player Roadmaps', items: roadmaps },
+      { category: 'Player Archetypes', items: playerArchetypes },
+      { category: 'Board Textures', items: boardTextures },
       { category: 'US State Guides', items: stateGuides },
+      { category: 'International Poker Guides', items: internationalGuides },
       { category: 'Official Poker Rules', items: rules },
       { category: 'Game Variants', items: games },
       { category: 'Regional Poker Markets', items: markets },
@@ -685,6 +1136,14 @@ export default function UniversalPokerSearchPage() {
     [visibleGroups]
   );
 
+  const matchedQuickAnswer = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q || q.length < 2) return null;
+    return QUICK_ANSWERS.find((qa) =>
+      qa.keywords.some((kw) => q.includes(kw) || kw.includes(q))
+    ) || null;
+  }, [query]);
+
   const canonicalUrl = 'https://smarter.poker/search';
 
   const jsonLd = [
@@ -693,11 +1152,15 @@ export default function UniversalPokerSearchPage() {
       '@id': `${canonicalUrl}#search`,
       name: 'Universal Poker Search & Command Directory',
       description:
-        'Search Across 24 Interactive Poker Calculators, 169 Starting Hands, 25 Hand Matchups, 30 Official Rules, 15 Game Variants, And 15 Research Studies.',
+        'Search Across 52 Interactive Poker Calculators, 70 MCP Tools, 169 Starting Hands, 25 Hand Matchups, 30 Official Rules, 15 Game Variants, And 15 Research Studies.',
       url: canonicalUrl,
       inLanguage: 'en-US',
       isPartOf: { '@id': 'https://smarter.poker/#website' },
       publisher: { '@id': 'https://smarter.poker/#organization' },
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['h1', 'main p:first-of-type'],
+      },
     },
     {
       '@type': 'BreadcrumbList',
@@ -713,7 +1176,7 @@ export default function UniversalPokerSearchPage() {
     <div style={styles.page}>
       <SEOHead
         title="Universal Poker Search And Command Directory"
-        description="Search Across 24 Interactive Poker Calculators, 169 Starting Hands, 25 Hand Matchups, 30 Official Rules, 15 Game Variants, And 15 Research Studies."
+        description="Search Across 52 Interactive Poker Calculators, 70 MCP Tools, 169 Starting Hands, 25 Hand Matchups, 30 Official Rules, 15 Game Variants, And 15 Research Studies."
         canonical="/search"
         jsonLd={jsonLd}
       />
@@ -732,7 +1195,7 @@ export default function UniversalPokerSearchPage() {
         <header style={styles.heroPlate}>
           <div style={styles.badgeRow}>
             <span style={styles.cyanBadge}>UNIFIED KNOWLEDGE GRAPH SEARCH</span>
-            <span style={styles.emeraldBadge}>300+ INDEXED CALCULATORS, HANDS, RULES &amp; GUIDES</span>
+            <span style={styles.emeraldBadge}>350+ INDEXED CALCULATORS, HANDS, RULES &amp; GUIDES</span>
           </div>
 
           <h1 style={styles.h1}>
@@ -740,7 +1203,7 @@ export default function UniversalPokerSearchPage() {
           </h1>
 
           <p style={styles.lead}>
-            Instantly Search Across <strong>24 Interactive Poker Calculators</strong>, <strong>169 GTO Starting Hands</strong>, <strong>25 Head-To-Head Matchups</strong>, <strong>30 Official TDA &amp; RROP Rules</strong>, <strong>15 Game Variants</strong>, <strong>12 US Regional Markets</strong>, <strong>10 Major Series Guides</strong>, And <strong>15 Empirical Research Studies</strong>.
+            Instantly Search Across <strong>52 Interactive Poker Calculators</strong>, <strong>70 Zero-Auth MCP Tools</strong>, <strong>169 GTO Starting Hands</strong>, <strong>25 Head-To-Head Matchups</strong>, <strong>30 Official TDA &amp; RROP Rules</strong>, <strong>15 Game Variants</strong>, <strong>12 US Regional Markets</strong>, <strong>10 Major Series Guides</strong>, And <strong>15 Research Pages</strong>.
           </p>
 
           <div style={styles.searchBoxWrap}>
@@ -770,6 +1233,43 @@ export default function UniversalPokerSearchPage() {
             ))}
           </div>
         </header>
+
+        {matchedQuickAnswer && (
+          <section
+            aria-label="Instant Inline Quick-Answer Card"
+            style={{
+              backgroundColor: '#111a2a',
+              border: '2px solid #00d4ff',
+              borderRadius: '8px',
+              padding: '20px 22px',
+              marginBottom: '20px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
+              <span style={styles.cyanBadge}>INSTANT FORMULA &amp; SOLVER QUICK ANSWER</span>
+              <Link
+                href={matchedQuickAnswer.toolHref}
+                style={{
+                  backgroundColor: '#00d4ff',
+                  color: '#0a0f18',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  padding: '7px 14px',
+                  borderRadius: '6px',
+                  textDecoration: 'none',
+                }}
+              >
+                {matchedQuickAnswer.toolLabel}
+              </Link>
+            </div>
+            <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#f8fafc', margin: '0 0 6px' }}>
+              {matchedQuickAnswer.title}
+            </h2>
+            <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#cbd5e1', margin: 0 }}>
+              {matchedQuickAnswer.answer}
+            </p>
+          </section>
+        )}
 
         <div style={styles.resultsSummaryBar}>
           <span style={styles.resultsCountText}>
@@ -808,13 +1308,21 @@ export default function UniversalPokerSearchPage() {
           </section>
         ))}
 
+        <div style={{ margin: '28px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="dataset-export"
+            context="universal-search"
+            redirectPath="/search"
+          />
+        </div>
+
         <CitationBacklinkBox
           title="Smarter.Poker Universal Poker Search & Command Directory"
           canonicalUrl={canonicalUrl}
           badgeType="research"
           badgeLabel="Master Knowledge Index"
           badgeValue="Smarter.Poker Directory"
-          summary="Search Across 24 Interactive Poker Calculators, 169 Starting Hands, 25 Hand Matchups, 30 Official Rules, 15 Game Variants, And 15 Research Studies."
+          summary="Search Across 52 Interactive Poker Calculators, 70 MCP Tools, 169 Starting Hands, 25 Hand Matchups, 30 Official Rules, 15 Game Variants, And 15 Research Studies."
           publishedYear="2026"
           slug="smarter-poker-universal-search"
         />

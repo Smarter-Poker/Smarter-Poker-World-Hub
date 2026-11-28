@@ -15,9 +15,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderVarianceCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const SD_FORMAT_PRESETS = [
   { id: 'nlhe-6max', label: 'NLHE 6-Max (85 BB/100)', sd: 85 },
@@ -294,9 +299,28 @@ export default function VarianceCalculatorPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> Poker Variance Scales With The <strong>Square Root Of Hand Volume</strong> While Expected Value Grows Linearly. Even A Strong <strong>4.5 BB/100 Winner In 6-Max NLHE (85 BB/100 SD)</strong> Faces A <strong>12.0% Probability Of Being A Net Loser Over 50,000 Hands</strong> And Requires <strong>137,088 Hands</strong> To Prove A Positive Winrate With 95% Statistical Confidence.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> Poker Variance Scales With The <strong>Square Root Of Hand Volume</strong> While Expected Value Grows Linearly. Even A Strong <strong>4.5 BB/100 Winner In 6-Max NLHE (85 BB/100 SD)</strong> Faces A <strong>12.0% Probability Of Being A Net Loser Over 50,000 Hands</strong> And Requires <strong>137,088 Hands</strong> To Prove A Positive Winrate With 95% Statistical Confidence.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Poker Variance And Downswing Simulator"
+              toolPath={canonicalPath}
+              summaryText={`${metrics.safeWr} BB/100 Winrate (${metrics.safeSd} BB/100 SD) Over ${metrics.safeHands.toLocaleString('en-US')} Hands: Expected EV = ${metrics.expectedEvBb.toLocaleString('en-US')} BB | Loss Probability = ${metrics.probLossPct}%`}
+              presets={[
+                { id: 'p_online_6max', label: 'Online 6-Max Winner (4.5 BB/100, 85 SD, 50K Hands)', wr: 4.5, sd: 85, hands: 50000, hph: 200, bb: 2 },
+                { id: 'p_live_crusher', label: 'Live $2/$5 Crusher (9.0 BB/100, 75 SD, 30K Hands)', wr: 9.0, sd: 75, hands: 30000, hph: 30, bb: 5 },
+                { id: 'p_plo_highvar', label: 'PLO 6-Max Specialist (5.0 BB/100, 135 SD, 100K Hands)', wr: 5.0, sd: 135, hands: 100000, hph: 150, bb: 5 },
+              ]}
+              onSelectPreset={(p) => {
+                setWinrate(p.wr);
+                setSd(p.sd);
+                setHands(p.hands);
+                setHandsPerHour(p.hph);
+                setBigBlind(p.bb);
+              }}
+            />
+          </>
         )}
 
         {/* Interactive Simulator */}
@@ -499,11 +523,11 @@ export default function VarianceCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Probability Of Running Below Zero
               </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 {metrics.probLossPct}%
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -561,7 +585,7 @@ export default function VarianceCalculatorPage({
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#34d399' }}>
                       +{b.highBb.toLocaleString('en-US')} BB
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>
                       ${b.lowDollars.toLocaleString('en-US')} To ${b.highDollars.toLocaleString('en-US')}
                     </td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 600 }}>
@@ -573,6 +597,26 @@ export default function VarianceCalculatorPage({
             </table>
           </div>
         </section>
+
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="variance-calculator"
+              toolName="Poker Variance Simulator"
+              eyebrow="Free Variance Cloud Sync"
+              title="Save This Variance & Downswing Simulation Free"
+              description="Store Winrate Confidence Intervals, Loss Probability & Downswing Benchmarks In Your Free Account."
+              ctaLabel="Save Variance Spot Free"
+              summaryText={`${metrics.safeWr} BB/100 (${metrics.safeSd} SD) Over ${metrics.safeHands.toLocaleString('en-US')} Hands: Mean EV ${metrics.expectedEvBb.toLocaleString('en-US')} BB, Loss Risk ${metrics.probLossPct}%`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-variance-calculator"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
 
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
@@ -598,7 +642,7 @@ export default function VarianceCalculatorPage({
                   <tr key={row.format} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.format}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.stdDevBb100}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.handsFor95ConfAt4Bb}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.handsFor95ConfAt4Bb}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.typicalDownswing}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.recommendedBankroll}</td>
                   </tr>
@@ -617,7 +661,7 @@ export default function VarianceCalculatorPage({
             <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Risk Of Ruin &amp; Bankroll Calculator
             </Link>
-            <Link href="/tools/poker-winrate-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-winrate-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               BB/100 To $/Hr Winrate Converter
             </Link>
             <Link href="/tools/staking-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -627,13 +671,24 @@ export default function VarianceCalculatorPage({
               Poker Format Selector Quiz
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 24 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Track Your Real Variance & Downswing Recovery Free"
+              description="Log Cash & MTT Sessions In Bankroll Manager To Compare Real Results Against Variance Models Free."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/variance-calculator&src=variance-calc"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/variance-calculator"
+            />
+
             <FaqSection faqs={VARIANCE_CALCULATOR_FAQS} />
 
             <CitationBacklinkBox
@@ -682,5 +737,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

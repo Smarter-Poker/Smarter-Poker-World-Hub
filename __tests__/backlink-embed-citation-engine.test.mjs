@@ -130,7 +130,7 @@ test('Webmaster Embed Portal (/tools/embeds) ships all 15 calculators, 12 SVG ba
   assert.ok(embedsSrc.includes('syndication-apis-heading'), 'embeds.js renders Open Datasets & Syndication APIs section');
 
   const embedUrls = [...embedsSrc.matchAll(/embedUrl:\s*'([^']+)'/g)].map((m) => m[1]);
-  assert.equal(embedUrls.length, 23, 'all 23 widgets define embedUrl');
+  assert.equal(embedUrls.length, 52, 'all 52 widgets define embedUrl');
   for (const url of embedUrls) {
     assert.ok(
       url.startsWith('https://smarter.poker/tools/') && url.endsWith('?embed=true'),
@@ -152,7 +152,7 @@ test('Webmaster Embed Portal (/tools/embeds) ships all 15 calculators, 12 SVG ba
 
   const md = renderEmbedsMarkdown();
   const mdEmbedUrls = [...md.matchAll(/- Embed URL: `([^`]+)`/g)].map((m) => m[1]);
-  assert.equal(mdEmbedUrls.length, 23, 'renderEmbedsMarkdown lists 23 Embed URLs');
+  assert.equal(mdEmbedUrls.length, 52, 'renderEmbedsMarkdown lists 52 Embed URLs');
   for (const url of mdEmbedUrls) {
     assert.ok(
       url.startsWith('https://smarter.poker/tools/') && url.endsWith('?embed=true'),
@@ -220,7 +220,7 @@ test('All authority page templates wire CitationBacklinkBox with 7 citation form
     'pages/tools/payout-calculator.js',
     'pages/tools/rake-calculator.js',
     'pages/tools/3bet-calculator.js',
-    'pages/tools/preflop-ranges/index.js',
+    'src/components/seo/PreflopRangeMatrixHub.jsx',
     'pages/hub/training/daily-challenge.js',
   ];
 
@@ -230,11 +230,11 @@ test('All authority page templates wire CitationBacklinkBox with 7 citation form
   }
 });
 
-test('JSON Feed 1.1 (/api/feeds/research) and RSS 2.0 (/feed.xml) syndicate all 15 research studies and 23 calculators with canonical backlinks', () => {
+test('JSON Feed 1.1 (/api/feeds/research) and RSS 2.0 (/feed.xml) syndicate all 15 research studies and 52 calculators with canonical backlinks', () => {
   const jsonFeed = buildResearchJsonFeed();
   assert.equal(jsonFeed.version, 'https://jsonfeed.org/version/1.1');
   assert.equal(jsonFeed.feed_url, 'https://smarter.poker/api/feeds/research');
-  assert.equal(jsonFeed.items.length, 38);
+  assert.equal(jsonFeed.items.length, 82);
 
   for (const item of jsonFeed.items) {
     assert.match(item.url, /^https:\/\/smarter\.poker\//);
@@ -297,7 +297,7 @@ test('Backlink & Dead-Tool Replacement Catalog maps legacy poker tools, director
 
 test('Open Dataset Catalog (/api/datasets/catalog) serves Schema.org DataCatalog, Zenodo metadata, CITATION.cff, provenance rights, and Wikipedia citations', () => {
   const payload = getDatasetCatalogPayload();
-  assert.equal(payload.datasets_count, 15);
+  assert.equal(payload.datasets_count, 22);
   assert.equal(payload.wikipedia_targets_count, WIKIPEDIA_CITATION_TARGETS.length);
   assert.ok(WIKIPEDIA_CITATION_TARGETS.length >= 6);
   assert.ok(payload.provenance_and_redistribution_rights);
@@ -315,7 +315,7 @@ test('Open Dataset Catalog (/api/datasets/catalog) serves Schema.org DataCatalog
 
   const jsonLd = buildDataCatalogJsonLd();
   assert.equal(jsonLd['@type'], 'DataCatalog');
-  assert.equal(jsonLd.dataset.length, 15);
+  assert.equal(jsonLd.dataset.length, 22);
 
   for (const wiki of WIKIPEDIA_CITATION_TARGETS) {
     assert.ok(wiki.citeWebTemplate.includes('{{cite web'));
@@ -341,8 +341,8 @@ test('Automated Outreach & Multilingual Syndication Engine (/api/seo/outreach-ge
   assert.equal(pkg.multilingual_bundles.length, 7);
 });
 
-test('Twitch & YouTube Streamer Chatbot API (/api/stream/cmd) evaluates !odds, !potodds, !pushfold, !icm, !bounty, !winrate, !plo, !rake, !3bet, !rule, !chop, !outs, !variance, !matchup, !tax, !stake, !iso, !series, !board, !mratio, !straddle, !sat, !bbj, !position, !math, and !iq', () => {
-  assert.equal(STREAMER_BOT_COMMANDS.length, 26);
+test('Twitch & YouTube Streamer Chatbot API (/api/stream/cmd) evaluates !odds, !potodds, !pushfold, !icm, !bounty, !winrate, !plo, !rake, !3bet, !rule, !chop, !outs, !variance, !matchup, !tax, !stake, !iso, !series, !board, !mratio, !straddle, !sat, !bbj, !position, !math, !iq, !wrap, !latereg, !confidence, !trip, !geo, !table, !exploit, and !intl', () => {
+  assert.equal(STREAMER_BOT_COMMANDS.length, 44);
 
   const oddsRes = evaluateStreamCommand({ cmd: 'odds', q: 'AA vs KK' });
   assert.ok(oddsRes.text.includes('81.9% vs 18.1%'));
@@ -389,7 +389,7 @@ test('All 23 interactive calculators export getServerSideProps and renderHubTool
   const calculatorPages = [
     'pages/tools/poker-odds-calculator.js',
     'pages/tools/icm-calculator.js',
-    'pages/tools/preflop-ranges/index.js',
+    'pages/tools/preflop-ranges.js',
     'pages/tools/pot-odds-calculator.js',
     'pages/tools/push-fold-calculator.js',
     'pages/tools/bankroll-calculator.js',
@@ -465,10 +465,16 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
     for (const rawUrl of urls) {
       const clean = rawUrl.replace(/[.,;:)]+$/, '');
       const urlPath = clean.replace('https://smarter.poker', '').replace(/\.md$/, '');
-      if (urlPath.startsWith('/compare/') && urlPath !== '/compare') {
+      if (urlPath.startsWith('/compare/') && urlPath !== '/compare' && urlPath !== '/compare/decision-matrix') {
         const s = urlPath.replace('/compare/', '');
         assert.ok(compareSlugs.has(s), `[${rel}] broken /compare/ slug: ${clean}`);
-      } else if (urlPath.startsWith('/research/') && urlPath !== '/research' && urlPath !== '/research/') {
+      } else if (
+        urlPath.startsWith('/research/') &&
+        urlPath !== '/research' &&
+        urlPath !== '/research/' &&
+        urlPath !== '/research/annual-state-of-poker-2026' &&
+        urlPath !== '/research/benchmarks'
+      ) {
         const s = urlPath.replace('/research/', '');
         assert.ok(researchSlugs.has(s), `[${rel}] broken /research/ slug: ${clean}`);
       } else if (urlPath.startsWith('/rules/') && urlPath !== '/rules') {
@@ -504,7 +510,23 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
         urlPath !== '/learn/cheat-sheets' &&
         urlPath !== '/learn/online-vs-live-poker' &&
         urlPath !== '/learn/live-poker-tells' &&
-        urlPath !== '/learn/poker-hand-rankings'
+        urlPath !== '/learn/poker-hand-rankings' &&
+        urlPath !== '/learn/player-types' &&
+        !urlPath.startsWith('/learn/player-types/') &&
+        urlPath !== '/learn/board-textures' &&
+        !urlPath.startsWith('/learn/board-textures/') &&
+        urlPath !== '/learn/mental-game' &&
+        urlPath !== '/learn/poker-as-a-business' &&
+        urlPath !== '/learn/formulas' &&
+        !urlPath.startsWith('/learn/formulas/') &&
+        urlPath !== '/learn/tournament-stages' &&
+        !urlPath.startsWith('/learn/tournament-stages/') &&
+        urlPath !== '/learn/leaks' &&
+        !urlPath.startsWith('/learn/leaks/') &&
+        urlPath !== '/learn/hud-stats' &&
+        !urlPath.startsWith('/learn/hud-stats/') &&
+        urlPath !== '/learn/poker-myths-debunked' &&
+        urlPath !== '/learn/format-migration-guide'
       ) {
         const s = urlPath.replace('/learn/', '');
         assert.ok(lessonSlugs.has(s), `[${rel}] broken /learn/ lesson slug: ${clean}`);
@@ -591,13 +613,13 @@ test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press 
   assert.equal(SERIES_GUIDES.length, 10, '10 major poker series strategy guides');
   assert.equal(getSeriesGuideBySlug('wsop-las-vegas')?.shortName, 'WSOP Las Vegas');
 
-  assert.equal(MCP_TOOLS.length, 45, '45 zero-auth MCP tools');
-  assert.equal(MCP_RESOURCE_TEMPLATES.length, 16, '16 MCP resource templates');
+  assert.equal(MCP_TOOLS.length, 70, '70 zero-auth MCP tools');
+  assert.equal(MCP_RESOURCE_TEMPLATES.length, 24, '24 MCP resource templates');
 
   const a2a = buildA2AAgentCard();
   assert.equal(a2a.schemaVersion, '1.0');
-  assert.equal(a2a.capabilities.mcpTools, 45);
-  assert.equal(a2a.capabilities.mcpResources, 16);
+  assert.equal(a2a.capabilities.mcpTools, 70);
+  assert.equal(a2a.capabilities.mcpResources, 24);
 
   const taxRes = await executeMcpTool('calculate_poker_taxes_w2g', {
     gross_winnings: 35000,
@@ -734,9 +756,9 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
   assert.equal(invalidOembed.status, 404);
 
   const catalog = buildPartnerInstallationCatalog({ partner: 'upswingpoker.com' });
-  assert.equal(catalog.counts.embeddable_calculators, 23);
+  assert.equal(catalog.counts.embeddable_calculators, 52);
   assert.equal(catalog.counts.svg_attribution_badges, 16);
-  assert.equal(catalog.counts.streamer_chat_commands, 26);
+  assert.equal(catalog.counts.streamer_chat_commands, 44);
   assert.equal(catalog.counts.dead_tool_replacements, 12);
   assert.equal(catalog.counts.zenodo_dataset_deposits, 6);
   assert.ok(catalog.one_line_sdk_example.includes('data-partner="upswingpoker.com"'));
@@ -766,11 +788,11 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
   const llmsFullTxt = read('public/llms-full.txt');
   const aiPluginJson = read('public/.well-known/ai-plugin.json');
   const openApiJson = read('public/api/openapi.json');
-  assert.ok(llmsTxt.includes('All 45 Zero-Auth MCP Tools'));
+  assert.ok(llmsTxt.includes('All 70 Zero-Auth MCP Tools'));
   assert.ok(llmsTxt.includes('!tax, !stake, !iso, !series'));
-  assert.ok(llmsFullTxt.includes('All 45 Zero-Auth MCP Tools'));
-  assert.ok(aiPluginJson.includes('45 zero-auth MCP tools'));
-  assert.ok(openApiJson.includes('45 Tools'));
+  assert.ok(llmsFullTxt.includes('All 70 Zero-Auth MCP Tools'));
+  assert.ok(aiPluginJson.includes('70 zero-auth MCP tools'));
+  assert.ok(openApiJson.includes('70 Tools'));
 
   const embedsMd = renderEmbedsMarkdown();
   for (const cmd of ['!tax', '!stake', '!iso', '!series']) {
@@ -814,7 +836,7 @@ test('35-Item Master Expansion: 10 New Calculators, 9 New Authority Hubs, 45 MCP
   assert.equal(POKER_ROADMAPS.length, 5, '5 player progression roadmaps');
   assert.ok(getRoadmapBySlug('beginner-to-beating-1-3-live'));
 
-  assert.equal(US_POKER_STATES.length, 15, '15 US state poker legality & tax guides');
+  assert.equal(US_POKER_STATES.length, 51, '51 US state & DC poker legality & tax guides (all 50 states + DC)');
   assert.equal(getStateGuideBySlug('tx')?.slug, 'texas', 'tx postal code resolves to texas');
   assert.equal(getStateGuideBySlug('nv')?.slug, 'nevada', 'nv postal code resolves to nevada');
 
@@ -1056,23 +1078,23 @@ test('Phase 8 Reconciled Acceptance: Solved-Spot Engine, QR Rule Sheets, Dataset
     );
   }
 
-  // 6. Items #7, #8, #9: Executed Notebook, 6 Zenodo DOIs & MCP v1.0.5 35-tool alignment
+  // 6. Items #7, #8, #9: Executed Notebook, 6 Zenodo DOIs & MCP v1.0.6 45-tool alignment
   const nb = buildJupyterNotebookPayload();
   const codeCells = nb.cells.filter((c) => c.cell_type === 'code');
-  assert.equal(codeCells.length, 3);
+  assert.equal(codeCells.length, 4);
   assert.ok(
     codeCells.every((c) => typeof c.execution_count === 'number' && Array.isArray(c.outputs) && c.outputs.length > 0),
     'All notebook code cells have verified execution_count and outputs'
   );
 
-  assert.equal(MCP_SERVER_INFO.version, '2.0.0');
-  assert.equal(MCP_SERVER_INFO.packageVersion, '1.0.5');
+  assert.equal(MCP_SERVER_INFO.version, '2.2.0');
+  assert.equal(MCP_SERVER_INFO.packageVersion, '1.0.8');
   const mcpManifest = JSON.parse(read('public/.well-known/mcp.json'));
   const mcpRegistry = JSON.parse(read('public/.well-known/mcp-registry.json'));
-  assert.equal(mcpManifest.version, '2.0.0');
-  assert.equal(mcpManifest.package_version, '1.0.5');
-  assert.equal(mcpRegistry.version, '2.0.0');
-  assert.equal(mcpRegistry.package_version, '1.0.5');
+  assert.equal(mcpManifest.version, '2.2.0');
+  assert.equal(mcpManifest.package_version, '1.0.8');
+  assert.equal(mcpRegistry.version, '2.2.0');
+  assert.equal(mcpRegistry.package_version, '1.0.8');
   assert.deepEqual(mcpManifest.tools, MCP_TOOLS.map((t) => t.name));
   assert.deepEqual(mcpRegistry.tools, MCP_TOOLS.map((t) => t.name));
 
@@ -1119,6 +1141,73 @@ test('Phase 8 Reconciled Acceptance: Solved-Spot Engine, QR Rule Sheets, Dataset
     undefined,
     'Spoofed partner parameter never enters verified_partner_referrers'
   );
+
+  // 8. Phase 9 Full 33-Calculator Solved-Spot Engine, Printable QR Placards & Authority Hub Fact-Sheet Cards
+  const boardSpot = computeValidatedSolvedSpot('board-texture-analyzer', { flop: 'AsKh7d', scenario: 'BTN_VS_BB_SRP' });
+  assert.equal(boardSpot.hasValidatedSpot, true);
+  assert.ok(boardSpot.statValue.includes('Rainbow'));
+
+  const mRatioSpot = computeValidatedSolvedSpot('m-ratio-calculator', { stack: '24000', sb: '400', bb: '800', ante: '800', players: '9' });
+  assert.equal(mRatioSpot.hasValidatedSpot, true);
+  assert.ok(mRatioSpot.statValue.includes('M = 12.0'));
+
+  const satSpot = computeValidatedSolvedSpot('satellite-calculator', { total: '100', seats: '10', rem: '12' });
+  assert.equal(satSpot.hasValidatedSpot, true);
+  assert.ok(satSpot.statValue.includes('Lock 88,000'));
+
+  const sessionSpot = computeValidatedSolvedSpot('session-planner', { stake: '2/5', wr: '9', hrs: '6', comp: '2', exp: '25' });
+  assert.equal(sessionSpot.hasValidatedSpot, true);
+  assert.ok(sessionSpot.statValue.includes('+$257/Session'));
+
+  const straddleSpot = computeValidatedSolvedSpot('straddle-calculator', { blinds: '2/5', stack: '1000', ante: '15', players: '8' });
+  assert.equal(straddleSpot.hasValidatedSpot, true);
+  assert.ok(straddleSpot.statValue.includes('$120 Bomb Pot'));
+
+  const promoSpot = computeValidatedSolvedSpot('promo-ev-calculator', { pool: '250000', qual: 'quad_8s', drop: '2' });
+  assert.equal(promoSpot.hasValidatedSpot, true);
+  assert.ok(promoSpot.statValue.includes('BE $139,200'));
+
+  const sidePotSpot = computeValidatedSolvedSpot('side-pot-calculator', { stacks: '2500,6000,12000', deadMoney: '300' });
+  assert.equal(sidePotSpot.hasValidatedSpot, true);
+  assert.ok(sidePotSpot.statValue.includes('Main Pot 7,800'));
+
+  const blindSpot = computeValidatedSolvedSpot('blind-structure-calculator', { players: '18', hours: '4', stack: '20000', mins: '20' });
+  assert.equal(blindSpot.hasValidatedSpot, true);
+  assert.ok(blindSpot.statValue.includes('20,000 Chips'));
+
+  const payoutSpot = computeValidatedSolvedSpot('payout-calculator', { entries: '100', buyIn: '150', rebuys: '20', added: '500' });
+  assert.equal(payoutSpot.hasValidatedSpot, true);
+  assert.ok(payoutSpot.statValue.includes('$18,500 Pool'));
+
+  const homeKitSpot = computeValidatedSolvedSpot('home-game-kit', { players: '8', format: 'cash', set: '500', preset: 'cash-1-2' });
+  assert.equal(homeKitSpot.hasValidatedSpot, true);
+
+  const quizSpot = computeValidatedSolvedSpot('format-quiz', { hours: '3-5h', br: '50-100', env: 'live' });
+  assert.equal(quizSpot.hasValidatedSpot, true);
+
+  for (const qrPrintablePage of [
+    'pages/tools/mixed-game-placards.js',
+    'pages/learn/cheat-sheets.js',
+    'pages/tools/home-game-kit.js',
+  ]) {
+    const src = read(qrPrintablePage);
+    assert.ok(src.includes('/api/seo/qr?path='), `${qrPrintablePage} embeds scannable QR code`);
+    assert.ok(src.includes('@media print'), `${qrPrintablePage} includes @media print stylesheet`);
+  }
+
+  for (const hubFactSheetPage of [
+    'pages/learn/famous-hands/[slug].js',
+    'pages/learn/positions/[pos].js',
+    'pages/learn/stakes/[stake].js',
+    'pages/poker-rooms/states/[state].js',
+    'pages/learn/board-textures/[slug].js',
+    'pages/learn/player-types/[type].js',
+    'pages/poker-rooms/international/[slug].js',
+  ]) {
+    const src = read(hubFactSheetPage);
+    assert.ok(src.includes('Copy Reddit / Forum Markdown'), `${hubFactSheetPage} includes 1-click Reddit/Forum fact-sheet copy button`);
+    assert.ok(src.includes('solved_spot_shares'), `${hubFactSheetPage} records solved_spot_shares telemetry on copy`);
+  }
 });
 
 

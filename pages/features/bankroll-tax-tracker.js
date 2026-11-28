@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export default function BankrollTaxTrackerPage() {
   const features = [
@@ -24,8 +25,8 @@ export default function BankrollTaxTrackerPage() {
       description: 'Log Live And Online Sessions In USD, EUR, GBP, CAD, Or AUD With Real-Time Exchange Rate Conversions.',
     },
     {
-      title: '100% Free Forever',
-      description: 'Enjoy Unlimited Sessions, Unlimited Receipt Storage, And Full Tax Exports With Zero Subscription Fees Or Paywalls.',
+      title: 'Free Session Logging',
+      description: 'Logging Sessions, Tracking Wins And Losses, And The Profit Graph Are Free. Receipt Scanning, Tax Reports And Exports Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
     },
   ];
 
@@ -33,7 +34,7 @@ export default function BankrollTaxTrackerPage() {
     title: 'Smarter.Poker vs. Legacy Poker Bankroll Trackers',
     headers: ['Feature', 'Smarter.Poker', 'Pokerbase', 'Poker Bankroll Tracker'],
     rows: [
-      ['Pricing', '100% Free Forever', '$9.99 / Month ($99.99/yr)', '$4.99 / Month'],
+      ['Pricing', 'Free Logging; Pro Tools With VIP Or 25 Diamonds Per 24 Hours', '$9.99 / Month ($99.99/yr)', '$4.99 / Month'],
       ['Form W-2G Logging', 'Built-In With Box 1 & 4 Tracking', 'Paid Pro Tier Only', 'Manual Notes Only'],
       ['Receipt Scanning', 'Built-In Camera & File Upload', 'Paid Pro Tier Only', 'Not Available'],
       ['CPA Schedule C Export', 'Standard CSV & IRS Tax Format', 'Paid Pro Tier Only', 'Basic CSV Only'],
@@ -68,7 +69,7 @@ export default function BankrollTaxTrackerPage() {
     },
     {
       question: 'Is Smarter.Poker Bankroll Manager Free?',
-      answer: 'Yes, 100% Free With Zero Monthly Fees, Zero In-App Purchases, And Unlimited Session Logging.',
+      answer: 'Session Logging, Win-Loss Tracking And The Profit Graph Are Free. Trips, Staking, Receipt Scanning, Tax Reports, Exports And Leak Analysis Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
     },
   ];
 
@@ -76,9 +77,9 @@ export default function BankrollTaxTrackerPage() {
     <FeatureLanderLayout
       title="Poker Bankroll Manager & Form W-2G Tax Ledger"
       metaTitle="Poker Bankroll Manager & Form W-2G Tax Ledger | Smarter.Poker"
-      description="Free Poker Bankroll Manager With Form W-2G Tax Tracking, Receipt Scanning, Session Logging, Hourly Analytics, And CPA-Ready Schedule C CSV Exports."
+      description="Poker Bankroll Manager With Free Session Logging, Plus Form W-2G Tax Tracking, Receipt Scanning, Hourly Analytics, And CPA-Ready Schedule C CSV Exports With Bankroll Pro."
       canonical="/features/bankroll-tax-tracker"
-      badgeText="100% Free Poker Tax & Bankroll Tool"
+      badgeText="Free Bankroll Logging, Pro Tax Tools"
       primaryCtaText="Open Bankroll Manager"
       primaryCtaHref="/hub/bankroll-manager"
       secondaryCtaText="View Plain-Text Spec"
@@ -108,5 +109,6 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

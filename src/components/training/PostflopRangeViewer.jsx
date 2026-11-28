@@ -310,7 +310,7 @@ const PostflopCell = memo(({ hand, freqs, isSelected, onClick, actionFilter, han
                     pointerEvents: 'none',
                     whiteSpace: 'nowrap',
                 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#00d4ff', marginBottom: 2, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#00d4ff', marginBottom: 2, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         {hand}
                     </div>
                     {handClass && (
@@ -369,12 +369,12 @@ function PostflopHandDetail({ hand, freqs, handClass, onClose }) {
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 22, fontWeight: 800, color: '#00d4ff', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <span style={{ fontSize: 22, fontWeight: 800, color: '#00d4ff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         {hand}
                     </span>
                     {isMixed && (
                         <span style={{
-                            fontSize: 12, color: '#fbbf24',
+                            fontSize: 12, color: '#86daff',
                             background: 'rgba(251, 191, 36, 0.15)',
                             padding: '2px 8px', borderRadius: 20, fontWeight: 600,
                         }}>
@@ -409,7 +409,7 @@ function PostflopHandDetail({ hand, freqs, handClass, onClose }) {
                     const label = SIZE_LABELS[action] || action;
                     return (
                         <div key={action} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div style={{ width: 55, fontSize: 12, fontWeight: 700, color, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace", textAlign: 'right' }}>
+                            <div style={{ width: 55, fontSize: 12, fontWeight: 700, color, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", textAlign: 'right' }}>
                                 {label.length > 8 ? label.slice(0, 7) : label}
                             </div>
                             <div style={{
@@ -500,7 +500,7 @@ function BoardSelector({ board, onChange }) {
                     style={{
                         padding: '4px 10px', borderRadius: 6, fontSize: 12,
                         background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(0,212,255,0.3)',
-                        color: '#e2e8f0', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        color: '#e2e8f0', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         width: 160,
                     }}
                 />
@@ -542,7 +542,7 @@ function BoardSelector({ board, onChange }) {
                 return (
                     <span key={i} style={{
                         fontSize: 14, fontWeight: 800,
-                        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         color: suitInfo.color,
                         textShadow: '0 1px 4px rgba(0,0,0,0.5)',
                     }}>
@@ -808,11 +808,11 @@ export default function PostflopRangeViewer({
                 padding: '4px 8px', background: 'rgba(0,0,0,0.2)', borderRadius: 8,
             }}>
                 <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                    <span style={{ color: '#fbbf24', fontWeight: 700 }}>
+                    <span style={{ color: '#86daff', fontWeight: 700 }}>
                         {boardTexture.replace(/_/g, ' ')}
                     </span>
                 </div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#00d4ff', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#00d4ff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                     Betting: {rangeStats.bettingPct.toFixed(1)}%
                 </div>
                 <div style={{ fontSize: 12, color: '#64748b' }}>

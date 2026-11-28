@@ -47,6 +47,24 @@ const AUTH_ALWAYS_ALLOW = [
   '/api/promo/validate-referral-code',
   '/api/health',
   '/api/health/signup',
+  // CAN-SPAM 15 U.S.C. § 7704(a)(3) requires opt-out & preference routes to remain reachable from every jurisdiction including restricted US states
+  '/api/news/subscribe',
+  '/api/news/email-image',
+  '/api/news/wire-rss',
+  '/api/news/calendar-ics',
+  '/api/news/spot-vote',
+  '/hub/email-preferences',
+  '/hub/wire',
+  '/hub/wire/',
+  '/hub/magazine',
+  '/hub/magazine/',
+  '/api/news/magazine',
+  '/api/news/magazine-pdf',
+  '/api/news/magazine-rooms',
+  '/api/og/',
+  '/go/promo',
+  '/go/welcome-back',
+  '/promo/welcome-back',
 ];
 
 function isAuthAlwaysAllow(pathname: string): boolean {
@@ -89,6 +107,7 @@ const NATIVE_APP_API_PREFIXES = [
   '/api/poy/',
   '/api/avatars',
   '/api/auth/delete-account',
+  '/api/poker/saved-hands',
 ];
 
 function isNativeAppApiPath(pathname: string): boolean {
@@ -375,6 +394,7 @@ export const config = {
     '/api/poy/:path*',
     '/api/avatars',
     '/api/auth/delete-account',
+    '/api/poker/saved-hands',
     // Admin guard routes
     '/api/admin/:path*',
     '/api/debug/:path*',

@@ -23,6 +23,7 @@ import {
     syncMessengerPrefs,
     mergeServerPrefs,
 } from '../../lib/messengerPrefsSync';
+import { resolveVoiceUploadMeta, selectVoiceRecordingMime } from '../../lib/messenger/messageMedia.mjs';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 💾 PERSISTENCE HOOK (Local + Supabase Background Sync)
@@ -237,7 +238,7 @@ const MessageBubble = ({ message, isOwn, showAvatar, user, onAction }) => (
         )}
         {!isOwn && !showAvatar && <div className="avatar-spacer" />}
 
-        <div className={`message-bubble ${isOwn ? 'own' : 'other'} ${message.isDisappearing ? 'ephemeral' : ''} ${message.isPinned ? 'pinned-msg' : ''} ${message.isDeleted ? 'deleted-msg' : ''}`}>
+        <div className={`message-bubble ${isOwn ? 'own' : 'other'} ${message.image && !message.isDeleted ? 'media-bubble' : ''} ${message.isDisappearing ? 'ephemeral' : ''} ${message.isPinned ? 'pinned-msg' : ''} ${message.isDeleted ? 'deleted-msg' : ''}`}>
             {/* P11-10: Deleted message placeholder */}
             {message.isDeleted ? (
                 <span style={{ fontStyle: 'italic', opacity: 0.5, fontSize: 12 }}>This Message Was Deleted</span>
@@ -285,8 +286,22 @@ const MessageBubble = ({ message, isOwn, showAvatar, user, onAction }) => (
 
             {/* P7-6: Image / Media Preview (Lightbox Target) */}
             {message.image && (
-                <div className="message-image-bubble" onClick={() => onAction?.('openLightbox', message.image)} style={{ position: 'relative', width: '100%', minHeight: 160 }}>
-                    <SPImage src={message.image.url} alt="Attachment" className="chat-inline-image" fill style={{ objectFit: 'cover' }} />
+                <div className="message-image-bubble" onClick={() => onAction?.('openLightbox', message.image)}>
+                    <img
+                        src={message.image.url}
+                        alt="Attachment"
+                        className="chat-inline-image"
+                        loading="lazy"
+                        style={{
+                            display: 'block',
+                            width: 'auto',
+                            height: 'auto',
+                            maxWidth: '100%',
+                            maxHeight: 'min(520px, 68dvh)',
+                            objectFit: 'contain',
+                            cursor: 'zoom-in',
+                        }}
+                    />
                     {message.image.caption && <div className="image-caption">{message.image.caption}</div>}
                 </div>
             )}
@@ -506,6 +521,26 @@ const MessageBubble = ({ message, isOwn, showAvatar, user, onAction }) => (
                 background: ${SP_COLORS.bgMain};
                 color: ${SP_COLORS.textPrimary};
                 border-bottom-left-radius: 4px;
+            }
+
+            .message-bubble.media-bubble {
+                max-width: min(400px, 78%);
+                padding: 0;
+                background: transparent;
+                border: 1px solid #E4E6EB;
+                border-radius: 14px;
+                overflow: hidden;
+            }
+
+            .message-bubble.media-bubble .image-caption {
+                padding: 8px 12px;
+                background: ${SP_COLORS.bgMain};
+                color: ${SP_COLORS.textPrimary};
+            }
+
+            .message-bubble.own.media-bubble .image-caption {
+                background: var(--messenger-accent, ${SP_COLORS.blue});
+                color: white;
             }
 
             .message-reactions {
@@ -1444,7 +1479,14 @@ export const ChatWindow = ({
     const startRecording = async () => {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const mediaRecorder = new MediaRecorder(stream);
+            const preferredMime = selectVoiceRecordingMime(
+                typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function'
+                    ? (t) => MediaRecorder.isTypeSupported(t)
+                    : null,
+            );
+            const mediaRecorder = preferredMime
+                ? new MediaRecorder(stream, { mimeType: preferredMime })
+                : new MediaRecorder(stream);
             mediaRecorderRef.current = mediaRecorder;
             audioChunksRef.current = [];
 
@@ -1453,7 +1495,8 @@ export const ChatWindow = ({
             };
 
             mediaRecorder.onstop = async () => {
-                const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                const voiceMeta = resolveVoiceUploadMeta(mediaRecorder.mimeType || preferredMime);
+                const audioBlob = new Blob(audioChunksRef.current, { type: voiceMeta.mimeType });
                 stream.getTracks().forEach(track => track.stop());
                 clearInterval(recordingTimerRef.current);
                 setIsRecording(false);
@@ -1471,16 +1514,16 @@ export const ChatWindow = ({
                         }
                     } catch (_) {}
 
-                    const fileName = `voice-${Date.now()}.webm`;
+                    const fileName = `voice-${Date.now()}.${voiceMeta.ext}`;
                     const metaRes = await fetch('/api/social/upload-url', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', ...(_voiceToken ? { Authorization: `Bearer ${_voiceToken}` } : {}) },
-                        body: JSON.stringify({ fileName, fileSize: audioBlob.size, mimeType: 'audio/webm', folder: 'messenger', prefix: conversationId, bucket: 'social-media' }),
+                        body: JSON.stringify({ fileName, fileSize: audioBlob.size, mimeType: voiceMeta.mimeType, folder: 'messenger', prefix: conversationId, bucket: 'social-media' }),
                     });
                     if (!metaRes.ok) throw new Error(`Upload auth failed (${metaRes.status})`);
                     const metaJson = await metaRes.json();
                     if (!metaJson.success) throw new Error(metaJson.error || 'Upload URL error');
-                    const putRes = await fetch(metaJson.signedUrl, { method: 'PUT', headers: { 'Content-Type': 'audio/webm' }, body: audioBlob });
+                    const putRes = await fetch(metaJson.signedUrl, { method: 'PUT', headers: { 'Content-Type': voiceMeta.mimeType }, body: audioBlob });
                     if (!putRes.ok) throw new Error('Voice upload failed');
                     onSend?.(`🎤 Voice message`, { audioUrl: metaJson.publicUrl });
                     busEmit.voiceMessageSent(conversationId, recordingTime.toString());

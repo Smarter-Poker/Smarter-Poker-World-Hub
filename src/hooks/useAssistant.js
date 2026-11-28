@@ -24,37 +24,153 @@ async function getAuthToken() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Account-Scoped Short-Lived SWR Cache (30s TTL, zero cross-account leakage)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const PA_SWR_TTL_MS = 30000;
+
+const assistantSwrCache = new Map();
+const boundInvalidationWindows = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+
+function ensureCacheWindowListeners() {
+  if (typeof window === 'undefined' || !window || typeof window.addEventListener !== 'function') return;
+  if (boundInvalidationWindows && boundInvalidationWindows.has(window)) return;
+  const invalidateAll = () => {
+    assistantSwrCache.clear();
+  };
+  window.addEventListener('pa-data-updated', invalidateAll);
+  window.addEventListener('pa-leak-review-updated', invalidateAll);
+  if (boundInvalidationWindows) boundInvalidationWindows.add(window);
+}
+
+export function clearAssistantClientCache(userId) {
+  ensureCacheWindowListeners();
+  if (userId === undefined || userId === null || userId === '') {
+    assistantSwrCache.clear();
+    return;
+  }
+  const cleanUser = String(userId).trim();
+  if (!cleanUser) {
+    assistantSwrCache.clear();
+    return;
+  }
+  const prefix = `${cleanUser}::`;
+  for (const cacheKey of Array.from(assistantSwrCache.keys())) {
+    if (cacheKey.startsWith(prefix)) {
+      assistantSwrCache.delete(cacheKey);
+    }
+  }
+}
+
+export function readAssistantCache(userId, key, nowMs = Date.now()) {
+  ensureCacheWindowListeners();
+  if (!userId || typeof userId !== 'string' || !userId.trim()) return null;
+  if (!key || typeof key !== 'string' || !key.trim()) return null;
+  const compositeKey = `${userId.trim()}::${key.trim()}`;
+  const entry = assistantSwrCache.get(compositeKey);
+  if (!entry) return null;
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  if (now < entry.updatedAt || now - entry.updatedAt >= PA_SWR_TTL_MS) {
+    assistantSwrCache.delete(compositeKey);
+    return null;
+  }
+  return entry.value;
+}
+
+export function writeAssistantCache(userId, key, value, nowMs = Date.now()) {
+  ensureCacheWindowListeners();
+  if (!userId || typeof userId !== 'string' || !userId.trim()) return null;
+  if (!key || typeof key !== 'string' || !key.trim()) return null;
+  if (value === undefined || value === null) return null;
+  const cleanUser = userId.trim();
+  const cleanKey = key.trim();
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const compositeKey = `${cleanUser}::${cleanKey}`;
+  assistantSwrCache.set(compositeKey, {
+    userId: cleanUser,
+    key: cleanKey,
+    value,
+    updatedAt: now,
+  });
+  return value;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // useAssistantStats — Fetch user's assistant statistics
 // ═══════════════════════════════════════════════════════════════════════════
 
 export function useAssistantStats(authState) {
-  const [stats, setStats] = useState({
-    sessionsReviewed: 0,
-    handsAnalyzed: 0,
-    leaksFound: 0,
-    sandboxSessions: 0,
-    avgEvLoss: 0,
-  });
-  const [isDemo, setIsDemo] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const requestIdRef = useRef(0);
-  const activeAbortRef = useRef(null);
   const hasExplicitAuth = authState !== undefined;
   const authReady = !hasExplicitAuth || authState?.ready !== false;
   const authUserId = hasExplicitAuth ? (authState?.userId || null) : undefined;
+  const initialCached = authReady && authUserId ? readAssistantCache(authUserId, 'stats') : null;
+  const [stats, setStats] = useState(() => initialCached?.stats || {
+    sessionsReviewed: null,
+    handsAnalyzed: null,
+    availableClubArenaHands: null,
+    leaksFound: null,
+    resolvedLeaks: null,
+    sandboxSessions: null,
+    avgEvLoss: null,
+  });
+  const [isDemo, setIsDemo] = useState(() => Boolean(initialCached?.isDemo));
+  const [isLoading, setIsLoading] = useState(() => !initialCached);
+  const [error, setError] = useState(null);
+  const requestIdRef = useRef(0);
+  const activeAbortRef = useRef(null);
+  const prevUserIdRef = useRef(authUserId);
+
+  useEffect(() => {
+    if (prevUserIdRef.current !== authUserId) {
+      if (prevUserIdRef.current) {
+        clearAssistantClientCache(prevUserIdRef.current);
+      }
+      if (!authUserId) {
+        clearAssistantClientCache();
+      }
+      prevUserIdRef.current = authUserId;
+    }
+  }, [authUserId]);
 
   const fetchStats = useCallback(async () => {
     activeAbortRef.current?.abort();
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     activeAbortRef.current = controller;
     const requestId = ++requestIdRef.current;
-    setIsLoading(true);
+    const cached = authReady && authUserId ? readAssistantCache(authUserId, 'stats') : null;
+    if (cached) {
+      setStats(cached.stats);
+      setIsDemo(Boolean(cached.isDemo));
+      setError(null);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
     setError(null);
     // AvatarContext deliberately exposes an unresolved auth phase. Do not
     // fetch guest/sample stats during that window or they can win the race and
     // remain visible after the signed-in identity hydrates.
     if (!authReady) return;
+    if (hasExplicitAuth && !authUserId) {
+      clearAssistantClientCache();
+      setStats({
+        sessionsReviewed: 0,
+        handsAnalyzed: 0,
+        availableClubArenaHands: 0,
+        leaksFound: 0,
+        resolvedLeaks: 0,
+        sandboxSessions: 0,
+        avgEvLoss: 0,
+        isDemo: true,
+        partial: false,
+        failedSources: [],
+        dataSources: {},
+      });
+      setIsDemo(true);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
     try {
       const token = await getAuthToken();
       if (requestId !== requestIdRef.current) return;
@@ -62,29 +178,34 @@ export function useAssistantStats(authState) {
 
       const response = await fetch('/api/assistant/stats', {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+        cache: 'no-store',
         ...(controller ? { signal: controller.signal } : {}),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
       if (requestId !== requestIdRef.current) return;
 
       // A 401/500 must not read as "no data" — surface it.
-      if (!response.ok || data.success === false) {
-        setError(data.error || `HTTP ${response.status}`);
+      if (!response.ok || !data || data.success === false) {
+        setError(data?.error || `HTTP ${response.status}`);
         return;
       }
 
       if (data.success) {
         const demo = !!data.isDemo;
-        // Keep the flag on the stats object too — consumers read either.
-        setStats({
+        const nextStats = {
           ...data.stats,
           isDemo: demo,
           partial: !!data.partial,
           failedSources: Array.isArray(data.failedSources) ? data.failedSources : [],
           dataSources: data.dataSources || {},
-        });
+        };
+        // Keep the flag on the stats object too — consumers read either.
+        setStats(nextStats);
         setIsDemo(demo);
         setError(null);
+        if (authUserId) {
+          writeAssistantCache(authUserId, 'stats', { stats: nextStats, isDemo: demo });
+        }
       }
     } catch (err) {
       if (err?.name === 'AbortError') return;
@@ -94,20 +215,25 @@ export function useAssistantStats(authState) {
     } finally {
       if (requestId === requestIdRef.current && authReady) setIsLoading(false);
     }
-  }, [authReady, authUserId]);
+  }, [authReady, authUserId, hasExplicitAuth]);
 
   useEffect(() => {
     fetchStats();
 
     // 🔄 BUS LISTENER for real-time Stat updates
-    const handleUpdate = () => fetchStats();
+    const handleUpdate = () => {
+      clearAssistantClientCache(authUserId);
+      fetchStats();
+    };
     window.addEventListener('pa-data-updated', handleUpdate);
+    window.addEventListener('pa-leak-review-updated', handleUpdate);
     return () => {
       requestIdRef.current += 1;
       activeAbortRef.current?.abort();
       window.removeEventListener('pa-data-updated', handleUpdate);
+      window.removeEventListener('pa-leak-review-updated', handleUpdate);
     };
-  }, [fetchStats]);
+  }, [fetchStats, authUserId]);
 
   return { stats, isDemo, isLoading, error, refetch: fetchStats };
 }
@@ -117,21 +243,36 @@ export function useAssistantStats(authState) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export function useLeaks(statusFilter = null, authState) {
-  const [leaks, setLeaks] = useState([]);
-  const [isDemo, setIsDemo] = useState(false);
-  // Onboarding sample leaks the API ships alongside an empty result set. Kept
-  // separate from `leaks` so they can never be mistaken for the user's own data.
-  const [demoLeaks, setDemoLeaks] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [partial, setPartial] = useState(false);
-  const [unavailableSources, setUnavailableSources] = useState([]);
-  const requestIdRef = useRef(0);
-  const activeAbortRef = useRef(null);
-  const eventOriginRef = useRef({ source: 'useLeaks' });
   const hasExplicitAuth = authState !== undefined;
   const authReady = !hasExplicitAuth || authState?.ready !== false;
   const authUserId = hasExplicitAuth ? (authState?.userId || null) : undefined;
+  const leaksCacheKey = statusFilter ? `leaks:${statusFilter}` : 'leaks';
+  const initialCached = authReady && authUserId ? readAssistantCache(authUserId, leaksCacheKey) : null;
+  const [leaks, setLeaks] = useState(() => initialCached?.leaks || []);
+  const [isDemo, setIsDemo] = useState(() => Boolean(initialCached?.isDemo));
+  // Onboarding sample leaks the API ships alongside an empty result set. Kept
+  // separate from `leaks` so they can never be mistaken for the user's own data.
+  const [demoLeaks, setDemoLeaks] = useState(() => initialCached?.demoLeaks || []);
+  const [isLoading, setIsLoading] = useState(() => !initialCached);
+  const [error, setError] = useState(null);
+  const [partial, setPartial] = useState(() => Boolean(initialCached?.partial));
+  const [unavailableSources, setUnavailableSources] = useState(() => initialCached?.unavailableSources || []);
+  const requestIdRef = useRef(0);
+  const activeAbortRef = useRef(null);
+  const eventOriginRef = useRef({ source: 'useLeaks' });
+  const prevUserIdRef = useRef(authUserId);
+
+  useEffect(() => {
+    if (prevUserIdRef.current !== authUserId) {
+      if (prevUserIdRef.current) {
+        clearAssistantClientCache(prevUserIdRef.current);
+      }
+      if (!authUserId) {
+        clearAssistantClientCache();
+      }
+      prevUserIdRef.current = authUserId;
+    }
+  }, [authUserId]);
 
   const fetchLeaks = useCallback(async () => {
     activeAbortRef.current?.abort();
@@ -139,9 +280,31 @@ export function useLeaks(statusFilter = null, authState) {
     activeAbortRef.current = controller;
     const requestId = ++requestIdRef.current;
     try {
-      setIsLoading(true);
+      const cached = authReady && authUserId ? readAssistantCache(authUserId, leaksCacheKey) : null;
+      if (cached) {
+        setLeaks(cached.leaks || []);
+        setDemoLeaks(cached.demoLeaks || []);
+        setIsDemo(Boolean(cached.isDemo));
+        setPartial(Boolean(cached.partial));
+        setUnavailableSources(cached.unavailableSources || []);
+        setError(null);
+        setIsLoading(false);
+      } else {
+        setIsLoading(true);
+      }
       setError(null);
       if (!authReady) return;
+      if (hasExplicitAuth && !authUserId) {
+        clearAssistantClientCache();
+        setLeaks([]);
+        setDemoLeaks([]);
+        setIsDemo(true);
+        setPartial(false);
+        setUnavailableSources([]);
+        setError(null);
+        setIsLoading(false);
+        return;
+      }
       const token = await getAuthToken();
       if (requestId !== requestIdRef.current) return;
       if (authUserId && !token) throw new Error('Your account session could not be verified. Please retry.');
@@ -167,17 +330,29 @@ export function useLeaks(statusFilter = null, authState) {
       }
 
       if (data.success) {
-        setIsDemo(!!data.isDemo);
-        setPartial(!!data.partial);
-        setUnavailableSources([
+        const formattedLeaks = (data.leaks || []).map(formatLeak);
+        const formattedDemoLeaks = (data.demoLeaks || []).map(formatLeak);
+        const nextUnavailable = [
           ...(Array.isArray(data.failedSources) ? data.failedSources : []),
           ...(Array.isArray(data.truncatedSources) ? data.truncatedSources : []),
-        ]);
+        ];
+        setIsDemo(!!data.isDemo);
+        setPartial(!!data.partial);
+        setUnavailableSources(nextUnavailable);
         setError(null);
         // Transform API response to match UI format
-        setLeaks((data.leaks || []).map(formatLeak));
+        setLeaks(formattedLeaks);
         // Onboarding samples the API returns with an empty result set.
-        setDemoLeaks((data.demoLeaks || []).map(formatLeak));
+        setDemoLeaks(formattedDemoLeaks);
+        if (authUserId) {
+          writeAssistantCache(authUserId, leaksCacheKey, {
+            leaks: formattedLeaks,
+            demoLeaks: formattedDemoLeaks,
+            isDemo: !!data.isDemo,
+            partial: !!data.partial,
+            unavailableSources: nextUnavailable,
+          });
+        }
       }
     } catch (err) {
       if (err?.name === 'AbortError') return;
@@ -187,7 +362,7 @@ export function useLeaks(statusFilter = null, authState) {
     } finally {
       if (requestId === requestIdRef.current && authReady) setIsLoading(false);
     }
-  }, [statusFilter, authReady, authUserId]);
+  }, [statusFilter, leaksCacheKey, authReady, authUserId, hasExplicitAuth]);
 
   useEffect(() => {
     fetchLeaks();
@@ -195,15 +370,18 @@ export function useLeaks(statusFilter = null, authState) {
     // 🔄 BUS LISTENER for real-time Leak updates
     const handleUpdate = (event) => {
       if (event?.detail?.origin === eventOriginRef.current) return;
+      clearAssistantClientCache(authUserId);
       fetchLeaks();
     };
     window.addEventListener('pa-data-updated', handleUpdate);
+    window.addEventListener('pa-leak-review-updated', handleUpdate);
     return () => {
       requestIdRef.current += 1;
       activeAbortRef.current?.abort();
       window.removeEventListener('pa-data-updated', handleUpdate);
+      window.removeEventListener('pa-leak-review-updated', handleUpdate);
     };
-  }, [fetchLeaks]);
+  }, [fetchLeaks, authUserId]);
 
   const updateLeakStatus = async (leakId, newStatus) => {
     try {
@@ -218,6 +396,7 @@ export function useLeaks(statusFilter = null, authState) {
       });
       const data = await response.json();
       if (data.success) {
+        clearAssistantClientCache(authUserId);
         await fetchLeaks();
         // 📢 Dispatch BUS LISTENER update
         if (typeof window !== 'undefined') {
@@ -260,6 +439,10 @@ function formatLeak(leak) {
     evLossBB: leak.avg_ev_loss_bb,
     evLossMeasured: leak.ev_loss_measured === true,
     occurrenceCount: leak.occurrence_count,
+    totalSamples: leak.total_samples ?? null,
+    sampleSize: leak.total_samples ?? leak.occurrence_count ?? null,
+    mistakeCount: leak.mistake_count ?? null,
+    formatScope: inferLeakFormatScope(leak),
     firstDetected: leak.first_detected_at,
     trendData: leak.trend_data || [],
     explanation: leak.explanation,
@@ -279,6 +462,18 @@ function formatLeak(leak) {
     notes: leak.notes || null,
     frequencyIsEstimated: !!leak.frequency_is_estimated,
   };
+}
+
+function inferLeakFormatScope(leak) {
+  const explicit = String(leak?.format_scope || leak?.game_format || leak?.format || '').trim().toLowerCase();
+  if (explicit === 'cash' || explicit === 'cash_game' || explicit === 'cash_nlh') return 'cash';
+  if (explicit === 'tournament' || explicit === 'mtt' || explicit === 'tournament_nlh') return 'tournament';
+  const hay = `${leak?.leak_type || ''} ${leak?.recommended_drill || ''} ${leak?.situation_class || ''} ${leak?.leak_name || ''}`.toLowerCase();
+  const isTournament = hay.includes('mtt_') || hay.includes('mtt-') || hay.includes('tournament');
+  const isCash = hay.includes('cash_') || hay.includes('cash-') || hay.includes('cash nlh') || hay.includes('cash_game');
+  if (isTournament && !isCash) return 'tournament';
+  if (isCash && !isTournament) return 'cash';
+  return 'cross_format';
 }
 
 function formatLeakTitle(leakType) {
@@ -735,16 +930,22 @@ export function useBookmarks(limit = 15, authState) {
         ? (authUserId ? { id: authUserId } : null)
         : getAuthUser();
 
+      const safeJsonParse = (raw, fallback) => {
+        if (typeof raw !== 'string') return raw ?? fallback;
+        try { return JSON.parse(raw); } catch { return fallback; }
+      };
+
       if (!user) {
         if (typeof window !== 'undefined') {
-          const stored = JSON.parse(localStorage.getItem('sandbox_bookmarks') || '[]');
+          const parsedStore = safeJsonParse(localStorage.getItem('sandbox_bookmarks') || '[]', []);
+          const stored = Array.isArray(parsedStore) ? parsedStore : [];
           const formatted = stored.slice(0, limit).map(b => ({
             ...b,
             title: b.label || 'Saved Scenario',
             stack: `${b.hero_stack || 100}BB`,
             type: 'bookmark',
-            villain_config: typeof b.villains === 'string' ? JSON.parse(b.villains) : b.villains,
-            action_history: typeof b.action_history === 'string' ? JSON.parse(b.action_history) : b.action_history,
+            villain_config: safeJsonParse(b.villains, []),
+            action_history: safeJsonParse(b.action_history, []),
           }));
           if (requestId === requestIdRef.current) setBookmarks(formatted);
         } else {
@@ -779,8 +980,8 @@ export function useBookmarks(limit = 15, authState) {
           board_flop: b.board_flop,
           board_turn: b.board_turn,
           board_river: b.board_river,
-          villain_config: typeof b.villains === 'string' ? JSON.parse(b.villains) : b.villains,
-          action_history: typeof b.action_history === 'string' ? JSON.parse(b.action_history) : b.action_history,
+          villain_config: safeJsonParse(b.villains, []),
+          action_history: safeJsonParse(b.action_history, []),
           pot_size_bb: b.pot_size_bb,
         }));
         setBookmarks(formatted);
@@ -990,15 +1191,35 @@ export function useQuizLeaderboard(limit = 10, authState) {
 // useLeakDetection — Trigger leak detection analysis
 // ═══════════════════════════════════════════════════════════════════════════
 
-export function useLeakDetection() {
+export function useLeakDetection(authState = {}) {
   const [isDetecting, setIsDetecting] = useState(false);
   const [detectionResult, setDetectionResult] = useState(null);
   const [detectionProgress, setDetectionProgress] = useState(null);
   const [auditJob, setAuditJob] = useState(null);
   const [error, setError] = useState(null);
   const requestIdRef = useRef(0);
+  const activeAbortRef = useRef(null);
+  const hasExplicitAuth = Boolean(
+    authState
+    && typeof authState === 'object'
+    && (Object.prototype.hasOwnProperty.call(authState, 'userId')
+      || Object.prototype.hasOwnProperty.call(authState, 'ready')),
+  );
+  const authReady = !hasExplicitAuth || authState?.ready !== false;
+  const authUserId = hasExplicitAuth ? (authState?.userId || null) : (getAuthUser()?.id || null);
 
-  const applyJob = useCallback(job => {
+  useEffect(() => {
+    requestIdRef.current += 1;
+    activeAbortRef.current?.abort();
+    activeAbortRef.current = null;
+    setIsDetecting(false);
+    setDetectionResult(null);
+    setDetectionProgress(null);
+    setAuditJob(null);
+    setError(null);
+  }, [authUserId]);
+
+  const applyJob = useCallback((job, { initialRestore = false } = {}) => {
     setAuditJob(job || null);
     if (!job) return null;
     const active = job.status === 'queued' || job.status === 'running';
@@ -1008,28 +1229,42 @@ export function useLeakDetection() {
       const completed = { ...job.result, auditProgress: job.progress || job.result.auditProgress, auditJob: job };
       setDetectionResult(completed);
       setError(null);
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pa-data-updated'));
+      if (!initialRestore && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pa-data-updated'));
+      }
       return completed;
     }
     if (job.status === 'failed') {
       setDetectionResult(previous => ({ ...(previous || {}), auditProgress: job.progress || null, auditJob: job }));
-      setError(job.error?.message || 'The durable audit stopped. Restarting will resume from its saved checkpoint.');
+      if (!initialRestore) {
+        setError(job.error?.message || 'The durable audit stopped. Restarting will resume from its saved checkpoint.');
+      }
     }
     return job;
   }, []);
 
-  const readJob = useCallback(async () => {
+  const readJob = useCallback(async (options = {}) => {
+    if (!authReady || !authUserId) return null;
     const token = await getAuthToken();
     if (!token) return null;
+    activeAbortRef.current?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    activeAbortRef.current = controller;
     const response = await fetch('/api/assistant/leaks/audit-jobs', {
       headers: { 'Authorization': `Bearer ${token}` },
+      cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok || payload.success === false) throw new Error(payload.error || `Audit progress failed (${response.status})`);
-    return applyJob(payload.job);
-  }, [applyJob]);
+    if (!response.ok || payload.success === false) {
+      const err = new Error(payload.error || `Audit progress failed (${response.status})`);
+      err.status = response.status;
+      throw err;
+    }
+    return applyJob(payload.job, options);
+  }, [applyJob, authReady, authUserId]);
 
-  const runDetection = useCallback(async () => {
+  const runDetection = useCallback(async ({ fullRescan = false } = {}) => {
     const requestId = ++requestIdRef.current;
     try {
       setIsDetecting(true);
@@ -1038,6 +1273,7 @@ export function useLeakDetection() {
       // 🛡️ BULLETPROOF: Use authUtils to avoid AbortError
       const token = await getAuthToken();
       if (!token) {
+        setIsDetecting(false);
         setError('Must be logged in to run leak detection');
         return { success: false, error: 'Not logged in' };
       }
@@ -1048,14 +1284,20 @@ export function useLeakDetection() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
-        body: '{}',
+        body: JSON.stringify({ fullRescan: Boolean(fullRescan) }),
       });
       const data = await response.json().catch(() => ({}));
       if (requestId !== requestIdRef.current) return { success: false, superseded: true };
       if (!response.ok || data.success === false) {
         setIsDetecting(false);
         setError(data.error || `Detection failed (${response.status})`);
-        return { success: false, code: data.code, error: data.error || `HTTP ${response.status}` };
+        return {
+          success: false,
+          code: data.code,
+          blocked: data.blocked === true,
+          contextState: data.contextState || null,
+          error: data.error || `HTTP ${response.status}`,
+        };
       }
       applyJob(data.job);
       return { success: true, accepted: true, message: 'Your durable audit is running. You can safely leave this page and return later.', job: data.job };
@@ -1068,20 +1310,48 @@ export function useLeakDetection() {
     }
   }, [applyJob]);
 
-  // Restore the owner-scoped checkpoint on mount. Active jobs poll across
-  // reloads/devices; unmounting stops only this viewer, never the server job.
+  // Restore the owner-scoped checkpoint once auth is ready and signed in.
+  // Active jobs poll across reloads/devices; unmounting stops only this viewer, never the server job.
   useEffect(() => {
+    if (!authReady || !authUserId) return undefined;
     let cancelled = false;
-    readJob().catch(err => { if (!cancelled) console.warn('[useLeakDetection] Restore failed:', err?.message || err); });
-    return () => { cancelled = true; requestIdRef.current += 1; };
-  }, [readJob]);
+    readJob({ initialRestore: true }).catch(err => {
+      if (!cancelled && err?.name !== 'AbortError') {
+        console.warn('[useLeakDetection] Restore failed:', err?.message || err);
+      }
+    });
+    return () => {
+      cancelled = true;
+      requestIdRef.current += 1;
+      activeAbortRef.current?.abort();
+    };
+  }, [authReady, authUserId, readJob]);
 
   useEffect(() => {
     if (!isDetecting) return undefined;
     let cancelled = false;
+    let inFlight = false;
+    let consecutiveErrors = 0;
     const poll = async () => {
-      try { if (!cancelled) await readJob(); }
-      catch (err) { if (!cancelled) console.warn('[useLeakDetection] Poll failed:', err?.message || err); }
+      if (inFlight || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+      inFlight = true;
+      try {
+        if (!cancelled) {
+          await readJob();
+          consecutiveErrors = 0;
+        }
+      } catch (err) {
+        if (!cancelled) {
+          consecutiveErrors += 1;
+          console.warn('[useLeakDetection] Poll failed:', err?.message || err);
+          if (err?.status === 401 || err?.status === 403 || consecutiveErrors >= 3) {
+            setError(err?.message || 'Audit status polling failed. Please retry.');
+            setIsDetecting(false);
+          }
+        }
+      } finally {
+        inFlight = false;
+      }
     };
     const timer = setInterval(poll, 2000);
     return () => { cancelled = true; clearInterval(timer); };
@@ -1111,6 +1381,7 @@ export function useLeakHandExamples(leakId) {
     try {
       setIsLoading(true);
       setError(null);
+      setExamples([]);
 
       const token = await getAuthToken();
       if (requestId !== requestIdRef.current) return;
@@ -1131,6 +1402,7 @@ export function useLeakHandExamples(leakId) {
       if (err?.name === 'AbortError') return;
       if (requestId !== requestIdRef.current) return;
       console.warn('Fetch examples error:', err);
+      setExamples([]);
       setError(err.message);
     } finally {
       if (requestId === requestIdRef.current) setIsLoading(false);
@@ -1138,8 +1410,15 @@ export function useLeakHandExamples(leakId) {
   }, [leakId]);
 
   useEffect(() => {
+    setExamples([]);
+    setError(null);
     if (leakId) {
       fetchExamples();
+    } else {
+      requestIdRef.current += 1;
+      activeAbortRef.current?.abort();
+      activeAbortRef.current = null;
+      setIsLoading(false);
     }
     return () => {
       requestIdRef.current += 1;

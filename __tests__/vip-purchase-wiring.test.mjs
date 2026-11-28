@@ -46,7 +46,7 @@ test('the subscribe control exists and is wired to the handler', () => {
   assert.doesNotMatch(STORE, /src="\/images\/subscribe-button\.webp"/, 'static monthly-price artwork must not mislabel another selected plan');
   assert.match(
     STORE,
-    /\{isProcessing \? 'Processing\.\.\.' : vipSubscribeLabel\}/,
+    /\{isProcessing \? 'Processing\.\.\.' : vipSubscribeLabelParts\.sub[\s\S]{0,200}vipSubscribeLabelParts\.main\}/,
     'the plan-aware caption must render — the button image is a static $19.99/month picture'
   );
 });
@@ -158,6 +158,7 @@ test('the obsolete image maps are gone and store actions use native buttons', ()
 
 const VIP_STYLES = readFileSync(join(ROOT, 'src/components/store/VipMembershipPage.module.css'), 'utf8');
 const VIP_NAV = await import('../src/lib/store/vipNavigation.mjs');
+const VIP_ANALYTICS = await import('../src/lib/store/vipCheckoutAnalytics.mjs');
 
 test('guest checkout preserves each selected plan through canonical sign-in', () => {
   for (const plan of ['vip-monthly', 'vip-yearly', 'vip-lifetime']) {
@@ -178,9 +179,14 @@ test('VIP owns its surface and excludes unrelated marketplace navigation', () =>
   assert.doesNotMatch(vip, /TAB_ROUTES\.merch|View In Marketplace|Store Sections|subscribe-button/);
   assert.match(vip, /Your Lifetime Access Never Expires/);
   assert.doesNotMatch(vip, /#FFD700|#FFF1A6|255,215,0/);
-  assert.match(VIP_STYLES, /\.page[\s\S]*?background: #000;/);
+  // #SMARTERDESIGN ink-navy canvas (Dan, 2026-11-27: no flat pages).
+  assert.match(VIP_STYLES, /\.page \{[\s\S]*?background:[\s\S]*?#040d18;/);
   assert.match(VIP_STYLES, /@media \(max-width: 640px\)[\s\S]*?\.plans \{ grid-template-columns: 1fr;/);
-  assert.match(VIP_STYLES, /inset 0 0 0 3px[\s\S]*?inset 0 0 0 4px[\s\S]*?0 4px 0/);
+  // #SMARTERDESIGN: actions are chrome-row controls and the primary is
+  // chrome-active over cobalt; the retired painted plates do not return.
+  assert.match(VIP_STYLES, /\.primaryAction \{[^}]*chrome-active\.webp[^}]*#1981ec/);
+  assert.match(VIP_STYLES, /\.action, \.heroAction[^{]*\{[^}]*chrome-row\.webp/);
+  assert.doesNotMatch(VIP_STYLES, /vip-button-primary\.png|shark-panel|marketplace-console-v1|clip-path/);
 });
 
 // Exercise the page's real event handler with isolated provider boundaries.
@@ -208,6 +214,7 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
     getVerifiedCheckoutAuthorization: async () => ({ accessToken: 'isolated-test-token' }),
     getOrCreateCommerceRequestId: () => 'fixed-protected-request',
     captureStoreEvent: () => {},
+    vipCheckoutAnalytics: VIP_ANALYTICS.vipCheckoutAnalytics,
     boundedCommerceFetch: async (url, init) => {
       requests.push({ url, ...init, body: JSON.parse(init.body) });
       return { ok: responseOkay, status: responseOkay ? 200 : 503,

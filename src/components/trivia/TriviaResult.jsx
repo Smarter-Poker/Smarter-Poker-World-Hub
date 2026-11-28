@@ -11,9 +11,11 @@
  * prints only its body-level actions (Share, Spin, Review) as lit words.
  */
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
 import { formatTriviaDisplayNumber } from '../../lib/trivia/formatTriviaDisplayNumber';
+import ShareResultCardModal from './ShareResultCardModal';
+import PostSettlementReviewDrawer from './PostSettlementReviewDrawer';
 // confetti loaded lazily on first use
 let _confetti = null;
 async function fireConfetti(opts) {
@@ -58,6 +60,9 @@ export default function TriviaResult({
     personalBest = null,       // best score for this mode, for a comparison line
     beatPersonalBest = false,
     actionsInFooter = false,   // the page owns Back To Trivia / Play Again
+    sessionId = null,          // settled session UUID for server-verified review drawer
+    settled = true,            // false if caller has not yet settled the session
+    playerName = '',           // optional player display name for result card
 }) {
     // Guard: totalQuestions of 0 (or a missing prop) produced NaN% in the ring
     // and grade 'F'. Display components in this repo must degrade gracefully.
@@ -79,7 +84,18 @@ export default function TriviaResult({
 
     // Review mode state
     const [showReview, setShowReview] = useState(false);
+    const [shareCardOpen, setShareCardOpen] = useState(false);
+    const [verifiedReviewOpen, setVerifiedReviewOpen] = useState(false);
     const canReview = questions && answers && questions.length > 0;
+    const canOpenSettledReview = Boolean(sessionId && settled !== false);
+    const shareGrid = useMemo(() => {
+        if (!Array.isArray(questions) || !Array.isArray(answers) || questions.length === 0) return '';
+        return questions.slice(0, 20).map((q, idx) => {
+            const ans = answers[idx];
+            if (ans === -1 || ans === -2 || ans === undefined || ans === null) return 'S';
+            return ans === q?.correct_index ? 'C' : 'W';
+        }).join('');
+    }, [answers, questions]);
 
     // Share state
     const [shareLabel, setShareLabel] = useState('Share Result');
@@ -124,7 +140,7 @@ export default function TriviaResult({
                 spread: 70,
                 origin: { y: 0.6 },
                 // Schema inks only; canvas-confetti's default palette is off-schema.
-                colors: isPerfect ? ['#ffd700', '#f02849', '#c8ffd2', '#45adff'] : ['#45adff', '#ffd700', '#e4e7ec'],
+                colors: isPerfect ? ['#86daff', '#f02849', '#c8ffd2', '#45adff'] : ['#45adff', '#86daff', '#e4e7ec'],
                 disableForReducedMotion: true,
             });
         }
@@ -140,7 +156,7 @@ export default function TriviaResult({
             try { navigator.vibrate?.([30, 50, 30]); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
             flawlessTimer = setTimeout(() => {
                 setShowFlawless(true);
-                fireConfetti({ particleCount: 100, spread: 100, origin: { y: 0.4 }, colors: ['#ffd700', '#45adff', '#f4f7fb'], disableForReducedMotion: true });
+                fireConfetti({ particleCount: 100, spread: 100, origin: { y: 0.4 }, colors: ['#86daff', '#45adff', '#f4f7fb'], disableForReducedMotion: true });
             }, 800);
         }
         return () => {
@@ -214,7 +230,7 @@ export default function TriviaResult({
     }, []);
 
     const getGrade = () => {
-        if (accuracy >= 100) return { letter: 'S', ink: 'gold', label: 'Perfect!' };
+        if (accuracy >= 100) return { letter: 'S', ink: 'cyan', label: 'Perfect!' };
         if (accuracy >= 90) return { letter: 'A', ink: 'green', label: 'Excellent!' };
         if (accuracy >= 80) return { letter: 'B', ink: 'blue', label: 'Great Job!' };
         if (accuracy >= 70) return { letter: 'C', ink: 'silver', label: 'Good Work!' };
@@ -283,7 +299,7 @@ export default function TriviaResult({
                     <span className="trivia-result__grade-label tc-ink--silver">{grade.label}</span>
                 </p>
                 {showFlawless && (
-                    <p className="trivia-result__flawless tc-ink--gold" role="status">Flawless Victory</p>
+                    <p className="trivia-result__flawless tc-ink--cyan" role="status">Flawless Victory</p>
                 )}
             </div>
 
@@ -303,13 +319,13 @@ export default function TriviaResult({
                 {(stakePot > 0 || diamondsEarned > 0) && (
                     <li className="tc-row">
                         <span className="tc-row__label">{cashedOut ? 'Cashed Out' : 'Diamonds Earned'}</span>
-                        <span className="tc-row__value tc-ink--gold">+{formatTriviaDisplayNumber(displayDiamonds)}</span>
+                        <span className="tc-row__value tc-ink--green">+{formatTriviaDisplayNumber(displayDiamonds)}</span>
                     </li>
                 )}
                 {hasMultiplier && (
                     <li className="tc-row">
                         <span className="tc-row__label">Streak Bonus</span>
-                        <span className="tc-row__value tc-ink--gold">{streakMultiplier}X</span>
+                        <span className="tc-row__value tc-ink--cyan">{streakMultiplier}X</span>
                     </li>
                 )}
                 {skippedCount > 0 && (
@@ -333,13 +349,13 @@ export default function TriviaResult({
                 {Number.isFinite(personalBest) && (
                     <li className="tc-row">
                         <span className="tc-row__label">{beatPersonalBest ? 'New Personal Best' : 'Your Best'}</span>
-                        <span className={`tc-row__value ${beatPersonalBest ? 'tc-ink--gold' : ''}`}>{formatTriviaDisplayNumber(personalBest)}</span>
+                        <span className={`tc-row__value ${beatPersonalBest ? 'tc-ink--green' : ''}`}>{formatTriviaDisplayNumber(personalBest)}</span>
                     </li>
                 )}
                 {streak > 0 && !isArcade && (
                     <li className="tc-row">
                         <span className="tc-row__label">Streak</span>
-                        <span className="tc-row__value tc-ink--gold">{streak} Day Streak</span>
+                        <span className="tc-row__value tc-ink--cyan">{streak} Day Streak</span>
                     </li>
                 )}
             </ul>
@@ -353,7 +369,7 @@ export default function TriviaResult({
                         {breakdownRows.map((row) => (
                             <li key={row.key} className={`tc-row breakdown-row ${row.muted ? 'muted' : ''}`}>
                                 <span className="tc-row__label breakdown-label">{row.label}</span>
-                                <span className={`tc-row__value breakdown-value ${row.muted ? 'tc-ink--muted' : row.isDiamond ? 'tc-ink--gold' : ''}`}>
+                                <span className={`tc-row__value breakdown-value ${row.muted ? 'tc-ink--muted' : row.isDiamond ? 'tc-ink--green' : ''}`}>
                                     {row.value}{row.isDiamond ? ' Diamonds' : ''}
                                 </span>
                             </li>
@@ -365,7 +381,7 @@ export default function TriviaResult({
             {/* Arcade Time Bonus - rendered only when the award really
                 contained one (see shownTimeBonus above). */}
             {isArcade && shownTimeBonus > 0 && (
-                <p className="trivia-console-copy tc-ink--gold">
+                <p className="trivia-console-copy tc-ink--green">
                     +{shownTimeBonus} Bonus Diamonds For {timeRemaining} Sec Remaining!
                 </p>
             )}
@@ -414,7 +430,7 @@ export default function TriviaResult({
             )}
 
             <div className="result-actions">
-                {canReview && (
+                {canReview ? (
                     <button
                         type="button"
                         className="review-toggle tc-word"
@@ -424,13 +440,33 @@ export default function TriviaResult({
                     >
                         {showReview ? 'Hide Answers' : 'Review Answers'}
                     </button>
-                )}
-                <button type="button" className="result-action result-action--share tc-word" onClick={handleShare}>
-                    {shareLabel}
+                ) : canOpenSettledReview ? (
+                    <button
+                        type="button"
+                        className="result-action result-action--verified-review tc-word tc-ink--blue"
+                        onClick={() => setVerifiedReviewOpen(true)}
+                    >
+                        Review Answers
+                    </button>
+                ) : null}
+                <button
+                    type="button"
+                    className="result-action result-action--share-card tc-word tc-ink--cyan"
+                    onClick={() => setShareCardOpen(true)}
+                >
+                    Share Result Card
                 </button>
+                {safeTotal > safeCorrect ? (
+                    <Link
+                        href="/hub/trivia/study"
+                        className="result-action result-action--study-misses tc-word tc-ink--blue"
+                    >
+                        Study Your Misses
+                    </Link>
+                ) : null}
 
                 {showSpinButton && onSpinWheel && (
-                    <button type="button" className="result-action result-action--spin-wheel tc-word tc-ink--gold" onClick={onSpinWheel}>
+                    <button type="button" className="result-action result-action--spin-wheel tc-word tc-ink--cyan" onClick={onSpinWheel}>
                         Spin Prize Wheel!
                     </button>
                 )}
@@ -443,7 +479,7 @@ export default function TriviaResult({
 
                 {!actionsInFooter && (
                     <Link href="/hub/trivia" className="result-action result-action--secondary tc-word">
-                        Back To Trivia
+                        Back To Lobby
                     </Link>
                 )}
                 {!actionsInFooter && showPlayAgain && (
@@ -452,6 +488,25 @@ export default function TriviaResult({
                     </button>
                 )}
             </div>
+            <ShareResultCardModal
+                open={shareCardOpen}
+                onClose={() => setShareCardOpen(false)}
+                mode={mode || 'daily'}
+                score={safeCorrect}
+                total={safeTotal}
+                diamonds={stakePot || diamondsEarned || 0}
+                streak={streak || 0}
+                player={playerName || 'Smarter.Poker Player'}
+                grid={shareGrid}
+                sessionId={settled !== false ? sessionId : null}
+            />
+            {canOpenSettledReview ? (
+                <PostSettlementReviewDrawer
+                    open={verifiedReviewOpen}
+                    onClose={() => setVerifiedReviewOpen(false)}
+                    sessionId={sessionId}
+                />
+            ) : null}
         </div>
     );
 }

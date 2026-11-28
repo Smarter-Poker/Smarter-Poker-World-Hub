@@ -15,8 +15,13 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const THREE_BET_BENCHMARK_TABLE = [
   {
@@ -89,6 +94,38 @@ export default function ThreeBetCalculatorPage({
   const [callersBetween, setCallersBetween] = useState(initialCallersBetween);
   const [effectiveStackBb, setEffectiveStackBb] = useState(initialEffectiveStackBb);
   const [position, setPosition] = useState(initialPosition);
+  const [activePresetId, setActivePresetId] = useState('ip-vs-2.5');
+
+  const THREE_BET_PRESETS = [
+    {
+      id: 'ip-vs-2.5',
+      label: '100BB IP 3-Bet Vs 2.5BB Open (7.5BB)',
+      values: { open: 2.5, callers: 0, stack: 100, pos: 'IP' },
+    },
+    {
+      id: 'oop-vs-2.5',
+      label: '100BB OOP Blind 3-Bet Vs 2.5BB Open (10BB)',
+      values: { open: 2.5, callers: 0, stack: 100, pos: 'OOP' },
+    },
+    {
+      id: 'oop-squeeze-1',
+      label: '100BB OOP Squeeze Vs 2.5BB + 1 Caller (12.5BB)',
+      values: { open: 2.5, callers: 1, stack: 100, pos: 'OOP' },
+    },
+    {
+      id: 'live-deep-squeeze',
+      label: '150BB Live IP Squeeze Vs 4BB + 2 Callers (22BB)',
+      values: { open: 4.0, callers: 2, stack: 150, pos: 'IP' },
+    },
+  ];
+
+  const handleSelectPreset = (preset) => {
+    setActivePresetId(preset.id);
+    setOpenSizeBb(preset.values.open);
+    setCallersBetween(preset.values.callers);
+    setEffectiveStackBb(preset.values.stack);
+    setPosition(preset.values.pos);
+  };
 
   useSolvedSpotUrlSync(
     { open: openSizeBb, callers: callersBetween, stack: effectiveStackBb, pos: position },
@@ -222,6 +259,15 @@ export default function ThreeBetCalculatorPage({
           <strong>Direct Answer:</strong> At 100BB Stack Depth, Optimal GTO 3-Bet Sizing Is <strong>3.0x The Open Size In Position (IP)</strong> And <strong>4.0x The Open Size Out Of Position (OOP)</strong>, Adding <strong>+1.0x Per Cold-Caller</strong> For Multiway Squeezes. When Facing A 3-Bet, Optimal 4-Bet Sizing Is <strong>2.15x In Position</strong> And <strong>2.45x Out Of Position</strong>.
         </p>
 
+        <CalculatorShareAndPresets
+          toolTitle="GTO 3-Bet, 4-Bet & Squeeze Sizing Calculator"
+          toolPath={canonicalPath}
+          summaryText={`${metrics.safeStack}BB ${position} Vs ${metrics.safeOpen}BB Open (+${metrics.safeCallers} Callers): Recommended 3-Bet = ${metrics.recommendedThreeBetBb}BB (${metrics.baseMultiplier}x) | Villain MDF = ${metrics.villainMdfPct}% | Optimal 4-Bet = ${metrics.optimalFourBetBb}BB | Flop SPR = ${metrics.flopSprIfCalled}`}
+          presets={THREE_BET_PRESETS}
+          onSelectPreset={handleSelectPreset}
+          activePresetId={activePresetId}
+        />
+
         {/* Interactive 3-Bet / 4-Bet Solver */}
         <section
           aria-label="Interactive 3-Bet And 4-Bet Calculator"
@@ -352,11 +398,11 @@ export default function ThreeBetCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Pot Odds Offered To Opener
               </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 {metrics.potOddsOfferedPct}%
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -390,6 +436,24 @@ export default function ThreeBetCalculatorPage({
           </div>
         </section>
 
+        <div style={{ marginBottom: 32 }}>
+          <SmarterCalculatorSaveBar
+            toolSlug="3bet-calculator"
+            toolName="3-Bet, 4-Bet & Squeeze Calculator"
+            eyebrow="Free Preflop Cloud Sync"
+            title="Save This 3-Bet & Squeeze Sizing Spot Free"
+            description="Sync 3-Bet Multipliers, Villain MDF Thresholds & Optimal 4-Bet Sizings Across Phone & Desktop."
+            ctaLabel="Save 3-Bet Spot Free"
+            summaryText={`${metrics.safeStack}BB ${position} Vs ${metrics.safeOpen}BB Open (+${metrics.safeCallers} Callers): Recommended 3-Bet = ${metrics.recommendedThreeBetBb}BB (${metrics.baseMultiplier}x) | Villain MDF = ${metrics.villainMdfPct}% | Optimal 4-Bet = ${metrics.optimalFourBetBb}BB | Flop SPR = ${metrics.flopSprIfCalled}`}
+            redirectPath={canonicalPath}
+          />
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context="tools-3bet-calculator"
+            redirectPath={canonicalPath}
+          />
+        </div>
+
         {/* Reference Table */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
@@ -415,7 +479,7 @@ export default function ThreeBetCalculatorPage({
                   <tr key={row.scenario} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.sizingRule}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.potOddsOffered}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.potOddsOffered}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.villainMdf}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.optimal4BetSize}</td>
                     <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.valueToBluffRatio}</td>
@@ -435,7 +499,7 @@ export default function ThreeBetCalculatorPage({
             <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               13x13 GTO Preflop Range Matrix
             </Link>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               SPR &amp; Geometric Bet Calculator
             </Link>
             <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -449,6 +513,17 @@ export default function ThreeBetCalculatorPage({
             </Link>
           </div>
         </section>
+
+        <SmarterConversionCta
+          compact
+          eyebrow="Free Smarter.Poker Account"
+          title="Save Your 3-Bet & 4-Bet Spots & Drill GTO Ranges Free"
+          description="Bookmark Preflop 3-Bet, Squeeze, And MDF Calculations And Practice 107 Free GTO Training Games."
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/tools/3bet-calculator&src=3bet-calc"
+          secondaryLabel="Sign In"
+          secondaryHref="/auth/login?redirect=/tools/3bet-calculator"
+        />
 
         <FaqSection faqs={THREE_BET_CALCULATOR_FAQS} />
 
@@ -493,6 +568,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       initialOpenSizeBb: Number(query?.openSize || query?.openSizeBb) || 2.5,

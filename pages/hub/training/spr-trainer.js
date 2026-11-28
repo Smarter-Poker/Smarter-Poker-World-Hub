@@ -1,5 +1,12 @@
-import CanonicalTrainingRedirect from '../../../src/components/training/CanonicalTrainingRedirect';
+import TrainingGameEntry from '../../../src/components/training/TrainingGameEntry';
 
 export default function SprTrainerPage() {
-  return <CanonicalTrainingRedirect title="SPR Mastery" description="Opening the authored stack-to-pot curriculum with Club Arena gameplay and validated four-option decisions." href="/hub/training/arena/adv-011?level=1&source=spr-trainer" action="Continue To SPR Mastery" />;
+  return (
+    <TrainingGameEntry
+      title="Stack-To-Pot Ratio"
+      description="Practice How The Pot And Remaining Stacks Shape Your Decision."
+      gameId="adv-011"
+      gameHref="/hub/training/arena/adv-011?level=1&source=spr-trainer"
+    />
+  );
 }

@@ -27,9 +27,9 @@ import { getPostflopStrategy } from '../../engines/PostflopStrategyEngine';
 
 const STREET_ORDER = ['preflop', 'flop', 'turn', 'river'];
 const STREET_META = {
-    preflop: { color: '#a78bfa', bg: 'rgba(167,139,250,0.12)', label: 'Preflop', boardCards: 0 },
+    preflop: { color: '#86daff', bg: 'rgba(167,139,250,0.12)', label: 'Preflop', boardCards: 0 },
     flop: { color: '#4ade80', bg: 'rgba(74,222,128,0.12)', label: 'Flop', boardCards: 3 },
-    turn: { color: '#fb923c', bg: 'rgba(251,146,60,0.12)', label: 'Turn', boardCards: 4 },
+    turn: { color: '#86daff', bg: 'rgba(251,146,60,0.12)', label: 'Turn', boardCards: 4 },
     river: { color: '#f87171', bg: 'rgba(248,113,113,0.12)', label: 'River', boardCards: 5 },
 };
 
@@ -87,7 +87,7 @@ const FreqBar = memo(({ action, freq, color = '#3b82f6' }) => (
         </div>
         <div style={{
             width: 35, fontSize: 12, fontWeight: 700, color: '#e2e8f0',
-            textAlign: 'right', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+            textAlign: 'right', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
         }}>
             {(freq * 100).toFixed(0)}%
         </div>
@@ -168,8 +168,8 @@ const StreetNode = memo(({ street, handData, isActive, isCompleted, onSelect, he
                 </div>
                 {potSize > 0 && (
                     <div style={{
-                        fontSize: 12, fontWeight: 700, color: '#f59e0b',
-                        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontSize: 12, fontWeight: 700, color: '#86daff',
+                        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                     }}>
                         {potSize.toFixed(1)} BB
                     </div>
@@ -216,7 +216,7 @@ const StreetNode = memo(({ street, handData, isActive, isCompleted, onSelect, he
                     {handData.evLoss > 0 && (
                         <div style={{
                             marginLeft: 'auto', fontSize: 12, fontWeight: 700,
-                            color: '#ef4444', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                            color: '#ef4444', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         }}>
                             -{handData.evLoss.toFixed(2)} BB
                         </div>
@@ -273,7 +273,7 @@ const SPRBadge = memo(({ potSize, effectiveStack = 100 }) => {
             background: `${sprColor}10`, border: `1px solid ${sprColor}22`,
         }}>
             <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>SPR</span>
-            <span style={{ fontSize: 12, fontWeight: 700, color: sprColor, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: sprColor, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                 {spr.toFixed(1)}
             </span>
             <span style={{ fontSize: 12, color: sprColor, fontWeight: 600 }}>{sprLabel}</span>
@@ -545,7 +545,7 @@ export default function MultiStreetNavigator({ handHistory = [] }) {
                                     </div>
                                     {sd ? (
                                         <>
-                                            <div style={{ fontSize: 12, fontWeight: 700, color: isOk ? '#22c55e' : '#f59e0b', marginTop: 2 }}>
+                                            <div style={{ fontSize: 12, fontWeight: 700, color: isOk ? '#22c55e' : '#86daff', marginTop: 2 }}>
                                                 {sd.action || '-'}
                                             </div>
                                             {sd.evLoss > 0 && (

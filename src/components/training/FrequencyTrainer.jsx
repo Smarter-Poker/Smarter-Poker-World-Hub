@@ -173,7 +173,7 @@ function FrequencyDial({ score, grade, size = 100 }) {
             }}>
                 <div style={{
                     fontSize: size * 0.28, fontWeight: 800, color,
-                    fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 }}>
                     {grade}
                 </div>
@@ -284,12 +284,12 @@ function MixingTips({ analysis }) {
         if (worst.deviationDirection === 'over') {
             tips.push({
                 text: `You're ${worst.action.toLowerCase()}ing too often (${worst.actualPct}% vs ${worst.targetPct}% GTO). Try to ${worst.action.toLowerCase()} less.`,
-                color: '#fbbf24',
+                color: '#86daff',
             });
         } else {
             tips.push({
                 text: `You're ${worst.action.toLowerCase()}ing too rarely (${worst.actualPct}% vs ${worst.targetPct}% GTO). Mix in more ${worst.action.toLowerCase()}s.`,
-                color: '#fbbf24',
+                color: '#86daff',
             });
         }
     }
@@ -297,7 +297,7 @@ function MixingTips({ analysis }) {
     if (analysis.entropyScore < 50) {
         tips.push({
             text: 'Your play is too predictable. Try using a mental randomizer (e.g., use the second hand on your watch).',
-            color: '#f97316',
+            color: '#86daff',
         });
     }
 
@@ -388,7 +388,7 @@ export default function FrequencyTrainer({ handHistory, compact = false }) {
                 <div>
                     <div style={{
                         fontSize: 12, fontWeight: 800, color: '#e2e8f0',
-                        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                     }}>
                         FREQUENCY ADHERENCE
                     </div>

@@ -151,6 +151,22 @@ export function resolveNotificationRoute(n) {
         return `${CA}/settlement-dashboard`;
     }
 
+    if (t === 'cashout_overdue' || t === 'notice_board_mention' || t === 'notice_board_reply') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        const noticeId = pick(d, 'notice_id', 'noticeId');
+        if (clubId) {
+            const suffix = noticeId ? `&noticeId=${seg(noticeId)}${t === 'notice_board_reply' ? '&openThread=1' : ''}` : '';
+            return `/hub/messenger?clubId=${seg(clubId)}&folder=notice-board${suffix}`;
+        }
+        return '/hub/messenger';
+    }
+
+    if (t === 'cashout_prebreach_warning') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;
+        return '/hub/messenger';
+    }
+
     if (t === 'cashout_request' || t === 'cashout_approved' || t === 'cashout_denied') {
         const clubId = pick(d, 'club_id', 'clubId');
         if (clubId) return `${CA}/clubs/${clubId}/financials`;
@@ -214,6 +230,16 @@ export function resolveNotificationRoute(n) {
             if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;
         }
         return '/hub/messenger';
+    }
+
+    if (t === 'weekly_wire_published') {
+        const edition = pick(d, 'edition', 'editionNumber');
+        return edition && /^\d+$/.test(edition) ? `/hub/wire/${edition}` : '/hub/wire';
+    }
+
+    if (t === 'monthly_magazine_published') {
+        const issueSlug = pick(d, 'slug', 'issuePeriod', 'issue_period', 'issue', 'issueNumber');
+        return issueSlug && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(issueSlug) ? `/hub/magazine/${seg(issueSlug)}` : '/hub/magazine';
     }
 
     // ── 8. Generic payload shapes, for types we do not know by name ────

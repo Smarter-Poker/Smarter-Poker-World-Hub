@@ -17,8 +17,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderSatelliteCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const SATELLITE_BENCHMARK_TABLE = [
   {
@@ -117,6 +123,14 @@ export default function SatelliteCalculatorPage({
     if (q.hero !== undefined) setHeroStack(Math.max(100, Number(q.hero) || 105000));
     if (q.bb !== undefined) setBigBlind(Math.max(10, Number(q.bb) || 4000));
   }, [router.isReady, router.query]);
+
+  useSolvedSpotUrlSync({
+    total: totalPlayers,
+    seats: seatsAwarded,
+    rem: playersRemaining,
+    hero: heroStack,
+    bb: bigBlind,
+  });
 
   const metrics = useMemo(() => {
     const safeTotal = Math.max(2, Number(totalPlayers) || 100);
@@ -247,7 +261,7 @@ export default function SatelliteCalculatorPage({
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#f2b84b',
+                color: '#38bdf8',
                 background: '#101a20',
                 border: '1px solid #334155',
                 borderRadius: '2px',
@@ -265,9 +279,30 @@ export default function SatelliteCalculatorPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> In An Equal-Payout Satellite Where 1st Through Nth Place Win Identical Seats, Chips Above The <strong>Target Seat Stack (Total Chips / Seats Awarded)</strong> Carry Near-Zero Marginal Value, Producing Extreme <strong>4.5x To 8.0x Bubble Factors</strong> Where Even <strong>KK Or AA Must Fold</strong> Facing A Covering All-In.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> In An Equal-Payout Satellite Where 1st Through Nth Place Win Identical Seats, Chips Above The <strong>Target Seat Stack (Total Chips / Seats Awarded)</strong> Carry Near-Zero Marginal Value, Producing Extreme <strong>4.5x To 8.0x Bubble Factors</strong> Where Even <strong>KK Or AA Must Fold</strong> Facing A Covering All-In.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Tournament Satellite Seat-Bubble Calculator"
+              toolPath={canonicalPath}
+              summaryText={`Satellite Bubble (${metrics.safeSeats} Seats, ${metrics.safeRem} Left): Target Stack = ${metrics.targetSeatStack.toLocaleString('en-US')} | Hero Seat Lock = ${metrics.seatLockPct}% | Bubble Factor = ${metrics.bubbleFactor}x (Req Equity ${metrics.reqCallingEquity}%)`}
+              presets={[
+                { id: 'wsop_main_sat', label: 'WSOP $10K Main Satellite Bubble (10 Seats / 11 Left)', total: 100, start: 15000, seats: 10, val: 10000, rem: 11, hero: 145000, bb: 6000 },
+                { id: 'wpt_milestone', label: 'WPT $3,500 Milestone Satellite (5 Seats / 7 Left)', total: 50, start: 20000, seats: 5, val: 3500, rem: 7, hero: 135000, bb: 8000 },
+                { id: 'short_stack_sat', label: 'Short-Stack Bubble Survival (8 Seats / 9 Left)', total: 80, start: 10000, seats: 8, val: 1100, rem: 9, hero: 45000, bb: 5000 },
+              ]}
+              onSelectPreset={(p) => {
+                setTotalPlayers(p.total);
+                setStartingStack(p.start);
+                setSeatsAwarded(p.seats);
+                setSeatValue(p.val);
+                setPlayersRemaining(p.rem);
+                setHeroStack(p.hero);
+                setBigBlind(p.bb);
+              }}
+            />
+          </>
         )}
 
         <section
@@ -307,7 +342,7 @@ export default function SatelliteCalculatorPage({
               { label: 'Total Players Registered', val: totalPlayers, set: setTotalPlayers, step: 10, color: '#f8fafc' },
               { label: 'Starting Chip Stack', val: startingStack, set: setStartingStack, step: 1000, color: '#f8fafc' },
               { label: 'Identical Seats Awarded', val: seatsAwarded, set: setSeatsAwarded, step: 1, color: '#25c8ff' },
-              { label: 'Seat Package Value ($)', val: seatValue, set: setSeatValue, step: 500, color: '#f2b84b' },
+              { label: 'Seat Package Value ($)', val: seatValue, set: setSeatValue, step: 500, color: '#38bdf8' },
               { label: 'Players Remaining Now', val: playersRemaining, set: setPlayersRemaining, step: 1, color: '#f87171' },
               { label: 'Hero Current Chip Stack', val: heroStack, set: setHeroStack, step: 5000, color: '#34d399' },
               { label: 'Current Big Blind Size', val: bigBlind, set: setBigBlind, step: 500, color: '#f8fafc' },
@@ -364,11 +399,11 @@ export default function SatelliteCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Satellite Bubble Factor
               </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 {metrics.bubbleFactor}x Factor
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -390,7 +425,7 @@ export default function SatelliteCalculatorPage({
           </div>
 
           <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#f2b84b', marginBottom: 4 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>
               Satellite Bubble Ruling For Premium Hands (QQ / KK / AA)
             </div>
             <div style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
@@ -398,6 +433,26 @@ export default function SatelliteCalculatorPage({
             </div>
           </div>
         </section>
+
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="satellite-calculator"
+              toolName="Satellite Bubble & Seat-Lock Calculator"
+              eyebrow="Free Satellite Cloud Sync"
+              title="Save This Satellite Bubble & Seat-Lock Spot Free"
+              description="Sync Target Seat Stacks, Survival Lock Percentages & Satellite Bubble Factors Across Devices."
+              ctaLabel="Save Satellite Spot Free"
+              summaryText={`Satellite Bubble (${metrics.safeSeats} Seats, ${metrics.safeRem} Left): Target Stack = ${metrics.targetSeatStack.toLocaleString('en-US')} | Hero Seat Lock = ${metrics.seatLockPct}% | Bubble Factor = ${metrics.bubbleFactor}x (Req Equity ${metrics.reqCallingEquity}%)`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-satellite-calculator"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
 
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
@@ -423,7 +478,7 @@ export default function SatelliteCalculatorPage({
                   <tr key={row.stackRatio} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.stackRatio}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.seatLockPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.bubbleFactor}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.bubbleFactor}</td>
                     <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 700 }}>{row.reqCallingEq}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.actionWithPremiums}</td>
                   </tr>
@@ -442,7 +497,7 @@ export default function SatelliteCalculatorPage({
             <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Tournament ICM &amp; Final Table Solver
             </Link>
-            <Link href="/tools/m-ratio-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/m-ratio-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Harrington M-Ratio &amp; Effective M Calculator
             </Link>
             <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -452,13 +507,24 @@ export default function SatelliteCalculatorPage({
               Staking &amp; Markup Split Calculator
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 34 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save Satellite Bubble Spots & Drill Milestone ICM Free"
+              description="Bookmark Seat-Bubble Survival Thresholds And Practice Satellite Fold Decisions In 107 Free GTO Games."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/satellite-calculator&src=satellite-calc"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/satellite-calculator"
+            />
+
             <FaqSection faqs={SATELLITE_FAQS} />
 
             <CitationBacklinkBox
@@ -508,5 +574,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

@@ -24,11 +24,15 @@ function intensityColor(intensity) {
 function confidenceColor(conf) {
   if (conf >= 80) return '#4ade80';
   if (conf >= 50) return '#00D4FF';
-  if (conf >= 30) return '#fbbf24';
+  if (conf >= 30) return '#bfe6ff';
   return '#f87171';
 }
 
-export default function BestTimeToGoWidget({ venueId, venueName }) {
+// onAvailabilityChange (optional): the venue page lists an empty widget in its
+// shared "Not Yet Available" group instead of printing a framed empty panel.
+// When it is passed the widget reports true (nothing observed) or false once
+// it has loaded, and renders nothing while it has nothing to show.
+export default function BestTimeToGoWidget({ venueId, venueName, onAvailabilityChange }) {
   const [predictions, setPredictions] = useState(null);
   const [heatmapData, setHeatmapData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -104,6 +108,12 @@ export default function BestTimeToGoWidget({ venueId, venueName }) {
   const hasPredictions = predictions?.predictions?.length > 0;
   const hasHeatmap = heatmapGrid.length > 0;
   const hasBatchData = batchInsights?.has_data;
+  const isEmpty = !hasPredictions && !hasHeatmap && !hasBatchData;
+
+  useEffect(() => {
+    if (!onAvailabilityChange || loading) return;
+    onAvailabilityChange(isEmpty);
+  }, [onAvailabilityChange, loading, isEmpty]);
 
   if (loading) {
     return (
@@ -117,7 +127,8 @@ export default function BestTimeToGoWidget({ venueId, venueName }) {
     );
   }
 
-  if (!hasPredictions && !hasHeatmap && !hasBatchData) {
+  if (isEmpty) {
+    if (onAvailabilityChange) return null;
     return (
       <PokerNearMePanelShell className="bttg-widget bttg-empty venue-console-body" role="status">
         <div className="bttg-title-row">
@@ -351,12 +362,11 @@ const STYLES = `
   .bttg-title-row { display: flex; align-items: center; gap: 8px; }
   .bttg-title-row h3 { margin: 0; font-size: 16px; font-weight: 700; color: #fff; }
   .bttg-quality {
-    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px;
-    text-transform: uppercase; letter-spacing: 0.3px;
+    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.3px;
   }
   .bttg-quality-excellent { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
   .bttg-quality-good { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
-  .bttg-quality-limited { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+  .bttg-quality-limited { background: rgba(159,216,255,0.15); color: #bfe6ff; border: 1px solid rgba(159,216,255,0.3); }
 
   .bttg-summary { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
   .bttg-badge {
@@ -364,7 +374,7 @@ const STYLES = `
     padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);
     background: rgba(255,255,255,0.03);
   }
-  .bttg-badge-label { display: block; font-size: 12px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.5px; }
+  .bttg-badge-label { display: block; font-size: 12px; color: rgba(255,255,255,0.4); letter-spacing: 0.5px; }
   .bttg-badge-value { display: block; font-size: 14px; font-weight: 700; color: #fff; margin-top: 2px; }
 
   /* === Mini Day Bar Chart === */
@@ -373,8 +383,7 @@ const STYLES = `
     background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.06);
   }
   .bttg-day-chart-title {
-    display: block; font-size: 12px; color: rgba(255,255,255,0.4);
-    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; font-weight: 600;
+    display: block; font-size: 12px; color: rgba(255,255,255,0.4); letter-spacing: 0.5px; margin-bottom: 10px; font-weight: 600;
   }
   .bttg-day-bars {
     display: flex; gap: 6px; align-items: flex-end; height: 60px;
@@ -401,8 +410,7 @@ const STYLES = `
     background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.06);
   }
   .bttg-game-eta-title {
-    display: block; font-size: 12px; color: rgba(255,255,255,0.4);
-    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; font-weight: 600;
+    display: block; font-size: 12px; color: rgba(255,255,255,0.4); letter-spacing: 0.5px; margin-bottom: 10px; font-weight: 600;
   }
   .bttg-game-eta-row {
     display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
@@ -412,7 +420,7 @@ const STYLES = `
   .bttg-game-eta-row:last-child { margin-bottom: 0; }
   .bttg-game-eta-chip {
     padding: 3px 8px; border-radius: 5px; font-size: 12px; font-weight: 700;
-    background: rgba(139,92,246,0.15); color: #a78bfa; border: 1px solid rgba(139,92,246,0.25);
+    background: rgba(79,156,255,0.15); color: #9fd3ff; border: 1px solid rgba(79,156,255,0.25);
     white-space: nowrap; flex-shrink: 0;
   }
   .bttg-game-eta-label {

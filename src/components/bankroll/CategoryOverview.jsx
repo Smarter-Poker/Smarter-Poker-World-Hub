@@ -1,55 +1,68 @@
+import BankrollHeaderAdd from './BankrollHeaderAdd';
 /**
- * CATEGORY OVERVIEW
- * Filtered view of ledger entries by category (Cash Games, Tournaments, etc.)
- * with Add, Edit, and Delete functionality
+ * CATEGORY OVERVIEW (?type=cash|tournament|casino|slots|sports|expense)
+ * Filtered view of ledger entries by category with Add, Edit and Delete.
+ *
+ * Add and Edit go through the page (onAddEntry / onEditEntry), so a category
+ * entry passes the same gates as the dashboard's Add + (sign-in, online,
+ * Bankroll Pro, starting bankroll) and is judged against the Bankroll Rules
+ * once saved. This view used to open its own LogEntryModal, which skipped
+ * all of them. It reloads on 'bankroll-updated', which every save, delete
+ * and adjustment dispatches.
  */
 
-import { useState, useEffect, useCallback } from 'react';
-import { fetchLedgerEntries, deleteLedgerEntry } from '../../lib/bankroll/bankrollSelectors';
+import { GRADIENTS, METAL } from './metalStyles';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { fetchReportLedger } from '../../lib/bankroll/bankrollSelectors';
+import { withoutHidden } from '../../lib/bankroll/pendingDeletes.mjs';
+import { usePendingDeletes, scheduleLedgerDelete } from './usePendingDeletes';
+import { entryCents } from '../../lib/bankroll/ledgerMath.mjs';
+import { formatCentsCurrency } from '../../lib/bankroll/currencyUtils';
 import LedgerTimeline from './LedgerTimeline';
-import LogEntryModal from './LogEntryModal';
-import { supabase } from '../../lib/supabase';
 import toast from '../../stores/toastStore';
 
 const CATEGORY_META = {
-    poker_cash: { label: 'Cash Games', icon: '🃏', color: '#22c55e' },
-    poker_mtt: { label: 'Tournaments', icon: '🏆', color: '#a855f7' },
-    casino_table: { label: 'Table Games', icon: '🎲', color: '#eab308' },
-    slots: { label: 'Slots', icon: '🎲', color: '#f97316' },
-    sports: { label: 'Sports Betting', icon: '⚽', color: '#f97316' },
-    expense: { label: 'Expenses', icon: '💸', color: '#6b7280' },
+    poker_cash: { label: 'Cash Games', single: 'Cash Game', color: '#22c55e' },
+    poker_mtt: { label: 'Tournaments', single: 'Tournament', color: '#a9c6e6' },
+    casino_table: { label: 'Table Games', single: 'Table Game', color: '#61d0e8' },
+    slots: { label: 'Slots', single: 'Slots Session', color: '#a1bbd5' },
+    sports: { label: 'Sports Betting', single: 'Sports Bet', color: '#a1bbd5' },
+    expense: { label: 'Expenses', single: 'Expense', color: '#6b7280' },
 };
 
-export default function CategoryOverview({ userId, categoryFilter, onBack }) {
-    const [entries, setEntries] = useState([]);
-    const [locations, setLocations] = useState([]);
-    const [trips, setTrips] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [showLogModal, setShowLogModal] = useState(false);
-    const [editEntry, setEditEntry] = useState(null);
+export default function CategoryOverview({ userId, categoryFilter, onAddEntry, onEditEntry, displayEUR = false }) {
+    const [loadedEntries, setEntries] = useState([]);
+    // Deletes wait out their undo window (usePendingDeletes); the totals
+    // below are summed from the rows still shown, so they move at once.
+    const { hidden } = usePendingDeletes(userId);
+    const entries = useMemo(() => withoutHidden(loadedEntries, hidden), [loadedEntries, hidden]);
+    // Signed out there is nothing to load; it must not sit on "Loading" forever.
+    const [isLoading, setIsLoading] = useState(Boolean(userId));
+    const [loadFailed, setLoadFailed] = useState(false);
 
-    const meta = CATEGORY_META[categoryFilter] || { label: categoryFilter, icon: '📊', color: '#94a3b8' };
+    const meta = CATEGORY_META[categoryFilter] || { label: categoryFilter, single: 'Entry', color: '#94a3b8' };
 
     const loadData = useCallback(async () => {
-        if (!userId || !categoryFilter) return;
+        if (!userId || !categoryFilter) {
+            setEntries([]);
+            setIsLoading(false);
+            return;
+        }
         setIsLoading(true);
         try {
-            const data = await fetchLedgerEntries(userId, {
+            // Every row in the category, not the newest 200: Total P&L, Sessions
+            // and Win Rate are lifetime figures, and a capped read under-counted
+            // them for anyone with more than 200 entries.
+            const data = await fetchReportLedger(userId, {
                 category: categoryFilter,
                 includeExpenses: categoryFilter === 'expense',
-                limit: 200,
             });
             setEntries(data || []);
-
-            // Load locations & trips for modal
-            const [{ data: locs }, { data: trps }] = await Promise.all([
-                supabase.from('bankroll_locations').select('*').eq('user_id', userId),
-                supabase.from('bankroll_trips').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
-            ]);
-            setLocations(locs || []);
-            setTrips(trps || []);
+            setLoadFailed(false);
         } catch (err) {
+            // A failed read is not "No Entries Yet".
             console.warn('Error loading category data:', err);
+            setLoadFailed(true);
         } finally {
             setIsLoading(false);
         }
@@ -57,87 +70,65 @@ export default function CategoryOverview({ userId, categoryFilter, onBack }) {
 
     useEffect(() => {
         loadData();
+        window.addEventListener('bankroll-updated', loadData);
+        return () => window.removeEventListener('bankroll-updated', loadData);
     }, [loadData]);
 
-    const handleEditEntry = (entry) => {
-        setEditEntry(entry);
-        setShowLogModal(true);
+    const handleEditEntry = (entry) => { onEditEntry?.(entry); };
+
+    const handleDeleteEntry = (entryId) => {
+        if (!userId) { toast.error('You Must Be Logged In'); return; }
+        // Hidden now, with Undo; sent when the window closes. Once sent, the
+        // queue fires 'bankroll-updated', which reloads this list and the
+        // dashboard. A failure brings the row back with the error.
+        scheduleLedgerDelete(userId, entries.find(e => e.id === entryId) || { id: entryId });
     };
 
-    const handleDeleteEntry = async (entryId) => {
-        setEntries(prev => prev.filter(e => e.id !== entryId));
-        try {
-            await deleteLedgerEntry(userId, entryId);
-            toast.success('Entry deleted');
-            await loadData();
-        } catch (err) {
-            console.warn('Delete failed:', err);
-            toast.error('Failed to delete entry');
-            await loadData();
-        }
-    };
+    const openAddEntry = () => { onAddEntry?.(); };
 
-    const handleLogSubmit = async () => {
-        setShowLogModal(false);
-        setEditEntry(null);
-        await loadData();
-    };
-
-    // Summary stats
     const totalSessions = entries.length;
-    const totalPL = entries.reduce((sum, e) => {
-        if (e.category === 'expense') return sum - Math.abs(e.gross_in || 0);
-        return sum + ((e.gross_out || 0) - (e.gross_in || 0));
-    }, 0);
-    const avgResult = totalSessions > 0 ? totalPL / totalSessions : 0;
-    const wins = entries.filter(e => (e.gross_out || 0) - (e.gross_in || 0) > 0).length;
+    const totalCents = entries.reduce((sum, e) => sum + entryCents(e), 0);
+    const avgCents = totalSessions > 0 ? Math.round(totalCents / totalSessions) : 0;
+    const wins = entries.filter(e => entryCents(e) > 0).length;
     const winRate = totalSessions > 0 ? Math.round((wins / totalSessions) * 100) : 0;
 
     return (
-        <div style={styles.container}>
+        <div className="sd-panel">
             {/* Header */}
             <div style={styles.header}>
-                <div style={styles.headerLeft}>
-                    <button style={styles.backButton} onClick={onBack}>
-                        ← All
+                <BankrollHeaderAdd label="Log Category Entry" onClick={openAddEntry}>
+                    <button
+                        type="button"
+                        style={styles.addButton}
+                        onClick={openAddEntry}
+                    >
+                        + Add Entry
                     </button>
-                    <h1 style={{ ...styles.title, color: meta.color }}>
-                        {meta.icon} {meta.label}
-                    </h1>
-                </div>
-                <button
-                    style={styles.addButton}
-                    onClick={() => {
-                        setEditEntry(null);
-                        setShowLogModal(true);
-                    }}
-                >
-                    + Add Entry
-                </button>
+                </BankrollHeaderAdd>
             </div>
 
             {/* Summary Stats */}
             <div style={styles.statsRow}>
                 <div style={styles.statCard}>
                     <span style={styles.statLabel}>Total P&L</span>
-                    <span style={{ ...styles.statValue, color: totalPL >= 0 ? '#22c55e' : '#ef4444' }}>
-                        {totalPL >= 0 ? '+' : '-'}${Math.abs(totalPL).toLocaleString()}
+                    <span style={{ ...styles.statValue, color: totalCents >= 0 ? '#22c55e' : '#ef4444' }}>
+                        {!userId || loadFailed || isLoading ? '-' : formatCentsCurrency(totalCents, displayEUR, { signed: true })}
                     </span>
                 </div>
                 <div style={styles.statCard}>
                     <span style={styles.statLabel}>Sessions</span>
-                    <span style={styles.statValue}>{totalSessions}</span>
+                    <span style={styles.statValue}>{!userId || loadFailed || isLoading ? '-' : totalSessions}</span>
                 </div>
                 <div style={styles.statCard}>
                     <span style={styles.statLabel}>Avg Result</span>
-                    <span style={{ ...styles.statValue, color: avgResult >= 0 ? '#22c55e' : '#ef4444' }}>
-                        {avgResult >= 0 ? '+' : '-'}${Math.abs(Math.round(avgResult)).toLocaleString()}
+                    <span style={{ ...styles.statValue, color: avgCents >= 0 ? '#22c55e' : '#ef4444' }}>
+                        {!userId || loadFailed || isLoading ? '-' : formatCentsCurrency(avgCents, displayEUR, { signed: true })}
                     </span>
                 </div>
                 {categoryFilter !== 'expense' && (
                     <div style={styles.statCard}>
                         <span style={styles.statLabel}>Win Rate</span>
-                        <span style={styles.statValue}>{winRate}%</span>
+                        <span style={styles.statValue}>{!userId || loadFailed || isLoading ? '-' : winRate + '%'}</span>
                     </div>
                 )}
             </div>
@@ -145,27 +136,35 @@ export default function CategoryOverview({ userId, categoryFilter, onBack }) {
             {/* Entry List */}
             <div style={styles.entriesSection}>
                 <h2 style={styles.sectionTitle}>
-                    All {meta.label} ({totalSessions})
+                    All {meta.label}{!userId || loadFailed || isLoading ? '' : ` (${totalSessions})`}
                 </h2>
 
                 {isLoading ? (
-                    <div style={styles.loadingMessage}>Loading Entries...</div>
+                    <div style={styles.loadingMessage} role="status">Loading Entries...</div>
+                ) : loadFailed ? (
+                    <div style={styles.emptyState} role="alert">
+                        <p style={styles.emptyText}>Could Not Load {meta.label}. Check Your Connection.</p>
+                        <button type="button" style={styles.addButton} onClick={loadData}>Try Again</button>
+                    </div>
+                ) : !userId ? (
+                    <div style={styles.emptyState} role="status">
+                        <p style={styles.emptyText}>Sign In To See Your {meta.label}</p>
+                        <button type="button" style={styles.addButton} onClick={openAddEntry}>Sign In</button>
+                    </div>
                 ) : entries.length === 0 ? (
                     <div style={styles.emptyState}>
-                        <span style={{ fontSize: 40 }}>{meta.icon}</span>
-                        <p style={styles.emptyText}>No {meta.label.toLowerCase()} Entries Yet</p>
+                        <p style={styles.emptyText}>No {meta.label} Logged Yet</p>
                         <button
+                            type="button"
                             style={styles.addButton}
-                            onClick={() => {
-                                setEditEntry(null);
-                                setShowLogModal(true);
-                            }}
+                            onClick={openAddEntry}
                         >
-                            + Log Your First {meta.label.replace(/s$/, '')}
+                            + Log Your First {meta.single}
                         </button>
                     </div>
                 ) : (
                     <LedgerTimeline
+                        displayEUR={displayEUR}
                         entries={entries}
                         isLoading={isLoading}
                         onEdit={handleEditEntry}
@@ -174,26 +173,11 @@ export default function CategoryOverview({ userId, categoryFilter, onBack }) {
                 )}
             </div>
 
-            {/* Log Modal pre-set to this category */}
-            {showLogModal && (
-                <LogEntryModal
-                    userId={userId}
-                    locations={locations}
-                    trips={trips}
-                    editEntry={editEntry}
-                    defaultCategory={categoryFilter}
-                    onClose={() => { setShowLogModal(false); setEditEntry(null); }}
-                    onSubmit={handleLogSubmit}
-                />
-            )}
         </div>
     );
 }
 
 const styles = {
-    container: {
-        padding: 0,
-    },
     header: {
         display: 'flex',
         alignItems: 'center',
@@ -202,32 +186,11 @@ const styles = {
         flexWrap: 'wrap',
         gap: 12,
     },
-    headerLeft: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-    },
-    backButton: {
-        background: 'rgba(255,255,255,0.08)',
-        border: '2px solid rgba(255,255,255,0.15)',
-        borderRadius: 8,
-        color: 'rgba(255,255,255,0.7)',
-        padding: '8px 14px',
-        cursor: 'pointer',
-        fontSize: 14,
-        fontWeight: 500,
-        transition: 'all 0.2s',
-    },
-    title: {
-        fontSize: 24,
-        fontWeight: 700,
-        margin: 0,
-    },
     addButton: {
-        background: 'linear-gradient(135deg, #3b82f6, #2563eb)',
-        border: 'none',
+        background: GRADIENTS.cyanAction,
+        border: `1px solid ${METAL.highlight}`,
         borderRadius: 10,
-        color: 'white',
+        color: '#edf6ff',
         padding: '10px 20px',
         cursor: 'pointer',
         fontSize: 14,

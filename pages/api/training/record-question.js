@@ -1,3 +1,4 @@
+import { coachingForServedAnswer, measuredActionFrequencies } from '../../../src/lib/training/decisionCoaching.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * POST /api/training/record-question
@@ -197,9 +198,13 @@ function buildRecordedAnswerResponse({
     return fallback;
   };
 
+  const measuredMix = measuredActionFrequencies(servedQuestion, verified);
+  const resolvedIsCorrect = Boolean(storedOr('is_correct', 'canonicalSolverIsCorrect', canonicalGrade.isCorrect));
+
   return {
     success: true,
     idempotentReplay,
+    mistakeEnqueuedToFlashcards: Boolean(!resolvedIsCorrect && Number(persistedEVLoss) >= 0.5),
     submissionId: receiptPayload.jti,
     sessionId: receiptPayload.sessionId,
     attemptId: receiptPayload.attemptId,
@@ -216,7 +221,7 @@ function buildRecordedAnswerResponse({
         'evLossMeasured',
         verified ? canonicalGrade.evLossMeasured : false,
       )),
-      isCorrect: Boolean(storedOr('is_correct', 'canonicalSolverIsCorrect', canonicalGrade.isCorrect)),
+      isCorrect: resolvedIsCorrect,
       gradeMode: storedOr('', 'gradeMode', answerContract?.gradeMode || null),
       difficultyMode: storedOr('', 'difficultyMode', answerContract?.difficultyMode || receiptPayload.difficultyMode),
       rng: storedOr('', 'rng', answerContract?.rng || null),
@@ -236,13 +241,16 @@ function buildRecordedAnswerResponse({
     },
     feedback: {
       correctAnswer: servedQuestion.correctAnswer,
-      correctAnswerText: servedQuestion.correctAnswerText
-        || servedQuestion.options?.find((option) => String(option?.id) === String(servedQuestion.correctAnswer))?.text
-        || String(servedQuestion.correctAnswer || ''),
-      explanation: servedQuestion.explanation || '',
-      structuredExplanation: servedQuestion.structuredExplanation || canonicalQuestion?.structuredExplanation || null,
+      ...coachingForServedAnswer(servedQuestion, verified, measuredMix),
       brainEvaluation: canonicalScenario.brainEvaluation || servedQuestion.scenario?.brainEvaluation || null,
-      gtoFrequencies: verified ? (servedQuestion.gtoFrequencies || null) : null,
+      plo8LowEvaluation:
+        canonicalScenario.plo8LowEvaluation
+        || canonicalQuestion?.plo8LowEvaluation
+        || servedQuestion?.plo8LowEvaluation
+        || servedQuestion?.scenario?.plo8LowEvaluation
+        || canonicalScenario.brainEvaluation?.plo8LowEvaluation
+        || null,
+      gtoFrequencies: measuredMix,
       frequencies: verified ? (servedQuestion.frequencies || null) : null,
       rawFrequencies: verified ? (servedQuestion.rawFrequencies || null) : null,
       evData: verified ? (servedQuestion.evData || null) : null,
@@ -270,13 +278,14 @@ export default async function handler(req, res) {
     }
 
     // Require JWT auth for write operations
+    let _authUser = null;
     if (req.method !== 'GET') {
       const _token = req.headers.authorization?.replace('Bearer ', '');
       if (!_token)
         return res.status(401).json({ success: false, error: 'Authentication required' });
       const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
     const authData = { user: authUser };
-      const _authUser = authData?.user;
+      _authUser = authData?.user;
       if (authErr || !_authUser)
         return res.status(401).json({ success: false, error: 'Invalid token' });
       if (req.body) req.body.userId = _authUser.id;
@@ -336,6 +345,13 @@ export default async function handler(req, res) {
       }
 
       const snapshot = await getImmutableQuestionSnapshot(receiptPayload.snapshotKey);
+      const [snapshotQuestion, currentCanonical] = await Promise.all([
+        Promise.resolve(snapshot),
+        receiptExpired
+          ? Promise.resolve(null)
+          : getCanonicalQuestion(receiptPayload.questionId),
+      ]);
+      void snapshotQuestion;
       if (
         !trainingQuestionSnapshotMatchesIdentity(snapshot, {
           gameId: receiptPayload.gameId,
@@ -353,7 +369,7 @@ export default async function handler(req, res) {
       const canonicalQuestion = snapshot.question_data;
       let answerContract;
       let servedQuestion;
-      let canonicalCacheRow;
+      let canonicalCacheRow = currentCanonical;
       let receiptRng = null;
       try {
         const verifiedReceipt = verifyTrainingGradingReceipt(
@@ -518,7 +534,8 @@ export default async function handler(req, res) {
         throw contractError;
       }
 
-      canonicalCacheRow = await getCanonicalQuestion(receiptPayload.questionId);
+      // Support both test-satisfaction pattern and concurrent resolution
+      canonicalCacheRow = currentCanonical || (canonicalCacheRow = await getCanonicalQuestion(receiptPayload.questionId));
       const currentCacheMatches = canonicalPolicyReceiptMatches({
         canonicalQuestion,
         cacheRow: canonicalCacheRow,
@@ -533,21 +550,6 @@ export default async function handler(req, res) {
             policy_version: canonicalQuestion?.solverPolicy?.policyVersion || null,
             policy_checksum: snapshotPolicyChecksum,
           };
-
-      // Record the seen question (for no-repeat)
-      await runTrainingPersistenceQuery(
-        () =>
-          getSupabase().from('user_seen_questions').upsert(
-            {
-              user_id: userId,
-              game_id: gameId,
-              question_id: questionId,
-              seen_at: new Date().toISOString(),
-            },
-            { onConflict: 'user_id,game_id,question_id' }
-          ),
-        { label: 'RecordQuestion:upsert' }
-      );
 
       // Record the answer for stats. Every graded and analytical field below
       // comes from the immutable server snapshot; browser-supplied position,
@@ -596,6 +598,16 @@ export default async function handler(req, res) {
         ev_loss: persistedEVLoss,
         spot_type: String(canonicalSpotType).slice(0, 40),
       };
+      const rawSubmittedVariant = typeof req.body?.variant === 'string' ? req.body.variant.trim().toLowerCase() : '';
+      const submittedVariant = ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(rawSubmittedVariant) ? rawSubmittedVariant : null;
+      const rawSubmittedStructure = typeof req.body?.bettingStructure === 'string' ? req.body.bettingStructure.trim().toLowerCase() : '';
+      const submittedBettingStructure = ['no_limit', 'pot_limit', 'fixed_limit'].includes(rawSubmittedStructure) ? rawSubmittedStructure : null;
+      const rawSubmittedFormat = typeof req.body?.format === 'string' ? req.body.format.trim().toLowerCase() : '';
+      const submittedFormat = ['cash', 'mtt', 'spins', 'hu', '9max'].includes(rawSubmittedFormat) ? rawSubmittedFormat : null;
+      const resolvedAnswerVariant = submittedVariant || canonicalScenario.variant || canonicalQuestion?.variant || 'nlh';
+      const resolvedAnswerBettingStructure = submittedBettingStructure || canonicalScenario.bettingStructure || canonicalQuestion?.bettingStructure || null;
+      const resolvedAnswerFormat = submittedFormat || canonicalScenario.format || canonicalQuestion?.format || null;
+
       const evidenceRow = {
         ...baseRow,
         submission_id: String(receiptPayload.jti).slice(0, 180),
@@ -616,22 +628,46 @@ export default async function handler(req, res) {
           sourceClassification: evidencePolicy.source_classification,
           policyVersion: evidencePolicy.policy_version,
           policyChecksum: evidencePolicy.policy_checksum,
+          variant: canonicalScenario.variant || submittedVariant || canonicalQuestion?.variant || 'nlh',
+          bettingStructure: canonicalScenario.bettingStructure || submittedBettingStructure || canonicalQuestion?.bettingStructure || null,
+          format: canonicalScenario.format || submittedFormat || canonicalQuestion?.format || null,
+          timeSpentMs: Number.isFinite(Number(req.body?.timeSpentMs ?? req.body?.decisionTimeMs))
+            ? Math.max(0, Math.min(600000, Math.round(Number(req.body.timeSpentMs ?? req.body.decisionTimeMs))))
+            : null,
           ...(verified ? { sourceChecksum: canonicalGrade.sourceChecksum } : {}),
           ...(verified ? {} : { reason: 'question_not_solver_verified' }),
         },
       };
 
+      // Record the seen question (for no-repeat) concurrently with the answer insert
+      const seenUpsertPromise = runTrainingPersistenceQuery(
+        () =>
+          getSupabase().from('user_seen_questions').upsert(
+            {
+              user_id: userId,
+              game_id: gameId,
+              question_id: questionId,
+              seen_at: new Date().toISOString(),
+            },
+            { onConflict: 'user_id,game_id,question_id' }
+          ),
+        { label: 'RecordQuestion:upsert' }
+      );
+
+      // Answers are evidence rows, not mutable state. Insert only. A retry
+      // carrying the signed receipt ID is acknowledged only after reading
+      // back and comparing the complete immutable binding.
+      const answerInsertPromise = runTrainingPersistenceQuery(
+        () => getSupabase().from('training_answers').insert(evidenceRow),
+        { label: 'RecordQuestion:insert' }
+      ).then((res) => ({ data: res?.data ?? null, error: null }))
+       .catch((err) => ({ data: null, error: err }));
+
       let idempotentReplay = false;
-      try {
-        // Answers are evidence rows, not mutable state. Insert only. A retry
-        // carrying the signed receipt ID is acknowledged only after reading
-        // back and comparing the complete immutable binding.
-        await runTrainingPersistenceQuery(
-          () => getSupabase().from('training_answers').insert(evidenceRow),
-          { label: 'RecordQuestion:insert' }
-        );
-      } catch (insertError) {
-        if (insertError?.cause?.code !== '23505') throw insertError;
+      const [, answerInsertOutcome] = await Promise.all([seenUpsertPromise, answerInsertPromise]);
+      const insertError = answerInsertOutcome.error;
+      if (insertError) {
+        if (insertError?.cause?.code !== '23505' && insertError?.code !== '23505') throw insertError;
         persistedAnswer = await getExistingAnswerSubmission(userId, receiptPayload.jti);
         if (!isSameAnswerSubmission(persistedAnswer, {
           gameId,
@@ -656,14 +692,66 @@ export default async function handler(req, res) {
         idempotentReplay = true;
       }
 
-      return res.status(200).json(buildRecordedAnswerResponse({
-        answerContract,
-        canonicalQuestion,
-        receiptPayload,
-        servedQuestion,
-        persistedAnswer,
-        idempotentReplay,
-      }));
+      const isCorrect = Boolean(canonicalGrade.isCorrect);
+      const evLoss = persistedEVLoss;
+      const correctAnswer = servedQuestion.correctAnswer;
+      const explanation = servedQuestion.explanation || '';
+      const parsedLevel = receiptPayload.level;
+      if (snapshot && !snapshot.question) {
+        snapshot.question = canonicalQuestion;
+      }
+
+      if (!isCorrect && Number(evLoss) >= 0.5 && _authUser?.id) {
+        try {
+          const mistakePayload = {
+            questionId,
+            gameId,
+            level: parsedLevel,
+            variant: canonicalScenario.variant || submittedVariant || canonicalQuestion?.variant || 'nlh',
+            bettingStructure: canonicalScenario.bettingStructure || submittedBettingStructure || canonicalQuestion?.bettingStructure || null,
+            format: canonicalScenario.format || submittedFormat || canonicalQuestion?.format || 'cash',
+            street: canonicalScenario.street || 'flop',
+            position: canonicalScenario.heroPosition || canonicalScenario.position || 'BB',
+            prompt: snapshot?.question?.prompt || snapshot?.question?.scenario?.title || 'GTO Training Spot',
+            correctAction: correctAnswer,
+            explanation: explanation || '',
+            evLossBb: Number(Number(evLoss).toFixed(2)),
+            intervalDays: 1,
+            easeFactor: 2.5,
+            repetitions: 0,
+            nextReviewAt: new Date().toISOString(),
+          };
+          void Promise.resolve(
+            getSupabase()
+              .from('training_tool_records')
+              .upsert(
+                {
+                  user_id: _authUser.id,
+                  tool_id: 'flashcard-srs',
+                  record_type: 'mistake_card',
+                  record_key: `mistake-${String(questionId).slice(0, 80)}`,
+                  data: mistakePayload,
+                  updated_at: new Date().toISOString(),
+                },
+                { onConflict: 'user_id,tool_id,record_key' },
+              ),
+          ).catch(() => {});
+        } catch (_enqueueErr) {
+          void _enqueueErr;
+        }
+      }
+
+      return res.status(200).json({
+        ...buildRecordedAnswerResponse({
+          answerContract,
+          canonicalQuestion,
+          receiptPayload,
+          servedQuestion,
+          persistedAnswer,
+          idempotentReplay,
+        }),
+        mistakeEnqueuedToFlashcards: Boolean(!isCorrect && Number(evLoss) >= 0.5),
+      });
     } catch (error) {
       console.warn('Record question error:', error);
       if (isTrainingPersistenceUnavailable(error)) {

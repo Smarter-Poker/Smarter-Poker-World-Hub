@@ -15,8 +15,8 @@ import React, { useState, useCallback, useMemo } from 'react';
 const SIZINGS = [
   { id: 'third', label: '33%', fraction: 0.33, color: '#22c55e' },
   { id: 'half', label: '50%', fraction: 0.50, color: '#3b82f6' },
-  { id: 'twothirds', label: '67%', fraction: 0.67, color: '#8b5cf6' },
-  { id: 'pot', label: '100%', fraction: 1.00, color: '#f59e0b' },
+  { id: 'twothirds', label: '67%', fraction: 0.67, color: '#86daff' },
+  { id: 'pot', label: '100%', fraction: 1.00, color: '#86daff' },
   { id: 'overbet', label: '150%+', fraction: 1.50, color: '#ef4444' },
 ];
 
@@ -215,19 +215,19 @@ export default function SizingTrainer() {
         <div style={{ display: 'flex', gap: 20, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
           <div>
             <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Your Hand</div>
-            <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, fontFamily: 'monospace', letterSpacing: 2 }}>
+            <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', letterSpacing: 2 }}>
               {scenario.hand}
             </div>
           </div>
           <div>
             <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Board</div>
-            <div style={{ color: '#cbd5e1', fontSize: 18, fontWeight: 700, fontFamily: 'monospace', letterSpacing: 1 }}>
+            <div style={{ color: '#cbd5e1', fontSize: 18, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', letterSpacing: 1 }}>
               {scenario.board}
             </div>
           </div>
           <div>
             <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Pot</div>
-            <div style={{ color: '#f59e0b', fontSize: 18, fontWeight: 700 }}>{scenario.pot}bb</div>
+            <div style={{ color: '#86daff', fontSize: 18, fontWeight: 700 }}>{scenario.pot}bb</div>
           </div>
         </div>
 
@@ -258,7 +258,7 @@ export default function SizingTrainer() {
             return (
               <button key={s.id} onClick={() => handleSelect(s.id)} disabled={selectedSizing !== null}
                 style={{
-                  flex: 1, padding: '12px 8px', borderRadius: 8, border: 'none',
+                  flex: 1, padding: '12px 8px', borderRadius: 8,
                   cursor: selectedSizing !== null ? 'default' : 'pointer',
                   background: showResult
                     ? isCorrect

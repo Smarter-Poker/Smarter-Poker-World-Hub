@@ -26,9 +26,12 @@ import { fileURLToPath } from 'node:url';
 import { normaliseScan, routeScan } from '../src/lib/bankroll/receiptRouting.mjs';
 import { ledgerEntryFromReceipt, partitionForBulkFiling, w2gRowFromReceipt } from '../src/lib/bankroll/receiptInbox.mjs';
 import { hashFromLuma, hammingDistance, duplicateOf, DUPLICATE_MAX_DISTANCE } from '../src/lib/bankroll/receiptHash.mjs';
+import { BANKROLL_MANAGER_PAGE, bankrollManagerSource } from './helpers/bankroll-manager-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+// The page reads as itself plus its section modules (the 2026-11-28 split;
+// __tests__/helpers/bankroll-manager-source.mjs).
+const read = (rel) => (rel === BANKROLL_MANAGER_PAGE ? bankrollManagerSource() : fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const code = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 const PAGE = 'pages/hub/bankroll-manager.js';
@@ -167,9 +170,10 @@ test('the page files each one and marks it, and a failure leaves the rest waitin
 
 test('an unknown view is the dashboard, not a blank page', () => {
     const src = code(PAGE);
-    assert.match(src, /SIDEBAR_SECTIONS\.some\(\(s\) => s\.id === requestedView && !s\.action\)/);
-    const block = src.slice(src.indexOf("if (requestedView === 'log-session')"), src.indexOf('if (router.query.type)'));
-    assert.equal((block.match(/setActiveSection\('dashboard'\)/g) || []).length, 2, 'log-session and anything unknown both land on the dashboard');
+    const resolver = src.slice(src.indexOf('function resolveBankrollView('), src.indexOf('const ACCOUNTING_CATEGORIES'));
+    assert.match(resolver, /SIDEBAR_SECTIONS\.find\(item => item\.id === requestedView\)/);
+    assert.match(resolver, /Object\.hasOwn\(MENU_SECTION_TITLES, requestedView\) \? requestedView : 'dashboard'/);
+    assert.match(src, /if \(requestedView === 'log-session'\) \{\s*void handleLogClick\(\)/);
 });
 
 test('Saved Receipts is reachable from the sidebar, and waiting receipts are visible from it', () => {

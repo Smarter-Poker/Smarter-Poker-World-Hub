@@ -71,7 +71,10 @@ import InvoicePaymentsPanel from '../../src/components/messenger/InvoicePayments
 import StatementsPanel from '../../src/components/messenger/StatementsPanel';
 import AccountingConversationIntroduction from '../../src/components/messenger/AccountingConversationIntroduction';
 import { getTheme } from '../../src/components/messenger/MessengerTheme';
-import { encodeMessageMedia } from '../../src/lib/messenger/messageMedia.mjs';
+import { encodeMessageMedia, extractSharedThreadMedia, formatReplyQuote, isStructuredMessageContent, mediaThumbnailUrl, resolveUploadMedia, resolveVoiceUploadMeta, stripForwardPrefix, videoPreviewUrl } from '../../src/lib/messenger/messageMedia.mjs';
+import { prepareMessengerUploadFile, uploadFileWithProgress } from '../../src/lib/messenger/mediaUpload';
+import MediaViewer from '../../src/components/messenger/MediaViewer';
+import { messengerPreviewText } from '../../src/lib/messengerPreview.mjs';
 
 // Default light theme (overridden at component level)
 let C = getTheme(false);
@@ -210,15 +213,19 @@ const EmptyConversationState = dynamic(
 // we attach onerror to recover, and we wrap the whole thing in try/catch so a
 // favicon failure can never take down the page.
 let _faviconImg = null;
+// The site's tab icon (pages/_app.js). There is no /favicon.ico on this site,
+// so the badge used to draw on its blank fallback and clearing it pointed the
+// tab at a 404 (pre-merge internal link check, 2026-11-28).
+const SITE_FAVICON = '/icons/smarter-king-192.png';
 function updateFaviconBadge(count) {
     if (typeof document === 'undefined') return;
     try {
         const link = document.querySelector("link[rel*='icon']") || document.createElement('link');
-        link.type = 'image/x-icon';
-        link.rel = 'shortcut icon';
+        link.type = 'image/png';
+        link.rel = 'icon';
 
         if (count <= 0) {
-            link.href = '/favicon.ico';
+            link.href = SITE_FAVICON;
             if (!link.parentNode) document.head.appendChild(link);
             return;
         }
@@ -232,7 +239,7 @@ function updateFaviconBadge(count) {
         if (!_faviconImg) {
             _faviconImg = new window.Image();
             _faviconImg.onerror = () => { _faviconImg = null; };
-            _faviconImg.src = '/favicon.ico';
+            _faviconImg.src = SITE_FAVICON;
         }
 
         const draw = () => {
@@ -408,6 +415,10 @@ function MessengerPage() {
     const [onlineUsers, setOnlineUsers] = useState(new Set());
     const [friends, setFriends] = useState([]); // Friends list for quick access
     const [showUserInfo, setShowUserInfo] = useState(false);
+    const [stagedMediaFile, setStagedMediaFile] = useState(null);
+    const [isDragOverChat, setIsDragOverChat] = useState(false);
+    const [galleryViewerItem, setGalleryViewerItem] = useState(null);
+    const dragDepthRef = useRef(0);
     // Editing State
     const [editingMessage, setEditingMessage] = useState(null); // message being edited
     const [editText, setEditText] = useState('');
@@ -657,10 +668,20 @@ function MessengerPage() {
         return () => window.removeEventListener('resize', check);
     }, []);
 
+    // Reset per-conversation overlay state whenever the active thread changes.
+    useEffect(() => {
+        setShowUserInfo(false);
+        setStagedMediaFile(null);
+        setIsDragOverChat(false);
+        setGalleryViewerItem(null);
+        dragDepthRef.current = 0;
+    }, [activeConversation?.id]);
+
     // Phase 3: Keyboard shortcuts (Escape closes panels)
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') {
+                if (galleryViewerItem) { setGalleryViewerItem(null); return; }
                 if (showUserInfo) { setShowUserInfo(false); return; }
                 if (showMessageSearch) { setShowMessageSearch(false); return; }
                 if (forwardingMessage) { setForwardingMessage(null); return; }
@@ -673,7 +694,7 @@ function MessengerPage() {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [showUserInfo, showMessageSearch, forwardingMessage, editingMessage, replyToMessage, menuOpen, isMobile, activeConversation]);
+    }, [galleryViewerItem, showUserInfo, showMessageSearch, forwardingMessage, editingMessage, replyToMessage, menuOpen, isMobile, activeConversation]);
 
     // NOTE: Identity-switch reload effect is placed AFTER loadConversationsRef declaration below
 
@@ -1547,7 +1568,7 @@ function MessengerPage() {
             setConnectionStatus('connected');
             setClubAccess({ userId, clubs: Array.isArray(result.clubs) ? result.clubs : [] });
             setConversations(result.conversations);
-            setWorkspaceUnread({ key: requestKey, counts: result.unreadCounts, attentionCounts: result.attentionCounts });
+            setWorkspaceUnread({ key: requestKey, counts: result.unreadCounts, attentionCounts: result.attentionCounts, noticeBoardUnread: result.noticeBoardUnread });
             setFeedOlder({ key: requestKey, hasOlder: result.hasOlder === true, olderWindow: Number(result.olderWindow) || 0, loading: false });
             setInboxError(null);
         } catch (error) {
@@ -2150,7 +2171,7 @@ function MessengerPage() {
         sendLockRef.current = sendOwner;
         let finalContent = content.trim();
         if (replyToMessage) {
-            const replyText = (replyToMessage.content || replyToMessage.text || '').replace(/\[REPLY:[^\]]+\]\s*/, '').slice(0, 80);
+            const replyText = formatReplyQuote(replyToMessage.content || replyToMessage.text || '', 80);
             finalContent = `[REPLY:${replyText}] ${finalContent}`;
         }
         const conversationId = activeConversation.id;
@@ -2291,6 +2312,7 @@ function MessengerPage() {
 
     // Handle message editing (inline edit → API call)
     const handleEditMessage = async (message) => {
+        if (!message || isStructuredMessageContent(message.content || '')) return;
         setEditingMessage(message);
         setEditText(message.content);
     };
@@ -2389,8 +2411,8 @@ function MessengerPage() {
                 setToast({ type: 'info', message: 'Call Receipts Cannot Be Forwarded' });
                 return;
             }
-            rawContent = rawContent.replace(/^\[REPLY:[^\]]+\]\s*/, '');
-            const content = rawContent.trim() ? `[Forwarded] ${rawContent.trim()}` : '[Forwarded Message]';
+            rawContent = stripForwardPrefix(rawContent.replace(/^\[REPLY:[^\]]+\]\s*/, ''));
+            const content = rawContent ? `[Forwarded] ${rawContent}` : '[Forwarded Message]';
             const receipt = await queueMessengerSend(content, { actorId, conversationId: targetConversation.id });
             if (receipt && current()) {
                 setToast({ type: 'success', message: `Message Forwarded To ${targetConversation.otherUser?.display_name || targetConversation.otherUser?.username || 'Conversation'}` });
@@ -2426,14 +2448,24 @@ function MessengerPage() {
 
     // Uploads retain their original account, destination and club identity. Only
     // the final URL enters a durable send operation; a blob preview is not retryable.
-    const uploadMessengerAttachment = async (file, { fileName, mimeType, contentForUrl, timeoutMs }) => {
+    const uploadMessengerAttachment = async (file, {
+        kind = 'image',
+        fileName,
+        mimeType,
+        contentForUrl,
+        extraMetadata = null,
+        onProgress,
+        signal,
+        timeoutMs,
+    }) => {
         if (!user || !activeConversation || !file) return;
         const actorId = user.id;
         const conversationId = activeConversation.id;
         const generation = authGenerationRef.current;
         const scope = workspaceRef.current;
         const requestId = crypto.randomUUID();
-        const metadata = getClubMetadata();
+        const clubMeta = getClubMetadata();
+        const metadata = extraMetadata ? { ...(clubMeta || {}), ...extraMetadata } : clubMeta;
         const profile = isClubMode && clubPage
             ? { id: actorId, username: clubPage.name, avatar_url: clubPage.avatar_url, is_club_identity: true, club_id: clubPage.id }
             : { id: actorId, username: user.username || user.user_metadata?.username, avatar_url: user.avatar_url || user.user_metadata?.avatar_url };
@@ -2444,11 +2476,11 @@ function MessengerPage() {
         if (!previewContent) {
             URL.revokeObjectURL(blobUrl);
             setToast({ type: 'error', message: 'That File Could Not Be Attached' });
-            return;
+            return { ok: false, aborted: false };
         }
         const tempId = `temp-${requestId}`;
         setMessages(previous => [...previous, { id: tempId, request_id: requestId, conversation_id: conversationId,
-            content: previewContent, created_at: new Date().toISOString(), sender_id: actorId,
+            content: previewContent, media_metadata: metadata, created_at: new Date().toISOString(), sender_id: actorId,
             profiles: profile, status: 'sending' }]);
         setToast({ type: 'info', message: 'Uploading...' });
         try {
@@ -2456,55 +2488,85 @@ function MessengerPage() {
             const response = await authedFetch('/api/social/upload-url', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ fileName, fileSize: file.size, mimeType, folder: 'messages', prefix: actorId }),
+                signal,
             });
             const upload = await response.json();
             if (!response.ok || !upload.success || !upload.signedUrl || !upload.publicUrl) throw new Error('Upload Could Not Be Started');
-            if (!sameAccount()) return;
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), timeoutMs);
-            try {
-                const result = await fetch(upload.signedUrl, { method: 'PUT', headers: { 'Content-Type': mimeType }, body: file, signal: controller.signal });
-                if (!result.ok) throw new Error('Upload Did Not Complete');
-            } finally { clearTimeout(timeout); }
-            if (!sameAccount()) return;
+            if (!sameAccount()) return { ok: false, aborted: true };
+            await uploadFileWithProgress(file, upload, {
+                kind,
+                mimeType,
+                accessToken: token,
+                onProgress,
+                signal,
+                timeoutMs,
+            });
+            if (!sameAccount()) return { ok: false, aborted: true };
             const sendContent = contentForUrl(upload.publicUrl);
             if (!sendContent) throw new Error('Upload Produced An Unusable Address');
-            await queueMessengerSend(sendContent, { actorId, conversationId, requestId, metadata, profile });
+            let recorded = false;
+            await queueMessengerSend(sendContent, {
+                actorId, conversationId, requestId, metadata, profile,
+                onRecorded: () => { recorded = true; },
+            });
+            if (!recorded && current()) {
+                setMessages(previous => current() ? previous.filter(message => message.id !== tempId) : previous);
+            }
+            return { ok: recorded, aborted: false };
         } catch (error) {
+            const aborted = error?.name === 'AbortError';
             if (current()) {
                 setMessages(previous => current() ? previous.filter(message => message.id !== tempId) : previous);
-                setToast({ type: 'error', message: 'Upload Failed. Select The File Again To Retry.' });
+                if (aborted) {
+                    setToast({ type: 'info', message: 'Upload Cancelled' });
+                } else {
+                    setToast({ type: 'error', message: 'Upload Failed. Press Send To Retry.' });
+                }
             }
+            return { ok: false, aborted };
         } finally {
             URL.revokeObjectURL(blobUrl);
         }
     };
 
-    // Handle media (photo/video) upload.
-    const handleMediaUpload = async (file) => {
-        if (!user || !activeConversation || !file) return;
-        const isImage = file.type.startsWith('image/');
-        const isVideo = file.type.startsWith('video/');
-        if (!isImage && !isVideo) {
+    // Handle media (photo/video) upload with HEIC conversion, dimension capture, and TUS video resume.
+    const handleMediaUpload = async (file, { caption = '', onProgress, signal } = {}) => {
+        if (!user || !activeConversation || !file) return { ok: false, aborted: false };
+        const prepared = await prepareMessengerUploadFile(file);
+        if (!prepared) {
             setToast({ type: 'error', message: 'Only Images And Videos Are Supported' });
-            return;
+            return { ok: false, aborted: false };
         }
+        const isVideo = prepared.kind === 'video';
         const maxSize = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
-        if (file.size > maxSize) {
+        if (prepared.file.size > maxSize) {
             setToast({ type: 'error', message: `File Too Large. Max ${isVideo ? '50MB' : '10MB'}` });
-            return;
+            return { ok: false, aborted: false };
         }
-        return uploadMessengerAttachment(file, {
-            fileName: file.name || `media_${Date.now()}.${isVideo ? 'mp4' : 'jpg'}`,
-            mimeType: file.type || (isVideo ? 'video/mp4' : 'image/jpeg'),
-            contentForUrl: url => encodeMessageMedia({ kind: isImage ? 'image' : 'video', url }), timeoutMs: 5 * 60 * 1000,
+        if (prepared.heicUnsupportedInBrowser) {
+            setToast({ type: 'info', message: 'Uploading Original HEIC File. Use JPG Or PNG For All Browsers.' });
+        }
+        const extraMetadata = prepared.width && prepared.height
+            ? { media_width: prepared.width, media_height: prepared.height }
+            : null;
+        return uploadMessengerAttachment(prepared.file, {
+            kind: prepared.kind,
+            fileName: prepared.fileName,
+            mimeType: prepared.mimeType,
+            contentForUrl: url => encodeMessageMedia({ kind: prepared.kind, url, caption }),
+            extraMetadata,
+            onProgress,
+            signal,
+            timeoutMs: isVideo ? 10 * 60 * 1000 : 5 * 60 * 1000,
         });
     };
 
     const handleVoiceSend = async (audioBlob, durationSeconds) => {
-        if (!user || !activeConversation || !audioBlob) return;
+        if (!user || !activeConversation || !audioBlob) return { ok: false, aborted: false };
+        const voiceMeta = resolveVoiceUploadMeta(audioBlob.type);
         return uploadMessengerAttachment(audioBlob, {
-            fileName: `voice_${Date.now()}.webm`, mimeType: 'audio/webm',
+            kind: 'audio',
+            fileName: `voice_${Date.now()}.${voiceMeta.ext}`, mimeType: voiceMeta.mimeType,
             contentForUrl: url => encodeMessageMedia({ kind: 'audio', url, duration: durationSeconds }), timeoutMs: 60000,
         });
     };
@@ -2533,7 +2595,7 @@ function MessengerPage() {
         }, 300);
     }, [user]);
 
-    const handleStartConversation = async (otherUser) => {
+    const handleStartConversation = async (otherUser, prefillText = '') => {
         if (!user) return;
         setSearchQuery('');
         setSearchResults([]);
@@ -2585,6 +2647,9 @@ function MessengerPage() {
             });
 
             handleSelectConversation(convToSelect);
+            if (typeof prefillText === 'string' && prefillText.trim()) {
+                editContinuity(convId, 'draft', { text: prefillText.trim(), replyToId: null });
+            }
 
             // Show toast if this is a message request (non-friend)
             if (isRequest) {
@@ -2752,8 +2817,10 @@ function MessengerPage() {
 
     const enterClubWorkspace = (club, folder = 'messages') => {
         if (!club || !joinedClubs.some(c => c.id === club.id)) return;
-        setWorkspaceSelection({ clubId: club.id, folder: ['invoices', 'statements', 'notice-board'].includes(folder) ? folder : 'messages' });
-        if (['statements', 'notice-board'].includes(folder)) setShowSidebar(false);
+        const normalizedFolder = ['invoices', 'statements', 'notice-board'].includes(folder) ? folder : 'messages';
+        const safeFolder = normalizedFolder === 'notice-board' && club.canAccessNoticeBoard === false ? 'messages' : normalizedFolder;
+        setWorkspaceSelection({ clubId: club.id, folder: safeFolder });
+        if (['statements', 'notice-board'].includes(safeFolder)) setShowSidebar(false);
         const page = club.canManage && ownedPages.find(p => p.id === club.pageId);
         if (page) switchToClub(page);
         else switchToPersonal();
@@ -2773,35 +2840,8 @@ function MessengerPage() {
         enterClubWorkspace(entry.club, entry.folder);
     }, [user?.id, joinedClubs, router.query.clubId, router.query.forceIdentity, router.query.folder, router.query.conversation]);
 
-    /*
-     * ITEM 13 (2026-09-08): next.config.js redirects /hub/live-help to
-     * /hub/messenger?chat=jarvis, and nothing here read `chat` - so the
-     * redirect dropped you on the plain inbox. Jarvis is reachable only
-     * through handleSelectConversation's isJarvis branch, which nothing
-     * triggered from the URL.
-     */
-    const jarvisOpenedRef = useRef(false);
-    useEffect(() => {
-        if (router.query.chat !== 'jarvis' || jarvisOpenedRef.current) return;
-        jarvisOpenedRef.current = true;
-        // The SAME object the sidebar's Jarvis row builds. A thinner one leaves
-        // the thread header without an otherUser and leaves the active-id
-        // highlight ('jarvis-ai') pointing at nothing.
-        handleSelectConversation({
-            id: 'jarvis-ai',
-            isJarvis: true,
-            otherUser: {
-                id: 'jarvis',
-                username: 'jarvis',
-                display_name: 'Jarvis',
-                full_name: 'Jarvis',
-                avatar_url: null,
-            },
-            last_message_preview: 'Your Poker AI Assistant',
-            last_message_at: new Date().toISOString(),
-            unreadCount: 0,
-        });
-    }, [router.query.chat]);
+    // Jarvis was removed from Messenger (owner, 2026-11-27): no sidebar row
+    // and no ?chat=jarvis deep link. /hub/live-help now lands on the inbox.
 
     // Calls run app-wide in src/components/calls/CallProvider.jsx (2026-10-31):
     // they ring on every page, survive a hang-up, time out, and write exactly
@@ -3088,7 +3128,7 @@ function MessengerPage() {
                             : continuity.saved.length === 0 ? <p>No Saved Messages Yet</p> : continuity.saved.map(item => <div key={item.messageId} style={{ marginBottom: 12 }}>
                                 <button type="button" aria-label="Open Saved Message" disabled={!item.message || item.message.is_deleted} onClick={() => openSavedMessage(item)}
                                     style={{ border: 0, background: 'none', color: C.text, textAlign: 'left', cursor: 'pointer', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                    {item.message && !item.message.is_deleted ? (item.message.content || 'Saved Message').slice(0, 120) : 'Message Is No Longer Available'}
+                                    {item.message && !item.message.is_deleted ? (messengerPreviewText(item.message.content || '', 120) || 'Saved Message') : 'Message Is No Longer Available'}
                                 </button>
                                 <button type="button" aria-label="Remove Saved Message" onClick={() => continuity.write(item.conversationId, 'saved', { messageId: item.messageId, saved: false })}
                                     style={continuityButtonStyle}>Remove</button>
@@ -3151,6 +3191,8 @@ function MessengerPage() {
                         unreadCounts={workspaceUnread?.key === workspaceKey ? workspaceUnread.counts : messengerUnread?.clubs?.[workspaceSelection.clubId]}
                         attentionCounts={workspaceUnread?.key === workspaceKey ? workspaceUnread.attentionCounts : null}
                         clubUnread={messengerUnread?.clubs}
+                        noticeBoardUnread={workspaceUnread?.key === workspaceKey ? workspaceUnread.noticeBoardUnread : messengerUnread?.noticeBoard?.[workspaceSelection.clubId]}
+                        clubNoticeUnread={messengerUnread?.noticeBoard}
                         onEnter={enterClubWorkspace} onExit={leaveClubWorkspace}
                         onFolder={folder => { setWorkspaceSelection(prev => ({ ...prev, folder })); if (['statements', 'notice-board'].includes(folder)) setShowSidebar(false); }} />
                     {loading && <div role="status" style={{ padding: 12, color: C.textSec }}>Loading Inbox...</div>}
@@ -3248,6 +3290,7 @@ function MessengerPage() {
                                             conv.otherUser?.id
                                             || conv.participants?.find(p => p.id !== user.id)?.id
                                         )}
+                                        draftText={continuity.state(conv.id).draft?.text || conv.draftPreview || ''}
                                         onBlock={handleToggleBlock}
                                         theme={C}
                                         onPin={handleTogglePin}
@@ -3373,7 +3416,7 @@ function MessengerPage() {
                                                         textOverflow: 'ellipsis',
                                                         whiteSpace: 'nowrap',
                                                     }}>
-                                                        {hit.content}
+                                                        {messengerPreviewText(hit.content || '', 120)}
                                                     </div>
                                                 </button>
                                             );
@@ -3393,93 +3436,7 @@ function MessengerPage() {
                         display: 'flex',
                         flexDirection: 'column',
                     }}>
-                        {/* Jarvis AI - Locked at Bottom (above Report Bug) */}
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={spKeyActivate}
-                            onClick={() => handleSelectConversation({
-                                id: 'jarvis-ai',
-                                isJarvis: true,
-                                otherUser: {
-                                    id: 'jarvis',
-                                    username: 'jarvis',
-                                    display_name: 'Jarvis',
-                                    full_name: 'Jarvis',
-                                    avatar_url: null
-                                },
-                                last_message_preview: 'Your Poker AI Assistant',
-                                last_message_at: new Date().toISOString(),
-                                unreadCount: 0
-                            })}
-                            style={{
-                                padding: '12px 16px',
-                                cursor: 'pointer',
-                                background: activeConversation?.id === 'jarvis-ai'
-                                    ? 'linear-gradient(135deg, rgba(0, 212, 255, 0.15), rgba(0, 150, 255, 0.1))'
-                                    : '#2a2a2a',
-                                borderBottom: `1px solid ${C.border}`,
-                                borderLeft: activeConversation?.id === 'jarvis-ai' ? '3px solid #00D4FF' : '3px solid transparent',
-                                transition: 'all 0.2s',
-                                position: 'relative'
-                            }}
-                            onMouseEnter={e => {
-                                if (activeConversation?.id !== 'jarvis-ai') {
-                                    e.currentTarget.style.background = 'rgba(0, 212, 255, 0.05)';
-                                }
-                            }}
-                            onMouseLeave={e => {
-                                if (activeConversation?.id !== 'jarvis-ai') {
-                                    e.currentTarget.style.background = '#2a2a2a';
-                                }
-                            }}
-                        >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                {/* Jarvis Avatar */}
-                                <Image src="/images/jarvis-avatar.webp" alt="Jarvis AI" width={48} height={48} style={{
-                                    width: 48,
-                                    height: 48,
-                                    borderRadius: '50%',
-                                    objectFit: 'cover',
-                                    boxShadow: '0 2px 8px rgba(0, 212, 255, 0.3)',
-                                    border: '2px solid #00D4FF',
-                                    position: 'relative'
-                                }} />
-                                {/* Always Online Indicator */}
-                                <div style={{
-                                    position: 'absolute',
-                                    bottom: 0,
-                                    left: 36,
-                                    width: 14,
-                                    height: 14,
-                                    borderRadius: '50%',
-                                    background: C.green,
-                                    border: '2px solid white'
-                                }} />
-
-                                {/* Jarvis Info */}
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{
-                                        marginBottom: 4
-                                    }}>
-                                        <span style={{
-                                            fontWeight: 600,
-                                            fontSize: 15,
-                                            color: '#00D4FF'
-                                        }}>Jarvis</span>
-                                    </div>
-                                    <div style={{
-                                        fontSize: 13,
-                                        color: '#00D4FF',
-                                        lineHeight: 1.3,
-                                        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                                    }}>
-                                        Your Personal Smarter.Poker Coach - Always Online Always Available! Ask Me Anything...
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
+                        {/* Jarvis was removed from Messenger (owner, 2026-11-27). */}
                         <div style={{
                             padding: 12,
                             textAlign: 'center',
@@ -3495,7 +3452,39 @@ function MessengerPage() {
                 {/* ════════════════════════════════════════════════════════
                     RIGHT PANEL - Chat Window
                     ════════════════════════════════════════════════════════ */}
-                <main style={{
+                <main
+                    onDragEnter={(e) => {
+                        if (!activeConversation || activeConversation.isJarvis) return;
+                        if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+                        e.preventDefault();
+                        dragDepthRef.current += 1;
+                        setIsDragOverChat(true);
+                    }}
+                    onDragOver={(e) => {
+                        if (!activeConversation || activeConversation.isJarvis) return;
+                        if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+                        e.preventDefault();
+                        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+                    }}
+                    onDragLeave={(e) => {
+                        if (!activeConversation || activeConversation.isJarvis) return;
+                        e.preventDefault();
+                        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+                        if (dragDepthRef.current === 0) setIsDragOverChat(false);
+                    }}
+                    onDrop={(e) => {
+                        if (!activeConversation || activeConversation.isJarvis) return;
+                        e.preventDefault();
+                        dragDepthRef.current = 0;
+                        setIsDragOverChat(false);
+                        const dropped = Array.from(e.dataTransfer?.files || []).find(f => resolveUploadMedia(f));
+                        if (dropped) {
+                            setStagedMediaFile(dropped);
+                        } else if ((e.dataTransfer?.files?.length || 0) > 0) {
+                            setToast({ type: 'error', message: 'Only Images And Videos Are Supported' });
+                        }
+                    }}
+                    style={{
                     flex: 1,
                     minHeight: 0,
                     minWidth: 0,
@@ -3504,6 +3493,28 @@ function MessengerPage() {
                     background: C.card,
                     position: 'relative', // Phase 3 BUGFIX: anchor for scroll-to-bottom FAB
                 }}>
+                    {isDragOverChat && activeConversation && !activeConversation.isJarvis && (
+                        <div
+                            data-chat-drop-overlay
+                            style={{
+                                position: 'absolute',
+                                inset: 12,
+                                zIndex: 120,
+                                borderRadius: 16,
+                                border: `2px dashed ${C.blue}`,
+                                background: isDarkMode ? 'rgba(24, 25, 26, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 8,
+                                pointerEvents: 'none',
+                            }}
+                        >
+                            <div style={{ fontSize: 18, fontWeight: 700, color: C.blue }}>Drop Photo Or Video To Attach</div>
+                            <div style={{ fontSize: 13, color: C.textSec }}>Preview And Add An Optional Caption Before Sending</div>
+                        </div>
+                    )}
                     {
                         workspaceSelection.folder === 'statements' && selectedClub ? (
                             <StatementsPanel key={`${user.id}:${selectedClub.id}`} club={selectedClub} userId={user.id} theme={C}
@@ -3511,7 +3522,24 @@ function MessengerPage() {
                                 onOpen={id => resolveConversationRef.current(id)} />
                         ) : workspaceSelection.folder === 'notice-board' && selectedClub ? (
                             <NoticeBoard key={`${user.id}:${selectedClub.id}`} club={selectedClub} userId={user.id} theme={C}
-                                onBack={() => { setWorkspaceSelection(prev => ({ ...prev, folder: 'messages' })); setShowSidebar(true); }} />
+                                initialNoticeId={typeof router.query.noticeId === 'string' ? router.query.noticeId : null}
+                                initialOpenThread={router.query.openThread === '1'}
+                                onBack={() => { setWorkspaceSelection(prev => ({ ...prev, folder: 'messages' })); setShowSidebar(true); }}
+                                onMarkRead={() => {
+                                    setWorkspaceUnread(prev => prev && prev.key === workspaceKey ? { ...prev, noticeBoardUnread: 0 } : prev);
+                                    refreshUnread?.();
+                                    broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
+                                }}
+                                onMessageMember={(member, prefillText) => {
+                                    if (!member?.user_id || member.user_id === user.id) return;
+                                    setWorkspaceSelection(prev => ({ ...prev, folder: 'messages' }));
+                                    handleStartConversation({
+                                        id: member.user_id,
+                                        username: member.username || member.display_name,
+                                        display_name: member.display_name || member.username,
+                                        avatar_url: member.avatar_url || null,
+                                    }, prefillText || '');
+                                }} />
                         ) : activeConversation ? (
                             <>
                                 {/* Chat Header */}
@@ -3605,14 +3633,15 @@ function MessengerPage() {
                                             }}><VideoIcon size={22} /></button>
                                             </>
                                         )}
-                                        {/* User Info had no panel behind it and did nothing; it opens the profile. */}
-                                        {!activeConversation.isAccounting && !activeConversation.is_group && otherUser?.username && <button
-                                            onClick={() => router.push(`/hub/user/${encodeURIComponent(otherUser.username)}`)}
-                                            title="View Profile"
+                                        {!activeConversation.isJarvis && <button
+                                            type="button"
+                                            onClick={() => setShowUserInfo(prev => !prev)}
+                                            title="Conversation Info And Shared Media"
                                             aria-label="User Info"
+                                            aria-expanded={showUserInfo}
                                             style={{
                                                 width: 40, height: 40, borderRadius: '50%', flexShrink: 0, touchAction: 'manipulation',
-                                                background: 'transparent', border: 'none', cursor: 'pointer',
+                                                background: showUserInfo ? C.bg : 'transparent', border: 'none', cursor: 'pointer',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             }}><InfoIcon size={20} /></button>}
                                     </div>
@@ -3706,7 +3735,7 @@ function MessengerPage() {
                                                             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                                                         >
                                                             <div style={{ fontSize: 13, color: C.text, marginBottom: 2 }}>
-                                                                {result.content.slice(0, 80)}{result.content.length > 80 ? '...' : ''}
+                                                                {messengerPreviewText(result.content || '', 80)}
                                                             </div>
                                                             <div style={{ fontSize: 11, color: C.textSec }}>
                                                                 {timeAgo(result.created_at)}
@@ -3966,7 +3995,7 @@ function MessengerPage() {
                                                 fontSize: 13, color: C.textSec,
                                                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                                             }}>
-                                                {(replyToMessage.content || '').replace(/\[REPLY:[^\]]+\]\s*/, '').slice(0, 80)}
+                                                {formatReplyQuote(replyToMessage.content || replyToMessage.text || '', 80)}
                                             </div>
                                         </div>
                                         <button onClick={clearReply} style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSec, fontSize: 18 }}>×</button>
@@ -3999,8 +4028,176 @@ function MessengerPage() {
 
                                 <ContinuityStatus controller={continuity} conversationId={activeConversation.isJarvis ? null : activeConversation.id} theme={C}
                                     onUsePosition={position => loadMessages(activeConversation.id, position.messageId ? { anchorMessageId: position.messageId, offset: position.offset } : { latest: true })} />
-                                <MessageInput key={`${user.id}:${activeConversation.id}`} onSend={handleSendMessage} onTyping={broadcastTyping} onMediaUpload={handleMediaUpload} onGifSend={handleGifSend} onVoiceSend={handleVoiceSend} autoFocus={composeFocus} value={activeConversation.isJarvis ? undefined : continuity.state(activeConversation.id).draft.text}
+                                <MessageInput key={`${user.id}:${activeConversation.id}`} onSend={handleSendMessage} onTyping={broadcastTyping} onMediaUpload={handleMediaUpload} onGifSend={handleGifSend} onVoiceSend={handleVoiceSend} stagedFile={stagedMediaFile} onStagedFileConsumed={() => setStagedMediaFile(null)} autoFocus={composeFocus} value={activeConversation.isJarvis ? undefined : continuity.state(activeConversation.id).draft.text}
                                     onDraftChange={activeConversation.isJarvis ? undefined : text => editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId })} theme={C} />
+
+                                {showUserInfo && !activeConversation.isJarvis && (() => {
+                                    const sharedMedia = extractSharedThreadMedia(messages);
+                                    return (
+                                        <aside
+                                            aria-label="Conversation Info"
+                                            data-testid="conversation-info-drawer"
+                                            style={{
+                                                position: 'absolute',
+                                                top: 0,
+                                                right: 0,
+                                                bottom: 0,
+                                                width: isMobile ? '100%' : 320,
+                                                maxWidth: '100%',
+                                                background: C.card,
+                                                borderLeft: isMobile ? 'none' : `1px solid ${C.border}`,
+                                                boxShadow: '-4px 0 20px rgba(0,0,0,0.14)',
+                                                zIndex: 90,
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                            }}
+                                        >
+                                            <div style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                padding: '12px 16px',
+                                                borderBottom: `1px solid ${C.border}`,
+                                            }}>
+                                                <strong style={{ fontSize: 15, color: C.text }}>Conversation Info</strong>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Close Conversation Info"
+                                                    onClick={() => setShowUserInfo(false)}
+                                                    style={{
+                                                        width: 44, height: 44, minWidth: 44, minHeight: 44, borderRadius: '50%', border: 'none',
+                                                        background: C.bg, color: C.text, cursor: 'pointer', fontSize: 20,
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                    }}
+                                                >×</button>
+                                            </div>
+                                            <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+                                                <div style={{ textAlign: 'center', marginBottom: 20 }}>
+                                                    <Avatar src={otherUser?.avatar_url} name={activeTitle} size={64} online={!activeConversation.is_group && isActiveOtherOnline} theme={C} />
+                                                    <div style={{ marginTop: 10, fontWeight: 700, fontSize: 16, color: C.text }}>{activeTitle}</div>
+                                                    {!activeConversation.isAccounting && !activeConversation.is_group && otherUser?.username && (
+                                                        <Link
+                                                            href={`/hub/user/${encodeURIComponent(otherUser.username)}`}
+                                                            style={{
+                                                                display: 'inline-block',
+                                                                marginTop: 10,
+                                                                padding: '7px 14px',
+                                                                borderRadius: 18,
+                                                                background: C.bg,
+                                                                color: C.blue,
+                                                                textDecoration: 'none',
+                                                                fontSize: 13,
+                                                                fontWeight: 600,
+                                                            }}
+                                                        >View Profile</Link>
+                                                    )}
+                                                </div>
+                                                <div style={{
+                                                    fontSize: 12,
+                                                    fontWeight: 700,
+                                                    textTransform: 'uppercase',
+                                                    letterSpacing: '0.04em',
+                                                    color: C.textSec,
+                                                    marginBottom: 10,
+                                                }}>
+                                                    Shared Media ({sharedMedia.length})
+                                                </div>
+                                                {sharedMedia.length === 0 ? (
+                                                    <div style={{
+                                                        padding: '24px 12px',
+                                                        textAlign: 'center',
+                                                        fontSize: 13,
+                                                        color: C.textSec,
+                                                        background: C.bg,
+                                                        borderRadius: 10,
+                                                    }}>
+                                                        No Shared Photos Or Videos Yet
+                                                    </div>
+                                                ) : (
+                                                    <div style={{
+                                                        display: 'grid',
+                                                        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                                                        gap: 6,
+                                                    }}>
+                                                        {sharedMedia.map((item) => (
+                                                            item.kind === 'video' ? (
+                                                                <button
+                                                                    key={item.id}
+                                                                    type="button"
+                                                                    aria-label="Play Shared Video"
+                                                                    onClick={() => setGalleryViewerItem({ url: item.url, kind: 'video', label: 'Shared Video' })}
+                                                                    style={{
+                                                                        position: 'relative',
+                                                                        aspectRatio: '1 / 1',
+                                                                        padding: 0,
+                                                                        borderRadius: 8,
+                                                                        overflow: 'hidden',
+                                                                        border: `1px solid ${C.border}`,
+                                                                        background: '#000',
+                                                                        cursor: 'pointer',
+                                                                        display: 'block',
+                                                                    }}
+                                                                >
+                                                                    <video
+                                                                        src={videoPreviewUrl(item.url) || item.url}
+                                                                        muted
+                                                                        playsInline
+                                                                        preload="metadata"
+                                                                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }}
+                                                                    />
+                                                                    <span aria-hidden="true" style={{
+                                                                        position: 'absolute',
+                                                                        right: 6,
+                                                                        bottom: 6,
+                                                                        background: 'rgba(0,0,0,0.72)',
+                                                                        color: '#fff',
+                                                                        borderRadius: 999,
+                                                                        padding: '2px 6px',
+                                                                        fontSize: 10,
+                                                                        fontWeight: 700,
+                                                                    }}>▶</span>
+                                                                </button>
+                                                            ) : (
+                                                                <button
+                                                                    key={item.id}
+                                                                    type="button"
+                                                                    aria-label={item.kind === 'gif' ? 'View Shared GIF' : 'View Shared Photo'}
+                                                                    onClick={() => setGalleryViewerItem({ url: item.url, kind: item.kind, label: item.kind === 'gif' ? 'Shared GIF' : 'Shared Photo' })}
+                                                                    style={{
+                                                                        aspectRatio: '1 / 1',
+                                                                        padding: 0,
+                                                                        borderRadius: 8,
+                                                                        overflow: 'hidden',
+                                                                        border: `1px solid ${C.border}`,
+                                                                        background: C.bg,
+                                                                        cursor: 'zoom-in',
+                                                                        display: 'block',
+                                                                    }}
+                                                                >
+                                                                    <img
+                                                                        src={mediaThumbnailUrl(item.url, { kind: item.kind, width: 320, quality: 72 }) || item.url}
+                                                                        alt={item.caption || (item.kind === 'gif' ? 'Shared GIF' : 'Shared Photo')}
+                                                                        loading="lazy"
+                                                                        decoding="async"
+                                                                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                                                    />
+                                                                </button>
+                                                            )
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </aside>
+                                    );
+                                })()}
+                                {galleryViewerItem && (
+                                    <MediaViewer
+                                        url={galleryViewerItem.url}
+                                        kind={galleryViewerItem.kind}
+                                        label={galleryViewerItem.label}
+                                        onClose={() => setGalleryViewerItem(null)}
+                                    />
+                                )}
                             </>
                         ) : (
                             /* No conversation selected */

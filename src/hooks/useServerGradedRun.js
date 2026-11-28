@@ -45,6 +45,7 @@ import {
     isAuthoritativeRetirementCode,
     triviaRunErrorCode,
 } from '../lib/trivia/runRecoveryPolicy.mjs';
+import useTriviaIntegrityTelemetry from './useTriviaIntegrityTelemetry';
 
 /**
  * Kill switch. Flip to true only AFTER
@@ -242,6 +243,12 @@ export default function useServerGradedRun(mode, opts = {}) {
         return typeof accessToken === 'string' && accessToken ? accessToken : null;
     }, [accessToken, accessTokenProvider]);
 
+    const integrityTelemetry = useTriviaIntegrityTelemetry({
+        active: Boolean(sessionId),
+        accessToken,
+        accessTokenProvider,
+    });
+
     const markRunActive = useCallback(() => {
         if (!activeRunReleaseRef.current) {
             activeRunReleaseRef.current = acquireActiveTriviaRun();
@@ -267,7 +274,9 @@ export default function useServerGradedRun(mode, opts = {}) {
             || verified.phase !== written.phase
             || verified.settlementRequestId !== written.settlementRequestId
             || verified.pendingTimeoutQuestionId !== written.pendingTimeoutQuestionId
-            || verified.survivalLevel !== written.survivalLevel) return null;
+            || verified.survivalLevel !== written.survivalLevel
+            || verified.answeredCount !== written.answeredCount
+            || verified.totalQuestions !== written.totalQuestions) return null;
         recoveryRef.current = verified;
         setRecoverableSession(verified);
         return verified;
@@ -365,6 +374,60 @@ export default function useServerGradedRun(mode, opts = {}) {
         return invalidateLifecycle;
     }, [accountId, clearActiveRun, mode, operationIdentity]);
 
+    // Live expiration reconciliation: an open pregame tab must automatically
+    // clear expired recovery pointers when expiresAt passes (or on tab resume)
+    // instead of keeping a stale "Resume" CTA on screen indefinitely.
+    useEffect(() => {
+        if (mode === 'pvp' || !accountId || !recoverableSession?.expiresAt) return undefined;
+        const expiresAtMs = Date.parse(recoverableSession.expiresAt);
+        if (!Number.isFinite(expiresAtMs)) return undefined;
+        const graceMs = mode === 'time-attack' ? 0 : 5_000;
+        const deadlineMs = expiresAtMs + graceMs;
+        const trackedSessionId = recoverableSession.sessionId;
+
+        const reconcileExpiredRecovery = () => {
+            const latest = readSoloRunRecovery(browserStorage(), mode, accountId);
+            if (!latest && recoveryRef.current?.sessionId === trackedSessionId) {
+                recoveryRef.current = null;
+                if (pendingStartNonceRef.current === trackedSessionId) {
+                    pendingStartNonceRef.current = null;
+                }
+                if (!sessionRef.current) {
+                    settlementRequestIdRef.current = null;
+                }
+                setRecoverableSession(null);
+            }
+        };
+
+        const remainingMs = deadlineMs - Date.now();
+        if (remainingMs <= 0) {
+            reconcileExpiredRecovery();
+            return undefined;
+        }
+
+        // Clamp timeout delay below 32-bit signed max (2^31 - 1) to avoid immediate firing
+        const MAX_TIMEOUT_MS = 2_147_483_000;
+        const timeoutId = remainingMs <= MAX_TIMEOUT_MS
+            ? setTimeout(reconcileExpiredRecovery, remainingMs + 25)
+            : null;
+
+        const handleVisibilityChange = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+                reconcileExpiredRecovery();
+            }
+        };
+        if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
+
+        return () => {
+            if (timeoutId !== null) clearTimeout(timeoutId);
+            if (typeof document !== 'undefined' && document.removeEventListener) {
+                document.removeEventListener('visibilitychange', handleVisibilityChange);
+            }
+        };
+    }, [accountId, mode, recoverableSession]);
+
     const openSession = useCallback(async ({ count, category, difficulty, matchId, parentSessionId } = {}, requireRecovery = false) => {
         if (!isEnabled) throw new Error('server_grading_disabled');
         if (startingRef.current) return null;
@@ -401,6 +464,8 @@ export default function useServerGradedRun(mode, opts = {}) {
                         settlementRequestId: recovery?.settlementRequestId || null,
                         pendingTimeoutQuestionId: recovery?.pendingTimeoutQuestionId || null,
                         survivalLevel: recovery?.survivalLevel || null,
+                        answeredCount: recovery?.answeredCount ?? null,
+                        totalQuestions: recovery?.totalQuestions ?? null,
                     }));
                     if (!custody) throw recoveryCustodyError();
                     recovery = custody;
@@ -427,6 +492,7 @@ export default function useServerGradedRun(mode, opts = {}) {
             sessionRef.current = json.sessionId;
             contractSignatureRef.current = json.contractSignature || null;
             markRunActive();
+            integrityTelemetry.resetTelemetry();
             lastSettlementRef.current = null;
             setLastSettlement(null);
             setSessionId(json.sessionId);
@@ -436,6 +502,14 @@ export default function useServerGradedRun(mode, opts = {}) {
             setMissLimit(Number.isInteger(json.missLimit) ? json.missLimit : null);
             setRunMissLimitReached(json.runMissLimitReached === true);
             if (mode !== 'pvp' && accountId) {
+                const resolvedTotalQuestions = Array.isArray(json.questions) && json.questions.length > 0
+                    ? json.questions.length
+                    : (recovery?.totalQuestions ?? null);
+                const resolvedAnsweredCount = Number.isInteger(json.answeredCount) && json.answeredCount >= 0
+                    ? json.answeredCount
+                    : Array.isArray(json.answeredQuestionIds)
+                        ? json.answeredQuestionIds.length
+                        : (json.resumed === true ? (recovery?.answeredCount ?? 0) : 0);
                 const custody = persistRecovery(createSoloRunRecovery({
                     mode,
                     accountId,
@@ -445,6 +519,8 @@ export default function useServerGradedRun(mode, opts = {}) {
                     expiresAt: json.expiresAt || recovery?.expiresAt || null,
                     pendingTimeoutQuestionId: recovery?.pendingTimeoutQuestionId || null,
                     survivalLevel: Number.isInteger(json.survivalLevel) ? json.survivalLevel : null,
+                    answeredCount: resolvedAnsweredCount,
+                    totalQuestions: resolvedTotalQuestions,
                 }));
                 if (!custody) throw recoveryCustodyError();
                 recovery = custody;
@@ -488,7 +564,7 @@ export default function useServerGradedRun(mode, opts = {}) {
                 if (operationScopeRef.current.isCurrent(operationScope)) setIsStarting(false);
             }
         }
-    }, [accountId, captureCurrentOperation, isEnabled, markRunActive, mode, persistRecovery, requireCurrentOperation, resolveAccessToken, retireRecovery]);
+    }, [accountId, captureCurrentOperation, integrityTelemetry.resetTelemetry, isEnabled, markRunActive, mode, persistRecovery, requireCurrentOperation, resolveAccessToken, retireRecovery]);
 
     const start = useCallback((args = {}) => openSession(args, false), [openSession]);
     /**
@@ -528,8 +604,30 @@ export default function useServerGradedRun(mode, opts = {}) {
                 resolveAccessToken
             );
             requireCurrentOperation(operationScope);
+            integrityTelemetry.recordAnswerTiming({ wasCorrect: verdict?.wasCorrect === true });
             if (durableTimeout && !clearPendingTimeout(questionId, id)) {
                 throw recoveryCustodyError();
+            }
+            if (mode !== 'pvp' && accountId) {
+                const currentRecovery = recoveryRef.current
+                    || readSoloRunRecovery(browserStorage(), mode, accountId);
+                if (currentRecovery && currentRecovery.sessionId === id) {
+                    const prevCount = Number.isInteger(currentRecovery.answeredCount)
+                        ? currentRecovery.answeredCount
+                        : 0;
+                    const nextAnswered = Number.isInteger(verdict?.answeredCount) && verdict.answeredCount >= 0
+                        ? verdict.answeredCount
+                        : (verdict?.fresh === false ? prevCount : prevCount + 1);
+                    const boundedAnswered = Number.isInteger(currentRecovery.totalQuestions)
+                        ? Math.min(nextAnswered, currentRecovery.totalQuestions)
+                        : nextAnswered;
+                    if (boundedAnswered !== currentRecovery.answeredCount) {
+                        persistRecovery(createSoloRunRecovery({
+                            ...currentRecovery,
+                            answeredCount: boundedAnswered,
+                        }));
+                    }
+                }
             }
             if (Number.isInteger(verdict.nonPaidMissCount)) setNonPaidMissCount(verdict.nonPaidMissCount);
             if (Number.isInteger(verdict.terminalFailureCount)) setTerminalFailureCount(verdict.terminalFailureCount);
@@ -573,7 +671,7 @@ export default function useServerGradedRun(mode, opts = {}) {
             }
             throw e;
         }
-    }, [captureCurrentOperation, clearActiveRun, clearPendingTimeout, isEnabled, mode, persistPendingTimeout, requireCurrentOperation, resolveAccessToken, retireRecovery]);
+    }, [accountId, captureCurrentOperation, clearActiveRun, clearPendingTimeout, integrityTelemetry.recordAnswerTiming, isEnabled, mode, persistPendingTimeout, persistRecovery, requireCurrentOperation, resolveAccessToken, retireRecovery]);
 
     /**
      * Atomically buy/VIP-authorize and bind one Endless/Survival skip. The
@@ -696,6 +794,14 @@ export default function useServerGradedRun(mode, opts = {}) {
             );
             requireCurrentOperation(operationScope);
             requireChallengeSettlementAuthority(mode, json);
+            const totalQuestions = Number.isInteger(json?.total) && json.total > 0
+                ? json.total
+                : (Array.isArray(json?.perQuestion) && json.perQuestion.length > 0 ? json.perQuestion.length : null);
+            const correctCount = Number.isInteger(json?.correct) ? json.correct : null;
+            const accuracyPct = totalQuestions && correctCount !== null
+                ? (correctCount / totalQuestions) * 100
+                : null;
+            integrityTelemetry.flushTelemetry(id, mode, accuracyPct);
             lastSettlementRef.current = json;
             setLastSettlement(json);
             // The session is single-use in memory, but keep the durable
@@ -737,7 +843,7 @@ export default function useServerGradedRun(mode, opts = {}) {
                 if (operationScopeRef.current.isCurrent(operationScope)) setIsSubmitting(false);
             }
         }
-    }, [accountId, captureCurrentOperation, clearActiveRun, isEnabled, mode, persistRecovery, requireCurrentOperation, resolveAccessToken, retireRecovery]);
+    }, [accountId, captureCurrentOperation, clearActiveRun, integrityTelemetry.flushTelemetry, isEnabled, mode, persistRecovery, requireCurrentOperation, resolveAccessToken, retireRecovery]);
 
     const resume = useCallback(async (args = {}) => {
         const operationScope = captureCurrentOperation();
@@ -846,5 +952,6 @@ export default function useServerGradedRun(mode, opts = {}) {
         paidSkip,
         submit,
         reset,
+        integrityTelemetry,
     };
 }

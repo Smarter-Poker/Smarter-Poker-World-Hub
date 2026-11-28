@@ -5,10 +5,11 @@
  * "weekend poker tournaments near me", "poker tournaments today and this weekend".
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
+  Bell as BellLuc,
   Calendar as CalendarLuc,
   ChevronRight as ChevRight,
   Clock as ClockLuc,
@@ -28,11 +29,16 @@ import { buildDailyTournamentSchema, serializePokerJsonLd } from '../../../src/l
 import { getWeekendDates } from '../../../src/lib/poker-near-me/weekendSchedule.mjs';
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../../src/lib/seo/hubPageSchema';
 import FaqSection from '../../../src/components/seo/FaqSection';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
+import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
+import { VENUE_COUNT_LABEL } from '../../../src/lib/venueCount.mjs';
 
 const WEEKEND_TOURNAMENTS_FAQS = [
   {
     question: 'How Do I Find Poker Tournaments Running This Weekend Near Me?',
-    answer: 'Smarter.Poker Aggregates All Recurring And Special Friday, Saturday, And Sunday Live Poker Tournaments Across 324+ Verified Casino Poker Rooms And Licensed Cardrooms. Filter By Day (Friday, Saturday, Sunday), State, Or Buy-In Range To Compare Start Times And Guaranteed Prize Pools.',
+    answer: `Smarter.Poker Aggregates All Recurring And Special Friday, Saturday, And Sunday Live Poker Tournaments Across ${VENUE_COUNT_LABEL} Casino Poker Rooms And Licensed Cardrooms. Filter By Day (Friday, Saturday, Sunday), State, Or Buy-In Range To Compare Start Times And Guaranteed Prize Pools.`,
   },
   {
     question: 'Which Weekend Day Has The Largest Guaranteed Poker Tournaments?',
@@ -96,49 +102,454 @@ function formatMoney(amount) {
   return `$${amount.toLocaleString()}`;
 }
 
-export default function TournamentsThisWeekendPage({ initialTournaments = [] }) {
+const SITE_ORIGIN = 'https://smarter.poker';
+const WEEKEND_CANONICAL_PATH = '/hub/tournaments/this-weekend';
+const MAX_WEEKEND_EVENT_SCHEMA_NODES = 25;
+const PLACEHOLDER_DATE_RE = /^(1970-01-01|0000-00-00|1900-01-01|2000-01-01|tbd|n\/?a|placeholder|unknown|null|undefined)$/i;
+const PLACEHOLDER_VENUE_RE = /^(live poker room|tbd|n\/?a|unknown|placeholder|test venue|null|undefined)$/i;
+
+function isValidNonPlaceholderDate(rawDate) {
+  const clean = String(rawDate || '').trim().slice(0, 10);
+  if (!clean || PLACEHOLDER_DATE_RE.test(clean)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return false;
+  const [y, m, d] = clean.split('-').map((n) => parseInt(n, 10));
+  if (y < 2024 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const check = new Date(Date.UTC(y, m - 1, d));
+  return (
+    check.getUTCFullYear() === y &&
+    check.getUTCMonth() + 1 === m &&
+    check.getUTCDate() === d
+  );
+}
+
+function buildIsoEventStartDate(tournament) {
+  const rawDate = tournament?.event_date || tournament?.weekendDate || tournament?.start_date || '';
+  if (!isValidNonPlaceholderDate(rawDate)) return null;
+  const dateStr = String(rawDate).trim().slice(0, 10);
+  const timeRaw = String(tournament?.start_time || '').trim();
+  const hmMatch = /^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?\s*([AP]M)?$/i.exec(timeRaw);
+  if (hmMatch) {
+    let hour = parseInt(hmMatch[1], 10);
+    const minute = hmMatch[2];
+    const period = (hmMatch[3] || '').toUpperCase();
+    if (period === 'PM' && hour !== 12) hour += 12;
+    if (period === 'AM' && hour === 12) hour = 0;
+    if (hour >= 0 && hour <= 23) {
+      return `${dateStr}T${String(hour).padStart(2, '0')}:${minute}:00`;
+    }
+  }
+  const bareMatch = /^(\d{1,2})\s*([AP]M)$/i.exec(timeRaw);
+  if (bareMatch) {
+    let hour = parseInt(bareMatch[1], 10);
+    const period = bareMatch[2].toUpperCase();
+    if (period === 'PM' && hour !== 12) hour += 12;
+    if (period === 'AM' && hour === 12) hour = 0;
+    if (hour >= 0 && hour <= 23) {
+      return `${dateStr}T${String(hour).padStart(2, '0')}:00:00`;
+    }
+  }
+  return `${dateStr}T12:00:00`;
+}
+
+function resolveAbsoluteEventUrl(tournament, canonical = `${SITE_ORIGIN}${WEEKEND_CANONICAL_PATH}`) {
+  const isHomeGame = Boolean(tournament?.is_home_game);
+  if (isHomeGame) {
+    const rel = homeGameUrl(tournament);
+    if (rel && rel.startsWith('/')) return `${SITE_ORIGIN}${rel}`;
+  }
+  const numericVenueId = Number(tournament?.venue_id);
+  if (Number.isFinite(numericVenueId) && numericVenueId > 0) {
+    return `${SITE_ORIGIN}/hub/venues/${encodeURIComponent(String(numericVenueId))}`;
+  }
+  return canonical;
+}
+
+/**
+ * Pure Schema.org Event node builder for upcoming tournaments.
+ * Caps output at 25 events and skips rows with missing or placeholder dates/venues.
+ */
+export function buildWeekendEventSchemaNodes(
+  tournaments = [],
+  { maxItems = MAX_WEEKEND_EVENT_SCHEMA_NODES, canonical = `${SITE_ORIGIN}${WEEKEND_CANONICAL_PATH}` } = {}
+) {
+  if (!Array.isArray(tournaments) || tournaments.length === 0) return [];
+  const cap = Math.min(MAX_WEEKEND_EVENT_SCHEMA_NODES, Math.max(1, Number(maxItems) || MAX_WEEKEND_EVENT_SCHEMA_NODES));
+  const nodes = [];
+
+  for (const t of tournaments) {
+    if (nodes.length >= cap) break;
+    if (!t || typeof t !== 'object') continue;
+    const startDate = buildIsoEventStartDate(t);
+    if (!startDate) continue;
+    const venueName = String(t.venue_name || '').trim();
+    if (!venueName || PLACEHOLDER_VENUE_RE.test(venueName)) continue;
+
+    const eventName = String(t.tournament_name || '').trim() || `${venueName} Poker Tournament`;
+    const eventUrl = resolveAbsoluteEventUrl(t, canonical);
+    const city = String(t.city || '').trim();
+    const state = String(t.state || '').trim();
+    const numericBuyIn = Number(t.buy_in);
+    const offerPrice = Number.isFinite(numericBuyIn) && numericBuyIn >= 0 ? numericBuyIn : 0;
+
+    nodes.push({
+      '@type': 'Event',
+      '@id': `${canonical}#event-${nodes.length + 1}`,
+      name: eventName,
+      startDate,
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      eventStatus: 'https://schema.org/EventScheduled',
+      url: eventUrl,
+      location: {
+        '@type': 'Place',
+        name: venueName,
+        ...(city || state
+          ? {
+              address: {
+                '@type': 'PostalAddress',
+                ...(city ? { addressLocality: city } : {}),
+                ...(state ? { addressRegion: state } : {}),
+                addressCountry: 'US',
+              },
+            }
+          : {}),
+      },
+      offers: {
+        '@type': 'Offer',
+        price: offerPrice,
+        priceCurrency: 'USD',
+        availability: 'https://schema.org/InStock',
+        url: eventUrl,
+      },
+    });
+  }
+
+  return nodes;
+}
+
+/**
+ * Pure quick-filter for Tonight / This Weekend / All Upcoming modes.
+ */
+export function filterTonightWeekendTournaments(
+  tournaments = [],
+  { mode = 'weekend', todayIso = '', todayDayName = '', weekendDates = [] } = {}
+) {
+  if (!Array.isArray(tournaments) || tournaments.length === 0) return [];
+  const normMode = String(mode || 'weekend').toLowerCase();
+  const normTodayIso = String(todayIso || '').trim().slice(0, 10);
+  const normTodayDay = String(todayDayName || '').trim().toLowerCase();
+  const weekendDateSet = new Set(
+    Array.isArray(weekendDates) ? weekendDates.map((d) => String(d || '').trim().slice(0, 10)).filter(Boolean) : []
+  );
+  const weekendDaySet = new Set(['friday', 'saturday', 'sunday']);
+
+  if (normMode === 'all') {
+    return tournaments;
+  }
+
+  if (normMode === 'tonight') {
+    return tournaments.filter((t) => {
+      if (!t || typeof t !== 'object') return false;
+      const rowDate = String(t.event_date || t.weekendDate || '').trim().slice(0, 10);
+      const rowDay = String(t.weekendDay || t.day_of_week || '').trim().toLowerCase();
+      if (normTodayIso && rowDate) {
+        return rowDate === normTodayIso;
+      }
+      if (normTodayDay && rowDay) {
+        return rowDay === normTodayDay;
+      }
+      return false;
+    });
+  }
+
+  // Default: 'weekend'
+  return tournaments.filter((t) => {
+    if (!t || typeof t !== 'object') return false;
+    const rowDate = String(t.event_date || t.weekendDate || '').trim().slice(0, 10);
+    const rowDay = String(t.weekendDay || t.day_of_week || '').trim().toLowerCase();
+    if (weekendDateSet.size > 0 && rowDate && weekendDateSet.has(rowDate)) return true;
+    if (rowDay && weekendDaySet.has(rowDay)) return true;
+    return false;
+  });
+}
+
+/**
+ * Pure Phase-D-compatible reminder spot builder for sp_saved_spots_v1.
+ */
+export function buildWeekendReminderSpot(tournament, { savedAt = '' } = {}) {
+  const t = tournament && typeof tournament === 'object' ? tournament : {};
+  const label = String(t.tournament_name || 'Weekend Poker Tournament').trim().slice(0, 140) || 'Weekend Poker Tournament';
+  const venue = String(t.venue_name || '').trim().slice(0, 140);
+  const seriesName = String(
+    t.series_name || (venue ? `${venue} Weekend Schedule` : 'Weekend Poker Tournaments')
+  )
+    .trim()
+    .slice(0, 140);
+  const isoStart = buildIsoEventStartDate(t) || '';
+  const slugify = (val, fallback) =>
+    String(val || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 28) || fallback;
+  const venueSlug = slugify(t.venue_id || venue, 'venue');
+  const eventSlug = slugify(t.id || label, 'event');
+  const dateSlug = slugify(isoStart.slice(0, 10) || t.weekendDay, 'date');
+  const buyInLabel =
+    typeof t.buy_in === 'number' && t.buy_in > 0
+      ? formatMoney(t.buy_in)
+      : t.buy_in === 0
+        ? 'Free'
+        : 'TBD';
+  const timeLabel = formatTime(t.start_time) || t.weekendDay || 'Upcoming';
+
+  return {
+    id: `weekend-reminder-${venueSlug}-${eventSlug}-${dateSlug}`.slice(0, 80),
+    kind: 'series-reminder',
+    label,
+    eventDate: isoStart.slice(0, 40),
+    startDate: isoStart.slice(0, 40),
+    seriesName,
+    venue,
+    path: WEEKEND_CANONICAL_PATH,
+    toolSlug: 'weekend-event-reminder',
+    toolName: 'Weekend Tournament Reminder',
+    summaryText: `${label} (${buyInLabel} - ${timeLabel})${venue ? ` At ${venue}` : ''}`.slice(0, 320),
+    url: WEEKEND_CANONICAL_PATH,
+    savedAt: String(savedAt || '').slice(0, 40),
+  };
+}
+
+function getEasternTodayIso(referenceTime = new Date()) {
+  const dateObj = referenceTime instanceof Date ? referenceTime : new Date(referenceTime);
+  const localStr = dateObj.toLocaleString('en-US', { timeZone: 'America/New_York' });
+  const d = new Date(localStr);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function pickSsrWeekendTournament(row, dayName, dayDate) {
+  if (!row || typeof row !== 'object') return null;
+  const venueName = String(row.venue_name || '').trim();
+  if (!venueName || PLACEHOLDER_VENUE_RE.test(venueName)) return null;
+  return {
+    id: row.id ?? null,
+    venue_id: row.venue_id ?? null,
+    venue_name: venueName,
+    tournament_name: String(row.tournament_name || '').trim() || null,
+    day_of_week: row.day_of_week || dayName,
+    weekendDay: dayName,
+    weekendDate: dayDate,
+    event_date: String(row.event_date || dayDate || '').trim().slice(0, 10) || dayDate,
+    start_time: row.start_time ?? null,
+    buy_in: typeof row.buy_in === 'number' ? row.buy_in : null,
+    guaranteed: typeof row.guaranteed === 'number' ? row.guaranteed : null,
+    game_type: row.game_type ?? null,
+    format: row.format ?? null,
+    city: row.city ?? null,
+    state: row.state ?? null,
+    logo_url: row.logo_url ?? null,
+    source_url: row.source_url ?? null,
+    pokerAtlasUrl: row.pokerAtlasUrl ?? null,
+  };
+}
+
+export async function getServerSideProps({ req, res } = {}) {
+  if (res && typeof setPublicSeoHtmlCache === 'function') {
+    setPublicSeoHtmlCache(res);
+  }
+  const now = new Date();
+  const weekendInfo = getWeekendDates(now);
+  const initialTodayIso = getEasternTodayIso(now);
+
+  let initialTournaments = [];
+  try {
+    const rawHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').trim();
+    const rawProto = String(req?.headers?.['x-forwarded-proto'] || '').trim().split(',')[0];
+    const isLocal = /^localhost(?::\d+)?$|^127\.0\.0\.1(?::\d+)?$/i.test(rawHost);
+    const proto = rawProto === 'http' || isLocal ? 'http' : 'https';
+    const origin = rawHost && /^[a-z0-9.:-]+$/i.test(rawHost) ? `${proto}://${rawHost}` : 'https://smarter.poker';
+
+    const daySpecs = [
+      { day: 'Friday', date: weekendInfo.friday },
+      { day: 'Saturday', date: weekendInfo.saturday },
+      { day: 'Sunday', date: weekendInfo.sunday },
+    ];
+
+    const settled = await Promise.allSettled(
+      daySpecs.map(async ({ day, date }) => {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
+        try {
+          const url = new URL(`/api/poker/daily-tournaments?day=${encodeURIComponent(day)}`, origin).href;
+          const resp = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            ...(controller ? { signal: controller.signal } : {}),
+          });
+          if (!resp.ok) return [];
+          const json = await resp.json();
+          const rows = Array.isArray(json?.tournaments) ? json.tournaments : [];
+          return rows
+            .map((r) => pickSsrWeekendTournament(r, day, date))
+            .filter(Boolean)
+            .slice(0, 12);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      })
+    );
+
+    for (const entry of settled) {
+      if (entry.status === 'fulfilled' && Array.isArray(entry.value)) {
+        initialTournaments.push(...entry.value);
+      }
+    }
+    initialTournaments = initialTournaments.slice(0, 36);
+  } catch (_) {
+    initialTournaments = [];
+  }
+
+  return {
+    props: {
+      initialTournaments,
+      initialWeekendInfo: getWeekendDates(now),
+      initialTodayIso,
+    },
+  };
+}
+
+export default function TournamentsThisWeekendPage({
+  initialTournaments = [],
+  initialWeekendInfo = null,
+  initialTodayIso = '',
+}) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuConfig = useMemo(() => getMenuConfig('hub'), []);
 
   // Filter state
+  const [quickFilter, setQuickFilter] = useState('weekend'); // 'tonight' | 'weekend' | 'all'
   const [selectedDayTab, setSelectedDayTab] = useState('ALL'); // 'ALL' | 'Friday' | 'Saturday' | 'Sunday'
   const [selectedState, setSelectedState] = useState('');
   const [selectedBuyin, setSelectedBuyin] = useState(BUYIN_RANGES[0]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [remindedIds, setRemindedIds] = useState({});
 
-  const weekendInfo = useMemo(() => getWeekendDates(), []);
+  const weekendInfo = useMemo(() => initialWeekendInfo || getWeekendDates(), [initialWeekendInfo]);
+  const todayDayName = weekendInfo?.referenceDay || 'Friday';
+  const todayIso = useMemo(() => {
+    if (initialTodayIso) return initialTodayIso;
+    if (todayDayName === 'Friday') return weekendInfo.friday;
+    if (todayDayName === 'Saturday') return weekendInfo.saturday;
+    if (todayDayName === 'Sunday') return weekendInfo.sunday;
+    return weekendInfo.friday;
+  }, [initialTodayIso, todayDayName, weekendInfo]);
 
-  // Multi-day SWR fetch for Friday, Saturday, Sunday
+  useEffect(() => {
+    const qFilter = String(router?.query?.filter || '').toLowerCase();
+    if (qFilter === 'tonight' || qFilter === 'weekend' || qFilter === 'all') {
+      setQuickFilter(qFilter);
+    }
+  }, [router?.query?.filter]);
+
+  // Multi-day SWR fetch for Friday, Saturday, Sunday (+ today when weekday)
   const fetcher = (url) => fetch(url).then((r) => r.json());
+  const needsSeparateTodayFetch = !['Friday', 'Saturday', 'Sunday'].includes(todayDayName);
+  const { data: todayData, isLoading: todayLoading } = useSWR(
+    needsSeparateTodayFetch ? `/api/poker/daily-tournaments?day=${encodeURIComponent(todayDayName)}` : null,
+    fetcher
+  );
   const { data: friData, isLoading: friLoading } = useSWR('/api/poker/daily-tournaments?day=Friday', fetcher);
   const { data: satData, isLoading: satLoading } = useSWR('/api/poker/daily-tournaments?day=Saturday', fetcher);
   const { data: sunData, isLoading: sunLoading } = useSWR('/api/poker/daily-tournaments?day=Sunday', fetcher);
 
-  const isLoading = (friLoading || satLoading || sunLoading) && initialTournaments.length === 0;
+  const isLoading =
+    (friLoading || satLoading || sunLoading || (needsSeparateTodayFetch && todayLoading)) &&
+    initialTournaments.length === 0;
 
-  // Aggregate tournaments across the full weekend
+  // Aggregate tournaments across today + the full weekend
   const allWeekendTournaments = useMemo(() => {
     const list = [];
+    if (needsSeparateTodayFetch && todayData?.tournaments) {
+      todayData.tournaments.forEach((t) =>
+        list.push({
+          ...t,
+          weekendDay: todayDayName,
+          weekendDate: todayIso,
+          event_date: t.event_date || todayIso,
+        })
+      );
+    }
     if (friData?.tournaments) {
-      friData.tournaments.forEach(t => list.push({ ...t, weekendDay: 'Friday', weekendDate: weekendInfo.friday }));
+      friData.tournaments.forEach((t) =>
+        list.push({
+          ...t,
+          weekendDay: 'Friday',
+          weekendDate: weekendInfo.friday,
+          event_date: t.event_date || weekendInfo.friday,
+        })
+      );
     }
     if (satData?.tournaments) {
-      satData.tournaments.forEach(t => list.push({ ...t, weekendDay: 'Saturday', weekendDate: weekendInfo.saturday }));
+      satData.tournaments.forEach((t) =>
+        list.push({
+          ...t,
+          weekendDay: 'Saturday',
+          weekendDate: weekendInfo.saturday,
+          event_date: t.event_date || weekendInfo.saturday,
+        })
+      );
     }
     if (sunData?.tournaments) {
-      sunData.tournaments.forEach(t => list.push({ ...t, weekendDay: 'Sunday', weekendDate: weekendInfo.sunday }));
+      sunData.tournaments.forEach((t) =>
+        list.push({
+          ...t,
+          weekendDay: 'Sunday',
+          weekendDate: weekendInfo.sunday,
+          event_date: t.event_date || weekendInfo.sunday,
+        })
+      );
     }
     if (list.length === 0 && initialTournaments && initialTournaments.length > 0) {
       return initialTournaments;
     }
     return list;
-  }, [friData, satData, sunData, weekendInfo, initialTournaments]);
+  }, [needsSeparateTodayFetch, todayData, todayDayName, todayIso, friData, satData, sunData, weekendInfo, initialTournaments]);
+
+  const tonightCount = useMemo(
+    () =>
+      filterTonightWeekendTournaments(allWeekendTournaments, {
+        mode: 'tonight',
+        todayIso,
+        todayDayName,
+        weekendDates: weekendInfo.dates,
+      }).length,
+    [allWeekendTournaments, todayIso, todayDayName, weekendInfo]
+  );
+
+  const weekendOnlyCount = useMemo(
+    () =>
+      filterTonightWeekendTournaments(allWeekendTournaments, {
+        mode: 'weekend',
+        todayIso,
+        todayDayName,
+        weekendDates: weekendInfo.dates,
+      }).length,
+    [allWeekendTournaments, todayIso, todayDayName, weekendInfo]
+  );
 
   // Filtered view
   const filteredTournaments = useMemo(() => {
-    return allWeekendTournaments.filter((t) => {
-      if (selectedDayTab !== 'ALL' && t.weekendDay !== selectedDayTab) return false;
+    const quickMatched = filterTonightWeekendTournaments(allWeekendTournaments, {
+      mode: quickFilter,
+      todayIso,
+      todayDayName,
+      weekendDates: weekendInfo.dates,
+    });
+    return quickMatched.filter((t) => {
+      if (quickFilter !== 'tonight' && selectedDayTab !== 'ALL' && t.weekendDay !== selectedDayTab) return false;
       if (selectedState && t.state !== selectedState) return false;
       if (selectedBuyin.min !== null && (t.buy_in || 0) < selectedBuyin.min) return false;
       if (selectedBuyin.max !== null && (t.buy_in || 0) > selectedBuyin.max) return false;
@@ -151,7 +562,88 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
       }
       return true;
     });
-  }, [allWeekendTournaments, selectedDayTab, selectedState, selectedBuyin, searchQuery]);
+  }, [allWeekendTournaments, quickFilter, todayIso, todayDayName, weekendInfo, selectedDayTab, selectedState, selectedBuyin, searchQuery]);
+
+  const handleRemindMe = (tournament) => {
+    if (typeof window === 'undefined') return;
+    const savedAt = new Date(Date.now()).toISOString();
+    const spot = buildWeekendReminderSpot(tournament, { savedAt });
+    try {
+      const rawSaved = window.localStorage?.getItem('sp_saved_spots_v1');
+      const parsed = rawSaved ? JSON.parse(rawSaved) : [];
+      const existing = Array.isArray(parsed) ? parsed : [];
+      const nextSaved = [spot, ...existing.filter((item) => item && item.id !== spot.id)].slice(0, 25);
+      window.localStorage?.setItem('sp_saved_spots_v1', JSON.stringify(nextSaved));
+      if (typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('sp:saved-spots-updated', { detail: { count: nextSaved.length, id: spot.id } }));
+      }
+    } catch (_) {
+      /* ignore storage restrictions */
+    }
+    setRemindedIds((prev) => ({ ...prev, [spot.id]: true }));
+    let hasAuthToken = false;
+    try {
+      const storage = window.localStorage;
+      if (storage) {
+        const rawAuth = storage.getItem('smarter-poker-auth');
+        if (rawAuth) {
+          const parsedAuth = JSON.parse(rawAuth);
+          if (parsedAuth && (parsedAuth.access_token || parsedAuth.user)) hasAuthToken = true;
+        }
+        if (!hasAuthToken && typeof storage.length === 'number') {
+          for (let i = 0; i < storage.length; i += 1) {
+            const k = storage.key(i);
+            if (k && /^sb-.*-auth-token$/.test(k)) {
+              const sbRaw = storage.getItem(k);
+              if (sbRaw && sbRaw !== '{}' && sbRaw !== 'null') {
+                hasAuthToken = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {
+      hasAuthToken = false;
+    }
+    try {
+      window.dispatchEvent(
+        new CustomEvent('sp:seo-tool-engaged', {
+          detail: { tool: 'weekend-tournaments', action: 'remind-me', eventName: spot.label },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent('sp:peak-utility-pwa', {
+          detail: { unlockKey: 'series-alerts-event-reminder' },
+        })
+      );
+    } catch (_) {
+      /* non-blocking */
+    }
+    trackSeoFunnelEvent('seo_local_action_bar_click', {
+      action: 'weekend-remind-me',
+      venue: spot.venue,
+    });
+    if (hasAuthToken) {
+      import('../../../src/components/seo/SmarterUnlockedWelcomeBanner')
+        .then((mod) => {
+          if (typeof mod?.syncGuestSavedSpotsToCloud === 'function') {
+            return mod.syncGuestSavedSpotsToCloud();
+          }
+          return false;
+        })
+        .catch(() => {});
+      return;
+    }
+    openQuickSignup({
+      unlockKey: 'series-alerts-event-reminder',
+      source: 'weekend-tournaments-remind-me',
+      eyebrow: 'Free Tournament Reminder',
+      title: `Remind Me: ${spot.label}`,
+      subtitle: `Get Free Start-Time & Late-Reg Reminders For ${spot.label}${spot.venue ? ` At ${spot.venue}` : ''}.`,
+      redirectPath: WEEKEND_CANONICAL_PATH,
+    });
+  };
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -167,24 +659,33 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
     };
   }, [allWeekendTournaments, friData, satData, sunData]);
 
-  // Structured Data (Schema.org CollectionPage + ItemList of SportsEvents)
+  // Structured Data (Schema.org CollectionPage + ItemList of SportsEvents + Event nodes)
   const structuredData = useMemo(() => {
     return buildDailyTournamentSchema(
       filteredTournaments.slice(0, 50),
-      new Date().toISOString(),
+      `${weekendInfo.friday}T00:00:00Z`,
       {
         canonical: 'https://smarter.poker/hub/tournaments/this-weekend',
         pageName: 'Poker Tournaments This Weekend',
-        pageDescription: `Browse upcoming weekend poker tournaments from ${weekendInfo.weekendRangeLabel}. Find buy-ins, schedules, and guaranteed prize pools across verified poker rooms.`,
+        pageDescription: `Browse upcoming weekend poker tournaments from ${weekendInfo.weekendRangeLabel}. Find buy-ins, schedules, and guaranteed prize pools across listed poker rooms.`,
       }
     );
   }, [filteredTournaments, weekendInfo]);
 
+  const upcomingEventSchemaNodes = useMemo(
+    () =>
+      buildWeekendEventSchemaNodes(filteredTournaments, {
+        maxItems: MAX_WEEKEND_EVENT_SCHEMA_NODES,
+        canonical: 'https://smarter.poker/hub/tournaments/this-weekend',
+      }),
+    [filteredTournaments]
+  );
+
   return (
     <>
       <SEOHead
-        title={`Poker Tournaments This Weekend (${weekendInfo.weekendRangeLabel}) - Smarter.Poker`}
-        description={`Find live poker tournaments running this weekend (${weekendInfo.weekendRangeLabel}). Compare buy-ins, guarantees, schedules, and card room locations nationwide.`}
+        title={`Weekend Poker Tournaments (${weekendInfo.weekendRangeLabel.replace(/,\s*\d{4}$/, '')})`}
+        description={`Find live poker tournaments running this weekend (${weekendInfo.weekendRangeLabel}). Compare buy-ins, guarantees, schedules, and card rooms nationwide.`}
         canonical="/hub/tournaments/this-weekend"
       >
         <script
@@ -197,11 +698,23 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             __html: serializePokerJsonLd({
               '@context': 'https://schema.org',
               '@graph': normalizeJsonLdGraph([
+                {
+                  '@type': 'WebPage',
+                  '@id': 'https://smarter.poker/hub/tournaments/this-weekend#webpage',
+                  url: 'https://smarter.poker/hub/tournaments/this-weekend',
+                  name: 'Weekend Poker Tournaments',
+                  inLanguage: 'en-US',
+                  isPartOf: { '@id': 'https://smarter.poker/#website' },
+                  speakable: {
+                    '@type': 'SpeakableSpecification',
+                    cssSelector: ['h1', '.faq-section'],
+                  },
+                },
                 datasetSchema({
                   path: '/hub/tournaments/this-weekend',
                   name: 'Smarter.Poker Weekend Poker Tournaments Directory (Friday, Saturday & Sunday)',
                   description:
-                    'Live Friday, Saturday, And Sunday Poker Tournament Schedules, Buy-Ins, Starting Stacks, And Guaranteed Prize Pools Across 324+ Verified North American Poker Rooms.',
+                    `Live Friday, Saturday, And Sunday Poker Tournament Schedules, Buy-Ins, Starting Stacks, And Guaranteed Prize Pools Across ${VENUE_COUNT_LABEL} US Poker Rooms.`,
                   keywords: [
                     'poker tournaments this weekend',
                     'weekend poker tournaments near me',
@@ -223,6 +736,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
                   ['Poker Near Me', '/hub/poker-near-me/lobby'],
                   ['Weekend Tournaments', '/hub/tournaments/this-weekend'],
                 ]),
+                ...upcomingEventSchemaNodes,
               ].filter(Boolean)),
             }),
           }}
@@ -260,7 +774,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
 
             <p className="weekend-lead">
               Your Definitive Guide To Friday, Saturday, And Sunday Tournaments.
-              Compare Guaranteed Prize Pools, Structures, And Start Times At Verified Card Rooms.
+              Compare Guaranteed Prize Pools, Structures, And Start Times At Listed Card Rooms.
             </p>
 
             {/* Quick-Facts Key Metrics */}
@@ -270,8 +784,8 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
                 <dd className="stat-value">{stats.total || '1,800+'}</dd>
               </div>
               <div className="stat-card">
-                <dt className="stat-label">Verified Venues</dt>
-                <dd className="stat-value">{stats.venues || '324+'}</dd>
+                <dt className="stat-label">Listed Venues</dt>
+                <dd className="stat-value">{stats.venues || VENUE_COUNT_LABEL}</dd>
               </div>
               <div className="stat-card">
                 <dt className="stat-label">Total Guarantees</dt>
@@ -284,6 +798,50 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
 
           {/* Interactive Filters Bar */}
           <div className="weekend-controls">
+            {/* Tonight / This Weekend / All Upcoming Quick-Filter Pill Bar */}
+            <div
+              className="tonight-quick-bar"
+              data-testid="tonight-weekend-filter"
+              role="group"
+              aria-label="Quick Schedule Filter"
+            >
+              <button
+                type="button"
+                data-filter="tonight"
+                aria-pressed={quickFilter === 'tonight'}
+                className={`tonight-pill ${quickFilter === 'tonight' ? 'active' : ''}`}
+                onClick={() => {
+                  setQuickFilter('tonight');
+                  setSelectedDayTab('ALL');
+                }}
+              >
+                {`Tonight (${tonightCount})`}
+              </button>
+              <button
+                type="button"
+                data-filter="weekend"
+                aria-pressed={quickFilter === 'weekend'}
+                className={`tonight-pill ${quickFilter === 'weekend' ? 'active' : ''}`}
+                onClick={() => {
+                  setQuickFilter('weekend');
+                }}
+              >
+                {`This Weekend (${weekendOnlyCount})`}
+              </button>
+              <button
+                type="button"
+                data-filter="all"
+                aria-pressed={quickFilter === 'all'}
+                className={`tonight-pill ${quickFilter === 'all' ? 'active' : ''}`}
+                onClick={() => {
+                  setQuickFilter('all');
+                  setSelectedDayTab('ALL');
+                }}
+              >
+                {`All Upcoming (${allWeekendTournaments.length})`}
+              </button>
+            </div>
+
             {/* Day Selector Tabs */}
             <div className="day-tabs-group" role="tablist" aria-label="Select Weekend Day">
               <button
@@ -324,7 +882,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             <div className="dropdowns-group">
               <select
                 className="filter-select"
-                aria-label="Filter by State"
+                aria-label="Filter By State"
                 value={selectedState}
                 onChange={(e) => setSelectedState(e.target.value)}
               >
@@ -338,7 +896,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
 
               <select
                 className="filter-select"
-                aria-label="Filter by Buy-in"
+                aria-label="Filter By Buy-In"
                 value={selectedBuyin.label}
                 onChange={(e) => {
                   const found = BUYIN_RANGES.find((b) => b.label === e.target.value);
@@ -355,7 +913,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
               <input
                 type="text"
                 className="search-input"
-                placeholder="Search venue or city..."
+                placeholder="Search Venue Or City..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -375,6 +933,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
                 <button
                   className="reset-btn"
                   onClick={() => {
+                    setQuickFilter('weekend');
                     setSelectedDayTab('ALL');
                     setSelectedState('');
                     setSelectedBuyin(BUYIN_RANGES[0]);
@@ -386,9 +945,17 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
               </div>
             ) : (
               <div className="tournament-grid">
-                {filteredTournaments.slice(0, 100).map((t, i) => (
-                  <WeekendTournamentCard key={`${t.id || t.venue_id}-${i}`} tournament={t} />
-                ))}
+                {filteredTournaments.slice(0, 100).map((t, i) => {
+                  const spotId = buildWeekendReminderSpot(t).id;
+                  return (
+                    <WeekendTournamentCard
+                      key={`${t.id || t.venue_id}-${i}`}
+                      tournament={t}
+                      isReminded={Boolean(remindedIds[spotId])}
+                      onRemindMe={handleRemindMe}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>
@@ -399,7 +966,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             <p>
               Weekend Poker Tournaments Represent The Largest Prize Pools, Biggest Fields, And Most Diverse Tournament
               Schedules Across Casinos And Dedicated Poker Clubs. From Friday Night Warm-Ups To Saturday Marquee Deepstacks
-              And Sunday Majors, Smarter.Poker Provides Real-Time Schedule Tracking From Hundreds Of Verified Venues.
+              And Sunday Majors, Smarter.Poker Provides Real-Time Schedule Tracking From Hundreds Of Listed Venues.
             </p>
             <div className="seo-tips-grid">
               <div className="seo-tip">
@@ -418,6 +985,14 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
               </div>
             </div>
           </section>
+          <div style={{ margin: '28px 0' }}>
+            <SmarterAccountUnlockGate
+              variant="live-venue-intel"
+              context="weekend-tournaments"
+              title="Sync Weekend Tournament Alerts, Buy-Ins & Late Reg Reminders Free"
+              redirectPath="/hub/tournaments/this-weekend"
+            />
+          </div>
           <FaqSection faqs={WEEKEND_TOURNAMENTS_FAQS} />
         </main>
 
@@ -442,10 +1017,10 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             align-items: center;
             gap: 8px;
             padding: 6px 14px;
-            border-radius: 9999px;
-            background: rgba(0, 212, 255, 0.12);
-            border: 1px solid rgba(0, 212, 255, 0.3);
-            color: #00d4ff;
+            border-radius: 0;
+            background: linear-gradient(180deg, #0d1f33 0%, #071321 100%);
+            border: 1px solid #2b4663;
+            color: #86daff;
             font-size: 13px;
             font-weight: 600;
             margin-bottom: 16px;
@@ -454,7 +1029,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             background: #22c55e;
             color: #000;
             padding: 2px 6px;
-            border-radius: 4px;
+            border-radius: 0;
             font-size: 10px;
             font-weight: 800;
           }
@@ -465,10 +1040,10 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             margin: 0 0 12px;
           }
           .highlight-cyan {
-            color: #00d4ff;
+            color: #38bdf8;
           }
           .highlight-gold {
-            color: #f59e0b;
+            color: #34d399;
           }
           .weekend-lead {
             font-size: 1.05rem;
@@ -485,9 +1060,9 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             margin: 0 auto;
           }
           .stat-card {
-            background: rgba(15, 23, 42, 0.6);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 12px;
+            background: linear-gradient(180deg, #0d1f33 0%, #071321 100%);
+            border: 1px solid #2b4663;
+            border-radius: 0;
             padding: 14px 12px;
             text-align: center;
           }
@@ -505,14 +1080,43 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             margin: 0;
           }
           .weekend-controls {
-            background: rgba(15, 23, 42, 0.7);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 14px;
+            background: linear-gradient(180deg, #0d1f33 0%, #071321 100%);
+            border: 1px solid #2b4663;
+            border-radius: 0;
             padding: 16px 20px;
             margin-bottom: 30px;
             display: flex;
             flex-direction: column;
             gap: 16px;
+          }
+          .tonight-quick-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #1e3a5f;
+          }
+          .tonight-pill {
+            min-height: 44px;
+            padding: 8px 16px;
+            border-radius: 0;
+            border: 1px solid #1e3a5f;
+            background: #0b1120;
+            color: #cbd5e1;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+          }
+          .tonight-pill:hover {
+            border-color: #38bdf8;
+            color: #ffffff;
+          }
+          .tonight-pill.active {
+            background: #2563eb;
+            border-color: #38bdf8;
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
           }
           .day-tabs-group {
             display: flex;
@@ -520,25 +1124,25 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             flex-wrap: wrap;
           }
           .day-tab {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: #071321;
+            border: 1px solid #2b4663;
             color: #cbd5e1;
             padding: 8px 16px;
-            border-radius: 8px;
+            border-radius: 0;
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.15s ease;
           }
           .day-tab:hover {
-            background: rgba(255, 255, 255, 0.1);
+            background: #0d1f33;
             color: #ffffff;
           }
           .day-tab.active {
-            background: #00d4ff;
+            background: #38bdf8;
             color: #000000;
-            border-color: #00d4ff;
-            box-shadow: 0 0 14px rgba(0, 212, 255, 0.4);
+            border-color: #38bdf8;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
           }
           .dropdowns-group {
             display: flex;
@@ -546,11 +1150,11 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             flex-wrap: wrap;
           }
           .filter-select, .search-input {
-            background: rgba(0, 0, 0, 0.4);
-            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: #071321;
+            border: 1px solid #2b4663;
             color: #f1f5f9;
             padding: 8px 14px;
-            border-radius: 8px;
+            border-radius: 0;
             font-size: 13px;
           }
           .search-input {
@@ -570,8 +1174,8 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
           .spinner {
             width: 32px;
             height: 32px;
-            border: 3px solid rgba(0, 212, 255, 0.2);
-            border-top-color: #00d4ff;
+            border: 3px solid rgba(56, 189, 248, 0.2);
+            border-top-color: #38bdf8;
             border-radius: 50%;
             animation: spin 1s infinite linear;
             margin: 0 auto 16px;
@@ -580,11 +1184,11 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             to { transform: rotate(360deg); }
           }
           .reset-btn {
-            background: #00d4ff;
+            background: #38bdf8;
             color: #000;
             border: none;
             padding: 8px 18px;
-            border-radius: 6px;
+            border-radius: 0;
             font-weight: 600;
             cursor: pointer;
             margin-top: 12px;
@@ -592,7 +1196,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
           .weekend-seo-content {
             margin-top: 60px;
             padding-top: 40px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            border-top: 1px solid #2b4663;
           }
           .weekend-seo-content h2 {
             font-size: 1.4rem;
@@ -609,9 +1213,9 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
             gap: 20px;
           }
           .seo-tip {
-            background: rgba(15, 23, 42, 0.4);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 10px;
+            background: linear-gradient(180deg, #0d1f33 0%, #071321 100%);
+            border: 1px solid #2b4663;
+            border-radius: 0;
             padding: 16px;
           }
           .seo-tip h3 {
@@ -637,7 +1241,7 @@ export default function TournamentsThisWeekendPage({ initialTournaments = [] }) 
   );
 }
 
-function WeekendTournamentCard({ tournament }) {
+function WeekendTournamentCard({ tournament, isReminded = false, onRemindMe }) {
   const t = tournament;
   const isHomeGame = Boolean(t.is_home_game);
   const isRealVenue = Number.isFinite(Number(t.venue_id)) && Number(t.venue_id) > 0;
@@ -669,22 +1273,31 @@ function WeekendTournamentCard({ tournament }) {
         </div>
       </div>
 
-      {detailUrl && (
-        <div className="card-footer">
+      <div className="card-footer">
+        <button
+          type="button"
+          className={`remind-me-btn ${isReminded ? 'saved' : ''}`}
+          data-testid="weekend-remind-me-btn"
+          onClick={() => onRemindMe && onRemindMe(t)}
+        >
+          <BellLuc size={14} aria-hidden />
+          <span>{isReminded ? 'Reminder Saved' : 'Remind Me'}</span>
+        </button>
+        {detailUrl && (
           <Link href={detailUrl} legacyBehavior>
             <a className="card-link">
               <span>View Venue Schedule</span>
               <ChevRight size={14} aria-hidden />
             </a>
           </Link>
-        </div>
-      )}
+        )}
+      </div>
 
       <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `
         .card-item {
-          background: rgba(15, 23, 42, 0.6);
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          border-radius: 12px;
+          background: linear-gradient(180deg, #0d1f33 0%, #071321 100%);
+          border: 1px solid #2b4663;
+          border-radius: 0;
           padding: 14px;
           display: flex;
           flex-direction: column;
@@ -692,7 +1305,7 @@ function WeekendTournamentCard({ tournament }) {
           transition: transform 0.15s, border-color 0.15s;
         }
         .card-item:hover {
-          border-color: rgba(0, 212, 255, 0.3);
+          border-color: #38bdf8;
           transform: translateY(-2px);
         }
         .card-header {
@@ -701,12 +1314,12 @@ function WeekendTournamentCard({ tournament }) {
           gap: 8px;
         }
         .card-day-badge {
-          background: rgba(0, 212, 255, 0.15);
-          color: #00d4ff;
+          background: rgba(56, 189, 248, 0.15);
+          color: #86daff;
           font-size: 11px;
           font-weight: 700;
           padding: 2px 6px;
-          border-radius: 4px;
+          border-radius: 0;
           text-transform: uppercase;
         }
         .card-time {
@@ -733,7 +1346,7 @@ function WeekendTournamentCard({ tournament }) {
         }
         .card-location {
           font-size: 12px;
-          color: #64748b;
+          color: #94a3b8;
           display: flex;
           align-items: center;
           gap: 4px;
@@ -747,20 +1360,20 @@ function WeekendTournamentCard({ tournament }) {
         .pill {
           font-size: 11px;
           padding: 2px 6px;
-          border-radius: 4px;
+          border-radius: 0;
           font-weight: 600;
         }
         .pill.game-type {
           background: rgba(59, 130, 246, 0.2);
-          color: #60a5fa;
+          color: #86daff;
         }
         .pill.gtd {
-          background: rgba(245, 158, 11, 0.2);
-          color: #fbbf24;
+          background: rgba(52, 211, 153, 0.18);
+          color: #34d399;
         }
         .pill.weekend-badge {
-          background: rgba(168, 85, 247, 0.2);
-          color: #c084fc;
+          background: rgba(56, 189, 248, 0.18);
+          color: #38bdf8;
         }
         .pill.open-now-badge {
           background: rgba(34, 197, 94, 0.2);
@@ -769,8 +1382,37 @@ function WeekendTournamentCard({ tournament }) {
         }
         .card-footer {
           margin-top: auto;
-          padding-top: 8px;
+          padding-top: 10px;
           border-top: 1px solid rgba(255, 255, 255, 0.06);
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .remind-me-btn {
+          width: 100%;
+          min-height: 44px;
+          padding: 8px 12px;
+          border-radius: 0;
+          border: 1px solid #38bdf8;
+          background: #0b1120;
+          color: #86daff;
+          font-size: 13px;
+          font-weight: 700;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .remind-me-btn:hover {
+          background: #2563eb;
+          color: #ffffff;
+        }
+        .remind-me-btn.saved {
+          background: #059669;
+          border-color: #10b981;
+          color: #ffffff;
         }
         .card-link {
           display: flex;

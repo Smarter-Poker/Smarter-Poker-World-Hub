@@ -15,7 +15,13 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const TDA_CHIP_DISTRIBUTION = [
   { denom: '100 Chip', color: 'Black', qty20k: '10 Chips', value20k: '1,000', colorUp: 'End Of Level 6 (Before 500/1,000)' },
@@ -75,6 +81,23 @@ export default function BlindStructureCalculatorPage({
   const [startingStack, setStartingStack] = useState(initialStartingStack);
   const [levelMinutes, setLevelMinutes] = useState(initialLevelMinutes);
   const [anteFormat, setAnteFormat] = useState(initialAnteFormat);
+
+  useSolvedSpotUrlSync(
+    {
+      players,
+      hours: targetHours,
+      stack: startingStack,
+      mins: levelMinutes,
+      ante: anteFormat === 'no-ante' ? 'none' : 'bba',
+    },
+    {
+      players: (v) => setPlayers(Math.max(2, Math.min(500, Math.round(Number(v) || 18)))),
+      hours: (v) => setTargetHours(Math.max(1, Math.min(14, Number(v) || 4))),
+      stack: (v) => setStartingStack(Math.max(1000, Math.round(Number(v) || 20000))),
+      mins: (v) => setLevelMinutes(Math.max(5, Math.min(60, Math.round(Number(v) || 20)))),
+      ante: (v) => setAnteFormat(String(v).toLowerCase() === 'none' || String(v).toLowerCase() === 'no-ante' ? 'no-ante' : 'bb-ante'),
+    }
+  );
 
   const metrics = useMemo(() => {
     const safePlayers = Math.max(2, Math.min(500, Math.round(Number(players) || 18)));
@@ -144,20 +167,24 @@ export default function BlindStructureCalculatorPage({
         ['Blind Structure Calculator', canonicalPath],
       ],
       faqs: BLIND_STRUCTURE_CALCULATOR_FAQS,
-      steps: [
-        {
-          name: 'Configure Entrants, Starting Stack, And Level Length',
-          text: 'Select Expected Players, Starting Chip Stack, And Blind Level Duration In Minutes.',
-        },
-        {
-          name: 'Choose Big Blind Ante Or Classic No-Ante Format',
-          text: 'Toggle Big Blind Ante To Compute Exact Orbit Cost And Estimated Finish Level.',
-        },
-        {
-          name: 'Review Blind Progression And TDA Chip Distribution',
-          text: 'Use The Generated Level-By-Level Schedule And Starting Chip Breakdown To Run Your Home Game Or Club Tournament.',
-        },
-      ],
+      howTo: {
+        name: 'How To Generate A Balanced Poker Tournament Blind Structure',
+        description: pageDesc,
+        steps: [
+          {
+            name: 'Configure Entrants, Starting Stack, And Level Length',
+            text: 'Select Expected Players, Starting Chip Stack, And Blind Level Duration In Minutes.',
+          },
+          {
+            name: 'Choose Big Blind Ante Or Classic No-Ante Format',
+            text: 'Toggle Big Blind Ante To Compute Exact Orbit Cost And Estimated Finish Level.',
+          },
+          {
+            name: 'Review Blind Progression And TDA Chip Distribution',
+            text: 'Use The Generated Level-By-Level Schedule And Starting Chip Breakdown To Run Your Home Game Or Club Tournament.',
+          },
+        ],
+      },
     });
   }, [pageDesc]);
 
@@ -183,9 +210,26 @@ export default function BlindStructureCalculatorPage({
           Poker Tournament Blind Structure &amp; Chip Distribution Generator
         </h1>
 
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-          <strong>Direct Answer:</strong> A No-Limit Hold&apos;Em Tournament Reaches Heads-Up Completion When <strong>Total Chips In Play Equal 20 To 30 Big Blinds</strong>. By Scaling Level Increases Between <strong>25% And 50% Per Level</strong> And Issuing <strong>29 Physical Chips Per Player</strong> Across Four Standard TDA Denominations, Tournament Directors Guarantee A Smooth Clock Without Abrupt Shove-Fest Jumps.
+        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+          <strong>Direct Answer:</strong> A No-Limit Hold'Em Tournament Reaches Heads-Up Completion When <strong>Total Chips In Play Equal 20 To 30 Big Blinds</strong>. By Scaling Level Increases Between <strong>25% And 50% Per Level</strong> And Issuing <strong>29 Physical Chips Per Player</strong> Across Four Standard TDA Denominations, Tournament Directors Guarantee A Smooth Clock Without Abrupt Shove-Fest Jumps.
         </p>
+
+        <CalculatorShareAndPresets
+          toolTitle="Poker Tournament Blind Structure And Chip Calculator"
+          toolPath={canonicalPath}
+          summaryText={`${metrics.safePlayers} Entries (${metrics.safeStack.toLocaleString('en-US')} Stack, ${metrics.safeMins}-Min Levels): Est Finish At Level ${metrics.finishLevel} (~${(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)`}
+          presets={[
+            { id: 'p_home_9p', label: '9-Player Home Game Turbo (10K Stack / 15-Min Levels)', players: 9, stack: 10000, mins: 15, ante: 'bb-ante' },
+            { id: 'p_club_27p', label: '27-Player Club Nightly (20K Stack / 20-Min Levels)', players: 27, stack: 20000, mins: 20, ante: 'bb-ante' },
+            { id: 'p_deep_80p', label: '80-Player Weekend Deepstack (30K Stack / 30-Min Levels)', players: 80, stack: 30000, mins: 30, ante: 'bb-ante' },
+          ]}
+          onSelectPreset={(p) => {
+            setPlayers(p.players);
+            setStartingStack(p.stack);
+            setLevelMinutes(p.mins);
+            setAnteFormat(p.ante);
+          }}
+        />
 
         {/* Interactive Blind Generator Panel */}
         <section
@@ -193,7 +237,7 @@ export default function BlindStructureCalculatorPage({
           style={{
             background: '#0f172a',
             border: '1px solid #1e293b',
-            borderRadius: 14,
+            borderRadius: 0,
             padding: 24,
             marginBottom: 36,
           }}
@@ -216,7 +260,7 @@ export default function BlindStructureCalculatorPage({
                     width: '100%',
                     marginTop: 6,
                     padding: '10px 12px',
-                    borderRadius: 8,
+                    borderRadius: 0,
                     border: '1px solid #334155',
                     background: '#070b14',
                     color: '#f8fafc',
@@ -237,7 +281,7 @@ export default function BlindStructureCalculatorPage({
                     width: '100%',
                     marginTop: 6,
                     padding: '10px 12px',
-                    borderRadius: 8,
+                    borderRadius: 0,
                     border: '1px solid #334155',
                     background: '#070b14',
                     color: '#f8fafc',
@@ -263,7 +307,7 @@ export default function BlindStructureCalculatorPage({
                     width: '100%',
                     marginTop: 6,
                     padding: '10px 12px',
-                    borderRadius: 8,
+                    borderRadius: 0,
                     border: '1px solid #334155',
                     background: '#070b14',
                     color: '#f8fafc',
@@ -290,7 +334,7 @@ export default function BlindStructureCalculatorPage({
                     width: '100%',
                     marginTop: 6,
                     padding: '10px 12px',
-                    borderRadius: 8,
+                    borderRadius: 0,
                     border: '1px solid #334155',
                     background: '#070b14',
                     color: '#f8fafc',
@@ -307,7 +351,7 @@ export default function BlindStructureCalculatorPage({
 
           {/* KPI Summary Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 10, border: '1px solid #1e293b' }}>
+            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Total Chips In Play
               </div>
@@ -319,7 +363,7 @@ export default function BlindStructureCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 10, border: '1px solid #1e293b' }}>
+            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Projected Final Big Blind
               </div>
@@ -331,11 +375,11 @@ export default function BlindStructureCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 10, border: '1px solid #1e293b' }}>
+            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Estimated Finish Level
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#f59e0b', marginTop: 4 }}>
+              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 Level {metrics.finishLevel} (~{(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)
               </div>
               <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
@@ -346,7 +390,7 @@ export default function BlindStructureCalculatorPage({
 
           {/* Generated Blind Schedule Table */}
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#070b14', borderRadius: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#070b14', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
                 Complete 18-Level Tournament Blind Progression With Orbit Costs And Total Big Blinds In Play
               </caption>
@@ -389,7 +433,7 @@ export default function BlindStructureCalculatorPage({
                       <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>
                         {row.startStackBbs} BB
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#f59e0b', fontWeight: 700 }}>
+                      <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>
                         {row.totalBbsInPlay} BB
                       </td>
                       <td style={{ padding: '10px 14px', color: '#94a3b8' }}>
@@ -410,13 +454,31 @@ export default function BlindStructureCalculatorPage({
           </div>
         </section>
 
+        <div style={{ marginBottom: 32 }}>
+          <SmarterCalculatorSaveBar
+            toolSlug="blind-structure-calculator"
+            toolName="Tournament Blind Structure Calculator"
+            eyebrow="Free Director Cloud Sync"
+            title="Save This Tournament Blind Structure Free"
+            description="Store Custom Blind Schedules, Ante Transitions & Starting Chip Breakdowns In Your Free Account."
+            ctaLabel="Save Blind Structure Free"
+            summaryText={`${metrics.safePlayers} Entries (${metrics.safeStack.toLocaleString('en-US')} Stack, ${metrics.safeMins}-Min Levels): Est Finish At Level ${metrics.finishLevel} (~${(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)`}
+            redirectPath={canonicalPath}
+          />
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context="tools-blind-structure-calculator"
+            redirectPath={canonicalPath}
+          />
+        </div>
+
         {/* Reference Table: Standard TDA Chip Colors & Starting Stack Breakdown */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
             Standard TDA Chip Color &amp; Starting Stack Distribution (20,000 Stack)
           </h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
                 Official Tournament Directors Association (TDA) Chip Denominations, Colors, And Color-Up Schedule
               </caption>
@@ -445,31 +507,42 @@ export default function BlindStructureCalculatorPage({
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 12, border: '1px solid #1e293b' }}>
+        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
           <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
             Run Your Tournament On Smarter.Poker Or Explore Related Calculators
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/hub/commander/home-games" style={{ padding: '8px 14px', background: '#0284c7', color: '#fff', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/hub/commander/home-games" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Host A Home Game On Smarter.Poker
             </Link>
-            <Link href="/hub/commander/tournaments" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/hub/commander/tournaments" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Club Commander Tournament Software
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               All Poker Calculators
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Tournament ICM Calculator
             </Link>
-            <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Push/Fold Nash Charts
             </Link>
-            <Link href="/tools/side-pot-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/side-pot-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Side Pot Calculator
             </Link>
           </div>
         </section>
+
+        <SmarterConversionCta
+          compact
+          eyebrow="Free Smarter.Poker Account"
+          title="Save Custom Tournament Blind Structures & Host Free"
+          description="Bookmark Blind Schedules, Run Home Game Clocks, And Unlock 107 Free GTO Training Games."
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/tools/blind-structure-calculator&src=blind-structure"
+          secondaryLabel="Sign In"
+          secondaryHref="/auth/login?redirect=/tools/blind-structure-calculator"
+        />
 
         <FaqSection faqs={BLIND_STRUCTURE_CALCULATOR_FAQS} />
 
@@ -516,6 +589,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       initialPlayers: Number(query?.players) || 18,

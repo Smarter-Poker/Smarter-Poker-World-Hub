@@ -318,6 +318,15 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
         }, 500);
     }, [questionIndex, questions, score, isCorrect]);
 
+    useEffect(() => {
+        if (!showFeedback) return undefined;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') handleDismissFeedback();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [showFeedback, handleDismissFeedback]);
+
     // Handle replay
     const handleReplay = useCallback(() => {
         setSessionComplete(false);
@@ -380,7 +389,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
     // PHASE 6: VICTORY SCREEN
     if (sessionComplete) {
         const totalQuestions = questions.length;
-        const accuracy = Math.round((score / totalQuestions) * 100);
+        const accuracy = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
         const passed = accuracy >= 85;
         const hasNextLevel = levelIndex < totalLevels - 1;
         const levelName = currentLevel?.name || `Level ${levelIndex + 1}`;
@@ -452,7 +461,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                     <h1 style={{
                         fontSize: 28,
                         fontWeight: 'bold',
-                        color: passed ? '#4ade80' : '#f97316',
+                        color: passed ? '#4ade80' : '#86daff',
                         marginBottom: 20,
                         margin: 0
                     }}>
@@ -463,7 +472,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                     <div style={{
                         fontSize: 56,
                         fontWeight: 'bold',
-                        color: passed ? '#4ade80' : '#f97316',
+                        color: passed ? '#4ade80' : '#86daff',
                         marginBottom: 4
                     }}>
                         {accuracy}%
@@ -682,7 +691,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                     transform: 'translate(-50%, -50%)',
                     textAlign: 'center'
                 }}>
-                    <div style={{ color: '#facc15', fontSize: 24, fontWeight: 'bold' }}>
+                    <div style={{ color: '#86daff', fontSize: 24, fontWeight: 'bold' }}>
                         POT: {pot}BB
                     </div>
                 </div>
@@ -861,7 +870,7 @@ export default function UniversalTrainingTable({ gameId, onAnswer }: UniversalTr
                         {isCorrect && (
                             <div style={{
                                 fontSize: 18,
-                                color: '#fbbf24',
+                                color: '#86daff',
                                 marginBottom: 16
                             }}>
                                 +{diamondsEarned}

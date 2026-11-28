@@ -13,7 +13,14 @@
 
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
+import FaqSection from '../../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterSeoMasthead from '../../../src/components/seo/SmarterSeoMasthead';
+import SmarterMiniGtoDrill from '../../../src/components/seo/SmarterMiniGtoDrill';
+import { fitMetaDescription } from '../../../src/lib/seo/titleFit.js';
 import {
   LEARN_PATH,
   LEARN_URL,
@@ -74,7 +81,21 @@ export async function getStaticProps({ params }) {
   };
 }
 
-function categorySchema({ category, path, description, lessons }) {
+function categoryFaqs({ category, intro, lessons, feature }) {
+  const topLessons = lessons.slice(0, 3).map((l) => l.title).join(', ');
+  return [
+    {
+      question: `What Does ${category} Poker Strategy Cover?`,
+      answer: `${intro} This cluster includes ${lessons.length} free worked lessons${topLessons ? `, starting with ${topLessons}` : ''}.`,
+    },
+    {
+      question: `How Can I Practice ${category} Poker Strategy For Free?`,
+      answer: `Pair these ${lessons.length} ${category} lessons with the free ${feature.toolName} and ${feature.name} on Smarter.Poker to drill solver-backed frequencies with no real-money risk.`,
+    },
+  ];
+}
+
+function categorySchema({ category, path, description, lessons, faqs }) {
   const url = `${SITE_URL}${path}`;
   return [
     {
@@ -104,6 +125,15 @@ function categorySchema({ category, path, description, lessons }) {
       },
     },
     {
+      '@type': 'FAQPage',
+      '@id': `${url}#faq`,
+      mainEntity: faqs.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      })),
+    },
+    {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: `${SITE_URL}/` },
@@ -116,16 +146,21 @@ function categorySchema({ category, path, description, lessons }) {
 
 export default function LearnCategoryPillarPage({ category, intro, lessons, otherCategories, feature }) {
   const path = learnCategoryPath(category);
-  const description = `${lessons.length} Free ${category} Poker Strategy Lessons On Smarter.Poker: ${intro} Every Lesson Includes Complete Worked Answers And Interactive Practice Tools.`;
+  const faqs = categoryFaqs({ category, intro, lessons, feature });
+  const description = fitMetaDescription(
+    `Free ${category} Poker Strategy: ${lessons.length} GTO Lessons, Charts & Interactive Drills On Smarter.Poker. ${intro}`,
+    158,
+  );
 
   return (
     <>
       <SEOHead
-        title={`${category} Poker Strategy: ${lessons.length} Free Lessons`}
+        title={`${category} Poker Strategy: ${lessons.length} Free GTO Guides`}
         description={description}
         canonical={path}
+        ogImage={`/api/og/tool-card?tool=learn&title=${encodeURIComponent(`${category} Poker Strategy`)}&subtitle=${encodeURIComponent(`${lessons.length} Free GTO Guides`)}`}
         markdownUrl={`${SITE_URL}${path}.md`}
-        jsonLd={categorySchema({ category, path, description, lessons })}
+        jsonLd={categorySchema({ category, path, description, lessons, faqs })}
       />
 
       <main style={styles.page}>
@@ -146,12 +181,25 @@ export default function LearnCategoryPillarPage({ category, intro, lessons, othe
             <span>{category} Strategy</span>
           </nav>
 
-          <h1 style={styles.h1}>{category} Poker Strategy Lessons</h1>
+          <SmarterSeoMasthead
+            vertical="learn"
+            eyebrow={`${category} Strategy Cluster`}
+            title={`${category} Poker Strategy Lessons`}
+            lead={`${intro} Browse ${lessons.length} Free ${category} Lessons Below, Each Backed By Solver Ranges & Interactive Smarter.Poker Training Tools.`}
+            stats={[
+              { label: 'Free Lessons', value: `${lessons.length} Guides` },
+              { label: 'Cost To Study', value: '$0 Free' },
+              { label: 'Primary Tool', value: feature.toolName },
+              { label: 'GTO Drills', value: '107 Games' },
+            ]}
+            redirectPath={path}
+            unlockKey={`masthead-learn-category-${categoryAnchor(category)}`}
+            primaryCtaLabel={`Start Free ${category} Training`}
+            secondaryHref={feature.toolHref}
+            secondaryLabel={`Open ${feature.toolName}`}
+          />
 
-          <p style={styles.lead}>
-            {intro} Browse {lessons.length} Free {category} Lessons Below, Each Written With The Answer In The First
-            Sentence And Backed By Free Smarter.Poker Training Tools.
-          </p>
+          <SmarterMiniGtoDrill category={category} redirectPath={path} />
 
           <section style={styles.section}>
             <h2 style={styles.h2}>All {category} Lessons</h2>
@@ -184,12 +232,51 @@ export default function LearnCategoryPillarPage({ category, intro, lessons, othe
                 </Link>
               </li>
               <li>
+                <Link href="/tools/preflop-ranges/btn" style={styles.chip}>
+                  BTN Preflop Ranges
+                </Link>
+              </li>
+              <li>
+                <Link href="/tools/board-texture-analyzer" style={styles.chip}>
+                  Board Texture Analyzer
+                </Link>
+              </li>
+              <li>
+                <Link href="/compare/smarter-poker-vs-piosolver" style={styles.chip}>
+                  Smarter.Poker Vs PioSOLVER
+                </Link>
+              </li>
+              <li>
+                <Link href="/compare/smarter-poker-vs-flopzilla" style={styles.chip}>
+                  Smarter.Poker Vs Flopzilla
+                </Link>
+              </li>
+              <li>
                 <Link href="/glossary" style={styles.chip}>
                   Poker Glossary
                 </Link>
               </li>
             </ul>
           </section>
+
+          <SmarterConversionCta
+            eyebrow={`Free ${category} Training Account`}
+            title={`Practice ${category} Poker Strategy With 107 Free GTO Games`}
+            description={`Put These ${lessons.length} ${category} Lessons Into Action With Interactive Solver Drills, Personal Leak Tracking, And Free Bankroll Tools.`}
+            primaryLabel="Start Free GTO Training"
+            primaryHref={`/auth/signup?redirect=/hub/training&src=learn-category-${categoryAnchor(category)}`}
+            secondaryLabel={`Open ${feature.toolName}`}
+            secondaryHref={feature.toolHref}
+          />
+
+          <SmarterAccountUnlockGate
+            variant={category === 'Preflop' ? 'solver-matrix' : 'study-deck'}
+            context={`learn-category-${categoryAnchor(category)}`}
+            title={`Unlock Full ${category} Study Deck, Solver Drills & Cheat Sheets Free`}
+            redirectPath={path}
+          />
+
+          <FaqSection title={`${category} Poker Strategy Questions`} faqs={faqs} />
 
           <section style={styles.section}>
             <h2 style={styles.h2}>Other Poker Strategy Topic Clusters</h2>
@@ -209,6 +296,16 @@ export default function LearnCategoryPillarPage({ category, intro, lessons, othe
             </ul>
           </section>
 
+          <CitationBacklinkBox
+            title={`${category} Poker Strategy Lessons`}
+            canonicalUrl={`${SITE_URL}${path}`}
+            badgeType="gto"
+            badgeLabel={`${category} Strategy Cluster`}
+            badgeValue="Smarter.Poker Strategy Encyclopedia"
+            summary={description}
+            slug={`learn-category-${categoryAnchor(category)}`}
+          />
+
           <AiPromptLauncher
             title={`${category} Poker Strategy Lessons`}
             canonicalUrl={`${SITE_URL}${path}`}
@@ -227,39 +324,39 @@ export default function LearnCategoryPillarPage({ category, intro, lessons, othe
 const styles = {
   page: {
     minHeight: '100vh',
-    background: 'linear-gradient(180deg, #0a0a12 0%, #050510 100%)',
-    color: '#e6ecf5',
+    background: 'linear-gradient(180deg, #0a1a2b 0%, #071321 100%)',
+    color: '#f2f7ff',
     fontFamily: 'var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif',
   },
   wrap: { maxWidth: 900, margin: '0 auto', padding: '40px 16px 64px' },
-  crumbs: { fontSize: 13, color: '#7f8ca3', margin: '0 0 16px', display: 'flex', gap: 8, flexWrap: 'wrap' },
-  crumbLink: { color: '#9fd8ff', textDecoration: 'none' },
-  crumbSep: { color: '#4b5568' },
+  crumbs: { fontSize: 13, color: '#bdd0e2', margin: '0 0 16px', display: 'flex', gap: 8, flexWrap: 'wrap' },
+  crumbLink: { color: '#86daff', textDecoration: 'none' },
+  crumbSep: { color: '#2b4663' },
   h1: {
     fontFamily: 'var(--font-orbitron), sans-serif',
     fontSize: 'clamp(26px, 4.5vw, 40px)',
     fontWeight: 700,
     lineHeight: 1.2,
-    color: '#ffffff',
+    color: '#f2f7ff',
     margin: '0 0 18px',
     letterSpacing: '0.5px',
   },
-  lead: { fontSize: 18, lineHeight: 1.7, color: '#dbe4f0', margin: '0 0 18px' },
+  lead: { fontSize: 18, lineHeight: 1.7, color: '#f2f7ff', margin: '0 0 18px' },
   section: { marginTop: 32 },
   h2: {
     fontFamily: 'var(--font-orbitron), sans-serif',
     fontSize: 'clamp(18px, 2.6vw, 22px)',
     fontWeight: 600,
-    color: '#ffffff',
+    color: '#f2f7ff',
     margin: '0 0 10px',
     letterSpacing: '0.5px',
   },
-  intro: { fontSize: 14, lineHeight: 1.6, color: '#9fb0c8', margin: '0 0 12px' },
+  intro: { fontSize: 14, lineHeight: 1.6, color: '#bdd0e2', margin: '0 0 12px' },
   list: { listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 },
   item: {
-    background: 'rgba(255, 255, 255, 0.04)',
-    border: '1px solid rgba(0, 198, 255, 0.18)',
-    borderRadius: 12,
+    background: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '14px 16px 12px',
   },
   link: {
@@ -267,28 +364,29 @@ const styles = {
     fontFamily: 'var(--font-orbitron), sans-serif',
     fontSize: 15,
     fontWeight: 600,
-    color: '#00c6ff',
+    color: '#38bdf8',
     textDecoration: 'none',
     marginBottom: 6,
     letterSpacing: '0.5px',
   },
-  summary: { fontSize: 14, lineHeight: 1.55, color: '#b8c4d6' },
+  summary: { fontSize: 14, lineHeight: 1.55, color: '#bdd0e2' },
   cta: {
     marginTop: 32,
-    background: 'rgba(0, 198, 255, 0.06)',
-    border: '1px solid rgba(0, 198, 255, 0.25)',
-    borderRadius: 14,
+    background: '#0d1f33',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '18px 18px 14px',
   },
   chips: { listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: 8 },
   chip: {
     display: 'inline-block',
     padding: '6px 12px',
-    borderRadius: 999,
-    border: '1px solid rgba(0, 198, 255, 0.25)',
-    color: '#9fd8ff',
+    borderRadius: 0,
+    background: '#0d1f33',
+    border: '1px solid #2b4663',
+    color: '#86daff',
     fontSize: 14,
     textDecoration: 'none',
   },
-  compliance: { fontSize: 12, lineHeight: 1.6, color: '#7f8ca3', margin: '32px 0 0' },
+  compliance: { fontSize: 12, lineHeight: 1.6, color: '#bdd0e2', margin: '32px 0 0' },
 };

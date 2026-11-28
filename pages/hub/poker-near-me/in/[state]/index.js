@@ -1,7 +1,10 @@
 import PokerNearMeLocationPage from '../../../../../src/components/poker-near-me/PokerNearMeLocationPage';
+import SmarterAccountUnlockGate from '../../../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterConversionCta from '../../../../../src/components/seo/SmarterConversionCta';
 import { aggregateVenueCities, fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
+import { VENUE_COUNT_LABEL } from '../../../../../src/lib/venueCount.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
 // longest live combination, "Poker Rooms in Multiple Locations, North
 // Carolina", rendered at 65 characters once SEOHead appends the brand, so
@@ -52,6 +55,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   }
 }
 export default function PokerStatePage({ state, ...props }) {
+  const statePath = `/hub/poker-near-me/in/${state.slug}`;
   return (
     <PokerNearMeLocationPage
       {...props}
@@ -61,8 +65,28 @@ export default function PokerStatePage({ state, ...props }) {
         `Poker Rooms In ${state.name}`,
         `Poker Rooms In ${state.code}`,
       ])}
-      description={`Explore casino poker rooms and cardrooms across ${state.name}, with direct venue profiles, room details, schedules, and live discovery tools.`}
+      description={`Explore Casino Poker Rooms And Cardrooms Across ${state.name}, With Direct Venue Profiles, Room Details, Schedules, And Live Discovery Tools.`}
       canonical={venueLocationCanonical(state.code)}
+      conversionCta={(
+        <div style={{ display: 'grid', gap: 18 }}>
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context={`pnm-state-${state.slug}`}
+            title={`See Live ${state.name} Waitlists, Peak Hours & Seat Alerts Free`}
+            redirectPath={statePath}
+          />
+          <SmarterConversionCta
+            eyebrow={`Free ${state.name} Poker Directory Account`}
+            title={`Find Live Games & Track Sessions In ${state.name} Free`}
+            description={`Create A Free Smarter.Poker Account To Save Favorite ${state.name} Poker Rooms, Check In Live, And Track Your Cash Game Profit.`}
+            primaryLabel="Create Free Account"
+            primaryHref={`/auth/signup?redirect=${encodeURIComponent(statePath)}&src=pnm-state`}
+            secondaryLabel="Sign In"
+            secondaryHref={`/auth/login?redirect=${encodeURIComponent(statePath)}`}
+            highlights={['100% Free Account', `${VENUE_COUNT_LABEL} Poker Rooms`, 'Bankroll Tracker']}
+          />
+        </div>
+      )}
     />
   );
 }

@@ -30,6 +30,8 @@ import DailyPersonalQuiz from '../../../src/components/training/DailyPersonalQui
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import { trainingSourcePresentation } from '../../../src/lib/training/cacheTruthContract.mjs';
 import styles from '../../../src/styles/training/daily-challenge-casino.module.css';
+
+import TrainingPageHead, { TrainingDailyNav } from '../../../src/components/training/TrainingPageHead';
 // TRAIN-WIRE-FX-4d - adoption: feedback hook for daily-challenge.fresh.js
 
 /**
@@ -315,7 +317,7 @@ export default function DailyChallengePage() {
       eventBus?.emit?.(
         'training:daily-challenge-completed',
         {
-          accuracy: Number.isFinite(Number(completed.accuracy))
+          accuracy: (completed.accuracy !== null && completed.accuracy !== undefined && String(completed.accuracy).trim() !== '' && Number.isFinite(Number(completed.accuracy)))
             ? Number(completed.accuracy)
             : null,
           responseTimeMs,
@@ -392,6 +394,9 @@ export default function DailyChallengePage() {
           ...recorded.feedback,
           evLossMeasured: recorded.evidence.evLossMeasured === true,
           evLoss: recorded.evidence.evLossMeasured === true
+            && recorded.evidence.evLoss !== null
+            && recorded.evidence.evLoss !== undefined
+            && String(recorded.evidence.evLoss).trim() !== ''
             && Number.isFinite(Number(recorded.evidence.evLoss))
             ? Number(recorded.evidence.evLoss)
             : null,
@@ -453,48 +458,16 @@ export default function DailyChallengePage() {
         canonical="/hub/training/daily-challenge"
       />
 
-      <main className={`sp-training-command sp-training-command--daily ${styles.shell}`}>
-        <header className={`sp-command-header ${styles.marquee}`}>
-          <div className={styles.marqueeArtwork} aria-hidden="true" />
-          <div className={styles.marqueeContent}>
-            <button
-              type="button"
-              onClick={() => router.push('/hub/training')}
-              aria-label="Back To Training"
-              className={styles.backButton}
-            >
-              <span aria-hidden="true">‹</span> Training
-            </button>
-            <div className={styles.titleBlock}>
-              <span className={styles.eyebrow} title={sourceBadge.title}>{sourceBadge.label} · One Seat · One Shot</span>
-              <h1>Daily Challenge</h1>
-              <p>Read The Table. Lock Your Decision. Review The Verified Result When You Are Ready.</p>
-              <nav className={styles.subpageNav} aria-label="Daily Challenges Subpages">
-                <Link href="/hub/training/daily-challenge" className={`${styles.navPlate} ${styles.navPlateActive}`}>
-                  Hand Of The Day
-                </Link>
-                <Link href="/hub/training/daily-goals" className={styles.navPlate}>
-                  Daily Goals Vault
-                </Link>
-                <Link href="/hub/training/challenges" className={styles.navPlate}>
-                  Weekly &amp; Monthly Goals
-                </Link>
-                <Link href="/hub/training/achievements" className={styles.navPlate}>
-                  Achievements Vault
-                </Link>
-                <Link href="/hub/training/streaks" className={styles.navPlate}>
-                  Streaks Vault
-                </Link>
-              </nav>
-            </div>
-            <div className={styles.clockBay}>
-              <span>Table Resets</span>
-              {expiresAt ? <CountdownTimer expiresAt={expiresAt} /> : <strong>Awaiting Dealer</strong>}
-            </div>
-          </div>
-        </header>
+      <main className={styles.shell}>
+        <TrainingPageHead slug="training-daily-challenge" nav={<TrainingDailyNav current="/hub/training/daily-challenge" />}>
+          <p className="sp-head-note">
+            <span>Table Resets</span>{' '}
+            {expiresAt ? <CountdownTimer expiresAt={expiresAt} /> : <strong>Awaiting Dealer</strong>}
+          </p>
+        </TrainingPageHead>
 
-        <div className={`sp-command-main ${styles.commandDeck}`}>
+        <div className={styles.commandDeck}>
+
           <section className={styles.metrics} aria-label="Daily Challenge Status">
             <div><span>Current Run</span><strong>{currentStreak}</strong><small>Day Streak</small></div>
             <div><span>History</span><strong>{completedDays.length}</strong><small>Days Completed</small></div>
@@ -576,20 +549,37 @@ export default function DailyChallengePage() {
                   )}
 
                   <div className={styles.actionKeys} aria-label="Challenge Actions">
-                    {options.map((action, idx) => (
-                      <QuizAnswer
-                        key={action.id}
-                        label={action.text}
-                        shortcut={idx + 1}
-                        selected={selected === action.id}
-                        correct={showResult && action.id === correctAnswer}
-                        show={showResult}
-                        disabled={answered.current || submitting || signedOut}
-                        onClick={() => handleAnswer(action.id)}
-                        ariaLabel={`Choose ${action.text}`}
-                        size="md"
-                      />
-                    ))}
+                    {options.map((action, idx) => {
+                      const rawActionText = String(action?.text || '').toLowerCase();
+                      const semanticAction = !showResult
+                        ? (/\bfold\b/.test(rawActionText)
+                          ? 'fold'
+                          : /\b(all[\s-]?in|shove|jam)\b/.test(rawActionText)
+                            ? 'allin'
+                            : /\b(check)\b/.test(rawActionText)
+                              ? 'check'
+                              : /\b(call)\b/.test(rawActionText)
+                                ? 'call'
+                                : /\b(raise|3-bet|4-bet|bet|open)\b/.test(rawActionText)
+                                  ? 'raise'
+                                  : undefined)
+                        : undefined;
+                      return (
+                        <QuizAnswer
+                          key={action.id}
+                          label={action.text}
+                          shortcut={idx + 1}
+                          selected={selected === action.id}
+                          correct={showResult && action.id === correctAnswer}
+                          show={showResult}
+                          disabled={answered.current || submitting || signedOut}
+                          onClick={() => handleAnswer(action.id)}
+                          ariaLabel={`Choose ${action.text}`}
+                          size="md"
+                          data-action={semanticAction}
+                        />
+                      );
+                    })}
                   </div>
 
                   {submitting && !showResult && (
@@ -641,6 +631,9 @@ export default function DailyChallengePage() {
                         solverAction={feedback?.solverVerified === true ? correctAnswerText : undefined}
                         referenceLabel={sourceBadge.label}
                         evLoss={feedback?.evLossMeasured === true
+                          && feedback?.evLoss !== null
+                          && feedback?.evLoss !== undefined
+                          && String(feedback.evLoss).trim() !== ''
                           && Number.isFinite(Number(feedback?.evLoss))
                           ? Number(feedback.evLoss)
                           : undefined}

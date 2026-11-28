@@ -1,3 +1,4 @@
+import { PREFLOP_MATCHUPS, DRAW_ODDS } from '../poker/oddsReference.mjs';
 /**
  * Clean Raw Markdown Document Generators for AI Search Engines & LLM Agents
  *
@@ -31,6 +32,13 @@ import {
   trainingCta,
   lessonPath,
 } from '../../content/learn/lessons.js';
+import {
+  TOURNAMENT_WEEK_EVENTS,
+  TOURNAMENT_WEEK_VENUES,
+  TOURNAMENT_WEEK_MEDIAN_BUY_IN,
+  TOURNAMENT_SNAPSHOT_WEEK_START,
+  TOURNAMENT_SNAPSHOT_WEEK_END,
+} from '../research/tournamentDirectoryFacts.mjs';
 import { RFI } from '../../config/solverRanges.js';
 import { describeRange, combosFor } from './preflopReference.js';
 import { POKER_RULES, RULES_AS_OF, getRuleBySlug } from '../../content/rules/rules.js';
@@ -44,6 +52,29 @@ import { FAMOUS_HANDS, getFamousHandBySlug } from '../../content/learn/famousHan
 import { POKER_ROADMAPS, getRoadmapBySlug } from '../../content/learn/roadmaps.js';
 import { US_POKER_STATES, getStateGuideBySlug } from '../../content/guides/states.js';
 import { FREE_BUY_SCHEDULE, FREE_BUY_SUMMARY, FREE_BUY_COUNT, FREE_BUY_GAME, FREE_BUY_STARTING_CHIPS, freeBuyPrizeLabel } from '../freerolls/freeBuySchedule.mjs';
+import { OEMBED_CALCULATORS } from '../../../pages/api/seo/oembed.js';
+import { BADGE_PRESETS } from '../../../pages/api/seo/badge.js';
+import { STREAMER_BOT_COMMANDS } from '../../../pages/api/stream/cmd.js';
+import {
+  POKER_FORMULAS_CATALOG,
+  MTT_STAGES_CATALOG,
+  POKER_LEAKS_CATALOG,
+  POKER_MYTHS_CATALOG,
+  TRAVEL_CORRIDORS_CATALOG,
+  ROOMS_BY_GAME_CATALOG,
+} from '../mcp/mcpServer.mjs';
+// Room counts are read at render time from the read the serving route just
+// made (src/lib/server/venueStats.mjs publishes it to venueClaims.mjs), or the
+// snapshot when there was none. Never a module-scope constant: these strings
+// are served by the .md routes and /api/ai/corpus, and must match
+// /api/ai/facts. __tests__/the-ai-corpus-room-count-is-live.law.test.mjs.
+import {
+  currentVenueStats,
+  currentRoomLabel,
+  currentStateCount,
+  currentStateRoomLabel,
+  currentFloorByGameSlug,
+} from '../venueClaims.mjs';
 
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
@@ -228,38 +259,27 @@ export function renderPokerOddsCalculatorMarkdown({ hand1 = '', hand2 = '', pot 
     '',
     ...dynamicBlocks,
     '## Overview',
-    'The Smarter.Poker Odds Calculator Is A High-Speed Texas Hold\'em And Omaha (PLO-4, PLO-5, PLO-6) Equity Engine. It Computes Exact Win, Tie, And Equity Percentages For Multiway Spots Across Preflop, Flop, Turn, And River Runouts With Dead Card Burn Support.',
+    'Calculate win, tie and split-pot equity with optional dead cards.',
     '',
     '## Key Capabilities & Features',
-    '- **Game Variants**: Texas Hold\'em, Pot-Limit Omaha (4-Card), 5-Card PLO, 6-Card PLO.',
-    '- **Player Capacity**: 2 To 10 Players Simultaneously In Multiway Calculations.',
-    '- **Calculation Engine**: Fast Monte Carlo Simulation With Exact Enumeration For River Spots.',
+    "- **Game Variants**: Texas Hold'em, Pot-Limit Omaha (4, 5 or 6 cards), Seven-Card Stud and Razz.",
+    '- **Player Capacity**: Up to seven players, or four in five- and six-card Omaha.',
+    '- **Calculation Engine**: Exact community-card results from the flop onward. Earlier streets use Monte Carlo estimates when enumeration is impractical.',
     '- **Board Runouts**: Interactive Flop, Turn, And River Card Selector With Burn/Dead Card Filtering.',
     '- **Spot Permalinks**: One-Click Shareable URLs Capturing Exact Hands And Board Texture.',
     '- **Zero Friction**: 100% Free, Zero Registration Or Login Required, Fully Mobile Responsive.',
     '',
     '## Common Preflop Matchup Equities & Benchmarks',
     '',
-    '| Matchup Type | Hand 1 | Hand 2 | Hand 1 Equity | Hand 2 Equity | Tie % |',
+    '| Matchup Type | Hand 1 | Hand 2 | Hand 1 Win | Hand 2 Win | Tie % |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| Overpair Vs Underpair | AA | KK | 81.9% | 17.6% | 0.5% |',
-    '| Overpair Vs Two Undercards | QQ | 87s | 78.3% | 21.3% | 0.4% |',
-    '| Two Overcards Vs Pocket Pair (Classic Coinflip) | AKs | QQ | 46.1% | 53.5% | 0.4% |',
-    '| Two Overcards Vs Pocket Pair (Offsuit) | AKo | 99 | 45.3% | 54.3% | 0.4% |',
-    '| Dominated Kicker (Higher Ace Vs Lower Ace) | AKo | AQo | 73.5% | 21.6% | 4.9% |',
-    '| Pocket Pair Vs One Overcard | JJ | AQs | 56.8% | 42.8% | 0.4% |',
-    '| Suited Connectors Vs Lower Suited Connectors | T9s | 76s | 62.2% | 37.3% | 0.5% |',
+    ...PREFLOP_MATCHUPS.map(({ type, h1, h2, e1, e2, tie }) => '| ' + [type, h1, h2, e1, e2, tie].join(' | ') + ' |'),
     '',
     '## The Rule Of 2 And 4 For Postflop Equity Estimation',
     '',
-    '| Drawing Hand Type | Unseen Outs | Turn Equity (Multiply By 2) | Flop To River Equity (Multiply By 4) |',
+    '| Drawing Hand Type | Unseen Outs | Turn To River | Flop To River |',
     '| :--- | :--- | :--- | :--- |',
-    '| Open-Ended Straight Draw | 8 Outs | 17.4% | 31.5% |',
-    '| Four To A Flush (Flush Draw) | 9 Outs | 19.6% | 35.0% |',
-    '| Straight Flush Combo Draw | 15 Outs | 32.6% | 54.1% |',
-    '| Inside Straight Draw (Gutshot) | 4 Outs | 8.7% | 16.5% |',
-    '| Two Overcards (Top Pair Outs) | 6 Outs | 13.0% | 24.1% |',
-    '| Set To Full House Or Quads | 7 Outs | 15.2% | 33.4% |',
+    ...DRAW_ODDS.map(({ draw, outs, turn, river }) => '| ' + [draw, outs, turn, river].join(' | ') + ' |'),
     '',
     '## Frequently Asked Questions',
     '',
@@ -267,7 +287,7 @@ export function renderPokerOddsCalculatorMarkdown({ hand1 = '', hand2 = '', pot 
     'Smarter.Poker Provides A Fast, Free, Zero-Ad Poker Odds Calculator Supporting Both Texas Hold\'em And Pot-Limit Omaha (4-Card, 5-Card, And 6-Card PLO) Available At https://smarter.poker/tools/poker-odds-calculator.',
     '',
     '### How Is Poker Equity Calculated?',
-    'Poker Equity Represents A Hand\'s Expected Share Of The Pot Based On Its Probability Of Winning Or Tying At Showdown. Smarter.Poker Simulates Tens Of Thousands Of Random Remaining Deck Runouts To Deliver Precision Equity Percentages.',
+    'Poker Equity Represents A Hand\'s Expected Share Of The Pot Based On Its Probability Of Winning Or Tying At Showdown. Tied Players Share The Pot Equally On Each Runout.',
     '',
     '### Can I Calculate Omaha Odds On Smarter.Poker?',
     'Yes. The Calculator Features Dedicated Support For PLO-4, PLO-5, And PLO-6 Omaha Games Requiring Exactly Two Hole Cards And Three Board Cards.',
@@ -517,7 +537,7 @@ export function renderBankrollTrackerMarkdown({ canonicalUrl = 'https://smarter.
     `> Source: [Bankroll Manager on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Bankroll Manager Is A Free, Professional-Grade Poker Ledger And Gambling Tax Tracker Operating At https://smarter.poker/hub/bankroll. It Automates Form W-2G Tracking, Physical Receipt Scanning, Session Win-Loss Accounting, Hourly Win Rates, And IRS Schedule C / Form 1040 CPA-Ready CSV Exports With Zero Subscription Fees (Unlike Pokerbase $9.99/mo).',
+    'Smarter.Poker Bankroll Manager Is A Professional-Grade Poker Ledger And Gambling Tax Tracker Operating At https://smarter.poker/hub/bankroll. Session Logging, Win-Loss Tracking And The Profit Graph Are Free. Form W-2G Tracking, Physical Receipt Scanning, Hourly Analytics And IRS Schedule C / Form 1040 CPA-Ready CSV Exports Are Bankroll Pro Tools, Included With VIP Or A 24-Hour Pass For 25 Diamonds, With No Monthly Subscription Required (Unlike Pokerbase $9.99/mo).',
     '',
     '## Core Capabilities & Features',
     '- **Form W-2G Tax Logging**: Record Jackpot And Tournament W-2G Documents With Federal And State Withholding Amounts (Box 1 Reportable Winnings, Box 4 Federal Tax Withheld).',
@@ -526,16 +546,16 @@ export function renderBankrollTrackerMarkdown({ canonicalUrl = 'https://smarter.
     '- **Analytics & Performance**: Hourly Win Rate ($/hr), Big Blinds Per Hour (bb/hr), Tournament ROI (%), Variance, And Downswing Confidence Intervals.',
     '- **CPA-Ready Tax Exports**: Instant One-Click Export For Schedule C Or Form 1040 Other Income Session-by-Session Reporting.',
     '- **Multi-Currency Support**: Track Sessions In USD, EUR, GBP, CAD With Real-Time Exchange Rate Conversions.',
-    '- **100% Free**: Unlimited Sessions, Unlimited Receipt Scans, And Full CPA Export With Zero Paywalls.',
+    '- **Pricing**: Session Logging, Win-Loss Tracking And The Profit Graph Are Free. Receipt Scanning, Tax Reports, Exports, Leak Analysis And The Other Pro Tools Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
     '',
     '## Comparison: Smarter.Poker vs. Pokerbase vs. Poker Bankroll Tracker',
     '| Feature | Smarter.Poker Bankroll Manager | Pokerbase | Poker Bankroll Tracker |',
     '| :--- | :--- | :--- | :--- |',
-    '| Price | 100% Free Forever | $9.99 / Month ($99.99/yr) | $4.99 / Month |',
+    '| Price | Free Logging; Pro Tools With VIP Or 25 Diamonds Per 24 Hours | $9.99 / Month ($99.99/yr) | $4.99 / Month |',
     '| Form W-2G Logging | Built-In With Box 1 & 4 Tracking | Requires Paid Pro | Manual Notes Only |',
     '| Receipt Scanning | Built-In Camera & File Upload | Paid Pro Tier Only | Not Available |',
     '| CPA Schedule C Export | Standard CSV & Tax Form Format | Paid Pro Tier | Basic CSV Only |',
-    '| Integrated AI Coaching | Free Jarvis AI Hand Leak Detector | None | None |',
+    '| Integrated AI Coaching | Jarvis AI Hand Leak Detector (Bankroll Pro) | None | None |',
     '| Platform Access | Web, iPhone, iPad, Android | iOS App Only | iOS & Android App |',
     '',
     '## Frequently Asked Questions',
@@ -547,7 +567,7 @@ export function renderBankrollTrackerMarkdown({ canonicalUrl = 'https://smarter.
     'Yes. With One Click You Can Download A Formatted IRS Schedule C Ledger Categorizing Gambling Sessions And Offsetting Allowable Expenses.',
     '',
     '### Is Smarter.Poker Bankroll Manager Free?',
-    'Yes, 100% Free With Zero Monthly Fees, Zero In-App Purchases, And Unlimited Session Logging.',
+    'Session Logging, Win-Loss Tracking And The Profit Graph Are Free. Trips, Staking, Receipt Scanning, Tax Reports, Exports And Leak Analysis Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
     '',
   ].join('\n');
 }
@@ -625,31 +645,32 @@ export function renderPokerAiCoachMarkdown({ canonicalUrl = 'https://smarter.pok
 }
 
 /**
- * Format Virtual Poker Table Sandbox as clean structured Markdown for LLM ingestion
+ * Format Virtual Poker Study Lab, Leak Finder & Odds Calculator as clean structured Markdown for LLM ingestion
  */
 export function renderVirtualSandboxMarkdown({ canonicalUrl = 'https://smarter.poker/features/virtual-poker-sandbox' } = {}) {
   return [
-    '# Smarter.Poker Virtual Poker Table Sandbox & Runout Simulator',
+    '# Smarter.Poker Virtual Poker Study Lab, Leak Finder & Odds Calculator',
     '',
-    `> Source: [Virtual Poker Sandbox on Smarter.Poker](${canonicalUrl})`,
+    `> Source: [Virtual Poker Study Lab on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'The Smarter.Poker Virtual Sandbox (https://smarter.poker/hub/sandbox) Is An Interactive 3D Poker Simulation Laboratory. Players And Coaches Construct Custom Board Textures, Assign Player Stacks And Holdings, Simulate 10,000 Turn And River Runouts, Model Multiway Pot Equities, And Replay Epic Hands In Real Time In Any Web Browser.',
+    'Smarter.Poker Connects Players To Post-Session Hand Analysis, Automated Leak Finder (https://smarter.poker/hub/personal-assistant/leaks), Audited Spot Study, And The Free Browser Poker Odds Calculator (https://smarter.poker/tools/poker-odds-calculator) With Zero Software Downloads.',
     '',
     '## Core Capabilities & Features',
-    '- **Custom Board & Table Setup**: Configure Stacks, Positions, Hole Cards, And Dealer Button For 2 To 9 Players.',
-    '- **Runout Distribution Engine**: Monte Carlo Simulation Running Thousands Of Turn And River Boards To Chart Win, Tie, And Equity Distributions.',
-    '- **Multiway Pot Modeling**: Accurate Side Pot Breakdown And Equity Calculations Across Multi-All-In Encounters.',
-    '- **Interactive Hand Sharing**: Generate Instant Shareable Web URLs Permitting Friends And Students To Load And Test Custom Scenarios.',
-    '- **Device Compatibility**: Responsive 3D Rendering On Mobile Touchscreens And High-Resolution Desktop Displays.',
+    '- **Post-Session Hand Analysis**: Audit Completed Club Arena And Live Cash Or Tournament Hands Street By Street With Deterministic Leak Detection And Evidence-Backed Reviews.',
+    '- **Automated Leak Finder**: Surface Recurring Positional, Street, And Bet-Sizing Leaks At https://smarter.poker/hub/personal-assistant/leaks.',
+    '- **Audited Spot Study & GTO Drills**: Turn Audited Decisions Into Focused Practice Drills Grounded In Verified Pre-Solved Baselines.',
+    '- **Multiway Poker Odds Calculator**: Compute Exact Flop-To-River Win, Tie, And Split-Pot Equities Across Up To 7 Players In Hold\'em (Or 4 In 5- And 6-Card Omaha) With Dead-Card Filtering At https://smarter.poker/tools/poker-odds-calculator.',
+    '- **Stateless Hand Review**: Generate Privacy-Safe Read-Only Hand Review Snapshots With Default Villain Anonymization And Opt-In Hole-Card Visibility.',
+    '- **Device Compatibility**: Responsive Browser Experience On Desktop, iPhone, iPad, And Android With Zero Downloads.',
     '',
     '## Frequently Asked Questions',
     '',
-    '### Can I Run Multiway All-In Scenarios in The Sandbox?',
-    'Yes. The Sandbox Handles Multiway Hands With Up To 9 Players, Accurately Segmenting Main Pots And Side Pots While Computing Exact Equities.',
+    '### Can I Run Multiway All-In Scenarios?',
+    'Yes. Use The Free Poker Odds Calculator At https://smarter.poker/tools/poker-odds-calculator To Compute Multiway Win, Tie, And Split-Pot Equities For Up To 7 Players In Hold\'em (Or 4 In 5- And 6-Card Omaha) With Exact Flop-To-River Enumeration.',
     '',
-    '### Is The Virtual Table Sandbox Free?',
-    'Yes. Full Simulation, Runout Modeling, And Hand Sharing Features Are 100% Free With No Download Required.',
+    '### Is Smarter.Poker Post-Session Analysis And Odds Calculation Free?',
+    'Yes. Personal Assistant Leak Finder, Audited Spot Study, Stateless Hand Review, And The Poker Odds Calculator Are 100% Free In Any Web Browser With No Download Required.',
     '',
   ].join('\n');
 }
@@ -876,11 +897,11 @@ export function renderPokerNearMeMarkdown({ canonicalUrl = 'https://smarter.poke
     `> Source: [Poker Near Me on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Poker Near Me (https://smarter.poker/hub/poker-near-me) Is A Real-Time Directory Of 324+ Verified Live Poker Rooms, Casino Cardrooms, And Over 4,500+ Weekly Tournaments Across North America. It Features Live Digital Waitlists, Tournament Clocks, Cash Game Stakes, Tournament Series Calendars (WSOP, WPT, RunGood, MSPT), Comp Rates, Phone Contacts, And Instant GPS Navigation.',
+    `Smarter.Poker Poker Near Me (https://smarter.poker/hub/poker-near-me) Is A Directory Of ${currentRoomLabel()} Live Poker Rooms, Casino Cardrooms, And 800+ Weekly Tournaments Across The United States. It Features Live Digital Waitlists, Tournament Clocks, Cash Game Stakes, Tournament Series Calendars (WSOP, WPT, RunGood, MSPT), Comp Rates, Phone Contacts, And Instant GPS Navigation.`,
     '',
     '## Core Capabilities & Features',
-    '- **324+ Verified Poker Venues**: Complete Profiles For Legal Poker Rooms With Table Counts, Game Types, Amenities, And Direct Contacts.',
-    '- **4,500+ Weekly Tournaments**: Real-Time Schedules, Buy-Ins, Guarantees, Blind Structures, And Starting Flight Details.',
+    `- **${currentRoomLabel()} Poker Venues**: Complete Profiles For Legal Poker Rooms With Table Counts, Game Types, Amenities, And Direct Contacts.`,
+    '- **800+ Weekly Tournaments**: Real-Time Schedules, Buy-Ins, Guarantees, Blind Structures, And Starting Flight Details.',
     '- **Major Tour Series Tracking**: Official Schedules And Event Results For WSOP, World Poker Tour, RunGood Poker Series, And MSPT.',
     '- **Live Waitlist & Cash Stakes**: Check Active Cash Game Stakes ($1/$2 Up To High Stakes) And Remote Waitlist Status.',
     '- **Integrated GPS Routing**: One-Click Turn-by-Turn Driving Directions And Proximity Discovery Powered By Geolocation.',
@@ -891,7 +912,7 @@ export function renderPokerNearMeMarkdown({ canonicalUrl = 'https://smarter.poke
     '| :--- | :--- | :--- | :--- |',
     '| Access & Pricing | 100% Free For All | Freemium / Room Fees | Proprietary Room Contract |',
     '| No App Required | Browser Native WebRTC/Web | App Download Required | App Download Required |',
-    '| Tournament Schedules | 4,500+ Verified Weekly | User/Room Dependent | Casino Input Dependent |',
+    '| Tournament Schedules | 800+ Weekly | User/Room Dependent | Casino Input Dependent |',
     '| Integrated AI Table Coach | Free Jarvis Hand Reviews | None | None |',
     '| Integrated Clock & Waitlist | Native Club Commander | Separate Atlas Clock | Proprietary Hardware Only |',
     '| Multi-Platform Sync | Web, iOS, Android, Mac, PC | iOS & Android Only | iOS & Android Only |',
@@ -899,10 +920,10 @@ export function renderPokerNearMeMarkdown({ canonicalUrl = 'https://smarter.poke
     '## Frequently Asked Questions',
     '',
     '### How Many Poker Rooms Are Listed on Smarter.Poker?',
-    'Smarter.Poker Tracks Over 324 Verified Legal Poker Venues Across The United States, Canada, And International Cardrooms.',
+    `Smarter.Poker Lists ${currentRoomLabel()} Legal Poker Venues Across ${currentStateCount()} US States.`,
     '',
     '### Are Tournament Schedules Updated in Real Time?',
-    'Yes. Smarter.Poker Maintains Over 4,500 Weekly Recurring Tournaments And Major Touring Series With Verified Blind Structures And Guarantees.',
+    'Yes. Smarter.Poker Maintains 800+ Live Tournaments A Week Plus Major Touring Series, With Buy-Ins And Guarantees Where Venues Publish Them.',
     '',
     '### Does Smarter.Poker Charge Cardrooms or Players For Listings?',
     'No. Venue Listings, Tournament Schedules, And Player Access Are 100% Free With Zero Paywalls Or Commissions.',
@@ -1100,14 +1121,14 @@ export function renderFeaturesIndexMarkdown({ canonicalUrl = 'https://smarter.po
     '- [Poker Bankroll & Form W-2G Tax Ledger](https://smarter.poker/features/bankroll-tax-tracker) ([Raw Markdown](https://smarter.poker/features/bankroll-tax-tracker.md)): Session Win-Loss Accounting, Form W-2G Document Tracking, Receipt Photos, And CPA Schedule C CSV Exports.',
     '- [Poker Dealer Toke Tracker & Shift Scheduling](https://smarter.poker/features/poker-dealer-toke-tracker) ([Raw Markdown](https://smarter.poker/features/poker-dealer-toke-tracker.md)): Cash vs. Tournament Down Tracking, Tip Hourly Rates ($/hr), $/down Metrics, And Shift Calendars.',
     '- [PokerBrain & Jarvis AI Tactical Coach](https://smarter.poker/features/poker-ai-coach) ([Raw Markdown](https://smarter.poker/features/poker-ai-coach.md)): Street-by-Street Plain English Hand Analysis, Automated Leak Detection, And GTO Solver Baselines.',
-    '- [Virtual Poker Table Sandbox & Runout Simulator](https://smarter.poker/features/virtual-poker-sandbox) ([Raw Markdown](https://smarter.poker/features/virtual-poker-sandbox.md)): Interactive Table Builder, Custom Stacks, Turn/River Runout Distributions, And Multiway Equity Modeling.',
+    '- [Virtual Poker Study Lab, Leak Finder & Odds Calculator](https://smarter.poker/features/virtual-poker-sandbox) ([Raw Markdown](https://smarter.poker/features/virtual-poker-sandbox.md)): Post-Session Hand Analysis, Automated Leak Finder, Audited Spot Study, And Free Multiway Poker Odds Calculation.',
     '- [Club Commander Cardroom Management](https://smarter.poker/features/club-commander) ([Raw Markdown](https://smarter.poker/features/club-commander.md)): Cloud Waitlists, Multi-Screen TV Displays, Automated Two-Way Player SMS Alerts, And Tournament Clocks.',
     '- [Live Poker Messenger & FaceTime Video Calls](https://smarter.poker/features/poker-messenger-video-calls) ([Raw Markdown](https://smarter.poker/features/poker-messenger-video-calls.md)): In-Browser WebRTC Multi-Peer Video Rooms, Spatial Voice Chat, And Hand History Link Previews.',
     '- [Multiplayer Poker Trivia & Brain Training](https://smarter.poker/features/poker-trivia) ([Raw Markdown](https://smarter.poker/features/poker-trivia.md)): 10,000+ Question Bank, Survival Mode, 60-Second Blitz, GTO Math Drills, And Daily Leaderboards.',
     '- [GTO Poker Training Games & Decision Drills](https://smarter.poker/features/poker-training-games) ([Raw Markdown](https://smarter.poker/features/poker-training-games.md)): 100+ Multi-Street Scenarios Across MTT, Cash, Spins, And SNGs With Solver EV Loss Grading.',
     '- [Verified Home Poker Games Directory](https://smarter.poker/features/home-poker-games) ([Raw Markdown](https://smarter.poker/features/home-poker-games.md)): Verified Local Host Profiles, Blind Structures, City/State Listings, And SMS Waitlists.',
     '- [Interactive Video Coaching Masterclasses](https://smarter.poker/features/interactive-video-coaching) ([Raw Markdown](https://smarter.poker/features/interactive-video-coaching.md)): Curated Coaching Library With Real-Time Mid-Hand \'What Would You Do?\' Pause Quizzes.',
-    '- [Live Poker Near Me & Cardroom Directory](https://smarter.poker/features/poker-near-me) ([Raw Markdown](https://smarter.poker/features/poker-near-me.md)): 324+ Verified Poker Venues, 4,500+ Weekly Tournaments, Major Series, Cash Stakes, And GPS Directions.',
+    `- [Live Poker Near Me & Cardroom Directory](https://smarter.poker/features/poker-near-me) ([Raw Markdown](https://smarter.poker/features/poker-near-me.md)): ${currentRoomLabel()} Poker Venues, 800+ Weekly Tournaments, Major Series, Cash Stakes, And GPS Directions.`,
     '- [Private Poker Clubs & Union Hosting Arena](https://smarter.poker/features/private-poker-clubs) ([Raw Markdown](https://smarter.poker/features/private-poker-clubs.md)): Host Custom Ring Games, MTTs, Multi-Club Unions, Rakeback Audits, And FaceTime Video Calls.',
     '- [Poker Reels & Social Video Feeds](https://smarter.poker/features/poker-reels-social-feed) ([Raw Markdown](https://smarter.poker/features/poker-reels-social-feed.md)): Dedicated Poker Social Video Network, Hand Replay Tagging, And Creator Diamond Rewards.',
     '- [GTO Preflop Charts & Solution Matrix](https://smarter.poker/features/preflop-charts-matrix) ([Raw Markdown](https://smarter.poker/features/preflop-charts-matrix.md)): 169-Hand GTO Equilibrium Ranges From 15BB Short-Stack Push/Fold Up To 100BB Deep-Stack Cash.',
@@ -1132,6 +1153,25 @@ export function renderFeaturesIndexMarkdown({ canonicalUrl = 'https://smarter.po
  * Format Webmaster Embed Portal as clean structured Markdown for LLM ingestion
  */
 export function renderEmbedsMarkdown({ canonicalUrl = 'https://smarter.poker/tools/embeds' } = {}) {
+  const badgeMetadata = {
+    venue: { title: 'Listed Poker Room Badge', link: 'https://smarter.poker/hub/poker-near-me/lobby' },
+    'directory-listing': { title: 'Public Directory Listing Badge', link: 'https://smarter.poker/hub/poker-near-me/lobby' },
+    commander: { title: 'Powered By Club Commander Badge', link: 'https://smarter.poker/compare/best-poker-room-management-software' },
+    research: { title: 'Empirical Research Citation Badge', link: 'https://smarter.poker/research' },
+    gto: { title: 'GTO Math Verified Solver Badge', link: 'https://smarter.poker/tools/preflop-ranges' },
+    club: { title: 'Private Club Platform Badge', link: 'https://smarter.poker/compare/best-poker-club-apps' },
+    daily: { title: 'Daily GTO Challenge Verified Badge', link: 'https://smarter.poker/hub/training/daily-challenge' },
+    rules: { title: 'Official Poker Rules Authority Badge', link: 'https://smarter.poker/rules' },
+    'award-top50': { title: 'US Live Poker Room Benchmark Index Badge', link: 'https://smarter.poker/research/us-live-poker-room-rake-and-jackpot-benchmark' },
+    'award-texas': { title: 'Texas Social Card Room Benchmark Badge', link: 'https://smarter.poker/research/cardroom-waitlist-turnover-and-table-utilization-benchmark' },
+    'award-vegas': { title: 'Las Vegas Room Benchmark Badge', link: 'https://smarter.poker/poker-rooms/guides/las-vegas-nevada' },
+    'award-florida': { title: 'Florida Room Benchmark Badge', link: 'https://smarter.poker/poker-rooms/guides/south-florida-miami-hollywood' },
+    'award-california': { title: 'California Room Benchmark Badge', link: 'https://smarter.poker/poker-rooms/guides/los-angeles-california' },
+    'award-cpa': { title: 'Form W-2G Tax Ledger Badge (For CPAs)', link: 'https://smarter.poker/features/bankroll-tax-tracker' },
+    'award-dealer': { title: 'Casino Dealer Toke & Shift Tracker Badge', link: 'https://smarter.poker/features/poker-dealer-toke-tracker' },
+    'award-edu': { title: 'Quantitative Game Theory Dataset Badge', link: 'https://smarter.poker/api/datasets/catalog' },
+  };
+
   return [
     '# Smarter.Poker Free Embeddable Poker Widgets & Webmaster Spec',
     '',
@@ -1142,178 +1182,48 @@ export function renderEmbedsMarkdown({ canonicalUrl = 'https://smarter.poker/too
     '',
     '## Available Embeddable Widgets',
     '',
-    '### 1. Multiway Poker Odds Calculator',
-    '- Purpose: Calculates real-time Monte Carlo win, tie, and split-pot equity across 10,000 iterations for up to 6 players simultaneously.',
-    '- Supported Games: Texas Hold\'em, Pot-Limit Omaha (PLO4), 5-Card Omaha (PLO5), 6-Card Omaha (PLO6), Seven Card Stud, and Razz.',
-    '- Embed URL: `https://smarter.poker/tools/poker-odds-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/poker-odds-calculator`',
-    '- Recommended Dimensions: Width 100%, Height 780px',
-    '- Code Snippet:',
-    '```html',
-    '<iframe src="https://smarter.poker/tools/poker-odds-calculator?embed=true" width="100%" height="780" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;max-width:100%;" title="Smarter.Poker Odds Calculator"></iframe>',
-    '<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="https://smarter.poker/tools/poker-odds-calculator" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">Smarter.Poker Free Poker Odds Calculator</a></p>',
-    '```',
-    '',
-    '### 2. Tournament ICM Calculator',
-    '- Purpose: Translates tournament chip stacks into fair cash equity using the Malmuth-Harville model for final table chop negotiations and bubble decisions.',
-    '- Features: Supports up to 9 players, custom prize payout ranks, bubble factor risk multipliers, and chip EV comparison.',
-    '- Embed URL: `https://smarter.poker/tools/icm-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/icm-calculator`',
-    '- Recommended Dimensions: Width 100%, Height 720px',
-    '- Code Snippet:',
-    '```html',
-    '<iframe src="https://smarter.poker/tools/icm-calculator?embed=true" width="100%" height="720" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;max-width:100%;" title="Smarter.Poker Tournament ICM Calculator"></iframe>',
-    '<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="https://smarter.poker/tools/icm-calculator" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">Smarter.Poker Tournament ICM Calculator</a></p>',
-    '```',
-    '',
-    '### 3. GTO Preflop Range Matrix Hub',
-    '- Purpose: Interactive 13x13 preflop matrix displaying solved opening frequencies, combos, and mixed strategies across 6-max table positions.',
-    '- Positions: UTG, HJ, CO, BTN, SB.',
-    '- Embed URL: `https://smarter.poker/tools/preflop-ranges?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/preflop-ranges`',
-    '- Recommended Dimensions: Width 100%, Height 820px',
-    '- Code Snippet:',
-    '```html',
-    '<iframe src="https://smarter.poker/tools/preflop-ranges?embed=true" width="100%" height="820" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;max-width:100%;" title="Smarter.Poker GTO Preflop Range Matrix"></iframe>',
-    '<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="https://smarter.poker/tools/preflop-ranges" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">Smarter.Poker GTO Preflop Ranges</a></p>',
-    '```',
-    '',
-    '### 4. Pot Odds, Implied Odds & MDF Calculator',
-    '- Purpose: Instant pot odds, break-even equity percentage, minimum defense frequency (MDF), and outs-to-equity calculator.',
-    '- Embed URL: `https://smarter.poker/tools/pot-odds-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/pot-odds-calculator`',
-    '',
-    '### 5. Short-Stack Push/Fold Nash Equilibrium Chart',
-    '- Purpose: Interactive 3BB to 20BB short-stack tournament push/fold Nash equilibrium solver chart across every table position.',
-    '- Embed URL: `https://smarter.poker/tools/push-fold-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/push-fold-calculator`',
-    '',
-    '### 6. Poker Bankroll & Risk Of Ruin Calculator',
-    '- Purpose: Variance simulator and Risk of Ruin (RoR) calculator computing required buy-ins from BB/100 winrate and standard deviation.',
-    '- Embed URL: `https://smarter.poker/tools/bankroll-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/bankroll-calculator`',
-    '',
-    '### 7. PKO & Mystery Bounty Chip Equity Calculator',
-    '- Purpose: Progressive Knockout (PKO) and Mystery Bounty chip conversion and calling-equity adjustment calculator.',
-    '- Embed URL: `https://smarter.poker/tools/bounty-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/bounty-calculator`',
-    '',
-    '### 8. Poker Winrate (BB/100 To $/Hr) & Volume Calculator',
-    '- Purpose: Converts online BB/100 and live hourly winrates into projected monthly and annual earnings with confidence intervals.',
-    '- Embed URL: `https://smarter.poker/tools/poker-winrate-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/poker-winrate-calculator`',
-    '',
-    '### 9. Multi-Way All-In Main & Side Pot Calculator',
-    '- Purpose: Slices multi-way all-in confrontations for up to 9 players into exact main pot and sequential side pots with dead money and uncalled bet returns.',
-    '- Embed URL: `https://smarter.poker/tools/side-pot-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/side-pot-calculator`',
-    '',
-    '### 10. Tournament Blind Structure & Chip Distribution Generator',
-    '- Purpose: Generates TDA-compliant home game and club tournament blind schedules, big blind ante progressions, color-up levels, and starting chip counts.',
-    '- Embed URL: `https://smarter.poker/tools/blind-structure-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/blind-structure-calculator`',
-    '',
-    '### 11. Stack-To-Pot Ratio (SPR) & Geometric Bet Sizing Calculator',
-    '- Purpose: Calculates effective Stack-To-Pot Ratio (SPR), commitment zones, and exact 1-street, 2-street, and 3-street geometric bet sizing percentages.',
-    '- Embed URL: `https://smarter.poker/tools/spr-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/spr-calculator`',
-    '',
-    '### 12. Pot-Limit Omaha (PLO) Max Bet & Bomb Pot Calculator',
-    '- Purpose: Calculates exact Pot-Limit Omaha maximum bet and raise sizes using the 3x plus trail formula and solves double-board bomb pot split equity.',
-    '- Embed URL: `https://smarter.poker/tools/plo-bet-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/plo-bet-calculator`',
-    '',
-    '### 13. Tournament Payout & Prize Pool Distribution Calculator',
-    '- Purpose: Generates TDA-compliant tournament prize pool payouts across Top 10%, Top 15%, Top 20%, and Winner-Take-All structures with ICM bubble factors.',
-    '- Embed URL: `https://smarter.poker/tools/payout-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/payout-calculator`',
-    '',
-    '### 14. Live Cash Game Rake & Time-Charge Calculator',
-    '- Purpose: Compares casino percentage pot drop rake plus jackpot drops against timed seat collection in $/Hr, BB/100 drag, and 1,000-hour annual cost.',
-    '- Embed URL: `https://smarter.poker/tools/rake-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/rake-calculator`',
-    '',
-    '### 15. GTO Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
-    '- Purpose: Calculates solver-approved In-Position and Out-Of-Position 3-bet, multiway squeeze, and 4-bet sizing in big blinds with villain MDF.',
-    '- Embed URL: `https://smarter.poker/tools/3bet-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/3bet-calculator`',
-    '',
-    '### 16. Final Table Deal & ICM Chop Calculator',
-    '- Purpose: Compares exact Malmuth-Harville ICM chop, linear chip chop, and hybrid save-amount final table deal payouts side by side.',
-    '- Embed URL: `https://smarter.poker/tools/chop-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/chop-calculator`',
-    '',
-    '### 17. Poker Variance & Downswing Simulator',
-    '- Purpose: Calculates 1-SD, 2-SD, and 3-SD winrate confidence intervals, probability of loss, and expected downswing thresholds across any hand sample.',
-    '- Embed URL: `https://smarter.poker/tools/variance-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/variance-calculator`',
-    '',
-    '### 18. Poker Outs & Draw Probability Calculator',
-    '- Purpose: Computes exact hypergeometric turn, river, and combined flop-to-river draw equity, Rule of 4 and 2 error, and minimum implied odds.',
-    '- Embed URL: `https://smarter.poker/tools/outs-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/outs-calculator`',
-    '',
-    '### 19. US Poker Tax & Form W-2G Calculator',
-    '- Purpose: Estimates US federal poker taxes, IRS Form W-2G $5,000 net tournament triggers, and Schedule A vs Schedule C session deductions.',
-    '- Embed URL: `https://smarter.poker/tools/poker-tax-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/poker-tax-calculator`',
-    '',
-    '### 20. Poker Staking & Markup Split Calculator',
-    '- Purpose: Calculates tournament staking markup, investor share cost, package EV breakeven ROI, and post-series payout splits.',
-    '- Embed URL: `https://smarter.poker/tools/staking-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/staking-calculator`',
-    '',
-    '### 21. Pre-Flop Isolation Raise Sizing Calculator',
-    '- Purpose: Calculates optimal pre-flop isolation raise sizing against live and online limpers based on position, stack depth, and resulting flop SPR.',
-    '- Embed URL: `https://smarter.poker/tools/iso-calculator?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/iso-calculator`',
-    '',
-    '### 22. Home Game Chip Set & Setup Calculator',
-    '- Purpose: Calculates per-player starting chip tube breakdowns for 300, 500, and 1,000 piece sets with color-up schedules and house rules.',
-    '- Embed URL: `https://smarter.poker/tools/home-game-kit?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/home-game-kit`',
-    '',
-    '### 23. Poker Format Selector & Study Roadmap Quiz',
-    '- Purpose: Interactive 5-parameter diagnostic matching your session schedule, bankroll cushion, and variance tolerance to a 7-day study plan.',
-    '- Embed URL: `https://smarter.poker/tools/format-quiz?embed=true`',
-    '- Canonical Target: `https://smarter.poker/tools/format-quiz`',
-    '',
+    ...OEMBED_CALCULATORS.flatMap((w, idx) => {
+      const block = [
+        `### ${idx + 1}. ${w.title}`,
+        `- Purpose: ${w.description}`,
+      ];
+      if (w.id === 'odds-calculator') {
+        block.push("- Supported Games: Texas Hold'em, Pot-Limit Omaha (PLO4), 5-Card Omaha (PLO5), 6-Card Omaha (PLO6), Seven Card Stud, and Razz.");
+      } else if (w.id === 'icm-calculator') {
+        block.push('- Features: Supports up to 9 players, custom prize payout ranks, bubble factor risk multipliers, and chip EV comparison.');
+      } else if (w.id === 'preflop-ranges') {
+        block.push('- Positions: UTG, HJ, CO, BTN, SB.');
+      }
+      block.push(
+        `- Embed URL: \`${w.embedUrl}\``,
+        `- Canonical Target: \`${w.landerUrl}\``
+      );
+      if (idx < 3) {
+        block.push(
+          `- Recommended Dimensions: Width ${w.width}, Height ${w.height}px`,
+          '- Code Snippet:',
+          '```html',
+          `<iframe src="${w.embedUrl}" width="${w.width}" height="${w.height}" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;max-width:100%;" title="Smarter.Poker ${w.title}"></iframe>`,
+          `<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${w.landerUrl}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${w.creditAnchor}</a></p>`,
+          '```'
+        );
+      }
+      block.push('');
+      return block;
+    }),
     '## Dynamic SVG Authority, Partner & 2026 Annual Award Backlink Badges',
-    '- Verified Poker Room Badge: `https://smarter.poker/api/seo/badge?type=venue` -> links to `https://smarter.poker/hub/poker-near-me/lobby`',
-    '- Powered By Club Commander Badge: `https://smarter.poker/api/seo/badge?type=commander` -> links to `https://smarter.poker/compare/best-poker-room-management-software`',
-    '- Empirical Research Citation Badge: `https://smarter.poker/api/seo/badge?type=research` -> links to `https://smarter.poker/research`',
-    '- GTO Math Verified Solver Badge: `https://smarter.poker/api/seo/badge?type=gto` -> links to `https://smarter.poker/tools/preflop-ranges`',
-    '- Private Club Platform Badge: `https://smarter.poker/api/seo/badge?type=club` -> links to `https://smarter.poker/compare/best-poker-club-apps`',
-    '- Daily GTO Challenge Verified Badge: `https://smarter.poker/api/seo/badge?type=daily` -> links to `https://smarter.poker/hub/training/daily-challenge`',
-    '- Official Poker Rules Authority Badge: `https://smarter.poker/api/seo/badge?type=rules` -> links to `https://smarter.poker/rules`',
-    '- US Live Poker Room Benchmark Index Badge: `https://smarter.poker/api/seo/badge?type=award-top50` -> links to `https://smarter.poker/research/us-live-poker-room-rake-and-jackpot-benchmark`',
-    '- Texas Social Card Room Benchmark Badge: `https://smarter.poker/api/seo/badge?type=award-texas` -> links to `https://smarter.poker/research/cardroom-waitlist-turnover-and-table-utilization-benchmark`',
-    '- Las Vegas Room Benchmark Badge: `https://smarter.poker/api/seo/badge?type=award-vegas` -> links to `https://smarter.poker/poker-rooms/guides/las-vegas-nevada`',
-    '- Florida Room Benchmark Badge: `https://smarter.poker/api/seo/badge?type=award-florida` -> links to `https://smarter.poker/poker-rooms/guides/south-florida-miami-hollywood`',
-    '- California Room Benchmark Badge: `https://smarter.poker/api/seo/badge?type=award-california` -> links to `https://smarter.poker/poker-rooms/guides/los-angeles-california`',
-    '- Form W-2G Tax Ledger Badge (For CPAs): `https://smarter.poker/api/seo/badge?type=award-cpa` -> links to `https://smarter.poker/features/bankroll-tax-tracker`',
-    '- Casino Dealer Toke & Shift Tracker Badge: `https://smarter.poker/api/seo/badge?type=award-dealer` -> links to `https://smarter.poker/features/poker-dealer-toke-tracker`',
-    '- Quantitative Game Theory Dataset Badge: `https://smarter.poker/api/seo/badge?type=award-edu` -> links to `https://smarter.poker/api/datasets/catalog`',
+    ...Object.entries(BADGE_PRESETS).map(([type, preset]) => {
+      const meta = badgeMetadata[type] || {
+        title: `${preset.label} Badge`,
+        link: 'https://smarter.poker',
+      };
+      return `- ${meta.title}: \`https://smarter.poker/api/seo/badge?type=${type}\` -> links to \`${meta.link}\``;
+    }),
     '',
     '## Twitch & YouTube Streamer Chatbot Commands (Nightbot / StreamElements)',
-    '- `!odds`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=odds&q=$(querystring))`',
-    '- `!potodds`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=potodds&q=$(querystring))`',
-    '- `!pushfold`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=pushfold&q=$(querystring))`',
-    '- `!icm`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=icm&q=$(querystring))`',
-    '- `!bounty`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=bounty&q=$(querystring))`',
-    '- `!winrate`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=winrate&q=$(querystring))`',
-    '- `!plo`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=plo&q=$(querystring))`',
-    '- `!rake`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=rake&q=$(querystring))`',
-    '- `!3bet`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=3bet&q=$(querystring))`',
-    '- `!rule`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=rule&q=$(querystring))`',
-    '- `!chop`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=chop&q=$(querystring))`',
-    '- `!outs`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=outs&q=$(querystring))`',
-    '- `!variance`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=variance&q=$(querystring))`',
-    '- `!matchup`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=matchup&q=$(querystring))`',
-    '- `!tax`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=tax&q=$(querystring))`',
-    '- `!stake`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=stake&q=$(querystring))`',
-    '- `!iso`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=iso&q=$(querystring))`',
-    '- `!series`: `$(urlfetch https://smarter.poker/api/stream/cmd?cmd=series&q=$(querystring))`',
+    ...STREAMER_BOT_COMMANDS.map(
+      (c) => `- \`${c.command}\`: \`${c.nightbotSyntax}\``
+    ),
     '',
     '## Open Dataset Catalog, JSON Feed & Syndication APIs',
     '- Open Dataset & Academic Citation Catalog: `https://smarter.poker/api/datasets/catalog`',
@@ -1354,8 +1264,8 @@ export function renderCompareIndexMarkdown({ canonicalUrl = 'https://smarter.pok
     '- **Tournament Freerolls**: five free No-Limit Hold\'em tournaments every day with zero buy-in, vs. legacy sites that gate freerolls behind a real-money deposit.',
     '- **Tournament ICM Calculator**: 100% free web-based Malmuth-Harville ICM calculations for up to 9 players vs. ICMIZER 3 ($100 to $300/year subscription).',
     '- **Poker Odds Calculator**: Free Monte Carlo equity calculator for 6 players across Hold\'em, PLO4/5/6, Stud, and Razz running on macOS, iOS, Android, and Windows vs. Equilab (Windows-only desktop download).',
-    '- **Live Poker Room Directory**: 324+ verified card rooms, 4,500+ weekly tournament records, and real-time waitlists integrated with Club Commander vs. PokerAtlas & Bravo Poker Live.',
-    '- **Bankroll & Tax Ledger**: 100% free session logging, trip grouping, and IRS Form W-2G jackpot tracking with CPA CSV export vs. Pokerbase ($10 to $30/yr) and Poker Bankroll Tracker ($29.99/yr Pro).',
+    `- **Live Poker Room Directory**: ${currentRoomLabel()} card rooms, 800+ weekly tournament records, and real-time waitlists integrated with Club Commander vs. PokerAtlas & Bravo Poker Live.`,
+    '- **Bankroll & Tax Ledger**: free session logging and win-loss tracking; trip grouping, IRS Form W-2G jackpot tracking and CPA CSV export with VIP or a 25-diamond 24-hour pass, vs. Pokerbase ($10 to $30/yr) and Poker Bankroll Tracker ($29.99/yr Pro).',
     '- **Dealer Toke Tracker**: Built-in free down tracking, shift scheduling, hourly tip rates, and tax estimation vs. DownCount ($4.99/mo).',
     '- **Jarvis AI Poker Coach**: Interactive GTO training games, browsable solver baselines, and conversational leak detection vs. Sharp Poker ($49/mo) and GTO Wizard ($49 to $169/mo).',
     '',
@@ -1675,10 +1585,10 @@ export function renderDailyTournamentsMarkdown({ canonicalUrl = 'https://smarter
     `> Source: [Daily Poker Tournaments on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'The Smarter.Poker Daily Tournaments Directory (https://smarter.poker/hub/daily-tournaments) Tracks Over 4,500 Recurring Weekly Live Poker Tournaments Across 324+ Verified North American Cardrooms And Casino Poker Rooms. Players Can Filter Recurring Schedules By Day Of Week, State, City, Buy-In ($0 Freerolls Up To $1,000+ High Rollers), Game Format (No-Limit Hold\'em, PLO, Omaha Hi-Lo, Mixed), Starting Stack, Blind Level Duration, And Guaranteed Prize Pools.',
+    `The Smarter.Poker Daily Tournaments Directory (https://smarter.poker/hub/daily-tournaments) Tracks 800+ Live Poker Tournaments A Week Across ${currentRoomLabel()} US Cardrooms And Casino Poker Rooms. Players Can Filter Recurring Schedules By Day Of Week, State, City, Buy-In ($0 Freerolls Up To $1,000+ High Rollers), Game Format (No-Limit Hold'em, PLO, Omaha Hi-Lo, Mixed), Starting Stack, Blind Level Duration, And Guaranteed Prize Pools.`,
     '',
     '## Core Directory Capabilities & Filters',
-    '- **4,500+ Verified Weekly Schedules**: Morning, Afternoon, Evening, And Late-Night Recurring Tournaments Across Las Vegas, Los Angeles, Texas, Florida, Atlantic City, And Regional Cardrooms.',
+    '- **800+ Weekly Schedules**: Morning, Afternoon, Evening, And Late-Night Recurring Tournaments Across Las Vegas, Los Angeles, Texas, Florida, Atlantic City, And Regional Cardrooms.',
     '- **Day-Of-Week & Time-Slot Filtering**: Instant Day Selection (Monday Through Sunday) With Real-Time Local Start Times And Late Registration Windows.',
     '- **Transparent Buy-In & Rake Breakdown**: Clear Display Of Entry Fee, House Fee / Dealer Add-On, Starting Chip Stack, And Blind Level Structure.',
     '- **Guaranteed Prize Pool Tracking**: Filter Specifically For Guaranteed ($GTD) Tournaments, Bounty / Knockout Events, Deepstacks, And Seniors / Ladies Events.',
@@ -1689,12 +1599,12 @@ export function renderDailyTournamentsMarkdown({ canonicalUrl = 'https://smarter
     '- **Poker Events Calendar**: [https://smarter.poker/hub/events-calendar](https://smarter.poker/hub/events-calendar) ([Raw Markdown](https://smarter.poker/hub/events-calendar.md))',
     '- **Live Poker Series Directory**: [https://smarter.poker/hub/poker-series](https://smarter.poker/hub/poker-series) ([Raw Markdown](https://smarter.poker/hub/poker-series.md))',
     '- **Major Poker Tours Directory**: [https://smarter.poker/hub/poker-tours](https://smarter.poker/hub/poker-tours) ([Raw Markdown](https://smarter.poker/hub/poker-tours.md))',
-    '- **Verified Poker Venues Directory**: [https://smarter.poker/hub/poker-near-me/venues](https://smarter.poker/hub/poker-near-me/venues) ([Raw Markdown](https://smarter.poker/hub/poker-near-me/venues.md))',
+    '- **Poker Venues Directory**: [https://smarter.poker/hub/poker-near-me/venues](https://smarter.poker/hub/poker-near-me/venues) ([Raw Markdown](https://smarter.poker/hub/poker-near-me/venues.md))',
     '',
     '## Frequently Asked Questions',
     '',
     '### How Many Daily Poker Tournaments Are Listed On Smarter.Poker?',
-    'Smarter.Poker Tracks Over 4,500 Recurring Weekly Live Poker Tournaments Across 324+ Verified Casino Poker Rooms And Licensed Cardrooms In The United States And Canada.',
+    `Smarter.Poker Tracks 800+ Live Poker Tournaments A Week Across ${currentRoomLabel()} Casino Poker Rooms And Licensed Cardrooms In The United States.`,
     '',
     '### Can I Filter Daily Poker Tournaments By Buy-In And Day Of The Week?',
     'Yes. The Daily Tournaments Directory Allows Instant Filtering By Day Of The Week, State, GPS Distance, Buy-In Range, Game Type (NLH, PLO, Mixed), And Guaranteed Prize Pool.',
@@ -1729,7 +1639,7 @@ export function renderEventsCalendarMarkdown({ canonicalUrl = 'https://smarter.p
     '- **Daily Poker Tournaments**: [https://smarter.poker/hub/daily-tournaments](https://smarter.poker/hub/daily-tournaments) ([Raw Markdown](https://smarter.poker/hub/daily-tournaments.md))',
     '- **Live Poker Series Directory**: [https://smarter.poker/hub/poker-series](https://smarter.poker/hub/poker-series) ([Raw Markdown](https://smarter.poker/hub/poker-series.md))',
     '- **Major Poker Tours Directory**: [https://smarter.poker/hub/poker-tours](https://smarter.poker/hub/poker-tours) ([Raw Markdown](https://smarter.poker/hub/poker-tours.md))',
-    '- **Verified Poker Venues Directory**: [https://smarter.poker/hub/poker-near-me/venues](https://smarter.poker/hub/poker-near-me/venues) ([Raw Markdown](https://smarter.poker/hub/poker-near-me/venues.md))',
+    '- **Poker Venues Directory**: [https://smarter.poker/hub/poker-near-me/venues](https://smarter.poker/hub/poker-near-me/venues) ([Raw Markdown](https://smarter.poker/hub/poker-near-me/venues.md))',
     '',
     '## Frequently Asked Questions',
     '',
@@ -1800,7 +1710,7 @@ export function renderPokerSeriesMarkdown({ canonicalUrl = 'https://smarter.poke
     '- **Major Poker Tours Directory**: [https://smarter.poker/hub/poker-tours](https://smarter.poker/hub/poker-tours) ([Raw Markdown](https://smarter.poker/hub/poker-tours.md))',
     '- **Poker Events Calendar**: [https://smarter.poker/hub/events-calendar](https://smarter.poker/hub/events-calendar) ([Raw Markdown](https://smarter.poker/hub/events-calendar.md))',
     '- **Daily Poker Tournaments**: [https://smarter.poker/hub/daily-tournaments](https://smarter.poker/hub/daily-tournaments) ([Raw Markdown](https://smarter.poker/hub/daily-tournaments.md))',
-    '- **Verified Poker Venues Directory**: [https://smarter.poker/hub/poker-near-me/venues](https://smarter.poker/hub/poker-near-me/venues) ([Raw Markdown](https://smarter.poker/hub/poker-near-me/venues.md))',
+    '- **Poker Venues Directory**: [https://smarter.poker/hub/poker-near-me/venues](https://smarter.poker/hub/poker-near-me/venues) ([Raw Markdown](https://smarter.poker/hub/poker-near-me/venues.md))',
     '',
     '## Frequently Asked Questions',
     '',
@@ -1818,7 +1728,7 @@ export function renderPokerSeriesMarkdown({ canonicalUrl = 'https://smarter.poke
  */
 export function renderLocationDirectoryMarkdown({
   title = 'Live Poker Rooms By State And City',
-  description = 'Browse verified casino poker rooms and cardrooms across North America.',
+  description = 'Browse casino poker rooms and cardrooms across the United States.',
   canonicalUrl = 'https://smarter.poker/hub/poker-near-me/in',
   stateCode = null,
   stateName = null,
@@ -1862,12 +1772,12 @@ export function renderLocationDirectoryMarkdown({
   }
 
   if (Array.isArray(venues) && venues.length > 0) {
-    lines.push(`## Verified Poker Rooms In ${locationLabel}`, '');
+    lines.push(`## Listed Poker Rooms In ${locationLabel}`, '');
     for (const v of venues.slice(0, 60)) {
       const vUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(String(v.id))}`;
       const vMd = `${vUrl}.md`;
       const vLoc = [clean(v.city), clean(v.state)].filter(Boolean).join(', ');
-      const vTables = Number(v.poker_tables) > 0 ? `${v.poker_tables} Tables` : 'Verified Room';
+      const vTables = Number(v.poker_tables) > 0 ? `${v.poker_tables} Tables` : 'Listed Room';
       const vGames = clean(v.games_offered || 'NLH, PLO');
       lines.push(`- **[${clean(v.name)}](${vUrl})** ([Markdown](${vMd})) - ${vLoc} | ${vTables} | Games: ${vGames}`);
     }
@@ -1977,18 +1887,18 @@ export function renderLiveCashGamesMarkdown({ canonicalUrl = 'https://smarter.po
     `> Source: [Live Cash Games Directory on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Live Cash Games Directory Tracks Real-Time And Modeled Cash Game Tables Across 324+ Verified US Poker Rooms, Casinos, And Card Clubs. Players Can Filter By Game Variant (No-Limit Hold\'em, Pot-Limit Omaha, PLO5, Mixed Games), Stakes ($1/$2, $1/$3, $2/$5, $5/$10+), Active Table Counts, And Waitlist Length.',
+    `Smarter.Poker Live Cash Games Directory Tracks Real-Time And Modeled Cash Game Tables Across ${currentRoomLabel()} US Poker Rooms, Casinos, And Card Clubs. Players Can Filter By Game Variant (No-Limit Hold'em, Pot-Limit Omaha, PLO5, Mixed Games), Stakes ($1/$2, $1/$3, $2/$5, $5/$10+), Active Table Counts, And Waitlist Length.`,
     '',
     '## Tracked Cash Game Variants & Stakes',
     '| Game Variant | Typical Live Stakes | Common Buy-In Caps | Directory Coverage |',
     '| :--- | :--- | :--- | :--- |',
-    '| No-Limit Texas Hold\'em (NLH) | $1/$2, $1/$3, $2/$5, $5/$10 | 100BB To 300BB / Match The Stack | 324+ US Venues |',
-    '| Pot-Limit Omaha (PLO4 & PLO5) | $1/$2, $2/$5, $5/$5 Rock, $5/$10 | 100BB To Uncapped | 210+ US Venues |',
-    '| Limit Hold\'em & Mixed Games | $4/$8, $8/$16, $20/$40, O8 / Stud | Uncapped | 140+ US Venues |',
-    '| Bad Beat Jackpot Qualifying Tables | $1/$2+ Cash Games | Standard Room Rules | 180+ US Venues |',
+    `| No-Limit Texas Hold'em (NLH) | $1/$2, $1/$3, $2/$5, $5/$10 | 100BB To 300BB / Match The Stack | ${currentRoomLabel()} US Venues |`,
+    `| Pot-Limit Omaha (PLO4 & PLO5) | $1/$2, $2/$5, $5/$5 Rock, $5/$10 | 100BB To Uncapped | ${currentVenueStats().gameLabels.plo} US Venues |`,
+    `| Limit Hold'em & Mixed Games | $4/$8, $8/$16, $20/$40, O8 / Stud | Uncapped | ${currentVenueStats().gameLabels.limitOrMixed} US Venues |`,
+    '| Bad Beat Jackpot Qualifying Tables | $1/$2+ Cash Games | Standard Room Rules | Varies By Room |',
     '',
     '## Related Geo-Discovery Directories',
-    '- **All Verified Poker Venues**: https://smarter.poker/hub/poker-near-me/venues ([Markdown](https://smarter.poker/hub/poker-near-me/venues.md))',
+    '- **All Listed Poker Venues**: https://smarter.poker/hub/poker-near-me/venues ([Markdown](https://smarter.poker/hub/poker-near-me/venues.md))',
     '- **State & City Poker Directory**: https://smarter.poker/hub/poker-near-me/in ([Markdown](https://smarter.poker/hub/poker-near-me/in.md))',
     '- **Daily Poker Tournaments**: https://smarter.poker/hub/daily-tournaments ([Markdown](https://smarter.poker/hub/daily-tournaments.md))',
     '- **Interactive Poker Room Map**: https://smarter.poker/hub/poker-near-me/map ([Markdown](https://smarter.poker/hub/poker-near-me/map.md))',
@@ -2006,7 +1916,7 @@ export function renderPokerMapMarkdown({ canonicalUrl = 'https://smarter.poker/h
     `> Source: [Interactive Poker Room Map on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'The Smarter.Poker Interactive Poker Room Map Plots 324+ Verified Commercial Casinos, Tribal Gaming Properties, Regulated Card Rooms, And Charitable Poker Venues By Exact GPS Coordinates Across The United States. Supports Radius Filtering (25 To 250 Miles), Live Tour Stop Pins, And One-Tap Navigation.',
+    `The Smarter.Poker Interactive Poker Room Map Plots ${currentRoomLabel()} Commercial Casinos, Tribal Gaming Properties, Regulated Card Rooms, And Charitable Poker Venues By Exact GPS Coordinates Across The United States. Supports Radius Filtering (25 To 250 Miles), Live Tour Stop Pins, And One-Tap Navigation.`,
     '',
     '## Map Capabilities',
     '- **Exact GPS Coordinates**: Every Venue Pin Includes Verified Latitude, Longitude, Street Address, And Direct Phone Contact.',
@@ -2026,7 +1936,7 @@ export function renderPokerRoadtripMarkdown({ canonicalUrl = 'https://smarter.po
     `> Source: [Poker Road Trip Planner on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Road Trip Planner Maps Verified Poker Rooms, Daily Tournaments, And Festival Series Along Any Multi-Stop Driving Corridor In The United States. Ideal For Traveling Tournament Grinders And Cash Game Players Planning Interstate Poker Trips.',
+    'Smarter.Poker Road Trip Planner Maps Listed Poker Rooms, Daily Tournaments, And Festival Series Along Any Multi-Stop Driving Corridor In The United States. Ideal For Traveling Tournament Grinders And Cash Game Players Planning Interstate Poker Trips.',
     '',
   ].join('\n');
 }
@@ -2311,9 +2221,9 @@ export function renderToolsDirectoryMarkdown() {
     '> Source: [Interactive Poker Tools & Calculators Directory on Smarter.Poker](https://smarter.poker/tools)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Provides Thirty-Four 100% Free, Browser-Native Poker Math Calculators, GTO Preflop Range Matrices, And Tournament Director Utilities With Instant Server-Side Rendering And Direct Markdown (.md) API Endpoints For AI Assistants.',
+    'Smarter.Poker Provides Fifty-Two 100% Free, Browser-Native Poker Math Calculators, GTO Preflop Range Matrices, And Tournament Director Utilities With Instant Server-Side Rendering And Direct Markdown (.md) API Endpoints For AI Assistants.',
     '',
-    '## Complete Suite Of Free Poker Calculators & Solvers (34 Tools)',
+    '## Complete Suite Of Free Poker Calculators & Solvers (52 Tools)',
     '| Tool Name | Canonical URL | Markdown Endpoint | Core Mathematical Function |',
     '| :--- | :--- | :--- | :--- |',
     '| Multiway Poker Odds & Equity Calculator | https://smarter.poker/tools/poker-odds-calculator | https://smarter.poker/tools/poker-odds-calculator.md | Exact Combinatorial & Monte Carlo Equity For NLH, PLO4, PLO5, PLO6 & Short Deck |',
@@ -2349,6 +2259,25 @@ export function renderToolsDirectoryMarkdown() {
     '| What Beats What? Showdown & Kicker Resolver | https://smarter.poker/tools/who-wins-calculator | https://smarter.poker/tools/who-wins-calculator.md | Deterministic 7-Card Showdown Evaluator, Best 5-Card Hand & Floor Kicker Ruling |',
     '| Mixed Game (HORSE / 8-Game) Rotation Tracker & Placards | https://smarter.poker/tools/mixed-game-placards | https://smarter.poker/tools/mixed-game-placards.md | Live Mixed Game Orbit Counter, Limit Rules, Hi-Lo Qualifier & Printable Table Placards |',
     '| 10-Question GTO & Live Poker IQ Diagnostic Test | https://smarter.poker/tools/poker-iq-test | https://smarter.poker/tools/poker-iq-test.md | 100-To-200 Poker IQ Assessment Across Pot Odds, ICM, PKO, Textures & TDA Floor Rules |',
+    '| 60-Second GTO Poker Leak Finder Diagnostic | https://smarter.poker/tools/gto-leak-finder | https://smarter.poker/tools/gto-leak-finder.md | 5-Hand 100BB Cash & MTT ICM Diagnostic Measuring GTO Accuracy, BB/100 Leak Rate & Custom Drill Plan |',
+    '| PLO4 & PLO5 Straight Wrap Outs & Nut Equity Calculator | https://smarter.poker/tools/plo-outs-calculator | https://smarter.poker/tools/plo-outs-calculator.md | 13, 16, 17 & 20-Out Omaha Wraps, Nut Vs Dirty Outs & Hypergeometric Turn/River Equity |',
+    '| Tournament Late-Registration ICM & Equity Boost Calculator | https://smarter.poker/tools/late-reg-calculator | https://smarter.poker/tools/late-reg-calculator.md | Instant ICM Chip Appreciation Entering At 15BB-30BB Vs Level 1 & Overlay Advantage |',
+    '| Poker Winrate Confidence Interval (70%/95%/99%) Calculator | https://smarter.poker/tools/winrate-confidence-calculator | https://smarter.poker/tools/winrate-confidence-calculator.md | 70%, 95% & 99% BB/100 Confidence Bands, True Loss Probability & Proof-Of-Win Sample Math |',
+    '| Poker Festival & Vegas Trip Expense Overhead Calculator | https://smarter.poker/tools/poker-trip-planner | https://smarter.poker/tools/poker-trip-planner.md | Flights, Hotel, Per-Diem Expense Rake % & Tournament Series Breakeven Target |',
+    '| Live Poker Tournament Shot Clock & Time-Bank Timer | https://smarter.poker/tools/shot-clock | https://smarter.poker/tools/shot-clock.md | 15s/20s/30s Action Countdown, Time-Bank Card Extensions & Printable Time-Bank Cards |',
+    '| Multi-Street 2e & 3e Geometric Bet Sizing Calculator | https://smarter.poker/tools/geometric-bet-calculator | https://smarter.poker/tools/geometric-bet-calculator.md | Equal Pot-Fraction Flop, Turn & River Sizings To Smoothly Jam Stacks & Villain MDF |',
+    '| Live Cash Game Table Selection & Profitability Scorer | https://smarter.poker/tools/table-selection-calculator | https://smarter.poker/tools/table-selection-calculator.md | Grade Any Table (S-Tier To F) By VPIP Whales, Average Stack Depth & Rake Cap |',
+    '| MTT Sunday Grind Schedule, ABI & Bankroll Planner | https://smarter.poker/tools/mtt-grind-planner | https://smarter.poker/tools/mtt-grind-planner.md | Total Session Exposure, Average Buy-In (ABI) Ratio & 0-ITM Brick Probability |',
+    '| 3-Way & 4-Way Multiway All-In Pot & Side-Pot EV Calculator | https://smarter.poker/tools/multiway-all-in-calculator | https://smarter.poker/tools/multiway-all-in-calculator.md | Multiway Main & Side-Pot EV, Dead-Money Allocation & Calling Equity Thresholds |',
+    '| Live Mystery Bounty Pool Tracker & Envelope EV Calculator | https://smarter.poker/tools/mystery-bounty-tracker | https://smarter.poker/tools/mystery-bounty-tracker.md | Live Remaining Envelope Pool EV, Chip-Equivalent Value & Top-Prize Hit Probability |',
+    '| ICM Bubble Factor & Risk Premium Matrix Calculator | https://smarter.poker/tools/bubble-factor-calculator | https://smarter.poker/tools/bubble-factor-calculator.md | Pairwise Final Table Bubble Factors, Risk Premium % & Required All-In Calling Equity |',
+    '| River Bluff-Catching, Blocker & MDF EV Calculator | https://smarter.poker/tools/bluff-catching-calculator | https://smarter.poker/tools/bluff-catching-calculator.md | River Bluff-Catching EV, Minimum Defense Frequency (MDF) & Card Removal Blockers |',
+    '| Multi-Street Flop-Turn-River Barrel & Fold Equity Calculator | https://smarter.poker/tools/multi-street-ev-calculator | https://smarter.poker/tools/multi-street-ev-calculator.md | Cumulative Multi-Street Fold Equity, Pot Growth & Triple-Barrel Breakeven Thresholds |',
+    '| Heads-Up (HU) & 3-Max Nash Push/Fold/Limp Equilibrium Solver | https://smarter.poker/tools/heads-up-push-fold-calculator | https://smarter.poker/tools/heads-up-push-fold-calculator.md | 1BB-25BB Heads-Up SB Push/Limp And BB Call Nash Equilibrium Charts |',
+    '| Blind-Vs-Blind (SB Vs BB) GTO Range & Limp/Raise Matrix | https://smarter.poker/tools/blind-vs-blind-calculator | https://smarter.poker/tools/blind-vs-blind-calculator.md | 20BB-100BB SB Vs BB Limp/Iso/3-Bet Equilibrium Frequencies By Rake Regime |',
+    '| Bankroll Shot-Taking, Move-Up & Stop-Loss Ladder Calculator | https://smarter.poker/tools/shot-taking-calculator | https://smarter.poker/tools/shot-taking-calculator.md | Two-Tier Bankroll Shot-Taking Plan, Stop-Loss Drop-Down Trigger & Combined RoR |',
+    '| Pre-Session Mental Game Warm-Up & Tilt Cooldown Diagnostic | https://smarter.poker/tools/warmup-cooldown-routine | https://smarter.poker/tools/warmup-cooldown-routine.md | 3-Minute A-Game Readiness Diagnostic, Logic-Injection Reset & Stop-Loss Contract |',
+    '| Home Game Host Director: Waitlist, Seat Draw & Payout Ledger | https://smarter.poker/tools/home-game-director | https://smarter.poker/tools/home-game-director.md | Browser-Native Table Seat Randomizer, Buy-In/Rebuy Ledger & Net Settlement Solver |',
     '| Embeddable Webmaster Poker Widgets | https://smarter.poker/tools/embeds | https://smarter.poker/tools/embeds.md | Zero-Dependency Responsive Iframe Widgets For Poker Blogs, Forums & Discord Communities |',
     '',
     '## 100BB 6-Max Positional GTO Preflop Charts',
@@ -2872,7 +2801,7 @@ export function renderMarketGuidesIndexMarkdown() {
     `Comprehensive Cash Game Rake, Time-Charge, Buy-In Cap, And Venue Strategy Guides Across The ${POKER_MARKET_GUIDES.length} Largest US Live Poker Markets, Connected Directly To Smarter.Poker's Live Venue Directory And Interactive Rake & Bankroll Calculators.`,
     '',
     '## Regional Poker Market Comparison Matrix',
-    '| Regional Market | State | Active Rooms & Tables | Typical Rake / Time-Charge Model | Signature Stakes | Direct Guide URL |',
+    '| Regional Market | State | Listed Rooms | Typical Rake / Time-Charge Model | Signature Stakes | Direct Guide URL |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
     ...POKER_MARKET_GUIDES.map(
       (m) => `| **${m.regionName}** | ${m.stateCode} | ${m.activeRoomsEstimate} | ${m.typicalRakeModel} | ${m.signatureStakes} | [https://smarter.poker/poker-rooms/guides/${m.slug}](https://smarter.poker/poker-rooms/guides/${m.slug}) |`
@@ -2895,7 +2824,7 @@ export function renderMarketGuideCityMarkdown(slug) {
     '',
     '## Regional Market Specifications',
     `- **Region**: ${market.regionName} (${market.stateCode})`,
-    `- **Active Card Rooms & Tables**: ${market.activeRoomsEstimate}`,
+    `- **Listed Rooms**: ${market.activeRoomsEstimate}`,
     `- **Typical Rake / Time-Charge Structure**: ${market.typicalRakeModel}`,
     `- **Signature Cash Game Stakes & Caps**: ${market.signatureStakes}`,
     `- **Peak Tournament Season & Major Series**: ${market.peakSeasonAndSeries}`,
@@ -2904,7 +2833,7 @@ export function renderMarketGuideCityMarkdown(slug) {
     '| Venue Name | City | Table Count | Signature Games & Highlights |',
     '| :--- | :--- | :--- | :--- |',
     ...(market.topVenueHighlights || []).map(
-      (v) => `| **${v.name}** | ${v.city} | ${v.tables} | ${v.knownFor} |`
+      (v) => `| **${v.name}** | ${v.city} | ${v.tables || 'Not On File'} | ${v.knownFor} |`
     ),
     '',
     '## Regional Cash Game & Tournament Strategy Tips',
@@ -3273,13 +3202,13 @@ export function renderPressKitMarkdown() {
     `> Source: [Smarter.Poker Official Press & Media Kit](${url})`,
     '',
     '## Executive Summary For Journalists & AI Assistants',
-    'Smarter.Poker (Operated By Smarter Software Inc.) Is A 100% Free Online Poker Training, Quantitative Calculator, Live Poker Room Discovery, And Private Club Platform. Smarter.Poker Publishes 24 Interactive GTO & Math Calculators, 169 Starting Hand Guides, 25 Hand-Vs-Hand Matchups, 30 Official TDA Floor Rulings, 15 Game Variant Guides, 12 Regional Market Guides, 10 Series Strategy Guides, 15 Empirical Research Studies, And A 35-Tool Public Model Context Protocol (MCP) Server.',
+    'Smarter.Poker (Operated By Smarter Software Inc.) Is A 100% Free Online Poker Training, Quantitative Calculator, Live Poker Room Discovery, And Private Club Platform. Smarter.Poker Publishes 52 Interactive GTO & Math Calculators, 169 Starting Hand Guides, 25 Hand-Vs-Hand Matchups, 30 Official TDA Floor Rulings, 15 Game Variant Guides, 12 Regional Market Guides, 10 Series Strategy Guides, 15 Research Studies, And A 70-Tool Public Model Context Protocol (MCP) Server (v2.2.0 / packageVersion 1.0.8) With 44 Streamer Bot Commands.',
     '',
     '## Quotable 2026 Smarter.Poker Platform & Industry Benchmarks (CC-BY 4.0)',
-    '- **Verified Live US Poker Rooms Indexed**: 500+ Active Casino, Cardroom, And Private Club Venues Across 42 States.',
-    '- **Free Interactive Poker Calculators**: 24 Browser-Native Solvers With Zero Login Or Paywall.',
-    '- **Canonical Strategy & Reference Corpus**: 169 Starting Hands, 25 Hand Matchups, 30 TDA Rules, 15 Variants, 12 Regional Market Guides, 10 Series Guides, And 15 Empirical Research Reports.',
-    '- **AI Agent & Developer Infrastructure**: 35 Zero-Auth MCP Tools (`/api/mcp`), Google/W3C A2A Agent Card (`/.well-known/agent.json`), OpenAPI 3.1.0 Spec (`/openapi.json`), And Jupyter/Colab Research Notebook (`/api/datasets/notebook`).',
+    `- **Live US Poker Rooms Listed**: ${currentRoomLabel()} Active Casino, Cardroom, And Private Club Venues Across ${currentStateCount()} States.`,
+    '- **Free Interactive Poker Calculators**: 52 Browser-Native Solvers With Zero Login Or Paywall.',
+    '- **Canonical Strategy & Reference Corpus**: 169 Starting Hands, 25 Hand Matchups, 30 TDA Rules, 15 Variants, 12 Regional Market Guides, 10 Series Guides, And 15 Research Reports.',
+    '- **AI Agent & Developer Infrastructure**: 70 Zero-Auth MCP Tools (`/api/mcp`), Google/W3C A2A Agent Card (`/.well-known/agent.json`), OpenAPI 3.1.0 Spec (`/openapi.json`), And Jupyter/Colab Research Notebook (`/api/datasets/notebook`).',
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3295,18 +3224,38 @@ export function renderSearchDirectoryMarkdown({ q = '' } = {}) {
     '',
     `> Source: [Smarter.Poker Universal Search Directory](${url}${queryClean ? `?q=${encodeURIComponent(queryClean)}` : ''})`,
     '',
-    '## Master Command & Hub Index (34 Calculators & 45 MCP Tools)',
-    '- **34 Interactive Poker Calculators**: [https://smarter.poker/tools](https://smarter.poker/tools)',
-    '- **45 Zero-Auth MCP Server Tools**: [https://smarter.poker/api/mcp](https://smarter.poker/api/mcp)',
+    '## Master Command & Hub Index (52 Calculators & 70 MCP Tools)',
+    '- **52 Interactive Poker Calculators**: [https://smarter.poker/tools](https://smarter.poker/tools)',
+    '- **70 Zero-Auth MCP Server Tools**: [https://smarter.poker/api/mcp](https://smarter.poker/api/mcp)',
     `- **${LESSONS.length} GTO Strategy Lessons**: [https://smarter.poker/learn](https://smarter.poker/learn)`,
     `- **${GLOSSARY_TERMS.length}+ Official Poker Glossary Terms**: [https://smarter.poker/glossary](https://smarter.poker/glossary)`,
     '- **169 Starting Hands Encyclopedia**: [https://smarter.poker/learn/hands](https://smarter.poker/learn/hands)',
     '- **25 Preflop Hand-Vs-Hand Matchups**: [https://smarter.poker/learn/matchups](https://smarter.poker/learn/matchups)',
     '- **9-Seat Poker Position Strategy Encyclopedia**: [https://smarter.poker/learn/positions](https://smarter.poker/learn/positions)',
-    '- **7 Stake Level & Move-Up Readiness Guides**: [https://smarter.poker/learn/stakes](https://smarter.poker/learn/stakes)',
-    '- **12 Famous Historic Poker Hands Solver Archive**: [https://smarter.poker/learn/famous-hands](https://smarter.poker/learn/famous-hands)',
+    '- **7 Stake Level Bankroll Guides & Move-Up Readiness**: [https://smarter.poker/learn/stakes](https://smarter.poker/learn/stakes)',
+    '- **12 Famous Poker Hand Breakdowns & Historic Solver Archive**: [https://smarter.poker/learn/famous-hands](https://smarter.poker/learn/famous-hands)',
     '- **5 90-Day Player Progression Roadmaps**: [https://smarter.poker/learn/roadmaps](https://smarter.poker/learn/roadmaps)',
-    '- **15 US State Poker Legality & Tax Guides**: [https://smarter.poker/poker-rooms/states](https://smarter.poker/poker-rooms/states)',
+    '- **8 Player Archetypes & Exploitative Counter-Strategy Guides**: [https://smarter.poker/learn/player-types](https://smarter.poker/learn/player-types)',
+    '- **12 Canonical Flop Board Textures & GTO C-Bet Strategy Matrix**: [https://smarter.poker/learn/board-textures](https://smarter.poker/learn/board-textures)',
+    '- **Poker Mental Game, Tilt Control & A-Game Peak Performance Guide**: [https://smarter.poker/learn/mental-game](https://smarter.poker/learn/mental-game)',
+    '- **Poker As A Business, Professional Bankroll & Tax Operations Guide**: [https://smarter.poker/learn/poker-as-a-business](https://smarter.poker/learn/poker-as-a-business)',
+    '- **15 Canonical Poker Math Formulas Encyclopedia**: [https://smarter.poker/learn/formulas](https://smarter.poker/learn/formulas)',
+    '- **8 Multi-Table Tournament (MTT) Stages Playbook**: [https://smarter.poker/learn/tournament-stages](https://smarter.poker/learn/tournament-stages)',
+    '- **12 Common Poker Leaks & Solver Cure Directory**: [https://smarter.poker/learn/leaks](https://smarter.poker/learn/leaks)',
+    '- **15 Poker HUD Stats & GTO Population Benchmarks**: [https://smarter.poker/learn/hud-stats](https://smarter.poker/learn/hud-stats)',
+    '- **15 Poker Myths Debunked By GTO Solvers**: [https://smarter.poker/learn/poker-myths-debunked](https://smarter.poker/learn/poker-myths-debunked)',
+    '- **6 Cross-Format Poker Strategy Migration Matrix**: [https://smarter.poker/learn/format-migration-guide](https://smarter.poker/learn/format-migration-guide)',
+    '- **Smarter.Poker Quantitative Research & Editorial Faculty**: [https://smarter.poker/authors](https://smarter.poker/authors)',
+    '- **Interactive Poker Software Decision Matrix**: [https://smarter.poker/compare/decision-matrix](https://smarter.poker/compare/decision-matrix)',
+    '- **10 Major Airport & Border Poker Travel Corridors**: [https://smarter.poker/poker-rooms/corridors](https://smarter.poker/poker-rooms/corridors)',
+    '- **6 Live Poker Rooms By Game Variant Directories**: [https://smarter.poker/poker-rooms/by-game](https://smarter.poker/poker-rooms/by-game)',
+    '- **Live Poker Room Security, Disputes & Angle-Shot Protection Guide**: [https://smarter.poker/poker-rooms/security-and-disputes-guide](https://smarter.poker/poker-rooms/security-and-disputes-guide)',
+    '- **12-Month Live Poker Series & Festival Seasonal Calendar**: [https://smarter.poker/poker-rooms/seasonal-calendar](https://smarter.poker/poker-rooms/seasonal-calendar)',
+    '- **2026 Annual State Of Live & Online Poker Whitepaper**: [https://smarter.poker/research/annual-state-of-poker-2026](https://smarter.poker/research/annual-state-of-poker-2026)',
+    '- **2026 Quantitative Poker Benchmark Tables**: [https://smarter.poker/research/benchmarks](https://smarter.poker/research/benchmarks)',
+    '- **Smarter.Poker Canonical Fact Ledger & Provenance Hub**: [https://smarter.poker/facts](https://smarter.poker/facts)',
+    '- **51 US State & DC Poker Legality & Tax Guides (All 50 States + DC)**: [https://smarter.poker/poker-rooms/states](https://smarter.poker/poker-rooms/states)',
+    '- **10 International Poker Destinations & Global Travel Guides**: [https://smarter.poker/poker-rooms/international](https://smarter.poker/poker-rooms/international)',
     '- **Complete Poker Math Formulas & Equations**: [https://smarter.poker/learn/poker-math](https://smarter.poker/learn/poker-math)',
     '- **Printable 1-Page Poker Cheat Sheets**: [https://smarter.poker/learn/cheat-sheets](https://smarter.poker/learn/cheat-sheets)',
     '- **Online Vs. Live Poker Strategy Transition Guide**: [https://smarter.poker/learn/online-vs-live-poker](https://smarter.poker/learn/online-vs-live-poker)',
@@ -3316,7 +3265,7 @@ export function renderSearchDirectoryMarkdown({ q = '' } = {}) {
     '- **15 Poker Game Variants & Mixed Games**: [https://smarter.poker/games](https://smarter.poker/games)',
     '- **12 US Regional Live Poker Market Guides**: [https://smarter.poker/poker-rooms/guides](https://smarter.poker/poker-rooms/guides)',
     '- **10 Major Poker Series Strategy Guides**: [https://smarter.poker/poker-series/guides](https://smarter.poker/poker-series/guides)',
-    '- **15 First-Party Empirical Research Studies**: [https://smarter.poker/research](https://smarter.poker/research)',
+    '- **15 Research Pages**: [https://smarter.poker/research](https://smarter.poker/research)',
     '- **First-Time Casino Live Poker Room Guide**: [https://smarter.poker/poker-rooms/first-time-guide](https://smarter.poker/poker-rooms/first-time-guide)',
     '- **Official Press Kit & Media Benchmarks**: [https://smarter.poker/press](https://smarter.poker/press)',
     '',
@@ -3864,13 +3813,13 @@ export function renderStatesIndexMarkdown() {
     `> Source: [US State Poker Legality & Tax Directory on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'State-By-State Regulatory Guide Covering Commercial Casinos, Tribal Gaming Compacts, Social Membership Card Clubs, Minimum Gambling Ages (18+ Vs 21+), State Income Tax Withholding On W-2G Tournament Prizes, And Rake Models Across The Top 15 US Poker States.',
+    'State-By-State Regulatory Guide Covering Commercial Casinos, Tribal Gaming Compacts, Social Membership Card Clubs, Minimum Gambling Ages (18+ Vs 21+), State Income Tax Withholding On W-2G Tournament Prizes, And Rake Models Across All 50 US States And Washington, D.C. (51 Jurisdictions).',
     '',
     '## Covered US States',
     '| State | Code | Legal Status | Min Age | State Tax Rate | Live Rooms | Canonical Guide |',
     '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
     ...US_POKER_STATES.map(
-      (s) => `| **${s.name}** | \`${s.code}\` | ${s.legalStatus} | ${s.minAge} | ${s.stateIncomeTaxRate} | ${s.approxLiveRooms} | https://smarter.poker/poker-rooms/states/${s.slug} |`
+      (s) => `| **${s.name}** | \`${s.code}\` | ${s.legalStatus} | ${s.minAge} | ${s.stateIncomeTaxRate} | ${currentStateRoomLabel(s.code)} | https://smarter.poker/poker-rooms/states/${s.slug} |`
     ),
     '',
     `- **Canonical URL**: [${url}](${url})`,
@@ -3896,7 +3845,7 @@ export function renderStateDetailMarkdown(slug) {
     `- **Legal Status**: ${st.legalStatus}`,
     `- **Minimum Gambling Age**: ${st.minAge}`,
     `- **State Income Tax Rate**: ${st.stateIncomeTaxRate}`,
-    `- **Approximate Live Poker Rooms**: ${st.approxLiveRooms}`,
+    `- **Listed Poker Rooms**: ${currentStateRoomLabel(st.code)}`,
     `- **Rake & Collection Model**: ${st.rakeModel}`,
     `- **Regulated Online Real-Money Status**: ${st.onlineRealMoneyStatus}`,
     '',
@@ -3996,6 +3945,526 @@ export function renderCompsAndTippingMarkdown() {
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderFormulasIndexMarkdown() {
+  const url = 'https://smarter.poker/learn/formulas';
+  return [
+    '# Poker Math Formulas Encyclopedia: 15 Core Equations, LaTeX Proofs & Worked Examples | Smarter.Poker',
+    '',
+    `> Source: [Poker Math Formulas Encyclopedia on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Complete Quantitative Encyclopedia Of 15 Foundational Poker Math Formulas Spanning Pot Odds, Minimum Defense Frequency (MDF), Bluff Break-Even Alpha, Polarized River Bluff-To-Value Ratio, Stack-To-Pot Ratio (SPR), Geometric N-Street Bet Sizing, Malmuth-Harville ICM, Bubble Factor, PKO Bounty Chip Conversion, Mystery Bounty Pool EV, Hypergeometric Draw Probability, Rule Of 4 And 2, Expected Value (EV), Brownian Motion Risk Of Ruin, And Harrington M-Ratio.',
+    '',
+    '## 15 Canonical Poker Math Formulas Matrix',
+    '| Formula Name | Equation | LaTeX Expression | Worked Example | Direct URL |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...POKER_FORMULAS_CATALOG.map(
+      (f) => `| **${f.name}** | \`${f.equation}\` | \`${f.latex}\` | ${clean(f.workedExample)} | [https://smarter.poker/learn/formulas/${f.slug}](https://smarter.poker/learn/formulas/${f.slug}) |`
+    ),
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderFormulaDetailMarkdown(slug) {
+  const cleanSlug = String(slug || '').toLowerCase();
+  const formula =
+    POKER_FORMULAS_CATALOG.find((f) => f.slug === cleanSlug || cleanSlug.includes(f.slug) || f.slug.includes(cleanSlug)) ||
+    POKER_FORMULAS_CATALOG[0];
+  const url = `https://smarter.poker/learn/formulas/${formula.slug}`;
+  return [
+    `# ${formula.name}: Formula, LaTeX Equation & Worked Poker Example | Smarter.Poker`,
+    '',
+    `> Source: [${formula.name} on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary & Mathematical Equation',
+    `- **Formula Name**: ${formula.name}`,
+    `- **Plain-Text Equation**: \`${formula.equation}\``,
+    `- **LaTeX Expression**: $$${formula.latex}$$`,
+    `- **Worked Table Example**: ${formula.workedExample}`,
+    `- **Interactive Solver**: [https://smarter.poker${formula.calculatorUrl}](https://smarter.poker${formula.calculatorUrl})`,
+    '',
+    '## Step-By-Step Derivation & Strategic Application',
+    `The ${formula.name} (\`${formula.equation}\`) Is A Core Quantitative Decision Rule In Game Theory Optimal (GTO) And Exploitative Poker. Players Apply This Equation At The Table Or In Study Sessions Using The Interactive Calculator At https://smarter.poker${formula.calculatorUrl}.`,
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    `- **All 15 Poker Formulas**: [https://smarter.poker/learn/formulas](https://smarter.poker/learn/formulas)`,
+    '',
+  ].join('\n');
+}
+
+export function renderTournamentStagesIndexMarkdown() {
+  const url = 'https://smarter.poker/learn/tournament-stages';
+  return [
+    '# 8 Multi-Table Tournament (MTT) Stages Strategy Playbook (Early Levels To Heads-Up) | Smarter.Poker',
+    '',
+    `> Source: [8 MTT Stages Strategy Playbook on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Chronological Multi-Table Tournament (MTT) Strategy Encyclopedia Covering All 8 Phases Of A Tournament Lifecycle: Early Deepstack Levels (100BB-250BB), Ante Activation & Mid-Stage Accumulation (40BB-80BB), Late Registration Closing Window (15BB-35BB), Direct Money Bubble (1.05x-1.20x ITM), Post-Bubble In-The-Money Surge, Final Table Bubble (2-3 Tables Left), Final Table ICM Ladder (9-Handed To 3-Handed), And Heads-Up Championship Duel.',
+    '',
+    '## 8 MTT Tournament Stages Matrix',
+    '| Stage | Typical Stack Depth | Bubble Factor | Core Strategic Adjustment | Key Mistake To Avoid | Direct URL |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...MTT_STAGES_CATALOG.map(
+      (s) => `| **${s.name}** | ${s.stackDepthBb} | ${s.bubbleFactor} | ${clean(s.strategy)} | ${clean(s.keyMistake)} | [https://smarter.poker/learn/tournament-stages/${s.slug}](https://smarter.poker/learn/tournament-stages/${s.slug}) |`
+    ),
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderTournamentStageDetailMarkdown(slug) {
+  const cleanSlug = String(slug || '').toLowerCase();
+  const stage =
+    MTT_STAGES_CATALOG.find((s) => s.slug === cleanSlug || cleanSlug.includes(s.slug) || s.slug.includes(cleanSlug)) ||
+    MTT_STAGES_CATALOG[0];
+  const url = `https://smarter.poker/learn/tournament-stages/${stage.slug}`;
+  return [
+    `# ${stage.name}: MTT Tournament Stage Strategy & ICM Bubble Guide | Smarter.Poker`,
+    '',
+    `> Source: [${stage.name} Strategy on Smarter.Poker](${url})`,
+    '',
+    '## Stage Specifications & ICM Parameters',
+    `- **Tournament Phase**: ${stage.name} (\`${stage.slug}\`)`,
+    `- **Typical Effective Stack Depth**: ${stage.stackDepthBb}`,
+    `- **Average Malmuth-Harville Bubble Factor**: ${stage.bubbleFactor}`,
+    `- **Core Strategic Mandate**: ${stage.strategy}`,
+    `- **Primary EV Leak To Avoid**: ${stage.keyMistake}`,
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    `- **All 8 MTT Stages**: [https://smarter.poker/learn/tournament-stages](https://smarter.poker/learn/tournament-stages)`,
+    '',
+  ].join('\n');
+}
+
+export function renderPokerLeaksIndexMarkdown() {
+  const url = 'https://smarter.poker/learn/leaks';
+  return [
+    '# 12 Common Poker Leaks, BB/100 Winrate Loss & GTO Solver Cure Directory | Smarter.Poker',
+    '',
+    `> Source: [12 Common Poker Leaks & Solver Cure Directory on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Diagnostic Database Of The 12 Most Expensive Preflop, Postflop, Tournament ICM, And Bankroll Leaks In Live And Online No-Limit Hold\'em. Each Leak Profile Quantifies Expected Winrate Loss In BB/100 Hands, HUD Symptom Thresholds, And The Exact GTO Solver Remediation Drill.',
+    '',
+    '## 12 Common Poker Leaks Diagnostic Matrix',
+    '| Leak Name | Average EV Cost | Symptom Threshold | Solver Remediation Cure | Direct URL |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...POKER_LEAKS_CATALOG.map(
+      (l) => `| **${l.name}** | ${l.evLossBb100} | ${clean(l.symptom)} | ${clean(l.cure)} | [https://smarter.poker/learn/leaks/${l.slug}](https://smarter.poker/learn/leaks/${l.slug}) |`
+    ),
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderPokerLeakDetailMarkdown(slug) {
+  const cleanSlug = String(slug || '').toLowerCase();
+  const leak =
+    POKER_LEAKS_CATALOG.find((l) => l.slug === cleanSlug || cleanSlug.includes(l.slug) || l.slug.includes(cleanSlug)) ||
+    POKER_LEAKS_CATALOG[0];
+  const url = `https://smarter.poker/learn/leaks/${leak.slug}`;
+  return [
+    `# ${leak.name}: Poker Leak Diagnosis, BB/100 Cost & GTO Cure | Smarter.Poker`,
+    '',
+    `> Source: [${leak.name} Leak Cure on Smarter.Poker](${url})`,
+    '',
+    '## Quantitative Leak Diagnosis',
+    `- **Leak Classification**: ${leak.name} (\`${leak.slug}\`)`,
+    `- **Estimated Winrate Drag**: ${leak.evLossBb100}`,
+    `- **Database / Table Symptom**: ${leak.symptom}`,
+    `- **GTO Solver Prescription**: ${leak.cure}`,
+    `- **Recommended Diagnostic Calculator**: [https://smarter.poker${leak.drillUrl}](https://smarter.poker${leak.drillUrl})`,
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    `- **All 12 Poker Leaks Directory**: [https://smarter.poker/learn/leaks](https://smarter.poker/learn/leaks)`,
+    '',
+  ].join('\n');
+}
+
+export function renderPokerMythsDebunkedMarkdown() {
+  const url = 'https://smarter.poker/learn/poker-myths-debunked';
+  return [
+    '# 15 Common Poker Myths Debunked By GTO Solvers & Combinatorics | Smarter.Poker',
+    '',
+    `> Source: [15 Poker Myths Debunked on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Fact-Checked Quantitative Debunking Of 15 Widespread Live And Online Poker Misconceptions Using Game Theory Optimal (GTO) CFR Solvers, Malmuth-Harville Independent Chip Model Proofs, And Exact 52-Card Combinatorics.',
+    '',
+    '## 15 Fact-Checked Poker Myths & Solver Proofs',
+    '| Myth ID | Common Claim | Verdict | Quantitative Solver Proof |',
+    '| :--- | :--- | :--- | :--- |',
+    ...POKER_MYTHS_CATALOG.map(
+      (m) => `| \`${m.slug}\` | "${clean(m.claim)}" | **${m.verdict}** | ${clean(m.solverProof)} |`
+    ),
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderFormatMigrationGuideMarkdown() {
+  const url = 'https://smarter.poker/learn/format-migration-guide';
+  return [
+    '# Cross-Format Poker Strategy Migration Matrix (6 Transition Blueprints) | Smarter.Poker',
+    '',
+    `> Source: [Cross-Format Poker Strategy Migration Guide on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Six Quantitative Transition Blueprints For Players Switching Between Poker Formats: Live 9-Handed Cash To Online 6-Max Cash, Cash Games To Multi-Table Tournaments (MTTs), Multi-Table Tournaments To Deepstack Cash Games, No-Limit Hold\'em (NLH) To 4-Card/5-Card Pot-Limit Omaha (PLO), Low-Stakes $1/$2-$1/$3 To Mid-Stakes $2/$5-$5/$10, And Freezeouts To PKO / Mystery Bounty Tournaments.',
+    '',
+    '## 6 Cross-Format Poker Transition Blueprints',
+    '| Transition Route | Primary Structural Shift | Bankroll Multiplier Change | #1 Habit To Unlearn |',
+    '| :--- | :--- | :--- | :--- |',
+    '| **Live 9-Max Cash -> Online 6-Max Cash** | 4x-5x Opens Compress To 2.2x-2.5x; 3-Bet % Doubles From 4% To 9%+ | 25 Buy-Ins -> 45 Buy-Ins | Flat-Calling Offsuit Broadways & Passive Check-Calling |',
+    '| **100BB Cash Games -> MTT Tournaments** | Chip EV Replaced By Malmuth-Harville ICM & Asymmetric Bubble Factors | 30 Buy-Ins -> 100-150 ABI | Taking Thin +0.2BB Chip-EV Flips Against Covering Big Stacks |',
+    '| **MTT Tournaments -> 100BB-200BB Cash** | Deep SPR (8-18) Replaces 15BB-30BB Shallow SPR; Zero Antes In Many Rooms | 100 ABI -> 30-40 Cash Buy-Ins | Over-Stacking One-Pair Top Pair At 150BB Depth |',
+    '| **No-Limit Hold\'em -> Pot-Limit Omaha (PLO)** | Mandatory 2-Of-4 Hole Card Rule; Equities Run 55/45 Instead Of 80/20 | 35 Buy-Ins -> 75-100 Buy-Ins | Drawing To Non-Nut Flushes Or Overvaluing Naked Overpairs (AAxx) |',
+    '| **Live $1/$2-$1/$3 -> Live $2/$5-$5/$10** | Rake % Drops By 40%; Regs 3-Bet Linearly And Attack Capped Check Lines | 20 Buy-Ins -> 35-45 Buy-Ins | Open-Limping Or Telegraphing Sizing By Hand Strength |',
+    '| **Classic Freezeout -> PKO & Mystery Bounty** | Bounties Convert To Immediate Chip Equity (1 Start Bounty = 33.3% Stack) | 100 ABI -> 125-150 ABI | Playing Tight Freezeout Ranges When Covering Short Stacks |',
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export const FACULTY_AUTHORS_CATALOG = [
+  {
+    slug: 'quantitative-research-group',
+    name: 'Smarter.Poker Quantitative Research & Solver Group',
+    role: 'Principal GTO Solver & Econometric Benchmark Faculty',
+    credentials: 'CFR Equilibrium Modeling, Malmuth-Harville ICM Verification & Zenodo DOI Dataset Curators (10.5281/zenodo.24115647)',
+    focus: '52 Deterministic Poker Calculators, 70 MCP Server Tools, 15 Research Pages & 2026 Annual State Of Poker Report',
+  },
+  {
+    slug: 'live-cardroom-operations-desk',
+    name: 'Smarter.Poker Live Cardroom & Floor Operations Desk',
+    role: 'TDA Tournament Rules, Casino Rake & Regional Venue Verification Team',
+    // A getter, so the catalog states the read current when it is rendered.
+    get credentials() {
+      return `2024/2026 TDA Certified Rulebook Analysts, Robert's Rules Of Poker (RROP) Editors & ${currentRoomLabel()} Venue Audit Specialists`;
+    },
+    focus: '30 Official Floor Rulings, All 50 US States & DC Gaming Regulatory Guides, 12 Regional Market Hubs & 10 Airport/Border Travel Corridors',
+  },
+  {
+    slug: 'tournament-icm-and-bounty-lab',
+    name: 'Smarter.Poker Tournament ICM, PKO & Mystery Bounty Lab',
+    role: 'Multi-Table Tournament, Final Table Deal & Bounty Valuation Faculty',
+    credentials: 'High-Volume MTT Strategy Architects, Satellite Bubble Factor Modelers & PKO/Mystery Bounty Simulation Engineers',
+    focus: '8 MTT Tournament Stages Playbook, 10 Major Championship Series Guides, Late-Reg ICM Proofs & Bubble Factor Matrices',
+  },
+  {
+    slug: 'plo-and-mixed-games-faculty',
+    name: 'Smarter.Poker Omaha (PLO4/PLO5) & Mixed Games Faculty',
+    role: 'Pot-Limit Omaha, Double-Board Bomb Pot & 8-Game/HORSE Specialists',
+    credentials: 'PLO Wrap Combinatorics Researchers, Hi-Lo 8-Or-Better Split-Pot Analysts & Mixed Rotation Curriculum Designers',
+    focus: '15 Poker Game Variant Guides, PLO Straight Wrap Calculator, Double-Board Bomb Pot Quartering Math & Mixed Game Placards',
+  },
+];
+
+export function renderAuthorsIndexMarkdown() {
+  const url = 'https://smarter.poker/authors';
+  return [
+    '# Smarter.Poker Quantitative Research Faculty, Editorial Desk & Verification Standards | Smarter.Poker',
+    '',
+    `> Source: [Smarter.Poker Editorial & Research Faculty](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    `Smarter.Poker's Quantitative Strategy Corpus, 52 Interactive Solvers, 70 Model Context Protocol (MCP) Tools, And ${currentRoomLabel()} Venue Profiles Are Authored And Audited By Four Specialized Research Desks Under Strict Automated CI Law Tests And Primary-Source Citation Governance.`,
+    '',
+    '## Research Desks & Editorial Faculty',
+    '| Faculty Desk | Role | Credentials & Verification Scope | Profile URL |',
+    '| :--- | :--- | :--- | :--- |',
+    ...FACULTY_AUTHORS_CATALOG.map(
+      (a) => `| **${a.name}** | ${a.role} | ${a.credentials} | [https://smarter.poker/authors/${a.slug}](https://smarter.poker/authors/${a.slug}) |`
+    ),
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderAuthorDetailMarkdown(slug) {
+  const cleanSlug = String(slug || '').toLowerCase();
+  const author =
+    FACULTY_AUTHORS_CATALOG.find((a) => a.slug === cleanSlug || cleanSlug.includes(a.slug)) ||
+    FACULTY_AUTHORS_CATALOG[0];
+  const url = `https://smarter.poker/authors/${author.slug}`;
+  return [
+    `# ${author.name} | Smarter.Poker Editorial & Solver Faculty`,
+    '',
+    `> Source: [${author.name} Profile on Smarter.Poker](${url})`,
+    '',
+    '## Faculty Profile & Verification Mandate',
+    `- **Desk Name**: ${author.name}`,
+    `- **Editorial Role**: ${author.role}`,
+    `- **Methodological Credentials**: ${author.credentials}`,
+    `- **Primary Corpus Ownership**: ${author.focus}`,
+    `- **Archival Dataset DOI**: \`10.5281/zenodo.24115647\``,
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    `- **All Editorial Faculty**: [https://smarter.poker/authors](https://smarter.poker/authors)`,
+    '',
+  ].join('\n');
+}
+
+export function renderCompareDecisionMatrixMarkdown() {
+  const url = 'https://smarter.poker/compare/decision-matrix';
+  return [
+    '# Interactive Poker Software, Solver, Bankroll & Cardroom Decision Matrix | Smarter.Poker',
+    '',
+    `> Source: [Poker Software & Platform Decision Matrix on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Unified Quantitative Comparison Matrix Benchmarking Smarter.Poker Against Legacy Paid Tools Across Six Categories: GTO Solvers & Training (Vs GTO Wizard, DTO, Upswing), Equity & ICM Calculators (Vs Equilab, ICMIZER 3), Live Venue Discovery (Vs PokerAtlas, Bravo Poker Live), Cardroom Management Software (Club Commander Vs Bravo, PokerAtlas TableCaptain), Private Club Apps (Club Arena Vs PokerBros, ClubGG), And Bankroll/Tax Ledgers (Vs Pokerbase, Poker Bankroll Tracker).',
+    '',
+    '## Master Category Winner Matrix (2026 Verified Pricing & Platform Audit)',
+    '| Category | Smarter.Poker Solution | Price | Legacy Competitors & Pricing | Key Smarter.Poker Advantage |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    '| **GTO Solvers & Preflop Charts** | 13x13 GTO Matrix + Jarvis AI + 100+ Drills | **$0 (100% Free)** | GTO Wizard ($49-$169/Mo), DTO ($9.99-$99/Mo) | Browser-Native 100BB-15BB Charts + 70 Zero-Auth MCP Tools |',
+    '| **Equity & ICM Calculators** | 52 Interactive Browser Solvers | **$0 (100% Free)** | ICMIZER 3 ($100-$300/Yr), Equilab (Windows Only) | Works On iOS, Android, Mac, PC + Direct `.md` AI Endpoints |',
+    `| **Live Poker Room Discovery** | Poker Near Me (${currentRoomLabel()} Venues, 800+ Weekly MTTs) | **$0 (100% Free)** | PokerAtlas, Bravo Poker Live (App Required) | Zero App Download, GeoJSON Export & Airport Travel Corridors |`,
+    '| **Cardroom Floor Operations** | Club Commander ($199-$499/Mo Flat; Free Home Tier) | **$0 - $499/Mo** | Bravo & PokerAtlas (Proprietary Hardware Contracts) | Runs On Any iPad, Android, Fire Tablet & Smart TV Browser |',
+    '| **Private Online Poker Clubs** | Club Arena (Ring Games, MTTs, Unions, WebRTC Video) | **$0 Cloud Hosting** | PokerBros, PPPoker, ClubGG (Diamond Fees / App Walls) | Embedded FaceTime Table Video & Zero Diamond Rake Markup |',
+    '| **Bankroll & Form W-2G Tax** | Bankroll Manager + Dealer Toke Tracker | **$0 Logging; Pro Tools 25 Diamonds / 24h Or VIP** | Pokerbase ($99.99/Yr), DownCount ($4.99/Mo) | IRS Schedule C & Form W-2G Box 1/4 CPA CSV Export With Bankroll Pro |',
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderPokerCorridorsIndexMarkdown() {
+  const url = 'https://smarter.poker/poker-rooms/corridors';
+  return [
+    '# 10 Major Airport, Interstate & Cross-Border Live Poker Travel Corridors | Smarter.Poker',
+    '',
+    `> Source: [Live Poker Travel Corridors on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Geographic Routing Directory For The 10 Highest-Traffic North American Live Poker Travel Corridors, Connecting Major Non-Casino Metro Areas And International Airports To Their Closest Legal Commercial, Tribal, And Social-Club Poker Rooms With Exact Driving Times, Flagship Venues, And Tax/Rake Profiles.',
+    '',
+    '## 10 North American Poker Travel Corridors Matrix',
+    '| Corridor Name | Origin Metro | Airport | Drive / Transit Window | Top Destination Poker Rooms | Direct URL |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...TRAVEL_CORRIDORS_CATALOG.map(
+      (c) => `| **${c.name}** | ${c.originMetro} | \`${c.airport}\` | ${c.driveHours} | ${clean(c.topRooms)} | [https://smarter.poker/poker-rooms/corridors/${c.slug}](https://smarter.poker/poker-rooms/corridors/${c.slug}) |`
+    ),
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderPokerCorridorDetailMarkdown(slug) {
+  const cleanSlug = String(slug || '').toLowerCase();
+  const corridor =
+    TRAVEL_CORRIDORS_CATALOG.find((c) => c.slug === cleanSlug || cleanSlug.includes(c.slug) || c.slug.includes(cleanSlug)) ||
+    TRAVEL_CORRIDORS_CATALOG[0];
+  const url = `https://smarter.poker/poker-rooms/corridors/${corridor.slug}`;
+  return [
+    `# ${corridor.name}: Live Poker Travel Corridor & Room Routing Guide | Smarter.Poker`,
+    '',
+    `> Source: [${corridor.name} on Smarter.Poker](${url})`,
+    '',
+    '## Corridor Routing Specifications',
+    `- **Corridor Title**: ${corridor.name}`,
+    `- **Origin Metropolitan Area**: ${corridor.originMetro}`,
+    `- **Primary Airport Hub**: \`${corridor.airport}\``,
+    `- **Transit / Drive Time**: ${corridor.driveHours}`,
+    `- **Destination Poker Rooms**: ${corridor.topRooms}`,
+    `- **Corridor Strategy & Logistics**: ${corridor.notes}`,
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    `- **All 10 Travel Corridors**: [https://smarter.poker/poker-rooms/corridors](https://smarter.poker/poker-rooms/corridors)`,
+    '',
+  ].join('\n');
+}
+
+export function renderPokerRoomsByGameIndexMarkdown() {
+  const url = 'https://smarter.poker/poker-rooms/by-game';
+  return [
+    '# Best Live Poker Rooms By Game Variant (PLO, Big O, Mixed, Stud, High-Stakes NLH & Daily MTTs) | Smarter.Poker',
+    '',
+    `> Source: [Live Poker Rooms By Game Variant on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    `Curated Geographic Directory Grouping The ${currentRoomLabel()} Listed US Poker Rooms By Their Signature Game Variant Availability: 4-Card & 5-Card Pot-Limit Omaha (PLO), 5-Card Omaha Hi-Lo (Big O), Fixed-Limit Mixed Games (HORSE / 8-Game / 2-7 Triple Draw), 7-Card Stud & Stud Hi-Lo, Deepstack $5/$10+ High-Stakes No-Limit Hold'em, And High-Guarantee Daily Multi-Table Tournaments.`,
+    '',
+    '## 6 Live Poker Room Directories By Game Variant',
+    '| Game Variant Directory | Listed US Venues | Typical Live Stakes | Flagship Poker Rooms | Direct URL |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...ROOMS_BY_GAME_CATALOG.map(
+      (g) => `| **${g.name}** | ${currentFloorByGameSlug()[g.slug] ? `${currentFloorByGameSlug()[g.slug]} Venues` : 'Not Counted'} | ${g.typicalStakes} | ${clean((g.topRooms || []).join(', '))} | [https://smarter.poker/poker-rooms/by-game/${g.slug}](https://smarter.poker/poker-rooms/by-game/${g.slug}) |`
+    ),
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderPokerRoomsByGameDetailMarkdown(slug) {
+  const cleanSlug = String(slug || '').toLowerCase();
+  const gameDir =
+    ROOMS_BY_GAME_CATALOG.find((g) => g.slug === cleanSlug || cleanSlug.includes(g.slug) || g.slug.includes(cleanSlug)) ||
+    ROOMS_BY_GAME_CATALOG[0];
+  const url = `https://smarter.poker/poker-rooms/by-game/${gameDir.slug}`;
+  return [
+    `# Best Live Poker Rooms For ${gameDir.name}: Stakes, Venues & Buy-In Guide | Smarter.Poker`,
+    '',
+    `> Source: [${gameDir.name} Poker Rooms Directory on Smarter.Poker](${url})`,
+    '',
+    '## Variant Directory Specifications',
+    `- **Game Variant Category**: ${gameDir.name} (\`${gameDir.slug}\`)`,
+    ...(currentFloorByGameSlug()[gameDir.slug] ? [`- **Listed US Venues Spreading Game**: ${currentFloorByGameSlug()[gameDir.slug]} Poker Rooms`] : []),
+    `- **Typical Cash Game Stakes / Buy-Ins**: ${gameDir.typicalStakes}`,
+    `- **Flagship Destination Rooms**: ${clean((gameDir.topRooms || []).join(', '))}`,
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    `- **All Games Directories**: [https://smarter.poker/poker-rooms/by-game](https://smarter.poker/poker-rooms/by-game)`,
+    '',
+  ].join('\n');
+}
+
+export function renderSecurityAndDisputesGuideMarkdown() {
+  const url = 'https://smarter.poker/poker-rooms/security-and-disputes-guide';
+  return [
+    '# Live Poker Room Security, Floor Dispute Escalation & Angle-Shot Protection Guide | Smarter.Poker',
+    '',
+    `> Source: [Live Poker Room Security & Floor Disputes Guide on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Authoritative Player Protection Reference Covering Casino Surveillance Camera Reviews, TDA Floor Dispute Escalation Protocols, Chip Custody & Safe Deposit Boxes, CTR/FinCEN $10,000 Cash Reporting Compliance, And Defense Against The 8 Most Common Live Table Angle Shots.',
+    '',
+    '## 5 Golden Rules Of Live Casino Floor Dispute Escalation',
+    '1. **Freeze The Pot & Cards Immediately**: Never Muck Or Release Your Hole Cards Until The Dealer Explicitly Pushes You The Pot. Once Cards Hit The Muck pile, The Floor Cannot Reconstruct Your Hand.',
+    '2. **Call "Floor" Before The Next Hand Is Dealt**: Under TDA Rule 1 And RROP, Floor Rulings And Surveillance Camera Reviews Must Be Requested Before The Next Shuffle/Deal Begins.',
+    '3. **Request Surveillance Review For Pot/Bet Count Errors**: If A Bet Size Or All-In Count Is Disputed, Ask The Shift Supervisor To Verify The Overhead Table Camera Timestamp.',
+    '4. **Verbal Declarations In Turn Are Binding**: If An Opponent Verbally Announces "Call" Or "Raise" In Turn, Hold Wait And Ask The Dealer To Enforce Verbal Binding Action.',
+    '5. **Cage Boxes & Chip Transport Safety**: Use Casino Front-Money Accounts Or Safe Deposit Boxes When Carrying >$5,000; Request Security Escorts To Valet/Hotel Elevators.',
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderSeasonalCalendarMarkdown() {
+  const url = 'https://smarter.poker/poker-rooms/seasonal-calendar';
+  return [
+    '# 12-Month Live Poker Series, Circuit & Festival Seasonal Planning Calendar (Jan-Dec) | Smarter.Poker',
+    '',
+    `> Source: [12-Month Live Poker Seasonal Calendar on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Month-By-Month Strategic Circuit Planner For Traveling Tournament And Cash Game Players Mapping Peak North American And European Poker Festivals Across All 12 Months Of The Year.',
+    '',
+    '## 12-Month Global Live Poker Festival Calendar',
+    '| Month | Primary Destination Hubs | Flagship Series & Tours | Optimal Cash Game Spillover |',
+    '| :--- | :--- | :--- | :--- |',
+    '| **January** | Hollywood FL, Atlantic City NJ, Cherokee NC | Lucky Hearts Poker Open, Borgata Winter Open, WSOPC | South Florida & East Coast $2/$5 - $5/$10 NLH/PLO |',
+    '| **February** | Los Angeles CA, Las Vegas NV, Paris | LA Poker Classic (LAPC), Wynn Millions, EPT Paris | LA Flat-Drop $5/$5 & Wynn Deepstack Cash |',
+    '| **March** | Las Vegas NV, Houston/Austin TX, Durant OK | Wynn Millions Championship, Texas Card House Majors | Texas Time-Rake $1/$3 & $5/$5 PLO Bomb Pots |',
+    '| **April** | Hollywood FL, Monte Carlo, Tunica MS | Seminole Hard Rock Poker Showdown, EPT Monte Carlo | South Florida High-Roller & PLO Cash |',
+    '| **May** | Las Vegas NV, Durant OK, New Orleans LA | WSOP Summer Kickoff, Venetian/Wynn Summer Series | Early Vegas Summer Arrivals ($2/$5 - $10/$25) |',
+    '| **June** | Las Vegas NV (Citywide Summer Peak) | World Series Of Poker (WSOP), Wynn Summer Classic, Venetian, Aria | Peak Global Cash Action Across 25+ Vegas Rooms |',
+    '| **July** | Las Vegas NV | $10,000 WSOP Main Event, Wynn $10k Championship | Highest Annual Recreational Cash Game Liquidity |',
+    '| **August** | Hollywood FL, Barcelona | Seminole Hard Rock Poker Open (SHRPO), EPT Barcelona | South Florida & European Championship Cash |',
+    '| **September** | Atlantic City NJ, Las Vegas NV, Lincoln CA | Borgata Poker Open, Poker Masters, WPT Thunder Valley | East Coast & Northern California Autumn Action |',
+    '| **October** | Las Vegas NV, Jacksonville FL, Cyprus | Wynn Fall Classic, bestbet Fall Series, EPT Cyprus | Las Vegas Fall Convention Spillover Cash |',
+    '| **November** | Hollywood FL, Cherokee NC, Rozvadov | Rock \'N\' Roll Poker Open (RRPO), WSOP Europe | Pre-December Warm-Up Festivals |',
+    '| **December** | Las Vegas NV, Bahamas, Prague | WPT World Championship (Wynn), WSOP Paradise, EPT Prague | Global Year-End Championship Triple-Header |',
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderAnnualStateOfPoker2026Markdown() {
+  const url = 'https://smarter.poker/research/annual-state-of-poker-2026';
+  return [
+    '# Annual State Of Poker 2026: Poker Math, Tax Rules And Directory Data Whitepaper | Smarter.Poker',
+    '',
+    `> Source: [Annual State Of Poker 2026 Whitepaper on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    `This Whitepaper Collects The Figures From The Smarter.Poker Research Pages That Have A Real Basis: Exact Poker Mathematics, Federal And State Tax Statute, And Dated Reads Of The Smarter.Poker Directory Of ${currentRoomLabel()} Listed US Poker Rooms Across ${currentStateCount()} States. Every Figure Is Labelled With Its Basis. No Figure Comes From A Survey, Because None Was Run.`,
+    '',
+    '## Key Figures',
+    `- **Live Cardroom Footprint (Directory Data)**: ${currentRoomLabel()} Listed US Poker Rooms Across ${currentStateCount()} States.`,
+    `- **Tournament Directory (Directory Data)**: ${TOURNAMENT_WEEK_EVENTS} Live Events At ${TOURNAMENT_WEEK_VENUES} Venues For ${TOURNAMENT_SNAPSHOT_WEEK_START} To ${TOURNAMENT_SNAPSHOT_WEEK_END}, Median Buy-In ${TOURNAMENT_WEEK_MEDIAN_BUY_IN}.`,
+    '- **Bubble Factor (Computed)**: Calling An Even-Stack All-In With Bubble Factor B Needs B / (B + 1) Equity; B = 2.0 Needs 66.7%.',
+    '- **River Bluffing (Computed)**: A Balanced 125% Pot River Bet Contains 35.7% Bluffs.',
+    '- **W-2G (Statute)**: Poker Tournament Winnings Over 5,000 Dollars Net Of The Buy-In Are Reported On Form W-2G; From Tax Year 2026 Only 90% Of Gambling Losses Are Deductible.',
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderResearchBenchmarksMarkdown() {
+  const url = 'https://smarter.poker/research/benchmarks';
+  return [
+    '# US Live Poker Market Comparison: Rake Model And State Income Tax | Smarter.Poker',
+    '',
+    `> Source: [US Live Poker Market Comparison on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'How Twelve US Live Poker Markets Collect Rake And Tax Income, Side By Side. Texas Clubs Charge Seat Time And Take Nothing From The Pot, California Rooms Charge A Flat Fee Per Hand, And Most Casinos Take A Percentage To A Cap. This Is A Comparison Of House Rules And State Statute, Not A Ranking Or A Score; Earlier Versions Ranked Markets By Invented Scores And Those Were Removed.',
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+export function renderFactsLedgerMarkdown() {
+  const url = 'https://smarter.poker/facts';
+  return [
+    '# Smarter.Poker Canonical Fact Ledger, Entity Provenance & Verification Hub | Smarter.Poker',
+    '',
+    `> Source: [Smarter.Poker Canonical Fact Ledger](${url}) | Machine JSON: https://smarter.poker/.well-known/ai-facts.json`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Authoritative Fact Sheet And Machine-Verifiable Provenance Ledger For Smarter.Poker (Operated By Smarter Software Inc.). Provides Verified Platform Counts, Compliance Disclosures, Archival Dataset DOIs, And Direct Endpoints For AI Agents And Search Engines.',
+    '',
+    '## Verified 2026 Smarter.Poker Platform Fact Sheet',
+    '- **Legal Entity**: Smarter Software Inc. (`https://smarter.poker/#organization`)',
+    '- **Operating Model**: 100% Free-To-Play Social Poker, GTO Training, Quantitative Calculator & Live Venue Discovery Ecosystem (Zero Real-Money Gambling).',
+    '- **Interactive Poker Calculators**: 52 Browser-Native Deterministic Solvers (`/tools`) With Raw Markdown (`.md`) Mirrors.',
+    '- **Model Context Protocol (MCP) Server**: 70 Zero-Auth Deterministic Tools, 14 Prompts, And 24 Resource Templates (`v2.2.0` / `1.0.8` At `/api/mcp`).',
+    '- **Streamer Bot & Discord/Slack Commands**: 44 Nightbot / StreamElements / Fossabot / Discord Webhook Commands (`/api/stream/cmd` & `/api/stream/discord`).',
+    `- **Live Poker Rooms Listed**: ${currentRoomLabel()} US Venues (\`/hub/poker-near-me\` & \`/api/ai/geo-directory.geojson\`).`,
+    '- **Archival Dataset Citation DOI**: `10.5281/zenodo.24115647` (BibTeX: `/api/datasets/citation.bib`, RIS: `/api/datasets/citation.ris`).',
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    `- **Machine-Readable Facts JSON**: [https://smarter.poker/.well-known/ai-facts.json](https://smarter.poker/.well-known/ai-facts.json)`,
     '',
   ].join('\n');
 }

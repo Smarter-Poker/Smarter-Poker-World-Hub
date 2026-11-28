@@ -3,12 +3,13 @@
    Full-width hero image with clickable hotspot overlays + haptic feedback
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import SEOHead, { schemas } from '../src/components/seo/SEOHead';
 import LandingProductSummary from '../src/components/landing/LandingProductSummary';
 import { signupHrefFor } from '../src/lib/pendingSignupCodes.mjs';
+import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HAPTIC FEEDBACK
@@ -153,14 +154,25 @@ export default function LandingPage() {
   const [overlay, setOverlay] = useState(null); // { image, overlayKey }
   const [heroLoaded, setHeroLoaded] = useState(false);
   const [overlayLoaded, setOverlayLoaded] = useState(false);
+  const heroImgRef = useRef(null);
+  const overlayImgRef = useRef(null);
 
   useEffect(() => {
+    if (heroImgRef.current?.complete && heroImgRef.current.naturalWidth > 0) {
+      setHeroLoaded(true);
+    }
     const handleKey = (e) => {
       if (e.key === 'Escape') setOverlay(null);
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
+
+  useEffect(() => {
+    if (overlay && overlayImgRef.current?.complete && overlayImgRef.current.naturalWidth > 0) {
+      setOverlayLoaded(true);
+    }
+  }, [overlay]);
 
   const handleHotspotClick = (spot) => {
     triggerHaptic();
@@ -189,7 +201,26 @@ export default function LandingPage() {
         description="Smarter.Poker Is A Free Online Poker Platform: GTO Training, Private Poker Clubs In Poker Arena, Club Commander Room Management, Live Venue Discovery, Home Games And A Bankroll Manager. Free To Play, No Real-Money Gambling."
         canonical="/"
         jsonLd={[schemas.organization, schemas.website, schemas.softwareApp]}
-      />
+      >
+        <script
+          key="home-speakable-jsonld"
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'WebPage',
+              '@id': 'https://smarter.poker/#webpage',
+              url: 'https://smarter.poker/',
+              name: 'Smarter.Poker: Free Poker Training, Clubs And Live Games',
+              isPartOf: { '@id': 'https://smarter.poker/#website' },
+              speakable: {
+                '@type': 'SpeakableSpecification',
+                cssSelector: ['h1', '#landing-summary-heading', 'section p:first-of-type'],
+              },
+            }),
+          }}
+        />
+      </SEOHead>
 
       <div style={styles.page}>
         {/* ── NAV BAR ─────────────────────────────────────────── */}
@@ -215,6 +246,7 @@ export default function LandingPage() {
           <picture className="landing-desktop-art">
             <source media="(max-width: 480px)" srcSet="/images/landing-hero-v3.webp" />
             <img
+            ref={heroImgRef}
             src="/images/landing-hero-v3.webp"
             srcSet="/images/landing-hero-v3-640.webp 640w, /images/landing-hero-v3.webp 937w"
             sizes="(max-width: 937px) 100vw, 937px"
@@ -230,6 +262,7 @@ export default function LandingPage() {
             height={1678}
             style={{ ...styles.heroImage, opacity: heroLoaded ? 1 : 0 }}
             onLoad={() => setHeroLoaded(true)}
+            onError={() => setHeroLoaded(true)}
             // The hero IS the largest contentful paint; lazy-loading it told the
             // browser to fetch it last (AEO phase 1, 2026-09-17).
             loading="eager"
@@ -282,6 +315,7 @@ export default function LandingPage() {
               <picture className="landing-desktop-art">
                 <source media="(max-width: 480px)" srcSet={overlay.image} />
                 <img
+                ref={overlayImgRef}
                 src={overlay.image}
                 srcSet={`${overlay.image.replace('.webp', '-640.webp')} 640w, ${overlay.image} ${overlay.width}w`}
                 sizes={`(max-width: ${overlay.width}px) 100vw, ${overlay.width}px`}
@@ -290,6 +324,7 @@ export default function LandingPage() {
                 alt={`${overlay.label} Detail View`}
                 style={{ ...styles.overlayImg, opacity: overlayLoaded ? 1 : 0 }}
                 onLoad={() => setOverlayLoaded(true)}
+                onError={() => setOverlayLoaded(true)}
                 loading="lazy"
                 draggable={false}
                 />
@@ -358,9 +393,21 @@ export default function LandingPage() {
         <LandingProductSummary />
 
         {/* ── FOOTER ──────────────────────────────────────────── */}
-        <footer style={styles.footer}>
+        <footer className="landing-footer" style={styles.footer}>
           <span style={styles.footerText}>© {new Date().getFullYear()} Smarter.Poker - The Future Of The Game</span>
         </footer>
+
+        {/* ── STICKY MOBILE CONVERSION BAR (<= 768px, hidden when modal overlay open) ── */}
+        {!overlay && (
+          <aside className="landing-mobile-cro-bar" aria-label="Create Free Account">
+            <span className="landing-mobile-cro-bar__copy">
+              {VENUE_COUNT_LABEL} Poker Rooms &amp; 107 Free GTO Games
+            </span>
+            <Link href={signupHref} className="landing-mobile-cro-bar__cta">
+              Join Free
+            </Link>
+          </aside>
+        )}
       </div>
 
       <style>{`
@@ -373,6 +420,54 @@ export default function LandingPage() {
         ::-webkit-scrollbar-thumb:hover { background: #00c6ff; }
         @keyframes spin { to { transform: rotate(360deg); } }
         .landing-phone-art { display: none; }
+        .landing-mobile-cro-bar { display: none; }
+        @media (max-width: 768px) {
+          .landing-footer {
+            padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+          }
+          .landing-mobile-cro-bar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 150;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+            background: rgba(6, 13, 26, 0.96);
+            border-top: 1px solid rgba(148, 184, 224, 0.28);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
+          }
+          .landing-mobile-cro-bar__copy {
+            color: #cbd5e1;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.3;
+            font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+            min-width: 0;
+          }
+          .landing-mobile-cro-bar__cta {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            padding: 0 18px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+            border: 1px solid rgba(148, 184, 224, 0.36);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+            flex-shrink: 0;
+            font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+          }
+        }
         @media (max-width: 480px) {
           .landing-desktop-art { display: none; }
           .landing-phone-art { display: flex; flex-direction: column; align-items: center; gap: 16px; }
