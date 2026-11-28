@@ -20,9 +20,11 @@ import HintButtons, { applyHint } from './HintButtons';
 import GhostOpponent from './GhostOpponent';
 import TriviaAnswerOption from './TriviaAnswerOption';
 import TriviaCardText from './TriviaCardText';
+import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import TriviaQuestionProgress from './TriviaQuestionProgress';
 import TriviaNetworkBanner from './TriviaNetworkBanner';
 import ReportQuestionButton from './ReportQuestionButton';
+import { isCardOnlyHandOption } from '../../lib/trivia/pokerCardText.mjs';
 import { toTitleCase } from '../../lib/trivia/titleCase';
 import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
 import * as audio from '../../lib/trivia/triviaAudio';
@@ -109,6 +111,7 @@ export default function TriviaGame({
     onQuestionReported = null,
     onRetry = null,
     onInvalidQuestionRefresh = null,
+    onLeaveAndSave = null,
     // Recovery starts on the first unanswered server question. Earlier slots
     // are projected from the server's binding answer state; final grading still
     // reads the durable session, never a browser-reconstructed answer key.
@@ -171,7 +174,16 @@ export default function TriviaGame({
     // ══ NEW: Game active state for ghost opponent ══
     const [isGameActive, setIsGameActive] = useState(true);
     const [correctCount, setCorrectCount] = useState(recoveredCorrectCount);
-    const [questionOutcomes, setQuestionOutcomes] = useState([]);
+    const [questionOutcomes, setQuestionOutcomes] = useState(() => {
+        const seeded = [];
+        Object.entries(recoveredVerdicts).forEach(([idxKey, v]) => {
+            const idx = Number(idxKey);
+            if (Number.isInteger(idx) && idx >= 0 && v) {
+                seeded[idx] = v.wasCorrect ? 'correct' : 'wrong';
+            }
+        });
+        return seeded;
+    });
 
     // ══ NEW: Audio mute ══
     const [muted, setMuted] = useState(audio.isMuted());
@@ -391,13 +403,18 @@ export default function TriviaGame({
         });
         if (correct) {
             // ── CORRECT ──
-            audio.correctChime();
-            triggerTriviaHaptic('correct');
+            const newStreak = streak + 1;
+            if (newStreak > 0 && newStreak % 5 === 0) {
+                audio.milestoneFanfare();
+                triggerTriviaHaptic('streak');
+            } else {
+                audio.dramaticRevealCorrect(newStreak);
+                triggerTriviaHaptic(newStreak >= 3 ? 'streak' : 'correct');
+            }
             setShowCorrectFlash(true);
             safeSetTimeout(() => setShowCorrectFlash(false), 500);
-            busEmit.decisionCorrect(streak + 1);
+            busEmit.decisionCorrect(newStreak);
 
-            const newStreak = streak + 1;
             setStreak(newStreak);
             setCorrectCount(prev => prev + 1);
 
@@ -429,16 +446,16 @@ export default function TriviaGame({
 
             // Confetti burst
             fireConfetti({
-                particleCount: isFireMode ? 30 : 12,
-                spread: 50,
+                particleCount: isFireMode ? 36 : 18,
+                spread: 58,
                 origin: { y: 0.7 },
-                colors: isFireMode ? ['#f02849', '#ff5b6e', '#86daff'] : ['#35d95a', '#45adff'],
+                colors: ['#4ade80', '#86daff', '#f2f7ff'],
                 disableForReducedMotion: true,
             });
 
         } else {
             // ── WRONG ──
-            audio.wrongBuzz();
+            audio.dramaticRevealWrong();
             triggerTriviaHaptic('wrong');
             setShowWrongShake(true);
             safeSetTimeout(() => setShowWrongShake(false), 400);
@@ -537,8 +554,8 @@ export default function TriviaGame({
         ) return;
 
         answerLockRef.current = true;
-        audio.chipClick();
-        triggerTriviaHaptic('tap');
+        audio.finalAnswerLock();
+        triggerTriviaHaptic('lock');
         setSelectedAnswer(index);
         setIsLocked(true);
 
@@ -593,7 +610,8 @@ export default function TriviaGame({
                 opponentName: opponentDataRef.current.name,
             });
         } else {
-            audio.cardDealWhoosh();
+            audio.questionSpotlightDeal();
+            triggerTriviaHaptic('deal');
             setCurrentIndex(prev => prev + 1);
             setSelectedAnswer(null);
             setShowExplanation(false);
@@ -703,6 +721,15 @@ export default function TriviaGame({
     const answerConfirmed = !serverGrader || Boolean(verdicts[currentIndex]);
     const canAdvanceQuestion = selectedAnswer !== null && answerConfirmed && !isAnswerPending;
 
+    // Declare revealedCorrectIndex & currentExplanation BEFORE hooks/effects
+    // read them (fixes Temporal Dead Zone crash on first answered question).
+    const revealedCorrectIndex = serverGrader
+        ? (verdicts[currentIndex]?.correctDisplayIndex ?? null)
+        : (currentQuestion?.correct_index ?? null);
+    const currentExplanation = serverGrader
+        ? (verdicts[currentIndex]?.explanation ?? null)
+        : (currentQuestion?.explanation ?? null);
+
     useTriviaKeyboardControls({
         enabled: Boolean(currentQuestion),
         optionCount: currentQuestion?.options?.length || 0,
@@ -783,17 +810,6 @@ export default function TriviaGame({
 
     const multiplier = getMultiplier();
     const canCashOut = enableStakes && currentIndex >= 5 && stakePot > 0 && selectedAnswer === null;
-
-    // With a serverGrader the answer key never reaches the client - nothing
-    // is revealed until the verdict exists (null means "no correct/incorrect
-    // classes or icons yet"). Without one this is exactly correct_index, so
-    // every existing mode reveals on tap as before.
-    const revealedCorrectIndex = serverGrader
-        ? (verdicts[currentIndex]?.correctDisplayIndex ?? null)
-        : currentQuestion.correct_index;
-    const currentExplanation = serverGrader
-        ? (verdicts[currentIndex]?.explanation ?? null)
-        : currentQuestion.explanation;
 
     const stakeForQuestion = STAKE_VALUES[Math.min(currentIndex, STAKE_VALUES.length - 1)] * multiplier;
     const clockInk = timeRemaining <= 10 ? 'tc-ink--red' : 'tc-ink--cyan';
@@ -1024,39 +1040,79 @@ export default function TriviaGame({
                     </div>
                 )}
 
-                {/* Explanation - under a serverGrader it arrives with the
-                    verdict rather than on the question row. */}
-                {!isArcadeMode && selectedAnswer !== null && currentExplanation && (
-                    <div className="explanation-section">
-                        <button
-                            type="button"
-                            className="explanation-toggle tc-word"
-                            onClick={() => setShowExplanation(!showExplanation)}
-                            aria-expanded={showExplanation}
+                {/* Post-Answer Reveal Popup Modal — pops directly onto screen with
+                    matching #SMARTERDESIGN typography, crisp cards, green Next Question,
+                    and red Leave And Save so mobile players never have to scroll. */}
+                {!isArcadeMode && canAdvanceQuestion && (() => {
+                    const wasCorrect = revealedCorrectIndex !== null && selectedAnswer === revealedCorrectIndex;
+                    const correctOptionText = revealedCorrectIndex !== null && Array.isArray(currentQuestion?.options)
+                        ? (currentQuestion.options[revealedCorrectIndex] || '')
+                        : '';
+                    return (
+                        <TriviaConsoleDialog
+                            open={true}
+                            onClose={() => advanceQuestion()}
+                            closeOnBackdrop={false}
+                            eyebrow={getCategoryName(currentQuestion?.category)}
+                            title={wasCorrect ? 'Correct!' : 'Incorrect'}
+                            subtitle={`Question ${currentIndex + 1} Of ${questions.length}`}
+                            pill={wasCorrect ? (streak >= 2 ? `${streak} Streak` : 'Correct') : 'Missed'}
+                            pillInk={wasCorrect ? 'green' : 'red'}
+                            secondaryAction={typeof onLeaveAndSave === 'function' ? {
+                                label: 'Leave And Save',
+                                onClick: onLeaveAndSave,
+                                ink: 'red',
+                                borderTone: 'red',
+                            } : undefined}
+                            primaryAction={{
+                                label: currentIndex >= questions.length - 1 ? 'See Results' : 'Next Question',
+                                onClick: () => advanceQuestion(),
+                                ink: 'green',
+                                borderTone: 'green',
+                            }}
+                            inlineFoot={typeof onLeaveAndSave === 'function'}
                         >
-                            {showExplanation ? 'Hide Explanation' : 'Show Explanation'}
-                        </button>
-                        {showExplanation && (
-                            <div className="explanation-content">
-                                <p className="trivia-console-copy">
-                                    <TriviaCardText text={currentExplanation} cardStyle="mini" />
-                                </p>
+                            <div className="trivia-reveal-modal-body" data-reveal-modal="true">
+                                {correctOptionText && (
+                                    <ul className="tc-rows">
+                                        <li className="tc-row">
+                                            <span className="tc-row__label">Correct Answer</span>
+                                            <span className="tc-row__value tc-ink--green">
+                                                <TriviaCardText
+                                                    text={correctOptionText}
+                                                    formatText={toTitleCase}
+                                                    cardStyle={isCardOnlyHandOption(correctOptionText) ? 'hole' : 'mini'}
+                                                />
+                                            </span>
+                                        </li>
+                                    </ul>
+                                )}
+                                {currentExplanation && (
+                                    <div className="explanation-content">
+                                        <p className="trivia-console-copy trivia-reveal-explanation">
+                                            <TriviaCardText text={currentExplanation} formatText={toTitleCase} cardStyle="mini" />
+                                        </p>
+                                    </div>
+                                )}
+                                {enableReport && currentQuestion?.id ? (
+                                    <div className="trivia-coaching-actions">
+                                        <ReportQuestionButton
+                                            key={`modal-report-${currentQuestion.id}`}
+                                            questionId={currentQuestion.id}
+                                            userToken={reportToken}
+                                            sessionId={reportSessionId}
+                                            accountId={reportAccountId || accountId}
+                                            onDone={onQuestionReported}
+                                        />
+                                    </div>
+                                ) : null}
                             </div>
-                        )}
-                    </div>
-                )}
+                        </TriviaConsoleDialog>
+                    );
+                })()}
 
                 {/* ════ Actions: lit words on the glass ════ */}
                 <div className="trivia-game__actions">
-                    {!isArcadeMode && canAdvanceQuestion && (
-                        <button
-                            type="button"
-                            className="next-button tc-word"
-                            onClick={() => advanceQuestion()}
-                        >
-                            {currentIndex >= questions.length - 1 ? 'See Results' : 'Next Question'}
-                        </button>
-                    )}
                     {canCashOut && (
                         <button
                             type="button"

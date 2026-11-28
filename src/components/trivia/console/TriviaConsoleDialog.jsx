@@ -23,6 +23,7 @@ export default function TriviaConsoleDialog({
     children,
     primaryAction,
     secondaryAction,
+    inlineFoot = false,
     closeOnBackdrop = true,
 }) {
     const generatedId = useId();
@@ -103,6 +104,7 @@ export default function TriviaConsoleDialog({
                     pillInk={pillInk}
                     primaryAction={primaryAction}
                     secondaryAction={secondaryAction}
+                    inlineFoot={inlineFoot}
                 >
                     {children}
                 </TriviaConsole>

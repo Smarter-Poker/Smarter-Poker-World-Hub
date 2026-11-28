@@ -111,13 +111,16 @@ test('Phase 4 Law 5: worker/index.js caches /cards/optimized/ with CacheFirst st
 
 test('Phase 4 Law 6: TriviaCardText supports mini cardStyle and street-gap spacing, wired into answers & explanations', () => {
     const cardText = read('src/components/trivia/TriviaCardText.jsx');
+    const cardSvg = read('src/components/trivia/PokerCardSvg.jsx');
     assert.match(cardText, /cardStyle\s*===\s*'mini'/);
     assert.match(cardText, /size === 'mini'\s*\?\s*\{\s*width:\s*22,\s*height:\s*31\s*\}/);
-    assert.match(cardText, /trivia-card-img--\$\{size\}/);
+    assert.match(cardText, /<PokerCardSvg\b/);
+    assert.match(cardSvg, /trivia-card-img--\$\{size\}/);
+    assert.match(cardSvg, /viewBox="0 0 100 140"/);
     assert.match(cardText, /trivia-card-img--street-gap/);
 
     const option = read('src/components/trivia/TriviaAnswerOption.jsx');
-    assert.match(option, /cardStyle="mini"/);
+    assert.match(option, /cardStyle=\{isCardHand \? 'hole' : 'mini'\}/);
 
     for (const file of [
         'src/components/trivia/StrategyTrivia.jsx',

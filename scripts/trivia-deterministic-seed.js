@@ -19,10 +19,10 @@
  * Categories handled:
  *   gto_theory, gto_scenarios, cash_game_situations, mtt_situations, icm_chip_ev
  *
- * Difficulty mix per category (defaults):
- *   easy   = 20% (300/1500), uses scenarios with avg max freq ≥80% (clear best action)
- *   medium = 50% (750/1500), uses scenarios with mixed strategies
- *   hard   = 30% (450/1500), uses scenarios with avg max freq ≤55% (close GTO spots)
+ * Difficulty mix per category (defaults, all emitted spots >= 65% dominant freq):
+ *   easy   = 20% (300/1500), uses scenarios with max freq ≥85% (clear best action)
+ *   medium = 50% (750/1500), uses scenarios with max freq 72%-84% (mixed strategies)
+ *   hard   = 30% (450/1500), uses scenarios with max freq 65%-71% (tighter GTO spots)
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -267,6 +267,40 @@ const ACTION_LABELS = {
 
 const POT_BY_STREET = { 'preflop': 2.5, 'flop': 6, 'turn': 14, 'river': 30 };
 const VILLAIN_MAP = { 'BTN': 'BB', 'SB': 'BB', 'BB': 'BTN', 'UTG': 'BB', 'MP': 'BB', 'CO': 'BTN', 'HJ': 'CO', 'UTG+1': 'BB', 'MP+1': 'BB' };
+const MIN_DOMINANT_FREQ = 0.65;
+const MAX_POT_TO_STACK_RATIO = 1.5;
+
+function formatHeroPositionPhrase(heroPos) {
+    const pos = String(heroPos || '').trim().toUpperCase();
+    switch (pos) {
+        case 'BTN': return 'on the Button';
+        case 'BB': return 'in the Big Blind';
+        case 'SB': return 'in the Small Blind';
+        case 'CO': return 'in the Cutoff';
+        case 'HJ': return 'in the Hijack';
+        case 'UTG': return 'Under The Gun';
+        case 'MP': return 'in Middle Position';
+        case 'UTG+1': return 'Under The Gun +1';
+        case 'UTG+2': return 'Under The Gun +2';
+        case 'MP+1': return 'in Middle Position +1';
+        case 'LJ': return 'in the Lojack';
+        default: return pos ? `in ${pos}` : 'in position';
+    }
+}
+
+function extractExplicitActionHistory(scenario, sm) {
+    const raw = scenario?.action_history
+        || scenario?.actionHistory
+        || sm?.action_history
+        || sm?.actionHistory
+        || sm?.street_narrative
+        || sm?.streetNarrative
+        || scenario?.strategy_matrix_v2?.action_history
+        || scenario?.strategy_matrix_v2?.actionHistory
+        || '';
+    const cleaned = String(raw || '').trim();
+    return cleaned.length >= 12 ? cleaned : null;
+}
 
 function getActionLabel(code) {
     if (ACTION_LABELS[code]) return ACTION_LABELS[code];
@@ -387,6 +421,10 @@ function buildQuestionFromScenario(scenario, questionIndex) {
         }
     });
 
+    // Skip coin-flip / low-conviction mixes (<65% dominant frequency) so trivia
+    // never grades a near-50/50 solver mix as a single right/wrong answer.
+    if (maxFreq < MIN_DOMINANT_FREQ) return null;
+
     // GTO frequencies normalized to 100
     const gtoFrequencies = {};
     validActions.forEach(a => { gtoFrequencies[a] = Math.round((handActions[a] || 0) * 100); });
@@ -486,8 +524,31 @@ function buildQuestionFromScenario(scenario, questionIndex) {
     // Board / position / explanation
     const board = parseBoardFromHash(scenario.scenario_hash);
     const heroPos = extractPositionFromHash(scenario.scenario_hash);
+    const heroPosPhrase = formatHeroPositionPhrase(heroPos);
     const villainPos = VILLAIN_MAP[heroPos] || 'BB';
     const street = scenario.street || 'flop';
+    const stackDepth = Number(scenario.stack_depth || 100);
+    if (!Number.isFinite(stackDepth) || stackDepth <= 0) return null;
+
+    let questionText;
+    let potSize = null;
+    if (street === 'preflop') {
+        questionText = `You hold ${heroHand} ${heroPosPhrase} preflop vs ${villainPos} (${stackDepth}BB effective). What is the GTO play?`;
+    } else {
+        const rawPot = Number(sm.pot_bb ?? sm.pot_size_bb ?? sm.pot_size ?? scenario.pot_size ?? POT_BY_STREET[street] ?? POT_BY_STREET.flop);
+        potSize = Number.isFinite(rawPot) && rawPot > 0 ? rawPot : (POT_BY_STREET[street] || POT_BY_STREET.flop);
+        // Never emit impossible pot math (potSize > stackDepth * 1.5).
+        if (potSize > stackDepth * MAX_POT_TO_STACK_RATIO) return null;
+        // Require explicit actionHistory / street narrative on postflop spots so
+        // contextless river/turn/flop stubs can never be generated again.
+        const actionHistory = extractExplicitActionHistory(scenario, sm);
+        if (!actionHistory) return null;
+
+        const boardText = board.length > 0 ? ` Board: ${board.join(' ')}.` : '';
+        const historyText = /[.!?]$/.test(actionHistory) ? actionHistory : `${actionHistory}.`;
+        questionText = `You hold ${heroHand} ${heroPosPhrase} vs ${villainPos} on the ${street} `
+            + `(${stackDepth}BB effective, pot ${potSize}BB). ${historyText}${boardText} What is the GTO play?`;
+    }
 
     const freqPct = (maxFreq * 100).toFixed(0);
     let explanation;
@@ -499,33 +560,15 @@ function buildQuestionFromScenario(scenario, questionIndex) {
             .sort((a, b) => handActions[b] - handActions[a])
             .map(a => `${getActionLabel(a)} ${(handActions[a] * 100).toFixed(0)}%`)
             .join(', ');
-        explanation = `GTO solver mixes: ${mixedParts}. The primary line is ${getActionLabel(optimalAction)} at ${freqPct}%.${maxFreq < 0.6 ? ' This is a close spot where small changes in range composition flip the answer.' : ''}`;
+        explanation = `GTO solver mixes: ${mixedParts}. The primary line is ${getActionLabel(optimalAction)} at ${freqPct}%.${maxFreq < 0.72 ? ' This is a close mixed spot where the primary line still leads.' : ''}`;
     }
     // Restate the scenario in the explanation. Besides being more educational,
     // this guarantees the >=80 character depth the shared validator requires
     // (QUAL-04) on the short pure-action explanations.
-    explanation = `${heroHand} in ${heroPos} vs ${villainPos} on the ${street} at `
-        + `${scenario.stack_depth || 100}BB effective`
+    explanation = `${heroHand} ${heroPosPhrase} vs ${villainPos} on the ${street} at `
+        + `${stackDepth}BB effective`
         + (board.length > 0 ? `, board ${board.join(' ')}` : '')
         + `. ${explanation}`;
-
-    // Question text.
-    //
-    // The postflop branch used to omit position, stack depth, villain and pot
-    // size even though all four were computed right above and returned unused.
-    // "You hold Ah Kd on the turn. Board: ... What is the GTO play?" is not
-    // answerable — the correct action depends entirely on the context that was
-    // being thrown away — and it fails QUAL-01/QUAL-02 of the shared validator.
-    const stackDepth = scenario.stack_depth || 100;
-    let questionText;
-    if (street === 'preflop') {
-        questionText = `You hold ${heroHand} in ${heroPos} preflop vs ${villainPos} (${stackDepth}BB effective). What is the GTO play?`;
-    } else {
-        const potSize = POT_BY_STREET[street] || POT_BY_STREET.flop;
-        const boardText = board.length > 0 ? ` Board: ${board.join(' ')}.` : '';
-        questionText = `You hold ${heroHand} in ${heroPos} vs ${villainPos} on the ${street} `
-            + `(${stackDepth}BB effective, pot ${potSize}BB).${boardText} What is the GTO play?`;
-    }
 
     return {
         questionText,
@@ -564,9 +607,12 @@ function buildQuestionFromChart(chart, questionIndex) {
     if (!hd || typeof hd.push !== 'number') return null;
 
     const pushFreq = hd.push;
+    const maxFreq = Math.max(pushFreq, 1 - pushFreq);
+    if (maxFreq < MIN_DOMINANT_FREQ) return null;
     const correctAction = pushFreq > 0.5 ? 'push' : 'fold';
     const stackDepth = chart.stack_depth || 10;
     const heroPos = chart.hero_position || 'BTN';
+    const heroPosPhrase = formatHeroPositionPhrase(heroPos);
     const villainAction = chart.villain_action || 'Folded to you';
 
     const gtoFrequencies = {
@@ -598,10 +644,10 @@ function buildQuestionFromChart(chart, questionIndex) {
     }
 
     const explanation = correctAction === 'push'
-        ? `ICM push/fold chart: ${heroHand} pushes ${gtoFrequencies.push}% of the time from ${heroPos} at ${stackDepth}BB effective. At this depth the hand carries enough raw equity and enough fold equity that shoving beats every alternative line.`
-        : `ICM push/fold chart: ${heroHand} pushes only ${gtoFrequencies.push}% of the time from ${heroPos} at ${stackDepth}BB effective. The hand lacks either the fold equity or the equity-when-called to jam profitably here, so folding is correct.`;
+        ? `ICM push/fold chart: ${heroHand} pushes ${gtoFrequencies.push}% of the time ${heroPosPhrase} at ${stackDepth}BB effective. At this depth the hand carries enough raw equity and enough fold equity that shoving beats every alternative line.`
+        : `ICM push/fold chart: ${heroHand} pushes only ${gtoFrequencies.push}% of the time ${heroPosPhrase} at ${stackDepth}BB effective. The hand lacks either the fold equity or the equity-when-called to jam profitably here, so folding is correct.`;
 
-    const questionText = `You are in ${heroPos} with ${heroHand} at ${stackDepth}BB effective. ${villainAction}. What is the optimal action?`;
+    const questionText = `You are ${heroPosPhrase} with ${heroHand} at ${stackDepth}BB effective. ${villainAction}. What is the optimal action?`;
 
     return {
         questionText,
@@ -610,7 +656,7 @@ function buildQuestionFromChart(chart, questionIndex) {
         correctIndex: options.findIndex(o => o.id === correctAction),
         explanation,
         gtoFrequencies,
-        maxFreq: Math.max(pushFreq, 1 - pushFreq),
+        maxFreq,
         chartId: chart.chart_id,
         heroHand,
         heroPos,
@@ -678,15 +724,15 @@ const CATEGORY_CONFIG = {
 const DIFFICULTY_MIX = { easy: 0.20, medium: 0.50, hard: 0.30 };
 
 /**
- * Map (maxFreq) → difficulty bucket.
- * easy   = max freq ≥ 0.80 (very clear best action)
- * hard   = max freq ≤ 0.55 (close mixed strategy)
- * medium = everything else
+ * Map (maxFreq) → difficulty bucket (all emitted spots have maxFreq >= MIN_DOMINANT_FREQ = 0.65).
+ * easy   = max freq ≥ 0.85 (very clear best action)
+ * medium = max freq ≥ 0.72 (clear primary action with secondary mix)
+ * hard   = max freq < 0.72 (tighter decisive mixed strategy, 65%-71%)
  */
 function classifyDifficulty(question) {
     const f = question.maxFreq;
-    if (f >= 0.80) return 'easy';
-    if (f <= 0.55) return 'hard';
+    if (f >= 0.85) return 'easy';
+    if (f < 0.72) return 'hard';
     return 'medium';
 }
 
