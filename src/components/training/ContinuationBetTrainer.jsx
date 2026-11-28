@@ -95,7 +95,7 @@ function ContinuationBetTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>C-Bet Trainer</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
@@ -109,14 +109,14 @@ function ContinuationBetTrainer() {
             <button key={s.id} onClick={() => { setSelectedId(s.id); setUserDecision(null); setShowAnswer(false); }}
               style={{
                 padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                background: selectedId === s.id ? '#f97316' : 'rgba(255,255,255,0.06)',
+                background: selectedId === s.id ? '#38bdf8' : 'rgba(255,255,255,0.06)',
                 color: selectedId === s.id ? '#000' : 'rgba(255,255,255,0.7)', border: 'none',
               }}>{s.name}</button>
           ))}
         </div>
 
         {/* Board Display */}
-        <div style={{ textAlign: 'center', padding: 20, background: 'rgba(249,115,22,0.06)', borderRadius: 10, border: '1px solid rgba(249,115,22,0.15)', marginBottom: 16 }}>
+        <div style={{ textAlign: 'center', padding: 20, background: 'rgba(56, 189, 248, 0.06)', borderRadius: 10, border: '1px solid rgba(56, 189, 248, 0.15)', marginBottom: 16 }}>
           <div style={{ fontSize: 36, fontWeight: 900, letterSpacing: 8, color: '#fff', marginBottom: 8 }}>{scenario.board}</div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 24, fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>
             <span>{scenario.position}</span>
@@ -188,7 +188,7 @@ function ContinuationBetTrainer() {
             <div style={{ textAlign: 'center' }}>
               <button onClick={nextScenario} style={{
                 padding: '12px 32px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700,
-                cursor: 'pointer', background: '#f97316', color: '#fff',
+                cursor: 'pointer', background: '#38bdf8', color: '#fff',
               }}>Next Scenario →</button>
             </div>
           </div>
@@ -201,7 +201,7 @@ function ContinuationBetTrainer() {
             <span style={{ fontSize: 13, fontWeight: 700, color: '#86daff' }}>{scenario.optimalCbet}%</span>
           </div>
           <div style={{ height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 4, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${scenario.optimalCbet}%`, background: 'linear-gradient(90deg, #f97316, #fb923c)', borderRadius: 4 }} />
+            <div style={{ height: '100%', width: `${scenario.optimalCbet}%`, background: 'linear-gradient(90deg, #38bdf8, #38bdf8)', borderRadius: 4 }} />
           </div>
         </div>
       </div>

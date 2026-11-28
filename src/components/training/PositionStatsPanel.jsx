@@ -10,12 +10,12 @@ import { CLASSIFICATION_CONFIG, MOVE_CLASSIFICATIONS } from '../../hooks/useGTOW
 const POSITION_COLORS = {
     BTN: '#22c55e',
     CO: '#3b82f6',
-    HJ: '#8b5cf6',
-    MP: '#f59e0b',
+    HJ: '#60a5fa',
+    MP: '#38bdf8',
     UTG: '#ef4444',
-    SB: '#f97316',
+    SB: '#38bdf8',
     BB: '#06b6d4',
-    EP: '#ec4899',
+    EP: '#60a5fa',
 };
 
 const POSITION_ORDER = ['BTN', 'CO', 'HJ', 'MP', 'UTG', 'SB', 'BB'];
@@ -197,7 +197,7 @@ const styles = {
         marginBottom: 16,
         padding: '12px 14px',
         background: 'rgba(0,0,0,0.2)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.04)',
     },
     title: {

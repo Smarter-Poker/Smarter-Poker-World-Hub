@@ -44,7 +44,7 @@ export default function OverbetBluffGuide() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: 2, textAlign: 'center', marginBottom: 4 }}>{spot.board}</div>
         <div style={{ fontSize: 12, color: '#64748b', textAlign: 'center', marginBottom: 12 }}>Hand: <span style={{ color: '#ef4444', fontWeight: 700 }}>{spot.hand}</span> (Air)</div>
 
@@ -71,7 +71,7 @@ export default function OverbetBluffGuide() {
                 <div style={{ fontSize: 12, color: '#64748b' }}>Expected Fold %</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: '#22c55e' }}>{spot.foldEq}%</div>
               </div>
-              <div style={{ background: 'rgba(245,158,11,0.08)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
+              <div style={{ background: 'rgba(56, 189, 248,0.08)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
                 <div style={{ fontSize: 12, color: '#64748b' }}>Need To Fold</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: '#86daff' }}>{spot.neededFoldEq}%</div>
               </div>

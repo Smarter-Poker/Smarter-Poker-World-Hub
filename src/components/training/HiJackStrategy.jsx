@@ -26,7 +26,7 @@ export default function HiJackStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #6366f1, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         HiJack Strategy Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>The HJ Bridges Early And Late Position - Adapt Accordingly.</p>
@@ -43,7 +43,7 @@ export default function HiJackStrategy() {
       </div>
 
       <motion.div key={topicIdx} initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 24 }}>{topic.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: topic.color }}>{topic.title}</span>
@@ -69,7 +69,7 @@ export default function HiJackStrategy() {
             </span>
             <div style={{ flex: 1, height: 10, background: 'rgba(255,255,255,0.06)', borderRadius: 4 }}>
               <motion.div initial={{ width: 0 }} animate={{ width: `${p.pct * 2}%` }}
-                style={{ height: '100%', background: p.color, borderRadius: 4, border: p.highlight ? '1px solid #8b5cf6' : 'none' }} />
+                style={{ height: '100%', background: p.color, borderRadius: 4, border: p.highlight ? '1px solid #60a5fa' : 'none' }} />
             </div>
             <span style={{ fontSize: 12, fontWeight: 700, color: p.color, minWidth: 35, textAlign: 'right' }}>{p.pct}%</span>
           </div>

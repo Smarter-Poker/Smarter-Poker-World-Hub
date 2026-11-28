@@ -170,12 +170,12 @@ export default function TrainingHandScenarioPlayer({
                 {/* Playback controls (collapsed in production) */}
                 {debugMode && (
                     <div style={styles.controlsRow}>
-                        <button style={styles.controlBtn} onClick={reset}>⏮</button>
-                        <button style={styles.controlBtn} onClick={stepBackward}>⏪</button>
-                        <button style={styles.controlBtn} onClick={isPlaying ? pause : play}>
-                            {isPlaying ? '⏸' : '▶'}
+                        <button style={styles.controlBtn} onClick={reset} aria-label="Reset">{'|<'}</button>
+                        <button style={styles.controlBtn} onClick={stepBackward} aria-label="Step Back">{'<<'}</button>
+                        <button style={styles.controlBtn} onClick={isPlaying ? pause : play} aria-label={isPlaying ? 'Pause' : 'Play'}>
+                            {isPlaying ? '||' : '>'}
                         </button>
-                        <button style={styles.controlBtn} onClick={stepForward}>⏩</button>
+                        <button style={styles.controlBtn} onClick={stepForward} aria-label="Step Forward">{'>>'}</button>
                         <span style={styles.stepCounter}>
                             Step {currentStepIndex + 1}/{stepCount}
                         </span>
@@ -375,7 +375,7 @@ const styles = {
 
     feedbackCard: {
         background: 'linear-gradient(180deg, #3a3b3c, #242526)',
-        borderRadius: 16,
+        borderRadius: 0,
         padding: 32,
         textAlign: 'center',
         border: '2px solid',

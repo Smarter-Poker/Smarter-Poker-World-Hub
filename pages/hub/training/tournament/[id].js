@@ -122,7 +122,7 @@ export default function TrainingTournamentDetail() {
                 style={{
                   display: 'inline-block',
                   padding: '3px 9px',
-                  borderRadius: 999,
+                  borderRadius: 0,
                   fontSize: 12,
                   letterSpacing: 1,
                   textTransform: 'uppercase',
@@ -186,9 +186,9 @@ export default function TrainingTournamentDetail() {
                   Prizes
                 </h2>
                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 14 }}>
-                  <span>1st &mdash; <strong>{tournament.prize_1st || 0}</strong></span>
-                  <span>2nd &mdash; <strong>{tournament.prize_2nd || 0}</strong></span>
-                  <span>3rd &mdash; <strong>{tournament.prize_3rd || 0}</strong></span>
+                  <span>1st: <strong>{tournament.prize_1st || 0}</strong></span>
+                  <span>2nd: <strong>{tournament.prize_2nd || 0}</strong></span>
+                  <span>3rd: <strong>{tournament.prize_3rd || 0}</strong></span>
                 </div>
               </section>
             )}

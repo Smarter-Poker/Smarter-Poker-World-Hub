@@ -90,12 +90,12 @@ function VarianceSimulator() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Variance Simulator</h3>
           <button onClick={runSim} style={{
             padding: '6px 16px', borderRadius: 6, border: 'none', fontSize: 12, fontWeight: 700,
-            cursor: 'pointer', background: '#ec4899', color: '#fff',
+            cursor: 'pointer', background: '#60a5fa', color: '#fff',
           }}>Re-Simulate</button>
         </div>
 
@@ -112,7 +112,7 @@ function VarianceSimulator() {
               <input
                 type="range" min={c.min} max={c.max} step={c.step} value={c.value}
                 onChange={e => c.set(parseFloat(e.target.value))}
-                style={{ width: '100%', accentColor: '#ec4899' }}
+                style={{ width: '100%', accentColor: '#60a5fa' }}
               />
               <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', textAlign: 'center' }}>
                 {c.label.includes('hands') ? c.value.toLocaleString() : c.value}
@@ -122,7 +122,7 @@ function VarianceSimulator() {
         </div>
 
         {/* Graph */}
-        <div style={{ marginBottom: 16, padding: 12, background: 'rgba(236,72,153,0.04)', borderRadius: 10, border: '1px solid rgba(236,72,153,0.12)' }}>
+        <div style={{ marginBottom: 16, padding: 12, background: 'rgba(96, 165, 250,0.04)', borderRadius: 10, border: '1px solid rgba(96, 165, 250,0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
             {simCount} Simulated Paths ({countLabel(numHands, 'Hand')} Each)
           </div>
@@ -147,7 +147,7 @@ function VarianceSimulator() {
         </div>
 
         {/* Insights */}
-        <div style={{ padding: 12, background: 'rgba(236,72,153,0.06)', borderRadius: 8, border: '1px solid rgba(236,72,153,0.15)' }}>
+        <div style={{ padding: 12, background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250,0.15)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>Key Insights</div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.7 }}>
             At {winRate} BB/100 With {stdDev} BB/100 Std Dev Over {countLabel(numHands, 'Hand')}:

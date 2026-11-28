@@ -90,7 +90,7 @@ function TimeBasedDecisionTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Timed Decisions</h3>
           <div style={{ display: 'flex', gap: 8, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
@@ -105,7 +105,7 @@ function TimeBasedDecisionTrainer() {
           {TIME_LIMITS.map(t => (
             <button key={t} onClick={() => { setTimeLimit(t); setTimeLeft(t); }} style={{
               padding: '4px 10px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: timeLimit === t ? '#f472b6' : 'rgba(255,255,255,0.06)',
+              background: timeLimit === t ? '#60a5fa' : 'rgba(255,255,255,0.06)',
               color: timeLimit === t ? '#000' : 'rgba(255,255,255,0.6)', border: 'none',
             }}>{t}s</button>
           ))}
@@ -117,7 +117,7 @@ function TimeBasedDecisionTrainer() {
             <div style={{ height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 4, overflow: 'hidden' }}>
               <div style={{
                 height: '100%', width: `${timerPct}%`, borderRadius: 4, transition: 'width 1s linear',
-                background: timerPct > 50 ? '#10b981' : timerPct > 25 ? '#f59e0b' : '#ef4444',
+                background: timerPct > 50 ? '#10b981' : timerPct > 25 ? '#38bdf8' : '#ef4444',
               }} />
             </div>
             <div style={{ textAlign: 'center', fontSize: 24, fontWeight: 900, color: timerPct > 25 ? '#fff' : '#ef4444', marginTop: 4 }}>{timeLeft}s</div>
@@ -125,7 +125,7 @@ function TimeBasedDecisionTrainer() {
         )}
 
         {/* Decision Display */}
-        <div style={{ textAlign: 'center', padding: 16, background: 'rgba(244,114,182,0.06)', borderRadius: 10, border: '1px solid rgba(244,114,182,0.15)', marginBottom: 16 }}>
+        <div style={{ textAlign: 'center', padding: 16, background: 'rgba(96, 165, 250,0.06)', borderRadius: 10, border: '1px solid rgba(96, 165, 250,0.15)', marginBottom: 16 }}>
           <div style={{ fontSize: 28, fontWeight: 900, color: '#fff', letterSpacing: 4, marginBottom: 6 }}>{decision.board}</div>
           <div style={{ fontSize: 20, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>Hero: {decision.hand}</div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>{decision.position} • {decision.action}</div>
@@ -137,7 +137,7 @@ function TimeBasedDecisionTrainer() {
           <div style={{ textAlign: 'center' }}>
             <button onClick={startRound} style={{
               padding: '14px 40px', borderRadius: 10, border: 'none', fontSize: 16, fontWeight: 700,
-              cursor: 'pointer', background: '#f472b6', color: '#fff',
+              cursor: 'pointer', background: '#60a5fa', color: '#fff',
             }}>Start Round</button>
           </div>
         )}
@@ -147,7 +147,7 @@ function TimeBasedDecisionTrainer() {
             {decision.options.map(opt => (
               <button key={opt} onClick={() => handleSelect(opt)} style={{
                 padding: '14px 24px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700,
-                cursor: 'pointer', background: 'rgba(244,114,182,0.15)', color: '#f472b6', flex: 1, maxWidth: 140,
+                cursor: 'pointer', background: 'rgba(96, 165, 250,0.15)', color: '#60a5fa', flex: 1, maxWidth: 140,
               }}>{labelMap[opt] || opt}</button>
             ))}
           </div>
@@ -169,7 +169,7 @@ function TimeBasedDecisionTrainer() {
             <div style={{ textAlign: 'center' }}>
               <button onClick={nextDecision} style={{
                 padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700,
-                cursor: 'pointer', background: '#f472b6', color: '#fff',
+                cursor: 'pointer', background: '#60a5fa', color: '#fff',
               }}>Next →</button>
             </div>
           </div>
@@ -183,7 +183,7 @@ function TimeBasedDecisionTrainer() {
               {history.map((h, i) => (
                 <span key={i} style={{
                   padding: '3px 8px', borderRadius: 4, fontSize: 12, fontWeight: 600,
-                  background: h.timedOut ? 'rgba(245,158,11,0.12)' : h.correct ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
+                  background: h.timedOut ? 'rgba(56, 189, 248,0.12)' : h.correct ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
                   color: h.timedOut ? '#86daff' : h.correct ? '#10b981' : '#ef4444',
                 }}>{h.time}s {h.timedOut ? '⏰': h.correct ? '✓': '✕'}</span>
               ))}

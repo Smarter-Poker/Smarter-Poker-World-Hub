@@ -66,7 +66,7 @@ function TournamentPayJumpCalc() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Pay Jump Calculator</h3>
 
         {/* Tournament Selector */}
@@ -74,7 +74,7 @@ function TournamentPayJumpCalc() {
           {TOURNAMENT_STRUCTURES.map((t, i) => (
             <button key={t.name} onClick={() => setSelectedTourney(i)} style={{
               padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedTourney === i ? '#fbbf24' : 'rgba(255,255,255,0.06)',
+              background: selectedTourney === i ? '#86daff' : 'rgba(255,255,255,0.06)',
               color: selectedTourney === i ? '#000' : 'rgba(255,255,255,0.6)', border: 'none',
             }}>{t.name}</button>
           ))}
@@ -99,7 +99,7 @@ function TournamentPayJumpCalc() {
         {/* Chip Slider */}
         <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, marginBottom: 16 }}>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Your Chip Stack (%)</div>
-          <input type="range" min={1} max={60} value={heroChips} onChange={e => setHeroChips(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#fbbf24' }} />
+          <input type="range" min={1} max={60} value={heroChips} onChange={e => setHeroChips(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#86daff' }} />
           <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', textAlign: 'center' }}>{heroChips}% Of Chips In Play</div>
         </div>
 

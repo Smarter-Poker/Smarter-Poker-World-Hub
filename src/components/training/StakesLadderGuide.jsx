@@ -32,7 +32,7 @@ export default function StakesLadderGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Stakes Ladder Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Know When You're Ready To Move Up - And When To Move Down.</p>
@@ -56,7 +56,7 @@ export default function StakesLadderGuide() {
       </div>
 
       <motion.div key={stakeIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: `${stake.color}08`, border: `1px solid ${stake.color}25`, borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: `${stake.color}08`, border: `1px solid ${stake.color}25`, borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 18, fontWeight: 800, color: stake.color }}>{stake.name}</span>
           <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 8px', borderRadius: 4, background: `${stake.color}20`, color: stake.color }}>{stake.skill}</span>

@@ -45,7 +45,7 @@ export default function RangeAdvantageGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Range Advantage Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Understand Who Has Range Advantage Vs Nut Advantage On Every Flop.</p>
@@ -55,21 +55,21 @@ export default function RangeAdvantageGuide() {
         {BOARDS.map((b, i) => (
           <button key={i} onClick={() => { setBoardIdx(i); setRevealed(false); }}
             style={{ padding: '6px 12px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: boardIdx === i ? 'linear-gradient(135deg, #3b82f6, #8b5cf6)' : 'rgba(255,255,255,0.06)', color: boardIdx === i ? '#fff' : '#94a3b8' }}>
+              background: boardIdx === i ? 'linear-gradient(135deg, #3b82f6, #60a5fa)' : 'rgba(255,255,255,0.06)', color: boardIdx === i ? '#fff' : '#94a3b8' }}>
             {b.flop}
           </button>
         ))}
       </div>
 
       {/* Board display */}
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16, textAlign: 'center' }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16, textAlign: 'center' }}>
         <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: 4, marginBottom: 8 }}>{board.flop}</div>
         <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.pfr} Vs {board.caller}</div>
 
         {!revealed ? (
           <button onClick={() => setRevealed(true)}
             style={{ marginTop: 12, padding: '8px 24px', borderRadius: 8, border: 'none', fontWeight: 700, cursor: 'pointer',
-              background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: '#fff', fontSize: 14 }}>
+              background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', color: '#fff', fontSize: 14 }}>
             Reveal Analysis
           </button>
         ) : (

@@ -18,7 +18,7 @@
     "dialogs": 26,
     "persistenceFiles": 100,
     "realtimeFiles": 7,
-    "tests": 220,
+    "tests": 221,
     "markerCandidates": 409,
     "possibleUnwiredFunctions": 536,
     "routeStateCells": 752,
@@ -9559,6 +9559,7 @@
             "__tests__/daily-challenges-casino-realism.test.mjs",
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-components-smarterdesign-palette.law.test.mjs",
             "__tests__/training-daily-challenge-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
@@ -9584,6 +9585,7 @@
             "__tests__/daily-challenges-casino-realism.test.mjs",
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-components-smarterdesign-palette.law.test.mjs",
             "__tests__/training-daily-challenge-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
@@ -9608,6 +9610,7 @@
             "__tests__/daily-challenges-casino-realism.test.mjs",
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-components-smarterdesign-palette.law.test.mjs",
             "__tests__/training-daily-challenge-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
@@ -9629,6 +9632,7 @@
             "__tests__/daily-challenges-casino-realism.test.mjs",
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-components-smarterdesign-palette.law.test.mjs",
             "__tests__/training-daily-challenge-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
@@ -9650,6 +9654,7 @@
             "__tests__/daily-challenges-casino-realism.test.mjs",
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-components-smarterdesign-palette.law.test.mjs",
             "__tests__/training-daily-challenge-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
@@ -9679,6 +9684,7 @@
             "__tests__/daily-challenges-casino-realism.test.mjs",
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-components-smarterdesign-palette.law.test.mjs",
             "__tests__/training-daily-challenge-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
@@ -9700,6 +9706,7 @@
             "__tests__/daily-challenges-casino-realism.test.mjs",
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-components-smarterdesign-palette.law.test.mjs",
             "__tests__/training-daily-challenge-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
@@ -9725,6 +9732,7 @@
             "__tests__/daily-challenges-casino-realism.test.mjs",
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-components-smarterdesign-palette.law.test.mjs",
             "__tests__/training-daily-challenge-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reference-is-public-c.test.mjs",
@@ -9739,6 +9747,7 @@
         "__tests__/daily-challenges-casino-realism.test.mjs",
         "__tests__/horse-phase3-training-cache-truth.test.mjs",
         "__tests__/training-community-phase-11.test.mjs",
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-daily-challenge-authority.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-reference-is-public-c.test.mjs",
@@ -91340,6 +91349,7 @@
     "__tests__/training-community-leaderboard-authority.test.mjs",
     "__tests__/training-community-phase-11.test.mjs",
     "__tests__/training-completion-api-boundary.test.mjs",
+    "__tests__/training-components-smarterdesign-palette.law.test.mjs",
     "__tests__/training-counts-agree-with-their-number.test.mjs",
     "__tests__/training-cross-rpc-concurrency.test.mjs",
     "__tests__/training-custom-config-contract.test.mjs",
@@ -106935,6 +106945,7 @@
         "__tests__/daily-challenges-casino-realism.test.mjs",
         "__tests__/horse-phase3-training-cache-truth.test.mjs",
         "__tests__/training-community-phase-11.test.mjs",
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-daily-challenge-authority.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-reference-is-public-c.test.mjs",
@@ -119555,6 +119566,7 @@
       "realtime": [],
       "tests": [
         "__tests__/training-arena-client-answer-authority.test.mjs",
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs"
@@ -120398,6 +120410,7 @@
       ],
       "tests": [
         "__tests__/training-casino-realism-catalog.test.mjs",
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-level-launch-authority.test.mjs",
         "__tests__/training-level-progress-failclosed.test.mjs",
@@ -120543,6 +120556,7 @@
       "realtime": [],
       "tests": [
         "__tests__/training-arena-review-gateway-authority.test.mjs",
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-retired-client-mutations.test.mjs"
       ]
@@ -120615,6 +120629,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-phase-2-adversarial.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs"
@@ -120798,6 +120813,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs"
       ]
     },
@@ -120811,6 +120827,7 @@
       "realtime": [],
       "tests": [
         "__tests__/daily-challenges-casino-realism.test.mjs",
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-reference-is-public-c.test.mjs"
       ]
@@ -120891,6 +120908,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs"
       ]
@@ -121131,6 +121149,7 @@
         "__tests__/horse-poker-gto-policy.test.mjs",
         "__tests__/training-blind-grading-boundary.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",
         "__tests__/training-immersive-gameplay.test.mjs",
@@ -127817,6 +127836,7 @@
         "__tests__/training-arena-lobby-ui.test.mjs",
         "__tests__/training-card-visual-contract.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
+        "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-hub-outage-honesty.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",

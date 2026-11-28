@@ -78,10 +78,10 @@ const POSITIONS = ['BTN', 'SB', 'BB', 'CO', 'HJ', 'MP', 'UTG'];
 const BOARD_TEXTURES = ['All', 'Monotone', 'Two-Tone', 'Rainbow', 'Paired', 'Connected'];
 const TEXTURE_FILTER_COLORS = {
   All: 'var(--sp-accent-cyan)',
-  Monotone: 'var(--sp-accent-purple)',
+  Monotone: '#60a5fa',
   'Two-Tone': 'var(--sp-accent-blue)',
   Rainbow: 'var(--sp-accent-green)',
-  Paired: 'var(--sp-accent-amber)',
+  Paired: '#86daff',
   Connected: 'var(--sp-accent-red)',
 };
 
@@ -191,7 +191,7 @@ function ClassificationSidebar({ groups, actions, lockedClassifications, onToggl
         overflowY: 'auto',
         background: 'linear-gradient(145deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))',
         border: '1px solid rgba(255,255,255,0.08)',
-        borderRadius: 12,
+        borderRadius: 0,
         padding: 12,
       }}
     >
@@ -502,7 +502,7 @@ export default function SolutionsBrowser() {
       <div style={{ padding: 40, textAlign: 'center', color: '#ff4444' }}>
         <h2>Error Loading Solutions Browser</h2>
         <p>{renderError.message}</p>
-        <button onClick={() => setRenderError(null)} style={{ padding: '8px 16px', background: '#333', color: 'white', border: 'none', borderRadius: 20, cursor: 'pointer', marginTop: 10 }}>Retry</button>
+        <button onClick={() => setRenderError(null)} style={{ padding: '8px 16px', background: '#333', color: 'white', border: 'none', borderRadius: 0, cursor: 'pointer', marginTop: 10 }}>Retry</button>
       </div>
       {/* A page that failed to load still says what it is, to a reader and
           to a crawler (AEO phase 3, 2026-09-17). */}
@@ -923,7 +923,7 @@ function SolutionsBrowserInner() {
                 color: 'var(--sp-fg-dim)',
                 background: 'rgba(255,255,255,0.04)',
                 padding: '3px 8px',
-                borderRadius: 12,
+                borderRadius: 0,
                 fontWeight: 600,
               }}
             >
@@ -944,7 +944,7 @@ function SolutionsBrowserInner() {
                 onClick={() => setGameType(gt.value)}
                 style={{
                   padding: '6px 14px',
-                  borderRadius: 20,
+                  borderRadius: 0,
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -1421,7 +1421,7 @@ function SolutionsBrowserInner() {
                     padding: '16px 20px',
                     background:
                       'linear-gradient(135deg, rgba(0,212,255,0.08), rgba(134, 218, 255, 0.05))',
-                    borderRadius: 12,
+                    borderRadius: 0,
                     border: '1px solid rgba(0,212,255,0.15)',
                     flexWrap: 'wrap',
                   }}
@@ -1457,7 +1457,7 @@ function SolutionsBrowserInner() {
                         key={a}
                         style={{
                           padding: '3px 10px',
-                          borderRadius: 12,
+                          borderRadius: 0,
                           fontSize: 12,
                           fontWeight: 700,
                           background: 'rgba(255,255,255,0.06)',

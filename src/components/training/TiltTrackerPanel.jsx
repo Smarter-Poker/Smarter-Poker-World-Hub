@@ -58,7 +58,7 @@ function TiltMeter({ score }) {
       <div style={{ height: 10, background: 'rgba(0,0,0,0.3)', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
         <div style={{
           width: `${Math.min(100, score)}%`, height: '100%', borderRadius: 5,
-          background: `linear-gradient(90deg, #22c55e, #f59e0b, #ef4444)`,
+          background: `linear-gradient(90deg, #22c55e, #38bdf8, #ef4444)`,
           transition: 'width 0.5s ease',
         }} />
         {TILT_LEVELS.map((l, i) => (
@@ -135,7 +135,7 @@ export default function TiltTrackerPanel() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Tilt Tracker</h3>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>Monitor Your Emotional State And Stay In Control</div>
@@ -230,7 +230,7 @@ export default function TiltTrackerPanel() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Tilt Tracker</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

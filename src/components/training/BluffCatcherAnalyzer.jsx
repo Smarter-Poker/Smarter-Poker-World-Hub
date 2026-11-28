@@ -129,7 +129,7 @@ const SCENARIOS = [
 function getRecColor(rec) {
   if (rec === 'CALL') return '#22c55e';
   if (rec === 'FOLD') return '#ef4444';
-  return '#f59e0b';
+  return '#38bdf8';
 }
 
 // ●●● RANGE PIE ●●●
@@ -171,7 +171,7 @@ export default function BluffCatcherAnalyzer() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Bluff Catcher Analyzer</h3>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>Should You Call Or Fold With Bluff Catchers?</div>
@@ -266,7 +266,7 @@ export default function BluffCatcherAnalyzer() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Bluff Catcher Analyzer</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

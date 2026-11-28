@@ -144,7 +144,7 @@ const styles = {
     container: {
         background: 'rgba(255, 255, 255, 0.03)',
         border: '1px solid rgba(255, 255, 255, 0.08)',
-        borderRadius: 16,
+        borderRadius: 0,
         padding: 20,
         marginBottom: 24,
     },

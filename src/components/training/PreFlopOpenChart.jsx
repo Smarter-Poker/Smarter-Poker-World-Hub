@@ -31,11 +31,11 @@ function PreFlopOpenChart() {
   const totalHands = 169;
   const pct = Math.round((count / totalHands) * 100);
 
-  const posColors = { UTG: '#ef4444', HJ: '#f59e0b', CO: '#84cc16', BTN: '#10b981', SB: '#3b82f6' };
+  const posColors = { UTG: '#ef4444', HJ: '#38bdf8', CO: '#84cc16', BTN: '#10b981', SB: '#3b82f6' };
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Preflop Open Chart</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>

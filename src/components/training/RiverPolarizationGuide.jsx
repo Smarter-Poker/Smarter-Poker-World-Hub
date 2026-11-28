@@ -51,7 +51,7 @@ function RiverPolarizationGuide() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>River Polarization</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
@@ -103,7 +103,7 @@ function RiverPolarizationGuide() {
         </div>
 
         {/* Mini quiz */}
-        <div style={{ padding: 10, background: 'rgba(217,70,239,0.06)', borderRadius: 8, border: '1px solid rgba(217,70,239,0.15)' }}>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250,0.15)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>Quick Quiz</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginBottom: 8 }}>{QUIZ[quizIdx].q}</div>
           {!quizAnswer && (
@@ -123,7 +123,7 @@ function RiverPolarizationGuide() {
                 {quizAnswer === QUIZ[quizIdx].a ? '✓ Correct!': `✕ Answer: ${QUIZ[quizIdx].a}`}
               </div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>{QUIZ[quizIdx].reason}</div>
-              <button onClick={() => { setQuizIdx((quizIdx + 1) % QUIZ.length); setQuizAnswer(null); }} style={{ padding: '4px 12px', borderRadius: 4, border: 'none', fontSize: 12, cursor: 'pointer', background: '#d946ef', color: '#fff', fontWeight: 600 }}>Next →</button>
+              <button onClick={() => { setQuizIdx((quizIdx + 1) % QUIZ.length); setQuizAnswer(null); }} style={{ padding: '4px 12px', borderRadius: 4, border: 'none', fontSize: 12, cursor: 'pointer', background: '#1d8fe0', color: '#fff', fontWeight: 600 }}>Next →</button>
             </div>
           )}
         </div>

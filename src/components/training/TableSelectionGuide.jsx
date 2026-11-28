@@ -44,7 +44,7 @@ export default function TableSelectionGuide() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: '#e2e8f0' }}>{ind.indicator}</span>
               <span style={{ fontSize: 12, fontWeight: 800, padding: '2px 8px', borderRadius: 4,
-                background: ind.weight === 'HIGH' ? 'rgba(34,197,94,0.15)' : ind.weight === 'MEDIUM' ? 'rgba(245,158,11,0.15)' : 'rgba(100,116,139,0.15)',
+                background: ind.weight === 'HIGH' ? 'rgba(34,197,94,0.15)' : ind.weight === 'MEDIUM' ? 'rgba(56, 189, 248,0.15)' : 'rgba(100,116,139,0.15)',
                 color: ind.weight === 'HIGH' ? '#22c55e' : ind.weight === 'MEDIUM' ? '#86daff' : '#64748b' }}>
                 {ind.weight}
               </span>

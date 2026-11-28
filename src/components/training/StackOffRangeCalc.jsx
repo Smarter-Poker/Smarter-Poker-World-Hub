@@ -64,7 +64,7 @@ function StackOffRangeCalc() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Stack-Off Range Calculator</h3>
 
         {/* SPR Selector */}
@@ -87,7 +87,7 @@ function StackOffRangeCalc() {
         {/* Range Breakdown */}
         <div style={{ display: 'flex', height: 28, borderRadius: 6, overflow: 'hidden', marginBottom: 16 }}>
           {data.stackOff.map((cat, i) => {
-            const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#6b7280'];
+            const colors = ['#10b981', '#3b82f6', '#38bdf8', '#ef4444', '#6b7280'];
             return (
               <div key={i} style={{
                 width: `${cat.pct}%`, background: colors[i] || '#6b7280',
@@ -101,7 +101,7 @@ function StackOffRangeCalc() {
         {/* Categories */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
           {data.stackOff.map((cat, i) => {
-            const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#6b7280'];
+            const colors = ['#10b981', '#3b82f6', '#38bdf8', '#ef4444', '#6b7280'];
             return (
               <div key={i} style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, borderLeft: `4px solid ${colors[i] || '#6b7280'}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>

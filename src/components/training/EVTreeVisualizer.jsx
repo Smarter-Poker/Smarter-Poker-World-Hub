@@ -148,8 +148,8 @@ function getEVColor(ev) {
   if (ev > 2) return '#22c55e';
   if (ev > 0.5) return '#34d399';
   if (ev > 0) return '#86efac';
-  if (ev > -0.5) return '#fbbf24';
-  if (ev > -1.5) return '#f97316';
+  if (ev > -0.5) return '#86daff';
+  if (ev > -1.5) return '#38bdf8';
   return '#ef4444';
 }
 
@@ -159,7 +159,7 @@ function getActionColor(action) {
   if (action.includes('Call')) return '#22c55e';
   if (action.includes('Fold')) return '#3b82f6';
   if (action.includes('Check')) return '#94a3b8';
-  return '#f59e0b';
+  return '#38bdf8';
 }
 
 // ●●● TREE NODE COMPONENT ●●●
@@ -318,7 +318,7 @@ export default function EVTreeVisualizer() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
@@ -382,7 +382,7 @@ export default function EVTreeVisualizer() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>EV Decision Tree</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

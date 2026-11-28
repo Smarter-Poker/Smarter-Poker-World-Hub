@@ -126,7 +126,7 @@ function HandRankingQuiz() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Hand Ranking Quiz</h3>
           <div style={{ display: 'flex', gap: 12, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
@@ -137,12 +137,12 @@ function HandRankingQuiz() {
 
         {/* Category + Type Badge */}
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <span style={{ padding: '3px 10px', borderRadius: 4, fontSize: 12, fontWeight: 600, background: 'rgba(168,85,247,0.15)', color: '#a855f7' }}>{question.category}</span>
+          <span style={{ padding: '3px 10px', borderRadius: 4, fontSize: 12, fontWeight: 600, background: 'rgba(96, 165, 250, 0.15)', color: '#60a5fa' }}>{question.category}</span>
           <span style={{ padding: '3px 10px', borderRadius: 4, fontSize: 12, fontWeight: 600, background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.5)' }}>{question.type === 'equity' ? 'Equity' : 'Ranking'}</span>
         </div>
 
         {/* Question */}
-        <div style={{ fontSize: 15, fontWeight: 600, color: '#fff', marginBottom: 16, lineHeight: 1.5, padding: 14, background: 'rgba(168,85,247,0.06)', borderRadius: 8, border: '1px solid rgba(168,85,247,0.12)' }}>
+        <div style={{ fontSize: 15, fontWeight: 600, color: '#fff', marginBottom: 16, lineHeight: 1.5, padding: 14, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250, 0.12)' }}>
           {question.question}
         </div>
 
@@ -156,7 +156,7 @@ function HandRankingQuiz() {
               if (idx === question.answer) { bg = 'rgba(16,185,129,0.12)'; border = 'rgba(16,185,129,0.4)'; color = '#10b981'; }
               else if (idx === selected) { bg = 'rgba(239,68,68,0.12)'; border = 'rgba(239,68,68,0.4)'; color = '#ef4444'; }
             } else if (idx === selected) {
-              bg = 'rgba(168,85,247,0.1)'; border = 'rgba(168,85,247,0.3)';
+              bg = 'rgba(96, 165, 250, 0.1)'; border = 'rgba(96, 165, 250, 0.3)';
             }
             return (
               <button key={idx} onClick={() => handleSelect(idx)} style={{
@@ -188,7 +188,7 @@ function HandRankingQuiz() {
             <div style={{ textAlign: 'center', marginTop: 12 }}>
               <button onClick={nextQuestion} style={{
                 padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700,
-                cursor: 'pointer', background: '#a855f7', color: '#fff',
+                cursor: 'pointer', background: '#60a5fa', color: '#fff',
               }}>Next Question →</button>
             </div>
           </div>

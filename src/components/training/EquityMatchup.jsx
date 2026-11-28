@@ -41,7 +41,7 @@ export default function EquityMatchup({ heroEquity = 50, villainEquity = 50, her
                         : hasAdvantage === 'villain'
                             ? 'rgba(239,68,68,0.1)'
                             : 'rgba(255,255,255,0.04)',
-                    padding: '2px 8px', borderRadius: 12,
+                    padding: '2px 8px', borderRadius: 0,
                 }}>
                     {hasAdvantage === 'hero' ? `${heroPosition} Advantage` : hasAdvantage === 'villain' ? `${villainPosition} Advantage` : 'Even'}
                 </span>
@@ -77,7 +77,7 @@ export default function EquityMatchup({ heroEquity = 50, villainEquity = 50, her
 
             {/* Bar */}
             <div style={{
-                height: 24, borderRadius: 12,
+                height: 24, borderRadius: 0,
                 overflow: 'hidden', display: 'flex',
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid rgba(255,255,255,0.06)',
@@ -89,7 +89,7 @@ export default function EquityMatchup({ heroEquity = 50, villainEquity = 50, her
                     style={{
                         height: '100%',
                         background: 'linear-gradient(90deg, #0891b2, #00d4ff)',
-                        borderRadius: heroPercent >= 99 ? 12 : '12px 0 0 12px',
+                        borderRadius: 0,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}
                 >
@@ -109,7 +109,7 @@ export default function EquityMatchup({ heroEquity = 50, villainEquity = 50, her
                     style={{
                         height: '100%',
                         background: 'linear-gradient(90deg, #ef4444, #dc2626)',
-                        borderRadius: villainPercent >= 99 ? 12 : '0 12px 12px 0',
+                        borderRadius: 0,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}
                 >

@@ -33,7 +33,7 @@ const SESSION_HANDS = [
 
 function getResultConfig(result) {
   if (result === 'correct') return { color: '#22c55e', bg: 'rgba(34,197,94,0.1)', label: '✓ Correct' };
-  if (result === 'inaccuracy') return { color: '#86daff', bg: 'rgba(245,158,11,0.1)', label: '~ Inaccuracy' };
+  if (result === 'inaccuracy') return { color: '#86daff', bg: 'rgba(56, 189, 248,0.1)', label: '~ Inaccuracy' };
   return { color: '#ef4444', bg: 'rgba(239,68,68,0.1)', label: '✕ Mistake'};
 }
 
@@ -59,12 +59,12 @@ function EVTimeline({ hands }) {
   return (
     <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ display: 'block' }}>
       <line x1={PAD} x2={W - PAD} y1={zeroY} y2={zeroY} stroke="rgba(255,255,255,0.1)" strokeDasharray="3" />
-      <path d={pathD} fill="none" stroke="#f59e0b" strokeWidth="1.5" />
+      <path d={pathD} fill="none" stroke="#38bdf8" strokeWidth="1.5" />
       {points.map((p, i) => {
         const h = hands[i];
         return (
           <circle key={i} cx={toX(p.x)} cy={toY(p.y)} r={3}
-            fill={h.result === 'correct' ? '#22c55e' : h.result === 'inaccuracy' ? '#f59e0b' : '#ef4444'}
+            fill={h.result === 'correct' ? '#22c55e' : h.result === 'inaccuracy' ? '#38bdf8' : '#ef4444'}
             stroke="rgba(0,0,0,0.3)" strokeWidth="1" />
         );
       })}
@@ -89,7 +89,7 @@ export default function SessionReplayTimeline() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Session Replay</h3>
@@ -190,7 +190,7 @@ export default function SessionReplayTimeline() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Session Replay</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>
