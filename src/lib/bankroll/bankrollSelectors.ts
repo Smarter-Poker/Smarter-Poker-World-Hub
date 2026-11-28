@@ -10,7 +10,7 @@ import {
   BANKROLL_RULE_CREATE_ONLY,
   BANKROLL_SEGMENT_CREATE_ONLY,
 } from './naturalKeys.mjs';
-import { RECEIPT_UNASSIGN } from './receiptGallery.mjs';
+import { receiptReleaseFromEntry } from './receiptGallery.mjs';
 import { localDay, localDayOffset } from './localDates.mjs';
 import {
   linkableStakingEntries,
@@ -486,17 +486,34 @@ export async function deleteLedgerEntry(
   // A receipt filed to this entry would otherwise stay `assigned` to a row that
   // no longer exists: listed nowhere, assignable from nowhere. Dan's rule
   // (2026-09-08) is that a scanned receipt is never abandoned, so it goes back
-  // to Receipts Waiting. The entry is already gone, so a failure here is
-  // reported, not thrown.
+  // to Receipts Waiting. It remembers which entry it came from
+  // (released_from_entry_id), so Recently Deleted -> Restore can file it back.
+  // The entry is already gone, so a failure here is reported, not thrown.
   const { error: receiptError } = await supabase
     .from('bankroll_receipts')
-    .update(RECEIPT_UNASSIGN)
+    .update(receiptReleaseFromEntry(entryId))
     .eq('user_id', userId)
     .eq('assigned_id', entryId);
   if (receiptError) console.warn('[Bankroll] Receipt not returned to Receipts Waiting:', receiptError.message);
 
   if (recalculate) await recalculateBankrollBalances(userId, [data[0].category || 'poker_cash']);
   return data[0];
+}
+
+/**
+ * Return receipts filed to an entry that is already gone to Receipts Waiting.
+ * The undo queue (pendingDeletes.mjs) calls this when a retried delete finds
+ * its row already deleted by an earlier attempt whose page closed before it
+ * finished. It only matches receipts still assigned to that id, so after a
+ * completed release it changes nothing.
+ */
+export async function releaseDeletedEntryReceipts(userId: string, entryId: string): Promise<void> {
+  const { error } = await supabase
+    .from('bankroll_receipts')
+    .update(RECEIPT_UNASSIGN)
+    .eq('user_id', userId)
+    .eq('assigned_id', entryId);
+  if (error) throw error;
 }
 
 // Trip and series rows in bankroll_trips share these helpers; trip_type tells

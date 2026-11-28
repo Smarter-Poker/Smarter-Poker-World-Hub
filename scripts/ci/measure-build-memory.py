@@ -117,11 +117,34 @@ def system_used_kb():
     return info['MemTotal'] - info['MemAvailable']
 
 
+def check_memory_ceilings(report, max_pss_mb=None, max_rss_mb=None):
+    """Return a list of ceiling violation messages when peak memory exceeds limits."""
+    violations = []
+    peak_pss = report.get('peak_tree_pss_mb')
+    peak_rss = report.get('peak_tree_rss_mb')
+    phase = report.get('peak_phase') or 'unknown'
+    if max_pss_mb is not None and peak_pss is not None and peak_pss > max_pss_mb:
+        violations.append(
+            f'peak tree PSS {peak_pss} MB (phase: {phase}) exceeds ceiling {max_pss_mb} MB '
+            '(Vercel Standard Build Machine is 8,192 MB total)'
+        )
+    if max_rss_mb is not None and peak_rss is not None and peak_rss > max_rss_mb:
+        violations.append(
+            f'peak tree RSS {peak_rss} MB (phase: {phase}) exceeds ceiling {max_rss_mb} MB '
+            '(Vercel Standard Build Machine is 8,192 MB total)'
+        )
+    return violations
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--label', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--interval', type=float, default=0.5)
+    ap.add_argument('--max-pss-mb', type=int, default=None,
+                    help='Fail non-zero if peak process-tree PSS exceeds this MB ceiling')
+    ap.add_argument('--max-rss-mb', type=int, default=None,
+                    help='Fail non-zero if peak process-tree RSS exceeds this MB ceiling')
     ap.add_argument('cmd', nargs=argparse.REMAINDER)
     args = ap.parse_args()
     cmd = args.cmd[1:] if args.cmd and args.cmd[0] == '--' else args.cmd
@@ -224,6 +247,14 @@ def main():
         'by_phase': by_phase,
         'top_processes': [{'pid': k[0], 'what': k[1], 'peak_rss_mb': mb(v)} for k, v in top],
     }
+    violations = check_memory_ceilings(
+        report,
+        max_pss_mb=args.max_pss_mb,
+        max_rss_mb=args.max_rss_mb,
+    )
+    report['ceiling_max_pss_mb'] = args.max_pss_mb
+    report['ceiling_max_rss_mb'] = args.max_rss_mb
+    report['ceiling_violations'] = violations
     with open(os.path.join(args.out, f'{args.label}.json'), 'w') as fh:
         json.dump({'report': report, 'samples': samples}, fh)
 
@@ -247,6 +278,10 @@ def main():
     lines += ['', '| process | peak RSS MB |', '|---|---|']
     for t in report['top_processes']:
         lines.append(f'| {t["what"]} (pid {t["pid"]}) | {t["peak_rss_mb"]} |')
+    if violations:
+        lines += ['', '**REFUSED — build memory ceiling exceeded:**']
+        for v in violations:
+            lines.append(f'- {v}')
     text = '\n'.join(lines) + '\n'
     print('\n' + text)
     print('BUILD_MEMORY_JSON ' + json.dumps(report))
@@ -254,6 +289,10 @@ def main():
     if summary:
         with open(summary, 'a') as fh:
             fh.write(text + '\n')
+    if code == 0 and violations:
+        for v in violations:
+            sys.stderr.write(f'[build-memory] REFUSED: {v}\n')
+        return 1
     return code
 
 

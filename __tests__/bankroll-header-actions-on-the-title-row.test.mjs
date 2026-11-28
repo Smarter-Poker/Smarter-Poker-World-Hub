@@ -23,7 +23,8 @@ test('the row ends with the actions, wraps instead of overlapping, and clears th
   assert.match(css, /\.titleRow \{[^}]*display: flex;[^}]*flex-wrap: wrap;[^}]*align-items: center;/);
   assert.match(css, /\.titleRow > :not\(\.title\) \{[^}]*margin: 0 0 0 auto;/, 'the actions sit at the end');
   assert.match(css, /\.titleRow > \.title \{[^}]*flex: 0 0 auto;/, 'the title never shrinks under the button');
-  assert.match(css, /\.header\.header\.actionsInline \{\s*min-height: 130px;/, 'phones: the row sits below the 44px help target');
+  assert.match(css, /\.header\.header\.actionsInline \{\s*min-height: 130px;[^}]*padding-top: 46px;/, 'phones: top padding keeps the row clear of the 44px help target even when wrapped');
   assert.match(css, /\.actionsInline \.copy \{\s*padding-right: 0;/);
-  assert.match(css, /\.header \.titleRow :is\(a, button\) \{\s*min-width: 0;/, 'outranks the page min-width so Add + fits');
+  assert.match(css, /\.header\.actionsInline \.titleRow > \.title \{[^}]*!important;/, 'outranks global mobile h1 1.75rem !important rule');
+  assert.match(css, /\.header \.titleRow :is\(a, button\) \{\s*min-width: 0;[^}]*padding-inline: 12px !important;/, 'outranks mobile .bankroll-log-btn padding !important rule');
 });

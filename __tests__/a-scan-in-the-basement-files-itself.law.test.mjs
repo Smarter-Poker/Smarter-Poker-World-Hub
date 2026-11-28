@@ -68,8 +68,8 @@ test('the scanner opens with no signal', () => {
 test('the nine page-owned actions keep their offline guards before their effects', () => {
     const code = withoutLineComments(read('pages/hub/bankroll-manager.js'));
     const actions = [
-        ['const handleLogClick', 'if (!guardAction())'],
-        ['const handleDeleteEntry', 'setEntries('],
+        ['const handleLogClick', 'if (bankrollInitialized === false)'],
+        ['const handleDeleteEntry', 'scheduleLedgerDelete('],
         ['const openAdjustModal', 'setShowAdjustModal(true)'],
         ['const resumeHeldScan', 'await noteAttempt('],
         ['if (actionId === RECEIPT_ACTIONS.LOG_SESSION)', 'const activeTrip'],

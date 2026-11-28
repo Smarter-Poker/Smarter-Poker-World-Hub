@@ -68,7 +68,7 @@ test('the browser daily-assignment service is read-only and strips retired settl
 
 test('the daily launch remains reachable but performs no completion, streak, ranking, or reward write', () => {
   const start = PAGE.indexOf('const startDailyPractice = useCallback');
-  const end = PAGE.indexOf('// Handle VIP upgrade', start);
+  const end = PAGE.indexOf('// ── Page tutorial hand-off', start);
   assert.ok(start > 0 && end > start);
   const launch = PAGE.slice(start, end);
 
