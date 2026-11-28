@@ -196,6 +196,31 @@ class LineageAdmissionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Not recorded: supabase/migrations/20261129000000_not_installed.sql'):
             lineage.validate_inputs(self.inventory, self.forward, self.actual, installed)
 
+    def test_the_refusal_names_the_exact_entry_and_install_first(self):
+        installed = lineage.installed_history(self.installed_doc())
+        self.actual['supabase/migrations/20261128101707_fn_bankroll_totals.sql'] = 'e' * 64
+        self.actual['supabase/migrations/20261129000000_not_installed.sql'] = 'c' * 64
+        with self.assertRaises(ValueError) as caught:
+            lineage.validate_inputs(self.inventory, self.forward, self.actual, installed)
+        message = str(caught.exception)
+        self.assertIn('Install first', message)
+        self.assertIn('supabase_migrations.schema_migrations', message)
+        self.assertIn(json.dumps({'installedName': 'not_installed', 'installedVersion': '20261129000000',
+                                  'path': 'supabase/migrations/20261129000000_not_installed.sql',
+                                  'sha256': 'c' * 64}, sort_keys=True), message)
+
+    def test_a_proposal_is_never_an_admission(self):
+        entry = lineage.proposed_entry('supabase/migrations/20261129000000_not_installed.sql', 'c' * 64)
+        self.assertEqual(entry['installedVersion'], '20261129000000')
+        self.assertEqual(entry['installedName'], 'not_installed')
+        for bad in ('supabase/migrations/2026_x.sql', 'supabase/migrations/20261129000000.sql',
+                    'supabase/migrations/digest_without_version.sql'):
+            self.assertIsNone(lineage.proposed_entry(bad, 'c' * 64))
+        # Proposing changes nothing: the file is still refused until it is recorded.
+        self.actual['supabase/migrations/20261129000000_not_installed.sql'] = 'c' * 64
+        with self.assertRaises(ValueError):
+            lineage.validate_inputs(self.inventory, self.forward, self.actual, {})
+
     def test_the_committed_installed_history_is_well_formed(self):
         root = Path(__file__).resolve().parents[2]
         entries = lineage.installed_history(json.loads((root / lineage.INSTALLED_HISTORY).read_text()))

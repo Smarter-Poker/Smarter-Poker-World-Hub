@@ -1,4 +1,4 @@
--- 20261114163409_digest_error_spike_counts_people_not_test_browsers.sql
+-- 20261128170420_digest_error_spike_counts_people_not_test_browsers.sql (written 2026-11-14 as 20261114163409; merged then, installed 2026-11-28 17:04 UTC)
 -- Reserved against origin/main and every remote branch.
 -- IRREVERSIBLE: no
 --

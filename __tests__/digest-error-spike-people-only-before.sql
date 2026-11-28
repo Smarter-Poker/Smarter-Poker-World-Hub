@@ -1,4 +1,4 @@
--- Fixture for 20261114163409: a stand-in fn_sp_digest_attention carrying the
+-- Fixture for 20261114163409 (installed as 20261128170420): a stand-in fn_sp_digest_attention carrying the
 -- exact production error_spike block, seeded with the 2026-11-06..13 counts.
 CREATE TABLE public.sp_daily_metrics (day date PRIMARY KEY, metrics jsonb);
 CREATE TABLE public.client_error_events (received_at timestamptz, automated boolean, occurrences integer);

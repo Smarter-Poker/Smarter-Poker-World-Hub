@@ -1,4 +1,4 @@
--- After 20261114163409: the harness day is no spike; people and unclassified
+-- After 20261114163409 (installed as 20261128170420): the harness day is no spike; people and unclassified
 -- reports still raise one, and unclassified reports are never dropped.
 DO $assert$
 DECLARE x jsonb;
