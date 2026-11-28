@@ -170,6 +170,12 @@ for (const route of ROUTES) {
     // One line per route on every run, pass or fail, so the job log shows how
     // much headroom each root has left before a change pushes it over.
     console.log(`[mobile-budget] ${route} js ${jsKb}/${budget.jsKb}KB (${Math.round((jsKb / budget.jsKb) * 100)}%) lcp ${Math.round(metrics.lcp)}/${budget.lcpMs}ms (${Math.round((metrics.lcp / budget.lcpMs) * 100)}%)`);
+    if (jsKb >= budget.jsKb * 0.9) {
+      // Within a tenth of the budget: name the five heaviest scripts now, before it fails.
+      for (const s of [...scripts].sort((x, y) => (y.bytes || 0) - (x.bytes || 0)).slice(0, 5)) {
+        console.log(`[mobile-budget]   ${route} ${((s.bytes || 0) / 1024).toFixed(1)}KB ${s.url.replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, '')}`);
+      }
+    }
 
     expect(metrics.overflow, `${route} scrolls sideways by ${metrics.overflow}px`).toBeLessThanOrEqual(0);
     // A miss names the heaviest scripts, so the log says what to cut.
