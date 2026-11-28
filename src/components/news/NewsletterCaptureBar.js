@@ -174,6 +174,7 @@ const INTERACTIVE_CONVERSION_PREFIXES = [
     '/compare/',
     '/glossary/',
     '/rules/',
+    '/games/',
 ];
 
 export function isInteractiveConversionRoute(rawPath) {

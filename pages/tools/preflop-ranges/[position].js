@@ -10,6 +10,7 @@ import PreflopRangeMatrixHub from '../../../src/components/seo/PreflopRangeMatri
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
+import { buildCanonicalShareUrl, readStoredReferralCode, shareOrCopyCard } from '../../../src/lib/seo/shareResultCard.mjs';
 import { RFI, RANKS } from '../../../src/config/solverRanges';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
@@ -190,12 +191,26 @@ export async function getServerSideProps({ req, res, params, query }) {
     return { props: {} };
   }
 
+  const qCorrect = Number.parseInt(String(query?.quiz_correct ?? ''), 10);
+  const qTotal = Number.parseInt(String(query?.quiz_total ?? ''), 10);
+  const hasQuizShare =
+    Number.isFinite(qCorrect) &&
+    Number.isFinite(qTotal) &&
+    qTotal >= 1 &&
+    qTotal <= 25 &&
+    qCorrect >= 0 &&
+    qCorrect <= qTotal;
+  const quizOgImage = hasQuizShare
+    ? `/api/og/tool-card?tool=preflop-quiz&pos=${encodeURIComponent(rawPos)}&correct=${qCorrect}&total=${qTotal}`
+    : null;
+
   setPublicSeoHtmlCache(res);
   return {
     props: {
       initialPosition: rawPos,
       canonicalPath: `/tools/preflop-ranges/${rawPos.toLowerCase()}`,
       markdownPath: `/tools/preflop-ranges/${rawPos.toLowerCase()}.md`,
+      quizOgImage,
     },
   };
 }
@@ -204,11 +219,13 @@ export default function PositionalPreflopRangeMatrixPage({
   initialPosition = 'UTG',
   canonicalPath = '/tools/preflop-ranges/utg',
   markdownPath = '/tools/preflop-ranges/utg.md',
+  quizOgImage = null,
 }) {
   const pos = VALID_POSITIONS.has(String(initialPosition || '').toUpperCase())
     ? String(initialPosition).toUpperCase()
     : 'UTG';
   const [viewMode, setViewMode] = useState('chart');
+  const [shareCopied, setShareCopied] = useState(false);
   const quickPrompts = useMemo(() => buildQuickQuizPrompts(pos), [pos]);
   const [activeQuizHand, setActiveQuizHand] = useState(() => quickPrompts[0] || 'A5s');
   const [lastResult, setLastResult] = useState(null);
@@ -325,6 +342,7 @@ export default function PositionalPreflopRangeMatrixPage({
       initialPosition={pos}
       canonicalPath={canonicalPath}
       markdownPath={markdownPath}
+      ogImageOverride={quizOgImage}
       unlockGateSlot={
         <>
           <section
@@ -561,9 +579,9 @@ export default function PositionalPreflopRangeMatrixPage({
                   </div>
                 )}
 
-                {/* Peak-Dopamine 1-Tap Save CTA After 2+ Quiz Answers */}
+                {/* Peak-Dopamine 1-Tap Save + Viral Scorecard Share CTA After 2+ Quiz Answers */}
                 {score.total >= 2 && (
-                  <div style={{ marginBottom: 16 }}>
+                  <div style={{ marginBottom: 16, display: 'grid', gap: 10 }}>
                     <button
                       type="button"
                       data-testid="preflop-quiz-save-cta"
@@ -582,6 +600,52 @@ export default function PositionalPreflopRangeMatrixPage({
                       }}
                     >
                       Save Your GTO Quiz Score &amp; Play 107 Games Free
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="preflop-quiz-share-btn"
+                      onClick={async () => {
+                        const refCode = readStoredReferralCode();
+                        const pct = Math.round((score.correct / Math.max(1, score.total)) * 100);
+                        const shareUrl = buildCanonicalShareUrl(
+                          canonicalPath,
+                          { quiz_correct: score.correct, quiz_total: score.total },
+                          refCode,
+                        );
+                        await shareOrCopyCard({
+                          url: shareUrl,
+                          title: `${pos} 100BB Preflop GTO Quiz: ${score.correct}/${score.total} (${pct}%) - Smarter.Poker`,
+                          text: `I Scored ${score.correct}/${score.total} (${pct}%) On The ${pos} 100BB GTO Preflop Quiz. Can You Beat My Score Free?`,
+                        });
+                        trackSeoFunnelEvent('seo_mini_gto_drill_share', {
+                          position: pos,
+                          correct: score.correct,
+                          total: score.total,
+                          has_ref: Boolean(refCode),
+                        });
+                        if (refCode) {
+                          trackSeoFunnelEvent('seo_member_referral_link_copied', {
+                            source: 'preflop-quiz-share',
+                            position: pos,
+                          });
+                        }
+                        setShareCopied(true);
+                        setTimeout(() => setShareCopied(false), 2600);
+                      }}
+                      style={{
+                        width: '100%',
+                        minHeight: 44,
+                        padding: '10px 16px',
+                        borderRadius: 0,
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: shareCopied ? '#0f2e1f' : '#0b1120',
+                        border: shareCopied ? '1px solid #22c55e' : '1px solid #38bdf8',
+                        color: shareCopied ? '#4ade80' : '#38bdf8',
+                      }}
+                    >
+                      {shareCopied ? 'Quiz Scorecard Link Copied' : `Share My ${pos} Quiz Scorecard (${score.correct}/${score.total})`}
                     </button>
                   </div>
                 )}

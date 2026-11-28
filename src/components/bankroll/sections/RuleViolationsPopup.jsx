@@ -7,6 +7,7 @@
 
 import { motion } from 'framer-motion';
 import { formatCentsCurrency } from '../../../lib/bankroll/currencyUtils';
+import { Z_INDEX } from '../../../lib/zIndexAuthority';
 
 // An alert that carries its amounts in cents (limitCents / actualCents, the
 // shape #3306 and the live session's warnings use) follows Display EUR; one
@@ -26,7 +27,7 @@ export default function RuleViolationsPopup({
         position: 'fixed', inset: 0,
         background: 'rgba(0,0,0,0.75)',
         backdropFilter: 'blur(6px)',
-        zIndex: 10000,
+        zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 20,
       }}

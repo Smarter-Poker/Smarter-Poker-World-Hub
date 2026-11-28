@@ -22,6 +22,7 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // TRAIN-WIRE-EMPTY-1c - adoption: shared empty-state primitive
 
 // BUG FIX (TRAIN-JOURNAL-A11Y-1): SVG icons replacing the mental-journal
@@ -283,7 +284,7 @@ export default function MentalJournalPage() {
                 <label className={st.field}>
                   <span className={st.sliderHead}>
                     <span className={st.label}>Caffeine Level</span>
-                    <strong className={st.ice}>{caffeine} Cups</strong>
+                    <strong className={st.ice}>{countLabel(caffeine, 'Cup')}</strong>
                   </span>
                   <input
                     type="range"
@@ -414,7 +415,7 @@ export default function MentalJournalPage() {
                         {/* TRAIN-JOURNAL-A11Y-1: SVG moon replaces ○ */}
                         <div><dt><MoonIcon size={12} /> Sleep</dt><dd className="no-capitalize">{e.sleep}h</dd></div>
                         {/* TRAIN-JOURNAL-A11Y-1: SVG coffee replaces ● */}
-                        <div><dt><CoffeeIcon size={12} /> Caffeine</dt><dd>{e.caffeine} Cups</dd></div>
+                        <div><dt><CoffeeIcon size={12} /> Caffeine</dt><dd>{countLabel(e.caffeine, 'Cup')}</dd></div>
                       </dl>
                       {e.triggers && e.triggers.length > 0 && (
                         <div className={st.chips}>

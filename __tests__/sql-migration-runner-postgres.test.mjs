@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('pg');
@@ -88,7 +89,7 @@ test('real PostgreSQL 17 preserves canonical ledger shape and enforces atomic/am
       '-D', data,
       '-o', `-F -p ${port} -k ${socket} -c listen_addresses=''`,
       '-w', 'start',
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', env: postgresEnv() });
     serverStarted = true;
     execFileSync(createdb, [
       '-h', socket, '-p', String(port), '-U', 'postgres', 'migration_runner',
