@@ -99,7 +99,7 @@ function PositionProfitGraph() {
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Total Hands</div>
           </div>
           <div style={{ textAlign: 'center', flex: 1 }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#22d3ee' }}>{((totalProfit / totalHands) * 100).toFixed(1)}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#22d3ee' }}>{totalHands > 0 ? ((totalProfit / totalHands) * 100).toFixed(1) : '0.0'}</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>BB/100 Overall</div>
           </div>
         </div>
