@@ -23,15 +23,18 @@
 // its own currency, the rate as an exact decimal of up to 6 places, and the
 // product rounded half away from zero to whole US cents, in integer arithmetic.
 
-import { USD_TO_EUR, USD_TO_EUR_AS_OF } from './currencyUtils.js';
+import { USD_TO_EUR, USD_TO_EUR_AS_OF, getFxRates } from './currencyUtils.js';
 
 /**
  * The currencies a session can be typed in. USD first and the default. EUR,
  * GBP, CAD and AUD cover the live poker circuits outside the US that players on
  * this platform travel to (EPT and the European festivals, the UK circuit,
- * Canadian card rooms, the Australian championships). Only EUR has a rate this
- * code base has verified (the ECB reference rate behind Display EUR); every
- * other currency asks the player for the rate they were actually given.
+ * Canadian card rooms, the Australian championships). EUR, GBP, CAD and AUD
+ * start at the current European Central Bank reference rate when
+ * /api/bankroll/fx-rates answered (fxRates.mjs); before that, or when it could
+ * not be read, only EUR has a rate (the dated constant behind Display EUR) and
+ * the other currencies ask the player. The player can always type a different
+ * rate.
  */
 export const ENTRY_CURRENCIES = Object.freeze([
     Object.freeze({ code: 'USD', name: 'US Dollar' }),
@@ -69,17 +72,21 @@ export function isForeignEntry(entry) {
         && entry.fx_rate_to_usd !== null && entry.fx_rate_to_usd !== undefined;
 }
 
-/** The EUR rate behind Display EUR, as US dollars per euro, 4 places (1 / 0.9127 = 1.0957). */
+/** The dated fallback EUR rate, as US dollars per euro, 4 places (1 / 0.9127 = 1.0957). */
 export const EUR_RATE_TO_USD = Math.round((1 / USD_TO_EUR) * 10000) / 10000;
 
 /**
- * The rate offered before the player types one.
- * Returns { rate, asOf, source } or null when the player must supply it.
+ * The rate offered before the player types one, from `rates` (the
+ * currencyUtils getFxRates() shape; the current rates by default).
+ * Returns { rate, asOf, source, live } or null when the player must supply it.
  */
-export function defaultRateFor(code) {
+export function defaultRateFor(code, rates = getFxRates()) {
     const c = normaliseCurrency(code);
     if (c === 'USD') return { rate: 1, asOf: null, source: 'usd' };
-    if (c === 'EUR') return { rate: EUR_RATE_TO_USD, asOf: USD_TO_EUR_AS_OF, source: 'ecb' };
+    const live = rates?.status === 'live';
+    const rate = rates?.usdPer?.[c];
+    if (typeof rate === 'number' && rate > 0) return { rate, asOf: rates.asOf, source: 'ecb', live };
+    if (c === 'EUR') return { rate: EUR_RATE_TO_USD, asOf: USD_TO_EUR_AS_OF, source: 'ecb', live: false };
     return null;
 }
 
@@ -92,10 +99,12 @@ export function rateDayLabel(day) {
 }
 
 /** The line under the rate field: where the rate came from and its date. */
-export function rateSourceNote({ code, source, day }) {
+export function rateSourceNote({ code, source, day, asOf, live }) {
     const c = normaliseCurrency(code) || '';
     if (source === 'ecb') {
-        return `European Central Bank Reference Rate For ${c}, ${rateDayLabel(USD_TO_EUR_AS_OF)}. Change It If You Were Given A Different Rate.`;
+        const when = rateDayLabel(asOf || USD_TO_EUR_AS_OF);
+        const saved = live ? '' : ' (Saved Rate; Today\'s Rate Is Not Loaded)';
+        return `European Central Bank Reference Rate For ${c}, ${when}${saved}. Change It If You Were Given A Different Rate.`;
     }
     if (source === 'saved') return 'The Rate Saved With This Entry.';
     const when = rateDayLabel(day);
@@ -264,7 +273,8 @@ export function foreignEntryNote(entry) {
 
 // ---------------------------------------------------------------------------
 // Form state for the currency picker: { currency, rate (text), source }.
-// source: 'usd' (no rate), 'ecb' (the verified EUR default), 'saved' (the rate
+// source: 'usd' (no rate), 'ecb' (the ECB default; asOf is its day and live
+// says whether it is today's rate or the dated fallback), 'saved' (the rate
 // stored on the entry being edited) or 'player' (typed or confirmed by the
 // player).
 
@@ -277,15 +287,35 @@ export function initialCurrencyState(editEntry) {
 }
 
 /** The picker's state after choosing a currency. */
-export function chooseCurrency(state, code, editEntry = null) {
+export function chooseCurrency(state, code, editEntry = null, rates = getFxRates()) {
     const c = normaliseCurrency(code) || 'USD';
     if (c === 'USD') return { currency: 'USD', rate: '', source: 'usd' };
     if (editEntry && isForeignEntry(editEntry) && normaliseCurrency(editEntry.entry_currency) === c) {
         return { currency: c, rate: rateText(editEntry.fx_rate_to_usd), source: 'saved' };
     }
-    const preset = defaultRateFor(c);
-    if (preset) return { currency: c, rate: rateText(preset.rate), source: preset.source };
+    const preset = defaultRateFor(c, rates);
+    if (preset) return presetState(c, preset);
     return { currency: c, rate: '', source: 'player' };
+}
+
+function presetState(code, preset) {
+    return { currency: code, rate: rateText(preset.rate), source: preset.source, asOf: preset.asOf, live: preset.live };
+}
+
+/**
+ * The picker's state once the current rates arrive. Only a rate the player
+ * has not touched (source 'ecb', or a currency still waiting for one) moves to
+ * the new ECB rate; a typed or saved rate is never replaced.
+ */
+export function refreshPreset(state, rates = getFxRates()) {
+    if (!state || !isForeignCurrency(state.currency)) return state;
+    const waiting = state.source === 'player' && !String(state.rate ?? '').trim();
+    if (state.source !== 'ecb' && !waiting) return state;
+    const preset = defaultRateFor(state.currency, rates);
+    if (!preset) return state;
+    const next = presetState(normaliseCurrency(state.currency), preset);
+    return next.rate === state.rate && next.asOf === state.asOf && next.live === state.live && next.source === state.source
+        ? state : next;
 }
 
 /** The picker's state after the player types a rate. */
