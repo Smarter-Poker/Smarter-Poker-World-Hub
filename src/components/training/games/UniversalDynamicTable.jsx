@@ -13,7 +13,15 @@
 
 // TRAIN-CSS-TOKENS-SHARED-5 — token adoption in UniversalDynamicTable (5496 lines, 366 hex)
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getClubArenaTheme, onClubArenaThemeChange } from '../../../lib/clubArenaTheme';
+import {
+    getClubArenaTheme,
+    fetchClubArenaThemeFromSupabase,
+    readCachedArenaAvatar,
+    fetchClubArenaAvatarFromSupabase,
+    onClubArenaThemeChange,
+} from '../../../lib/clubArenaTheme';
+import { formatTrainingQuestionPrompt } from '../../../lib/training/formatQuestionPrompt.mjs';
+import { CheckCircle2, XCircle, Eye, ArrowRight, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import RangeGrid from '../RangeGrid';
 import {
@@ -1430,104 +1438,736 @@ function FrequencyBar({ frequency, color, show }) {
 // CLASSIFICATION FLASH BANNER — GTO Wizard-style instant feedback overlay
 // ═══════════════════════════════════════════════════════════════════════════
 
-// NOTE: rendered conditionally by the call site inside <AnimatePresence> —
-// the show/null decision lives there so the exit animation can run.
-// GTOW reports EV loss in TWO units: big blinds AND percent of pot, so that
-// losses are comparable across pot sizes. We computed the pot percentage in
-// the engine (evLossPctPot) and then displayed neither it nor anything else
-// derived from it. `pot` is threaded in so the banner can show both.
-function ClassificationFlashBanner({ classification, evLoss, evLossMeasured = false, pot = 0, reduceMotion = false }) {
-    const config = CLASSIFICATION_CONFIG[classification];
-    if (!config) return null;
-    const hasMeasuredEV = evLossMeasured === true && Number.isFinite(evLoss);
+// ═══════════════════════════════════════════════════════════════════════════
+// PHASE 8: #SMARTERDESIGN RESULT POPUP MODAL (OVER FULL-SIZE POKER TABLE)
+// ═══════════════════════════════════════════════════════════════════════════
+const RESULT_POPUP_CHROME_RIM = 'linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%)';
+const RESULT_POPUP_PANEL_BG = 'linear-gradient(165deg, #0d2337 0%, #061321 56%, #030b14 100%)';
+const RESULT_POPUP_DARK_BTN = 'linear-gradient(180deg, #1d3242 0%, #0d1d2b 24%, #06111b 72%, #0e2232 100%)';
+const RESULT_POPUP_BLUE_BTN = 'linear-gradient(180deg, #2ca9ff 0%, #0b74ee 32%, #0648b8 80%, #0c5dd6 100%)';
+const RESULT_POPUP_DISPLAY_FONT = "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)";
+const RESULT_POPUP_BODY_FONT = "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
-    const isBestOrCorrect = classification === 'best' || classification === 'correct';
-    const verdict = isBestOrCorrect ? 'Correct' : 'Incorrect';
-    const verdictColor = isBestOrCorrect ? '#53f2a0' : '#ff6670';
-    const verdictBorder = isBestOrCorrect ? 'rgba(83,242,160,.78)' : 'rgba(255,102,112,.82)';
-    const verdictGlow = isBestOrCorrect ? 'rgba(28,222,128,.28)' : 'rgba(255,55,75,.30)';
+function TrainingResultPopupModal({
+    reduceMotion = false,
+    verdictCorrect = false,
+    selectedAnswer,
+    effectiveCorrectAnswer,
+    selectedText,
+    correctText,
+    coachingText,
+    evLoss,
+    evLossMeasured = false,
+    heroCards = [],
+    strategyMix = null,
+    options = [],
+    detectActionTypeFn,
+    actionColors,
+    rangeModeGrid = null,
+    rangeClassification = null,
+    handClassStrategy = null,
+    panelStrategy = null,
+    heroHandNotation = '',
+    rawFrequencies = null,
+    showRangeGrid = false,
+    onToggleFullRange = null,
+    popupTab = 'result',
+    onChangeTab,
+    peekTable = false,
+    onTogglePeekTable,
+    isMultiStreetActive = false,
+    questionNumber = 1,
+    totalQuestions = 25,
+    nextHandPrefetched = false,
+    onNextHand,
+    onPracticeAgain,
+    canPracticeAgain = false,
+    customSizingNode = null,
+    studyToolsNode = null,
+    postSessionNode = null,
+}) {
+    const accentColor = verdictCorrect ? '#4be89a' : '#ff6674';
+    const accentSoft = verdictCorrect ? 'rgba(75, 232, 154, 0.14)' : 'rgba(255, 102, 116, 0.14)';
+    const accentBorder = verdictCorrect ? 'rgba(75, 232, 154, 0.48)' : 'rgba(255, 102, 116, 0.52)';
+    const hasMeasuredEV = evLossMeasured === true && typeof evLoss === 'number' && Number.isFinite(evLoss);
+    const showMeasuredEv = hasMeasuredEV && Math.abs(evLoss) >= 0.01;
+    const actionPresentation = rangeModeGrid?.actionPresentation || null;
+
+    const mixEntries = strategyMix
+        ? (options || [])
+            .map((opt) => {
+                const id = typeof opt === 'object' ? opt.id : String(opt);
+                const label = typeof opt === 'object' ? (opt.text || opt.label || id) : String(opt);
+                const freq = Number(strategyMix[id] ?? 0);
+                return { id, label, freq };
+            })
+            .filter((e) => Number.isFinite(e.freq))
+            .sort((a, b) => b.freq - a.freq)
+        : [];
+
+    if (peekTable) {
+        return (
+            <div
+                className="sp-training-feedback sp-training-result-peek-bar"
+                data-training-result-popup="peek"
+                data-training-feedback="verdict"
+                data-correct-action={effectiveCorrectAnswer}
+                data-selected-action={selectedAnswer}
+                style={{
+                    position: 'fixed',
+                    left: '50%',
+                    bottom: 'max(14px, env(safe-area-inset-bottom, 0px))',
+                    transform: 'translateX(-50%)',
+                    zIndex: 1200,
+                    width: 'min(440px, calc(100vw - 20px))',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 14,
+                    border: '1.5px solid transparent',
+                    background: `${RESULT_POPUP_PANEL_BG} padding-box, ${RESULT_POPUP_CHROME_RIM} border-box`,
+                    backgroundOrigin: 'border-box',
+                    boxShadow: '0 14px 36px rgba(0, 0, 0, 0.78)',
+                    fontFamily: RESULT_POPUP_BODY_FONT,
+                }}
+            >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexShrink: 0 }}>
+                    {verdictCorrect
+                        ? <CheckCircle2 size={18} color={accentColor} aria-hidden="true" />
+                        : <XCircle size={18} color={accentColor} aria-hidden="true" />}
+                    <span style={{
+                        color: accentColor,
+                        fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                        fontSize: 16,
+                        fontWeight: 800,
+                        letterSpacing: 0.4,
+                        textTransform: 'uppercase',
+                        whiteSpace: 'nowrap',
+                    }}>
+                        {verdictCorrect ? 'Correct' : 'Incorrect'}
+                    </span>
+                </div>
+                <div data-training-feedback="explanation" style={{ display: 'none' }}>{coachingText}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                    <button
+                        type="button"
+                        data-training-raw-control="true"
+                        onClick={() => onTogglePeekTable?.(false)}
+                        style={{
+                            minHeight: 44,
+                            padding: '6px 10px',
+                            borderRadius: 9,
+                            border: '1.5px solid transparent',
+                            background: `${RESULT_POPUP_DARK_BTN} padding-box, ${RESULT_POPUP_CHROME_RIM} border-box`,
+                            backgroundOrigin: 'border-box',
+                            color: '#f2f7ff',
+                            fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                            fontSize: 15,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        Result
+                    </button>
+                    {onNextHand && (
+                        <button
+                            type="button"
+                            className="sp-training-next-button sd-button sd-primary"
+                            data-training-next-decision
+                            data-training-raw-control="true"
+                            data-next-hand-prefetched={String(nextHandPrefetched)}
+                            onClick={onNextHand}
+                            style={{
+                                minHeight: 44,
+                                padding: '6px 12px',
+                                borderRadius: 9,
+                                border: '1.5px solid transparent',
+                                background: `${RESULT_POPUP_BLUE_BTN} padding-box, ${RESULT_POPUP_CHROME_RIM} border-box`,
+                                backgroundOrigin: 'border-box',
+                                color: '#ffffff',
+                                fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                                fontSize: 15,
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            <span>{isMultiStreetActive ? 'Continue' : questionNumber >= totalQuestions ? 'See Results' : 'Next'}</span>
+                            <ArrowRight size={15} aria-hidden="true" />
+                        </button>
+                    )}
+                </div>
+            </div>
+        );
+    }
 
     return (
-        <motion.div
-            key={classification}
-            role="status"
-            aria-live="assertive"
-            aria-atomic="true"
-            initial={reduceMotion ? false : { opacity: 0, y: -18, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -12 }}
-            transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 330, damping: 24 }}
+        <div
+            className="sp-training-result-backdrop"
+            data-training-result-popup-backdrop="true"
             style={{
-                width: '100%',
-                minHeight: 76,
-                padding: '10px clamp(12px, 3vw, 28px)',
+                position: 'fixed',
+                inset: 0,
+                zIndex: 1200,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                flexWrap: 'wrap',
-                gap: '8px clamp(12px, 3vw, 24px)',
-                background: `
-                    linear-gradient(180deg, rgba(255,255,255,.12) 0, rgba(255,255,255,0) 18%),
-                    linear-gradient(115deg, rgba(3,8,16,.98), ${config.bgColor || 'rgba(10,20,30,.96)'} 55%, rgba(2,5,11,.98))`,
-                borderTop: `2px solid ${verdictBorder}`,
-                borderBottom: `2px solid ${verdictBorder}`,
-                boxShadow: `inset 0 1px rgba(255,255,255,.2), inset 0 -8px 22px rgba(0,0,0,.45), 0 0 26px ${verdictGlow}`,
-                zIndex: 100,
+                padding: '14px',
+                background: 'rgba(2, 9, 18, 0.74)',
+                backdropFilter: 'blur(7px)',
+                WebkitBackdropFilter: 'blur(7px)',
             }}
         >
-            <div style={{
-                width: 42,
-                height: 42,
-                display: 'grid',
-                placeItems: 'center',
-                background: 'linear-gradient(145deg, rgba(255,255,255,.18), rgba(0,0,0,.35))',
-                border: `2px solid ${verdictBorder}`,
-                boxShadow: `inset 0 1px rgba(255,255,255,.3), 0 0 18px ${verdictGlow}`,
-            }}>
-                <ClassificationSVGIcon icon={config.icon} size={25} color={verdictColor} />
-            </div>
-            <div style={{ minWidth: 170, textAlign: 'center' }}>
-                <div style={{
-                    fontSize: 'clamp(22px, 4vw, 34px)',
-                    lineHeight: 1,
-                    fontWeight: 950,
-                    color: verdictColor,
-                    letterSpacing: 3,
-                    textTransform: 'uppercase',
-                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
-                    textShadow: `0 2px 0 rgba(0,0,0,.85), 0 0 18px ${verdictGlow}`,
-                }}>
-                    {verdict}
+            <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label={verdictCorrect ? 'Correct Answer Result' : 'Incorrect Answer Result'}
+                className="sp-training-feedback sp-training-result-modal"
+                data-training-result-popup="true"
+                data-training-feedback="verdict"
+                data-correct-action={effectiveCorrectAnswer}
+                data-selected-action={selectedAnswer}
+                initial={reduceMotion ? false : { opacity: 0, scale: 0.94, y: 14 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 24, stiffness: 320 }}
+                style={{
+                    width: 'min(460px, 100%)',
+                    maxHeight: 'calc(100dvh - 28px)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    borderRadius: 16,
+                    border: '1.5px solid transparent',
+                    background: `${RESULT_POPUP_PANEL_BG} padding-box, ${RESULT_POPUP_CHROME_RIM} border-box`,
+                    backgroundOrigin: 'border-box',
+                    boxShadow: `0 24px 64px rgba(0, 0, 0, 0.84), 0 0 28px ${verdictCorrect ? 'rgba(75, 232, 154, 0.16)' : 'rgba(255, 102, 116, 0.18)'}`,
+                    color: '#f2f7ff',
+                    fontFamily: RESULT_POPUP_BODY_FONT,
+                }}
+            >
+                {/* 1. CRISP HEADER BAR */}
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        padding: '13px 16px',
+                        borderBottom: `1px solid ${accentBorder}`,
+                        background: verdictCorrect
+                            ? 'linear-gradient(180deg, rgba(16, 185, 129, 0.22) 0%, rgba(6, 22, 34, 0.94) 100%)'
+                            : 'linear-gradient(180deg, rgba(239, 68, 68, 0.24) 0%, rgba(16, 12, 24, 0.94) 100%)',
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                        {verdictCorrect
+                            ? <CheckCircle2 size={26} color={accentColor} strokeWidth={2.4} aria-hidden="true" />
+                            : <XCircle size={26} color={accentColor} strokeWidth={2.4} aria-hidden="true" />}
+                        <div>
+                            <div style={{
+                                color: accentColor,
+                                fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                                fontSize: 26,
+                                fontWeight: 800,
+                                lineHeight: 1,
+                                letterSpacing: 1.2,
+                                textTransform: 'uppercase',
+                            }}>
+                                {verdictCorrect ? 'Correct' : 'Incorrect'}
+                            </div>
+                            <div style={{ marginTop: 3, color: '#bfd4e6', fontSize: 12, fontWeight: 600 }}>
+                                {heroCards?.length > 0 ? `Hand: ${heroCards.join(' ')}` : 'Spot Graded'}
+                                {showMeasuredEv
+                                    ? ` · EV ${evLoss > 0 ? '-' : '+'}${Math.abs(evLoss).toFixed(2)} BB`
+                                    : !hasMeasuredEV
+                                        ? ' · EV NOT MEASURED'
+                                        : ' · NO MEASURED EV LOSS'}
+                            </div>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        data-training-raw-control="true"
+                        data-result-peek-table="true"
+                        onClick={() => onTogglePeekTable?.(true)}
+                        style={{
+                            minHeight: 44,
+                            padding: '6px 12px',
+                            borderRadius: 8,
+                            border: '1px solid rgba(168, 206, 232, 0.45)',
+                            background: 'rgba(6, 19, 33, 0.78)',
+                            color: '#dbeaf7',
+                            fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                            fontSize: 14,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        <Eye size={15} aria-hidden="true" />
+                        <span>Table</span>
+                    </button>
                 </div>
-                <div style={{
-                    marginTop: 4,
-                    fontSize: 12,
-                    fontWeight: 800,
-                    color: '#dcebf3',
-                    letterSpacing: 1.5,
-                    textTransform: 'uppercase',
-                }}>
-                    {config.label} · Review Your Decision Below
+
+                {/* 2. CLEAN 3-TAB SWITCHER (Result | Range | Strategy — NEVER Settings!) */}
+                <div
+                    role="tablist"
+                    aria-label="Answer Breakdown"
+                    data-result-popup-tabs="true"
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                        gap: 6,
+                        padding: '10px 14px 8px',
+                        background: 'rgba(3, 11, 20, 0.72)',
+                        borderBottom: '1px solid rgba(134, 218, 255, 0.14)',
+                    }}
+                >
+                    {[
+                        { id: 'result', label: 'Result' },
+                        { id: 'range', label: 'Range' },
+                        { id: 'strategy', label: 'Strategy' },
+                    ].map((tab) => {
+                        const active = popupTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                data-training-raw-control="true"
+                                data-result-popup-tab={tab.id}
+                                onClick={() => onChangeTab?.(tab.id)}
+                                style={{
+                                    minHeight: 44,
+                                    padding: '6px 8px',
+                                    borderRadius: 8,
+                                    border: '1.5px solid transparent',
+                                    background: `${active ? RESULT_POPUP_BLUE_BTN : RESULT_POPUP_DARK_BTN} padding-box, ${RESULT_POPUP_CHROME_RIM} border-box`,
+                                    backgroundOrigin: 'border-box',
+                                    color: active ? '#ffffff' : '#c6daeb',
+                                    fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                                    fontSize: 16,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    textAlign: 'center',
+                                }}
+                            >
+                                {tab.label}
+                            </button>
+                        );
+                    })}
                 </div>
-            </div>
-            <div style={{
-                padding: '6px 12px',
-                background: 'linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.3))',
-                border: `1px solid ${verdictBorder}`,
-                color: isBestOrCorrect ? verdictColor : '#ffb4ba',
-                fontSize: 12,
-                fontWeight: 850,
-                letterSpacing: .6,
-                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                boxShadow: 'inset 0 1px rgba(255,255,255,.14)',
-            }}>
-                {!hasMeasuredEV
-                    ? 'EV NOT MEASURED'
-                    : evLoss > 0
-                    ? `EV COST −${evLoss.toFixed(2)} BB${pot > 0 ? ` · ${((evLoss / pot) * 100).toFixed(1)}% POT` : ''}`
-                    : 'NO MEASURED EV LOSS'}
-            </div>
-        </motion.div>
+
+                {/* 3. POPUP BODY (CLEAN, CONCISE, ZERO SCROLL NEEDED FOR RESULT) */}
+                <div
+                    style={{
+                        flex: '1 1 auto',
+                        minHeight: 0,
+                        overflowY: 'auto',
+                        padding: '14px 16px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 12,
+                    }}
+                >
+                    {popupTab === 'result' && (
+                        <>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                                <div style={{
+                                    padding: '10px 12px',
+                                    borderRadius: 10,
+                                    background: accentSoft,
+                                    border: `1px solid ${accentBorder}`,
+                                }}>
+                                    <div style={{ color: '#b4c9db', fontSize: 12, fontWeight: 600 }}>Your Play</div>
+                                    <div style={{
+                                        marginTop: 4,
+                                        color: accentColor,
+                                        fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                                        fontSize: 22,
+                                        fontWeight: 800,
+                                        lineHeight: 1.1,
+                                    }}>
+                                        {selectedText}
+                                    </div>
+                                </div>
+                                <div style={{
+                                    padding: '10px 12px',
+                                    borderRadius: 10,
+                                    background: 'rgba(75, 232, 154, 0.12)',
+                                    border: '1px solid rgba(75, 232, 154, 0.45)',
+                                }}>
+                                    <div style={{ color: '#b4c9db', fontSize: 12, fontWeight: 600 }}>Best Play</div>
+                                    <div style={{
+                                        marginTop: 4,
+                                        color: '#4be89a',
+                                        fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                                        fontSize: 22,
+                                        fontWeight: 800,
+                                        lineHeight: 1.1,
+                                    }}>
+                                        {correctText}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div
+                                data-training-feedback="strategy"
+                                data-frequency-state={mixEntries.length > 0 ? 'verified' : 'unavailable'}
+                                style={mixEntries.length > 0 ? {
+                                    padding: '10px 12px',
+                                    borderRadius: 10,
+                                    background: 'rgba(3, 12, 22, 0.72)',
+                                    border: '1px solid rgba(134, 218, 255, 0.18)',
+                                } : { display: 'none' }}
+                            >
+                                {mixEntries.length > 0 && (
+                                    <>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                                            <span style={{ color: '#9ec4df', fontSize: 12, fontWeight: 700 }}>Solver Frequency</span>
+                                            <span style={{ color: '#dcebf8', fontSize: 12, fontWeight: 700, display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                                {mixEntries.map((e) => (
+                                                    <span key={e.id} data-frequency-action={e.id} data-frequency-percent={e.freq}>
+                                                        {e.label} {e.freq}%
+                                                    </span>
+                                                ))}
+                                            </span>
+                                        </div>
+                                        <div style={{ display: 'flex', height: 10, borderRadius: 999, overflow: 'hidden', gap: 2, background: 'rgba(255,255,255,0.08)' }}>
+                                            {mixEntries.filter((e) => e.freq > 0).map((entry) => {
+                                                const kind = detectActionTypeFn ? detectActionTypeFn(entry.label) : 'neutral';
+                                                const bg = actionColors?.[kind]?.accent || actionColors?.[kind]?.bg || '#0b74ee';
+                                                return (
+                                                    <div
+                                                        key={entry.id}
+                                                        style={{ width: `${entry.freq}%`, height: '100%', background: bg }}
+                                                        title={`${entry.label}: ${entry.freq}%`}
+                                                    />
+                                                );
+                                            })}
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+
+                            {customSizingNode}
+
+                            {/* TRAIN-FB-COPY-1: Concise plain-English GTO takeaway inside centered Result Popup */}
+                            <div
+                                style={{
+                                    padding: '11px 13px',
+                                    borderRadius: 10,
+                                    background: 'rgba(4, 15, 27, 0.82)',
+                                    border: '1px solid rgba(134, 218, 255, 0.22)',
+                                }}
+                            >
+                                <div
+                                    data-training-attempt-coaching="true"
+                                    data-training-feedback="explanation"
+                                    style={{
+                                        color: '#e6f0fa',
+                                        fontSize: 14,
+                                        fontWeight: 500,
+                                        lineHeight: 1.48,
+                                    }}
+                                >
+                                    {coachingText}
+                                </div>
+                            </div>
+
+                            {/* TRAIN-FB-IA-1: Auxiliary coaching & replay tools collapsed behind disclosure */}
+                            {studyToolsNode && (
+                                <details
+                                    className="sp-mtt-disclosure"
+                                    data-result-study-tools="true"
+                                    style={{
+                                        borderRadius: 10,
+                                        border: '1px solid rgba(134, 218, 255, 0.2)',
+                                        background: 'rgba(3, 12, 22, 0.56)',
+                                        padding: '6px 10px',
+                                    }}
+                                >
+                                    <summary style={{
+                                        cursor: 'pointer',
+                                        color: '#8de6ff',
+                                        fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                                        fontSize: 15,
+                                        fontWeight: 700,
+                                        minHeight: 32,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                    }}>
+                                        More Study Tools &amp; Replay
+                                    </summary>
+                                    <div style={{ paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                        {studyToolsNode}
+                                    </div>
+                                </details>
+                            )}
+                        </>
+                    )}
+
+                    {popupTab === 'range' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                <span style={{ color: '#bfd4e6', fontSize: 13, fontWeight: 600 }}>
+                                    13×13 Hand Range Matrix {heroHandNotation ? `· Hero: ${heroHandNotation}` : ''}
+                                </span>
+                                {rawFrequencies && onToggleFullRange && (
+                                    <button
+                                        type="button"
+                                        data-training-raw-control="true"
+                                        aria-pressed={showRangeGrid}
+                                        onClick={onToggleFullRange}
+                                        style={{
+                                            padding: '4px 10px',
+                                            borderRadius: 6,
+                                            border: '1px solid rgba(134, 218, 255, 0.42)',
+                                            background: showRangeGrid ? 'rgba(8, 124, 250, 0.28)' : 'rgba(255, 255, 255, 0.05)',
+                                            color: '#d4eeff',
+                                            fontSize: 12,
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {showRangeGrid ? 'Grid View' : 'Compact View'}
+                                    </button>
+                                )}
+                            </div>
+                            {rangeModeGrid ? (
+                                <div data-matrix-provenance="solver-raw-frequencies" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                                    {showRangeGrid && rawFrequencies ? (
+                                        <RangeMatrixViewer
+                                            rawFrequencies={rawFrequencies}
+                                            actionPresentation={rangeModeGrid?.actionPresentation}
+                                            show={showRangeGrid}
+                                            heroHand={heroHandNotation}
+                                        />
+                                    ) : (
+                                        <RangeGrid
+                                            gridData={rangeModeGrid.gridData}
+                                            actions={rangeModeGrid.actions}
+                                            cellSize={18}
+                                            heroHand={rangeModeGrid.heroHand}
+                                            compact={true}
+                                            handEVs={rangeModeGrid.handEVs}
+                                            showEVOverlay={Boolean(rangeModeGrid.handEVs)}
+                                            classificationData={rangeClassification}
+                                            actionPresentation={rangeModeGrid.actionPresentation}
+                                        />
+                                    )}
+                                </div>
+                            ) : (
+                                <div
+                                    data-allow-small="true"
+                                    data-training-reference-matrix="true"
+                                    data-matrix-provenance="positional-gto-reference"
+                                    style={{
+                                        display: 'grid',
+                                        gridTemplateColumns: 'repeat(13, minmax(0, 1fr))',
+                                        gap: 1.5,
+                                        maxWidth: 325,
+                                        width: '100%',
+                                        margin: '0 auto',
+                                    }}
+                                >
+                                    {['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'].map((r1, ri) =>
+                                        ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'].map((r2, ci) => {
+                                            const cellHand = ri === ci ? `${r1}${r2}` : (ri < ci ? `${r1}${r2}s` : `${r2}${r1}o`);
+                                            const isHeroCell = heroHandNotation === cellHand;
+                                            const isPair = ri === ci;
+                                            const isSuited = ri < ci;
+                                            return (
+                                                <div
+                                                    key={cellHand}
+                                                    data-allow-small="true"
+                                                    title={cellHand}
+                                                    style={{
+                                                        height: 20,
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        fontSize: 9,
+                                                        fontWeight: isHeroCell ? 800 : 600,
+                                                        borderRadius: 3,
+                                                        color: isHeroCell ? '#ffffff' : 'rgba(232, 242, 252, 0.72)',
+                                                        background: isHeroCell
+                                                            ? '#0b74ee'
+                                                            : isPair
+                                                                ? 'rgba(86, 216, 255, 0.2)'
+                                                                : isSuited
+                                                                    ? 'rgba(34, 197, 94, 0.14)'
+                                                                    : 'rgba(255, 255, 255, 0.05)',
+                                                        border: isHeroCell ? '1.5px solid #8de6ff' : '1px solid rgba(255,255,255,0.06)',
+                                                    }}
+                                                >
+                                                    {cellHand}
+                                                </div>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {popupTab === 'strategy' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            {mixEntries.length > 0 ? mixEntries.map((entry) => {
+                                const kind = detectActionTypeFn ? detectActionTypeFn(entry.label) : 'neutral';
+                                const color = actionColors?.[kind]?.accent || actionColors?.[kind]?.border || '#56d8ff';
+                                return (
+                                    <div key={entry.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                        <span style={{ width: 78, fontSize: 13, fontWeight: 700, color: '#e6f1fa', textAlign: 'right' }}>{entry.label}</span>
+                                        <div style={{ flex: 1, height: 10, borderRadius: 999, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                                            <div style={{ width: `${entry.freq}%`, height: '100%', background: color, borderRadius: 999 }} />
+                                        </div>
+                                        <span style={{ width: 42, fontSize: 13, fontWeight: 700, color: '#f2f7ff', textAlign: 'right' }}>{entry.freq}%</span>
+                                    </div>
+                                );
+                            }) : (
+                                <div style={{ color: '#b7cde0', fontSize: 13, textAlign: 'center', padding: '12px 0' }}>
+                                    Solver Frequencies Are Unavailable For This Drill.
+                                </div>
+                            )}
+
+                            {handClassStrategy?.rows?.length > 0 && (
+                                <div style={{ marginTop: 6, paddingTop: 10, borderTop: '1px solid rgba(134, 218, 255, 0.16)', display: 'flex', flexDirection: 'column', gap: 7 }}>
+                                    <div style={{ color: '#9ec4df', fontSize: 12, fontWeight: 700 }}>
+                                        Range Breakdown ({handClassStrategy.totalCombos} Combos)
+                                    </div>
+                                    {handClassStrategy.rows.map((row) => (
+                                        <div key={row.key}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
+                                                <span style={{ fontWeight: 700, color: '#e8f2fc' }}>{row.label}</span>
+                                                <span style={{ color: '#9fb8cc' }}>{row.share}%</span>
+                                            </div>
+                                            <div style={{ display: 'flex', height: 7, borderRadius: 999, overflow: 'hidden', background: 'rgba(255,255,255,0.08)' }}>
+                                                {(panelStrategy?.options || options).slice(0, 9).map((opt) => {
+                                                    const optId = opt?.id || opt;
+                                                    const pct = row.mix?.[optId] || 0;
+                                                    if (pct <= 0) return null;
+                                                    const label = typeof opt === 'string' ? opt : (opt?.text || opt?.label || '');
+                                                    const kind = detectActionTypeFn ? detectActionTypeFn(label) : 'neutral';
+                                                    const color = actionColors?.[kind]?.accent || actionColors?.[kind]?.border || '#56d8ff';
+                                                    return <div key={optId} title={`${label} ${pct}%`} style={{ width: `${pct}%`, background: color }} />;
+                                                })}
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {rangeModeGrid?.gridData && actionPresentation && (
+                                        <div style={{ marginTop: 4 }}>
+                                            <RangeGrid
+                                                gridData={rangeModeGrid.gridData}
+                                                actions={rangeModeGrid.actions}
+                                                cellSize={14}
+                                                heroHand={rangeModeGrid.heroHand}
+                                                compact={true}
+                                                actionPresentation={actionPresentation}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* TRAIN-NEXT-HAND-STICKY-1: Sticky bottom primary action bar (zero scrolling needed) */}
+                <div
+                    className="sp-training-next-bar"
+                    style={{
+                        flex: '0 0 auto',
+                        padding: '10px 16px 12px',
+                        borderTop: '1px solid rgba(134, 218, 255, 0.18)',
+                        background: 'rgba(3, 11, 20, 0.94)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                    }}
+                >
+                    {onNextHand ? (
+                        <>
+                            <div style={{ color: '#9bb8cf', fontSize: 12, fontWeight: 600, textAlign: 'center' }}>
+                                Select Next When You Are Ready.
+                            </div>
+                            <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+                                {canPracticeAgain && (
+                                    <button
+                                        type="button"
+                                        data-training-raw-control="true"
+                                        data-replay-current-hand="true"
+                                        onClick={onPracticeAgain}
+                                        style={{
+                                            flex: '0 0 auto',
+                                            minHeight: 48,
+                                            padding: '8px 14px',
+                                            borderRadius: 10,
+                                            border: '1.5px solid transparent',
+                                            background: `${RESULT_POPUP_DARK_BTN} padding-box, ${RESULT_POPUP_CHROME_RIM} border-box`,
+                                            backgroundOrigin: 'border-box',
+                                            color: '#dcebf7',
+                                            fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                                            fontSize: 16,
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 6,
+                                            whiteSpace: 'nowrap',
+                                        }}
+                                    >
+                                        <RotateCcw size={16} aria-hidden="true" />
+                                        <span>Retry</span>
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    className="sp-training-next-button sd-button sd-primary"
+                                    data-training-next-decision
+                                    data-training-raw-control="true"
+                                    data-next-hand-prefetched={String(nextHandPrefetched)}
+                                    onClick={onNextHand}
+                                    style={{
+                                        flex: 1,
+                                        minHeight: 48,
+                                        padding: '8px 18px',
+                                        borderRadius: 10,
+                                        border: '1.5px solid transparent',
+                                        background: `${RESULT_POPUP_BLUE_BTN} padding-box, ${RESULT_POPUP_CHROME_RIM} border-box`,
+                                        backgroundOrigin: 'border-box',
+                                        color: '#ffffff',
+                                        fontFamily: RESULT_POPUP_DISPLAY_FONT,
+                                        fontSize: 20,
+                                        fontWeight: 800,
+                                        letterSpacing: 0.4,
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: 8,
+                                        boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 18px rgba(6, 72, 184, 0.42)',
+                                    }}
+                                >
+                                    <span>{isMultiStreetActive ? 'Continue Hand' : questionNumber >= totalQuestions ? 'See Results' : 'Next Question'}</span>
+                                    <ArrowRight size={19} aria-hidden="true" />
+                                </button>
+                            </div>
+                        </>
+                    ) : postSessionNode}
+                </div>
+            </motion.div>
+        </div>
     );
 }
 
@@ -1570,144 +2210,6 @@ function EVLossTicker({ totalEVLoss, measuredEVDecisions = 0, show }) {
             }}
         >
             {hasMeasuredEV ? `EV: -${totalEVLoss.toFixed(2)} BB` : 'EV: - UNMEASURED'}
-        </motion.div>
-    );
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// INFO PANEL SHELL — dockable / pop-out chrome (GTOW parity #37)
-// ═══════════════════════════════════════════════════════════════════════════
-// The Range and Strategy panels open UNDER the action bar, which pushes the
-// felt up and, on a laptop, off the top of the window. So studying the range
-// meant losing sight of the hand the range is about — the exact thing the
-// panel exists to help you reason over. GTO Wizard solves this by letting the
-// info panel detach into a floating window that hovers beside the table while
-// you keep acting.
-//
-// This shell is the whole mechanism: it renders its children either inline
-// (the previous behaviour, unchanged) or inside a draggable fixed-position
-// card. Both branches keep the same `key`, so AnimatePresence sees one element
-// changing shape rather than one unmounting and another mounting, and the
-// panel's own scroll position and internal state survive the toggle.
-//
-// Deliberately NOT a real browser window (window.open). A popup would be
-// blocked by default on most browsers, would lose every style in this file,
-// could not read React state without a portal bridge, and would be
-// unreachable on mobile. A dragged in-page card gives the same "keep it
-// beside the table" affordance with none of that.
-function InfoPanelShell({
-    panelKey,
-    title,
-    poppedOut,
-    canPop,
-    onTogglePop,
-    padding = '8px 12px',
-    children,
-}) {
-    // The pop / dock control. Rendered in both branches so the panel can always
-    // be put back where it came from.
-    const chrome = (
-        <button
-            type="button"
-            onClick={onTogglePop}
-            aria-pressed={poppedOut}
-            aria-label={poppedOut ? `Dock ${title} panel` : `Pop out ${title} panel`}
-            title={poppedOut
-                ? 'Dock this panel back under the table'
-                : 'Pop this panel out into a floating window you can drag beside the table'}
-            style={{
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 4,
-                color: 'var(--sp-fg-dim)',
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 800,
-                letterSpacing: 1,
-                padding: '2px 6px',
-                textTransform: 'uppercase',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-            }}
-        >
-            {poppedOut ? 'Dock' : 'Pop out'}
-        </button>
-    );
-
-    if (poppedOut) {
-        return (
-            <motion.div
-                key={panelKey}
-                drag
-                dragMomentum={false}
-                // Keep the card inside the window no matter how far it is
-                // thrown. Without this a panel dragged off-screen is
-                // unrecoverable without re-docking blind.
-                dragConstraints={{ left: -600, right: 600, top: -300, bottom: 400 }}
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                style={{
-                    position: 'fixed',
-                    top: 72,
-                    right: 16,
-                    zIndex: 4000,
-                    width: 320,
-                    maxWidth: 'calc(100vw - 32px)',
-                    maxHeight: 'calc(100dvh - 120px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    background: 'rgba(10,12,16,0.97)',
-                    border: '1px solid rgba(0,212,255,0.28)',
-                    borderRadius: 10,
-                    boxShadow: '0 18px 48px rgba(0,0,0,0.6)',
-                    backdropFilter: 'blur(6px)',
-                }}
-            >
-                {/* Title bar doubles as the drag handle. cursor: move is the
-                    only affordance telling a player it can be moved at all. */}
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        padding: '7px 10px',
-                        borderBottom: '1px solid rgba(255,255,255,0.08)',
-                        cursor: 'move',
-                        flexShrink: 0,
-                    }}
-                >
-                    <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.2, textTransform: 'uppercase', color: 'var(--sp-accent-cyan)' }}>
-                        {title}
-                    </span>
-                    {chrome}
-                </div>
-                <div style={{ padding, overflowY: 'auto', flex: 1, minHeight: 0 }}>
-                    {children}
-                </div>
-            </motion.div>
-        );
-    }
-
-    return (
-        <motion.div
-            key={panelKey}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            style={{ padding, background: 'rgba(0,0,0,0.4)', borderTop: '1px solid rgba(255,255,255,0.06)' }}
-        >
-            {/* The pop-out control is hidden where it would be a trap: on a
-                375px screen a floating card covers the felt it is meant to sit
-                beside, so the inline panel is the only sensible layout and
-                offering to detach it would make the page worse. */}
-            {canPop && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
-                    {chrome}
-                </div>
-            )}
-            {children}
         </motion.div>
     );
 }
@@ -1803,10 +2305,28 @@ function UniversalDynamicTable({
        while this component mounts; this one is for the live table.
        Client-only, never at module scope or SSR. */
     const [arenaTheme, setArenaTheme] = React.useState(null);
+    const [arenaAvatarFromAccount, setArenaAvatarFromAccount] = React.useState(null);
+    const [resultModalPeekTable, setResultModalPeekTable] = React.useState(false);
+    const [resultPopupTab, setResultPopupTab] = React.useState('result');
     React.useEffect(() => {
-        setArenaTheme(getClubArenaTheme());
-        return onClubArenaThemeChange(setArenaTheme);
-    }, []);
+        let cancelled = false;
+        setArenaTheme(getClubArenaTheme(gameType));
+        fetchClubArenaThemeFromSupabase(gameType).then((liveTheme) => {
+            if (!cancelled && liveTheme) setArenaTheme(liveTheme);
+        }).catch(() => {});
+        const cachedAvatar = readCachedArenaAvatar();
+        if (cachedAvatar) setArenaAvatarFromAccount(cachedAvatar);
+        fetchClubArenaAvatarFromSupabase().then((liveAvatar) => {
+            if (!cancelled && liveAvatar) setArenaAvatarFromAccount(liveAvatar);
+        }).catch(() => {});
+        const unsubscribe = onClubArenaThemeChange((nextTheme) => {
+            if (!cancelled) setArenaTheme(nextTheme);
+        }, gameType);
+        return () => {
+            cancelled = true;
+            unsubscribe();
+        };
+    }, [gameType]);
     // Synchronous double-grade latch. `selectedAnswer` alone cannot guard the
     // submit path: state reads are per-render, and the timer's expiry callback
     // fires out of setTimeout(0) with the PREVIOUS render's nulls -- so an
@@ -1871,24 +2391,16 @@ function UniversalDynamicTable({
         return null;
     }, [heroName]);
 
-    // HERO'S OWN FACE. The account's chosen avatar wins; the header caches it
-    // under the same localStorage key AvatarContext seeds itself from, so the
-    // felt and the top bar agree on the very first frame with no round-trip.
-    // Falls back to the template's fox. Villains never draw this portrait --
-    // dealSeatAvatars filters it out of their pool.
+    // HERO'S OWN POKER ARENA AVATAR. Always reads the player's Club Arena
+    // poker avatar (profiles.arena_avatar_url) — NEVER the social profile
+    // photo (profiles.avatar_url). Falls back to the Club Arena fox character.
     const heroAvatar = useMemo(() => {
         if (heroAvatarUrl) return heroAvatarUrl;
-        try {
-            if (typeof window === 'undefined') return HERO_DEFAULT_AVATAR;
-            const raw = localStorage.getItem('sp-cached-header-user');
-            if (raw) {
-                const data = JSON.parse(raw);
-                const fresh = !data?._ts || (Date.now() - data._ts) <= 24 * 60 * 60 * 1000;
-                if (fresh && data?.avatar) return data.avatar;
-            }
-        } catch { /* silent fallback */ }
+        if (arenaAvatarFromAccount) return arenaAvatarFromAccount;
+        const cached = readCachedArenaAvatar();
+        if (cached) return cached;
         return HERO_DEFAULT_AVATAR;
-    }, [heroAvatarUrl]);
+    }, [heroAvatarUrl, arenaAvatarFromAccount]);
 
     // Phase 3: RNG Mode state
     const [rngMode, setRngMode] = React.useState(false);
@@ -2164,24 +2676,37 @@ function UniversalDynamicTable({
         return unit ? `${formatted} BB` : formatted;
     }, [displayMode, activeStakesInfo]);
 
-    // H2: Memoize mode bar tabs to prevent re-creates on every render
+    // H2: Memoize mode bar tabs — NEVER expose Settings after an answer
     const MODE_TABS = useMemo(() => [
         { id: 'trainer', icon: '', label: 'Trainer'},
         { id: 'range', icon: '', label: 'Range'},
         { id: 'strategy', icon: '', label: 'Strategy'},
-        { id: 'settings', icon: '', label: 'Settings'},
     ], []);
 
-    // H6: Auto-reset to trainer mode when a new question loads
+    // H6: Auto-reset to trainer mode and fresh popup state when a new question loads
     const prevQRef = useRef(questionNumber);
     useEffect(() => {
         if (questionNumber !== prevQRef.current) {
             prevQRef.current = questionNumber;
             setActiveMode('trainer');
+            setResultPopupTab('result');
+            setResultModalPeekTable(false);
             setSliderSizingBb(null);
             setChosenRaiseInfo(null);
         }
     }, [questionNumber, question?.gameId]);
+
+    // WCAG Escape toggles Peek Table on the post-answer Result Popup Modal
+    useEffect(() => {
+        if (!showFeedback || typeof window === 'undefined') return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setResultModalPeekTable((prev) => !prev);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [showFeedback]);
 
     // ═══ CARD PARSING & PHASE 10 LIVE-PLAY PARITY STATES ═══
     const scenario = question?.scenario || {};
@@ -2326,7 +2851,13 @@ function UniversalDynamicTable({
     }, [rawParsedHeroCards, activeNormalizedVariant, boardCards]);
 
     // ═══ ALL QUESTION DATA EXTRACTION (must be before any hooks that reference these) ═══
-    const questionText = question?.question || question?.text || 'Loading question...';
+    const rawQuestionText = question?.question || question?.text || 'Loading question...';
+    const questionText = useMemo(
+        () => (rawQuestionText && rawQuestionText !== 'Loading question...'
+            ? formatTrainingQuestionPrompt(rawQuestionText)
+            : rawQuestionText),
+        [rawQuestionText],
+    );
     const correctAnswer = question?.correctAnswer || question?.correct || null;
 
     // BUG-A FIX: Fisher-Yates shuffle options per question to eliminate position bias
@@ -5484,49 +6015,46 @@ function UniversalDynamicTable({
                     box-shadow: inset 0 0 0 1px rgba(4,12,20,.2), 0 5px 11px rgba(0,0,0,.66) !important;
                 }
                 .sp-club-gto-actions [data-action] {
-                    border-radius: 12px !important;
+                    border: 1.5px solid transparent !important;
+                    border-radius: 10px !important;
+                    background-origin: border-box !important;
                     height: auto !important;
                     min-height: 64px !important;
-                    box-shadow: inset 0 2px rgba(255,255,255,.24), inset 0 -4px rgba(0,0,0,.32), 0 8px 15px rgba(0,0,0,.5) !important;
-                    text-shadow: 0 2px 2px rgba(0,0,0,.75) !important;
+                    box-shadow: inset 0 1px 0 rgba(255,255,255,.32), inset 0 -3px 5px rgba(0,0,0,.32), 0 6px 14px rgba(0,0,0,.46) !important;
+                    text-shadow: 0 1px 2px rgba(0,0,0,.72) !important;
                 }
                 .sp-club-gto-actions [data-action]:not(:disabled) {
                     color: #fff !important;
                 }
                 .sp-club-gto-actions [data-action='fold']:not(:disabled) {
-                    background: linear-gradient(180deg,#ff4b52,#f00819 56%,#a5000b) !important;
+                    background: linear-gradient(180deg,#ff4b52 0%,#f00819 56%,#a5000b 100%) padding-box, linear-gradient(180deg,#cde7f8 0%,#7ba0bc 38%,#47647a 74%,#8db2cc 100%) border-box !important;
+                    background-origin: border-box !important;
                 }
                 .sp-club-gto-actions [data-action='check']:not(:disabled),
                 .sp-club-gto-actions [data-action='call']:not(:disabled) {
-                    background: linear-gradient(180deg,#1aa2ff,#0879ef 56%,#004aa8) !important;
+                    background: linear-gradient(180deg,#1aa2ff 0%,#0879ef 56%,#004aa8 100%) padding-box, linear-gradient(180deg,#cde7f8 0%,#7ba0bc 38%,#47647a 74%,#8db2cc 100%) border-box !important;
+                    background-origin: border-box !important;
                 }
                 .sp-club-gto-actions [data-action='raise']:not(:disabled),
                 .sp-club-gto-actions [data-action='bet']:not(:disabled) {
-                    background: linear-gradient(180deg,#14df75,#00ad4e 56%,#006d30) !important;
+                    background: linear-gradient(180deg,#14df75 0%,#00ad4e 56%,#006d30 100%) padding-box, linear-gradient(180deg,#cde7f8 0%,#7ba0bc 38%,#47647a 74%,#8db2cc 100%) border-box !important;
+                    background-origin: border-box !important;
                 }
                 .sp-club-gto-actions [data-action='allin']:not(:disabled) {
-                    background: linear-gradient(180deg, #51c9ff 0%, #0873ff 52%, #0648e2 100%) !important;
+                    background: linear-gradient(180deg,#51c9ff 0%,#0873ff 52%,#0648e2 100%) padding-box, linear-gradient(180deg,#cde7f8 0%,#7ba0bc 38%,#47647a 74%,#8db2cc 100%) border-box !important;
+                    background-origin: border-box !important;
                 }
                 .sp-club-gto-actions [data-action='neutral']:not(:disabled) {
-                    background: linear-gradient(180deg,#2563eb 0%,#1d4ed8 56%,#1e3a8a 100%) !important;
+                    background: linear-gradient(180deg,#2563eb 0%,#1d4ed8 56%,#1e3a8a 100%) padding-box, linear-gradient(180deg,#cde7f8 0%,#7ba0bc 38%,#47647a 74%,#8db2cc 100%) border-box !important;
+                    background-origin: border-box !important;
                 }
                 .sp-training-feedback {
                     scrollbar-color: rgba(83, 242, 160, .6) rgba(0, 0, 0, .28);
                     scrollbar-width: thin;
                 }
-                .gto-trainer-container[data-training-visual-state='verdict'] {
-                    /* Not a candidate for clip. This declares overflow-y, so it is a
-                       deliberate scroller, and clip beside a scrolling axis computes
-                       straight back to hidden. Leave the pair as it is. */
-                    overflow-x: hidden !important;
-                    overflow-y: auto !important;
-                }
+                /* Phase 8: Post-answer result is now a centered #SMARTERDESIGN popup modal,
+                   so the poker table stays 100% full-size behind the modal and when peeking. */
                 .gto-trainer-container[data-training-visual-state='verdict'] .sp-club-gto-table-area {
-                    /* Feedback is a review state, not a replacement for the
-                       live table. Preserve the same complete 605:1000 Club
-                       Arena canvas used while answering and scroll the review
-                       below it. Without an explicit basis the flex column
-                       shrank this area to zero on desktop. */
                     flex: 0 0 540px !important;
                     min-height: 540px !important;
                 }
@@ -5542,55 +6070,41 @@ function UniversalDynamicTable({
                         flex: 1 0 380px !important;
                     }
                     .gto-trainer-container[data-training-visual-state='verdict'] .sp-club-gto-table-area {
-                        /* Feedback is a scrollable review state. It must not
-                           steal the felt's flex height and collapse a complete
-                           Club Arena table to a zero-height strip. Keep the
-                           same phone-scale table geometry as action state and
-                           let the explanation continue below it. */
-                        flex: 0 0 min(397px, 102vw) !important;
-                        min-height: min(397px, 102vw) !important;
+                        flex: 1 0 380px !important;
+                        min-height: 380px !important;
                     }
                     .sp-club-gto-question {
                         margin: 4px 6px 3px !important;
                         padding: 7px 9px !important;
-                        border-radius: 6px !important;
+                        border-radius: 10px !important;
                         box-shadow: 0 5px 14px rgba(0,0,0,.48) !important;
                     }
-                    .sp-club-gto-table-area {
-                        background: radial-gradient(circle at 50% 14%,rgba(181,229,243,.18),transparent 24%);
-                    }
                     .sp-club-gto-actions {
-                        gap: 7px !important;
-                        padding-left: 7px !important;
-                        padding-right: 7px !important;
-                        border-top: 2px solid #096be6;
+                        gap: 8px !important;
+                        padding-left: 8px !important;
+                        padding-right: 8px !important;
+                        border-top: 1px solid rgba(134,218,255,0.28);
                         background: linear-gradient(180deg,#12243f,#061226 48%,#02060c);
                         box-shadow: 0 -10px 25px rgba(0,0,0,.65);
                     }
                     .sp-club-gto-actions [data-action] {
                         height: auto !important;
                         min-height: 72px !important;
-                        padding: 10px 12px 8px !important;
+                        padding: 10px 12px !important;
                     }
                     .sp-club-gto-actions [data-action] > span:first-child {
                         max-width: 100%;
                         white-space: normal;
                         overflow-wrap: anywhere;
-                        font-size: clamp(12px, 2.65vw, 12px) !important;
+                        font-size: 15px !important;
                         line-height: 1.08 !important;
                     }
                     .sp-club-gto-mode-bar:not(.is-feedback) {
                         display: none !important;
                     }
-                    .sp-training-next-bar {
-                        align-items: stretch !important;
-                        display: grid !important;
-                        grid-template-columns: repeat(2, minmax(0, 1fr));
-                    }
-                    .sp-training-next-button {
-                        grid-column: 1 / -1;
-                        min-height: 58px;
-                        width: 100%;
+                    .sp-training-result-modal .sp-training-next-bar {
+                        display: flex !important;
+                        flex-direction: column !important;
                     }
                 }
             ` }} />
@@ -5598,211 +6112,25 @@ function UniversalDynamicTable({
             <AnimatePresence>
                 {streakToast && <StreakToast key="streak-toast" message={streakToast} />}
             </AnimatePresence>
-            {/* F14: Classification Flash Banner — null-condition hoisted to the
-                call site so AnimatePresence can run the exit animation; uses
-                computedClassification (the value actually shown in feedback)
-                instead of the raw moveClassification prop. */}
-            <AnimatePresence>
-                {showFeedback && computedClassification && (
-                    <ClassificationFlashBanner
-                        key={`flash-${questionNumber}`}
-                        classification={computedClassification}
-                        evLoss={evLoss}
-                        evLossMeasured={evLossMeasured}
-                        pot={displayPot}
-                        reduceMotion={reduceMotion}
-                    />
-                )}
-            </AnimatePresence>
             {/* F15: Running EV Loss Ticker */}
             <EVLossTicker
                 totalEVLoss={totalSessionEVLoss}
                 measuredEVDecisions={measuredEVDecisions}
                 show={questionNumber > 1}
             />
-            {/* TOP BAR — the template's three zones: a Back pill on the left,
-                the game name centred in cyan, and the session pills plus the
-                player's avatar on the right. The title used to be left-aligned
-                and the only way out of a session was a floating "Quit" chip
-                pinned over the top-left corner of the felt; that chip is gone
-                and this pill is the exit. */}
-            <div style={{ ...styles.topBar, ...(isMobile ? styles.topBarNarrow : null) }}>
-                <div style={styles.topBarLeft}>
-                    {onExit && (
-                        <button
-                            onClick={onExit}
-                            aria-label="Back to Training"
-                            style={{ ...styles.backPill, ...(isNarrow ? styles.backPillNarrow : null) }}
-                        >
-                            <span style={styles.backPillArrow}>←</span>
-                            {/* #48: the words cost 101px of a 375px bar. The arrow
-                                alone is the same control and the aria-label above
-                                still names it for a screen reader. */}
-                            {!isNarrow && 'Back to Training'}
-                        </button>
-                    )}
-                </div>
-                {/* Centred on the BAR, not between its neighbours, so the title
-                    does not drift when the left or right cluster changes width.
-                    #48: absolute centring is only safe while the side clusters
-                    leave the middle free. On a phone they do not, so the title
-                    becomes an ordinary flex child that ellipsizes instead of a
-                    free-floating layer that lands on top of the mode chips. */}
-                <div style={{ ...styles.topBarTitle, ...(isMobile ? styles.topBarTitleNarrow : null) }}>{gameTitle || 'GTO Training'}</div>
-                <div style={{ ...styles.topBarRight, ...(isMobile ? styles.topBarRightNarrow : null) }}>
-                    {/* The MEDIUM difficulty chip and the SOLVER/AI data-source chip
-                        were build diagnostics wearing gameplay HUD clothing: a
-                        player deciding whether to call cannot act on either, and
-                        both cost a slot in the busiest row on screen. Gone.
-
-                        RNG and TRAIN/STUDY are real session modes, so they stay -
-                        but folded in here as two lit switches instead of owning a
-                        full-width strip of their own further down. Lit means on;
-                        the word "OFF" no longer has to be printed to say nothing
-                        is happening. */}
-                    <div style={styles.modeGroup} role="group" aria-label="Session modes">
-                        <button
-                            data-compact
-                            disabled={!rngAvailable}
-                            onClick={() => {
-                                if (solverFrequencyVerified) setRngMode(v => !v);
-                            }}
-                            aria-pressed={rngMode}
-                            title={!rngAvailable ? 'RNG Requires A Signed Solver Hand' : (rngMode ? 'RNG on - the drill rolls a die for mixed strategies' : 'RNG off')}
-                            style={{ ...styles.modeButton, ...(rngMode ? styles.modeButtonRng : null), opacity: rngAvailable ? 1 : .4, cursor: rngAvailable ? 'pointer' : 'not-allowed' }}
-                        >
-                            RNG
-                        </button>
-                        {/* GTOW parity #38 — the High/Low switch only exists while the
-                            dice does. Showing a dead mode selector next to a mode that
-                            is off is how a control panel starts lying to the player. */}
-                        {rngMode && (
-                            <button
-                                data-compact
-                                onClick={() => setRngHighLow(v => (v === 'low' ? 'high' : 'low'))}
-                                aria-pressed={rngHighLow === 'high'}
-                                aria-label={`Randomiser direction: ${rngTheme.label}`}
-                                title={rngHighLow === 'high'
-                                    ? 'High - the first action occupies the TOP of the 1-100 dial'
-                                    : 'Low - the first action occupies the BOTTOM of the 1-100 dial'}
-                                style={{
-                                    ...styles.modeButton,
-                                    color: rngTheme.fg,
-                                    background: rngTheme.soft,
-                                    borderColor: rngTheme.strong,
-                                }}
-                            >
-                                {rngTheme.label}
-                            </button>
-                        )}
-                    </div>
-                                        {/* Multi-Street Progress Indicator — GTO Wizard style */}
-                    {isMultiStreetActive && (
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.8 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            style={{
-                                display: 'flex', alignItems: 'center', gap: 3,
-                                padding: '2px 8px',
-                                borderRadius: 6,
-                                background: 'rgba(255,255,255,0.04)',
-                                border: '1px solid rgba(255,255,255,0.08)',
-                            }}
-                        >
-                            {['flop', 'turn', 'river'].map((st, idx) => {
-                                const isActive = currentStreet === st;
-                                const isPast = ['flop', 'turn', 'river'].indexOf(currentStreet) > idx;
-                                const streetColors = {
-                                    flop: 'var(--sp-accent-green)', turn: 'var(--sp-accent-orange)', river: 'var(--sp-accent-red)',
-                                };
-                                const color = streetColors[st];
-                                return (
-                                    <React.Fragment key={st}>
-                                        {idx > 0 && (
-                                            <div style={{
-                                                width: 8, height: 1,
-                                                background: isPast ? color : 'rgba(255,255,255,0.1)',
-                                            }} />
-                                        )}
-                                        <div style={{
-                                            width: isActive ? 'auto' : 6,
-                                            height: 6,
-                                            borderRadius: isActive ? 4 : '50%',
-                                            padding: isActive ? '0 5px' : 0,
-                                            fontSize: 12,
-                                            fontWeight: 'bold',
-                                            letterSpacing: 0.8,
-                                            lineHeight: '6px',
-                                            textTransform: 'uppercase',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            background: isActive ? `${color}22` : isPast ? color : 'rgba(255,255,255,0.1)',
-                                            color: isActive ? color : 'transparent',
-                                            border: isActive ? `1px solid ${color}66` : 'none',
-                                            transition: 'all 0.3s ease',
-                                        }}>
-                                            {isActive ? st.charAt(0).toUpperCase() + st.slice(1) : ''}
-                                        </div>
-                                    </React.Fragment>
-                                );
-                            })}
-                        </motion.div>
-                    )}
-                    {/* GOLD PILL — the template's former XP slot. XP has been
-                        removed from Training because diamonds are the platform's
-                        only reward currency. The two pills carry real session numbers in
-                        the template's treatment: score in gold, accuracy in
-                        cyan. */}
-                    <div style={styles.xpPill}>
-                        <span style={styles.xpPillIcon}>◆</span>
-                        <span style={{ ...styles.xpPillValue, color: scoreColor }}>{formatSignedScore(gtowScore)}</span>
-                        {/* #48: the caption is a label for a number that already
-                            carries a gold diamond and a signed percentage. On a
-                            phone that redundancy costs the avatar its slot. */}
-                        {!isNarrow && <span style={styles.pillCaption}>SCORE</span>}
-                    </div>
-                    {/* CYAN PILL — the template's diamonds slot. Streak lives on
-                        in the session rail and the toast; the question counter
-                        moved to the "Question N of M" pill at the lower right of
-                        the felt, where the template puts it. */}
-                    {questionNumber > 1 && (() => {
-                        const accColor = gtowAccuracy >= 80 ? 'var(--sp-accent-green)' : gtowAccuracy >= 60 ? 'var(--sp-accent-amber)' : 'var(--sp-accent-red)';
-                        return (
-                            <div style={styles.gemPill}>
-                                <span style={styles.gemPillIcon}>◇</span>
-                                <span style={{ ...styles.xpPillValue, color: accColor }}>{gtowAccuracy}%</span>
-                                {!isNarrow && <span style={styles.pillCaption}>ACC</span>}
-                            </div>
-                        );
-                    })()}
-                    {/* PLAYER AVATAR — same portrait component the seats use, so
-                        a missing asset degrades to a monogram disc instead of a
-                        broken image.
-                        #48: dropped on a phone. It is the only purely decorative
-                        item in the bar — hero's portrait is already on the felt
-                        at the hero seat — and it was the element being pushed off
-                        the right edge, so removing it is what buys the rest of
-                        the cluster room to fit rather than to overflow. */}
-                    {!isNarrow && (
-                        <div style={styles.topBarAvatar}>
-                            <SeatAvatar src={heroAvatar} label={playerName || 'HERO'} fontSize={13} />
-                        </div>
-                    )}
-                </div>
-            </div>
+            {/* Secondary header removed per #SMARTERDESIGN Arena layout — Global Header
+                owns navigation, while Score & RNG live cleanly in the slim drill bar below. */}
 
             {/* ═══ THE QUESTION ═══════════════════════════════════════════
-                Full-width panel directly under the top bar: near-black fill,
-                cyan border with an outer glow, large bold white centred text.
-                It is ABOVE the table, not floating over the felt -- which is
-                where it lived until now, at 15px, on top of the top row of
-                seats. This is the single most important thing on screen. */}
+                Full-width panel directly under the Global Header: crisp Title Case,
+                spelled-out positions, high-contrast centered text. */}
             {(contextString || (questionText && questionText !== 'Loading question...')) && (
                 <div className="sp-club-gto-question" style={{ ...styles.questionPanel, ...m.questionPanel }}>
                     {questionText && questionText !== 'Loading question...' && (
                         <div style={styles.questionPanelText}>{questionText}</div>
                     )}
                     {contextString && (
-                        <div style={styles.questionPanelContext}>{contextString}</div>
+                        <div style={styles.questionPanelContext}>{formatTrainingQuestionPrompt(contextString)}</div>
                     )}
                 </div>
             )}
@@ -5969,11 +6297,13 @@ function UniversalDynamicTable({
                                     aria-pressed={customizeOpen}
                                     onClick={() => setCustomizeOpen((prev) => !prev)}
                                     style={{
-                                        padding: '2px 8px',
-                                        borderRadius: 4,
+                                        padding: '4px 10px',
+                                        borderRadius: 6,
                                         fontSize: 12,
                                         fontWeight: 700,
                                         cursor: 'pointer',
+                                        whiteSpace: 'nowrap',
+                                        flexShrink: 0,
                                         border: customizeOpen ? '1px solid #56d8ff' : '1px solid #688299',
                                         background: customizeOpen ? 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)' : 'rgba(255,255,255,0.06)',
                                         color: '#f2f7ff',
@@ -5986,10 +6316,12 @@ function UniversalDynamicTable({
                                 <span
                                     data-preset-active-summary="true"
                                     style={{
-                                        padding: '2px 7px',
-                                        borderRadius: 4,
+                                        padding: '3px 8px',
+                                        borderRadius: 5,
                                         fontSize: 12,
                                         fontWeight: 700,
+                                        whiteSpace: 'nowrap',
+                                        flexShrink: 0,
                                         color: '#bdd0e2',
                                         border: '1px solid rgba(104, 130, 153, 0.35)',
                                         background: 'rgba(10, 24, 41, 0.65)',
@@ -6172,6 +6504,46 @@ function UniversalDynamicTable({
                             >
                                 {displayInChips ? `Chips (${activeStakesInfo.stakesLabel})` : 'BB'}
                             </button>
+                            <button
+                                type="button"
+                                data-allow-small="true"
+                                data-compact="true"
+                                disabled={!rngAvailable}
+                                onClick={() => {
+                                    if (solverFrequencyVerified) setRngMode((v) => !v);
+                                }}
+                                aria-pressed={rngMode}
+                                title={!rngAvailable ? 'RNG Requires A Signed Solver Hand' : (rngMode ? 'RNG On' : 'RNG Off')}
+                                style={{
+                                    padding: '2px 8px',
+                                    borderRadius: 4,
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: rngAvailable ? 'pointer' : 'not-allowed',
+                                    opacity: rngAvailable ? 1 : 0.4,
+                                    border: rngMode ? `1px solid ${rngTheme.strong}` : '1px solid rgba(255,255,255,0.16)',
+                                    background: rngMode ? rngTheme.soft : 'rgba(255,255,255,0.05)',
+                                    color: rngMode ? rngTheme.fg : '#cbd5e1',
+                                }}
+                            >
+                                RNG
+                            </button>
+                            <span
+                                style={{
+                                    marginLeft: 'auto',
+                                    padding: '2px 8px',
+                                    borderRadius: 999,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    color: scoreColor,
+                                    border: '1px solid rgba(134, 218, 255, 0.28)',
+                                    background: 'rgba(6, 18, 32, 0.72)',
+                                    fontVariantNumeric: 'tabular-nums',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                {formatSignedScore(gtowScore)}
+                            </span>
                         </div>
 
                         {!presetOnly && <details
@@ -7628,6 +8000,12 @@ function UniversalDynamicTable({
                         {/* TABLE AREA - Center */}
             <div className="sp-club-gto-table-area" style={{
                 ...styles.tableArea,
+                ...(arenaTheme?.fromCache && arenaTheme?.backgroundLayers ? {
+                    backgroundImage: arenaTheme.backgroundLayers,
+                    backgroundSize: 'cover, cover, cover, auto, cover',
+                    backgroundRepeat: 'no-repeat, no-repeat, no-repeat, repeat, no-repeat',
+                    backgroundPosition: 'center',
+                } : null),
                 // Reserve head clearance so top-row seats (MP / HJ / SB / BB) never clip
                 // against the upper table edge on either desktop or mobile.
                 paddingTop: isMobile ? 34 : 20,
@@ -7693,8 +8071,8 @@ function UniversalDynamicTable({
                     zIndex: 5,
                     pointerEvents: 'none',
                 }}>
-                    {/* Settings Gear — upper right of the table area */}
-                    {onConfigClick && (
+                    {/* Settings Gear — upper right of the table area (hidden on post-answer verdict) */}
+                    {onConfigClick && !showFeedback && (
                         <button
                             onClick={onConfigClick}
                             style={{
@@ -7755,23 +8133,28 @@ function UniversalDynamicTable({
                     className="sp-club-gto-table"
                     data-training-table="true"
                     data-training-table-shape={playerCount <= 6 ? 'small-ring' : 'full-ring'}
-                    style={{ ...styles.basicTable, ...clubTableBox }}
+                    data-club-arena-saved-table={arenaTheme?.tableId || 'classic_green'}
+                    style={{
+                        ...styles.basicTable,
+                        ...clubTableBox,
+                        background: `transparent url("${(arenaTheme?.fromCache && arenaTheme?.feltUrl) ? arenaTheme.feltUrl : '/hub/club-arena/assets/skin_carbon_ion-CEYiGucA-v6.png'}") center / 100% 100% no-repeat`,
+                    }}
                 >
 
-                {/* THE FELT — inset into the rail above. Purely decorative and
-                    pointer-transparent; every seat, chip and card is drawn on
-                    top of it in the same percentage coordinate space. */}
+                {/* THE FELT — inset into the rail above. When the player has a saved
+                    Club Arena table theme, let their exact table art shine through
+                    without tinting over it. */}
                 <div
                     data-training-felt-theme={feltTheme}
                     style={{
                         ...styles.feltSurface,
                         inset: ui(15),
-                        ...(feltTheme === 'emerald'
-                            ? { background: 'radial-gradient(ellipse at 50% 42%, rgba(16, 185, 129, 0.22) 0%, rgba(5, 80, 58, 0.14) 55%, transparent 80%)' }
-                            : feltTheme === 'sapphire'
-                                ? { background: 'radial-gradient(ellipse at 50% 42%, rgba(14, 165, 233, 0.24) 0%, rgba(12, 74, 110, 0.15) 55%, transparent 80%)' }
-                                : feltTheme === 'crimson'
-                                    ? { background: 'radial-gradient(ellipse at 50% 42%, rgba(225, 29, 72, 0.22) 0%, rgba(110, 18, 42, 0.14) 55%, transparent 80%)' }
+                        ...(!arenaTheme?.fromCache && feltTheme === 'emerald'
+                            ? { background: 'radial-gradient(ellipse at 50% 42%, rgba(16, 185, 129, 0.16) 0%, rgba(5, 80, 58, 0.1) 55%, transparent 80%)' }
+                            : !arenaTheme?.fromCache && feltTheme === 'sapphire'
+                                ? { background: 'radial-gradient(ellipse at 50% 42%, rgba(14, 165, 233, 0.2) 0%, rgba(12, 74, 110, 0.12) 55%, transparent 80%)' }
+                                : !arenaTheme?.fromCache && feltTheme === 'crimson'
+                                    ? { background: 'radial-gradient(ellipse at 50% 42%, rgba(225, 29, 72, 0.18) 0%, rgba(110, 18, 42, 0.12) 55%, transparent 80%)' }
                                     : null),
                     }}
                 />
@@ -8330,11 +8713,12 @@ function UniversalDynamicTable({
                         if (!amount || amount <= 0) return null;
                         // Only seats actually shown on the felt get chips.
                         const isHeroSeat = index === heroSeatIndex;
-                        // Same alias-aware match as the seat block above --
-                        // a chip must not be hidden (or shown) by a name the
-                        // ring spells differently than the history does.
+                        // Always show posted Small Blind (0.5 BB) and Big Blind (1 BB)
+                        // chips on preflop scenarios in addition to Hero/Villain/actors.
+                        const isPreflopBlindSeat = isPreflopStreet && (seat.name === 'SB' || seat.name === 'BB' || seat.name === 'BTN/SB');
                         const shown = isHeroSeat
                             || index === villainSeatIndex
+                            || isPreflopBlindSeat
                             || actionHistory.some(
                                 (a) => positionSeatIndex(a?.position, playerCount) === index
                             );
@@ -8897,7 +9281,11 @@ function UniversalDynamicTable({
                     return { id, label: text, bb: Math.max(minRaiseBb, Math.min(maxRaiseBb, estBb)) };
                 }).filter(Boolean);
 
-                if (aggressiveOptions.length === 0) return null;
+                const nonAllInAggressive = aggressiveOptions.filter(
+                    (opt) => !/\b(?:all[- ]?in|shove|jam|push)\b/i.test(String(opt.label || '').trim())
+                );
+                const isDiscreteBinaryOrMultiChoice = (displayOptions || []).length <= 2 || nonAllInAggressive.length === 0;
+                if (aggressiveOptions.length === 0 || isDiscreteBinaryOrMultiChoice) return null;
 
                 const isPreflop = streetLabel === 'PREFLOP';
                 const presets = isPreflop
@@ -9293,8 +9681,10 @@ function UniversalDynamicTable({
                 })}
             </div>
 
-            {/* F4: MODE SWITCHING BAR — Bottom toolbar */}
-            <div className={`sp-club-gto-mode-bar${showFeedback ? ' is-feedback' : ''}`} style={styles.modeBar}>
+            {/* F4: MODE SWITCHING BAR — Hidden inline because Result / Range / Strategy
+                now live inside the centered #SMARTERDESIGN Result Popup Modal (never shrinking
+                the table and never exposing Settings after an answer). */}
+            <div className={`sp-club-gto-mode-bar${showFeedback ? ' is-feedback' : ''}`} style={{ ...styles.modeBar, display: 'none' }}>
                 {MODE_TABS.map(mode => (
                     <button
                         key={mode.id}
@@ -9322,423 +9712,262 @@ function UniversalDynamicTable({
                 ))}
             </div>
 
-            {/* F4: mode panels — single AnimatePresence wrapper so their
-                exit={{...}} props actually animate on unmount */}
-            <AnimatePresence>
-            {/* F4: RANGE MODE — Show range grid when mode is active */}
-            {/* GTOW parity #36: no `!showFeedback` gate. The info panel is most
-                useful immediately after you act. */}
-            {showFeedback && activeMode === 'range' && (() => {
-                try {
-                    return (
-                        <InfoPanelShell
-                            key="mode-panel-range"
-                            panelKey="mode-panel-range"
-                            title="Range"
-                            poppedOut={panelPoppedOut}
-                            canPop={!isMobile}
-                            onTogglePop={togglePanelPopOut}
-                            padding="8px 12px"
-                        >
-                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-dim)', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 4, textAlign: 'center' }}>
-                                Range Matrix {heroCards?.length === 2 && <span style={{ color: 'var(--sp-accent-cyan)' }}>• {heroCards.join('')}</span>}
-                            </div>
-                            {/* GTOW parity #35: this used to build
-                                `{ [actionId]: freq }` from computedFrequencies —
-                                a flat, action-keyed object. RangeGrid indexes
-                                its gridData by HAND notation, so every one of
-                                the 169 cells came back undefined and the matrix
-                                rendered blank. The real per-hand matrix is the
-                                solver's rawFrequencies; buildRangeGridData owns
-                                the transpose for the whole app. */}
-                            {rangeModeGrid ? (
-                                <div data-matrix-provenance="solver-raw-frequencies">
-                                    <div style={{ fontSize: 12, color: '#6ee7b7', textAlign: 'center', marginBottom: 4, fontWeight: 700 }}>
-                                        Provenance: Authoritative Solver Node Frequencies
-                                    </div>
-                                    <RangeGrid
-                                        gridData={rangeModeGrid.gridData}
-                                        actions={rangeModeGrid.actions}
-                                        cellSize={18}
-                                        heroHand={rangeModeGrid.heroHand}
-                                        compact={true}
-                                        handEVs={rangeModeGrid.handEVs}
-                                        showEVOverlay={Boolean(rangeModeGrid.handEVs)}
-                                        classificationData={rangeClassification}
-                                        actionPresentation={rangeModeGrid.actionPresentation}
-                                    />
-                                </div>
-                            ) : (
-                                <div data-matrix-provenance="positional-gto-reference" style={{ padding: '4px 4px 8px' }}>
-                                    <div style={{ fontSize: 12, color: 'var(--sp-fg-muted)', textAlign: 'center', marginBottom: 6 }}>
-                                        Positional 13×13 Hand Matrix (Reference Range - Not Solver-Exact) • Hero Subset Highlighted ({fq?.scenario?.brainEvaluation?.primaryTwoCardSubset || handNotationFromCards(fq?.heroCards || heroCards) || 'Hero'})
-                                    </div>
-                                    <div
-                                        data-training-reference-matrix="true"
-                                        data-matrix-provenance="positional-gto-reference"
-                                        style={{
-                                            display: 'grid',
-                                            gridTemplateColumns: 'repeat(13, minmax(0, 1fr))',
-                                            gap: 1.5,
-                                            maxWidth: 312,
-                                            margin: '0 auto',
-                                        }}
-                                    >
-                                        {['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'].map((r1, ri) =>
-                                            ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'].map((r2, ci) => {
-                                                const cellHand = ri === ci ? `${r1}${r2}` : (ri < ci ? `${r1}${r2}s` : `${r2}${r1}o`);
-                                                const activeHeroHand = fq?.scenario?.brainEvaluation?.primaryTwoCardSubset || handNotationFromCards(fq?.heroCards || heroCards);
-                                                const isHeroCell = activeHeroHand === cellHand;
-                                                const isPair = ri === ci;
-                                                const isSuited = ri < ci;
-                                                return (
-                                                    <div
-                                                        key={cellHand}
-                                                        title={cellHand}
-                                                        style={{
-                                                            height: 18,
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center',
-                                                            fontSize: 8.5,
-                                                            fontWeight: isHeroCell ? 900 : 600,
-                                                            borderRadius: 2,
-                                                            color: isHeroCell ? '#ffffff' : 'rgba(255,255,255,0.68)',
-                                                            background: isHeroCell
-                                                                ? 'rgba(0, 212, 255, 0.42)'
-                                                                : isPair
-                                                                    ? 'rgba(86, 216, 255, 0.16)'
-                                                                    : isSuited
-                                                                        ? 'rgba(34, 197, 94, 0.12)'
-                                                                        : 'rgba(255, 255, 255, 0.04)',
-                                                            border: isHeroCell
-                                                                ? '1.5px solid #00d4ff'
-                                                                : '1px solid rgba(255,255,255,0.06)',
-                                                        }}
-                                                    >
-                                                        {cellHand}
-                                                    </div>
-                                                );
-                                            })
-                                        )}
-                                    </div>
-                                </div>
-                            )}
-                        </InfoPanelShell>
-                    );
-                } catch (err) {
-                    console.warn('[UDT] Range panel render error:', err.message);
-                    return null;
-                }
-            })()}
+            {/* PHASE 8: Centered #SMARTERDESIGN Result Popup Modal (over full-size unshrunk table) */}
+            {showFeedback && (() => {
+                const verdictCorrect = computedClassification === 'best' || computedClassification === 'correct';
+                const selectedText = options.find(o => o.id === selectedAnswer)?.text || selectedAnswer || 'No Answer';
+                const correctText = options.find(o => o.id === effectiveCorrectAnswer)?.text || effectiveCorrectAnswer || 'Not Available';
+                const brainMeta = fq?.brainEvaluation || fq?.scenario?.brainEvaluation || question?.scenario?.brainEvaluation || null;
+                const rawCoachingCandidate = fq?.explanation || explanation || '';
+                const safeCoachingText = rawCoachingCandidate && explanationMatchesScenario(rawCoachingCandidate, fScenario)
+                    ? rawCoachingCandidate
+                    : '';
+                const coachingText = safeCoachingText || `The best play in this spot is ${correctText}.`;
+                const activeHeroHandNotation = fq?.scenario?.brainEvaluation?.primaryTwoCardSubset || handNotationFromCards(fq?.heroCards || heroCards) || '';
 
-            {/* F4: STRATEGY MODE — Show full strategy analysis */}
-            {showFeedback && activeMode === 'strategy' && panelStrategy.frequencies && Array.isArray(panelStrategy.options) && panelStrategy.options.length > 0 && (() => {
-                try {
-                    return (
-                        <InfoPanelShell
-                            key="mode-panel-strategy"
-                            panelKey="mode-panel-strategy"
-                            title="Strategy"
-                            poppedOut={panelPoppedOut}
-                            canPop={!isMobile}
-                            onTogglePop={togglePanelPopOut}
-                            padding="10px 14px"
-                        >
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 6 }}>
-                                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-dim)', letterSpacing: 1.2, textTransform: 'uppercase' }}>
-                                    {strategyMix ? 'GTO Strategy Distribution' : 'Strategy'}
-                                </div>
-                                {/* GTOW parity #31 — same provenance badge as the
-                                    Action mix strip. The Strategy tab is the surface
-                                    a player studies hardest, so it is the last place
-                                    an estimate should be able to pass as solved. */}
-                                <span
-                                    title={frequencySource.title}
-                                    style={{
-                                        fontSize: 12, fontWeight: 800, letterSpacing: 1,
-                                        color: frequencySource.fg,
-                                        background: frequencySource.bg,
-                                        border: `1px solid ${frequencySource.border}`,
-                                        borderRadius: 4, padding: '1px 6px',
-                                        whiteSpace: 'nowrap', flexShrink: 0,
-                                    }}
-                                >
-                                    {frequencySource.label}
+                const customSizingNode = chosenRaiseInfo ? (
+                    <div
+                        data-custom-sizing-disclosure="true"
+                        data-chosen-raise-bb={String(chosenRaiseInfo.chosenSizingBb)}
+                        data-chosen-raise-chips={String(chosenRaiseInfo.chosenSizingChips)}
+                        data-graded-raise-bb={String(chosenRaiseInfo.gradedSizingBb)}
+                        data-graded-raise-chips={String(chosenRaiseInfo.gradedSizingChips)}
+                        data-graded-option-label={chosenRaiseInfo.gradedOptionLabel}
+                        data-exact-size-ev-bb={String(chosenRaiseInfo.exactSizeEvEstimateBb)}
+                        style={{
+                            width: '100%',
+                            padding: '8px 10px',
+                            borderRadius: 9,
+                            background: 'rgba(134, 218, 255, 0.08)',
+                            border: '1px solid rgba(134, 218, 255, 0.35)',
+                            fontSize: 12,
+                            color: '#86daff',
+                            lineHeight: 1.45,
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontWeight: 700 }}>
+                            <span>Chosen: {formatTableAmount(chosenRaiseInfo.chosenSizingBb)} ({chosenRaiseInfo.potFractionPct}% Pot)</span>
+                            <span>Reference: {chosenRaiseInfo.gradedOptionLabel} ({formatTableAmount(chosenRaiseInfo.gradedSizingBb)})</span>
+                        </div>
+                        <div style={{ marginTop: 3, color: '#e2e8f0', fontWeight: 500 }}>{chosenRaiseInfo.exactSizeVerdict}</div>
+                    </div>
+                ) : null;
+
+                const studyToolsNode = (
+                    <>
+                        {!presetOnly && brainMeta && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(14, 165, 233, 0.2)', color: '#7dd3fc', fontWeight: 700, fontSize: 12 }}>
+                                    HORSE BRAIN GTO: {brainMeta.engineModule}
                                 </span>
-                            </div>
-                            {strategyMix ? panelStrategy.options.slice(0, 9).map(opt => {
-                                if (!opt) return null;
-                                const optId = opt?.id || opt;
-                                const text = typeof opt === 'string' ? opt : (opt?.text || opt?.label || 'Option');
-                                const freq = strategyMix[optId];
-                                const actionType = detectActionType(text);
-                                const barColor = ACTION_COLORS[actionType]?.border || 'var(--sp-fg-dim)';
-                                return (
-                                    <div key={optId} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                                        <div style={{ width: 60, fontSize: 12, fontWeight: 600, color: barColor, textAlign: 'right' }}>{text}</div>
-                                        <div style={{ flex: 1, height: 8, background: 'rgba(255,255,255,0.05)', borderRadius: 4, overflow: 'hidden' }}>
-                                            <motion.div
-                                                initial={{ width: 0 }}
-                                                animate={{ width: `${freq}%` }}
-                                                transition={{ duration: 0.6, ease: 'easeOut' }}
-                                                style={{ height: '100%', background: barColor, borderRadius: 4 }}
-                                            />
-                                        </div>
-                                        <div style={{ width: 36, fontSize: 12, fontWeight: 800, color: 'var(--sp-fg)', textAlign: 'right', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>{freq}%</div>
-                                    </div>
-                                );
-                            }) : <p>Solver Frequencies Unavailable For This Drill.</p>}
-
-                            {/* ═══ HAND-CLASS STRATEGY (GTOW parity #36) ═══
-                                The bars above answer "what do I do with THIS
-                                hand", which the felt already answers. This is
-                                the range-level question the Strategy tab exists
-                                for: what does each class of hand do here. */}
-                            {handClassStrategy && (
-                                <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-                                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-dim)', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 6, textAlign: 'center' }}>
-                                        By Hand Class
-                                        <span style={{ marginLeft: 6, color: 'var(--sp-fg-muted)', fontWeight: 600, letterSpacing: 0 }}>
-                                            {handClassStrategy.totalCombos} Combos
-                                        </span>
-                                    </div>
-                                    {handClassStrategy.rows.map(row => (
-                                        <div key={row.key} style={{ marginBottom: 5 }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}>
-                                                <span style={{ fontWeight: 700, color: 'var(--sp-fg)' }}>{row.label}</span>
-                                                <span style={{ color: 'var(--sp-fg-dim)', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
-                                                    {row.share}% Of Range
-                                                </span>
-                                            </div>
-                                            {/* One stacked bar per class: the
-                                                whole width is that class, split
-                                                by what the solver does with it. */}
-                                            <div style={{ display: 'flex', height: 7, borderRadius: 4, overflow: 'hidden', background: 'rgba(255,255,255,0.05)' }}>
-                                                {panelStrategy.options.slice(0, 9).map(opt => {
-                                                    const optId = opt?.id || opt;
-                                                    const pct = row.mix[optId] || 0;
-                                                    if (pct <= 0) return null;
-                                                    const text = typeof opt === 'string' ? opt : (opt?.text || opt?.label || '');
-                                                    const c = ACTION_COLORS[detectActionType(text)]?.border || 'var(--sp-fg-dim)';
-                                                    return (
-                                                        <div
-                                                            key={optId}
-                                                            title={`${text} ${pct}%`}
-                                                            style={{ width: `${pct}%`, background: c }}
-                                                        />
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-                                    ))}
-                                    {/* Say what the data cannot resolve rather
-                                        than letting the omission read as a
-                                        finding. See handClassStrategy.js. */}
-                                    {handClassStrategy.suitedNote && (
-                                        <div style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--sp-fg-muted)', marginTop: 6 }}>
-                                            {handClassStrategy.suitedNote}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </InfoPanelShell>
-                    );
-                } catch (err) {
-                    console.warn('[UDT] Strategy panel render error:', err.message);
-                    return null;
-                }
-            })()}
-
-            {/* F4: SETTINGS MODE */}
-            {activeMode === 'settings' && (() => {
-                try {
-                    return (
-                        <motion.div
-                            key="mode-panel-settings"
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            style={{ padding: '10px 14px', background: 'rgba(0,0,0,0.4)', borderTop: '1px solid rgba(255,255,255,0.06)' }}
-                        >
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                <button disabled={!rngAvailable} onClick={() => rngAvailable && setRngMode(!rngMode)} style={{ ...styles.settingsBtn, opacity: rngAvailable ? 1 : .45 }}>
-                                    {!rngAvailable ? 'RNG Requires A Signed Solver Hand' : (rngMode ? '◆ RNG Mode: ON': '◆ RNG Mode: OFF')}
-                                </button>
-                                {rngMode && (
-                                    <button
-                                        onClick={() => setRngHighLow(v => (v === 'low' ? 'high' : 'low'))}
-                                        style={{ ...styles.settingsBtn, color: rngTheme.fg, borderColor: rngTheme.strong }}
-                                    >
-                                        {rngHighLow === 'high' ? '◆ Dial: HIGH (first action at 100)' : '◆ Dial: LOW (first action at 1)'}
-                                    </button>
-                                )}
-                                <button
-                                    data-training-four-color-toggle="true"
-                                    onClick={toggleFourColorDeck}
-                                    style={{
-                                        ...styles.settingsBtn,
-                                        color: fourColorDeck ? 'var(--sp-accent-cyan)' : 'var(--sp-fg)',
-                                        borderColor: fourColorDeck ? 'rgba(0,212,255,0.4)' : 'rgba(255,255,255,0.1)',
-                                    }}
-                                >
-                                    {fourColorDeck ? '♠♥♦♣ 4-Color Deck: ON' : '♠♥♦♣ 4-Color Deck: OFF'}
-                                </button>
-                                <button
-                                    data-training-felt-theme-toggle="true"
-                                    onClick={cycleFeltTheme}
-                                    style={styles.settingsBtn}
-                                >
-                                    {`◆ Club Arena Felt: ${feltTheme.charAt(0).toUpperCase() + feltTheme.slice(1)}`}
-                                </button>
-                                <button
-                                    type="button"
-                                    data-training-display-mode-toggle="true"
-                                    data-display-toggle-source="settings"
-                                    data-unit-toggle-entry="settings"
-                                    data-display-unit={displayInChips ? 'CHIPS' : 'BB'}
-                                    data-display-mode={displayMode}
-                                    aria-label="Toggle Display Units Settings"
-                                    onClick={handleToggleDisplayUnit}
-                                    style={{
-                                        ...styles.settingsBtn,
-                                        color: displayInChips ? '#86daff' : 'var(--sp-fg)',
-                                        borderColor: displayInChips ? 'rgba(134,218,255,0.4)' : 'rgba(255,255,255,0.1)',
-                                    }}
-                                >
-                                    {displayInChips ? `◆ Stack & Pot Units: CHIPS (${activeStakesInfo.stakesLabel})` : '◆ Stack & Pot Units: Big Blinds (BB)'}
-                                </button>
-                                {onExit && (
-                                    <button onClick={onExit} style={{ ...styles.settingsBtn, color: 'var(--sp-accent-red)', borderColor: 'rgba(239,68,68,0.3)' }}>
-                                         Quit Session
-                                    </button>
+                                {brainMeta.madeHandCategory && (
+                                    <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(16, 185, 129, 0.2)', color: '#6ee7b7', fontWeight: 700, fontSize: 12 }}>
+                                        Hand: {brainMeta.madeHandCategory}
+                                    </span>
                                 )}
                             </div>
-                        </motion.div>
-                    );
-                } catch (err) {
-                    console.warn('[UDT] Settings panel render error:', err.message);
-                    return null;
-                }
-            })()}
-            </AnimatePresence>
-
-            {/* INLINE FEEDBACK — Table stays visible, results shown below action bar */}
-            {showFeedback && (
-                <motion.div
-                    className="sp-training-feedback"
-                    data-training-feedback="verdict"
-                    data-correct-action={effectiveCorrectAnswer}
-                    data-selected-action={selectedAnswer}
-                    initial={reduceMotion ? false : { opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 22, stiffness: 300 }}
-                    style={styles.feedbackInline}
-                >
-                    {(() => {
-                        const verdictCorrect = computedClassification === 'best' || computedClassification === 'correct';
-                        const verdictColor = verdictCorrect ? '#53f2a0' : '#ff6670';
-                        const selectedText = options.find(o => o.id === selectedAnswer)?.text || selectedAnswer || 'No Answer';
-                        const correctText = options.find(o => o.id === effectiveCorrectAnswer)?.text || effectiveCorrectAnswer || 'Not Available';
-                        return (
+                        )}
+                        {!isMultiStreetActive && lastQuestionRef.current && (
                             <div
-                                role="status"
-                                aria-live="assertive"
-                                aria-atomic="true"
+                                data-replay-vs-archetype-strip="true"
+                                data-active-replay-archetype={villainNodeLockProfile}
                                 style={{
-                                    width: '100%',
-                                    padding: '14px clamp(12px, 3vw, 22px)',
-                                    background: 'linear-gradient(145deg, rgba(24,39,52,.98), rgba(5,11,19,.98) 58%, rgba(1,4,8,.98))',
-                                    border: `2px solid ${verdictCorrect ? 'rgba(83,242,160,.72)' : 'rgba(255,102,112,.78)'}`,
-                                    boxShadow: `inset 0 1px rgba(255,255,255,.24), inset 0 -10px 24px rgba(0,0,0,.48), 0 8px 26px ${verdictCorrect ? 'rgba(28,222,128,.18)' : 'rgba(255,55,75,.20)'}`,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    flexWrap: 'wrap',
+                                    gap: 6,
+                                    padding: '6px 8px',
+                                    borderRadius: 8,
+                                    background: 'rgba(13, 32, 54, 0.72)',
+                                    border: '1px solid rgba(134, 218, 255, 0.28)',
                                 }}
                             >
-                                <div style={{
-                                    color: verdictColor,
-                                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
-                                    fontSize: 'clamp(26px, 5vw, 38px)',
-                                    fontWeight: 950,
-                                    letterSpacing: 3,
-                                    lineHeight: 1,
-                                    textAlign: 'center',
-                                    textShadow: '0 2px 0 #000, 0 0 18px currentColor',
-                                    textTransform: 'uppercase',
-                                }}>
-                                    {verdictCorrect ? 'Correct' : 'Incorrect'}
-                                </div>
-                                <div style={{
-                                    display: 'grid',
-                                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                                    gap: 8,
-                                    marginTop: 12,
-                                }}>
-                                    <div style={{
-                                        padding: '9px 11px',
-                                        background: 'rgba(0,0,0,.36)',
-                                        border: `1px solid ${verdictCorrect ? 'rgba(83,242,160,.38)' : 'rgba(255,102,112,.45)'}`,
-                                    }}>
-                                        <div style={{ color: '#9fb3c0', fontSize: 12, fontWeight: 850, letterSpacing: 1.4, textTransform: 'uppercase' }}>Your Answer</div>
-                                        <div style={{ color: verdictColor, fontSize: 14, fontWeight: 850, marginTop: 3 }}>{selectedText}</div>
-                                    </div>
-                                    <div style={{
-                                        padding: '9px 11px',
-                                        background: 'rgba(0,0,0,.36)',
-                                        border: '1px solid rgba(83,242,160,.45)',
-                                    }}>
-                                        <div style={{ color: '#9fb3c0', fontSize: 12, fontWeight: 850, letterSpacing: 1.4, textTransform: 'uppercase' }}>Correct Answer</div>
-                                        <div style={{ color: '#53f2a0', fontSize: 14, fontWeight: 850, marginTop: 3 }}>{correctText}</div>
-                                    </div>
-                                </div>
-                                {(() => {
-                                    const brainMeta = fq?.brainEvaluation || fq?.scenario?.brainEvaluation || question?.scenario?.brainEvaluation || null;
-                                    const rawCoachingText = fq?.explanation || explanation || '';
-                                    const fallbackExplanationText = `The answer for this drill is ${correctText}.`;
-                                    const coachingText = rawCoachingText || fallbackExplanationText;
+                                <span style={{ fontSize: 12, fontWeight: 700, color: '#bdd0e2' }}>Replay Vs:</span>
+                                {Object.values(VILLAIN_NODELOCK_PROFILES).map((prof) => {
+                                    const isProfActive = villainNodeLockProfile === prof.key;
                                     return (
-                                        <div
-                                            data-training-attempt-coaching="true"
-                                            data-training-feedback="explanation"
-                                            data-brain-engine={brainMeta?.engineModule || 'solver-node'}
+                                        <button
+                                            key={prof.key}
+                                            type="button"
+                                            data-training-raw-control="true"
+                                            data-replay-vs-archetype={prof.key}
+                                            aria-pressed={isProfActive}
+                                            onClick={() => {
+                                                handleSelectVillainProfile(prof.key);
+                                                answerSubmittedRef.current = false;
+                                                setRetryActive(true);
+                                                setSelectedAnswer(null);
+                                                setFeedbackCollapsed(false);
+                                                if (onNextHand) {
+                                                    onNextHand({
+                                                        retry: true,
+                                                        retryQuestion: lastQuestionRef.current || question,
+                                                        archetype: prof.key,
+                                                    });
+                                                }
+                                            }}
                                             style={{
-                                                marginTop: 10,
-                                                padding: '8px 11px',
-                                                borderRadius: 9,
-                                                background: 'rgba(2, 6, 23, 0.52)',
-                                                border: '1px solid rgba(103, 232, 249, 0.28)',
-                                                color: '#e2e8f0',
+                                                padding: '4px 8px',
+                                                borderRadius: 6,
                                                 fontSize: 12,
-                                                lineHeight: 1.45,
+                                                fontWeight: 700,
+                                                cursor: 'pointer',
+                                                border: isProfActive ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.16)',
+                                                background: isProfActive ? 'rgba(8, 124, 250, 0.28)' : 'rgba(255,255,255,0.05)',
+                                                color: isProfActive ? '#86daff' : '#cbd5e1',
                                             }}
                                         >
-                                            {!presetOnly && brainMeta && (
-                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: coachingText ? 6 : 0 }}>
-                                                    <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(14, 165, 233, 0.2)', color: '#7dd3fc', fontWeight: 800, fontSize: 12 }}>
-                                                        Brain: {brainMeta.engineModule}
-                                                    </span>
-                                                    {brainMeta.madeHandCategory && (
-                                                        <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(16, 185, 129, 0.2)', color: '#6ee7b7', fontWeight: 800, fontSize: 12 }}>
-                                                            Hand: {brainMeta.madeHandCategory}
-                                                        </span>
-                                                    )}
-                                                    {brainMeta.potLimitBounds?.maxBetBb && (
-                                                        <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(134, 218, 255, 0.16)', color: '#86daff', fontWeight: 800, fontSize: 12 }}>
-                                                            Pot-Limit Max: {brainMeta.potLimitBounds.maxBetBb} BB
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            )}
-                                            {coachingText && (
-                                                <div style={{ fontWeight: 600, color: '#cbd5e1' }}>
-                                                    {coachingText}
-                                                </div>
-                                            )}
-                                        </div>
+                                            {prof.label}
+                                        </button>
                                     );
-                                })()}
-                                <div style={{ color: '#c7d7df', fontSize: 12, fontWeight: 700, letterSpacing: .35, marginTop: 10, textAlign: 'center' }}>
-                                    Select Next When You Are Ready.
-                                </div>
-
+                                })}
+                            </div>
+                        )}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            <button
+                                type="button"
+                                data-training-raw-control="true"
+                                aria-pressed={isCurrentBookmarked}
+                                onClick={toggleBookmark}
+                                style={{
+                                    padding: '7px 12px',
+                                    borderRadius: 8,
+                                    border: isCurrentBookmarked ? '1px solid rgba(86, 216, 255, 0.5)' : '1px solid rgba(255,255,255,0.16)',
+                                    background: isCurrentBookmarked ? 'rgba(86, 216, 255, 0.14)' : 'rgba(255,255,255,0.04)',
+                                    color: isCurrentBookmarked ? '#86daff' : '#dce8f5',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {isCurrentBookmarked ? '★ Saved' : '☆ Save Spot'}
+                            </button>
+                            <TrainingQuestionReport gameId={gameId} question={getFeedbackQuestion()} />
+                            <button
+                                type="button"
+                                data-training-raw-control="true"
+                                data-share-training-spot="true"
+                                data-share-spot-href={shareSpotHref}
+                                onClick={handleShareTrainingSpot}
+                                style={{
+                                    padding: '7px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                    background: 'rgba(56, 189, 248, 0.14)',
+                                    color: '#86daff',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {shareCopiedToast ? 'Spot Link Copied' : 'Share Spot'}
+                            </button>
+                            <button
+                                type="button"
+                                data-training-raw-control="true"
+                                data-challenge-spot-duel="true"
+                                data-duel-challenge-href={duelChallengeHref}
+                                onClick={handleChallengeSpotDuel}
+                                style={{
+                                    padding: '7px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid rgba(134, 218, 255, 0.45)',
+                                    background: 'rgba(8, 124, 250, 0.18)',
+                                    color: '#c8ebff',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {duelChallengeCopied ? 'Duel Link Copied' : 'Challenge Friend'}
+                            </button>
+                            <button
+                                type="button"
+                                data-training-raw-control="true"
+                                data-export-hand-history-btn="true"
+                                aria-expanded={exportedHandHistoryOpen}
+                                onClick={handleExportHandHistory}
+                                style={{
+                                    padding: '7px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid rgba(52, 211, 153, 0.45)',
+                                    background: 'rgba(16, 185, 129, 0.14)',
+                                    color: '#6ee7b7',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {exportedHandHistoryOpen ? 'Hand History Exported' : 'Export Hand History'}
+                            </button>
+                            <button
+                                type="button"
+                                data-training-raw-control="true"
+                                data-drill-similar-spot-cta="true"
+                                data-similar-spot-href={drillSimilarSpotHref}
+                                onClick={() => {
+                                    if (typeof window !== 'undefined') {
+                                        window.location.assign(drillSimilarSpotHref);
+                                    }
+                                }}
+                                style={{
+                                    padding: '7px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid rgba(86, 216, 255, 0.52)',
+                                    background: 'rgba(8, 124, 250, 0.24)',
+                                    color: '#f4fbff',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Drill Similar Spot →
+                            </button>
+                            <button
+                                type="button"
+                                data-training-raw-control="true"
+                                data-drill-session-mistakes-cta="true"
+                                data-mistake-target-variant={sessionMistakeTarget.variant}
+                                data-mistake-target-street={sessionMistakeTarget.street}
+                                data-mistake-target-position={sessionMistakeTarget.position}
+                                onClick={() => {
+                                    if (typeof window !== 'undefined') {
+                                        window.location.assign(sessionMistakeTarget.href);
+                                    }
+                                }}
+                                style={{
+                                    padding: '7px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid rgba(134, 218, 255, 0.45)',
+                                    background: 'rgba(134, 218, 255, 0.14)',
+                                    color: '#86daff',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Fix Session Mistakes
+                            </button>
+                        </div>
+                        {exportedHandHistoryOpen && (
+                            <pre
+                                data-exported-hand-history-preview="true"
+                                style={{
+                                    width: '100%',
+                                    margin: '4px 0 0',
+                                    padding: '8px 10px',
+                                    borderRadius: 8,
+                                    background: 'rgba(2, 6, 23, 0.92)',
+                                    border: '1px solid rgba(52, 211, 153, 0.45)',
+                                    color: '#a7f3d0',
+                                    fontSize: 12,
+                                    whiteSpace: 'pre-wrap',
+                                    textAlign: 'left',
+                                }}
+                            >
+                                {exportedHandHistoryText}
+                            </pre>
+                        )}
                                 {!presetOnly && <details
                                     className="sp-mtt-disclosure"
                                     data-posthand-simulators-disclosure="true"
@@ -10207,1528 +10436,12 @@ function UniversalDynamicTable({
                                     </div>
                                 </div>
                                 </details>}
-                            </div>
-                        );
-                    })()}
-                    {/* Collapsible toggle for feedback panel (GAP 9) */}
-                    <button
-                        onClick={() => setFeedbackCollapsed && setFeedbackCollapsed(prev => !prev)}
-                        style={{
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--sp-fg-dim)',
-                            fontSize: 12,
-                            fontWeight: 700,
-                            letterSpacing: 1,
-                            cursor: 'pointer',
-                            padding: '4px 8px',
-                            alignSelf: 'flex-end',
-                            textTransform: 'uppercase',
-                        }}
-                    >
-                        {feedbackCollapsed ? 'Show Coaching Details' : 'Hide Coaching Details'}
-                    </button>
+                    </>
+                );
 
-                    {/* Collapsible feedback body - uses display:none for clean collapse */}
-                    <div style={{ display: feedbackCollapsed ? 'none' : 'contents', width: '100%', maxWidth: 600 }}>
-                    <div data-training-feedback="strategy" data-frequency-state={strategyMix ? 'verified' : 'unavailable'} style={{ width: '100%', marginBottom: 6 }}>
-                        {strategyMix ? <>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-dim)', letterSpacing: 1.2, textTransform: 'uppercase' }}>
-                                GTO Strategy
-                            </div>
-                            {/* Phase 22: Mixed strategy indicator — shown when multiple actions ≥20% freq */}
-                            {(() => {
-                                const significantActions = (Array.isArray(options) ? options : []).filter(opt => {
-                                    const f = computedFrequencies?.[opt?.id] || 0;
-                                    return f >= 20;
-                                }).length;
-                                if (significantActions >= 2) {
-                                    return (
-                                        <span style={{
-                                            fontSize: 12, fontWeight: 700, color: '#86daff',
-                                            background: 'rgba(86, 216, 255,0.12)', border: '1px solid rgba(86, 216, 255,0.25)',
-                                            padding: '1px 6px', borderRadius: 4, letterSpacing: 0.5,
-                                        }}>
-                                            MIXED STRATEGY
-                                        </span>
-                                    );
-                                }
-                                return null;
-                            })()}
-                        </div>
-                        {(Array.isArray(options) ? options : []).slice(0, 9).map(opt => {
-                            if (!opt) return null;
-                            const optId = opt?.id || opt;
-                            const text = typeof opt === 'string' ? opt : (opt?.text || opt?.label || 'Option');
-                            const freq = strategyMix[optId];
-                            const isCorrect = optId === effectiveCorrectAnswer;
-                            const isSelected = optId === selectedAnswer;
-                            const actionType = detectActionType(text);
-                            const barColor = isCorrect ? 'var(--sp-accent-green)' : isSelected ? (classConfig?.color || 'var(--sp-accent-red)') : ACTION_COLORS[actionType]?.border || 'var(--sp-fg-faint)';
-                            return (
-                                <div key={optId} data-frequency-action={optId} data-frequency-percent={freq} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                                    <div style={{
-                                        width: 72, fontSize: 12, fontWeight: 700, textAlign: 'right',
-                                        color: isCorrect ? 'var(--sp-accent-green)' : isSelected ? (classConfig?.color || 'var(--sp-accent-red)') : 'var(--sp-fg-muted)',
-                                        whiteSpace: 'normal', overflow: 'hidden', textOverflow: 'ellipsis',
-                                    }}>
-                                        {isCorrect && '✓ '}{isSelected && !isCorrect && '✕ '}{text}
-                                    </div>
-                                    <div style={{ flex: 1, height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden' }}>
-                                        <motion.div
-                                            initial={{ width: 0 }}
-                                            animate={{ width: `${freq}%` }}
-                                            transition={{ duration: 0.5, delay: 0.15 }}
-                                            style={{ height: '100%', background: barColor, borderRadius: 4, minWidth: freq > 0 ? 2 : 0 }}
-                                        />
-                                    </div>
-                                    <div style={{ width: 34, fontSize: 12, fontWeight: 800, textAlign: 'right', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", color: 'var(--sp-fg)' }}>
-                                        {freq}%
-                                    </div>
-                                </div>
-                            );
-                        })}
-                        </> : <p>Solver Frequencies Unavailable For This Drill.</p>}
-                    </div>
-                    {/* Classification + EV Row */}
-                    <div style={styles.feedbackTopRow}>
-                        <motion.div
-                            initial={{ scale: 0.8 }}
-                            animate={{ scale: 1 }}
-                            transition={{ type: 'spring', stiffness: 300 }}
-                            style={{
-                                display: 'flex', alignItems: 'center', gap: 8,
-                                padding: '6px 16px', borderRadius: 20,
-                                background: classConfig?.bgColor || 'rgba(59,130,246,0.15)',
-                                border: `1.5px solid ${classConfig?.borderColor || 'var(--sp-accent-blue)'}`,
-                            }}
-                        >
-                            <ClassificationSVGIcon icon={classConfig?.icon} size={16} color={classConfig?.color} />
-                            <span style={{
-                                fontSize: 13, fontWeight: 800, color: classConfig?.color || 'var(--sp-accent-blue)',
-                                letterSpacing: 0.8, textTransform: 'uppercase',
-                                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                            }}>{classConfig?.label || 'Unknown'}</span>
-                        </motion.div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ fontSize: 12, color: 'var(--sp-fg-muted)' }}>EV:</span>
-                            <span style={{
-                                fontSize: 14, fontWeight: 800,
-                                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                                color: !evLossMeasured
-                                    ? 'var(--sp-fg-muted)'
-                                    : evLoss > 0
-                                    ? 'var(--sp-accent-red)'
-                                    : 'var(--sp-accent-green)',
-                            }}>
-                                {evLossMeasured && Number.isFinite(evLoss)
-                                    ? `${evLoss > 0 ? '-' : ''}${evLoss.toFixed(2)} BB`
-                                    : '- Unmeasured'}
-                            </span>
-                        </div>
-                    </div>
-
-                    {/* Your Answer + Correct Answer Row */}
-                    {selectedAnswer && (
-                        <div style={{
-                            display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-                            justifyContent: 'center',
-                        }}>
-                            {timeExpired && timeExpired !== 'none' && (
-                                <span style={{
-                                    fontSize: 12, fontWeight: 800, letterSpacing: 0.8,
-                                    color: 'var(--sp-accent-red)',
-                                    padding: '2px 7px', borderRadius: 5,
-                                    border: '1px solid rgba(239,68,68,0.45)',
-                                    background: 'rgba(239,68,68,0.10)',
-                                }}>
-                                    TIME - Auto-{timeExpired === 'fold' ? 'folded' : 'checked'}
-                                </span>
-                            )}
-                            <span style={{
-                                fontSize: 12, fontWeight: 600,
-                                color: feedbackResult === 'correct' ? 'var(--sp-accent-green)' : 'var(--sp-accent-red)',
-                            }}>
-                                {feedbackResult === 'correct'? '✓': '✕'} {timeExpired && timeExpired !== 'none' ? 'Timed Action' : 'Your Answer'}: {options.find(o => o.id === selectedAnswer)?.text || selectedAnswer}
-                            </span>
-                            {selectedAnswer !== effectiveCorrectAnswer && (
-                                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--sp-accent-green)' }}>
-                                    ✓ Correct Answer: {options.find(o => o.id === effectiveCorrectAnswer)?.text || effectiveCorrectAnswer}
-                                </span>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Club Arena Custom Sizing Disclosure (Chosen Size vs Graded Node Size + Exact-Size Feedback) */}
-                    {chosenRaiseInfo && (
-                        <div
-                            data-custom-sizing-disclosure="true"
-                            data-chosen-raise-bb={String(chosenRaiseInfo.chosenSizingBb)}
-                            data-chosen-raise-chips={String(chosenRaiseInfo.chosenSizingChips)}
-                            data-graded-raise-bb={String(chosenRaiseInfo.gradedSizingBb)}
-                            data-graded-raise-chips={String(chosenRaiseInfo.gradedSizingChips)}
-                            data-graded-option-label={chosenRaiseInfo.gradedOptionLabel}
-                            data-exact-size-ev-bb={String(chosenRaiseInfo.exactSizeEvEstimateBb)}
-                            style={{
-                                width: '100%',
-                                padding: '6px 10px',
-                                borderRadius: 8,
-                                background: 'rgba(134, 218, 255, 0.08)',
-                                border: '1px solid rgba(134, 218, 255, 0.35)',
-                                fontSize: 12,
-                                color: '#86daff',
-                                lineHeight: 1.45,
-                            }}
-                        >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontWeight: 800 }}>
-                                <span>
-                                    Chosen Size: {formatTableAmount(chosenRaiseInfo.chosenSizingBb)} ({chosenRaiseInfo.potFractionPct}% Pot)
-                                </span>
-                                <span>
-                                    Graded Reference Node: {chosenRaiseInfo.gradedOptionLabel} ({formatTableAmount(chosenRaiseInfo.gradedSizingBb)})
-                                </span>
-                            </div>
-                            <div style={{ marginTop: 3, color: '#e2e8f0', fontWeight: 600 }}>
-                                {chosenRaiseInfo.exactSizeVerdict}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Phase 3: RNG Roll Indicator */}
-                    {rngMode && rngRoll !== null && computedFrequencies && (
-                        <div style={{
-                            display: 'flex', alignItems: 'center', gap: 8,
-                            padding: '4px 12px', borderRadius: 6,
-                            background: rngTheme.faint,
-                            border: `1px solid ${rngTheme.hairline}`,
-                            fontSize: 12,
-                        }}>
-                            <span style={{ fontWeight: 900, color: rngTheme.fg, fontSize: 14 }}>{rngRoll}</span>
-                            <span style={{ color: rngTheme.fg, fontWeight: 700, letterSpacing: 0.5 }}>RNG {rngTheme.label}</span>
-                            <span style={{ color: 'var(--sp-fg)', fontWeight: 600 }}>
-                                {/* #38: the single source of truth for "which action did
-                                    the dice pick" is rngTargetAction — the same value the
-                                    grader was handed. */}
-                                {`→ ${rngTargetAction?.text || rngRanges[0]?.text || 'Check'}`}
-                            </span>
-                        </div>
-                    )}
-
-                    {/* Phase 44: EV Loss Summary — "Your action: +X BB | Optimal: +Y BB | Cost: Z BB" */}
-                    {showFeedback && fq?.evData?.actionEVs && selectedAnswer && correctAnswer && selectedAnswer !== correctAnswer && (() => {
-                        const selEV = fq.evData.actionEVs[selectedAnswer] ?? fq.evData.actionEVs[selectedAnswer?.toLowerCase()];
-                        const corEV = fq.evData.actionEVs[correctAnswer] ?? fq.evData.actionEVs[correctAnswer?.toLowerCase()];
-                        if (selEV === undefined || corEV === undefined) return null;
-                        const evCost = corEV - selEV;
-                        if (evCost <= 0) return null; // No cost (shouldn't happen for wrong answers)
-                        const selText = options.find(o => o.id === selectedAnswer)?.text || selectedAnswer;
-                        const corText = options.find(o => o.id === correctAnswer)?.text || correctAnswer;
-                        return (
-                            <motion.div
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                transition={{ delay: 0.1 }}
-                                style={{
-                                    width: '100%', padding: '8px 12px',
-                                    background: 'rgba(239, 68, 68, 0.06)', borderRadius: 8,
-                                    border: '1px solid rgba(239, 68, 68, 0.15)',
-                                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                }}
-                            >
-                                <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                                    <div>
-                                        <div style={{ fontSize: 12, color: 'var(--sp-fg-muted)', fontWeight: 600, letterSpacing: 0.8, textTransform: 'uppercase' }}>You</div>
-                                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-red)', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
-                                            {selText} ({selEV >= 0 ? '+' : ''}{selEV.toFixed(2)} BB)
-                                        </div>
-                                    </div>
-                                    <div style={{ color: 'var(--sp-fg-faint)', fontSize: 12 }}>→</div>
-                                    <div>
-                                        <div style={{ fontSize: 12, color: 'var(--sp-fg-muted)', fontWeight: 600, letterSpacing: 0.8, textTransform: 'uppercase' }}>Optimal</div>
-                                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-green)', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
-                                            {corText} ({corEV >= 0 ? '+' : ''}{corEV.toFixed(2)} BB)
-                                        </div>
-                                    </div>
-                                </div>
-                                <div style={{
-                                    padding: '3px 8px', borderRadius: 6,
-                                    background: 'rgba(239, 68, 68, 0.15)',
-                                    border: '1px solid rgba(239, 68, 68, 0.25)',
-                                }}>
-                                    <div style={{ fontSize: 12, color: 'var(--sp-accent-red)', fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase', textAlign: 'center' }}>Cost</div>
-                                    <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--sp-accent-red)', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", textAlign: 'center' }}>
-                                        -{evCost.toFixed(2)} BB
-                                    </div>
-                                </div>
-                            </motion.div>
-                        );
-                    })()}
-
-                    {/* Phase 32: Stacked GTO Frequency Bar — shows all actions in one visual strip */}
-                    {/* Only render when the solver actually gave us a distribution.
-                        Checking that KEYS exist is not enough: a spot with no solver
-                        data still yields {call:0, fold:0}, which drew an empty
-                        titled box under the feedback -- visible as a blank "GTO
-                        STRATEGY" panel on screen. */}
-                    {strategyMix && (
-                        <motion.div
-                            initial={{ opacity: 0, y: 5 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.15 }}
-                            style={{
-                                width: '100%', padding: '6px 10px',
-                                background: 'rgba(0,0,0,0.2)', borderRadius: 8,
-                                border: '1px solid rgba(255,255,255,0.04)',
-                            }}
-                        >
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
-                                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-dim)', letterSpacing: 1.2, textTransform: 'uppercase' }}>
-                                    Action Mix
-                                </div>
-                                {/* GTOW parity #31 — say where these numbers came
-                                    from. An estimated mix that looks identical to a
-                                    solved one teaches the player to trust the wrong
-                                    digits. */}
-                                <span
-                                    title={frequencySource.title}
-                                    style={{
-                                        fontSize: 12, fontWeight: 800, letterSpacing: 1,
-                                        color: frequencySource.fg,
-                                        background: frequencySource.bg,
-                                        border: `1px solid ${frequencySource.border}`,
-                                        borderRadius: 4, padding: '1px 6px',
-                                        whiteSpace: 'nowrap', flexShrink: 0,
-                                    }}
-                                >
-                                    {frequencySource.label}
-                                </span>
-                            </div>
-                            {/* Stacked bar */}
-                            <div style={{ display: 'flex', height: 14, borderRadius: 4, overflow: 'hidden', gap: 1, background: 'rgba(0,0,0,0.3)' }}>
-                                {options.filter(o => {
-                                    const f = strategyMix[o.id];
-                                    return f > 0;
-                                }).sort((a, b) => {
-                                    const fa = strategyMix[a.id];
-                                    const fb = strategyMix[b.id];
-                                    return fb - fa;
-                                }).map(opt => {
-                                    const freq = strategyMix[opt.id];
-                                    if (freq <= 0) return null;
-                                    const actionType = detectActionType(typeof opt === 'object' ? (opt.text || '') : String(opt));
-                                    const colors = ACTION_COLORS[actionType] || ACTION_COLORS.neutral;
-                                    const isOptimal = opt.id === effectiveCorrectAnswer;
-                                    return (
-                                        <motion.div
-                                            key={opt.id}
-                                            initial={{ width: 0 }}
-                                            animate={{ width: `${freq}%` }}
-                                            transition={{ duration: 0.5, delay: 0.1 }}
-                                            style={{
-                                                height: '100%',
-                                                background: colors.accent || colors.bg,
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                fontSize: freq >= 15 ? 12 : 12,
-                                                fontWeight: 800,
-                                                color: '#fff',
-                                                textShadow: '0 1px 2px rgba(0,0,0,0.5)',
-                                                overflow: 'hidden',
-                                                whiteSpace: 'nowrap',
-                                                border: isOptimal ? '1px solid #22c55e' : 'none',
-                                            }}
-                                            title={`${typeof opt === 'object' ? opt.text : opt}: ${freq}%`}
-                                        >
-                                            {freq >= 12 ? `${typeof opt === 'object' ? opt.text : opt} ${freq}%` : freq >= 6 ? `${freq}%` : ''}
-                                        </motion.div>
-                                    );
-                                })}
-                            </div>
-                            {/* Legend for small segments */}
-                            <div style={{ display: 'flex', gap: 8, marginTop: 3, flexWrap: 'wrap', justifyContent: 'center' }}>
-                                {options.filter(o => {
-                                    const f = strategyMix[o.id];
-                                    return f > 0;
-                                }).map(opt => {
-                                    const freq = strategyMix[opt.id];
-                                    const actionType = detectActionType(typeof opt === 'object' ? (opt.text || '') : String(opt));
-                                    const colors = ACTION_COLORS[actionType] || ACTION_COLORS.neutral;
-                                    const isOptimal = opt.id === effectiveCorrectAnswer;
-                                    return (
-                                        <span key={opt.id} style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 3 }}>
-                                            <span style={{ width: 6, height: 6, borderRadius: 2, background: colors.accent || colors.bg, display: 'inline-block' }} />
-                                            <span style={{ color: isOptimal ? 'var(--sp-accent-green)' : 'var(--sp-fg-muted)', fontWeight: isOptimal ? 800 : 600 }}>
-                                                {typeof opt === 'object' ? opt.text : opt} {freq}%
-                                            </span>
-                                        </span>
-                                    );
-                                })}
-                            </div>
-                        </motion.div>
-                    )}
-
-                    {/* DEEP ANALYSIS - everything past this line is opt-in.
-
-                        Between hands a player needs four things: what the move
-                        was graded, what it cost, what the solver preferred, and
-                        the mix. Those stay above this line, always visible.
-
-                        Below it were another twenty sections rendered
-                        unconditionally, every single hand, one after another: a
-                        per-action EV table, a strategic-why drawer carrying its
-                        own solver-analysis card and a range matrix, five
-                        structured explanation cards, five deep-coaching cards,
-                        and a 13x13 range grid. Stacked, that is the wall of
-                        text -- and it is also the fourth and fifth place the
-                        same EV number gets printed.
-
-                        Nothing here is deleted. It is behind one switch that
-                        starts closed on every new hand, so the depth is there
-                        when someone wants to study and out of the way when they
-                        want to play. */}
-                    <button
-                        onClick={() => setDeepAnalysisOpen(v => !v)}
-                        aria-expanded={deepAnalysisOpen}
-                        style={{ ...styles.analysisToggle, ...(deepAnalysisOpen ? styles.analysisToggleOpen : null) }}
-                    >
-                        <span style={styles.analysisToggleCaret}>{deepAnalysisOpen ? '\u25BE' : '\u25B8'}</span>
-                        <span>{deepAnalysisOpen ? 'HIDE ANALYSIS' : 'FULL ANALYSIS'}</span>
-                    </button>
-                    {deepAnalysisOpen && (<>
-                    {/* Per-Action EV Comparison */}
-                    {fq?.evData?.actionEVs && Object.keys(fq.evData.actionEVs || {}).length > 0 && (
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ delay: 0.2 }}
-                            style={{
-                                width: '100%', padding: '6px 10px',
-                                background: 'rgba(0,0,0,0.3)', borderRadius: 8,
-                                border: '1px solid rgba(255,255,255,0.06)',
-                            }}
-                        >
-                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-dim)', letterSpacing: 1.2, marginBottom: 4, textTransform: 'uppercase' }}>
-                                EV By Action
-                            </div>
-                            {options.slice(0, 9).map(opt => {
-                                const optId = opt.id || opt;
-                                const ev = fq.evData.actionEVs[optId];
-                                if (ev === undefined) return null;
-                                const maxEV = Math.max(...Object.values(fq.evData.actionEVs || {}).filter(v => typeof v === 'number'));
-                                const minEV = Math.min(...Object.values(fq.evData.actionEVs || {}).filter(v => typeof v === 'number'));
-                                const range = maxEV - minEV || 1;
-                                const barWidth = Math.max(5, ((ev - minEV) / range) * 100);
-                                const isOptimal = optId === effectiveCorrectAnswer;
-                                const isSelected = optId === selectedAnswer;
-                                const barColor = isOptimal ? 'var(--sp-accent-green)' : isSelected ? (classConfig?.color || 'var(--sp-accent-red)') : 'var(--sp-fg-faint)';
-
-                                return (
-                                    <div key={optId} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                                        <div style={{ width: 42, fontSize: 12, fontWeight: 600, color: isOptimal ? 'var(--sp-accent-green)' : 'var(--sp-fg-muted)', textAlign: 'right' }}>
-                                            {typeof opt === 'object' ? opt.text : opt}
-                                        </div>
-                                        <div style={{ flex: 1, height: 5, background: 'rgba(255,255,255,0.05)', borderRadius: 3, overflow: 'hidden' }}>
-                                            <motion.div
-                                                initial={{ width: 0 }}
-                                                animate={{ width: `${barWidth}%` }}
-                                                transition={{ duration: 0.5, delay: 0.2 }}
-                                                style={{ height: '100%', background: barColor, borderRadius: 3 }}
-                                            />
-                                        </div>
-                                        <div style={{ width: 44, fontSize: 12, fontWeight: 'bold', textAlign: 'right', fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", color: ev >= 0 ? 'var(--sp-accent-green)' : 'var(--sp-accent-red)' }}>
-                                            {ev >= 0 ? '+' : ''}{ev.toFixed(2)}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </motion.div>
-                    )}
-
-                    {/* Phase 25: Explanation + Strategic Why Drawer */}
-                    {(() => {
-                        const correctOpt = options.find(o => o.id === correctAnswer)?.text || correctAnswer;
-                        const selectedOpt = selectedAnswer ? (options.find(o => o.id === selectedAnswer)?.text || selectedAnswer) : '';
-                        const selectedFreq = computedFrequencies?.[selectedAnswer] || 0;
-                        const correctFreq = computedFrequencies?.[correctAnswer] || 0;
-
-                        // Phase 25: Mistake-specific feedback — tell the player what they did wrong
-                        const mistakeFeedback = (() => {
-                            if (!selectedAnswer || selectedAnswer === correctAnswer || feedbackResult === 'correct') return '';
-                            const selA = selectedAnswer.toLowerCase();
-                            const corA = correctAnswer.toLowerCase();
-                            const selIsBet = selA.startsWith('b') || selA === 'allin';
-                            const selIsCheck = selA === 'c' || selA === 'x';
-                            const selIsCall = selA === 'call';
-                            const selIsFold = selA === 'f';
-                            const selIsRaise = selA.startsWith('r');
-                            const corIsBet = corA.startsWith('b') || corA === 'allin';
-                            const corIsCheck = corA === 'c' || corA === 'x';
-                            const corIsCall = corA === 'call';
-                            const corIsFold = corA === 'f';
-                            const corIsRaise = corA.startsWith('r');
-
-                            // Hand strength context
-                            const hCat = fq?.handCategory || '';
-                            const hcLow = hCat.toLowerCase();
-                            const hasDraw = hcLow.includes('draw') || hcLow.includes('oesd') || hcLow.includes('gutshot');
-                            const hasMonster = hcLow.includes('set') || hcLow.includes('two pair') || hcLow.includes('straight') || hcLow.includes('flush') || hcLow.includes('full house');
-                            const hasTopPair = hcLow.includes('top pair') || hcLow.includes('overpair');
-
-                            // Player bet when should check
-                            if (selIsBet && corIsCheck) {
-                                if (hasMonster) return `Betting your monster here is too transparent - ${correctOpt} traps villain and builds a deceptive checking range.`;
-                                if (hasTopPair) return `Betting top pair here bloats the pot - ${correctOpt} controls the pot and avoids getting raised off a one-pair hand.`;
-                                if (hasDraw) return `Betting your draw here is unnecessary - ${correctOpt} realizes equity for free without putting more chips at risk.`;
-                                return `Betting here bloats the pot unnecessarily - ${correctOpt} controls the pot and realizes equity.`;
-                            }
-                            // Player checked when should bet
-                            if (selIsCheck && corIsBet) {
-                                if (hasMonster) return `Checking a monster here misses value - ${correctOpt} builds the pot while your hand is strong. Don't slow-play when you should bet.`;
-                                if (hasDraw) return `Checking your draw misses fold equity - ${correctOpt} combines semi-bluff equity with the chance to win the pot now.`;
-                                return `Checking misses value or lets opponents realize equity for free - ${correctOpt} is more profitable.`;
-                            }
-                            // Player called when should fold
-                            if (selIsCall && corIsFold) {
-                                if (hasDraw) return `Calling your draw here is -EV - the sizing prices you out. You need better pot odds or implied odds to continue.`;
-                                if (hasTopPair) return `Calling with top pair is too loose here - villain's aggression indicates a range that beats you. Save your chips.`;
-                                return `Calling here is unprofitable - the bet prices you out. Folding saves BB in the long run.`;
-                            }
-                            // Player folded when should call
-                            if (selIsFold && corIsCall) {
-                                if (hasDraw) return `Folding your draw is too tight - you have enough equity (pot odds + implied odds) to continue profitably.`;
-                                if (hasTopPair) return `Folding top pair here is too tight - your hand beats enough of villain's bluffs and thin value to call profitably.`;
-                                return `Folding here is too tight - you have enough equity against the betting range to call profitably.`;
-                            }
-                            // Player called when should raise
-                            if (selIsCall && (corIsRaise || corIsBet)) {
-                                if (hasMonster) return `Flatting a monster is too passive here - ${correctOpt} builds the pot while you have the nuts. Don't let villain off cheap.`;
-                                if (hasDraw) return `Flatting is too passive - raising as a semi-bluff maximizes fold equity while your draw gives backup equity.`;
-                                return `Flatting is too passive - raising builds the pot with your equity advantage.`;
-                            }
-                            // Player raised when should call
-                            if (selIsRaise && corIsCall) {
-                                if (hasMonster) return `Raising here is too aggressive - calling traps villain's bluffs and weaker value hands. Raising folds out the hands you beat.`;
-                                return `Raising bloats the pot against a strong range - calling keeps bluffs in and controls the pot.`;
-                            }
-                            // Player folded when should bet/raise
-                            if (selIsFold && (corIsBet || corIsRaise)) {
-                                if (hasDraw) return `Folding a draw when you should be semi-bluffing - ${correctOpt} combines fold equity with draw equity.`;
-                                if (hasTopPair) return `Folding the best hand! Your top pair has enough equity to be the aggressor here.`;
-                                return `Folding when you should be the aggressor - you have enough equity to put in money here.`;
-                            }
-                            // Wrong sizing — Phase 35: detailed sizing feedback
-                            if (selIsBet && corIsBet) {
-                                const selSize = parseInt((selA.match(/^b(\d+)$/) || [])[1] || '0');
-                                const corSize = parseInt((corA.match(/^b(\d+)$/) || [])[1] || '0');
-                                if (selSize > 0 && corSize > 0) {
-                                    if (selSize > corSize) return `Overbetting - ${correctOpt} is more efficient. Larger sizes fold out too many hands you want to get value from.`;
-                                    return `Underbetting - ${correctOpt} extracts more value and charges draws properly. Your sizing lets opponents continue too cheaply.`;
-                                }
-                                return `Wrong sizing - the solver prefers ${correctOpt} here for a better risk/reward ratio.`;
-                            }
-                            if (selIsRaise && corIsRaise) {
-                                const selSize = parseInt((selA.match(/^r(\d+)$/) || [])[1] || '0');
-                                const corSize = parseInt((corA.match(/^r(\d+)$/) || [])[1] || '0');
-                                if (selSize > 0 && corSize > 0) {
-                                    if (selSize > corSize) return `Raise too large - ${correctOpt} keeps more of villain's range in. Smaller raises often extract more.`;
-                                    return `Raise too small - ${correctOpt} puts more pressure and sets up better stack dynamics for the next street.`;
-                                }
-                                return `Wrong raise size - ${correctOpt} creates better SPR dynamics for the next street.`;
-                            }
-                            // Player bet when should fold
-                            if (selIsBet && corIsFold) return `Bluffing in a spot where the solver gives up - not enough fold equity or too much showdown risk.`;
-                            // Player checked when should fold (facing bet)
-                            if (selIsCheck && corIsFold) return `You can't check here (you're facing a bet) - the solver folds this hand.`;
-                            // Player raised when should fold
-                            if (selIsRaise && corIsFold) return `Raise-bluffing here is -EV - the solver recognizes this spot has poor bluff equity and folds.`;
-                            return `${correctOpt} at ${correctFreq}% is the solver's preferred action here.`;
-                        })();
-
-                        // Phase 47: Enhanced feedback messages for all classifications
-                        // BUG FIX (TRAIN-FEEDBACK-SYNC-1): only trust the upstream `explanation`
-                        // prop when its content matches the rendered scenario; otherwise fall
-                        // back to the auto-generated abstract template (which is scenario-free).
-                        // TRAIN-FEEDBACK-SNAPSHOT-1: route through the snapshot so the guard
-                        // validates against the question that was actually answered.
-                        const explanationOk = explanationMatchesScenario(explanation, fScenario);
-                        const displayExplanation = !strategyMix ? (fq?.explanation || `The answer for this drill is ${correctOpt}.`) : (explanation && explanationOk) ? explanation : (() => {
-                            if (!moveClassification) return null;
-                            if (moveClassification === 'best') {
-                                if (correctFreq >= 95) return `Perfect - ${correctOpt} is a pure play here. The solver always takes this action in this spot.`;
-                                if (correctFreq >= 70) return `Excellent - ${correctOpt} at ${correctFreq}% is the dominant action. You identified the highest-EV play.`;
-                                return `Great read - ${correctOpt} at ${correctFreq}% is the solver's top choice in a mixed strategy spot. Strong instinct.`;
-                            }
-                            if (moveClassification === 'correct') {
-                                const selFreq = computedFrequencies?.[selectedAnswer] || 0;
-                                const freqGap = correctFreq - selFreq;
-                                // Explain why the primary action is preferred
-                                const selA = selectedAnswer?.toLowerCase() || '';
-                                const corA = correctAnswer?.toLowerCase() || '';
-                                let mixContext = '';
-                                if ((corA.startsWith('b') || corA === 'allin') && (selA === 'c' || selA === 'x')) {
-                                    mixContext = ' The solver bets more often here to deny equity and extract value.';
-                                } else if ((selA.startsWith('b') || selA === 'allin') && (corA === 'c' || corA === 'x')) {
-                                    mixContext = ' The solver checks more to trap and balance the checking range.';
-                                } else if (selA === 'call' && (corA.startsWith('r') || corA === 'allin')) {
-                                    mixContext = ' The solver raises more to build the pot and apply maximum pressure.';
-                                } else if ((selA.startsWith('r') || selA === 'allin') && corA === 'call') {
-                                    mixContext = ' The solver flats more to keep villain\'s bluffs in and control the pot.';
-                                } else if (selA === 'f' && corA === 'call') {
-                                    mixContext = ' The solver calls more to defend at the right frequency against bluffs.';
-                                }
-                                if (selFreq >= 30) return `Good - ${selectedOpt} at ${selFreq}% is a solid part of the GTO mix.${mixContext || ` The solver also uses ${correctOpt} at ${correctFreq}%.`}`;
-                                if (selFreq >= 15) return `Acceptable - ${selectedOpt} at ${selFreq}% is in the solver's strategy, though ${correctOpt} at ${correctFreq}% is higher-frequency.${mixContext}`;
-                                if (freqGap > 50) return `Part of the mix - ${selectedOpt} is used ${selFreq}% of the time, but ${correctOpt} at ${correctFreq}% is strongly preferred.${mixContext}`;
-                                return `Part of the mix - ${selectedOpt} is used ${selFreq}% of the time.${mixContext || ` ${correctOpt} at ${correctFreq}% is the primary action.`}`;
-                            }
-                            if (moveClassification === 'inaccuracy') return `${correctOpt} is the solver's primary action${correctFreq > 0 ? ` at ${correctFreq}%` : ''}. ${mistakeFeedback}`;
-                            if (moveClassification === 'wrong') return `${mistakeFeedback || `The solver prefers ${correctOpt}${correctFreq > 0 ? ` (${correctFreq}%)` : ''}.`}`;
-                            return `${mistakeFeedback || `${correctOpt} is the optimal play here.`}`;
-                        })();
-                        if (!displayExplanation) return null;
-                        return (
-                            <div style={{ width: '100%' }}>
-                                <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--sp-fg)', textAlign: 'center' }}>
-                                    {displayExplanation}
-                                </div>
-                                <div style={{ display: 'flex', justifyContent: 'center', marginTop: 6, gap: 8 }}>
-                                    <button
-                                        onClick={() => setShowWhyDrawer(!showWhyDrawer)}
-                                        style={{
-                                            padding: '4px 12px', borderRadius: 6,
-                                            background: 'rgba(0, 212, 255, 0.08)',
-                                            border: '1px solid rgba(0, 212, 255, 0.25)',
-                                            color: 'var(--sp-accent-cyan)', fontSize: 12, fontWeight: 700,
-                                            cursor: 'pointer', letterSpacing: 0.5,
-                                        }}
-                                    >
-                                        {showWhyDrawer ? 'Hide Details' : 'Why?'}
-                                    </button>
-                                    {fq?.rawFrequencies && rangeModeGrid?.actionPresentation && (
-                                        <button
-                                            type="button"
-                                            aria-pressed={showRangeGrid}
-                                            onClick={() => setShowRangeGrid(!showRangeGrid)}
-                                            style={{
-                                                padding: '4px 12px', borderRadius: 6,
-                                                background: showRangeGrid ? 'rgba(86, 216, 255, 0.15)' : 'rgba(86, 216, 255, 0.08)',
-                                                border: `1px solid rgba(86, 216, 255, ${showRangeGrid ? '0.4' : '0.25'})`,
-                                                color: '#86daff', fontSize: 12, fontWeight: 700,
-                                                cursor: 'pointer', letterSpacing: 0.5,
-                                            }}
-                                        >
-                                            {showRangeGrid ? 'Hide Range' : 'Range'}
-                                        </button>
-                                    )}
-                                </div>
-                                {/* Phase 33: Range Matrix Viewer */}
-                                <AnimatePresence>
-                                    {showRangeGrid && fq?.rawFrequencies && rangeModeGrid?.actionPresentation && (
-                                        <RangeMatrixViewer
-                                            rawFrequencies={fq.rawFrequencies}
-                                            actionPresentation={rangeModeGrid?.actionPresentation}
-                                            show={showRangeGrid}
-                                            heroHand={fq?.heroHand || fScenario.heroHand}
-                                        />
-                                    )}
-                                </AnimatePresence>
-                                <AnimatePresence>
-                                    {showWhyDrawer && (
-                                        <motion.div
-                                            initial={{ height: 0, opacity: 0 }}
-                                            animate={{ height: 'auto', opacity: 1 }}
-                                            exit={{ height: 0, opacity: 0 }}
-                                            transition={{ duration: 0.25 }}
-                                            style={{ overflow: 'hidden' }}
-                                        >
-                                            <div style={{
-                                                marginTop: 6, padding: '10px 12px',
-                                                background: 'rgba(0, 212, 255, 0.04)',
-                                                borderRadius: 8,
-                                                border: '1px solid rgba(0, 212, 255, 0.12)',
-                                                fontSize: 12, color: 'var(--sp-fg)', lineHeight: 1.6,
-                                            }}>
-                                                <div style={{ fontWeight: 700, color: 'var(--sp-accent-cyan)', marginBottom: 6, fontSize: 12, letterSpacing: 1 }}>
-                                                    SOLVER ANALYSIS
-                                                </div>
-
-                                                {/* Phase 53: Hand category for context */}
-                                                {fq?.handCategory && (
-                                                    <div style={{ marginBottom: 4, fontSize: 12, fontStyle: 'italic', color: '#86daff' }}>
-                                                        Your Hand: {fq.handCategory}
-                                                    </div>
-                                                )}
-
-                                                {/* Optimal action with frequency */}
-                                                <div style={{ marginBottom: 4 }}>
-                                                    <strong style={{ color: 'var(--sp-accent-green)' }}>Optimal:</strong>{' '}
-                                                    {correctOpt}
-                                                    {correctFreq > 0 && (
-                                                        <span style={{ color: 'var(--sp-fg-muted)' }}> At {correctFreq}%</span>
-                                                    )}
-                                                </div>
-
-                                                {/* Your pick with mistake reasoning */}
-                                                {selectedAnswer && selectedAnswer !== correctAnswer && (
-                                                    <div style={{ marginBottom: 4 }}>
-                                                        <strong style={{ color: 'var(--sp-accent-red)' }}>Your Pick:</strong>{' '}
-                                                        {selectedOpt}
-                                                        {selectedFreq > 0 ? (
-                                                            <span style={{ color: '#86daff' }}> ({selectedFreq}% - Part Of The Mix But Suboptimal)</span>
-                                                        ) : (
-                                                            <span style={{ color: 'var(--sp-accent-red)' }}> (0% - Not In The Solver's Strategy)</span>
-                                                        )}
-                                                        {evLossMeasured && evLoss > 0 && (
-                                                            <span style={{ color: 'var(--sp-accent-red)' }}> - Loses {evLoss.toFixed(2)} BB</span>
-                                                        )}
-                                                    </div>
-                                                )}
-
-                                                {/* Mistake-specific reasoning */}
-                                                {mistakeFeedback && selectedAnswer !== correctAnswer && (
-                                                    <div style={{
-                                                        marginBottom: 4, padding: '4px 8px',
-                                                        background: 'rgba(249, 115, 22, 0.08)',
-                                                        borderRadius: 6,
-                                                        border: '1px solid rgba(249, 115, 22, 0.15)',
-                                                        color: '#86daff', fontSize: 12,
-                                                    }}>
-                                                        {mistakeFeedback}
-                                                    </div>
-                                                )}
-
-                                                {/* Phase 65: EV loss severity context */}
-                                                {evLossMeasured && evLoss > 0 && selectedAnswer !== correctAnswer && (
-                                                    <div style={{
-                                                        marginBottom: 4, padding: '5px 8px',
-                                                        background: evLoss >= 0.5 ? 'rgba(239, 68, 68, 0.08)' : 'rgba(86, 216, 255, 0.06)',
-                                                        borderRadius: 6,
-                                                        border: `1px solid ${evLoss >= 0.5 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(86, 216, 255, 0.12)'}`,
-                                                        fontSize: 12, color: evLoss >= 0.5 ? 'var(--sp-accent-red)' : '#86daff', lineHeight: 1.5,
-                                                    }}>
-                                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>EV IMPACT: </span>
-                                                        {evLoss >= 1.0
-                                                            ? `Losing ${evLoss.toFixed(2)} BB/hand is a critical leak. Over 1000 hands, this costs ~${Math.round(evLoss * 10)} BB in profit. Fix this spot immediately.`
-                                                            : evLoss >= 0.5
-                                                            ? `Losing ${evLoss.toFixed(2)} BB/hand is significant. Over 1000 hands in similar spots (~5% frequency), this costs ~${Math.round(evLoss * 50)} BB.`
-                                                            : evLoss >= 0.2
-                                                            ? `Losing ${evLoss.toFixed(2)} BB/hand is a moderate leak. Fixing these marginal spots separates good players from great ones.`
-                                                            : evLoss >= 0.05
-                                                            ? `Losing ${evLoss.toFixed(2)} BB/hand is a small inaccuracy. This was a close decision - both actions have similar EV.`
-                                                            : `A ${evLoss.toFixed(2)} BB loss is negligible - the two actions are nearly identical in EV. Don't stress this one.`
-                                                        }
-                                                    </div>
-                                                )}
-
-                                                {/* Board texture context — Phase 29: uses engine's rich description when available */}
-                                                {(boardTexture || fScenario.board) && (
-                                                    <div style={{ marginBottom: 4 }}>
-                                                        <strong style={{ color: 'var(--sp-fg-muted)' }}>Board:</strong>{' '}
-                                                        {(() => {
-                                                            // Try to extract rich texture from question text (engine generates it)
-                                                            const qText = fq?.question || '';
-                                                            const textureMatch = qText.match(/\(([^)]*(?:Wet|Dry|Semi-wet|monotone|rainbow|two-tone|ace-high|king-high|broadway|low|mid-range)[^)]*)\)/i);
-                                                            if (textureMatch) return textureMatch[1];
-                                                            // Fallback to basic classifier
-                                                            if (boardTexture) return `${boardTexture.suitTexture}${boardTexture.connectTexture ? ` + ${boardTexture.connectTexture}` : ''}`;
-                                                            return '';
-                                                        })()}.
-                                                        {heroPosition && ` Hero ${heroPosition}${fScenario.villainPosition ? ` vs ${fScenario.villainPosition}` : ''}.`}
-                                                    </div>
-                                                )}
-
-                                                {/* Strategic insight from the engine explanation */}
-                                                {explanation && explanation !== displayExplanation && (
-                                                    <div style={{
-                                                        marginBottom: 4, padding: '4px 8px',
-                                                        background: 'rgba(34, 197, 94, 0.06)',
-                                                        borderRadius: 6,
-                                                        border: '1px solid rgba(34, 197, 94, 0.12)',
-                                                        color: 'var(--sp-accent-green)', fontSize: 12,
-                                                    }}>
-                                                        {explanation}
-                                                    </div>
-                                                )}
-
-                                                {/* Phase 53: Full EV comparison table when available */}
-                                                {fq?.evData?.actionEVs && Object.keys(fq.evData.actionEVs || {}).length > 1 && (
-                                                    <div style={{ marginTop: 6, marginBottom: 4 }}>
-                                                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-muted)', letterSpacing: 0.5, marginBottom: 3 }}>EV BY ACTION</div>
-                                                        {Object.entries(fq.evData.actionEVs || {})
-                                                            .sort(([, a], [, b]) => b - a)
-                                                            .map(([action, ev]) => {
-                                                                const isOptimal = action === correctAnswer;
-                                                                const isSelected = action === selectedAnswer;
-                                                                const optText = fq?.options?.find(o => o.id === action)?.text || action;
-                                                                const evNum = typeof ev === 'number' ? ev : 0;
-                                                                return (
-                                                                    <div key={action} style={{
-                                                                        display: 'flex', alignItems: 'center', gap: 6, marginBottom: 1,
-                                                                        padding: '1px 4px', borderRadius: 3,
-                                                                        background: isSelected && !isOptimal ? 'rgba(239,68,68,0.06)' : isOptimal ? 'rgba(34,197,94,0.06)' : 'transparent',
-                                                                    }}>
-                                                                        <span style={{ width: 10, fontSize: 12, color: isOptimal ? 'var(--sp-accent-green)' : isSelected ? 'var(--sp-accent-red)' : 'var(--sp-fg-dim)' }}>
-                                                                            {isOptimal ? '✓': isSelected ? '✕': '·'}
-                                                                        </span>
-                                                                        <span style={{ flex: 1, fontSize: 12, color: isOptimal ? 'var(--sp-accent-green)' : isSelected ? 'var(--sp-accent-red)' : 'var(--sp-fg-muted)' }}>
-                                                                            {optText}
-                                                                        </span>
-                                                                        <span style={{
-                                                                            fontSize: 12, fontWeight: 700, fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                                                                            color: evNum >= 0 ? 'var(--sp-accent-green)' : 'var(--sp-accent-red)',
-                                                                        }}>
-                                                                            {evNum >= 0 ? '+' : ''}{evNum.toFixed(2)}
-                                                                        </span>
-                                                                    </div>
-                                                                );
-                                                            })
-                                                        }
-                                                    </div>
-                                                )}
-
-                                                {/* Spot metadata */}
-                                                {street && (
-                                                    <div style={{ color: 'var(--sp-fg-dim)', fontSize: 12, marginTop: 4, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                                                        <span>{street.charAt(0).toUpperCase() + street.slice(1)}</span>
-                                                        <span>Pot: {pot} BB</span>
-                                                        {spr && <span>SPR: {spr}</span>}
-                                                        {fScenario.stackDepth && <span>Stack: {fScenario.stackDepth}bb</span>}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </div>
-                        );
-                    })()}
-
-                    {/* ═══ Phase 251: Structured Explanation Sections ═══ */}
-                    {showFeedback && structuredExplanation && (
-                        <div style={{ width: '100%', marginTop: 6 }}>
-                            {/* Concept tag + Spot difficulty */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center', marginBottom: 6 }}>
-                                {structuredExplanation.concept && (
-                                    <span style={{
-                                        fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 10,
-                                        background: 'rgba(86, 216, 255, 0.12)',
-                                        border: '1px solid rgba(86, 216, 255, 0.25)',
-                                        color: '#86daff', letterSpacing: 0.3,
-                                    }}>
-                                        {structuredExplanation.concept}
-                                    </span>
-                                )}
-                                {structuredExplanation.spotDifficulty && (
-                                    <span style={{
-                                        fontSize: 12, fontWeight: 700, padding: '2px 6px', borderRadius: 10,
-                                        background: structuredExplanation.spotDifficulty.difficulty >= 7 ? 'rgba(239,68,68,0.1)' : structuredExplanation.spotDifficulty.difficulty >= 4 ? 'rgba(86, 216, 255,0.1)' : 'rgba(34,197,94,0.1)',
-                                        color: structuredExplanation.spotDifficulty.difficulty >= 7 ? 'var(--sp-accent-red)' : structuredExplanation.spotDifficulty.difficulty >= 4 ? '#86daff' : 'var(--sp-accent-green)',
-                                        border: '1px solid ' + (structuredExplanation.spotDifficulty.difficulty >= 7 ? 'rgba(239,68,68,0.2)' : structuredExplanation.spotDifficulty.difficulty >= 4 ? 'rgba(86, 216, 255,0.2)' : 'rgba(34,197,94,0.2)'),
-                                    }}>
-                                        {structuredExplanation.spotDifficulty.label} ({structuredExplanation.spotDifficulty.difficulty}/10)
-                                    </span>
-                                )}
-                            </div>
-
-                            {/* Key takeaway — guarded by TRAIN-FEEDBACK-SYNC-1 */}
-                            {/* TRAIN-FEEDBACK-SNAPSHOT-1: snapshot-based check */}
-                            {structuredExplanation.takeaway && explanationMatchesScenario(structuredExplanation.takeaway, fScenario) && (
-                                <div style={{
-                                    padding: '6px 10px', marginBottom: 6,
-                                    background: structuredExplanation.isCorrect ? 'rgba(34, 197, 94, 0.06)' : 'rgba(86, 216, 255, 0.06)',
-                                    borderRadius: 8,
-                                    border: `1px solid ${structuredExplanation.isCorrect ? 'rgba(34, 197, 94, 0.15)' : 'rgba(86, 216, 255, 0.15)'}`,
-                                    fontSize: 12, lineHeight: 1.5,
-                                    color: structuredExplanation.isCorrect ? 'var(--sp-accent-green)' : '#86daff',
-                                }}>
-                                    <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, opacity: 0.8 }}>KEY TAKEAWAY: </span>
-                                    {structuredExplanation.takeaway}
-                                </div>
-                            )}
-
-                            {/* Mistake type classification (wrong answers only) */}
-                            {structuredExplanation.mistakeType && (
-                                <div style={{
-                                    padding: '6px 10px', marginBottom: 6,
-                                    background: 'rgba(239, 68, 68, 0.05)',
-                                    borderRadius: 8,
-                                    border: '1px solid rgba(239, 68, 68, 0.12)',
-                                    fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-red)',
-                                }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                                        <span style={{
-                                            fontSize: 12, fontWeight: 800, padding: '1px 5px', borderRadius: 3,
-                                            background: structuredExplanation.mistakeType.severity === 'high' ? 'rgba(239,68,68,0.2)' : 'rgba(86, 216, 255,0.15)',
-                                            color: structuredExplanation.mistakeType.severity === 'high' ? 'var(--sp-accent-red)' : '#86daff',
-                                        }}>
-                                            {structuredExplanation.mistakeType.label}
-                                        </span>
-                                    </div>
-                                    <div style={{ color: 'var(--sp-fg-muted)' }}>{structuredExplanation.mistakeType.description}</div>
-                                </div>
-                            )}
-
-                            {/* Pattern detection (recurring mistakes) */}
-                            {structuredExplanation.pattern && structuredExplanation.pattern.isRecurring && (
-                                <div style={{
-                                    padding: '5px 10px', marginBottom: 6,
-                                    background: 'rgba(249, 115, 22, 0.06)',
-                                    borderRadius: 8,
-                                    border: '1px solid rgba(249, 115, 22, 0.15)',
-                                    fontSize: 12, lineHeight: 1.5, color: '#86daff',
-                                }}>
-                                    <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>PATTERN DETECTED: </span>
-                                    {structuredExplanation.pattern.message}
-                                </div>
-                            )}
-
-                            {/* Actionable fix (wrong answers only) */}
-                            {structuredExplanation.fix && (
-                                <div style={{
-                                    padding: '5px 10px',
-                                    background: 'rgba(0, 212, 255, 0.04)',
-                                    borderRadius: 8,
-                                    border: '1px solid rgba(0, 212, 255, 0.1)',
-                                    fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-cyan)',
-                                }}>
-                                    <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>HOW TO FIX: </span>
-                                    {structuredExplanation.fix}
-                                </div>
-                            )}
-
-                            {/* BUG FIX (TRAIN-FB-IA-1): the post-answer feedback layer was
-                                stacking up to 10 narrative cards (PRINCIPLE / POSITION / TEXTURE /
-                                SPR / VILLAIN RANGE / STREET PLAN / HAND / EQUITY / RANGE TIP /
-                                HAND READING) on top of the KEY TAKEAWAY and SOLVER LINE cards.
-                                On a 390px mobile viewport this filled the screen and pushed the
-                                NEXT HAND button below the fold. Wrap these auxiliary insight
-                                cards in a single <details> accordion so the user sees only the
-                                two important cards by default and can opt into the deep coaching
-                                insights on demand. */}
-                            <details
-                                style={{
-                                    marginTop: 4,
-                                    padding: '4px 8px',
-                                    borderRadius: 8,
-                                    background: 'rgba(255,255,255,0.02)',
-                                    border: '1px solid rgba(255,255,255,0.06)',
-                                }}
-                            >
-                                <summary
-                                    style={{
-                                        cursor: 'pointer',
-                                        fontSize: 12,
-                                        fontWeight: 700,
-                                        letterSpacing: 0.5,
-                                        color: 'var(--sp-fg-muted)',
-                                        userSelect: 'none',
-                                        listStyle: 'none',
-                                        padding: '4px 2px',
-                                    }}
-                                >
-                                    More Coaching Insights
-                                </summary>
-                            {/* ═══ PHASE 261-280: Deep coaching insights ═══ */}
-                            {(() => {
-                                try {
-                                    if (!getTeachingPrinciple) return null;
-                                    const sc = fScenario;
-                                    const p = getTeachingPrinciple(sc.street || 'flop', sc.nodeType || '', structuredExplanation?.correctAction || fq?.correctAnswer || '', fq?.handCategory || '', sc.texture || '');
-                                    if (!p || !p.principle) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(34,197,94,0.04)', borderRadius: 8, border: '1px solid rgba(34,197,94,0.1)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-green)' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--sp-accent-green)' }}>PRINCIPLE: </span>{p.principle}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-                            {(() => {
-                                try {
-                                    if (!getPositionReminder) return null;
-                                    const sc = fScenario;
-                                    const r = getPositionReminder(sc.heroPosition || sc.position || '', sc.street || 'flop', sc.nodeType || '');
-                                    if (!r || !r.tip) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(86, 216, 255,0.04)', borderRadius: 8, border: '1px solid rgba(86, 216, 255,0.1)', fontSize: 12, lineHeight: 1.5, color: '#86daff' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: '#86daff' }}>POSITION: </span>{r.tip}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-                            {(() => {
-                                try {
-                                    if (!getTextureStrategyGuide) return null;
-                                    const sc = fScenario;
-                                    if (!sc.texture && !sc.boardTexture) return null;
-                                    const g = getTextureStrategyGuide(sc.texture || sc.boardTexture || '', sc.street || 'flop', sc.heroPosition || '', sc.villainPosition || '');
-                                    if (!g || !g.strategy) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(86, 216, 255,0.04)', borderRadius: 8, border: '1px solid rgba(86, 216, 255,0.1)', fontSize: 12, lineHeight: 1.5, color: '#86daff' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: '#86daff' }}>TEXTURE: </span>{g.strategy}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-                            {(() => {
-                                try {
-                                    if (!getSPRStrategyGuide) return null;
-                                    const sc = fScenario;
-                                    if (!sc.potSize && !sc.stackDepth) return null;
-                                    const spr = getSPRStrategyGuide(sc.potSize || sc.estimatedPot || 0, sc.stackDepth || sc.effectiveStack || 100);
-                                    if (!spr || !spr.guidance) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(0,212,255,0.03)', borderRadius: 8, border: '1px solid rgba(0,212,255,0.08)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-cyan)' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--sp-accent-cyan)' }}>SPR: </span>{spr.spr && <span style={{ fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", marginRight: 4 }}>{spr.spr.toFixed(1)}</span>}{spr.guidance}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-                            {(() => {
-                                try {
-                                    if (!getVillainRangeNarration) return null;
-                                    const sc = fScenario;
-                                    const n = getVillainRangeNarration(sc.street || 'flop', sc.nodeType || '', sc.villainActions || sc.actionSequence || []);
-                                    if (!n || !n.narration) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(239,68,68,0.04)', borderRadius: 8, border: '1px solid rgba(239,68,68,0.1)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-red)' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--sp-accent-red)' }}>VILLAIN RANGE: </span>{n.narration}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-                            {(() => {
-                                try {
-                                    if (!getMultiStreetPlanningGuide) return null;
-                                    const sc = fScenario;
-                                    const plan = getMultiStreetPlanningGuide(sc.street || 'flop', fq?.handCategory || '', structuredExplanation?.correctAction || fq?.correctAnswer || '', sc.potSize || 0, sc.stackDepth || 100);
-                                    if (!plan || !plan.plan) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(59,130,246,0.04)', borderRadius: 8, border: '1px solid rgba(59,130,246,0.1)', fontSize: 12, lineHeight: 1.5, color: '#93c5fd' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--sp-accent-blue)' }}>STREET PLAN: </span>{plan.plan}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-                            {/* Phase 271: Hand Strength Badge */}
-                            {(() => {
-                                try {
-                                    if (!classifyHandStrength) return null;
-                                    const sc = fScenario;
-                                    const hs = classifyHandStrength(fq?.handCategory || '', sc.boardTexture || sc.texture || '', sc.street || 'flop');
-                                    if (!hs) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: `${hs.color}08`, borderRadius: 8, border: `1px solid ${hs.color}22`, fontSize: 12, lineHeight: 1.5, color: hs.color }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>HAND: {hs.icon} {hs.label.toUpperCase()} </span>{hs.description}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-                            {/* Phase 272: Equity vs Range */}
-                            {(() => {
-                                try {
-                                    if (!estimateEquityVsRange) return null;
-                                    const sc = fScenario;
-                                    const eq = estimateEquityVsRange(fq?.handCategory || '', sc.street || 'flop', sc.nodeType || '', sc.heroPosition || '', sc.villainPosition || '');
-                                    if (!eq) return null;
-                                    const eqColor = eq.equity >= 60 ? 'var(--sp-accent-green)' : eq.equity >= 40 ? 'var(--sp-accent-amber)' : 'var(--sp-accent-red)';
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: `${eqColor}06`, borderRadius: 8, border: `1px solid ${eqColor}15`, fontSize: 12, lineHeight: 1.5, color: eqColor }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>EQUITY: </span><span style={{ fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>{eq.equity}%</span> - {eq.rangeDescription}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-
-                            {/* Phase 293: Range Construction Tip */}
-                            {(() => {
-                                try {
-                                    if (!getRangeConstructionDrill) return null;
-                                    const sc = fScenario;
-                                    const drill = getRangeConstructionDrill(sc.heroPosition || 'CO', sc.nodeType?.includes('3bet') ? '3bet' : 'open');
-                                    if (!drill) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(86, 216, 255,0.06)', borderRadius: 8, border: '1px solid rgba(86, 216, 255,0.15)', fontSize: 12, lineHeight: 1.5, color: '#86daff' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>RANGE TIP: </span>{drill.tip}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-
-                            {/* Phase 298: Hand Reading Insight */}
-                            {(() => {
-                                try {
-                                    if (!getHandReadingDrill) return null;
-                                    const sc = fScenario;
-                                    const drill = getHandReadingDrill(sc.street || 'flop');
-                                    if (!drill) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(86, 216, 255,0.06)', borderRadius: 8, border: '1px solid rgba(86, 216, 255,0.15)', fontSize: 12, lineHeight: 1.5, color: '#86daff' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>HAND READING: </span>{drill.keyPrinciple}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-
-                            {/* Horse Brain GTO & Blocker Analysis */}
-                            {(() => {
-                                try {
-                                    const sc = fScenario;
-                                    const rawHole = fq?.heroCards || fq?.cards || sc?.heroCards || sc?.heroHand || null;
-                                    const rawBoard = fq?.boardCards || sc?.boardCards || sc?.board || null;
-                                    if (!rawHole || !rawBoard) return null;
-                                    const insight = explainStrategy({
-                                        holeCards: rawHole,
-                                        board: rawBoard,
-                                        correctAction: structuredExplanation?.correctAction || fq?.correctAnswer || '',
-                                        userAction: selectedAnswer || '',
-                                        position: (sc.heroPosition === 'BB' || sc.heroPosition === 'SB') ? 'OOP' : 'IP',
-                                        heroPosition: sc.heroPosition || sc.position || null,
-                                        street: sc.street || 'flop',
-                                        spotType: sc.nodeType || sc.spotType || 'cbet',
-                                        potSize: sc.potSize || sc.estimatedPot || 6,
-                                        effectiveStack: sc.stackDepth || sc.effectiveStack || 100,
-                                        solverPolicy: fq?.solverPolicy || null,
-                                    });
-                                    const hb = insight?.horseBrainAnalysis;
-                                    if (!hb) return null;
-                                    const parts = [];
-                                    if (hb.blockers?.blocksNutFlush) parts.push('Blocks nut flush');
-                                    if (hb.blockers?.blocksNutStraight) parts.push('Blocks nut straight');
-                                    if (hb.blockers?.blocksTopSet) parts.push('Blocks top set');
-                                    if (hb.potGeometry && Number.isFinite(hb.potGeometry.spr)) {
-                                        const geoPct = Math.round(hb.potGeometry.geometricSize * 100);
-                                        parts.push(`Geo sizing ~${geoPct}% pot (${String(hb.potGeometry.strategy || '').replace(/_/g, ' ')})`);
-                                    }
-                                    if (parts.length === 0) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(0,212,255,0.05)', borderRadius: 8, border: '1px solid rgba(0,212,255,0.14)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-cyan)' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5 }}>HORSE BRAIN GTO: </span>{parts.join(' · ')}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-
-                            </details>
-                            {/* Phase 301: Optimal Line Narration */}
-                            {(() => {
-                                try {
-                                    if (!getOptimalLineNarration || structuredExplanation?.isCorrect === undefined) return null;
-                                    // TRAIN-FEEDBACK-SNAPSHOT-1: build narration against the snapshot
-                                    const fbQuestion = fq;
-                                    const sc = fbQuestion?.scenario || {};
-                                    const narr = getOptimalLineNarration(structuredExplanation?.primary || '', gtoFrequencies || {}, sc.street || 'flop', sc.nodeType || '', sc.heroPosition || '', fbQuestion?.handCategory || '');
-                                    if (!narr) return null;
-                                    // BUG FIX (TRAIN-FEEDBACK-SYNC-1): suppress solver-line narration when it
-                                    // references a different board or hand than the active scenario.
-                                    if (!explanationMatchesScenario(narr.narration, sc)) return null;
-                                    return (<div style={{ padding: '5px 10px', marginTop: 4, background: 'rgba(34,197,94,0.06)', borderRadius: 8, border: '1px solid rgba(34,197,94,0.15)', fontSize: 12, lineHeight: 1.5, color: 'var(--sp-accent-green)' }}>
-                                        <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--sp-accent-green)' }}>SOLVER LINE: </span>{narr.narration}
-                                    </div>);
-                                } catch (_) { return null; }
-                            })()}
-                        </div>
-                    )}
-
-                    {/* Range Grid (when raw frequencies available) */}
-                    {fq?.rawFrequencies && (
-                        <div style={{ width: '100%' }}>
-                            <div style={{
-                                fontSize: 12, color: 'var(--sp-fg-muted)', padding: '3px 8px',
-                                background: 'rgba(255,255,255,0.03)', borderRadius: 6,
-                                textAlign: 'center',
-                            }}>
-                                <span style={{ fontWeight: 'bold', color: 'var(--sp-fg-dim)' }}>GTO: </span>
-                                {options.slice(0, 9).map(o => {
-                                    const f = computedFrequencies[o.id] || 0;
-                                    if (f <= 0) return null;
-                                    return (
-                                        <span key={o.id} style={{ marginRight: 6 }}>
-                                            {o.text}: <span style={{ color: 'var(--sp-fg)', fontWeight: 'bold' }}>{f}%</span>
-                                        </span>
-                                    );
-                                })}
-                            </div>
-                            {fq?.rawFrequencies && (() => {
-                                // GTOW parity #35: this transpose used to be
-                                // open-coded here (and wrongly in two other
-                                // places). buildRangeGridData is the single
-                                // owner and also normalizes 0-1 vs 0-100 scale.
-                                const actions = rangeGridActions(fq.rawFrequencies);
-                                const gridData = buildRangeGridData(fq.rawFrequencies);
-                                const actionPresentation = buildRangeActionPresentation(
-                                    fq?.solverPolicy,
-                                    fq.rawFrequencies,
-                                );
-                                if (!gridData || !actionPresentation) return null;
-                                const heroHand = handNotationFromCards(fq?.heroCards || fq?.cards);
-                                return (
-                                    <motion.div
-                                        initial={{ opacity: 0, height: 0 }}
-                                        animate={{ opacity: 1, height: 'auto' }}
-                                        transition={{ duration: 0.3, delay: 0.3 }}
-                                        style={{ marginTop: 6 }}
-                                    >
-                                        <div style={{
-                                            fontSize: 12, fontWeight: 700, color: 'var(--sp-fg-dim)',
-                                            letterSpacing: 1.2, textTransform: 'uppercase',
-                                            marginBottom: 4, textAlign: 'center',
-                                        }}>
-                                            Range Matrix {heroHand && <span style={{ color: 'var(--sp-accent-cyan)' }}>• {heroHand}</span>}
-                                        </div>
-                                        <RangeGrid
-                                            gridData={gridData}
-                                            actions={actions}
-                                            cellSize={20}
-                                            heroHand={heroHand}
-                                            compact={true}
-                                            actionPresentation={actionPresentation}
-                                        />
-                                    </motion.div>
-                                );
-                            })()}
-                        </div>
-                    )}
-
-                    </>)}
-                    </div>{/* end collapsible feedback body */}
-
-                    {/* ═══ HAND SUMMARY — Shown when multi-street hand completes ═══ */}
-                    {handSummary && !isMultiStreetActive && (
-                        <motion.div
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.4 }}
-                            style={{
-                                marginTop: 6, marginBottom: 6,
-                                padding: '8px 12px', borderRadius: 10,
-                                background: 'linear-gradient(135deg, rgba(86, 216, 255, 0.08) 0%, rgba(59, 130, 246, 0.08) 100%)',
-                                border: '1px solid rgba(86, 216, 255, 0.2)',
-                            }}
-                        >
-                            {/* BUG FIX (TRAIN-FB-COPY-1): "Hand Complete — 1 STREET PLAYED" reads
-                                awkwardly. Map streetsPlayed to a natural-language summary. */}
-                            <div style={{
-                                fontSize: 12, fontWeight: 700, letterSpacing: 1.2,
-                                textTransform: 'uppercase', color: '#86daff', marginBottom: 6,
-                            }}>
-                                {(() => {
-                                    const n = handSummary.streetsPlayed || 1;
-                                    const labels = { 1: 'Played to flop', 2: 'Played to turn', 3: 'Played to river', 4: 'Hand to showdown' };
-                                    return labels[n] || `Hand summary · ${n} streets played`;
-                                })()}
-                            </div>
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                                {(handSummary.evHistory || []).map((ev, idx) => {
-                                    const cls = ev.classification;
-                                    const clsColors = {
-                                        best: 'var(--sp-accent-green)', correct: 'var(--sp-accent-cyan)', inaccuracy: 'var(--sp-accent-amber)',
-                                        wrong: 'var(--sp-accent-red)', blunder: 'var(--sp-accent-red)',
-                                    };
-                                    const color = clsColors[cls] || 'var(--sp-fg-muted)';
-                                    return (
-                                        <div key={idx} style={{
-                                            display: 'flex', alignItems: 'center', gap: 4,
-                                            padding: '3px 8px', borderRadius: 6,
-                                            background: `${color}11`, border: `1px solid ${color}33`,
-                                        }}>
-                                            <span style={{ fontSize: 12, fontWeight: 700, color, textTransform: 'uppercase' }}>
-                                                {ev.street}
-                                            </span>
-                                            <span style={{ fontSize: 12, color: 'var(--sp-fg-muted)' }}>•</span>
-                                            <span style={{ fontSize: 12, fontWeight: 600, color }}>
-                                                {cls?.charAt(0).toUpperCase() + cls?.slice(1)}
-                                            </span>
-                                            {ev.evLoss > 0 && (
-                                                <span style={{ fontSize: 12, color: 'var(--sp-accent-red)' }}>
-                                                    -{ev.evLoss.toFixed(1)}bb
-                                                </span>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                            {handSummary.totalEVLoss > 0 && (
-                                <div style={{
-                                    marginTop: 4, fontSize: 12, color: 'var(--sp-fg-muted)', textAlign: 'right',
-                                }}>
-                                    Total EV Loss: <span style={{ color: 'var(--sp-accent-red)', fontWeight: 700 }}>
-                                        -{handSummary.totalEVLoss.toFixed(1)}bb
-                                    </span>
-                                </div>
-                            )}
-                        </motion.div>
-                    )}
-
-                    {/* BUG FIX (TRAIN-NEXT-HAND-STICKY-1): When the feedback panel is
-                        long (10+ aux insight cards even after the TRAIN-FB-IA-1
-                        accordion collapse), the primary 'Next Hand →' CTA used
-                        to fall below the fold on mobile, forcing users to
-                        scroll back down after reading each answer. Wrapped the
-                        button row in position:sticky bottom anchor with
-                        env(safe-area-inset-bottom) awareness and a subtle
-                        gradient fade so the button stays visible as soon as
-                        feedback exceeds the viewport. Desktop behaviour is
-                        unchanged because position:sticky has no effect until
-                        scrolling past the natural inline position. */}
-                    {/* Next Hand / Continue Hand buttons — GTOW-style prominent green */}
-                    <div
-                        className="sp-training-next-bar"
-                        style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: 8,
-                            alignItems: 'center',
-                            marginTop: 6,
-                            justifyContent: 'center',
-                            position: 'sticky',
-                            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)',
-                            paddingTop: 8,
-                            paddingBottom: 4,
-                            zIndex: 50,
-                            background: 'linear-gradient(180deg, rgba(10,14,28,0) 0%, rgba(10,14,28,0.85) 32%, rgba(10,14,28,0.95) 100%)',
-                            backdropFilter: 'blur(2px)',
-                            WebkitBackdropFilter: 'blur(2px)',
-                        }}
-                    >
-                        {onNextHand ? (
-                            <>
-                                <motion.button
-                                    className="sp-training-next-button sd-button sd-primary"
-                                    data-training-next-decision
-                                    data-next-hand-prefetched={String(nextHandPrefetched)}
-                                    onClick={onNextHand}
-                                    initial={{ opacity: 0, y: 5 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.3 }}
-                                    whileHover={{ scale: 1.04, boxShadow: isMultiStreetActive ? '0 0 16px rgba(251,146,60,0.3)' : '0 0 16px rgba(34,197,94,0.3)' }}
-                                    whileTap={{ scale: 0.96 }}
-                                    style={{
-                                        position: 'relative', overflow: 'hidden',
-                                        padding: '14px 34px', borderRadius: 0,
-                                        border: isMultiStreetActive
-                                            ? '1.5px solid rgba(251, 146, 60, 0.6)'
-                                            : '1.5px solid rgba(34, 197, 94, 0.5)',
-                                        background: isMultiStreetActive
-                                            ? 'linear-gradient(180deg, rgba(251, 146, 60, 0.25) 0%, rgba(251, 146, 60, 0.08) 100%)'
-                                            : 'linear-gradient(180deg, rgba(34, 197, 94, 0.2) 0%, rgba(34, 197, 94, 0.06) 100%)',
-                                        color: 'var(--sd-text)',
-                                        fontSize: 15, fontWeight: 800, cursor: 'pointer',
-                                        letterSpacing: 0.8, fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                                        boxShadow: isMultiStreetActive
-                                            ? '0 0 10px rgba(251,146,60,0.15)'
-                                            : '0 0 10px rgba(34,197,94,0.12)',
-                                    }}
-                                >
-                                    {isMultiStreetActive ? 'Continue Hand' : questionNumber >= totalQuestions ? 'See Results' : 'Next Question'}
-                                </motion.button>
-                                {!isMultiStreetActive && lastQuestionRef.current && (
-                                    <motion.button
-                                        type="button"
-                                        data-replay-current-hand="true"
-                                        onClick={() => {
-                                            answerSubmittedRef.current = false;
-                                            setRetryActive(true);
-                                            setSelectedAnswer(null);
-                                            setFeedbackCollapsed(false);
-                                            if (onNextHand) onNextHand({ retry: true, retryQuestion: lastQuestionRef.current || question });
-                                        }}
-                                        initial={{ opacity: 0 }}
-                                        animate={{ opacity: 1 }}
-                                        transition={{ delay: 0.5 }}
-                                        whileTap={{ scale: 0.95 }}
-                                        style={{
-                                            padding: '8px 16px', borderRadius: 8,
-                                            border: '1px solid rgba(134, 218, 255, 0.35)',
-                                            background: 'rgba(134, 218, 255, 0.08)',
-                                            color: '#86daff', fontSize: 12, fontWeight: 700,
-                                            cursor: 'pointer',
-                                        }}
-                                    >
-                                        Practice Again
-                                    </motion.button>
-                                )}
-                                {!isMultiStreetActive && lastQuestionRef.current && (
-                                    <div
-                                        data-replay-vs-archetype-strip="true"
-                                        data-active-replay-archetype={villainNodeLockProfile}
-                                        style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            flexWrap: 'wrap',
-                                            gap: 6,
-                                            padding: '4px 8px',
-                                            borderRadius: 8,
-                                            background: 'rgba(13, 32, 54, 0.72)',
-                                            border: '1px solid rgba(134, 218, 255, 0.28)',
-                                        }}
-                                    >
-                                        <span style={{ fontSize: 12, fontWeight: 800, color: '#bdd0e2' }}>
-                                            Replay Vs:
-                                        </span>
-                                        {Object.values(VILLAIN_NODELOCK_PROFILES).map((prof) => {
-                                            const isProfActive = villainNodeLockProfile === prof.key;
-                                            return (
-                                                <button
-                                                    key={prof.key}
-                                                    type="button"
-                                                    data-replay-vs-archetype={prof.key}
-                                                    aria-pressed={isProfActive}
-                                                    onClick={() => {
-                                                        handleSelectVillainProfile(prof.key);
-                                                        answerSubmittedRef.current = false;
-                                                        setRetryActive(true);
-                                                        setSelectedAnswer(null);
-                                                        setFeedbackCollapsed(false);
-                                                        if (onNextHand) {
-                                                            onNextHand({
-                                                                retry: true,
-                                                                retryQuestion: lastQuestionRef.current || question,
-                                                                archetype: prof.key,
-                                                            });
-                                                        }
-                                                    }}
-                                                    style={{
-                                                        padding: '4px 8px',
-                                                        borderRadius: 6,
-                                                        fontSize: 12,
-                                                        fontWeight: 800,
-                                                        cursor: 'pointer',
-                                                        border: isProfActive ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.14)',
-                                                        background: isProfActive ? 'rgba(8, 124, 250, 0.28)' : 'rgba(255,255,255,0.04)',
-                                                        color: isProfActive ? '#86daff' : '#cbd5e1',
-                                                    }}
-                                                >
-                                                    {prof.label}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                                {/* PHASE 6: Bookmark Button */}
-                                <motion.button
-                                    type="button"
-                                    aria-pressed={isCurrentBookmarked}
-                                    onClick={toggleBookmark}
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    transition={{ delay: 0.6 }}
-                                    whileTap={{ scale: 0.95 }}
-                                    style={{
-                                        padding: '8px 16px', borderRadius: 8,
-                                        border: isCurrentBookmarked ? '1px solid rgba(86, 216, 255, 0.4)' : '1px solid rgba(255,255,255,0.1)',
-                                        background: isCurrentBookmarked ? 'rgba(86, 216, 255, 0.1)' : 'rgba(255,255,255,0.03)',
-                                        color: isCurrentBookmarked ? '#86daff' : 'var(--sp-fg-muted)',
-                                        fontSize: 12, fontWeight: 600,
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    {isCurrentBookmarked ? '★ Saved' : '☆ Save'}
-                                </motion.button>
-                                <TrainingQuestionReport
-                                    gameId={gameId}
-                                    question={getFeedbackQuestion()}
-                                />
-                                <button
-                                    type="button"
-                                    data-share-training-spot="true"
-                                    data-share-spot-href={shareSpotHref}
-                                    onClick={handleShareTrainingSpot}
-                                    style={{
-                                        padding: '8px 14px',
-                                        borderRadius: 8,
-                                        border: '1px solid rgba(56, 189, 248, 0.48)',
-                                        background: 'rgba(56, 189, 248, 0.14)',
-                                        color: '#7dd3fc',
-                                        fontSize: 12,
-                                        fontWeight: 800,
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    {shareCopiedToast ? 'Spot Link Copied!' : 'Share This Spot'}
-                                </button>
-                                <button
-                                    type="button"
-                                    data-challenge-spot-duel="true"
-                                    data-duel-challenge-href={duelChallengeHref}
-                                    onClick={handleChallengeSpotDuel}
-                                    style={{
-                                        padding: '8px 14px',
-                                        borderRadius: 8,
-                                        border: '1px solid rgba(134, 218, 255, 0.55)',
-                                        background: 'rgba(8, 124, 250, 0.18)',
-                                        color: '#86daff',
-                                        fontSize: 12,
-                                        fontWeight: 800,
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    {duelChallengeCopied ? 'Async Duel Link Copied!' : 'Challenge Friend On This Spot'}
-                                </button>
-                                <button
-                                    type="button"
-                                    data-export-hand-history-btn="true"
-                                    aria-expanded={exportedHandHistoryOpen}
-                                    onClick={handleExportHandHistory}
-                                    style={{
-                                        padding: '8px 14px',
-                                        borderRadius: 8,
-                                        border: '1px solid rgba(52, 211, 153, 0.52)',
-                                        background: 'rgba(16, 185, 129, 0.15)',
-                                        color: '#6ee7b7',
-                                        fontSize: 12,
-                                        fontWeight: 800,
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    {exportedHandHistoryOpen ? 'Hand History Exported' : 'Export Hand History'}
-                                </button>
-                                {exportedHandHistoryOpen && (
-                                    <pre
-                                        data-exported-hand-history-preview="true"
-                                        style={{
-                                            width: '100%',
-                                            margin: '4px 0 0',
-                                            padding: '8px 12px',
-                                            borderRadius: 8,
-                                            background: 'rgba(2, 6, 23, 0.92)',
-                                            border: '1px solid rgba(52, 211, 153, 0.45)',
-                                            color: '#a7f3d0',
-                                            fontSize: 12,
-                                            fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                                            whiteSpace: 'pre-wrap',
-                                            textAlign: 'left',
-                                        }}
-                                    >
-                                        {exportedHandHistoryText}
-                                    </pre>
-                                )}
-                                <button
-                                    type="button"
-                                    data-drill-similar-spot-cta="true"
-                                    data-similar-spot-href={drillSimilarSpotHref}
-                                    onClick={() => {
-                                        if (typeof window !== 'undefined') {
-                                            window.location.assign(drillSimilarSpotHref);
-                                        }
-                                    }}
-                                    style={{
-                                        padding: '8px 14px',
-                                        borderRadius: 7,
-                                        border: '1px solid #56d8ff',
-                                        background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
-                                        color: '#f4fbff',
-                                        fontSize: 12,
-                                        fontWeight: 800,
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    Drill Similar Spot (10 Hands) →
-                                </button>
-                                <button
-                                    type="button"
-                                    data-drill-session-mistakes-cta="true"
-                                    data-mistake-target-variant={sessionMistakeTarget.variant}
-                                    data-mistake-target-street={sessionMistakeTarget.street}
-                                    data-mistake-target-position={sessionMistakeTarget.position}
-                                    onClick={() => {
-                                        if (typeof window !== 'undefined') {
-                                            window.location.assign(sessionMistakeTarget.href);
-                                        }
-                                    }}
-                                    style={{
-                                        padding: '8px 14px',
-                                        borderRadius: 8,
-                                        border: '1px solid rgba(134, 218, 255, 0.48)',
-                                        background: 'rgba(134, 218, 255, 0.14)',
-                                        color: '#86daff',
-                                        fontSize: 12,
-                                        fontWeight: 800,
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    {`Fix My Mistakes From This Session (${sessionMistakeTarget.variant.toUpperCase()} · ${sessionMistakeTarget.street.toUpperCase()} · ${sessionMistakeTarget.position})`}
-                                </button>
-                            </>
-                        ) : (
-                            /* PHASE 5: Post-Session Summary Dashboard */
+                const postSessionNode = (
+                    <>
+                            {/* PHASE 5: Post-Session Summary Dashboard */}
                             <motion.div
                                 initial={{ opacity: 0, scale: 0.9 }}
                                 animate={{ opacity: 1, scale: 1 }}
@@ -11894,11 +10607,56 @@ function UniversalDynamicTable({
                                     {`Fix My Mistakes From This Session (${sessionMistakeTarget.variant.toUpperCase()} · ${sessionMistakeTarget.street.toUpperCase()} · ${sessionMistakeTarget.position})`}
                                 </button>
                             </motion.div>
-                        )}
-                    </div>
-                </motion.div>
-            )
-            }
+                    </>
+                );
+
+                return (
+                    <TrainingResultPopupModal
+                        reduceMotion={reduceMotion}
+                        verdictCorrect={verdictCorrect}
+                        selectedAnswer={selectedAnswer}
+                        effectiveCorrectAnswer={effectiveCorrectAnswer}
+                        selectedText={selectedText}
+                        correctText={correctText}
+                        coachingText={coachingText}
+                        evLoss={evLoss}
+                        evLossMeasured={evLossMeasured}
+                        heroCards={heroCards}
+                        strategyMix={strategyMix}
+                        options={options}
+                        detectActionTypeFn={detectActionType}
+                        actionColors={ACTION_COLORS}
+                        rangeModeGrid={rangeModeGrid}
+                        rangeClassification={rangeClassification}
+                        handClassStrategy={handClassStrategy}
+                        panelStrategy={panelStrategy}
+                        heroHandNotation={activeHeroHandNotation}
+                        rawFrequencies={fq?.rawFrequencies || null}
+                        showRangeGrid={showRangeGrid}
+                        onToggleFullRange={() => setShowRangeGrid(prev => !prev)}
+                        popupTab={resultPopupTab}
+                        onChangeTab={setResultPopupTab}
+                        peekTable={resultModalPeekTable}
+                        onTogglePeekTable={setResultModalPeekTable}
+                        isMultiStreetActive={isMultiStreetActive}
+                        questionNumber={questionNumber}
+                        totalQuestions={totalQuestions}
+                        nextHandPrefetched={nextHandPrefetched}
+                        onNextHand={onNextHand}
+                        canPracticeAgain={!isMultiStreetActive && Boolean(lastQuestionRef.current)}
+                        onPracticeAgain={() => {
+                            answerSubmittedRef.current = false;
+                            setRetryActive(true);
+                            setSelectedAnswer(null);
+                            setFeedbackCollapsed(false);
+                            if (onNextHand) onNextHand({ retry: true, retryQuestion: lastQuestionRef.current || question });
+                        }}
+                        customSizingNode={customSizingNode}
+                        studyToolsNode={studyToolsNode}
+                        postSessionNode={postSessionNode}
+                    />
+                );
+            })()}
 
             {/* PHASE 6: Mistake Review overlay — wired to the Review N Mistakes button */}
             {showMistakeReview && (() => {
@@ -12322,7 +11080,7 @@ const styles = {
         maxWidth: 605,
         aspectRatio: '605 / 1000',
         borderRadius: 0,
-        background: 'transparent url("/hub/club-arena/assets/skin_carbon_ion-CEYiGucA-v6.png") center / 100% 100% no-repeat',
+        background: 'transparent url("/hub/table-theme/tables/skin_classic_green.png") center / 100% 100% no-repeat',
         // OUTER GOLD RING of the racetrack rail. The rail reads as two
         // concentric BRIGHT gold hoops with a black channel between them: this
         // border is hoop one, `feltSurface`'s ring is hoop two. Both hoops carry
@@ -12973,7 +11731,7 @@ const styles = {
         // sat there — measured on production it overlapped the hint text by 7px.
         // Reserving the strip inside the bar's own padding is the only placement
         // that cannot collide with a sibling whose height it does not control.
-        padding: '14px 12px 6px',
+        padding: '22px 12px 6px',
         flexShrink: 0,
     },
 

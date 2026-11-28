@@ -60,7 +60,8 @@ test('trainingLobbyFilter: 3-tier selector deck filters accurately by group, cat
     { ...DEFAULT_LOBBY_FILTERS, favoritesOnly: true },
     { favoriteIds: new Set(['mtt-001', 'cash-001']) },
   );
-  assert.deepEqual(favOnly.map((i) => i.game.id), ['mtt-001', 'cash-001']);
+  // Curated value-impact ordering ranks Preflop Blueprint (cash-001) ahead of Push/Fold Mastery (mtt-001)
+  assert.deepEqual(favOnly.map((i) => i.game.id), ['cash-001', 'mtt-001']);
 
   const beginner = filterAndSortTrainingGames(TRAINING_LIBRARY, { ...DEFAULT_LOBBY_FILTERS, quickFilter: 'BEGINNER' });
   assert.ok(beginner.length > 0 && beginner.every((i) => i.meta.difficulty <= 2));

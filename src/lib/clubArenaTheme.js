@@ -346,27 +346,84 @@ function readAuthUserId() {
   }
 }
 
+/** Canonical theme bucket matching Club Arena's useUserThemeSettings.ts. */
+function canonicalThemeBucket(gameType) {
+  const raw = String(gameType || '').trim().toLowerCase();
+  if (!raw || raw === 'all') return 'ALL';
+  if (raw === 'mtt' || raw === 'tournament') return 'MTT';
+  if (raw === 'sng' || raw === 'spin' || raw === 'spins') return 'SNG';
+  if (raw.includes('plo') || raw.includes('omaha')) return 'PLO';
+  if (raw.includes('short') || raw.includes('6+')) return '6+';
+  if (raw.includes('pineapple')) return 'PINEAPPLE';
+  if (raw === 'cash' || raw === '6max' || raw === 'heads-up' || raw === 'hu' || raw.includes('nlh') || raw === 'no_limit_holdem') return 'NLH';
+  return 'ALL';
+}
+
+function parseThemeTs(ts) {
+  const ms = Date.parse(String(ts || ''));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function pickArenaThemeRowFromList(rows, gameType = 'ALL') {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const bucket = canonicalThemeBucket(gameType);
+  const clean = rows.filter(Boolean);
+  if (clean.length === 0) return null;
+  const allRow = clean.find((r) => String(r.game_type || '').toUpperCase() === 'ALL') || null;
+  const bucketRow = bucket !== 'ALL'
+    ? (clean.find((r) => String(r.game_type || '').toUpperCase() === bucket)
+      || clean.find((r) => String(r.game_type || '').toUpperCase() !== 'ALL' && canonicalThemeBucket(r.game_type) === bucket)
+      || null)
+    : null;
+  if (bucketRow && allRow && bucketRow !== allRow) {
+    return parseThemeTs(allRow.updated_at) > parseThemeTs(bucketRow.updated_at) ? allRow : bucketRow;
+  }
+  if (bucketRow) return bucketRow;
+  if (allRow) return allRow;
+  return [...clean].sort((a, b) => parseThemeTs(b.updated_at) - parseThemeTs(a.updated_at))[0] || null;
+}
+
 /**
  * The player's saved Arena theme row. Bucket precedence mirrors Arena's
- * pickThemeRow for surfaces outside a specific game: the ALL row wins, else
- * the most recently updated row of any bucket, else null (paint defaults).
+ * pickThemeRow: exact bucket > alias bucket > ALL (with strictly newer ALL winning).
  */
-export function readArenaThemeRow() {
+export function readArenaThemeRow(gameType = 'ALL') {
   try {
     const userId = readAuthUserId();
     if (!userId) return null;
     const raw = localStorage.getItem(`ca_user_theme_rows:${userId}`);
     if (!raw) return null;
     const rows = JSON.parse(raw);
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    const all = rows.find((r) => r && r.game_type === 'ALL');
-    if (all) return all;
-    return [...rows]
-      .filter(Boolean)
-      .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0] || null;
+    return pickArenaThemeRowFromList(rows, gameType);
   } catch {
     return null;
   }
+}
+
+/**
+ * Read the player's cached Club Arena POKER AVATAR (profiles.arena_avatar_url).
+ * Deliberately NEVER reads data.avatar (the user's social media profile picture).
+ */
+export function readCachedArenaAvatar() {
+  try {
+    if (typeof window === 'undefined') return null;
+    const userId = readAuthUserId();
+    if (!userId) return null;
+    const direct = localStorage.getItem(`ca_arena_avatar_url:${userId}`);
+    if (direct && direct.trim()) return direct.trim();
+    const raw = localStorage.getItem('sp-cached-header-user');
+    if (raw) {
+      const data = JSON.parse(raw);
+      const fresh = !data?._ts || (Date.now() - data._ts) <= 24 * 60 * 60 * 1000;
+      const sameUser = !data?.userId || String(data.userId) === String(userId);
+      if (fresh && sameUser && data?.arenaAvatarUrl && typeof data.arenaAvatarUrl === 'string' && data.arenaAvatarUrl.trim()) {
+        return data.arenaAvatarUrl.trim();
+      }
+    }
+  } catch {
+    /* silent fallback */
+  }
+  return null;
 }
 
 /**
@@ -374,14 +431,15 @@ export function readArenaThemeRow() {
  * resolved fields. `fromCache` is false when the player has no saved theme
  * yet (the defaults are Arena's defaults, so the surfaces still match Arena).
  */
-export function getClubArenaTheme() {
-  const row = readArenaThemeRow();
+export function getClubArenaTheme(gameType = 'ALL') {
+  const row = readArenaThemeRow(gameType);
   return {
     fromCache: !!row,
     tableId: row?.table_id || null,
     themeId: row?.theme_id || null,
     backgroundId: row?.background_id || null,
     cardsId: row?.cards_id || null,
+    faceDeckId: row?.face_deck_id || null,
     feltUrl: resolveArenaSkinUrl(row?.table_id, row?.theme_id),
     feltLayers: resolveArenaFeltLayers(row?.table_id, row?.theme_id),
     feltGradient: resolveArenaFeltGradient(row?.table_id, row?.theme_id),
@@ -393,13 +451,87 @@ export function getClubArenaTheme() {
 }
 
 /**
+ * Hydrate the signed-in player's saved Poker Arena default table directly from
+ * Supabase `user_theme_settings` so training tables match Club Arena even on a
+ * fresh browser that hasn't visited /hub/club-arena yet.
+ */
+export async function fetchClubArenaThemeFromSupabase(gameType = 'ALL') {
+  try {
+    if (typeof window === 'undefined') return null;
+    const userId = readAuthUserId();
+    if (!userId) return null;
+    const mod = await import('./supabase');
+    const client = mod?.supabase || mod?.default;
+    if (!client?.from) return null;
+    const { data, error } = await client
+      .from('user_theme_settings')
+      .select('game_type, theme_id, table_id, button_id, background_id, cards_id, face_deck_id, updated_at')
+      .eq('user_id', userId);
+    if (error || !Array.isArray(data) || data.length === 0) return null;
+    try {
+      localStorage.setItem(`ca_user_theme_rows:${userId}`, JSON.stringify(data));
+    } catch { /* ignore storage quota */ }
+    const picked = pickArenaThemeRowFromList(data, gameType);
+    if (!picked) return null;
+    return {
+      fromCache: true,
+      tableId: picked.table_id || null,
+      themeId: picked.theme_id || null,
+      backgroundId: picked.background_id || null,
+      cardsId: picked.cards_id || null,
+      faceDeckId: picked.face_deck_id || null,
+      feltUrl: resolveArenaSkinUrl(picked.table_id, picked.theme_id),
+      feltLayers: resolveArenaFeltLayers(picked.table_id, picked.theme_id),
+      feltGradient: resolveArenaFeltGradient(picked.table_id, picked.theme_id),
+      backgroundLayers: resolveArenaBackgroundLayers(picked.background_id),
+      cardBackUrl: resolveArenaCardBackUrl(picked.cards_id),
+      buttonId: picked.button_id || null,
+      dealerButton: resolveArenaDealerButton(picked.button_id, picked.theme_id),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hydrate the signed-in player's Club Arena poker avatar (`profiles.arena_avatar_url`)
+ * from Supabase. NEVER reads `profiles.avatar_url` (social profile photo).
+ */
+export async function fetchClubArenaAvatarFromSupabase() {
+  try {
+    if (typeof window === 'undefined') return null;
+    const userId = readAuthUserId();
+    if (!userId) return null;
+    const mod = await import('./supabase');
+    const client = mod?.supabase || mod?.default;
+    if (!client?.from) return null;
+    const { data, error } = await client
+      .from('profiles')
+      .select('arena_avatar_url')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error || !data?.arena_avatar_url) return null;
+    const url = String(data.arena_avatar_url).trim();
+    if (!url) return null;
+    try {
+      localStorage.setItem(`ca_arena_avatar_url:${userId}`, url);
+    } catch { /* ignore storage quota */ }
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Subscribe to theme changes made in another tab (Arena's Table Studio writes
  * the cache key on every save). Returns an unsubscribe function.
  */
-export function onClubArenaThemeChange(callback) {
+export function onClubArenaThemeChange(callback, gameType = 'ALL') {
   if (typeof window === 'undefined') return () => {};
   const handler = (e) => {
-    if (e.key && e.key.startsWith('ca_user_theme_rows:')) callback(getClubArenaTheme());
+    if (e.key && (e.key.startsWith('ca_user_theme_rows:') || e.key.startsWith('ca_arena_avatar_url:'))) {
+      callback(getClubArenaTheme(gameType));
+    }
   };
   window.addEventListener('storage', handler);
   return () => window.removeEventListener('storage', handler);

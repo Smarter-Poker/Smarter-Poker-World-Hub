@@ -64,7 +64,8 @@ test('Club Arena parity surfaces expose stable state and geometry anchors', asyn
   assert.match(table, /data-training-visual-state='verdict'/);
   assert.match(table, /flex: 0 0 540px/);
   assert.match(table, /min-height: 540px/);
-  assert.match(table, /flex: 0 0 min\(397px, 102vw\)/);
+  assert.match(table, /flex: 1 0 380px/);
+  assert.match(table, /data-training-result-popup="true"/);
   assert.match(table, /min-height: 72px/);
   assert.match(table, /height: 'calc\(100dvh - var\(--sp-header-height, 56px\)\)'/);
   assert.match(table, /min-height: 64px/);
