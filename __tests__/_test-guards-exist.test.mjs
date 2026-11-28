@@ -1083,6 +1083,7 @@ import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
 import './the-build-compiles-in-a-worker.law.test.mjs';
 import './bankroll-chart-ticks-in-display-currency.test.mjs';
+import './repo-traps-stay-fixed.law.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
 

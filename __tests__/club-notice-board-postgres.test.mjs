@@ -7,6 +7,7 @@ import net from 'node:net';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { validateNoticeRequest } from '../src/lib/clubNoticeBoard.mjs';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 const {Client}=createRequire(import.meta.url)('pg');
 
 test('native board authorization, cursors, duplicate writes, CAS, audit and realtime contract', {timeout:60000}, async () => {
@@ -16,7 +17,7 @@ test('native board authorization, cursors, duplicate writes, CAS, audit and real
  const directory=mkdtempSync(join(root,'notice-board-postgresql-long-checkout-fixture-'));
  const reserve=net.createServer();await new Promise(resolve=>reserve.listen(0,'127.0.0.1',resolve));
  const port=reserve.address().port;await new Promise(resolve=>reserve.close(resolve));
- const run=(cmd,args)=>execFileSync(join(bin,cmd),args,{stdio:'pipe',env:{...process.env,TMPDIR:directory}});
+ const run=(cmd,args)=>execFileSync(join(bin,cmd),args,{stdio:'pipe',env:postgresEnv({...process.env,TMPDIR:directory})});
  let started=false;let db;
  try {
   run('initdb',['-D',join(directory,'data'),'-A','trust','-U','postgres','--no-locale','--encoding=UTF8']);
