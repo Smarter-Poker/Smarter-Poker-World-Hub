@@ -8,7 +8,7 @@ const RULES_SCHEMA = hubCollectionSchema({
   path: '/legal/official-rules',
   name: 'Official Rules | Smarter.Poker',
   description:
-    'The Official Rules For Smarter.Poker Promotions, Contests And Giveaways: Who May Enter, How Winners Are Chosen, And That Every Prize Is A Promotional Rewards Currency With No Cash Value.',
+    'The Official Rules For Smarter.Poker Diamonds: Play-Money Virtual Currency With No Cash Value, No Prize Redemption, And Transfers Only Between Users.',
   trail: [['Official Rules', '/legal/official-rules']],
 });
 
@@ -17,7 +17,7 @@ export default function OfficialRules() {
         <>
             <SEOHead
                 title="Official Rules - Promotions & Contests"
-                description="The Official Rules For Smarter.Poker Promotions, Contests And Giveaways: Who May Enter, How Winners Are Chosen, What Is Awarded, And The Fact That Every Prize Is A Promotional Rewards Currency With No Cash Value."
+                description="The Official Rules For Smarter.Poker Diamonds: Play-Money Virtual Currency With No Cash Value That Cannot Be Redeemed For Cash, Gift Cards, Or Prizes."
                 canonical="/legal/official-rules"
               jsonLd={RULES_SCHEMA}
             />
@@ -44,240 +44,77 @@ export default function OfficialRules() {
                         <div style={styles.content}>
                             <h1 style={styles.title}>Official Rules</h1>
                             <p style={styles.intro}>
-                                Smarter.Poker Diamond Sweepstakes & Promotional Rewards Program
+                                Smarter.Poker Diamonds Are Play-Money Virtual Currency
                             </p>
 
-                            {/* AMOE Banner */}
-                            <div style={styles.amoeBox}>
-                                <h2 style={styles.amoeTitle}>⚖️ NO PURCHASE NECESSARY</h2>
-                                <p style={styles.amoeText}>
-                                    A PURCHASE OR PAYMENT OF ANY KIND WILL NOT INCREASE YOUR CHANCES OF WINNING.
-                                    VOID WHERE PROHIBITED BY LAW.
-                                </p>
-                            </div>
-
-                            <h2 style={styles.heading}>1. Eligibility</h2>
+                            <h2 style={styles.heading}>1. What Diamonds Are</h2>
                             <p style={styles.paragraph}>
-                                The Smarter.Poker Promotional Rewards Program ("Program") Is Open To Legal Residents
-                                Of The 50 United States Who Are At Least 18 Years Of Age At The Time Of Entry.
-                            </p>
-                            <p style={styles.paragraph}>
-                                <strong>Geographic Restrictions For Prize Redemption:</strong> Real-World Prize
-                                Redemptions Are <strong>VOID In Washington (WA), Idaho (ID), Michigan (MI),
-                                    Nevada (NV), And California (CA)</strong>. Residents Of These States May
-                                Participate In Training And Social Features But Are Not Eligible To Redeem
-                                Diamonds For Cash-Equivalent Prizes.
-                            </p>
-
-                            <h2 style={styles.heading}>2. Platform Description</h2>
-                            <p style={styles.paragraph}>
-                                Smarter.Poker Is A <strong>Social Training Platform</strong> Available Nationwide.
-                                Users Can Access:
+                                Diamonds Are <strong>Play-Money Virtual Currency</strong> For Use Inside Smarter.Poker.
+                                They Have <strong>No Cash Value</strong>. They Are Not A Sweepstakes Entry, A Prize,
+                                Or A Cash Balance.
                             </p>
                             <ul style={styles.list}>
-                                <li><strong>PokerIQ Training:</strong> GTO Strategy Lessons And Interactive Drills</li>
-                                <li><strong>Social Features:</strong> Community Posts, Leaderboards, And Club Management</li>
-                                <li><strong>AI Coaching:</strong> Personalized Leak Detection And Improvement Suggestions</li>
-                                <li><strong>Diamond Economy:</strong> Virtual Currency Earned Through Skill And Activity</li>
+                                <li>Diamonds Cannot Be Redeemed For Cash, Cash-Out Prizes, Retailer Gift Cards, Or Tournament Buy-Ins</li>
+                                <li>Diamonds Cannot Be Sold, Bought, Or Traded Between Users For Money</li>
+                                <li>A User May Transfer Diamonds To Another User. That Transfer Is A Gift Of Play-Money, Not A Sale</li>
+                                <li>The Platform May Sell Diamond Packages For In-Platform Use. Buying A Package Does Not Give Those Diamonds Cash Value</li>
                             </ul>
+
+                            <h2 style={styles.heading}>2. Who May Hold An Account</h2>
                             <p style={styles.paragraph}>
-                                <em>"Train From Anywhere. Win Prizes Where Legal."</em>
+                                Smarter.Poker Is Open To People Who Are At Least 18 Years Of Age. One Account Per Person.
                             </p>
 
-                            <h2 style={styles.heading}>3. How To Enter</h2>
-
-                            <h3 style={styles.subheading}>Free Entry Methods (AMOE)</h3>
+                            <h2 style={styles.heading}>3. How Diamonds Are Used</h2>
                             <p style={styles.paragraph}>
-                                You May Earn Entry Diamonds Without Making Any Purchase:
+                                Diamonds Can Be Earned Through Ordinary Platform Activity And Spent On In-Platform
+                                Features Such As Training, Cosmetics, And Club Shop Items The Platform Actually Offers.
+                                None Of Those Uses Is A Wager, And None Of Them Pays Cash.
                             </p>
+                            <p style={styles.paragraph}>
+                                There Is No Mail-In Entry, No Alternative Method Of Entry, And No Prize Drawing.
+                            </p>
+
+                            <h2 style={styles.heading}>4. Transfers</h2>
+                            <p style={styles.paragraph}>
+                                Transfers Move Diamonds From One Account To Another Inside Smarter.Poker. They Do Not
+                                Move Money. Users May Not Offer, Request, Or Accept Cash Or Anything Of Cash Value
+                                In Exchange For A Transfer.
+                            </p>
+
+                            <h2 style={styles.heading}>5. No Cash-Out</h2>
+                            <p style={styles.paragraph}>
+                                Smarter.Poker Does Not Pay Cash, Gift Cards, Or Live-Event Entries For Diamonds.
+                                Requests To Redeem Diamonds For Those Things Are Refused. Existing Diamond Balances
+                                Stay On The Account As Play-Money.
+                            </p>
+
+                            <h2 style={styles.heading}>6. Changes</h2>
                             <ul style={styles.list}>
-                                <li><strong>Daily Login Streak:</strong> Log In Daily To Earn Free Entry Diamonds (Up To 100/Day)</li>
-                                <li><strong>Training Completion:</strong> Complete GTO Training Modules To Earn Diamonds</li>
-                                <li><strong>Social Tasks:</strong> Post, Share, And Engage With The Community</li>
-                                <li><strong>Referral Program:</strong> Invite Friends To Earn Bonus Diamonds</li>
-                                <li><strong>Leaderboard Ranking:</strong> Top Performers On Weekly Leaderboards Receive Diamond Bonuses</li>
+                                <li>Smarter.Poker May Change How Diamonds Are Earned Or Spent Inside The Platform</li>
+                                <li>Those Changes Cannot Turn Diamonds Into Cash Or A Cash Equivalent</li>
+                                <li>Fraudulent Activity Can End An Account</li>
+                                <li>These Rules Sit With The Terms Of Service</li>
                             </ul>
 
-                            <h3 style={styles.subheading}>Premium Features (Optional)</h3>
-                            <p style={styles.paragraph}>
-                                Optional Premium Purchases Enhance Your Training Experience But <strong>DO NOT</strong>
-                                Improve Your Chances Of Winning Prizes. Premium Features Include Cosmetic Upgrades,
-                                Advanced Analytics, And Additional Training Content.
-                            </p>
-
-                            {/* MAIL-IN AMOE SECTION */}
-                            <div style={styles.mailInBox}>
-                                <h3 style={styles.mailInTitle}>📬 Mail-In Entry (AMOE)</h3>
-                                <p style={styles.paragraph}>
-                                    To Receive Free Entry Diamonds Without Using The Platform, Mail A Handwritten
-                                    3×5 Index Card To The Address Below:
-                                </p>
-                                <div style={styles.addressBlock}>
-                                    <strong>Smarter.Poker AMOE Entry</strong><br />
-                                    P.O. Box 12345<br />
-                                    Chicago, IL 60601<br />
-                                    United States
-                                </div>
-                                <p style={styles.paragraph}>
-                                    <strong>Physical Standards:</strong>
-                                </p>
-                                <ul style={styles.list}>
-                                    <li>Must Be A <strong>Handwritten 3×5 Index Card</strong></li>
-                                    <li>Include: Your <strong>Full Legal Name</strong>, <strong>Email Address</strong>, And <strong>State Of Residence</strong></li>
-                                    <li>Place The Card In A <strong>Hand-Addressed #10 Envelope</strong> With A <strong>First-Class Stamp</strong></li>
-                                    <li>No Photocopies, Mechanical Reproductions, Or Printed Labels Allowed</li>
-                                </ul>
-                                <p style={styles.paragraph}>
-                                    <strong>Entry Limit:</strong> <strong>ONE (1)</strong> Mail-In Request Per Person Per Week.
-                                </p>
-                                <p style={styles.paragraph}>
-                                    <strong>Reward:</strong> Each Valid Mail-In Entry Receives <strong>500 Entry Diamonds</strong> -
-                                    Equivalent To The Maximum A Player Can Earn In A Day Through Free Platform Activity.
-                                </p>
-                                <p style={styles.paragraph}>
-                                    <em>Mail-In Entries Have The Same Value As Diamonds Earned Through Platform Activity.
-                                        This Alternative Method Of Entry Ensures Compliance With Sweepstakes Regulations
-                                        In All 50 States.</em>
-                                </p>
-                            </div>
-
-                            <h2 style={styles.heading}>4. Tiered Access</h2>
-
-                            <h3 style={styles.subheading}>Full Access (Eligible States)</h3>
-                            <table style={styles.table}>
-                                <thead>
-                                    <tr style={styles.tableHeader}>
-                                        <th style={styles.th}>Feature</th>
-                                        <th style={styles.th}>Access Level</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>PokerIQ Hub</td>
-                                        <td style={{ ...styles.td, color: '#00ff66' }}>✅ Full Access (Training + Rewards)</td>
-                                    </tr>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>GTO Training</td>
-                                        <td style={{ ...styles.td, color: '#00ff66' }}>✅ Full Access (Skill + Rewards)</td>
-                                    </tr>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>Social Media</td>
-                                        <td style={{ ...styles.td, color: '#00ff66' }}>✅ Full Integration</td>
-                                    </tr>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>Diamond Arena Games In Poker Arena (When Offered)</td>
-                                        <td style={{ ...styles.td, color: '#00ff66' }}>✅ Prize Redemptions Enabled</td>
-                                    </tr>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>Cash Out Prizes</td>
-                                        <td style={{ ...styles.td, color: '#00ff66' }}>✅ Up To $1,100 Per Redemption</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-
-                            <h3 style={styles.subheading}>Restricted States (WA, ID, MI, NV, CA)</h3>
-                            <table style={styles.table}>
-                                <thead>
-                                    <tr style={styles.tableHeader}>
-                                        <th style={styles.th}>Feature</th>
-                                        <th style={styles.th}>Access Level</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>PokerIQ Hub</td>
-                                        <td style={{ ...styles.td, color: '#00ff66' }}>✅ ENABLED (Training/Study Only)</td>
-                                    </tr>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>GTO Training</td>
-                                        <td style={{ ...styles.td, color: '#00ff66' }}>✅ ENABLED (Skill Development)</td>
-                                    </tr>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>Social Media</td>
-                                        <td style={{ ...styles.td, color: '#00ff66' }}>✅ ENABLED (Posting/Sharing)</td>
-                                    </tr>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>Diamond Arena Games In Poker Arena (When Offered)</td>
-                                        <td style={{ ...styles.td, color: '#ff4d4d' }}>❌ DISABLED (No Prize Entry)</td>
-                                    </tr>
-                                    <tr style={styles.tableRow}>
-                                        <td style={styles.td}>Cash Out Prizes</td>
-                                        <td style={{ ...styles.td, color: '#ff4d4d' }}>❌ BLOCKED (Physical Lock)</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                            <p style={styles.paragraph}>
-                                <em>If You Reside In A Restricted State, Your Diamonds Remain Active For In-World
-                                    Upgrades, Leaderboard Standing, And Platform Enhancements. Prize Redemptions Are
-                                    Not Available In Your Region.</em>
-                            </p>
-
-                            <h2 style={styles.heading}>5. Prizes & Redemption</h2>
-                            <p style={styles.paragraph}>
-                                Eligible Users May Redeem Diamonds In The Diamond Store For:
-                            </p>
-                            <ul style={styles.list}>
-                                <li><strong>Merchandise:</strong> Official Smarter.Poker Branded Apparel And Accessories</li>
-                                <li><strong>Gift Cards:</strong> Digital Gift Cards For Popular Retailers (Up To $100 Value)</li>
-                                <li><strong>Platform Upgrades:</strong> Premium Cosmetics And Feature Unlocks</li>
-                                <li><strong>Tournament Buy-Ins:</strong> Entry Into Partner Live Poker Events</li>
-                            </ul>
-                            <p style={styles.paragraph}>
-                                Maximum Prize Value Per Redemption: <strong>$1,100</strong>. Annual Prize Limit Per
-                                User: <strong>$5,000</strong>. Winners May Be Required To Complete A W-9 Form For
-                                Tax Purposes.
-                            </p>
-
-                            <h2 style={styles.heading}>6. Odds Of Winning</h2>
-                            <p style={styles.paragraph}>
-                                Diamond Accumulation And Prize Eligibility Are Based Solely On Skill, Activity,
-                                And Participation. The Odds Of Accumulating Sufficient Diamonds For Prize
-                                Redemption Depend On Individual User Engagement And Performance On The Platform.
-                            </p>
-
-                            <h2 style={styles.heading}>7. Legal Compliance</h2>
-                            <p style={styles.paragraph}>
-                                This Program Structure Ensures Compliance With All Applicable State And Federal Laws:
-                            </p>
-                            <ul style={styles.list}>
-                                <li><strong>Entertainment Shield:</strong> Training And Social Features Operate As A
-                                    Social Casino Platform, Legal Entertainment In All 50 States</li>
-                                <li><strong>Redemption Guard:</strong> Prize Redemptions Physically Locked For
-                                    Residents Of States Where Sweepstakes/Promotional Rewards Are Restricted</li>
-                                <li><strong>Skill-Based Classification:</strong> Smarter.Poker Is A Skill-Based
-                                    Training Platform With An Optional Promotional Sweepstakes Layer For Eligible Users</li>
-                                <li><strong>2026 Compliance:</strong> Structure Addresses California AB 831 And
-                                    Similar State Regulations By Classification As "Skill-Based Training Platform
-                                    With Optional Promotional Sweepstakes"</li>
-                            </ul>
-
-                            <h2 style={styles.heading}>8. General Conditions</h2>
-                            <ul style={styles.list}>
-                                <li>Sponsor Reserves The Right To Modify, Suspend, Or Terminate The Program At Any Time</li>
-                                <li>All Decisions By Sponsor Are Final And Binding</li>
-                                <li>Prize Substitutions May Occur At Sponsor's Discretion</li>
-                                <li>Participants Must Comply With All Platform Terms Of Service</li>
-                                <li>Fraudulent Activity Will Result In Disqualification And Account Termination</li>
-                            </ul>
-
-                            <h2 style={styles.heading}>9. Sponsor Contact</h2>
+                            <h2 style={styles.heading}>7. Contact</h2>
                             <p style={styles.paragraph}>
                                 <strong>Smarter.Poker</strong><br />
                                 Email: <a href="mailto:support@smarter.poker" style={styles.link}>Support@Smarter.Poker</a><br />
-                                Website: <a href="https://smarter.poker" style={styles.link}>Https://Smarter.Poker</a>
+                                Website: <a href="https://smarter.poker" style={styles.link}>https://smarter.poker</a>
                             </p>
 
-                            <h2 style={styles.heading}>10. Governing Law</h2>
+                            <h2 style={styles.heading}>8. Governing Law</h2>
                             <p style={styles.paragraph}>
-                                This Program Is Governed By The Laws Of The State Of Illinois, Without Regard To
-                                Conflict Of Law Principles. Any Disputes Arising From This Program Shall Be
-                                Resolved In The State Or Federal Courts Located In Cook County, Illinois.
+                                These Rules Are Governed By The Laws Of The State Of Illinois, Without Regard To
+                                Conflict Of Law Principles. Disputes Are Resolved In The State Or Federal Courts
+                                Located In Cook County, Illinois.
                             </p>
                         </div>
 
                         {/* Footer */}
                         <div style={styles.footer}>
-                            <p style={styles.lastUpdated}>Last Updated: October 5, 2026 (V2.1)</p>
+                            <p style={styles.lastUpdated}>Last Updated: November 28, 2026</p>
                             <p style={styles.contact}>
                                 Questions? Contact Us at{' '}
                                 <a href="mailto:support@smarter.poker" style={styles.link}>
@@ -504,31 +341,5 @@ const styles = {
     contact: {
         fontSize: '14px',
         color: 'rgba(255,255,255,0.6)',
-    },
-    // MAIL-IN AMOE STYLES
-    mailInBox: {
-        marginTop: '24px',
-        marginBottom: '24px',
-        padding: '24px',
-        background: 'rgba(0, 255, 102, 0.05)',
-        border: '1px solid rgba(0, 255, 102, 0.3)',
-        borderRadius: '12px',
-    },
-    mailInTitle: {
-        fontSize: '16px',
-        fontWeight: '600',
-        color: '#00ff66',
-        marginBottom: '12px',
-    },
-    addressBlock: {
-        padding: '16px',
-        background: 'rgba(0, 0, 0, 0.3)',
-        border: '1px solid rgba(0, 212, 255, 0.2)',
-        borderRadius: '8px',
-        marginBottom: '16px',
-        fontFamily: 'monospace',
-        fontSize: '14px',
-        lineHeight: '1.8',
-        color: 'rgba(255, 255, 255, 0.9)',
     },
 };

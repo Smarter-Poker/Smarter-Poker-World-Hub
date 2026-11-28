@@ -1080,6 +1080,28 @@ export default function App({ Component, pageProps }) {
       .catch(() => {});
   }, []);
 
+  // Meta Pixel PageView. No-ops when NEXT_PUBLIC_META_PIXEL_ID is unset.
+  // The first load is not a routeChangeComplete, so it is fired here, and
+  // client navigations are fired below.
+  useEffect(() => {
+    import('../src/lib/meta/pixel')
+      .then((m) => {
+        m.bootMetaPixel();
+        m.trackMetaPageView();
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const onRoute = () => {
+      import('../src/lib/meta/pixel')
+        .then((m) => m.trackMetaPageView())
+        .catch(() => {});
+    };
+    router.events.on('routeChangeComplete', onRoute);
+    return () => router.events.off('routeChangeComplete', onRoute);
+  }, [router.events]);
+
   useEffect(() => {
     try {
       setIsEmbedded(window.self !== window.top);

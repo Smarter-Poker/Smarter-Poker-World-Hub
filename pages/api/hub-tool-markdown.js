@@ -634,7 +634,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
         heading: 'Diamond Currency Rules & Compliance',
         bullets: [
           '**Zero Real-Money Gambling**: Smarter.Poker Operates Zero Real-Money Gambling. Club Chips Are Free Play Credits With No Cash Value.',
-          '**Ways To Earn Free Diamonds**: Daily Login Streaks, Training Simulator Milestones, Trivia Leaderboards, Daily Freerolls, And Mail-In AMOE (`/legal/official-rules`).',
+          '**Ways To Earn Free Diamonds**: Daily Login Streaks, Training Simulator Milestones, Trivia Leaderboards, And Daily Freerolls. Diamonds Are Play-Money With No Cash Value (`/legal/official-rules`).',
         ],
       },
     ],
@@ -745,14 +745,14 @@ const CUSTOM_SURFACE_MARKDOWN = {
     ],
   },
   '/legal/official-rules': {
-    title: 'Official Sweepstakes & Promotional Contest Rules (AMOE) | Smarter.Poker',
-    lead: 'Official Rules, Eligibility Requirements, Odds Disclosure, And No-Purchase-Necessary Alternative Method Of Entry (AMOE) Instructions For Smarter.Poker Promotional Contests And Diamond Freerolls.',
+    title: 'Official Rules For Diamonds | Smarter.Poker',
+    lead: 'Diamonds Are Play-Money Virtual Currency With No Cash Value. They Cannot Be Redeemed For Cash, Gift Cards, Cash-Out Prizes, Or Tournament Buy-Ins. Users May Transfer Diamonds To Each Other. A Transfer Is Not A Sale For Cash.',
     sections: [
       {
-        heading: 'No Purchase Necessary (AMOE)',
+        heading: 'Play-Money, Not A Sweepstakes',
         bullets: [
-          '**Free Entry**: No Purchase Or Payment Of Any Kind Is Necessary To Enter Or Win Smarter.Poker Promotional Contests Or Freerolls. A Purchase Will Not Increase Your Chances Of Winning.',
-          '**Online & Mail-In Entry**: Players May Enter Free Daily Tournaments At `/freerolls` Or Request Promotional Diamonds Via The Mail-In Alternative Method Of Entry Detailed On `/legal/official-rules`.',
+          '**No Cash Value**: Diamonds Cannot Be Redeemed For Cash, Retailer Gift Cards, Cash-Out Prizes, Or Live Tournament Buy-Ins.',
+          '**Transfers**: A User May Transfer Diamonds To Another User. That Transfer Is Not A Purchase Or Sale For Cash. There Is No Mail-In Entry.',
         ],
       },
     ],

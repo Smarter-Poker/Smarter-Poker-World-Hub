@@ -9,6 +9,7 @@ import {
   exactJsonValueMatches,
   merchandiseDiamondOfferConfirmation,
 } from '../../../src/lib/store/verifiedCheckoutUrl.mjs';
+import { cashValueRedemptionRefusal } from '../../../src/lib/store/cashValueDiamondRedemption.mjs';
 
 const {
   requireEmailVerified,
@@ -367,7 +368,7 @@ export default async function handler(req, res) {
     const requestedIds = [...new Set(normalized.lines.map((line) => line.id))];
     const { data: catalogRows, error: catalogError } = await supabase
       .from('merchandise_items')
-      .select('id, has_variants, metadata')
+      .select('id, name, category, has_variants, metadata')
       .in('id', requestedIds)
       .eq('is_active', true);
     if (catalogError) {
@@ -378,6 +379,10 @@ export default async function handler(req, res) {
           error: 'Could not verify merchandise',
         })
       );
+    }
+    const cashValueRefusal = (catalogRows || []).map(cashValueRedemptionRefusal).find(Boolean);
+    if (cashValueRefusal) {
+      return res.status(403).json(boundPurchaseResponse(cashValueRefusal));
     }
     if ((catalogRows || []).length !== requestedIds.length) {
       return res.status(400).json(

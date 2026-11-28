@@ -29,6 +29,7 @@ import { Mail } from 'lucide-react';
 import { getAccessToken } from '../../src/lib/authUtils';
 import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
+import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import {
   authSwitchHref,
   isSafeRelativePath,
@@ -1094,6 +1095,7 @@ export default function SignUpPage() {
             signup_source: isReferralCode ? 'referral' : formData.promoCode ? 'promo' : 'organic',
             state: formData.outsideUs ? null : formData.state,
             country: formData.outsideUs ? formData.country : US_COUNTRY,
+            ...firstTouchMetadata(),
           });
           // [2026-05-03] Deferred — fired only after profile provision.
           // capture(FunnelEvents.SIGNUP, …) — see end of try{} block below.
@@ -1111,6 +1113,12 @@ export default function SignUpPage() {
             has_referral: !!isReferralCode,
             has_promo: !!formData.promoCode && !isReferralCode,
             phone_verified: false,
+            ...firstTouchMetadata(),
+          });
+          reportSignupConversion({
+            userId: authData.user.id,
+            email: formData.email,
+            posthog: false,
           });
         }
       } catch (_pcErr) {
