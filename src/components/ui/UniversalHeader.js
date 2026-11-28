@@ -15,7 +15,7 @@
  * - Return to Hub button (for major pages) or Back button (for nested pages)
  */
 
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
+import React, { Fragment, createContext, useContext, useId, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 
 import { createPortal } from 'react-dom';
@@ -233,6 +233,128 @@ installHeaderFetchSingleflight();
 // server. On the client this flushes BEFORE the browser paints, which means the
 // isMounted gate below never shows the un-hydrated (avatar-less) frame to the user.
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+/**
+ * THE GLOBAL HEADER IS RENDERED ONCE, OUTSIDE EVERY PAGE WRAPPER (2026-11-28)
+ *
+ * UniversalHeader is rendered per page, inside whatever wrappers the page
+ * owns. The fixed header has to paint above all of them, and a page wrapper
+ * with a transform, a filter or a z-index (the Training route shell is
+ * isolated, the Video Library header area sits at z 40) would capture it. It
+ * used to escape with a portal into document.body once the component
+ * mounted. The server HTML could not contain a portal, so the header was
+ * rendered in place first and then destroyed and rebuilt in <body> after
+ * hydration: 1.2 to 2.1 s into a phone load the artwork was painted a second
+ * time and became the page's last LCP element, and the rebuilt <img> fetched
+ * the 296 KB PNG fallback because React set its src before it was inside its
+ * <picture>.
+ *
+ * Now _app renders <GlobalHeaderSlot /> as the last child of the React root
+ * (#__next), after the font-variable wrapper and every page shell, so its
+ * only ancestors are #__next, <body> and <html>, exactly as the portal had.
+ * Each UniversalHeader hands its <header> element to the slot instead of
+ * rendering it:
+ *
+ *   - server and hydration: the page renders before the slot (it comes
+ *     earlier in the tree), so the header offers its element during render
+ *     and the slot renders it in the same pass. The server HTML has the
+ *     header at its final place and hydration adopts it; nothing is rebuilt.
+ *   - after mount: every header render publishes its element from a layout
+ *     effect, and the slot re-renders before paint. A route change replaces
+ *     the element in the same position, so the header DOM is updated, not
+ *     rebuilt, across navigations as well.
+ *
+ * Paint order matches the portal: the header is the last thing in #__next,
+ * #__next is not a stacking context (src/index.css gives it position
+ * relative and no z-index), and while the command menu is open its ancestor
+ * rule lifts #__next and the drawer's own wrappers above the header's 10050.
+ * Pinned by __tests__/the-global-header-is-rendered-once.law.test.mjs and
+ * measured by e2e/mobile-budget.spec.ts (no header removed after parse).
+ *
+ * Outside the slot's provider (an isolated render) the header keeps the old
+ * behaviour so it still escapes page stacking contexts.
+ */
+export const GlobalHeaderSlotContext = createContext(null);
+
+export function createGlobalHeaderStore() {
+  const entries = new Map();
+  const confirmed = new Set();
+  const listeners = new Set();
+  let mounted = false;
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
+  return {
+    // Render phase, only until the slot has mounted (the server render and
+    // the hydration pass), so the slot can render the element in that pass.
+    offer(id, element) {
+      if (!mounted) entries.set(id, element);
+    },
+    publish(id, element) {
+      entries.set(id, element);
+      confirmed.add(id);
+      if (mounted) emit();
+    },
+    release(id) {
+      entries.delete(id);
+      confirmed.delete(id);
+      if (mounted) emit();
+    },
+    // Runs in the slot's layout effect, after every header in the same commit
+    // has published. A header that rendered but never committed (a page that
+    // threw into its error boundary) is dropped here.
+    mount() {
+      mounted = true;
+      for (const id of Array.from(entries.keys())) {
+        if (!confirmed.has(id)) entries.delete(id);
+      }
+    },
+    snapshot() {
+      return Array.from(entries.values());
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+const sameHeaders = (a, b) => a.length === b.length && a.every((element, index) => element === b[index]);
+
+export function GlobalHeaderSlot({ store }) {
+  const [headers, setHeaders] = useState(() => store.snapshot());
+  useIsomorphicLayoutEffect(() => {
+    const sync = () => setHeaders((previous) => {
+      const next = store.snapshot();
+      return sameHeaders(previous, next) ? previous : next;
+    });
+    const unsubscribe = store.subscribe(sync);
+    store.mount();
+    sync();
+    return unsubscribe;
+  }, [store]);
+  // Positional keys: the next route's header reuses the same DOM.
+  return headers.map((header, index) => <Fragment key={index}>{header}</Fragment>);
+}
+
+/**
+ * Called by UniversalHeader with its <header> element. Returns what the
+ * component renders in place: nothing when the slot renders the header.
+ */
+export function useGlobalHeaderSlot(header, isMounted) {
+  const store = useContext(GlobalHeaderSlotContext);
+  const id = useId();
+  if (store) store.offer(id, header);
+  useIsomorphicLayoutEffect(() => {
+    if (store) store.publish(id, header);
+  });
+  useIsomorphicLayoutEffect(() => () => {
+    if (store) store.release(id);
+  }, [store, id]);
+  if (store) return null;
+  return isMounted ? createPortal(header, document.body) : header;
+}
+
 
 export default function UniversalHeader({
   onMenuClick, // Callback for hamburger menu click
@@ -1056,8 +1178,161 @@ export default function UniversalHeader({
     }, 500);
   };
 
-  // Keep the header outside page-owned stacking contexts and scroll containers.
-  const renderHeader = (header) => isMounted ? createPortal(header, document.body) : header;
+
+  // The header is rendered by <GlobalHeaderSlot /> in _app, outside every
+  // page-owned stacking context and scroll container, from the server HTML
+  // on (GlobalHeaderSlot, above). It is never rebuilt after
+  // hydration.
+  const globalHeader = (
+      <header className="approved-global-header" data-artwork="approved-global-header" ref={publishHeaderHeight}>
+        <picture className="approved-global-header__picture">
+          {/* Lossless, responsive derivatives preserve the byte-pinned approved
+              artwork while phones stop downloading the full desktop PNG.
+              AVIF first: same widths, 4:4:4 at q90, PSNR 47.3-47.9 dB and SSIM
+              0.993-0.994 against the lossless WebP (max 10/255 on any channel),
+              about a third of the bytes. The composition is unchanged; the
+              profile disc still masks the ring (CLAUDE.md 10.4). Budget pinned
+              by __tests__/site-wide-payload-budget.test.mjs. */}
+          <source
+            type="image/avif"
+            srcSet="/images/global-header/global-header-desktop-824.0ecdd8c0c2.avif 824w, /images/global-header/global-header-desktop-1200.91e724a2ee.avif 1200w, /images/global-header/global-header-desktop-1648.8b4c719189.avif 1648w"
+            sizes="100vw"
+          />
+          <source
+            type="image/webp"
+            srcSet="/images/global-header/global-header-desktop-824.625ee4e7dd.webp 824w, /images/global-header/global-header-desktop-1200.c58360aee1.webp 1200w, /images/global-header/global-header-desktop-1648.0660349552.webp 1648w"
+            sizes="100vw"
+          />
+          {/* The full PNG is the last source, never the <img> src. React sets
+              an element's attributes before it appends it to its parent, so a
+              src on the <img> was fetched while the element was still outside
+              its <picture>: every client-built header downloaded the 296 KB
+              PNG beside the AVIF it then displayed. With no src the <img>
+              selects only once it sits after these sources. Pinned by
+              __tests__/the-global-header-is-rendered-once.law.test.mjs and
+              e2e/mobile-budget.spec.ts. */}
+          <source
+            srcSet="/images/global-header/global-header-desktop.png 1648w"
+            sizes="100vw"
+          />
+          <img
+            alt=""
+            width="1648"
+            height="168"
+            className="approved-global-header__art"
+            aria-hidden="true"
+            fetchpriority="high"
+            decoding="sync"
+          />
+        </picture>
+        <div className="approved-global-header__controls">
+          <button
+            type="button"
+            data-compact="true"
+            className="approved-global-header__button approved-global-header__menu"
+            data-world-menu-trigger="approved-header"
+            data-menu-symbol="hamburger"
+            aria-haspopup="dialog"
+            aria-expanded={resolvedCommandMenuOpen || observedCommandMenuOpen}
+            aria-controls={commandMenuId}
+            onClick={() => (
+              onMenuClick && !ownsCanonicalMenu
+                ? onMenuClick()
+                : setCommandMenuOpen(true)
+            )}
+            aria-label={resolvedHeaderWorld
+              ? `Open ${resolvedHeaderWorld.label} Command Menu`
+              : 'Open Menu'}
+          />
+          <button
+            type="button"
+            data-compact="true"
+            className="approved-global-header__button approved-global-header__back"
+            onClick={onBackClick || handleBack}
+            aria-label="Go Back"
+          />
+          <button
+            type="button"
+            data-compact="true"
+            className="approved-global-header__button approved-global-header__hub"
+            onClick={() => router.push('/hub')}
+            aria-label="Go To The Hub"
+          />
+          <button
+            type="button"
+            data-compact="true"
+            className="approved-global-header__button approved-global-header__profile"
+            onClick={goToProfile}
+            aria-label="My Profile"
+          >
+            <span className="approved-global-header__avatar-slot" aria-hidden="true">
+              <img
+                src={displayAvatar || '/default-avatar.png'}
+                alt=""
+                width="48"
+                height="48"
+                decoding="async"
+                className="approved-global-header__avatar"
+                onError={(event) => {
+                  event.currentTarget.src = '/default-avatar.png';
+                }}
+              />
+            </span>
+          </button>
+          <button
+            type="button"
+            data-compact="true"
+            className="approved-global-header__button approved-global-header__wallet"
+            onClick={() => setIsWalletOpen(true)}
+            aria-label="Diamond Wallet"
+          />
+          <button
+            type="button"
+            data-compact="true"
+            className={`approved-global-header__button approved-global-header__vip${
+              safeIsVip ? ' approved-global-header__vip--active' : ''
+            }`}
+            onClick={() => router.push('/hub/vip-membership')}
+            aria-label={safeIsVip ? 'VIP Membership Active' : 'VIP Membership Inactive'}
+            data-vip-active={safeIsVip ? 'true' : 'false'}
+          />
+          <button
+            type="button"
+            data-compact="true"
+            className="approved-global-header__button approved-global-header__messenger"
+            onClick={() => router.push('/hub/messenger')}
+            aria-label="Messages"
+          >
+            {safeUnreadCount > 0 && (
+              <span className="approved-global-header__badge" aria-live="polite" aria-atomic="true">
+                {safeUnreadCount > 99 ? '99+' : safeUnreadCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            data-compact="true"
+            className="approved-global-header__button approved-global-header__notifications"
+            /* Zeroing the badge, writing sp-notif-count and POSTing mark-read
+               used to be written out here, which meant the badge cleared from
+               THIS control and from nowhere else - the bottom nav, the
+               hamburger, /hub/pages and Commander opened the identical popup
+               and left the count sitting there. All of it moved into the
+               store's openOverlay, so acknowledging is now part of opening
+               notifications rather than a property of one button. */
+            onClick={() => openOverlay('notifications')}
+            aria-label="Notifications"
+          >
+            {safeNotificationCount > 0 && (
+              <span className="approved-global-header__badge" aria-live="polite" aria-atomic="true">
+                {safeNotificationCount > 99 ? '99+' : safeNotificationCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </header>
+  );
+  const headerInPlace = useGlobalHeaderSlot(globalHeader, isMounted);
 
   return (
     <>
@@ -1780,144 +2055,7 @@ export default function UniversalHeader({
       )}
 
       <div className="approved-global-header__clearance" aria-hidden="true" />
-      {renderHeader(
-      <header className="approved-global-header" data-artwork="approved-global-header" ref={publishHeaderHeight}>
-        <picture className="approved-global-header__picture">
-          {/* Lossless, responsive derivatives preserve the byte-pinned approved
-              artwork while phones stop downloading the full desktop PNG.
-              AVIF first: same widths, 4:4:4 at q90, PSNR 47.3-47.9 dB and SSIM
-              0.993-0.994 against the lossless WebP (max 10/255 on any channel),
-              about a third of the bytes. The composition is unchanged; the
-              profile disc still masks the ring (CLAUDE.md 10.4). Budget pinned
-              by __tests__/site-wide-payload-budget.test.mjs. */}
-          <source
-            type="image/avif"
-            srcSet="/images/global-header/global-header-desktop-824.0ecdd8c0c2.avif 824w, /images/global-header/global-header-desktop-1200.91e724a2ee.avif 1200w, /images/global-header/global-header-desktop-1648.8b4c719189.avif 1648w"
-            sizes="100vw"
-          />
-          <source
-            type="image/webp"
-            srcSet="/images/global-header/global-header-desktop-824.625ee4e7dd.webp 824w, /images/global-header/global-header-desktop-1200.c58360aee1.webp 1200w, /images/global-header/global-header-desktop-1648.0660349552.webp 1648w"
-            sizes="100vw"
-          />
-          <img
-            src="/images/global-header/global-header-desktop.png"
-            alt=""
-            width="1648"
-            height="168"
-            className="approved-global-header__art"
-            aria-hidden="true"
-            fetchpriority="high"
-            decoding="sync"
-          />
-        </picture>
-        <div className="approved-global-header__controls">
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__menu"
-            data-world-menu-trigger="approved-header"
-            data-menu-symbol="hamburger"
-            aria-haspopup="dialog"
-            aria-expanded={resolvedCommandMenuOpen || observedCommandMenuOpen}
-            aria-controls={commandMenuId}
-            onClick={() => (
-              onMenuClick && !ownsCanonicalMenu
-                ? onMenuClick()
-                : setCommandMenuOpen(true)
-            )}
-            aria-label={resolvedHeaderWorld
-              ? `Open ${resolvedHeaderWorld.label} Command Menu`
-              : 'Open Menu'}
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__back"
-            onClick={onBackClick || handleBack}
-            aria-label="Go Back"
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__hub"
-            onClick={() => router.push('/hub')}
-            aria-label="Go To The Hub"
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__profile"
-            onClick={goToProfile}
-            aria-label="My Profile"
-          >
-            <span className="approved-global-header__avatar-slot" aria-hidden="true">
-              <img
-                src={displayAvatar || '/default-avatar.png'}
-                alt=""
-                width="48"
-                height="48"
-                decoding="async"
-                className="approved-global-header__avatar"
-                onError={(event) => {
-                  event.currentTarget.src = '/default-avatar.png';
-                }}
-              />
-            </span>
-          </button>
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__wallet"
-            onClick={() => setIsWalletOpen(true)}
-            aria-label="Diamond Wallet"
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className={`approved-global-header__button approved-global-header__vip${
-              safeIsVip ? ' approved-global-header__vip--active' : ''
-            }`}
-            onClick={() => router.push('/hub/vip-membership')}
-            aria-label={safeIsVip ? 'VIP Membership Active' : 'VIP Membership Inactive'}
-            data-vip-active={safeIsVip ? 'true' : 'false'}
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__messenger"
-            onClick={() => router.push('/hub/messenger')}
-            aria-label="Messages"
-          >
-            {safeUnreadCount > 0 && (
-              <span className="approved-global-header__badge" aria-live="polite" aria-atomic="true">
-                {safeUnreadCount > 99 ? '99+' : safeUnreadCount}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__notifications"
-            /* Zeroing the badge, writing sp-notif-count and POSTing mark-read
-               used to be written out here, which meant the badge cleared from
-               THIS control and from nowhere else - the bottom nav, the
-               hamburger, /hub/pages and Commander opened the identical popup
-               and left the count sitting there. All of it moved into the
-               store's openOverlay, so acknowledging is now part of opening
-               notifications rather than a property of one button. */
-            onClick={() => openOverlay('notifications')}
-            aria-label="Notifications"
-          >
-            {safeNotificationCount > 0 && (
-              <span className="approved-global-header__badge" aria-live="polite" aria-atomic="true">
-                {safeNotificationCount > 99 ? '99+' : safeNotificationCount}
-              </span>
-            )}
-          </button>
-        </div>
-      </header>
-      )}
+      {headerInPlace}
 
 
       {/* Live Help Panel */}

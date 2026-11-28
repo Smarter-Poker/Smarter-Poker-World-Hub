@@ -161,6 +161,11 @@ import { isOperatorConsoleRoute } from '../src/components/admin/operatorConsoleR
 import ServiceWorkerUpdater from '../src/components/ui/ServiceWorkerUpdater';
 import PageErrorBoundary from '../src/components/ui/PageErrorBoundary';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
+import {
+  GlobalHeaderSlot,
+  GlobalHeaderSlotContext,
+  createGlobalHeaderStore,
+} from '../src/components/ui/UniversalHeader';
 import GuestConversionBar from '../src/components/seo/GuestConversionBar';
 import SmarterQuickSignupSheet from '../src/components/seo/SmarterQuickSignupSheet';
 import SmarterEngagedConversionPrompt from '../src/components/seo/SmarterEngagedConversionPrompt';
@@ -965,6 +970,8 @@ const MessengerDockHost = dynamic(() => import('../src/components/messenger/Mess
 
 export default function App({ Component, pageProps }) {
   useEffect(() => installSingleFieldFocus(document), []);
+  // One global header store per app instance (per request on the server).
+  const [globalHeaderStore] = useState(createGlobalHeaderStore);
   const router = useRouter();
   const { isOpen: isJarvisOpen, onClose: onJarvisClose } = useJarvis();
   const isCommander = router.asPath.startsWith('/commander');
@@ -1137,6 +1144,7 @@ export default function App({ Component, pageProps }) {
 
   return (
     <SWRConfig value={{ ...SWR_DEFAULTS, provider: swrLocalStorageProvider }}>
+      <GlobalHeaderSlotContext.Provider value={globalHeaderStore}>
       <div
         className={`${orbitron.variable} ${inter.variable} ${plusJakartaSans.variable} ${spaceGrotesk.variable} ${rajdhani.variable} ${robotoCondensed.variable} ${ibmPlexMono.variable} ${shouldCapitalize ? 'capitalize-world' : ''} ${worldCopyWorldId ? WORLD_COPY_SCOPE_CLASS : ''}`}
         style={{ minHeight: '100vh' }}
@@ -1426,6 +1434,12 @@ export default function App({ Component, pageProps }) {
           </AntiGravityProvider>
         </>
       </div>
+      {/* The global header, server-rendered at its final place: the last
+          child of #__next, after every page shell, so no page-owned stacking
+          context or transform can capture it and nothing is rebuilt after
+          hydration. See GlobalHeaderSlot in src/components/ui/UniversalHeader.js. */}
+      <GlobalHeaderSlot store={globalHeaderStore} />
+      </GlobalHeaderSlotContext.Provider>
     </SWRConfig>
   );
 }

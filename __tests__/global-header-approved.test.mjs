@@ -123,7 +123,10 @@ test('World Hub header wires all approved controls and replaces the profile icon
 test('World Hub masks the ornament with a black disc, seats the hairlined portrait in it, and locks the opaque header to the viewport', () => {
   assert.match(header, /approved-global-header__avatar-slot/);
   assert.match(header, /\.approved-global-header\s*\{[^}]*position: fixed;[^}]*inset: 0 0 auto;[^}]*background: #[a-f0-9]{6};/);
-  assert.match(header, /createPortal\(header, document.body\)/);
+  // Rendered once by the slot in _app, outside every page wrapper (it used to
+  // be portaled into <body> after mount, which rebuilt it after hydration).
+  assert.match(header, /const headerInPlace = useGlobalHeaderSlot\(globalHeader, isMounted\);/);
+  assert.doesNotMatch(header, /\{renderHeader\(/);
   assert.match(header, /approved-global-header__clearance" aria-hidden="true"/);
   assert.match(header, /\.approved-global-header__profile\s*\{[\s\S]*?position: absolute !important;[\s\S]*?contain: layout paint;/);
   assert.match(header, /\.approved-global-header__profile\s*\{[\s\S]*?aspect-ratio: 1;/);

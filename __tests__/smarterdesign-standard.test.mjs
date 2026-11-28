@@ -61,6 +61,8 @@ export const SMARTERDESIGN_URL_ALLOWLIST = Object.freeze([
   /^\/images\/store-v3\/club-shop-product-atlas-v2\.(?:webp|png)$/,
   /^\/images\/merch\/neural-steel\/[a-z0-9-]+\.webp$/,
   /^\/images\/global-header\/global-header-desktop\.png$/,
+  // The approved header's hashed derivatives (the same artwork as the PNG).
+  /^\/images\/global-header\/global-header-desktop-(?:824|1200|1648)\.[0-9a-f]{10}\.(?:avif|webp)$/,
   /^\$\{[^}]+\}$/,
 ]);
 
