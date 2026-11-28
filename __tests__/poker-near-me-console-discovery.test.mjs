@@ -109,14 +109,14 @@ const dailyTournamentsPage = read('pages/hub/daily-tournaments.js');
 const tourDetail = read('pages/hub/tours/[code].js');
 const pnmTab = read('pages/hub/poker-near-me/[pnmTab].js');
 
-test('discovery enters the primary map and retains explicit section navigation and filter controls', () => {
+test('discovery orders the requested route section first and retains explicit section navigation and filter controls', () => {
   const page = process.env.PNM_MAP_FIRST_BASE
     ? execFileSync('git', ['show', `${process.env.PNM_MAP_FIRST_BASE}:pages/hub/poker-near-me/[pnmTab].js`], { encoding: 'utf8' }) : pnmTab;
-  assert.match(page, /const landingSection = 'map';/);
-  assert.match(page, /\{stackedSections\.map\}[\s\S]*?PRIMARY_SECTIONS\.filter\(\(tab\) => tab\.key !== 'map'\)/);
+  assert.match(page, /const landingSection = initialRouteSlug === 'map' \? 'map' : null;/);
+  assert.match(page, /orderedPrimarySections\(entrySlug\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}<\/React\.Fragment>/);
   assert.match(page, /<details className="pnm-discovery-controls">[\s\S]*?<summary>Search Filters And Sections<\/summary>[\s\S]*?className="pnm-top-tabs"[\s\S]*?className="pnm-filter-bar"[\s\S]*?<\/details>/);
   assert.match(page, /const navigateActiveTab = \(val\) => \{[\s\S]*?scrollToSurface\(val\)/);
-  assert.ok(page.indexOf('className="pnm-ssr-directory"') > page.indexOf('{stackedSections.map}'), 'the eight crawlable venue cards must follow, not bury, the map');
+  assert.ok(page.indexOf('className="pnm-ssr-directory"') > page.indexOf('orderedPrimarySections(entrySlug)'), 'the eight crawlable venue cards must follow, not bury, the leading route section');
 });
 const favorites = read('src/components/poker-near-me/FavoritesTabPanel.jsx');
 const liveGames = read('src/components/poker-near-me/LiveGamesFeed.jsx');
