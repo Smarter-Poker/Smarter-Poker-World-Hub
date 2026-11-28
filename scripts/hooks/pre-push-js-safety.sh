@@ -84,7 +84,8 @@ fi
 
 ALL_JS_FILES=$(echo "$CHANGED_FILES" | grep -v 'public/hub/club-arena/assets/' | grep -E '(\.(js|jsx|ts|tsx)$|^(pages|app|src|components|lib|utils)/.*\.(mjs|cjs)$)' | grep -v node_modules | grep -v '.next/')
 JS_FILES=$(echo "$CONTENT_FILES" | grep -v 'public/hub/club-arena/assets/' | grep -E '(\.(js|jsx|ts|tsx)$|^(pages|app|src|components|lib|utils)/.*\.(mjs|cjs)$)' | grep -v node_modules | grep -v '.next/')
-DEPLOY_CONFIG_FILES=$(echo "$CHANGED_FILES" | grep -E '^(vercel|package|package-lock|tsconfig|jsconfig)\.json$|^config/.*\.json$|^next\.config\.(js|mjs|ts)$')
+DEPLOY_CONFIG_FILES=$(echo "$CHANGED_FILES" | grep -E '^\.vercelignore$|^(vercel|package|package-lock|tsconfig|jsconfig)\.json$|^config/.*\.json$|^next\.config\.(js|mjs|ts)$')
+VERCEL_PARITY_FILES=$(echo "$CHANGED_FILES" | grep -E '^\.vercelignore$|^(vercel|package|package-lock)\.json$|^next\.config\.(js|mjs|ts)$|^(__tests__|tests|scripts|pages|app|src|components|lib|utils|services)/')
 
 # Even when no JS/TS files changed, edits to Vercel/package/config JSON can
 # immediately break Vercel deployments with zero build logs. Validate JSON
@@ -105,6 +106,23 @@ if [ -n "$DEPLOY_CONFIG_FILES" ]; then
         fi
     fi
     echo -e "${GREEN}  ✓ Deploy & config JSON passed validation.${NC}"
+    echo ""
+fi
+
+# Validate `.vercelignore` deploy parity whenever `.vercelignore`, build config,
+# tests, scripts, or application source changed so no helper/asset/module
+# required on Vercel is silently dropped (incident 86bcafc1 / #3360 / #3374).
+if [ -n "$VERCEL_PARITY_FILES" ] && [ -f "scripts/ci/check-vercelignore-parity.mjs" ]; then
+    echo "CHECK 0b: .vercelignore deploy-parity validation..."
+    node -e "require.resolve('ignore')" >/dev/null 2>&1 || {
+        echo "PUSH BLOCKED: install locked private dependencies; 'ignore' is unavailable for .vercelignore parity validation."
+        exit 1
+    }
+    if ! node scripts/ci/check-vercelignore-parity.mjs --merge-against refs/remotes/origin/main; then
+        echo -e "${RED}  ✗ FATAL: .vercelignore deploy-parity check failed.${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}  ✓ .vercelignore deploy-parity passed.${NC}"
     echo ""
 fi
 
