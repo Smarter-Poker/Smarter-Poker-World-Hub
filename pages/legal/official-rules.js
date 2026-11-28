@@ -101,7 +101,7 @@ export default function OfficialRules() {
                             <p style={styles.paragraph}>
                                 <strong>Smarter.Poker</strong><br />
                                 Email: <a href="mailto:support@smarter.poker" style={styles.link}>Support@Smarter.Poker</a><br />
-                                Website: <a href="https://smarter.poker" style={styles.link}>https://smarter.poker</a>
+                                Website: <a href="https://smarter.poker" style={styles.link}>Https://Smarter.Poker</a>
                             </p>
 
                             <h2 style={styles.heading}>8. Governing Law</h2>
