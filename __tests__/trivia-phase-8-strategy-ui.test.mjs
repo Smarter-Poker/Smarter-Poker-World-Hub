@@ -163,17 +163,12 @@ test('strategy surface parses and pins recovery, reporting, receipts and scoped 
     assert.match(source, /Question Voided/);
     assert.match(source, /Does Not Affect Your Score/);
     assert.match(source, /sessionId=\{serverRun\.sessionId\}/);
-    assert.match(source, /Pending Authoritative Settlement/);
-    assert.match(source, /Run Receipt/);
     assert.match(source, /setSettlementReceipt\(settled\?\.receipt/);
-    assert.match(source, /Diamond Transaction Record/);
-    assert.match(source, /settlementReceipt\.transactions\.map/);
-    assert.match(source, /data-preserve-case="true">\{entryReceipt\.sessionId\}<\/span>/);
-    assert.match(source, /data-preserve-case="true">\{settlementReceipt\.settlementReference\}<\/span>/);
-    assert.match(source, /data-preserve-case="true">\{settlementReceipt\.scoreId\}<\/span>/);
-    assert.match(source, /data-preserve-case="true">\{settlementReceipt\.requestId\}<\/span>/);
-    assert.match(source, /data-preserve-case="true">\{settlementReceipt\.resultHash\}<\/span>/);
-    assert.match(source, /className="tc-row__value strategy-transaction-value" data-preserve-case="true"/);
+    assert.match(source, /<TriviaResultSummaryCard\b/);
+    assert.match(source, /settlementPending=\{settlementPending\}/);
+    assert.match(source, /sessionId=\{settlementReceipt\?\.sessionId \|\| entryReceipt\?\.sessionId\}/);
+    assert.match(source, /resultHash=\{settlementReceipt\?\.resultHash\}/);
+    assert.doesNotMatch(source, /Run Receipt|Settlement Reference|Score Record|Settlement Request|Result Hash|Diamond Transaction Record/);
     assert.match(source, /settled\?\.replayed !== true && awarded > 0/);
     assert.match(source, /useTriviaKeyboardControls\s*\(/);
     assert.doesNotMatch(source, /window\.addEventListener\(['"]keydown/);
@@ -208,15 +203,17 @@ test('GTO booth exposes full frequency, range and explicit EV-unit semantics', (
     assert.match(source, /Big Blinds/);
     assert.match(source, /EV Evidence/);
     assert.match(source, /Preferred Line Frequency/);
-    assert.match(source, /Illustrative Numbers, So The Card Was Not Shown/);
-    assert.match(source, /status === 422/);
+    assert.match(source, /<DeterministicGtoVisualCard\b/);
+    assert.doesNotMatch(source, /\/api\/trivia\/render-gto-panel/, 'GTO booth must use zero-cost deterministic card instead of paid AI image fetches');
     assert.doesNotMatch(source, /<span className="tc-row__label">Solver Confidence<\/span>/);
 });
 
-test('GTO visual cards are wired only inside the current account session reveal', () => {
+test('GTO visual cards are wired deterministically inside the current account session reveal with zero paid AI image calls', () => {
     const strategy = read('src/components/trivia/StrategyTrivia.jsx');
     const booth = read('src/components/trivia/GTOScenarioDisplay.jsx');
+    const visualCard = read('src/components/trivia/DeterministicGtoVisualCard.jsx');
     assert.doesNotThrow(() => parse(booth, { sourceType: 'module', plugins: ['jsx'] }));
+    assert.doesNotThrow(() => parse(visualCard, { sourceType: 'module', plugins: ['jsx'] }));
 
     const revealIndex = strategy.indexOf('{showResult && verdict');
     const panelIndex = strategy.indexOf('<GTOScenarioDisplay');
@@ -228,20 +225,15 @@ test('GTO visual cards are wired only inside the current account session reveal'
     assert.match(panelCall, /accountId=\{userId\}/);
     assert.match(panelCall, /mode=\{mode\}/);
     assert.match(panelCall, /category=\{currentQuestion\.category\}/);
-    assert.match(panelCall, /accessToken=\{getAccessToken\(\)\}/);
     assert.match(strategy, /v\?\.questionId !== q\.id \|\| v\?\.sessionId !== serverRun\.sessionId/);
     assert.match(strategy, /answer_receipt_mismatch/);
 
-    assert.match(booth, /new AbortController\(\)/);
-    assert.match(booth, /signal: controller\.signal/);
-    assert.match(booth, /activeScopeKeyRef\.current === requestScope/);
-    assert.match(booth, /renderedScopeKeyRef\.current === requestScopeKey/);
-    assert.match(booth, /\[resolvedAccountId, resolvedQuestionId, resolvedSessionId, imageUrl\]/);
-    assert.match(booth, /response\.status === 409 && data\?\.error === 'render_in_progress'/);
-    assert.match(booth, /data\?\.retryAfterMs/);
-    assert.match(booth, /Retry Is Available In \$\{scopedRenderRetry\.waitSeconds\} Seconds/);
-    assert.match(booth, /window\.setTimeout/);
-    assert.doesNotMatch(booth, /window\.setInterval|setInterval\(/, 'render coordination must not poll');
+    assert.match(booth, /canRenderStrategyVisualCard\(mode, resolvedCategory\)/);
+    assert.match(booth, /hasAuthoritativeSolverEvidence/);
+    assert.match(booth, /<DeterministicGtoVisualCard\b/);
+    assert.doesNotMatch(booth, /\/api\/trivia\/render-gto-panel/, 'booth must never invoke paid external AI image rendering');
+    assert.doesNotMatch(booth, /window\.setInterval|setInterval\(/, 'booth must not poll');
+    assert.match(visualCard, /data-deterministic-visual-card="true"/);
 });
 
 test('visual-card policy is one exact client/server mode-category matrix', () => {

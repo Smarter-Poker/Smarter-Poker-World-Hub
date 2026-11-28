@@ -20,10 +20,12 @@ import { requireOnlineNow } from '../../hooks/useOnlineStatus';
 import { uploadBankrollImage } from '../../lib/bankroll/receiptStorage';
 import {
   amountUnit, applyEntryCurrency, entryInOwnCurrency, initialCurrencyState, isForeignCurrency,
-  noteMoney, rateProblem, usdSavedPreview,
+  noteMoney, rateProblem, refreshPreset, usdSavedPreview,
 } from '../../lib/bankroll/entryCurrency.mjs';
 import EntryCurrencyFields from './EntryCurrencyFields';
+import { useFxRates } from './useFxRates';
 import LedgerEntryHistory from './LedgerEntryHistory';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 // Clean SmarterPoker-style categories (no emojis)
 const CATEGORIES = [
@@ -108,6 +110,10 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
   // euros (original_gross_*), never in the US dollars it is stored as.
   const editView = isEditMode ? entryInOwnCurrency(editEntry) : null;
   const [currencyState, setCurrencyState] = useState(() => initialCurrencyState(editEntry));
+  // A preset rate the player has not touched moves to today's ECB rate when
+  // it arrives (refreshPreset never replaces a typed or saved rate).
+  const fxRates = useFxRates();
+  useEffect(() => { setCurrencyState((state) => refreshPreset(state, fxRates)); }, [fxRates]);
   const unit = amountUnit(currencyState.currency);
   const typedForeign = isForeignCurrency(currencyState.currency);
   // Phone back gesture closes the sheet instead of leaving the page (mobile
@@ -1720,7 +1726,7 @@ const styles = {
     // At 1000 the sheet slid under the header: once the Log Session step
     // grew taller (the Club Arena sessions panel, #3294) its title and Close
     // sat beneath the header on a 720px-tall desktop and could not be clicked.
-    zIndex: 10100,
+    zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
     padding: 20,
   },
   modal: {

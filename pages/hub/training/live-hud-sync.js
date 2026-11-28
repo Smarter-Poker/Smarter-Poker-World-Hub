@@ -6,6 +6,7 @@ import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import s from '../../../src/styles/training/sessions-coaching.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 const SAMPLE_CLUB_ARENA_HAND = `PokerStars Hand #994810241: Hold'em No Limit ($1/$2 USD) - 2026/11/09 15:30:00 ET
 Table 'ClubArena_6Max_1' 6-max Seat #1 is the button
 Seat 1: Hero ($200.00 in chips)
@@ -128,7 +129,7 @@ export default function LiveHudSyncPage() {
       const newlySynced = Array.isArray(data.syncedHands) ? data.syncedHands : [];
       setImportFeedback({
         ok: true,
-        message: newlySynced.length > 0 ? `Synced ${newlySynced.length} Hands.` : 'Import Complete.',
+        message: newlySynced.length > 0 ? `Synced ${countLabel(newlySynced.length, 'Hand')}.` : 'Import Complete.',
       });
       await fetchParticipantHands();
     } catch (err) {

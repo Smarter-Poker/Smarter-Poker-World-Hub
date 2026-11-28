@@ -26,6 +26,18 @@ function refuse(res, status, error, extra = {}) {
 }
 
 /**
+ * The method check on its own, for the one public route (fx-rates): 405 with
+ * an Allow header naming the methods the route takes. True when allowed.
+ */
+export function allowMethod(req, res, methods) {
+  const allowed = Array.isArray(methods) && methods.length ? methods : ['GET'];
+  if (allowed.includes(req.method)) return true;
+  res.setHeader('Allow', allowed.join(', '));
+  refuse(res, 405, 'Method not allowed');
+  return false;
+}
+
+/**
  * Method, token and identity, in that order. Returns the verified user, or
  * null after it has already answered the request.
  *
@@ -36,11 +48,7 @@ function refuse(res, status, error, extra = {}) {
 export async function guardBankrollRequest(req, res, { methods, verify }) {
   // Per-player answers must never sit in a shared cache.
   res.setHeader('Cache-Control', 'private, no-store');
-  const allowed = Array.isArray(methods) && methods.length ? methods : ['GET'];
-  if (!allowed.includes(req.method)) {
-    res.setHeader('Allow', allowed.join(', '));
-    return refuse(res, 405, 'Method not allowed');
-  }
+  if (!allowMethod(req, res, methods)) return null;
   const header = req.headers?.authorization;
   if (typeof header !== 'string' || !header.startsWith('Bearer ') || !header.slice(7).trim()) {
     return refuse(res, 401, 'Sign in required');

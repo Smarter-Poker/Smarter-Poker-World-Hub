@@ -1,6 +1,7 @@
 import PokerNearMeLocationPage from '../../../../../src/components/poker-near-me/PokerNearMeLocationPage';
 import SmarterAccountUnlockGate from '../../../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterConversionCta from '../../../../../src/components/seo/SmarterConversionCta';
+import SmarterLocalGeoActionBar from '../../../../../src/components/seo/SmarterLocalGeoActionBar';
 import { aggregateVenueCities, fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
@@ -69,6 +70,13 @@ export default function PokerStatePage({ state, ...props }) {
       canonical={venueLocationCanonical(state.code)}
       conversionCta={(
         <div style={{ display: 'grid', gap: 18 }}>
+          <SmarterLocalGeoActionBar
+            locationLabel={state.name}
+            slug={state.slug}
+            redirectPath={statePath}
+            venueCount={Array.isArray(props.venues) ? props.venues.length : 0}
+            vertical="pnm-state"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={`pnm-state-${state.slug}`}

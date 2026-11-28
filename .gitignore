@@ -176,3 +176,8 @@ test-results/
 # in `prebuild`. 14 MB of build output does not belong in a repository.
 /public/tesseract/
 /public/pdfjs/
+
+# TypeScript incremental cache (tsconfig "incremental": true). Every tsc run
+# rewrites it, so tracking it dirtied every checkout and blocked the pre-push
+# gate ("commit tracked changes before checking the candidate"). 2026-11-28.
+*.tsbuildinfo

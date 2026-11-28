@@ -5,6 +5,7 @@ import net from 'node:net';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migration = join(root, 'supabase/migrations/20261010044700_horse_news_atomic_publisher.sql');
@@ -68,7 +69,7 @@ test('PG17 proves atomic horse news, service gates, idempotency and concurrent r
   try {
     execFileSync(initdb,['-D',data,'-U','postgres','--no-locale','--encoding=UTF8'],{stdio:'ignore'});
     execFileSync(pgCtl,['-D',data,'-l',join(scratch,'postgres.log'),'-o',
-      `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'],{stdio:'ignore'});started=true;
+      `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'],{stdio:'ignore',env:postgresEnv()});started=true;
     query(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
       CREATE SCHEMA auth; CREATE SCHEMA extensions;
       CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT current_setting('request.jwt.claim.role',true) $$;

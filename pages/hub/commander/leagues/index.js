@@ -111,8 +111,11 @@ export default function LeaguesPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = usePersistedState('sp-filters-commander-leagues', 'all');
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
 
-  const { data: swrData, isLoading: loading, mutate: refreshLeagues } = useSWR('/api/commander/leagues', async () => {
+  // Gate SWR until mounted so swrLocalStorageProvider never hydrates ahead of SSR.
+  const { data: swrData, isLoading: loading, mutate: refreshLeagues } = useSWR(mounted ? '/api/commander/leagues' : null, async () => {
     const token = getAccessToken();
     const [allRes, myRes] = await Promise.all([
       // Public league list (no auth). /api/commander/leagues is staff-only

@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const POSITIONS = ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'];
 
@@ -195,7 +196,7 @@ export default function PositionMasteryTracker() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <span style={{ color: getMasteryColor(data.mastery), fontSize: 20, fontWeight: 800 }}>{selectedPos}</span>
             <span style={{ color: getMasteryColor(data.mastery), fontSize: 12, fontWeight: 600 }}>{getMasteryLabel(data.mastery)}</span>
-            <span style={{ color: '#64748b', fontSize: 12, marginLeft: 'auto' }}>{data.hands} Hands • {data.accuracy}% Accuracy</span>
+            <span style={{ color: '#64748b', fontSize: 12, marginLeft: 'auto' }}>{countLabel(data.hands, 'Hand')} • {data.accuracy}% Accuracy</span>
           </div>
 
           {/* Street accuracy */}

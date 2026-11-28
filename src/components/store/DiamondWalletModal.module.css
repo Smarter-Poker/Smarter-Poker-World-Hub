@@ -179,13 +179,15 @@
 }
 
 /*
- * The caption strip, covering the artwork's baked-in "For 30 Days" line. 88.0%
- * is where that text begins in the raster, measured rather than eyeballed; the
- * panel starts a shade above so no painted pixel peeks out underneath.
+ * The caption strip, covering the artwork's baked-in "For 30 Days" line.
+ * Measured on the 796x1024 raster (row brightness across the plate): the Buy
+ * Now / Send plate and its glow end at 90.2%, the baked line spans 92.8% to
+ * 94.9%. The strip starts at 91.0%: clear of the plate (87.4% used to cut its
+ * lower edge) and still above every baked letter.
  */
 .artCaption {
   position: absolute;
-  top: 87.4%;
+  top: 91%;
   right: 0;
   bottom: 0;
   left: 0;

@@ -174,6 +174,7 @@ const INTERACTIVE_CONVERSION_PREFIXES = [
     '/compare/',
     '/glossary/',
     '/rules/',
+    '/games/',
 ];
 
 export function isInteractiveConversionRoute(rawPath) {
@@ -192,7 +193,9 @@ export function shouldSuppressNewsletterBar({
     viewportWidth = 1280,
     scrollRatio = 0,
     guestBarDismissed = false,
+    isEmbed = false,
 } = {}) {
+    if (isEmbed || /[?&]embed=(?:1|true)(?:&|$)/i.test(String(pathname || ''))) return true;
     if (quickSignupOpen) return true;
     if (!isInteractiveConversionRoute(pathname)) return false;
     if (toolEngaged) return true;

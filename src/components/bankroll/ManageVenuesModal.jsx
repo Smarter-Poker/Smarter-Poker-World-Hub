@@ -6,6 +6,7 @@ import { getUserLocations, renameLocation } from '../../lib/bankroll/locationMem
 import { supabase } from '../../lib/supabase';
 import toast from '../../stores/toastStore';
 import { requireOnlineNow } from '../../hooks/useOnlineStatus';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 /**
  * ManageVenuesModal - edit / rename / delete venues
@@ -181,7 +182,7 @@ const s = {
         // Above the fixed global header (10050), level with the other dialogs that
         // must clear it, below the toasts (100000). Pinned by
         // __tests__/the-log-sheet-sits-above-the-global-header.law.test.mjs.
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 10100,
+        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
     },
     modal: {

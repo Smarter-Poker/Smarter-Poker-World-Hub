@@ -26,7 +26,7 @@ const BANKROLL_MANAGER_FAQS = [
   {
     question: 'Is the Smarter.Poker Bankroll Manager free to use?',
     answer:
-      'Yes, Smarter.Poker Bankroll Manager is 100% free to use. You can log sessions, analyze leaks, export records, and visualize bankroll trends with zero subscription fees.',
+      'Logging sessions, tracking wins and losses, and the profit graph are free. Trips, staking, receipt scanning, tax reports, exports, leak analysis and the other Pro tools are included with VIP, or with a 24-hour pass for 25 diamonds.',
   },
   {
     question: 'What is risk of ruin in poker bankroll management?',
@@ -137,6 +137,7 @@ import { requestPermission, showVenueAlert } from '../../src/lib/pushAlerts';
 import { sendGeofenceNotification } from '../../src/lib/geofencePush';
 import { getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
 import { loadGeofenceVenues } from '../../src/lib/bankroll/geofenceVenues.mjs';
+import { bankrollSectionNeedsPro, LOGGING_NEEDS_PRO } from '../../src/lib/bankroll/bankrollAccess.mjs';
 import { listHeld, releaseHeld, noteAttempt } from '../../src/lib/bankroll/receiptHold.mjs';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
@@ -150,6 +151,7 @@ import { BankrollActionTarget } from '../../src/components/bankroll/BankrollHead
 import { styles } from '../../src/components/bankroll/sections/bankrollPageStyles';
 import { CATEGORY_LABELS } from '../../src/components/bankroll/sections/bankrollPageConstants';
 import { lazySection } from '../../src/components/bankroll/sections/lazySection';
+import { useLoadFxRates } from '../../src/components/bankroll/useFxRates';
 import DashboardSection from '../../src/components/bankroll/sections/DashboardSection';
 const ReportsSection = lazySection(() => import('../../src/components/bankroll/sections/ReportsSection'));
 const SettingsSection = lazySection(() => import('../../src/components/bankroll/sections/SettingsSection'));
@@ -298,7 +300,7 @@ export default function BankrollManagerPage() {
   // signed-in player (src/lib/bankroll/funnelSteps.mjs).
   useEffect(() => { if (userId) noteBankrollOpened({ signedIn: true }); }, [userId]);
 
-  // ═══ ACTION GATE: Users can explore dashboard, but logging/pro tools are gated ═══
+  // ═══ ACTION GATE: logging and the dashboard are free; Pro sections are gated ═══
   const { guardAction, UpgradePopup, loading: featureAccessLoading, isVip: isGloballyVip, hasAccess: hasProAccess, expiresAt: proExpiresAt } = useFeatureGate('bankroll_pro');
 
   // UI State - use persisted filters
@@ -416,6 +418,9 @@ export default function BankrollManagerPage() {
   });
   const notificationsRef = useRef(true);
   notificationsRef.current = preferences.notifications !== false;
+  // Today's ECB rate for Display EUR and the entry currency picker, asked
+  // once per page load; the dated constant serves until it answers.
+  useLoadFxRates();
 
   // Filters. The location lives for the visit (a stored id can outlive the
   // venue); the game types persist with the time range and chart type.
@@ -682,8 +687,8 @@ export default function BankrollManagerPage() {
   const handleLogClick = useCallback(async () => {
     if (!userId) { setShowLogModal(true); return true; } // Will show login prompt
     if (!requireOnline()) return;
-    // ═══ ACTION GATE: Log entry requires access ═══
-    if (!guardAction()) return;
+    // Logging is free (src/lib/bankroll/bankrollAccess.mjs, from the feature matrix).
+    if (LOGGING_NEEDS_PRO && !guardAction()) return;
     if (bankrollInitialized === false) {
       setShowStartingBankroll(true);
       return;
@@ -1295,8 +1300,8 @@ export default function BankrollManagerPage() {
 
   const handleSidebarClick = (sectionId) => {
     haptic('light');
-    // ═══ ACTION GATE: Pro tool sidebar actions require access ═══
-    if (sectionId !== 'dashboard' && !guardAction()) return;
+    // ═══ ACTION GATE: Pro sections ask for Bankroll Pro (bankrollAccess.mjs) ═══
+    if (bankrollSectionNeedsPro(sectionId) && !guardAction()) return;
     if (sectionId === 'scan-receipt') {
       // NO ONLINE GATE HERE, AND ONLY HERE.
       //
@@ -1554,7 +1559,7 @@ export default function BankrollManagerPage() {
             bottomLinks={menuConfig.bottomLinks}
           />
 
-          <BankrollImageHeader className={layout.mast} title={sectionTitle}
+          <BankrollImageHeader className={layout.mast} title={sectionTitle} actionsInline
             art={HEADER_ART[headerSection] || headerSection} section={headerSection}
             parent={sectionTitle !== 'Bankroll Manager' ? 'Bankroll Manager' : undefined}
             onTutorial={requestPageTutorial}

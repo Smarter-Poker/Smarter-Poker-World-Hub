@@ -10,10 +10,75 @@ import PreflopRangeMatrixHub from '../../../src/components/seo/PreflopRangeMatri
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
+import { buildCanonicalShareUrl, readStoredReferralCode, shareOrCopyCard } from '../../../src/lib/seo/shareResultCard.mjs';
 import { RFI, RANKS } from '../../../src/config/solverRanges';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const VALID_POSITIONS = new Set(['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB']);
+
+function hasStoredAuthSession() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const storage = window.localStorage;
+    if (!storage) return false;
+    const explicit = storage.getItem('smarter-poker-auth');
+    if (explicit) {
+      try {
+        const parsed = JSON.parse(explicit);
+        if (parsed && (parsed.access_token || parsed.user)) return true;
+      } catch (_) {
+        if (explicit.length > 10) return true;
+      }
+    }
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key && /^sb-.*-auth-token$/.test(key)) {
+        const raw = storage.getItem(key);
+        if (raw && raw !== '{}' && raw !== 'null') return true;
+      }
+    }
+  } catch (_) {
+    return false;
+  }
+  return false;
+}
+
+export function persistPreflopQuizSpot({ position = 'UTG', correct = 0, total = 0, canonicalPath = '/tools/preflop-ranges/utg', storage } = {}) {
+  const store = storage || (typeof window !== 'undefined' && window.localStorage ? window.localStorage : null);
+  if (!store || typeof store.getItem !== 'function' || typeof store.setItem !== 'function') return null;
+  const pos = String(position || 'UTG').trim().toUpperCase();
+  const safePath = String(canonicalPath || `/tools/preflop-ranges/${pos.toLowerCase()}`).trim().startsWith('/')
+    ? String(canonicalPath || `/tools/preflop-ranges/${pos.toLowerCase()}`).trim().slice(0, 200)
+    : `/tools/preflop-ranges/${pos.toLowerCase()}`;
+  const entry = {
+    id: `preflop-quiz-${pos.toLowerCase()}`.slice(0, 80),
+    kind: 'preflop-quiz',
+    toolSlug: 'preflop-range-quiz',
+    toolName: `${pos} 100BB Preflop GTO Quiz`,
+    label: `${pos} Quiz Score: ${Number(correct) || 0}/${Number(total) || 0}`,
+    summaryText: `${pos} 100BB 6-Max Preflop Quiz: ${Number(correct) || 0}/${Number(total) || 0} Correct`.slice(0, 320),
+    path: safePath,
+    url: safePath,
+    savedAt: new Date(Date.now()).toISOString(),
+  };
+  try {
+    const raw = store.getItem('sp_saved_spots_v1');
+    const parsed = raw ? JSON.parse(raw) : [];
+    const existing = Array.isArray(parsed) ? parsed : [];
+    const next = [entry, ...existing.filter((item) => item && item.id !== entry.id)].slice(0, 25);
+    store.setItem('sp_saved_spots_v1', JSON.stringify(next));
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('sp:saved-spots-updated', { detail: { count: next.length, id: entry.id } }));
+      } catch (_) {
+        /* non-blocking */
+      }
+    }
+    return entry;
+  } catch (_) {
+    return null;
+  }
+}
 
 /**
  * Pure helper evaluating a player's quiz decision against the authoritative
@@ -126,12 +191,26 @@ export async function getServerSideProps({ req, res, params, query }) {
     return { props: {} };
   }
 
+  const qCorrect = Number.parseInt(String(query?.quiz_correct ?? ''), 10);
+  const qTotal = Number.parseInt(String(query?.quiz_total ?? ''), 10);
+  const hasQuizShare =
+    Number.isFinite(qCorrect) &&
+    Number.isFinite(qTotal) &&
+    qTotal >= 1 &&
+    qTotal <= 25 &&
+    qCorrect >= 0 &&
+    qCorrect <= qTotal;
+  const quizOgImage = hasQuizShare
+    ? `/api/og/tool-card?tool=preflop-quiz&pos=${encodeURIComponent(rawPos)}&correct=${qCorrect}&total=${qTotal}`
+    : null;
+
   setPublicSeoHtmlCache(res);
   return {
     props: {
       initialPosition: rawPos,
       canonicalPath: `/tools/preflop-ranges/${rawPos.toLowerCase()}`,
       markdownPath: `/tools/preflop-ranges/${rawPos.toLowerCase()}.md`,
+      quizOgImage,
     },
   };
 }
@@ -140,11 +219,13 @@ export default function PositionalPreflopRangeMatrixPage({
   initialPosition = 'UTG',
   canonicalPath = '/tools/preflop-ranges/utg',
   markdownPath = '/tools/preflop-ranges/utg.md',
+  quizOgImage = null,
 }) {
   const pos = VALID_POSITIONS.has(String(initialPosition || '').toUpperCase())
     ? String(initialPosition).toUpperCase()
     : 'UTG';
   const [viewMode, setViewMode] = useState('chart');
+  const [shareCopied, setShareCopied] = useState(false);
   const quickPrompts = useMemo(() => buildQuickQuizPrompts(pos), [pos]);
   const [activeQuizHand, setActiveQuizHand] = useState(() => quickPrompts[0] || 'A5s');
   const [lastResult, setLastResult] = useState(null);
@@ -205,11 +286,31 @@ export default function PositionalPreflopRangeMatrixPage({
   };
 
   const handleSaveQuizCta = () => {
+    persistPreflopQuizSpot({
+      position: pos,
+      correct: score.correct,
+      total: score.total,
+      canonicalPath,
+    });
     trackSeoFunnelEvent('seo_mini_gto_drill_cta_click', {
       position: pos,
       score: score.correct,
       total: score.total,
     });
+    if (hasStoredAuthSession()) {
+      import('../../../src/components/seo/SmarterUnlockedWelcomeBanner')
+        .then((mod) => {
+          if (typeof mod?.syncGuestSavedSpotsToCloud === 'function') {
+            return mod.syncGuestSavedSpotsToCloud();
+          }
+          return false;
+        })
+        .catch(() => {});
+      if (typeof window !== 'undefined' && window.location) {
+        window.location.assign('/hub/training');
+      }
+      return;
+    }
     try {
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
         window.dispatchEvent(
@@ -241,6 +342,7 @@ export default function PositionalPreflopRangeMatrixPage({
       initialPosition={pos}
       canonicalPath={canonicalPath}
       markdownPath={markdownPath}
+      ogImageOverride={quizOgImage}
       unlockGateSlot={
         <>
           <section
@@ -477,9 +579,9 @@ export default function PositionalPreflopRangeMatrixPage({
                   </div>
                 )}
 
-                {/* Peak-Dopamine 1-Tap Save CTA After 2+ Quiz Answers */}
+                {/* Peak-Dopamine 1-Tap Save + Viral Scorecard Share CTA After 2+ Quiz Answers */}
                 {score.total >= 2 && (
-                  <div style={{ marginBottom: 16 }}>
+                  <div style={{ marginBottom: 16, display: 'grid', gap: 10 }}>
                     <button
                       type="button"
                       data-testid="preflop-quiz-save-cta"
@@ -498,6 +600,52 @@ export default function PositionalPreflopRangeMatrixPage({
                       }}
                     >
                       Save Your GTO Quiz Score &amp; Play 107 Games Free
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="preflop-quiz-share-btn"
+                      onClick={async () => {
+                        const refCode = readStoredReferralCode();
+                        const pct = Math.round((score.correct / Math.max(1, score.total)) * 100);
+                        const shareUrl = buildCanonicalShareUrl(
+                          canonicalPath,
+                          { quiz_correct: score.correct, quiz_total: score.total },
+                          refCode,
+                        );
+                        await shareOrCopyCard({
+                          url: shareUrl,
+                          title: `${pos} 100BB Preflop GTO Quiz: ${score.correct}/${score.total} (${pct}%) - Smarter.Poker`,
+                          text: `I Scored ${score.correct}/${score.total} (${pct}%) On The ${pos} 100BB GTO Preflop Quiz. Can You Beat My Score Free?`,
+                        });
+                        trackSeoFunnelEvent('seo_mini_gto_drill_share', {
+                          position: pos,
+                          correct: score.correct,
+                          total: score.total,
+                          has_ref: Boolean(refCode),
+                        });
+                        if (refCode) {
+                          trackSeoFunnelEvent('seo_member_referral_link_copied', {
+                            source: 'preflop-quiz-share',
+                            position: pos,
+                          });
+                        }
+                        setShareCopied(true);
+                        setTimeout(() => setShareCopied(false), 2600);
+                      }}
+                      style={{
+                        width: '100%',
+                        minHeight: 44,
+                        padding: '10px 16px',
+                        borderRadius: 0,
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: shareCopied ? '#0f2e1f' : '#0b1120',
+                        border: shareCopied ? '1px solid #22c55e' : '1px solid #38bdf8',
+                        color: shareCopied ? '#4ade80' : '#38bdf8',
+                      }}
+                    >
+                      {shareCopied ? 'Quiz Scorecard Link Copied' : `Share My ${pos} Quiz Scorecard (${score.correct}/${score.total})`}
                     </button>
                   </div>
                 )}

@@ -51,7 +51,7 @@ test('Marketplace checkout callers break out of a frame and never open a popup',
     read('pages/hub/diamond-store/cart.js'),
     read('pages/hub/club-shop/[itemId].js'),
     read('src/components/store/MerchStore.jsx'),
-    read('pages/hub/memory-games.js'),
+    read('src/components/memory-games/PreflopVipUpsell.jsx'),
   ]);
   for (const source of files) {
     assert.match(source, /normalizeVerifiedCheckoutSession/);

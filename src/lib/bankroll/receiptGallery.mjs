@@ -87,3 +87,20 @@ export const RECEIPT_UNASSIGN = Object.freeze({
     assigned_id: null,
     assigned_at: null,
 });
+
+/**
+ * The update deleteLedgerEntry sends: RECEIPT_UNASSIGN plus the entry the
+ * receipt was released from (2026-11-28). Recently Deleted -> Restore uses
+ * released_from_entry_id to file the receipt back to the restored entry if it
+ * is still waiting. bankroll_receipts_release_is_whole requires both columns
+ * set together. Saved Receipts' deliberate removal uses RECEIPT_UNASSIGN
+ * alone, which records no entry to come back to.
+ */
+export function receiptReleaseFromEntry(entryId, now = new Date()) {
+    if (!entryId) throw new Error('receiptReleaseFromEntry needs the deleted entry id');
+    return {
+        ...RECEIPT_UNASSIGN,
+        released_from_entry_id: entryId,
+        released_at: new Date(now).toISOString(),
+    };
+}

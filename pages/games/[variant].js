@@ -18,6 +18,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterLearnBridgeCard from '../../src/components/seo/SmarterLearnBridgeCard';
 import {
   GAMES_AS_OF,
   GAMES_BASE_PATH,
@@ -306,6 +307,13 @@ export default function PokerVariantDetailPage({ variant, peerVariants = [] }) {
               View Complete {'/games.md'} Specification
             </a>
           </div>
+
+          <SmarterLearnBridgeCard
+            clusterType="games"
+            slug={variant.slug}
+            label={variant.name || variant.h1}
+            redirectPath={`/games/${variant.slug}`}
+          />
 
           <div style={{ margin: '28px 0' }}>
             <SmarterAccountUnlockGate
