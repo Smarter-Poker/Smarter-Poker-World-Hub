@@ -60,6 +60,9 @@ const POCKET_PAIR_RE = /^([AKQJT2-9])\1$/;
 // Context phrase immediately preceding a pocket pair token (e.g. "You hold JJ", "Hero holds 55").
 const HAND_CONTEXT_BEFORE_RE = /\b(?:hold|holds|holding|have|having|with|dealt|pocket|hand)\s+$/i;
 
+// Context phrase immediately preceding a single board card token (e.g. "Turn 2c", "River Qd").
+const STREET_CARD_CONTEXT_BEFORE_RE = /\b(?:turn|river|flop|card|brings|peels|hits|pairs|comes)\s+(?:is\s+)?$/i;
+
 // Splits on whitespace and common punctuation boundaries while preserving separators.
 const SEGMENT_RE = /(\s+|[,.;:!?()[\]/"'-])/;
 
@@ -273,7 +276,9 @@ export function tokenizePokerCardText(text, { expandHands = true, usedCards = nu
             for (const card of item.cards) tokens.push(card);
             recentText = '';
         } else if (item.kind === 'single') {
-            const safeStandalone = item.card.isUnicodeSuit || !AMBIGUOUS_STANDALONE.has(item.part);
+            const safeStandalone = item.card.isUnicodeSuit
+                || !AMBIGUOUS_STANDALONE.has(item.part)
+                || STREET_CARD_CONTEXT_BEFORE_RE.test(recentText);
             if (hasCardNeighbor[i] || safeStandalone) {
                 tokens.push(item.card);
                 recentText = '';
@@ -295,6 +300,65 @@ export function tokenizePokerCardText(text, { expandHands = true, usedCards = nu
     }
 
     return tokens;
+}
+
+/**
+ * Converts abbreviated seat labels to full natural poker names while preserving
+ * `BB` for Big Blinds stack/pot figures (`80BB`, `2.2BB`, `15BB`) and
+ * speaking directly to the player ("You") instead of third-person "Hero".
+ */
+export function expandPokerPositionsForDisplay(text) {
+    if (typeof text !== 'string' || !text) return '';
+    return text
+        // Speak directly to the player
+        .replace(/\bHero\s+holds\b/gi, 'You Hold')
+        .replace(/\bHero\s+has\b/gi, 'You Have')
+        .replace(/\bHero\s+calls\b/gi, 'You Call')
+        .replace(/\bHero\s+checks\b/gi, 'You Check')
+        .replace(/\bHero\s+bets\b/gi, 'You Bet')
+        .replace(/\bHero\s+raises\b/gi, 'You Raise')
+        .replace(/\bHero\s+folds\b/gi, 'You Fold')
+        .replace(/\bHero\s+faces\b/gi, 'You Face')
+        .replace(/\bHero\s+is\b/gi, 'You Are')
+        .replace(/\bon\s+Hero\b/gi, 'On You')
+        .replace(/\bHero's\b/gi, 'Your')
+        // Strip redundant parenthetical abbreviations already spelled out (e.g. "Button (BTN)")
+        .replace(/\b(Under[\s-]The[\s-]Gun|Middle\s+Position|Hijack|Cutoff|Button|Small\s+Blind|Big\s+Blind)\s*\((?:UTG|UTG\+[12]|MP|MP\+1|HJ|CO|BTN|SB|BB)\)/gi, '$1')
+        // Proper poker preposition grammar: always "On The Button" (never "In BTN" / "In The BTN")
+        .replace(/\bin\s+(?:the\s+)?BTN\b/gi, 'On The Button')
+        // Spell out seat abbreviations (preserve numeric BB like 80BB, 2.2BB)
+        .replace(/\bUTG\+2\b/gi, 'Under The Gun +2')
+        .replace(/\bUTG\+1\b/gi, 'Under The Gun +1')
+        .replace(/\bUTG\b/gi, 'Under The Gun')
+        .replace(/\bMP\+1\b/gi, 'Middle Position +1')
+        .replace(/\bMP\b/gi, 'Middle Position')
+        .replace(/\bHJ\b/gi, 'Hijack')
+        .replace(/\bCO\b/gi, 'Cutoff')
+        .replace(/\bBTN\b/gi, 'Button')
+        .replace(/\bSB\b/gi, 'Small Blind')
+        // Spell out BB only when clearly used as a seat position, never after a number
+        .replace(/\b(?:in\s+the\s+|in\s+|from\s+the\s+|from\s+|vs\.?\s+|the\s+)BB\b/gi, (m) =>
+            m.replace(/BB$/i, 'Big Blind'),
+        )
+        .replace(/\bBB\s+(vs\.?|opens|calls|defends|checks|bets|raises|3-bets|4-bets|shoves|folds|holds|has)\b/gi, 'Big Blind $1')
+        .replace(/(\d+(?:\.\d+)?)\s*bb\b/gi, '$1BB');
+}
+
+/**
+ * Splits a multi-street poker narrative setup into clean, individual street
+ * lines so Preflop, Flop, Turn, and River each sit on their own readable line.
+ */
+export function splitStreetActionLines(setupLine) {
+    const raw = String(setupLine ?? '').trim();
+    if (!raw) return [];
+
+    // Split cleanly before Flop / Turn / River street transitions when present
+    const parts = raw
+        .split(/(?=[.;]\s+(?:The\s+)?(?:Flop|Turn|River)\b)/i)
+        .map((segment) => segment.replace(/^[.;]\s*/, '').trim())
+        .filter(Boolean);
+
+    return parts.length > 1 ? parts : [raw];
 }
 
 /**
@@ -341,6 +405,7 @@ export function parseStructuredTriviaQuestion(text) {
                 structured: true,
                 raw,
                 setupLine: before,
+                setupLines: splitStreetActionLines(before),
                 boardLabel: 'The Board Is',
                 boardCards: boardTokens,
                 promptLine: after,
@@ -377,10 +442,12 @@ export function parseStructuredTriviaQuestion(text) {
                 }
             }
             const closingMatch = CLOSING_QUESTION_RE.exec(raw);
+            const narrativeSetup = closingMatch ? closingMatch[1].trim() : raw;
             return {
                 structured: true,
                 raw,
-                setupLine: closingMatch ? closingMatch[1].trim() : raw,
+                setupLine: narrativeSetup,
+                setupLines: splitStreetActionLines(narrativeSetup),
                 boardLabel: 'The Board Is',
                 boardCards: narrativeBoard,
                 promptLine: closingMatch ? closingMatch[2].trim() : '',
@@ -394,10 +461,12 @@ export function parseStructuredTriviaQuestion(text) {
     // never runs together with the setup text.
     const closingMatch = CLOSING_QUESTION_RE.exec(raw);
     if (closingMatch && closingMatch[1].trim().length >= 24 && closingMatch[2].trim().length >= 8) {
+        const scenarioSetup = closingMatch[1].trim();
         return {
             structured: true,
             raw,
-            setupLine: closingMatch[1].trim(),
+            setupLine: scenarioSetup,
+            setupLines: splitStreetActionLines(scenarioSetup),
             boardLabel: null,
             boardCards: [],
             promptLine: closingMatch[2].trim(),
@@ -409,11 +478,36 @@ export function parseStructuredTriviaQuestion(text) {
         structured: false,
         raw,
         setupLine: raw,
+        setupLines: raw ? [raw] : [],
         boardLabel: null,
         boardCards: [],
         promptLine: '',
         usedCards,
     };
+}
+
+/**
+ * Returns true when an answer option consists purely of 1-4 playing cards or
+ * hand shorthand (e.g. "As 8d", "Kh 3h", "Q5s", "A♠ 8♦") with no surrounding
+ * action sentence — so Trivia can render those cards at full board-card size
+ * in Club Arena hole-card style.
+ */
+export function isCardOnlyHandOption(text) {
+    const raw = String(text ?? '').trim();
+    if (!raw || raw.length > 24) return false;
+    const tokens = tokenizePokerCardText(raw, { expandHands: true });
+    if (tokens.length === 0) return false;
+    let cardCount = 0;
+    for (const token of tokens) {
+        if (token.type === 'card') {
+            cardCount += 1;
+        } else if (token.type === 'text' && /^[\s,/-]+$/.test(token.value)) {
+            continue;
+        } else {
+            return false;
+        }
+    }
+    return cardCount >= 1 && cardCount <= 4;
 }
 
 /**

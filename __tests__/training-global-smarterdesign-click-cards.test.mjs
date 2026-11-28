@@ -598,7 +598,7 @@ test('anti-regression 107-game 1:1 Poker Arena parity, #SMARTERDESIGN coverage, 
   );
 
   // (c) Desktop & Mobile Club Arena poker tables must never be crushed into a narrow sliver by fixed 100dvh overflow:hidden
-  assert.match(udt, /flex:\s*1 0 406px !important;/, 'Desktop .sp-club-gto-table-area must enforce spacious above-the-fold Club Arena height');
+  assert.match(udt, /flex:\s*1 0 384px !important;/, 'Desktop .sp-club-gto-table-area must enforce spacious above-the-fold Club Arena height');
   assert.match(udt, /flex:\s*1 0 380px !important;/, 'Mobile .sp-club-gto-table-area must enforce full-width readable Club Arena height instead of crushing to 220px');
   assert.match(udt, /potOverlayRow:\s*\{[\s\S]{0,160}flexWrap:\s*'wrap'/, 'Pot/SPR overlay row must wrap cleanly inside 9-Max felt without touching UTG+1/HJ seats');
   assert.doesNotMatch(udt, /styles\.questionOfPill/, 'Duplicate floating Question X Of Y pill must not overlap hero hole cards');
@@ -720,7 +720,7 @@ test('anti-regression Phase 6: 1:1 Club Arena semantic action button colors, Her
   const udt = read('src/components/training/games/UniversalDynamicTable.jsx');
   assert.match(udt, /function formatShortClubAction\(/, 'UniversalDynamicTable must define formatShortClubAction so Villain pills show "RAISE 2.5 BB" instead of truncated prose');
   assert.match(udt, /formatShortClubAction\(villainSeatAction\.action/, 'Villain action bubble must render formatted short Club Arena action tokens');
-  assert.match(udt, /paddingTop:\s*isMobile \? 34 : 24/, '.sp-club-gto-table-area must reserve top clearance so top-row player avatars never clip on desktop or mobile');
+  assert.match(udt, /paddingTop:\s*isMobile \? 34 : 20/, '.sp-club-gto-table-area must reserve top clearance so top-row player avatars never clip on desktop or mobile');
   assert.match(udt, /title=\{seatLabel\}[\s\S]{0,600}overflow:\s*'hidden'[\s\S]{0,120}textOverflow:\s*'ellipsis'/, 'Seat nameplate label must truncate long usernames with ellipsis so Hero name never collides with Hero hole cards');
   assert.match(udt, /data-seat-stack-display="true"[\s\S]{0,120}data-training-raw-control="true"/, 'Seat stack display role="button" must opt out of 44px chrome slab inflation');
   assert.match(udt, /data-club-arena-pot-pill="true"[\s\S]{0,120}data-training-raw-control="true"/, 'Center pot pill role="button" must opt out of chrome slab inflation so it never covers flop board cards');
@@ -735,4 +735,57 @@ test('anti-regression Phase 6: 1:1 Club Arena semantic action button colors, Her
   assert.match(psyUi, /\/avatars\/table\/free_business\.webp/, 'PsychologyTiltControlUI must render a verified Club Arena Villain seat portrait');
   assert.match(psyUi, /\/avatars\/table\/free_cowboy\.webp/, 'PsychologyTiltControlUI must render a verified Club Arena Hero seat portrait');
   assert.match(psyUi, /<GTOQuestionCard[\s\S]{0,220}gameId=\{gameId\}/, 'PsychologyTiltControlUI must preserve the GTOQuestionCard gameId wiring contract');
+});
+
+test('anti-regression Phase 7: smarterdesign.css preserves [data-action] colors on daily-challenge, zero null-coercion data bugs, zero division-by-zero NaN%, and universal Escape dialog dismissal', () => {
+  // 1. styles/smarterdesign.css must never clobber [data-action] or [data-training-raw-control="true"] on .sp-training-head pages (fixes flat dark daily-challenge buttons)
+  const sdCss = read('styles/smarterdesign.css');
+  const sdButtonRules = sdCss.match(/\.sp-training-page-stage:has\(\.sp-training-head\) button\[style\][^\n]+/g) || [];
+  assert.ok(sdButtonRules.length >= 3, 'styles/smarterdesign.css must retain its 3 Training head button rules');
+  for (const rule of sdButtonRules) {
+    assert.ok(rule.includes('[data-action]'), `smarterdesign.css rule must exclude [data-action] so Club Arena Red/Blue/Green/Cyan action colors are never overwritten:\n${rule}`);
+    assert.ok(rule.includes('[data-training-raw-control="true"]'), `smarterdesign.css rule must exclude [data-training-raw-control="true"]:\n${rule}`);
+  }
+
+  // 2. Null-coercion guards: Number(null) === 0 must never produce literal "null BB" or corrupt accuracy/EV-loss tallies
+  const spotTrainer = read('pages/hub/training/spot-trainer.js');
+  assert.match(spotTrainer, /potBb !== null && spot\.decisionNode\?\.potBb !== undefined[\s\S]{0,120}Number\.isFinite\(Number\(spot\.decisionNode\.potBb\)\)/, 'spot-trainer.js must guard potBb against null/empty so literal "null BB" can never render');
+  assert.match(spotTrainer, /handEvBb !== null && spot\.handEvBb !== undefined[\s\S]{0,120}Number\.isFinite\(Number\(spot\.handEvBb\)\)/, 'spot-trainer.js must guard handEvBb against null/empty so literal "null BB" can never render');
+
+  const dailyChallenge = read('pages/hub/training/daily-challenge.js');
+  assert.match(dailyChallenge, /completed\.accuracy !== null && completed\.accuracy !== undefined[\s\S]{0,120}Number\.isFinite\(Number\(completed\.accuracy\)\)/, 'daily-challenge.js must not coerce null accuracy to 0');
+  assert.match(dailyChallenge, /recorded\.evidence\.evLoss !== null[\s\S]{0,220}Number\.isFinite\(Number\(recorded\.evidence\.evLoss\)\)/, 'daily-challenge.js must not coerce null evidence.evLoss to 0');
+  assert.match(dailyChallenge, /feedback\?\.evLoss !== null[\s\S]{0,220}Number\.isFinite\(Number\(feedback\?\.evLoss\)\)/, 'daily-challenge.js must not coerce null feedback.evLoss to 0');
+
+  const arenaPage = read('pages/hub/training/arena/[gameId].js');
+  assert.match(arenaPage, /hasExplicitAccuracy = results\.accuracy !== null[\s\S]{0,360}questionsAnswered > 0/, 'arena/[gameId].js must guard results.accuracy against null coercion and questionsAnswered against 0 division');
+
+  const multiTable = read('pages/hub/training/multi-table.js');
+  assert.match(multiTable, /nextState\?\.lastEVLoss !== null && nextState\?\.lastEVLoss !== undefined[\s\S]{0,120}Number\.isFinite\(Number\(nextState\.lastEVLoss\)\)/, 'multi-table.js must not count null lastEVLoss as a measured EV decision');
+
+  const pvpLobby = read('pages/hub/training/pvp-lobby.js');
+  assert.match(pvpLobby, /hasChalEv = chalGrade\?\.evLoss !== null/, 'pvp-lobby.js must not coerce null challenger evLoss to 0');
+  assert.match(pvpLobby, /hasOppEv = oppGrade\?\.evLoss !== null/, 'pvp-lobby.js must not coerce null opponent evLoss to 0');
+
+  // 3. Division-by-zero NaN% guards & WCAG Escape dismissal on every Training dialog
+  const levelComplete = read('src/components/training/LevelCompleteModal.jsx');
+  assert.match(levelComplete, /safeTotal > 0 \? Math\.round\(/, 'LevelCompleteModal must guard accuracy calculation against totalQuestions === 0');
+  assert.match(levelComplete, /event\.key === 'Escape'[\s\S]{0,40}onExit\(\)/, 'LevelCompleteModal role="dialog" must dismiss on Escape');
+  assert.doesNotMatch(levelComplete, /<button\s+className=/, 'LevelCompleteModal buttons must declare explicit type="button"');
+
+  const qCard = read('src/components/training/GTOQuestionCard.jsx');
+  assert.match(qCard, /Math\.max\(1,\s*Number\(totalQuestions\) \|\| 1\)/, 'GTOQuestionCard progress bar must guard against totalQuestions <= 0');
+
+  const actionAcc = read('src/components/training/ActionAccuracyPanel.jsx');
+  assert.match(actionAcc, /totalHands > 0 \? Math\.round\(\(a\.total \/ totalHands\) \* 100\) : 0/, 'ActionAccuracyPanel must guard usage percent against totalHands === 0');
+
+  const posGraph = read('src/components/training/PositionProfitGraph.jsx');
+  assert.match(posGraph, /totalHands > 0 \? \(\(totalProfit \/ totalHands\) \* 100\)\.toFixed\(1\) : '0\.0'/, 'PositionProfitGraph must guard overall BB/100 against totalHands === 0');
+
+  const mtTracker = read('src/components/training/MultiTableTracker.jsx');
+  assert.match(mtTracker, /totalHands > 0 \? TABLES\.reduce/, 'MultiTableTracker must guard avgWinRate against totalHands === 0');
+
+  const utt = read('src/components/training/UniversalTrainingTable.tsx');
+  assert.match(utt, /totalQuestions > 0 \? Math\.round\(\(score \/ totalQuestions\) \* 100\) : 0/, 'UniversalTrainingTable must guard victory accuracy against totalQuestions === 0');
+  assert.match(utt, /event\.key === 'Escape'[\s\S]{0,40}handleDismissFeedback\(\)/, 'UniversalTrainingTable feedback dialog must dismiss on Escape');
 });

@@ -21,6 +21,7 @@ import { useAssetPreloader } from '../../lib/AssetPreloader';
 import { useNetworkGuard, OfflineBadge } from '../../lib/GameGuard';
 import { SEAT_LAYOUTS, getTableFormatName, type TableSize } from '../../lib/SeatLayouts';
 import type { Scenario, GameConfig } from '../../types/poker';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 interface DirectorProps {
     config: GameConfig;
@@ -723,7 +724,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                             marginTop: '8px',
                             opacity: 0.8
                         }}>
-                            {Math.round(currentLeak.failureRate * 100)}% Error Rate In Last {currentLeak.attemptCount} Attempts
+                            {Math.round(currentLeak.failureRate * 100)}% Error Rate In Last {countLabel(currentLeak.attemptCount, 'Attempt')}
                         </div>
                     </motion.div>
                 )}

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { makeScratchDir, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('pg');
@@ -24,9 +25,7 @@ async function freePort() {
 
 test('real PostgreSQL installs the repair and follows exact interaction indexes', async (t) => {
   if (!pgBin) return t.skip('PostgreSQL 17 server tools are unavailable');
-  const workRoot = process.env.RUNNER_TEMP || process.env.SMARTER_WORK_ROOT || '/Volumes/SmarterWork/agent-work';
-  mkdirSync(workRoot, { recursive: true });
-  const root = mkdtempSync(join(workRoot, 'reels-pg-'));
+  const root = makeScratchDir('reels-pg-', 'SMARTER_WORK_ROOT');
   const data = join(root, 'data');
   const socket = join(root, 'socket');
   mkdirSync(socket);
@@ -35,7 +34,7 @@ test('real PostgreSQL installs the repair and follows exact interaction indexes'
   let client;
   try {
     execFileSync(join(pgBin, 'initdb'), ['-D', data, '-U', 'postgres', '--no-locale', '--encoding=UTF8'], { stdio: 'ignore' });
-    execFileSync(join(pgBin, 'pg_ctl'), ['-D', data, '-o', `-F -p ${port} -k ${socket} -c listen_addresses=''`, '-w', 'start'], { stdio: 'ignore' });
+    execFileSync(join(pgBin, 'pg_ctl'), ['-D', data, '-o', `-F -p ${port} -k ${socket} -c listen_addresses=''`, '-w', 'start'], { stdio: 'ignore', env: postgresEnv() });
     started = true;
     execFileSync(join(pgBin, 'createdb'), ['-h', socket, '-p', String(port), '-U', 'postgres', 'reels_repair'], { stdio: 'ignore' });
     client = new Client({ host: socket, port, user: 'postgres', database: 'reels_repair' });

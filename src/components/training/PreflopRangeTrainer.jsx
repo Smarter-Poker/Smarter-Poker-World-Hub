@@ -30,6 +30,7 @@ import {
     getAvailableSpots,
     resolveSpot,
 } from '../../config/solverRanges';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 // Convert abstract hand notation ("K5o", "AKs", "TT") to two specific card objects with suits
 function handToCards(hand) {
@@ -879,7 +880,7 @@ export default function PreflopRangeTrainer({ onExit }) {
                                 </div>
                             </div>
                             <div style={{ fontSize: 12, color: '#64748b', textAlign: 'center', marginTop: 6 }}>
-                                Precision: {rangeScore.precision}% · Recall: {rangeScore.recall}% · Solver: {rangeScore.total} Hands
+                                Precision: {rangeScore.precision}% · Recall: {rangeScore.recall}% · Solver: {countLabel(rangeScore.total, 'Hand')}
                             </div>
                         </motion.div>
                     )}

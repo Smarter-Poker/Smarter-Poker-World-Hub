@@ -5,6 +5,7 @@ import net from 'node:net';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('pg');
@@ -178,7 +179,7 @@ test('Marketplace launch migrations execute and preserve paid-entitlement and pr
       '-l', join(scratch, 'postgres.log'),
       '-o', `-F -p ${port} -c listen_addresses=127.0.0.1`,
       '-w', 'start',
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', env: postgresEnv() });
     started = true;
     await client.connect();
     await client.query(fixtureSql);

@@ -7,6 +7,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const { Client } = createRequire(import.meta.url)('pg');
 const predecessor = readFileSync(
@@ -392,7 +393,7 @@ test('PostgreSQL 17 proves the SUP-07 trigger regression, forward repair, rollba
       '-D', data,
       '-o', `-F -p ${port} -k ${socket} -c listen_addresses=''`,
       '-w', 'start',
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', env: postgresEnv() });
     started = true;
     admin = new Client({ host: socket, port, user: 'postgres', database: 'postgres' });
     await admin.connect();

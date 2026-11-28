@@ -29,7 +29,7 @@ const CHECKOUT_CALLERS = [
   'pages/hub/diamond-store.js',
   'pages/hub/diamond-store/cart.js',
   'pages/hub/club-shop/[itemId].js',
-  'pages/hub/memory-games.js',
+  'src/components/memory-games/PreflopVipUpsell.jsx',
   'src/components/store/MerchStore.jsx',
 ];
 

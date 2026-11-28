@@ -437,6 +437,11 @@ test('an insert refused by the unique external_ref index is "already logged", no
   assert.equal(isAlreadyLoggedError(null), false);
   const { readFileSync } = await import('node:fs');
   const component = readFileSync(new URL('../src/components/bankroll/ClubArenaSessions.jsx', import.meta.url), 'utf8');
-  assert.match(component, /if \(!isAlreadyLoggedError\(error\)\) throw error;/);
-  assert.match(component, /if \(isLogged\(fresh, session\)\) continue;/);
+  // The component logs through logSessions, which skips what the fresh ledger
+  // read already holds and treats a 23505 refusal as logged (pinned in
+  // bankroll-club-arena-sessions-disappear.test.mjs).
+  assert.match(component, /outcome = await logSessions\(targets, \{\s*fresh,/);
+  const lib = readFileSync(new URL('../src/lib/bankroll/clubArenaSessions.mjs', import.meta.url), 'utf8');
+  assert.match(lib, /if \(isAlreadyLoggedError\(error\)\) \{ already \+= 1; loggedRefs\.add\(ref\); \}/);
+  assert.match(lib, /if \(isLogged\(fresh, session\)\) \{ loggedRefs\.add\(ref\); already \+= 1; continue; \}/);
 });

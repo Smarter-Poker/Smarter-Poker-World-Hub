@@ -5,6 +5,7 @@
  * per-table breakdowns, and cross-table analysis.
  */
 import React, { useState, useMemo } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const TABLES = [
   {
@@ -116,7 +117,7 @@ function TableCard({ table, selected, onClick }) {
 
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
         <span>Win Rate: <span style={{ color: table.winRate >= 0 ? '#10b981' : '#ef4444', fontWeight: 600 }}>{table.winRate >= 0 ? '+' : ''}{table.winRate} BB/100</span></span>
-        <span>{table.players} Players • {table.status}</span>
+        <span>{countLabel(table.players, 'Player')} • {table.status}</span>
       </div>
     </div>
   );
@@ -129,12 +130,13 @@ function MultiTableTracker() {
   const aggregate = useMemo(() => {
     const totalHands = TABLES.reduce((s, t) => s + t.hands, 0);
     const totalProfit = TABLES.reduce((s, t) => s + t.profit, 0);
-    const avgVPIP = TABLES.reduce((s, t) => s + t.vpip, 0) / TABLES.length;
-    const avgPFR = TABLES.reduce((s, t) => s + t.pfr, 0) / TABLES.length;
-    const avgAF = TABLES.reduce((s, t) => s + t.af, 0) / TABLES.length;
-    const avgWinRate = TABLES.reduce((s, t) => s + t.winRate * t.hands, 0) / totalHands;
+    const tableCount = TABLES.length;
+    const avgVPIP = tableCount > 0 ? TABLES.reduce((s, t) => s + t.vpip, 0) / tableCount : 0;
+    const avgPFR = tableCount > 0 ? TABLES.reduce((s, t) => s + t.pfr, 0) / tableCount : 0;
+    const avgAF = tableCount > 0 ? TABLES.reduce((s, t) => s + t.af, 0) / tableCount : 0;
+    const avgWinRate = totalHands > 0 ? TABLES.reduce((s, t) => s + t.winRate * t.hands, 0) / totalHands : 0;
     const activeTables = TABLES.filter(t => t.status === 'active').length;
-    return { totalHands, totalProfit, avgVPIP, avgPFR, avgAF, avgWinRate, activeTables, totalTables: TABLES.length };
+    return { totalHands, totalProfit, avgVPIP, avgPFR, avgAF, avgWinRate, activeTables, totalTables: tableCount };
   }, []);
 
   const sorted = useMemo(() => {
