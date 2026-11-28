@@ -65,7 +65,7 @@ export default function ConnectionToast() {
         transform: 'translateX(-50%)',
         zIndex: 9999,
         padding: '10px 20px',
-        borderRadius: 12,
+        borderRadius: 0,
         background: isOffline ? 'rgba(239,68,68,0.95)' : 'rgba(34,197,94,0.95)',
         color: '#fff',
         fontSize: 13,

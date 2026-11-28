@@ -166,7 +166,7 @@ const LevelCard: React.FC<{
                 background: 'linear-gradient(180deg, #13253a 0%, #091727 52%, #060e18 100%)',
                 border: '1px solid #56d8ff',
                 borderTopColor: '#b3eaff',
-                borderRadius: 7,
+                borderRadius: 0,
                 boxShadow: '0 16px 36px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.32)',
             };
         }
@@ -175,7 +175,7 @@ const LevelCard: React.FC<{
                 background: 'linear-gradient(180deg, #13253a 0%, #091727 52%, #060e18 100%)',
                 border: '1px solid #688299',
                 borderTopColor: '#aec0d0',
-                borderRadius: 7,
+                borderRadius: 0,
                 boxShadow: '0 14px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.22)',
             };
         }
@@ -183,7 +183,7 @@ const LevelCard: React.FC<{
             background: 'linear-gradient(180deg, #091727 0%, #030b14 100%)',
             border: '1px solid #688299',
             borderTopColor: '#aec0d0',
-            borderRadius: 7,
+            borderRadius: 0,
             boxShadow: 'inset 0 1px 0 rgba(255,255,255,.1)',
             opacity: 0.72,
         };
@@ -292,7 +292,7 @@ const LevelCard: React.FC<{
                                 color: '#f5fdff',
                             }}
                         >
-                            {isCompleted ? '▶ Replay' : attempts > 0 ? '▶ Retry' : '▶ Play'}
+                            {isCompleted ? 'Replay' : attempts > 0 ? 'Retry' : 'Play'}
                         </motion.button>
                     </>
                 ) : (
@@ -651,7 +651,7 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
                                     width: '100%',
                                     minHeight: 48,
                                     padding: '12px 20px',
-                                    borderRadius: 7,
+                                    borderRadius: 0,
                                     border: '1px solid #56d8ff',
                                     borderTopColor: '#b3eaff',
                                     background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
@@ -950,7 +950,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     highScoreValue: { fontSize: 22, fontWeight: 800, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" },
     notAttempted: { fontSize: 12, color: '#829cab' },
     playButton: {
-        padding: '9px 18px', border: '1px solid #56d8ff', borderTopColor: '#b3eaff', borderRadius: 7,
+        padding: '9px 18px', border: '1px solid #56d8ff', borderTopColor: '#b3eaff', borderRadius: 0,
         fontSize: 12, fontWeight: 800, cursor: 'pointer', letterSpacing: 0.8,
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,.42), inset 0 -2px 0 rgba(0,0,0,.72), 0 8px 18px rgba(0,0,0,.34)',
     },

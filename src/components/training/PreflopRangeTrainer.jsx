@@ -255,9 +255,9 @@ const BuildMatrixCell = React.memo(({ cell, isSelected, solverInRange, rangeChec
             cellTextColor = '#22c55e';
             cellBorder = '1px solid rgba(34,197,94,0.5)';
         } else if (!isSelected && solverInRange) {
-            cellBg = 'rgba(251, 146, 60, 0.3)';
-            cellTextColor = '#fb923c';
-            cellBorder = '1px solid rgba(251,146,60,0.5)';
+            cellBg = 'rgba(134, 218, 255, 0.3)';
+            cellTextColor = '#86daff';
+            cellBorder = '1px solid rgba(134, 218, 255,0.5)';
         } else if (isSelected && !solverInRange) {
             cellBg = 'rgba(239, 68, 68, 0.3)';
             cellTextColor = '#ef4444';
@@ -450,7 +450,7 @@ export default function PreflopRangeTrainer({ onExit }) {
     }, [range, spotData, currentHand]);
 
     const accuracy = useMemo(() => score.total > 0 ? Math.round((score.correct / score.total) * 100) : 0, [score]);
-    const accColor = useMemo(() => accuracy >= 80 ? '#22c55e' : accuracy >= 60 ? '#fbbf24' : '#ef4444', [accuracy]);
+    const accColor = useMemo(() => accuracy >= 80 ? '#22c55e' : accuracy >= 60 ? '#86daff' : '#ef4444', [accuracy]);
 
     // Phase 8: Toggle a cell in user range (build mode)
     const toggleUserRangeCell = useCallback((hand) => {
@@ -556,7 +556,7 @@ export default function PreflopRangeTrainer({ onExit }) {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, padding: 40 }}>
                     <div style={{
                         width: 200, height: 280, background: 'rgba(255,255,255,0.03)',
-                        borderRadius: 12, animation: 'pulse 1.5s ease-in-out infinite'
+                        borderRadius: 0, animation: 'pulse 1.5s ease-in-out infinite'
                     }} />
                 </div>
             </div>
@@ -587,9 +587,9 @@ export default function PreflopRangeTrainer({ onExit }) {
                             padding: '6px 10px', border: 'none', cursor: 'pointer',
                             fontSize: 12, fontWeight: 700, letterSpacing: 0.3,
                             whiteSpace: 'nowrap', flexShrink: 0,
-                            background: spotCategory === cat.id ? 'rgba(168,85,247,0.15)' : 'transparent',
+                            background: spotCategory === cat.id ? 'rgba(96, 165, 250,0.15)' : 'transparent',
                             color: spotCategory === cat.id ? '#86daff' : '#64748b',
-                            borderBottom: spotCategory === cat.id ? '2px solid #a855f7' : '2px solid transparent',
+                            borderBottom: spotCategory === cat.id ? '2px solid #60a5fa' : '2px solid transparent',
                             transition: 'all 0.2s ease',
                         }}
                     >
@@ -871,7 +871,7 @@ export default function PreflopRangeTrainer({ onExit }) {
                                     <span style={{ color: '#22c55e' }}>Correct: {rangeScore.correct}</span>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
-                                    <div style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(251,146,60,0.5)' }} />
+                                    <div style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(134, 218, 255,0.5)' }} />
                                     <span style={{ color: '#86daff' }}>Missed: {rangeScore.missed}</span>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>

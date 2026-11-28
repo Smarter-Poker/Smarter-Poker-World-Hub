@@ -59,7 +59,7 @@ export default function SingleRaisedPotGuide() {
               <span style={{ fontSize: 13, fontWeight: 700, color: '#e2e8f0' }}>{s.board}</span>
               <div style={{ display: 'flex', gap: 6 }}>
                 <span style={{ fontSize: 12, fontWeight: 800, color: spot.color, background: `${spot.color}15`, padding: '2px 8px', borderRadius: 4 }}>{s.cbet}</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: '#86daff', background: 'rgba(245,158,11,0.1)', padding: '2px 8px', borderRadius: 4 }}>{s.size}</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#86daff', background: 'rgba(56, 189, 248,0.1)', padding: '2px 8px', borderRadius: 4 }}>{s.size}</span>
               </div>
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{s.note}</div>

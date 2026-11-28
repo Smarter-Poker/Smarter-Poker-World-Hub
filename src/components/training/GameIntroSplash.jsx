@@ -223,13 +223,13 @@ export default function GameIntroSplash({ isVisible, game, onComplete }) {
 // Helper function to get category color
 function getCategoryColor(category) {
     const colors = {
-        MTT: '#FF6B35',
+        MTT: '#38bdf8',
         CASH: '#4CAF50',
-        SPINS: '#FFD700',
-        PSYCHOLOGY: '#9C27B0',
+        SPINS: '#86daff',
+        PSYCHOLOGY: '#1d8fe0',
         ADVANCED: '#2196F3',
     };
-    return colors[category] || '#FF6B35';
+    return colors[category] || '#38bdf8';
 }
 
 const styles = {
@@ -303,7 +303,7 @@ const styles = {
     categoryBadge: {
         display: 'inline-block',
         padding: '8px 20px',
-        borderRadius: 20,
+        borderRadius: 0,
         fontSize: 12,
         fontWeight: 700,
         letterSpacing: 2,
@@ -397,7 +397,7 @@ const styles = {
         alignItems: 'center',
         padding: '16px 12px',
         background: 'rgba(255, 255, 255, 0.04)',
-        borderRadius: 12,
+        borderRadius: 0,
         gap: 4,
     },
 
@@ -420,7 +420,7 @@ const styles = {
         padding: '18px 32px',
         background: '#fff',
         border: 'none',
-        borderRadius: 30,
+        borderRadius: 0,
         color: '#0a0a0a',
         fontSize: 16,
         fontWeight: 700,
@@ -449,7 +449,7 @@ const styles = {
         width: '100%',
         maxWidth: 400,
         background: 'linear-gradient(180deg, rgba(26, 39, 68, 0.95) 0%, rgba(10, 10, 21, 0.98) 100%)',
-        borderRadius: 20,
+        borderRadius: 0,
         padding: '32px 24px',
         border: '1px solid rgba(255, 255, 255, 0.1)',
         boxShadow: '0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(0, 212, 255, 0.1)',
@@ -459,10 +459,10 @@ const styles = {
         width: 120,
         height: 120,
         margin: '0 auto 16px',
-        borderRadius: 16,
+        borderRadius: 0,
         overflow: 'hidden',
-        border: '3px solid rgba(255, 107, 53, 0.5)',
-        boxShadow: '0 0 30px rgba(255, 107, 53, 0.3)',
+        border: '3px solid rgba(56, 189, 248, 0.5)',
+        boxShadow: '0 0 30px rgba(56, 189, 248, 0.3)',
     },
     gameImage: {
         width: '100%',

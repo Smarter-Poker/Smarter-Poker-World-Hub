@@ -39,7 +39,7 @@ export default function SolverSimplify() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Solver Simplifier
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Turn Solver Complexity Into Real-World Strategy.</p>
@@ -56,7 +56,7 @@ export default function SolverSimplify() {
       </div>
 
       <motion.div key={ruleIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: rule.color, marginBottom: 8 }}>{rule.rule}</div>
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>
@@ -71,7 +71,7 @@ export default function SolverSimplify() {
             <div style={{ fontSize: 12, fontWeight: 700, color: rule.color }}>EV Cost</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{rule.evLoss}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+          <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>How To Implement</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{rule.howTo}</div>
           </div>

@@ -88,7 +88,7 @@ export default function WinRateProjector() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Win Rate Projector</h3>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>Project Your Long-Term Earnings And Variance</div>
@@ -119,8 +119,8 @@ export default function WinRateProjector() {
           {STAKES.map((s, i) => (
             <button key={i} onClick={() => setSelectedStake(i)} style={{
               padding: '4px 8px', borderRadius: 4, cursor: 'pointer', whiteSpace: 'nowrap',
-              background: selectedStake === i ? 'rgba(245,158,11,0.15)' : 'rgba(0,0,0,0.1)',
-              border: selectedStake === i ? '1px solid rgba(245,158,11,0.3)' : '1px solid transparent',
+              background: selectedStake === i ? 'rgba(56, 189, 248,0.15)' : 'rgba(0,0,0,0.1)',
+              border: selectedStake === i ? '1px solid rgba(56, 189, 248,0.3)' : '1px solid transparent',
               color: selectedStake === i ? '#86daff' : '#94a3b8', fontSize: 12, fontWeight: 600,
             }}>{s.label}</button>
           ))}
@@ -160,7 +160,7 @@ export default function WinRateProjector() {
             <div style={{ flex: 1, height: 10, background: 'rgba(0,0,0,0.2)', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
               <div style={{
                 position: 'absolute', left: '20%', right: '20%', top: 0, bottom: 0,
-                background: 'linear-gradient(90deg, #ef4444, #f59e0b, #22c55e)', opacity: 0.4, borderRadius: 5,
+                background: 'linear-gradient(90deg, #ef4444, #38bdf8, #22c55e)', opacity: 0.4, borderRadius: 5,
               }} />
               <div style={{
                 position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2,
@@ -211,7 +211,7 @@ export default function WinRateProjector() {
                 <div style={{ flex: 1, height: 10, background: 'rgba(0,0,0,0.2)', borderRadius: 3, overflow: 'hidden' }}>
                   <div style={{
                     width: `${bp.prob}%`, height: '100%', borderRadius: 3,
-                    background: bp.prob > 80 ? '#22c55e' : bp.prob > 60 ? '#f59e0b' : '#ef4444',
+                    background: bp.prob > 80 ? '#22c55e' : bp.prob > 60 ? '#38bdf8' : '#ef4444',
                     opacity: 0.6, transition: 'width 0.3s',
                   }} />
                 </div>
@@ -227,7 +227,7 @@ export default function WinRateProjector() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Win Rate Projector</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

@@ -46,7 +46,7 @@ export default function DrawPlayingGuide() {
       </div>
 
       <motion.div key={drawIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: `${draw.color}08`, border: `1px solid ${draw.color}25`, borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: `${draw.color}08`, border: `1px solid ${draw.color}25`, borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
           <span style={{ fontSize: 32 }}>{draw.icon}</span>
           <div>

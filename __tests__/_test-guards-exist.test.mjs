@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
 import './training-counts-agree-with-their-number.test.mjs';
+import './training-components-smarterdesign-palette.law.test.mjs';
 import './image-header-scene-is-sized-for-the-device.test.mjs';
 import './video-library-breadcrumbs.test.mjs';
 import './video-library-mobile-phase8-delivery.test.mjs';
@@ -1112,6 +1113,7 @@ import './odds-calculator-sorting-and-spade.test.mjs';
 import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
+import './usePersistedState.hydration.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

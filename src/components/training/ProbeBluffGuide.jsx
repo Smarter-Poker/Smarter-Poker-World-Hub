@@ -53,7 +53,7 @@ export default function ProbeBluffGuide() {
       </div>
 
       <motion.div key={scenarioIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: 2, textAlign: 'center', marginBottom: 8 }}>{scenario.board}</div>
         <div style={{ fontSize: 12, color: '#64748b', textAlign: 'center', marginBottom: 12 }}>{scenario.position}</div>
 
@@ -62,7 +62,7 @@ export default function ProbeBluffGuide() {
             <div style={{ fontSize: 16, fontWeight: 800, color: scenario.color }}>{scenario.action}</div>
           </div>
           {scenario.sizing !== 'N/A' && (
-            <div style={{ background: 'rgba(245,158,11,0.1)', borderRadius: 8, padding: '8px 16px', textAlign: 'center' }}>
+            <div style={{ background: 'rgba(56, 189, 248,0.1)', borderRadius: 8, padding: '8px 16px', textAlign: 'center' }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: '#86daff' }}>{scenario.sizing}</div>
             </div>
           )}

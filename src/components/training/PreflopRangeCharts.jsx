@@ -74,7 +74,7 @@ function getFreqColor(freq, action) {
   if (action === 'call') return `rgba(59,130,246,${freq / 100 * 0.8 + 0.1})`;
   if (action === 'fold') return `rgba(100,116,139,${freq / 100 * 0.3 + 0.05})`;
   if (freq >= 80) return `rgba(239,68,68,${freq / 100 * 0.8 + 0.15})`;
-  if (freq >= 50) return `rgba(245,158,11,${freq / 100 * 0.7 + 0.15})`;
+  if (freq >= 50) return `rgba(56, 189, 248,${freq / 100 * 0.7 + 0.15})`;
   if (freq >= 20) return `rgba(34,197,94,${freq / 100 * 0.6 + 0.1})`;
   if (freq > 0) return `rgba(59,130,246,${freq / 100 * 0.5 + 0.1})`;
   return 'rgba(0,0,0,0.15)';
@@ -93,7 +93,7 @@ export default function PreflopRangeCharts() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Preflop Range Charts</h3>
@@ -117,9 +117,9 @@ export default function PreflopRangeCharts() {
           {POSITIONS.map(pos => (
             <button key={pos} onClick={() => setPosition(pos)} style={{
               padding: '5px 12px', borderRadius: 5, cursor: 'pointer', flex: 1,
-              background: position === pos ? 'rgba(245,158,11,0.15)' : 'rgba(0,0,0,0.15)',
+              background: position === pos ? 'rgba(56, 189, 248,0.15)' : 'rgba(0,0,0,0.15)',
               color: position === pos ? '#86daff' : '#94a3b8', fontSize: 12, fontWeight: 700,
-              border: position === pos ? '1px solid rgba(245,158,11,0.3)' : '1px solid transparent',
+              border: position === pos ? '1px solid rgba(56, 189, 248,0.3)' : '1px solid transparent',
             }}>{pos}</button>
           ))}
         </div>
@@ -178,7 +178,7 @@ export default function PreflopRangeCharts() {
             <>
               {[
                 { label: '80-100%', bg: 'rgba(239,68,68,0.8)' },
-                { label: '50-79%', bg: 'rgba(245,158,11,0.7)' },
+                { label: '50-79%', bg: 'rgba(56, 189, 248,0.7)' },
                 { label: '20-49%', bg: 'rgba(34,197,94,0.5)' },
                 { label: '1-19%', bg: 'rgba(59,130,246,0.4)' },
                 { label: '0%', bg: 'rgba(0,0,0,0.15)' },
@@ -224,7 +224,7 @@ export default function PreflopRangeCharts() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Preflop Range Charts</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

@@ -69,7 +69,7 @@ function TableImageTracker() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Table Image Tracker</h3>
 
         <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
@@ -108,7 +108,7 @@ function TableImageTracker() {
           ))}
         </div>
 
-        <div style={{ padding: 10, background: 'rgba(249,115,22,0.06)', borderRadius: 8, border: '1px solid rgba(249,115,22,0.12)' }}>
+        <div style={{ padding: 10, background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, border: '1px solid rgba(56, 189, 248,0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Meta Tips</div>
           {TIPS.map((t, i) => (
             <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 2, lineHeight: 1.4 }}>• {t}</div>

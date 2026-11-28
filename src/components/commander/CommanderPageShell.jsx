@@ -24,6 +24,9 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../ui/UniversalHeader';
 import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
+import { optimizedSrcSet } from '../../lib/images/optimizedSrcSet.mjs';
+
+const HEADER_SCENE_SIZES = '(max-width: 800px) 57vw, 57vw';
 
 /*
  * #SMARTERDESIGN (Dan, 2026-11-27): every /hub/commander page header is a
@@ -108,6 +111,7 @@ function CommanderPageShellFrame({ children }) {
     const router = useRouter();
     const pathname = (router && router.pathname) || '';
     const scene = sceneFor(pathname);
+    const sceneSrc = `/images/smarterdesign/headers/${scene}-scene.webp`;
     const [header, setHeader] = useState(null);
     const [pageTitle, setPageTitle] = useState('This Page');
 
@@ -132,15 +136,29 @@ function CommanderPageShellFrame({ children }) {
             <UniversalHeader />
 
             {/* Page content, with this page's #SMARTERDESIGN scene */}
-            <div className="smarterdesign" style={{ '--sd-scene': `url(/images/smarterdesign/headers/${scene}-scene.webp)` }} data-sd-scene={scene}>
+            <div className="smarterdesign" style={{ '--sd-scene': `url(${sceneSrc})` }} data-sd-scene={scene}>
                 <InsideCommanderShell.Provider value={true}>
                     {children}
                 </InsideCommanderShell.Provider>
             </div>
             {header && createPortal(
-                <a href="/hub/commander/faq" className="sd-header-help" data-focus-custom="" aria-label={`Help For ${pageTitle}`}>
-                    <img src={SD_HEADER_HELP_ICON} alt="" width="36" height="37" draggable={false} />
-                </a>,
+                <>
+                    <img
+                        className="sd-header-scene-img"
+                        src={sceneSrc}
+                        srcSet={optimizedSrcSet(sceneSrc)}
+                        sizes={HEADER_SCENE_SIZES}
+                        alt=""
+                        width="1200"
+                        height="240"
+                        fetchpriority="high"
+                        decoding="async"
+                        aria-hidden="true"
+                    />
+                    <a href="/hub/commander/faq" className="sd-header-help" data-focus-custom="" aria-label={`Help For ${pageTitle}`}>
+                        <img src={SD_HEADER_HELP_ICON} alt="" width="36" height="37" draggable={false} />
+                    </a>
+                </>,
                 header
             )}
         </>

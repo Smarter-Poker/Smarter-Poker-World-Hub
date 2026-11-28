@@ -643,10 +643,15 @@ export default function HomeGameDetailPage() {
 
   if (!group) {
     return (
-      <div className="cmd-page flex items-center justify-center" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
-        <main className="text-center">
+      <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
+        <header className="cmd-header-bar">
+          <div className="max-w-lg mx-auto px-4 py-3">
+            <h1 className="text-lg font-bold text-white">Home Game Details</h1>
+          </div>
+        </header>
+        <main className="max-w-lg mx-auto px-4 py-12 text-center">
           <Home className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" aria-hidden="true" />
-          <h1 className="text-xl font-semibold text-white mb-2">Group Not Found</h1>
+          <h2 className="text-xl font-semibold text-white mb-2">Group Not Found</h2>
           <p className="text-[#9FB3C8]">This Home Game Is No Longer Available, Or You Do Not Have Access To It.</p>
           <button
             type="button"

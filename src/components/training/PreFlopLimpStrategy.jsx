@@ -30,7 +30,7 @@ export default function PreFlopLimpStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Pre-Flop Limp Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Limping Isn't Always Bad - Know When It's Profitable.</p>
@@ -46,7 +46,7 @@ export default function PreFlopLimpStrategy() {
       </div>
 
       <motion.div key={scenarioIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: scenario.color, marginBottom: 8 }}>{scenario.verdict}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{scenario.reason}</p>
 

@@ -10,8 +10,8 @@ import { authedFetch } from '../../lib/authUtils';
 const RARITY_COLORS = {
     common: { bg: 'rgba(156, 163, 175, 0.2)', border: '#9ca3af', glow: 'none' },
     rare: { bg: 'rgba(59, 130, 246, 0.2)', border: '#3b82f6', glow: '0 0 20px rgba(59, 130, 246, 0.3)' },
-    epic: { bg: 'rgba(139, 92, 246, 0.2)', border: '#8b5cf6', glow: '0 0 20px rgba(139, 92, 246, 0.4)' },
-    legendary: { bg: 'rgba(255, 215, 0, 0.2)', border: '#ffd700', glow: '0 0 25px rgba(255, 215, 0, 0.5)' }
+    epic: { bg: 'rgba(96, 165, 250, 0.2)', border: '#60a5fa', glow: '0 0 20px rgba(96, 165, 250, 0.4)' },
+    legendary: { bg: 'rgba(134, 218, 255, 0.2)', border: '#86daff', glow: '0 0 25px rgba(134, 218, 255, 0.5)' }
 };
 
 export function TrainingAchievements({ userId, compact = false, onNewUnlock }) {
@@ -133,8 +133,8 @@ export function TrainingAchievements({ userId, compact = false, onNewUnlock }) {
 const styles = {
     container: {
         background: 'linear-gradient(135deg, rgba(0,0,0,0.8), rgba(20,20,40,0.9))',
-        borderRadius: 16,
-        border: '1px solid rgba(139,92,246,0.3)',
+        borderRadius: 0,
+        border: '1px solid rgba(96,165,250,0.3)',
         overflow: 'hidden'
     },
     header: {
@@ -172,7 +172,7 @@ const styles = {
         cursor: 'pointer'
     },
     catBtnActive: {
-        background: 'rgba(139,92,246,0.2)',
+        background: 'rgba(96,165,250,0.2)',
         color: '#86daff'
     },
     grid: {
@@ -193,7 +193,7 @@ const styles = {
         alignItems: 'center',
         gap: 12,
         padding: 12,
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid'
     },
     icon: {
@@ -223,7 +223,7 @@ const styles = {
     },
     progressFill: {
         height: '100%',
-        background: 'linear-gradient(90deg, #8b5cf6, #a78bfa)',
+        background: 'linear-gradient(90deg, #1d8fe0, #60a5fa)',
         borderRadius: 2
     },
     reward: {

@@ -183,7 +183,7 @@ const styles = {
         marginBottom: 16,
         padding: '12px 14px',
         background: 'rgba(0,0,0,0.15)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.04)',
     },
     header: {

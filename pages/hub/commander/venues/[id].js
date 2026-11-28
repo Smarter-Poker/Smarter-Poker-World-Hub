@@ -225,11 +225,16 @@ export default function VenueDetailPage({ seoVenue = null }) {
     return (
       <>
         <VenueHead venue={null} />
-        <div className="cmd-page flex items-center justify-center p-4">
-          <div className="text-center">
+        <div className="cmd-page">
+          <header className="cmd-header-full text-white">
+            <div className="max-w-lg mx-auto px-4 py-4">
+              <h1 className="text-2xl font-bold">Venue Details</h1>
+            </div>
+          </header>
+          <main className="max-w-lg mx-auto px-4 py-12 text-center">
             <MapPin className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" />
-            <h1 className="text-[#9FB3C8]">Venue Not Found</h1>
-          </div>
+            <p className="text-[#9FB3C8]">Venue Not Found</p>
+          </main>
         </div>
       </>
     );

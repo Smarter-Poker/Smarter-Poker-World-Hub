@@ -43,7 +43,7 @@ export default function CutoffStrategy() {
       </div>
 
       <motion.div key={sectionIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
           <span style={{ fontSize: 24 }}>{section.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: section.color }}>{section.title}</span>

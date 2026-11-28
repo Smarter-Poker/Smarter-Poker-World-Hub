@@ -81,7 +81,7 @@ export default function MistakeCluster({ progressData = [] }) {
                             <div style={{
                                 width: `${Math.min(cluster.mistakes * 5, 100)}%`,
                                 height: '100%',
-                                background: 'linear-gradient(90deg, #ef4444, #f97316)',
+                                background: 'linear-gradient(90deg, #ef4444, #38bdf8)',
                                 borderRadius: 4
                             }} />
                         </div>
@@ -97,7 +97,7 @@ const styles = {
     container: {
         background: 'rgba(255, 255, 255, 0.02)',
         border: '1px solid rgba(239, 68, 68, 0.2)',
-        borderRadius: 16,
+        borderRadius: 0,
         padding: 20,
         marginBottom: 24,
     },
@@ -120,7 +120,7 @@ const styles = {
         background: 'rgba(239, 68, 68, 0.15)',
         color: '#ef4444',
         padding: '4px 10px',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(239, 68, 68, 0.3)',
     },
     list: {
@@ -131,7 +131,7 @@ const styles = {
     clusterItem: {
         background: 'rgba(0, 0, 0, 0.3)',
         border: '1px solid rgba(255, 255, 255, 0.05)',
-        borderRadius: 12,
+        borderRadius: 0,
         padding: 16,
     },
     clusterTop: {
@@ -185,7 +185,7 @@ const styles = {
     emptyContainer: {
         background: 'rgba(34, 197, 94, 0.05)',
         border: '1px solid rgba(34, 197, 94, 0.2)',
-        borderRadius: 16,
+        borderRadius: 0,
         padding: 32,
         textAlign: 'center',
         marginBottom: 24,

@@ -96,7 +96,7 @@ function TableCard({ table, selected, onClick }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div style={{
             width: 8, height: 8, borderRadius: '50%',
-            background: table.status === 'active' ? '#10b981' : '#f59e0b',
+            background: table.status === 'active' ? '#10b981' : '#38bdf8',
           }} />
           <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{table.name}</span>
         </div>
@@ -152,7 +152,7 @@ function MultiTableTracker() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#3b82f6' }}>Multi-Table Tracker</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>{aggregate.activeTables}/{aggregate.totalTables} Active</span>

@@ -188,7 +188,7 @@ export default function SizingTrainer() {
   const correctSizingData = SIZINGS.find(s => s.id === scenario.correctSizing);
 
   return (
-    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>
           Bet Sizing Trainer
@@ -319,7 +319,7 @@ export default function SizingTrainer() {
             {scenario.concepts.map((concept, i) => (
               <span key={i} style={{
                 padding: '3px 8px', borderRadius: 4,
-                background: 'rgba(139,92,246,0.15)', color: '#a78bfa',
+                background: 'rgba(96, 165, 250,0.15)', color: '#60a5fa',
                 fontSize: 12, fontWeight: 600,
               }}>
                 {concept}
@@ -330,7 +330,7 @@ export default function SizingTrainer() {
           <div style={{ marginTop: 12, textAlign: 'center' }}>
             <button onClick={nextScenario} style={{
               padding: '10px 28px', borderRadius: 8, border: 'none', cursor: 'pointer',
-              background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: '#fff',
+              background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', color: '#fff',
               fontSize: 14, fontWeight: 700,
             }}>
               Next Question

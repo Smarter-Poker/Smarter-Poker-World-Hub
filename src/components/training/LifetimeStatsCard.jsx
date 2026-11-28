@@ -146,7 +146,7 @@ const styles = {
         marginBottom: 16,
         padding: 16,
         background: 'linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.15) 100%)',
-        borderRadius: 14,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.06)',
     },
     header: {

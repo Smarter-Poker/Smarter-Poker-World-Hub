@@ -34,7 +34,7 @@ export default function EquityBucketGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Equity Bucket Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Categorize Your Hand Equity To Simplify Decisions Instantly.</p>
@@ -65,7 +65,7 @@ export default function EquityBucketGuide() {
 
       {/* Selected bucket detail */}
       <motion.div key={bucketIdx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: `${bucket.color}08`, border: `1px solid ${bucket.color}25`, borderRadius: 12, padding: 16 }}>
+        style={{ background: `${bucket.color}08`, border: `1px solid ${bucket.color}25`, borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 28 }}>{bucket.icon}</span>
           <div>
@@ -79,7 +79,7 @@ export default function EquityBucketGuide() {
             <div style={{ fontSize: 12, fontWeight: 700, color: bucket.color }}>TYPICAL HANDS</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{bucket.hands}</div>
           </div>
-          <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+          <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>DEFAULT ACTION</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{bucket.action}</div>
           </div>

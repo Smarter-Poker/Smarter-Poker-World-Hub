@@ -26,7 +26,7 @@ export default function FourBetPotPlay() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #8b5cf6, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         4-Bet Pot Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>The Biggest Pre-Flop Pots. Low SPR = Simplified Decisions.</p>
@@ -42,7 +42,7 @@ export default function FourBetPotPlay() {
       </div>
 
       <motion.div key={scenarioIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: `${scenario.color}08`, border: `1px solid ${scenario.color}25`, borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: `${scenario.color}08`, border: `1px solid ${scenario.color}25`, borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: scenario.color }}>{scenario.title}</span>
           <span style={{ fontSize: 12, color: '#64748b' }}>SPR: {scenario.spr}</span>
@@ -50,7 +50,7 @@ export default function FourBetPotPlay() {
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{scenario.advice}</p>
 
         {Object.entries(scenario.hands || {}).map(([action, hands]) => {
-          const actionColor = action === 'shove' || action === 'cbet' ? '#22c55e' : action === 'check' || action === 'call' ? '#f59e0b' : action === 'raise' ? '#3b82f6' : '#ef4444';
+          const actionColor = action === 'shove' || action === 'cbet' ? '#22c55e' : action === 'check' || action === 'call' ? '#38bdf8' : action === 'raise' ? '#3b82f6' : '#ef4444';
           return (
             <div key={action} style={{ background: `${actionColor}08`, borderLeft: `3px solid ${actionColor}`, borderRadius: 8, padding: '8px 12px', marginBottom: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 800, color: actionColor, textTransform: 'uppercase' }}>{action}: </span>

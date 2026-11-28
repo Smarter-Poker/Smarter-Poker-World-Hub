@@ -74,14 +74,14 @@ function DonkBetTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Donk Bet Trainer</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>{stats.correct}/{stats.total} ({accuracy}%) • Spot {currentIdx + 1}/{SPOTS.length}</span>
         </div>
 
         {/* Scenario */}
-        <div style={{ padding: 14, background: 'rgba(249,115,22,0.06)', borderRadius: 10, border: '1px solid rgba(249,115,22,0.15)', marginBottom: 16, textAlign: 'center' }}>
+        <div style={{ padding: 14, background: 'rgba(56, 189, 248, 0.06)', borderRadius: 10, border: '1px solid rgba(56, 189, 248, 0.15)', marginBottom: 16, textAlign: 'center' }}>
           <div style={{ fontSize: 26, fontWeight: 900, color: '#fff', letterSpacing: 4, marginBottom: 6 }}>{spot.board}</div>
           <div style={{ fontSize: 18, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>Hero: {spot.hero}</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>{spot.position} • {spot.street}</div>
@@ -91,7 +91,7 @@ function DonkBetTrainer() {
         {/* Decision */}
         {!userChoice && (
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 16 }}>
-            <button onClick={() => handleChoice('donk')} style={{ padding: '14px 32px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: '#f97316', color: '#fff', flex: 1, maxWidth: 180 }}>Donk Bet</button>
+            <button onClick={() => handleChoice('donk')} style={{ padding: '14px 32px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: '#38bdf8', color: '#fff', flex: 1, maxWidth: 180 }}>Donk Bet</button>
             <button onClick={() => handleChoice('check')} style={{ padding: '14px 32px', borderRadius: 10, border: 'none', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: '#6b7280', color: '#fff', flex: 1, maxWidth: 180 }}>Check</button>
           </div>
         )}
@@ -106,7 +106,7 @@ function DonkBetTrainer() {
             </div>
 
             <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-              <div style={{ flex: 1, padding: 10, background: 'rgba(249,115,22,0.06)', borderRadius: 8, textAlign: 'center', border: spot.correct === 'donk' ? '1px solid rgba(249,115,22,0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
+              <div style={{ flex: 1, padding: 10, background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, textAlign: 'center', border: spot.correct === 'donk' ? '1px solid rgba(56, 189, 248, 0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: '#86daff' }}>{spot.evDonk}</div>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>EV Of Donk</div>
               </div>
@@ -118,16 +118,16 @@ function DonkBetTrainer() {
 
             {/* Frequency Bar */}
             <div style={{ display: 'flex', height: 20, borderRadius: 6, overflow: 'hidden', marginBottom: 12 }}>
-              <div style={{ width: `${spot.donkFreq}%`, background: '#f97316', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>Donk {spot.donkFreq}%</div>
+              <div style={{ width: `${spot.donkFreq}%`, background: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>Donk {spot.donkFreq}%</div>
               <div style={{ width: `${spot.checkFreq}%`, background: '#4b5563', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>Check {spot.checkFreq}%</div>
             </div>
 
-            <div style={{ padding: 12, background: 'rgba(249,115,22,0.06)', borderRadius: 8, border: '1px solid rgba(249,115,22,0.12)', marginBottom: 12 }}>
+            <div style={{ padding: 12, background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, border: '1px solid rgba(56, 189, 248, 0.12)', marginBottom: 12 }}>
               <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{spot.reasoning}</div>
             </div>
 
             <div style={{ textAlign: 'center' }}>
-              <button onClick={nextSpot} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#f97316', color: '#fff' }}>Next Spot →</button>
+              <button onClick={nextSpot} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#38bdf8', color: '#fff' }}>Next Spot →</button>
             </div>
           </div>
         )}
