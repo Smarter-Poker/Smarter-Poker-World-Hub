@@ -26,7 +26,9 @@ import {
   marketGuidePath,
   getMarketGuideBySlug,
 } from '../../../src/content/guides/markets.js';
-import { VENUE_COUNT_LABEL } from '../../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../../src/lib/venueStatsContext.mjs';
+import { getVenueStats, venueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../../src/lib/server/venueStats.mjs';
+import { withVenueStats } from '../../../src/lib/venueClaims.mjs';
 
 export async function getStaticPaths() {
   return {
@@ -36,9 +38,14 @@ export async function getStaticPaths() {
 }
 
 export async function getStaticProps({ params }) {
-  const guide = getMarketGuideBySlug(params?.city);
-  if (!guide) return { notFound: true };
-  return { props: { guide } };
+  const found = getMarketGuideBySlug(params?.city);
+  if (!found) return { notFound: true };
+  // The guide's per-state room counts are getters over the current read:
+  // serialise them inside this page's read so the props carry its figures.
+  const stats = await getVenueStats();
+  const guide = withVenueStats(stats, () => JSON.parse(JSON.stringify(found)));
+  // ISR: the room count is re-read at most once an hour (venueStats).
+  return { props: { guide, venueStats: venueStatsProps(stats) }, revalidate: VENUE_STATS_REVALIDATE_S };
 }
 
 const CITY_CONTEXT_LABELS = {
@@ -56,7 +63,9 @@ const CITY_CONTEXT_LABELS = {
   'new-england-connecticut-boston': 'New England',
 };
 
-export default function PokerMarketCityGuidePage({ guide }) {
+function PokerMarketCityGuidePage({ guide }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const [copiedMarketEmbed, setCopiedMarketEmbed] = useState('');
   const canonicalPath = marketGuidePath(guide.slug);
   const canonicalUrl = `${SITE_URL}${canonicalPath}`;
@@ -380,7 +389,7 @@ export default function PokerMarketCityGuidePage({ guide }) {
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=poker-rooms-city-guide`}
             secondaryLabel="Sign In"
             secondaryHref={`/auth/login?redirect=${encodeURIComponent(canonicalPath)}`}
-            highlights={['100% Free Account', `${VENUE_COUNT_LABEL} Poker Rooms`, 'Bankroll Tracker']}
+            highlights={['100% Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
 
@@ -558,3 +567,6 @@ export default function PokerMarketCityGuidePage({ guide }) {
     </div>
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerMarketCityGuidePage);

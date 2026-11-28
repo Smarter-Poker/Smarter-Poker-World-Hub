@@ -27,8 +27,8 @@ import {
   buildCanonicalFacts,
   renderCanonicalFactsMarkdown,
 } from './api/ai/facts';
-import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
 import { getVenueStats, venueStatsProps } from '../src/lib/server/venueStats.mjs';
+import { withPageVenueStats } from '../src/lib/venueStatsContext.mjs';
 
 export async function getServerSideProps(context) {
   const { req, res, query } = context;
@@ -54,9 +54,9 @@ export async function getServerSideProps(context) {
   return { props: { venueStats: venueStatsProps(venueStats) } };
 }
 
-export default function CanonicalEntityFactsPage({ venueStats } = {}) {
+function CanonicalEntityFactsPage({ venueStats } = {}) {
   const f = venueStats ? buildCanonicalFacts(venueStats) : SMARTER_POKER_CANONICAL_FACTS;
-  const venueCountLabel = f.listedVenuesLabel || VENUE_COUNT_LABEL;
+  const venueCountLabel = f.listedVenuesLabel;
   const canonicalPath = '/facts';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
 
@@ -457,3 +457,6 @@ const styles = {
   misconceptionText: { fontSize: 13.5, lineHeight: 1.58, color: '#cbd5e1', margin: '0 0 10px 0' },
   truthText: { fontSize: 14, lineHeight: 1.6, color: '#f8fafc', margin: 0 },
 };
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(CanonicalEntityFactsPage);

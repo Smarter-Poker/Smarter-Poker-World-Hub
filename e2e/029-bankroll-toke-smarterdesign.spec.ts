@@ -270,7 +270,14 @@ test('Tournament entry names its controls and keeps optional fields linked to th
     user_id: user.id, segment_type: 'poker', initial_deposit: 1000, current_balance: 1000,
   }] }));
   await page.addInitScript(() => localStorage.setItem('bankroll_tutorial_seen_v1:prompt', '1'));
+  // Add + is server-rendered, so at domcontentloaded it can be clicked before
+  // React has hydrated it or the session has resolved; that tap does nothing
+  // and the chooser never opens (failed 3 of 3 attempts in one loaded CI run,
+  // 2026-11-28). The segments read only happens from a mounted page with a
+  // signed-in user, so wait for that fact rather than for the clock.
+  const segmentsRead = page.waitForResponse(response => response.url().includes('/rest/v1/bankroll_segments'));
   await page.goto('/hub/bankroll-manager', { waitUntil: 'domcontentloaded' });
+  await segmentsRead;
   await page.getByRole('button', { name: 'Add +', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Tournaments', exact: true }).click();
 

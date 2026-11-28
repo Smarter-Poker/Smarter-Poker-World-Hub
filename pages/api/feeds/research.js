@@ -16,7 +16,8 @@
 import { RESEARCH_REPORTS, researchPath } from '../../../src/content/research/reports.js';
 import { SITE_URL } from '../../../src/lib/seo/sitemapBuilders.mjs';
 import { OEMBED_CALCULATORS } from '../seo/oembed.js';
-import { VENUE_COUNT_LABEL } from '../../../src/lib/venueCount.mjs';
+import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
+import { renderWithLiveVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
 const CALCULATOR_BADGE_VALUES = {
   'odds-calculator': 'Equity & Odds Solver',
@@ -214,14 +215,14 @@ const AUTHORITY_WHITEPAPER_FEED_ITEMS = [
     slug: 'by-game',
     url: `${SITE_URL}/poker-rooms/by-game`,
     title: 'Best Live Poker Rooms By Game Variant (PLO, Big O, Mixed, Stud & High-Stakes NLH)',
-    summary: `Curated directory grouping ${VENUE_COUNT_LABEL} US poker venues by PLO, Big O, Mixed Games, 7-Card Stud, High-Stakes NLH, and Daily MTTs.`,
+    get summary() { return `Curated directory grouping ${currentRoomLabel()} US poker venues by PLO, Big O, Mixed Games, 7-Card Stud, High-Stakes NLH, and Daily MTTs.`; },
     category: 'Geographic Venue Intelligence',
   },
   {
     slug: 'facts',
     url: `${SITE_URL}/facts`,
     title: 'Smarter.Poker Canonical Fact Ledger, Entity Provenance & AI Verification Hub',
-    summary: `Authoritative entity provenance and verified platform metrics (52 calculators, 70 MCP tools, 44 streamer commands, ${VENUE_COUNT_LABEL} venues) synced with /.well-known/ai-facts.json.`,
+    get summary() { return `Authoritative entity provenance and verified platform metrics (52 calculators, 70 MCP tools, 44 streamer commands, ${currentRoomLabel()} venues) synced with /.well-known/ai-facts.json.`; },
     category: 'Entity Provenance',
   },
   {
@@ -366,15 +367,16 @@ export function buildResearchJsonFeed() {
   };
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const feed = buildResearchJsonFeed();
+  // Every room count in the feed states one live read (snapshot fallback), as /api/ai/facts does.
+  const body = await renderWithLiveVenueStats(() => JSON.stringify(buildResearchJsonFeed()));
   res.setHeader('Content-Type', 'application/feed+json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
-  return res.status(200).json(feed);
+  return res.status(200).send(body);
 }

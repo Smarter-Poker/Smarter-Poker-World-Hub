@@ -33,12 +33,15 @@ import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccount
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../../src/lib/venueCount.mjs';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../../src/lib/venueStatsContext.mjs';
+import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
+import { getVenueStatsProps } from '../../../src/lib/server/venueStats.mjs';
 
 const WEEKEND_TOURNAMENTS_FAQS = [
   {
     question: 'How Do I Find Poker Tournaments Running This Weekend Near Me?',
-    answer: `Smarter.Poker Aggregates All Recurring And Special Friday, Saturday, And Sunday Live Poker Tournaments Across ${VENUE_COUNT_LABEL} Casino Poker Rooms And Licensed Cardrooms. Filter By Day (Friday, Saturday, Sunday), State, Or Buy-In Range To Compare Start Times And Guaranteed Prize Pools.`,
+    // Read at render time: the page renders these FAQs inside its room-count read.
+    get answer() { return `Smarter.Poker Aggregates All Recurring And Special Friday, Saturday, And Sunday Live Poker Tournaments Across ${currentRoomLabel()} Casino Poker Rooms And Licensed Cardrooms. Filter By Day (Friday, Saturday, Sunday), State, Or Buy-In Range To Compare Start Times And Guaranteed Prize Pools.`; },
   },
   {
     question: 'Which Weekend Day Has The Largest Guaranteed Poker Tournaments?',
@@ -413,6 +416,7 @@ export async function getServerSideProps({ req, res } = {}) {
 
   return {
     props: {
+      venueStats: await getVenueStatsProps(),
       initialTournaments,
       initialWeekendInfo: getWeekendDates(now),
       initialTodayIso,
@@ -420,11 +424,15 @@ export async function getServerSideProps({ req, res } = {}) {
   };
 }
 
-export default function TournamentsThisWeekendPage({
+function TournamentsThisWeekendPage({
   initialTournaments = [],
   initialWeekendInfo = null,
   initialTodayIso = '',
 }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const withPageStats = useWithVenueStats();
+  const weekendFaqs = withPageStats(() => WEEKEND_TOURNAMENTS_FAQS.map((item) => ({ ...item })));
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuConfig = useMemo(() => getMenuConfig('hub'), []);
@@ -714,7 +722,7 @@ export default function TournamentsThisWeekendPage({
                   path: '/hub/tournaments/this-weekend',
                   name: 'Smarter.Poker Weekend Poker Tournaments Directory (Friday, Saturday & Sunday)',
                   description:
-                    `Live Friday, Saturday, And Sunday Poker Tournament Schedules, Buy-Ins, Starting Stacks, And Guaranteed Prize Pools Across ${VENUE_COUNT_LABEL} US Poker Rooms.`,
+                    `Live Friday, Saturday, And Sunday Poker Tournament Schedules, Buy-Ins, Starting Stacks, And Guaranteed Prize Pools Across ${roomLabel} US Poker Rooms.`,
                   keywords: [
                     'poker tournaments this weekend',
                     'weekend poker tournaments near me',
@@ -730,7 +738,7 @@ export default function TournamentsThisWeekendPage({
                     'Game Type (NLH, PLO, Mixed)',
                   ],
                 }),
-                faqSchema(WEEKEND_TOURNAMENTS_FAQS, '/hub/tournaments/this-weekend'),
+                faqSchema(weekendFaqs, '/hub/tournaments/this-weekend'),
                 breadcrumbSchema([
                   ['Home', '/'],
                   ['Poker Near Me', '/hub/poker-near-me/lobby'],
@@ -785,7 +793,7 @@ export default function TournamentsThisWeekendPage({
               </div>
               <div className="stat-card">
                 <dt className="stat-label">Listed Venues</dt>
-                <dd className="stat-value">{stats.venues || VENUE_COUNT_LABEL}</dd>
+                <dd className="stat-value">{stats.venues || roomLabel}</dd>
               </div>
               <div className="stat-card">
                 <dt className="stat-label">Total Guarantees</dt>
@@ -993,7 +1001,7 @@ export default function TournamentsThisWeekendPage({
               redirectPath="/hub/tournaments/this-weekend"
             />
           </div>
-          <FaqSection faqs={WEEKEND_TOURNAMENTS_FAQS} />
+          <FaqSection faqs={weekendFaqs} />
         </main>
 
         <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `
@@ -1430,3 +1438,6 @@ function WeekendTournamentCard({ tournament, isReminded = false, onRemindMe }) {
     </div>
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(TournamentsThisWeekendPage);

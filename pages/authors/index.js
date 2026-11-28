@@ -28,11 +28,17 @@ import {
   authorPath,
   renderAuthorsIndexMarkdown,
 } from '../../src/content/authors';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
-export default function AuthorsIndexPage() {
+function AuthorsIndexPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  // Desk profiles state room counts through getters: copy them inside this page's read.
+  const withPageStats = useWithVenueStats();
+  const editorialAuthors = withPageStats(() => EDITORIAL_AUTHORS.map((author) => ({ ...author })));
   const claimText =
-    `All Smarter.Poker Strategy Guides, 52 Interactive Calculators, And ${VENUE_COUNT_LABEL} Venue Profiles Are Audited By Four Specialized Research Desks Under Reproducible CFR Solver Convergence (<=0.05% Exploitability) And Timestamped Statutory Provenance.`;
+    `All Smarter.Poker Strategy Guides, 52 Interactive Calculators, And ${roomLabel} Venue Profiles Are Audited By Four Specialized Research Desks Under Reproducible CFR Solver Convergence (<=0.05% Exploitability) And Timestamped Statutory Provenance.`;
   const quoteText =
     'Verifiable E-E-A-T In Quantitative Gaming Requires Tying Every Published Number To A Deterministic Solver Iteration, A Published Statute, Or A Dated Cardroom Audit With A Permanent Zenodo DOI.';
 
@@ -54,8 +60,8 @@ export default function AuthorsIndexPage() {
       },
       mainEntity: {
         '@type': 'ItemList',
-        numberOfItems: EDITORIAL_AUTHORS.length,
-        itemListElement: EDITORIAL_AUTHORS.map((a, idx) => ({
+        numberOfItems: editorialAuthors.length,
+        itemListElement: editorialAuthors.map((a, idx) => ({
           '@type': 'ListItem',
           position: idx + 1,
           name: a.name,
@@ -107,9 +113,9 @@ export default function AuthorsIndexPage() {
             title="Smarter.Poker Editorial, Quantitative Solver & Live Venue Verification Team"
             lead="Every Calculator, GTO Range Matrix, Tournament Playbook & Live Room Profile Audited Under Reproducible Zenodo DOI Provenance."
             stats={[
-              { label: 'Research Desks', value: `${EDITORIAL_AUTHORS.length} Teams` },
+              { label: 'Research Desks', value: `${editorialAuthors.length} Teams` },
               { label: 'CFR Standard', value: '<= 0.05% Pot' },
-              { label: 'Venue Audits', value: `${VENUE_COUNT_LABEL} Venues` },
+              { label: 'Venue Audits', value: `${roomLabel} Venues` },
               { label: 'Open Access', value: 'CC BY 4.0' },
             ]}
             redirectPath="/authors"
@@ -158,7 +164,7 @@ export default function AuthorsIndexPage() {
         <section aria-label="Smarter.Poker Research And Verification Desks" style={styles.sectionPlate}>
           <h2 style={styles.h2}>The 4 Smarter.Poker Research &amp; Methodology Desks</h2>
           <div style={styles.cardGrid}>
-            {EDITORIAL_AUTHORS.map((a) => (
+            {editorialAuthors.map((a) => (
               <article key={a.slug} style={styles.card}>
                 <div>
                   <div style={styles.cardHeaderRow}>
@@ -277,7 +283,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
 
 const styles = {
@@ -342,3 +348,6 @@ const styles = {
   cardCtaBtn: { display: 'inline-block', padding: '8px 14px', borderRadius: 0, background: '#38bdf8', color: '#04131d', fontSize: 12.5, fontWeight: 700, textDecoration: 'none' },
   cardOutlineBtn: { display: 'inline-block', padding: '8px 14px', borderRadius: 0, background: '#070b14', color: '#34d399', border: '1px solid #10b981', fontSize: 12.5, fontWeight: 700, textDecoration: 'none' },
 };
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(AuthorsIndexPage);

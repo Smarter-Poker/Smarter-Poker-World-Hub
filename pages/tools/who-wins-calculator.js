@@ -25,7 +25,8 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderWhoWinsCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const RANK_VALS = {
   A: 14,
@@ -287,7 +288,9 @@ function evaluateBest7CardHand(sevenCards) {
   return best;
 }
 
-export default function WhoWinsCalculatorPage() {
+function WhoWinsCalculatorPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const router = useRouter();
   const [boardInput, setBoardInput] = useState('Ks Kd 9h 9c 2s');
   const [p1Input, setP1Input] = useState('As 4d');
@@ -757,7 +760,7 @@ export default function WhoWinsCalculatorPage() {
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Master Showdown Rules & Unlock 107 Free GTO Games"
-              description={`Create A Free Smarter.Poker Account To Drill Hand Strength, Track Sessions, And Find ${VENUE_COUNT_LABEL} Live Poker Rooms.`}
+              description={`Create A Free Smarter.Poker Account To Drill Hand Strength, Track Sessions, And Find ${roomLabel} Live Poker Rooms.`}
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/who-wins-calculator&src=who-wins"
               secondaryLabel="Sign In"
@@ -811,5 +814,8 @@ export async function getServerSideProps({ req, res, query }) {
     }
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(WhoWinsCalculatorPage);
