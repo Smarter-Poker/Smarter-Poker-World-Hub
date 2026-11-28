@@ -516,38 +516,35 @@ test.describe('21. Video Library — YouTube layout, poker first', () => {
     expect(crashes).toEqual([]);
   });
 
-  test('Phase 4 published game, stakes and skill filters compose, survive refresh and reset an empty view', async ({ page }) => {
+  test('Phase 4 published game, stakes and skill URL filters compose, survive refresh and reset without dropdown frame', async ({ page }) => {
     const crashes = watchForCrashes(page);
     const browseRequests: URL[] = [];
     page.on('request', request => { if (/\/api\/video-library\/(catalog|discovery)/.test(request.url())) browseRequests.push(new URL(request.url())); });
     await page.goto('/hub/video-library', { waitUntil: 'commit' });
     await expect(page.locator('.vl-card-title', { hasText: VIDEO_A.title })).toBeVisible({ timeout: 20_000 });
+    // Filter dropdown frame and Diamond Study Streak frame were removed from the browse index (Dan, 2026-11-28).
+    await expect(page.locator('.vl-browse-filters')).toHaveCount(0);
     for (const name of ['Game', 'Stakes', 'Skill Level']) {
-      const bounds = await page.getByRole('combobox', { name, exact: true }).boundingBox();
-      expect(bounds?.height || 0, `${name} native control height`).toBeGreaterThanOrEqual(44);
-      expect(bounds?.width || 0, `${name} native control width`).toBeGreaterThanOrEqual(44);
+      await expect(page.getByRole('combobox', { name, exact: true })).toHaveCount(0);
     }
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('holdem');
-    await page.getByRole('combobox', { name: 'Stakes', exact: true }).selectOption('low');
-    await page.getByRole('combobox', { name: 'Skill Level', exact: true }).selectOption('beginner');
-    await expect.poll(() => new URL(page.url()).searchParams.get('skill')).toBe('beginner');
-    expect(new URL(page.url()).searchParams.get('game')).toBe('holdem');
-    expect(new URL(page.url()).searchParams.get('stakes')).toBe('low');
+    await expect(page.getByRole('region', { name: 'Diamond Study Streak', exact: true })).toHaveCount(0);
+    // Channel logos are doubled+ in size (>= 84px circular badges).
+    const logoBox = await page.locator('.vl-source-pills .vl-source-logo-media').nth(1).boundingBox();
+    expect(logoBox?.width || 0, 'channel logo width').toBeGreaterThanOrEqual(84);
+    expect(logoBox?.height || 0, 'channel logo height').toBeGreaterThanOrEqual(84);
+    // Deep-linked URL query filters still compose cleanly and survive refresh.
+    await page.goto('/hub/video-library?game=holdem&stakes=low&skill=beginner', { waitUntil: 'commit' });
     await expect.poll(() => browseRequests.some(url => url.searchParams.get('game') === 'holdem' && url.searchParams.get('stakes') === 'low' && url.searchParams.get('skill') === 'beginner')).toBe(true);
     await expect(page.locator('.vl-card-title', { hasText: VIDEO_A.title })).toBeVisible();
     await expect(page.locator('.vl-card-title', { hasText: VIDEO_B.title })).toHaveCount(0);
     await expect(page.locator('.vl-card-title', { hasText: CREATOR_VIDEO.title })).toHaveCount(0);
     await page.reload({ waitUntil: 'commit' });
-    await expect(page.getByRole('combobox', { name: 'Game', exact: true })).toHaveValue('holdem');
-    await expect(page.getByRole('combobox', { name: 'Stakes', exact: true })).toHaveValue('low');
-    await expect(page.getByRole('combobox', { name: 'Skill Level', exact: true })).toHaveValue('beginner');
+    await expect(page.locator('.vl-card-title', { hasText: VIDEO_A.title })).toBeVisible();
     // Faceted search uses the catalog endpoint so facets apply before pagination.
     await page.getByRole('combobox', { name: 'Search the poker video library' }).fill('river');
     await expect(page.locator('.vl-card-title', { hasText: VIDEO_A.title })).toBeVisible();
     await expect.poll(() => browseRequests.some(url => url.pathname.endsWith('/catalog') && url.searchParams.get('q') === 'river' && url.searchParams.get('game') === 'holdem' && url.searchParams.get('stakes') === 'low' && url.searchParams.get('skill') === 'beginner')).toBe(true);
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('omaha');
-    await expect(page.locator('.vl-card-title')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Clear Filters', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Reset', exact: true }).first().click();
     await expect(page.locator('.vl-card-title', { hasText: VIDEO_A.title })).toBeVisible();
     await expect(page.locator('.vl-card-title', { hasText: VIDEO_B.title })).toBeVisible();
     await expect(page.locator('.vl-card-title', { hasText: CREATOR_VIDEO.title })).toBeVisible();

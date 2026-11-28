@@ -205,7 +205,7 @@ export const VIDEO_LIBRARY_SOURCES = Object.freeze([
   {
     "id": "TRITON",
     "name": "Triton Poker",
-    "logo": "/images/video-sources/triton.jpg"
+    "logo": "/images/video-sources/triton.webp"
   },
   {
     "id": "LATB",
@@ -220,7 +220,7 @@ export const VIDEO_LIBRARY_SOURCES = Object.freeze([
   {
     "id": "POKERGO",
     "name": "PokerGO",
-    "logo": "/images/video-sources/pokergo.jpg"
+    "logo": "/images/video-sources/pokergo.webp"
   },
   {
     "id": "WSOP",
@@ -230,12 +230,12 @@ export const VIDEO_LIBRARY_SOURCES = Object.freeze([
   {
     "id": "WPT",
     "name": "WPT",
-    "logo": "/images/video-sources/wpt.jpg"
+    "logo": "/images/video-sources/wpt.webp"
   },
   {
     "id": "EPT",
     "name": "EPT",
-    "logo": "/images/video-sources/ept.jpg"
+    "logo": "/images/video-sources/ept.webp"
   },
   {
     "id": "BRAD_OWEN",
@@ -245,7 +245,7 @@ export const VIDEO_LIBRARY_SOURCES = Object.freeze([
   {
     "id": "NEEME",
     "name": "Andrew Neeme",
-    "logo": "/images/video-sources/neeme.jpg"
+    "logo": "/images/video-sources/neeme.webp"
   },
   {
     "id": "RAMPAGE",
@@ -265,22 +265,22 @@ export const VIDEO_LIBRARY_SOURCES = Object.freeze([
   {
     "id": "JOHNNIE",
     "name": "Johnnie Vibes",
-    "logo": "/images/video-sources/johnnie.jpg"
+    "logo": "/images/video-sources/johnnie.webp"
   },
   {
     "id": "JLITTLE",
     "name": "Jonathan Little",
-    "logo": "/images/video-sources/jlittle.jpg"
+    "logo": "/images/video-sources/jlittle.webp"
   },
   {
     "id": "POLK",
     "name": "Doug Polk",
-    "logo": "/images/video-sources/polk.jpg"
+    "logo": "/images/video-sources/polk.webp"
   },
   {
     "id": "BART",
     "name": "Bart Hanson",
-    "logo": "/images/video-sources/bart.jpg"
+    "logo": "/images/video-sources/bart.webp"
   },
   {
     "id": "UPSWING",
@@ -290,17 +290,17 @@ export const VIDEO_LIBRARY_SOURCES = Object.freeze([
   {
     "id": "NEGREANU",
     "name": "Daniel Negreanu",
-    "logo": "/images/video-sources/negreanu.jpg"
+    "logo": "/images/video-sources/negreanu.webp"
   },
   {
     "id": "HELLMUTH",
     "name": "Phil Hellmuth",
-    "logo": "/images/video-sources/hellmuth.jpg"
+    "logo": "/images/video-sources/hellmuth.webp"
   },
   {
     "id": "IVEY",
     "name": "Phil Ivey",
-    "logo": "/images/video-sources/ivey.jpg"
+    "logo": "/images/video-sources/ivey.webp"
   },
   {
     "id": "DWAN",

@@ -8,10 +8,10 @@ import React from 'react';
  * Visual layer only, rendered after LiveWireStyles so it wins on equal terms.
  * The page keeps every state, handler, feed and route. The rules follow
  * docs/SMARTERDESIGN.md:
- *   - one continuous steel rim per surface, never a framed card inside a
- *     framed section (the old grid frame, the inset ::before/::after second
- *     rims and the framed section shells are removed);
- *   - chrome-row controls that light cobalt when selected (tabs, source
+ *   - one continuous crisp vector metallic rim per surface (dual-layer
+ *     padding-box / border-box gradients, zero stretched raster border-image),
+ *     never a framed card inside a framed section;
+ *   - crisp metallic controls that light cobalt when selected (tabs, source
  *     chips, sort, view toggle) with a 44px touch target;
  *   - white titles, silver supporting text, ice blue emphasis; red only for
  *     Breaking and errors; no yellow, gold, amber, purple or pink text;
@@ -23,14 +23,40 @@ export default function NewsSmarterDesignStyles() {
     return (
         <style jsx global>{`
             .news-hub.live-wire.smarterdesign {
-                --nsd-rim: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
-                --nsd-row: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
-                --nsd-stat: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
-                --nsd-active: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;
+                --nsd-in-oklab: ;
                 --nsd-ink: #040d18;
-                --nsd-navy: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
-                --nsd-control: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c);
-                --nsd-cobalt: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+                --nsd-ink-fill: linear-gradient(#040d18, #040d18);
+                --nsd-navy: linear-gradient(155deg var(--nsd-in-oklab), #182d43 0%, #0b1c2c 43%, #050e18 87%);
+                --nsd-control: linear-gradient(180deg var(--nsd-in-oklab), #263f58, #112338 39%, #071420 77%, #12283c);
+                --nsd-cobalt: linear-gradient(180deg var(--nsd-in-oklab), #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+                --nsd-steel-rim: linear-gradient(
+                    145deg var(--nsd-in-oklab),
+                    #cfe4f4 0%,
+                    #6b8ba4 18%,
+                    #253c52 46%,
+                    #88aec9 76%,
+                    #d8ecfb 100%
+                );
+                --nsd-steel-rim-soft: linear-gradient(
+                    145deg var(--nsd-in-oklab),
+                    #a8c4da 0%,
+                    #4c6b84 24%,
+                    #1f354a 52%,
+                    #6889a4 80%,
+                    #bdd6ea 100%
+                );
+                --nsd-cobalt-rim: linear-gradient(
+                    145deg var(--nsd-in-oklab),
+                    #9ee3ff 0%,
+                    #2c97ff 28%,
+                    #0e5bc7 58%,
+                    #74dfff 100%
+                );
+                --nsd-bevel: inset 0 1px 0 rgba(242, 247, 255, 0.22), inset 0 -1px 0 rgba(2, 8, 16, 0.72);
+                --nsd-bevel-active: inset 0 1px 0 rgba(210, 240, 255, 0.42), inset 0 -1px 0 rgba(4, 24, 62, 0.72);
+                --nsd-radius-panel: 10px;
+                --nsd-radius-card: 8px;
+                --nsd-radius-ctrl: 7px;
                 --nsd-type: var(--font-rajdhani, 'Arial Narrow'), 'Arial Narrow', sans-serif;
                 --wire-ice: #f2f7ff;
                 --wire-muted: #bdd0e2;
@@ -39,6 +65,11 @@ export default function NewsSmarterDesignStyles() {
                     radial-gradient(ellipse at 70% 0%, rgba(21, 59, 100, 0.34), transparent 46%),
                     #040d18;
                 color: #f2f7ff;
+            }
+            @supports (background: linear-gradient(in oklab, white, black)) {
+                .news-hub.live-wire.smarterdesign {
+                    --nsd-in-oklab: in oklab;
+                }
             }
 
             /* ---------- Image header: directly under the global header ----------
@@ -55,6 +86,105 @@ export default function NewsSmarterDesignStyles() {
             }
             .news-hub.smarterdesign .news-image-header {
                 margin: 0 0 12px;
+                overflow: hidden !important;
+                border: 2px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-panel) !important;
+                background:
+                    radial-gradient(ellipse at 22% 110%, #153b64, transparent 63%) padding-box,
+                    linear-gradient(115deg, #0c2035, #071322 58%, #040b14) padding-box,
+                    var(--nsd-steel-rim) border-box !important;
+                background-clip: padding-box, padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel), 0 8px 22px rgba(0, 0, 0, 0.42) !important;
+            }
+            .news-hub.smarterdesign .news-image-header .sd-header-help {
+                --sd-help-border: 2px;
+                --sd-help-rim: 2px;
+            }
+            .news-hub.smarterdesign dialog[class*="BankrollHelp"][class*="dialog"] {
+                border: 2px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-panel) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel), 0 14px 36px rgba(0, 0, 0, 0.65) !important;
+            }
+            .news-hub.smarterdesign .sd-panel,
+            .news-hub.smarterdesign [class*="SmarterSeoKit"][class*="frame"] {
+                border: 2px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-panel) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel), 0 8px 22px rgba(0, 0, 0, 0.42) !important;
+            }
+            .news-hub.smarterdesign [class*="SmarterSeoKit"][class*="frameActive"] {
+                border: 2px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-panel) !important;
+                background:
+                    radial-gradient(115% 80% at 50% -15%, #1d4e89 0%, #0b2038 50%, #040d18 100%) padding-box,
+                    var(--nsd-cobalt-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel-active), 0 8px 24px rgba(0, 0, 0, 0.48) !important;
+            }
+            .news-hub.smarterdesign .sd-button,
+            .news-hub.smarterdesign [class*="SmarterSeoKit"][class*="ctaSecondary"] {
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-ctrl) !important;
+                background:
+                    var(--nsd-control) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel) !important;
+            }
+            .news-hub.smarterdesign .sd-button.sd-primary,
+            .news-hub.smarterdesign .sd-button.active,
+            .news-hub.smarterdesign [class*="SmarterSeoKit"][class*="ctaPrimary"] {
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-ctrl) !important;
+                background:
+                    var(--nsd-cobalt) padding-box,
+                    var(--nsd-cobalt-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel-active), 0 0 12px rgba(25, 129, 236, 0.32) !important;
+            }
+            /* HubPageSummary renders .sd-conv-cta directly after PageTransition on /hub/news */
+            body:has(.news-hub.smarterdesign) section.sd-conv-cta[class*="SmarterSeoKit"][class*="frame"] {
+                border: 2px solid transparent !important;
+                border-image: none !important;
+                border-radius: 10px !important;
+                background:
+                    radial-gradient(115% 80% at 50% -15%, #1d4e89 0%, #0b2038 50%, #040d18 100%) padding-box,
+                    linear-gradient(145deg, #9ee3ff 0%, #2c97ff 28%, #0e5bc7 58%, #74dfff 100%) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: inset 0 1px 0 rgba(210, 240, 255, 0.42), inset 0 -1px 0 rgba(4, 24, 62, 0.72), 0 8px 24px rgba(0, 0, 0, 0.48) !important;
+            }
+            body:has(.news-hub.smarterdesign) section.sd-conv-cta [class*="SmarterSeoKit"][class*="ctaPrimary"] {
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: 7px !important;
+                background:
+                    linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box,
+                    linear-gradient(145deg, #9ee3ff 0%, #2c97ff 28%, #0e5bc7 58%, #74dfff 100%) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: inset 0 1px 0 rgba(210, 240, 255, 0.42), inset 0 -1px 0 rgba(4, 24, 62, 0.72), 0 0 12px rgba(25, 129, 236, 0.32) !important;
+            }
+            body:has(.news-hub.smarterdesign) section.sd-conv-cta [class*="SmarterSeoKit"][class*="ctaSecondary"] {
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: 7px !important;
+                background:
+                    linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box,
+                    linear-gradient(145deg, #a8c4da 0%, #4c6b84 24%, #1f354a 52%, #6889a4 80%, #bdd6ea 100%) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: inset 0 1px 0 rgba(242, 247, 255, 0.22), inset 0 -1px 0 rgba(2, 8, 16, 0.72) !important;
             }
             .news-hub.smarterdesign .news-desk-kicker {
                 display: flex;
@@ -121,7 +251,6 @@ export default function NewsSmarterDesignStyles() {
             .news-hub.smarterdesign :is(
                 .section-tab,
                 .source-chip,
-                .story-sort-toggle button,
                 .view-toggle button,
                 .feed-status-alert button,
                 .feed-filter-chip button,
@@ -137,16 +266,19 @@ export default function NewsSmarterDesignStyles() {
             ) {
                 box-sizing: border-box;
                 min-height: 44px;
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-control) !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-ctrl) !important;
+                background:
+                    var(--nsd-control) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
                 color: #f2f7ff !important;
                 font-family: var(--nsd-type) !important;
                 font-weight: 700 !important;
                 letter-spacing: 0.02em;
                 text-transform: none !important;
-                box-shadow: none !important;
+                box-shadow: var(--nsd-bevel) !important;
                 cursor: pointer;
                 touch-action: manipulation;
             }
@@ -154,15 +286,18 @@ export default function NewsSmarterDesignStyles() {
                 .section-tab.active,
                 .section-tab[aria-selected="true"],
                 .source-chip.active,
-                .story-sort-toggle button.active,
                 .view-toggle button.active,
                 .event-register,
                 .feed-status-alert button
             ) {
-                border-image: var(--nsd-active) !important;
-                background: var(--nsd-cobalt) !important;
-                background-clip: padding-box !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                background:
+                    var(--nsd-cobalt) padding-box,
+                    var(--nsd-cobalt-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
                 color: #fff !important;
+                box-shadow: var(--nsd-bevel-active), 0 0 12px rgba(25, 129, 236, 0.32) !important;
             }
             .news-hub.smarterdesign :is(
                 .section-tab,
@@ -216,10 +351,15 @@ export default function NewsSmarterDesignStyles() {
             .news-hub.smarterdesign .breaking-ticker {
                 min-height: 44px;
                 margin: 0 0 12px;
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-navy) !important;
+                overflow: hidden !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-card) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel) !important;
                 color: #f2f7ff;
             }
             .news-hub.smarterdesign .breaking-badge {
@@ -284,13 +424,16 @@ export default function NewsSmarterDesignStyles() {
             .news-hub.smarterdesign .news-search-input {
                 box-sizing: border-box;
                 min-height: 44px;
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: #040d18 !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-card) !important;
+                background:
+                    var(--nsd-ink-fill) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
                 color: #f2f7ff !important;
                 font: 500 1rem/1.2 var(--font-inter, Inter), sans-serif !important;
-                box-shadow: none !important;
+                box-shadow: var(--nsd-bevel) !important;
             }
             .news-hub.smarterdesign .news-search-input::placeholder {
                 color: #9fb4c8;
@@ -307,10 +450,15 @@ export default function NewsSmarterDesignStyles() {
                 min-height: 44px;
             }
             .news-hub.smarterdesign .search-dropdown {
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-navy) !important;
+                overflow: hidden;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-card) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel), 0 10px 26px rgba(0, 0, 0, 0.52) !important;
             }
             .news-hub.smarterdesign .search-suggestion {
                 min-height: 44px;
@@ -350,11 +498,14 @@ export default function NewsSmarterDesignStyles() {
                 gap: 8px;
                 margin: 0 0 12px;
                 padding: 6px 6px 6px 12px !important;
-                border: 5px solid transparent !important;
-                border-image: var(--nsd-rim) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-navy) !important;
-                box-shadow: none !important;
+                border: 2px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-panel) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel), 0 8px 22px rgba(0, 0, 0, 0.42) !important;
             }
             .news-hub.smarterdesign .story-signal-readout {
                 gap: 7px;
@@ -362,6 +513,7 @@ export default function NewsSmarterDesignStyles() {
                 font: 700 0.86rem/1.2 var(--nsd-type);
                 letter-spacing: 0.03em;
                 text-transform: none;
+                white-space: nowrap;
             }
             .news-hub.smarterdesign .story-signal-readout strong {
                 color: #fff;
@@ -383,12 +535,36 @@ export default function NewsSmarterDesignStyles() {
                 border: 0 !important;
                 background: transparent !important;
             }
+            /* Recessed inner controls so the Story Signal bar never double-frames */
             .news-hub.smarterdesign .story-sort-toggle button {
+                box-sizing: border-box;
                 display: inline-flex;
                 align-items: center;
+                justify-content: center;
                 gap: 5px;
+                min-height: 44px;
                 padding: 4px 14px !important;
+                border: 1px solid rgba(134, 218, 255, 0.24) !important;
+                border-image: none !important;
+                border-radius: 6px !important;
+                background: rgba(4, 13, 24, 0.65) !important;
+                color: #f2f7ff !important;
+                font-family: var(--nsd-type) !important;
+                font-weight: 700 !important;
                 font-size: 1rem !important;
+                letter-spacing: 0.02em;
+                text-transform: none !important;
+                box-shadow: inset 0 1px 0 rgba(242, 247, 255, 0.08) !important;
+                cursor: pointer;
+                touch-action: manipulation;
+                white-space: nowrap;
+            }
+            .news-hub.smarterdesign .story-sort-toggle button.active {
+                border: 1px solid rgba(134, 218, 255, 0.58) !important;
+                border-image: none !important;
+                background: var(--nsd-cobalt) !important;
+                color: #fff !important;
+                box-shadow: var(--nsd-bevel-active), 0 0 10px rgba(25, 129, 236, 0.28) !important;
             }
 
             /* ---------- Status, notices, stats ---------- */
@@ -396,11 +572,14 @@ export default function NewsSmarterDesignStyles() {
             .news-hub.smarterdesign .feed-filter-chip,
             .news-hub.smarterdesign .bookmark-notice,
             .news-hub.smarterdesign .reading-stats-bar {
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-navy) !important;
-                box-shadow: none !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-card) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel) !important;
                 color: #f2f7ff;
             }
             .news-hub.smarterdesign .feed-status-alert strong {
@@ -454,16 +633,29 @@ export default function NewsSmarterDesignStyles() {
                 content: none !important;
             }
             .news-hub.smarterdesign .news-box {
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-ink) !important;
-                box-shadow: none !important;
+                overflow: hidden !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-card) !important;
+                background:
+                    var(--nsd-ink-fill) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel) !important;
             }
             .news-hub.smarterdesign .news-grid:not(.news-grid-list) > .news-card-wrap:first-child .news-box {
-                border-width: 5px !important;
-                border-image: var(--nsd-rim) !important;
-                background: var(--nsd-navy) !important;
+                border: 2px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-panel) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel), 0 8px 22px rgba(0, 0, 0, 0.42) !important;
+            }
+            .news-hub.smarterdesign .news-box .box-image,
+            .news-hub.smarterdesign .news-box .box-image img {
+                border-radius: 0 !important;
             }
             .news-hub.smarterdesign .news-box:hover {
                 transform: none !important;
@@ -488,37 +680,17 @@ export default function NewsSmarterDesignStyles() {
                 font-family: var(--nsd-type);
                 font-weight: 700;
             }
-            .news-hub.smarterdesign .news-box :is(.box-actions button, .card-open) {
+            .news-hub.smarterdesign .news-box .card-open {
                 min-width: 44px;
                 min-height: 44px;
             }
-            .news-hub.smarterdesign .news-box .box-actions button {
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: rgba(4, 13, 24, 0.86) !important;
-                color: #f2f7ff !important;
-            }
             .news-hub.smarterdesign :is(.read-indicator, .read-time-badge) {
-                border-radius: 0 !important;
+                border: 1px solid rgba(134, 218, 255, 0.3) !important;
+                border-radius: 4px !important;
                 background: rgba(4, 13, 24, 0.86) !important;
                 color: #86daff !important;
                 font-family: var(--nsd-type);
                 font-weight: 700;
-            }
-            .news-hub.smarterdesign .readlater-overlay-btn {
-                min-width: 44px;
-                min-height: 44px;
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: rgba(4, 13, 24, 0.86) !important;
-                color: #f2f7ff !important;
-            }
-            .news-hub.smarterdesign .readlater-overlay-btn.saved {
-                border-image: var(--nsd-active) !important;
-                background: var(--nsd-cobalt) !important;
-                background-clip: padding-box !important;
             }
             .news-hub.smarterdesign .news-card-wrap.keyboard-focused .news-box,
             .news-hub.smarterdesign .news-list-item.keyboard-focused {
@@ -556,11 +728,14 @@ export default function NewsSmarterDesignStyles() {
                 gap: 6px;
             }
             .news-hub.smarterdesign .news-list-item {
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-navy) !important;
-                box-shadow: none !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-card) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel) !important;
             }
             .news-hub.smarterdesign .news-list-item::before {
                 display: none !important;
@@ -579,7 +754,7 @@ export default function NewsSmarterDesignStyles() {
                 font-variant-numeric: tabular-nums;
             }
             .news-hub.smarterdesign .category-pill {
-                border-radius: 0 !important;
+                border-radius: 4px !important;
                 background: rgba(134, 218, 255, 0.12) !important;
                 color: #86daff !important;
             }
@@ -591,7 +766,7 @@ export default function NewsSmarterDesignStyles() {
                 color: #bdd0e2 !important;
             }
             .news-hub.smarterdesign .new-badge {
-                border-radius: 0 !important;
+                border-radius: 4px !important;
                 background: #0c55c0 !important;
                 color: #fff !important;
                 font-family: var(--nsd-type);
@@ -604,11 +779,14 @@ export default function NewsSmarterDesignStyles() {
             /* ---------- Sidebar widgets: one rim each, hairlines inside ---------- */
             .news-hub.smarterdesign .widget,
             .news-hub.smarterdesign .reels-preview-section {
-                border: 5px solid transparent !important;
-                border-image: var(--nsd-rim) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-navy) !important;
-                box-shadow: none !important;
+                border: 2px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-panel) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel), 0 8px 22px rgba(0, 0, 0, 0.42) !important;
             }
             .news-hub.smarterdesign :is(.mspt-list, .trending-list, .leaderboard, .events-list, .history-list) li {
                 border-bottom: 1px solid rgba(134, 218, 255, 0.14) !important;
@@ -628,10 +806,14 @@ export default function NewsSmarterDesignStyles() {
             }
             .news-hub.smarterdesign .newsletter input {
                 min-height: 44px;
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: #040d18 !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-card) !important;
+                background:
+                    var(--nsd-ink-fill) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel) !important;
                 color: #f2f7ff !important;
             }
 
@@ -645,17 +827,25 @@ export default function NewsSmarterDesignStyles() {
             }
             .news-hub.smarterdesign .video-card,
             .news-hub.smarterdesign .event-row {
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-navy) !important;
-                box-shadow: none !important;
+                overflow: hidden !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-card) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel) !important;
             }
             .news-hub.smarterdesign .event-date {
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-stat) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-ink) !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-card) !important;
+                background:
+                    var(--nsd-ink-fill) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel) !important;
             }
             .news-hub.smarterdesign .event-date :is(.month, .day) {
                 color: #f2f7ff !important;
@@ -691,18 +881,26 @@ export default function NewsSmarterDesignStyles() {
                 padding: 4px 18px;
             }
             .news-hub.smarterdesign .skeleton-card {
-                border: 3px solid transparent;
-                border-image: var(--nsd-row);
-                border-radius: 0;
-                background: var(--nsd-ink);
+                border: 1.5px solid transparent;
+                border-image: none;
+                border-radius: var(--nsd-radius-card);
+                background:
+                    var(--nsd-ink-fill) padding-box,
+                    var(--nsd-steel-rim-soft) border-box;
+                background-clip: padding-box, border-box;
+                box-shadow: var(--nsd-bevel);
             }
 
             /* ---------- Share dialog ---------- */
             .news-hub.smarterdesign .share-modal {
-                border: 5px solid transparent !important;
-                border-image: var(--nsd-rim) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-navy) !important;
+                border: 2px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-panel) !important;
+                background:
+                    var(--nsd-navy) padding-box,
+                    var(--nsd-steel-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel), 0 12px 32px rgba(0, 0, 0, 0.62) !important;
             }
             .news-hub.smarterdesign .share-modal h3 {
                 color: #f2f7ff;
@@ -729,10 +927,14 @@ export default function NewsSmarterDesignStyles() {
                 min-width: 44px;
                 height: 44px;
                 padding: 0;
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-row) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-control) !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-ctrl) !important;
+                background:
+                    var(--nsd-control) padding-box,
+                    var(--nsd-steel-rim-soft) border-box !important;
+                background-clip: padding-box, border-box !important;
+                box-shadow: var(--nsd-bevel) !important;
                 color: #f2f7ff !important;
                 font-size: 1.4rem;
                 line-height: 1;
@@ -747,8 +949,16 @@ export default function NewsSmarterDesignStyles() {
                 transform: translateX(-50%);
                 min-height: 44px;
                 padding: 6px 18px;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-ctrl) !important;
+                background:
+                    var(--nsd-cobalt) padding-box,
+                    var(--nsd-cobalt-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
+                color: #fff !important;
                 font-size: 1rem;
-                box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+                box-shadow: var(--nsd-bevel-active), 0 6px 16px rgba(0, 0, 0, 0.55) !important;
             }
 
             /* ---------- Scroll aids ---------- */
@@ -758,13 +968,15 @@ export default function NewsSmarterDesignStyles() {
             .news-hub.smarterdesign .scroll-to-top-fab {
                 width: 48px;
                 height: 48px;
-                border: 3px solid transparent !important;
-                border-image: var(--nsd-active) !important;
-                border-radius: 0 !important;
-                background: var(--nsd-cobalt) !important;
-                background-clip: padding-box !important;
+                border: 1.5px solid transparent !important;
+                border-image: none !important;
+                border-radius: var(--nsd-radius-ctrl) !important;
+                background:
+                    var(--nsd-cobalt) padding-box,
+                    var(--nsd-cobalt-rim) border-box !important;
+                background-clip: padding-box, border-box !important;
                 color: #fff !important;
-                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6) !important;
+                box-shadow: var(--nsd-bevel-active), 0 4px 14px rgba(0, 0, 0, 0.6) !important;
             }
 
             @media (max-width: 520px) {
@@ -779,6 +991,15 @@ export default function NewsSmarterDesignStyles() {
                 }
                 .news-hub.smarterdesign .story-signal-bar {
                     padding-left: 8px !important;
+                }
+                .news-hub.smarterdesign .story-signal-readout {
+                    gap: 5px;
+                    font-size: 0.8rem;
+                }
+                .news-hub.smarterdesign .story-sort-toggle button {
+                    min-width: 0 !important;
+                    padding: 4px 10px !important;
+                    font-size: 0.92rem !important;
                 }
                 .news-hub.smarterdesign .story-signal-copy {
                     display: none;

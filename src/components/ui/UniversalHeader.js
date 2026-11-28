@@ -1479,7 +1479,7 @@ export default function UniversalHeader({
                     box-sizing: border-box;
                     padding-top: env(safe-area-inset-top, 0px);
                     overflow: hidden;
-                    background: #07141f;
+                    background: #000000;
                     line-height: 0;
                     isolation: isolate;
                 }
