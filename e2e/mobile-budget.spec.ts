@@ -73,6 +73,15 @@ for (const route of ROUTES) {
       }
       })());
     });
+    // THE HEADER ART IS FETCHED ONCE, AS ITS <picture> CHOSE IT (2026-11-28).
+    // The full 296 KB desktop PNG is only the fallback for a browser that
+    // decodes neither AVIF nor WebP. It used to be downloaded on every page
+    // with the header because React set the <img> src before the element was
+    // inside its <picture>; nothing on a phone may ask for it.
+    const headerPngRequests: string[] = [];
+    page.on('request', (req) => {
+      if (/\/images\/global-header\/global-header-desktop\.png(\?|$)/.test(req.url())) headerPngRequests.push(req.url());
+    });
 
     // A PAGE THAT HAS NOT PAINTED HAS NOT PASSED (2026-10-16). The observer
     // used to be created 1.5s after `load` and read for 300ms. A route whose
@@ -102,6 +111,19 @@ for (const route of ROUTES) {
       } catch (_) {
         // Unsupported is recorded, never read as an instant paint.
       }
+      // THE HEADER IS BUILT ONCE (2026-11-28). The server-rendered global
+      // header must be the one the visitor keeps: a header removed after
+      // hydration (the old post-mount portal into <body>) rebuilt the
+      // artwork and made it the page's last LCP element.
+      const counts = { removed: 0 };
+      (w as unknown as { __mobileBudgetHeaderRemovals: typeof counts }).__mobileBudgetHeaderRemovals = counts;
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of Array.from(record.removedNodes)) {
+            if (node instanceof Element && (node.matches('header.approved-global-header') || node.querySelector('header.approved-global-header'))) counts.removed += 1;
+          }
+        }
+      }).observe(document, { childList: true, subtree: true });
     });
 
     await page.goto(route, { waitUntil: 'load', timeout: 90_000 });
@@ -155,7 +177,9 @@ for (const route of ROUTES) {
         if (r.width < 44 || r.height < 44) tinyTargets += 1;
       }
       const lcpElement = (w as unknown as { __mobileBudgetLcpWho?: string }).__mobileBudgetLcpWho || '';
-      return { lcp, lcpSupported, overflow, smallText, tinyTargets, smallTextNodes, lcpElement };
+      const headerRemovals = (w as unknown as { __mobileBudgetHeaderRemovals?: { removed: number } }).__mobileBudgetHeaderRemovals?.removed ?? -1;
+      const headers = document.querySelectorAll('header.approved-global-header').length;
+      return { lcp, lcpSupported, overflow, smallText, tinyTargets, smallTextNodes, lcpElement, headerRemovals, headers };
     });
 
     await Promise.all(scriptMeasurements);
@@ -166,7 +190,7 @@ for (const route of ROUTES) {
       assertPnmMobileBudget({ jsBytes, lcpMs: metrics.lcp, scriptCount: scripts.length, unmeasuredScripts, overflow: metrics.overflow }, budget);
     }
 
-    test.info().annotations.push({ type: 'budget', description: JSON.stringify({ route, jsKb, ...metrics }) });
+    test.info().annotations.push({ type: 'budget', description: JSON.stringify({ route, jsKb, ...metrics, headerPngRequests: headerPngRequests.length }) });
     // One line per route on every run, pass or fail, so the job log shows how
     // much headroom each root has left before a change pushes it over.
     console.log(`[mobile-budget] ${route} js ${jsKb}/${budget.jsKb}KB (${Math.round((jsKb / budget.jsKb) * 100)}%) lcp ${Math.round(metrics.lcp)}/${budget.lcpMs}ms (${Math.round((metrics.lcp / budget.lcpMs) * 100)}%)`);
@@ -176,6 +200,9 @@ for (const route of ROUTES) {
         console.log(`[mobile-budget]   ${route} ${((s.bytes || 0) / 1024).toFixed(1)}KB ${s.url.replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, '')}`);
       }
     }
+
+    expect(headerPngRequests, `${route} downloaded the desktop header PNG fallback`).toEqual([]);
+    expect(metrics.headerRemovals, `${route} removed and rebuilt the global header after it was parsed`).toBe(0);
 
     expect(metrics.overflow, `${route} scrolls sideways by ${metrics.overflow}px`).toBeLessThanOrEqual(0);
     // A miss names the heaviest scripts, so the log says what to cut.

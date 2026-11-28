@@ -1928,7 +1928,7 @@ function HamburgerMenuContent({
           explicitly instead of relying on document order. */}
       <style dangerouslySetInnerHTML={{ __html: `
         /* The open menu is a modal, but UniversalHeader renders it in place
-           while it portals the header to <body> at z 10050. Any page wrapper
+           while _app renders the header outside every page wrapper at z 10050. Any page wrapper
            that makes a stacking context (Training's isolated route shell, the
            Video Library header area at z 40) capped the drawer at that
            wrapper's level, so the header, the guest bar (850) and the footer

@@ -186,6 +186,10 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
           /* non-blocking */
         }
 
+        import('../../lib/meta/completeRegistration')
+          .then((m) => (m.isFreshSignup(user) ? m.reportSignupConversion({ userId: user.id, email: user.email }) : null))
+          .catch(() => null);
+
         try {
           const ftMeta = firstTouchMetadata(window, Date.now());
           const existingMeta = user?.user_metadata || {};

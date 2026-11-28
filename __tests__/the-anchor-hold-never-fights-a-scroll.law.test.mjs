@@ -22,7 +22,7 @@
  * Laws: a scroll that moved both the document and the held section ends the
  * hold before the next realignment, while growth above the section and
  * browser scroll anchoring do not; nothing in the global cascade turns <html>
- * or <body> (the portaled header's only ancestors) into a containing block for
+ * <body> or #__next (the global header's only ancestors) into a containing block for
  * fixed descendants; and the e2e pin keeps its immediate DOM and protocol
  * reads and its hit-test.
  */
@@ -131,12 +131,13 @@ describe('the deep-link anchor hold on the Poker Near Me page', () => {
   });
 });
 
-describe('the portaled global header keeps the viewport as its containing block', () => {
-  // UniversalHeader portals the fixed header into <body>, so <html> and <body>
-  // are its only ancestors. Any of these on either one makes `position: fixed`
+describe('the global header keeps the viewport as its containing block', () => {
+  // _app renders the fixed header as the last child of #__next (GlobalHeaderSlot
+  // in UniversalHeader.js), so <html>, <body> and #__next are its only
+  // ancestors. Any of these on either one makes `position: fixed`
   // scroll with the document instead of staying on screen.
   const FIXED_BREAKERS = /(^|;|\s)(transform|filter|perspective|backdrop-filter|-webkit-backdrop-filter|contain|container-type|will-change|content-visibility)\s*:\s*(?!none\b|normal\b|auto\b|visible\b)[^;]+/i;
-  const ROOT_SELECTOR = /^(?:html|body|:root)(?:[.#[:][^\s>+~]*)?$/i;
+  const ROOT_SELECTOR = /^(?:html|body|:root|#__next)(?:[.#[:][^\s>+~]*)?$/i;
 
   it('no global stylesheet gives <html> or <body> a property that captures fixed descendants', () => {
     const app = read('pages/_app.js');
@@ -155,10 +156,12 @@ describe('the portaled global header keeps the viewport as its containing block'
     assert.deepEqual(offences, []);
   });
 
-  it('the header stays fixed to the viewport and portaled into <body>', () => {
+  it('the header stays fixed to the viewport and is rendered by the slot outside every page wrapper', () => {
     const header = read('src/components/ui/UniversalHeader.js');
     assert.match(header, /\.approved-global-header\s*\{[^}]*position: fixed;[^}]*inset: 0 0 auto;/);
-    assert.match(header, /createPortal\(header, document\.body\)/);
+    assert.match(header, /const headerInPlace = useGlobalHeaderSlot\(globalHeader, isMounted\);/);
+    const app = read('pages/_app.js');
+    assert.match(app, /<\/div>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<GlobalHeaderSlot store=\{globalHeaderStore\} \/>\s*<\/GlobalHeaderSlotContext\.Provider>\s*<\/SWRConfig>/);
   });
 });
 

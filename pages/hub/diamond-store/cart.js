@@ -1466,41 +1466,10 @@ export default function ShoppingCart() {
                       Payment Method
                     </p>
 
-                    {/* Pay with Diamonds Option: hidden when the cart holds diamond packages */}
                     {!hasDiamondItems && (
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-label="Pay With Diamonds"
-                        aria-checked={usingDiamonds}
-                        tabIndex={usingDiamonds ? 0 : -1}
-                        onClick={() => setPayWithDiamonds(true)}
-                        className={cartStyles.paymentChoice}
-                      >
-                        <div className={cartStyles.paymentCopy}>
-                          <div>
-                            <span className={cartStyles.paymentName}>Pay With Diamonds</span>
-                            <span
-                              className={
-                                affordable
-                                  ? cartStyles.paymentMeta
-                                  : `${cartStyles.paymentMeta} ${cartStyles.paymentMetaWarning}`
-                              }
-                            >
-                              Balance: {diamondBalance.toLocaleString()}
-                              {!affordable &&
-                                ` (Need ${diamondCostIsEstimate ? 'About ' : ''}${diamondCost.toLocaleString()})`}
-                            </span>
-                          </div>
-                        </div>
-                        <div className={cartStyles.paymentTotal}>
-                          <span className={cartStyles.paymentPrice}>
-                            {diamondCostIsEstimate ? '~' : ''}
-                            {diamondCost.toLocaleString()}
-                          </span>
-                          <span className={cartStyles.selectionSeam} aria-hidden="true" />
-                        </div>
-                      </button>
+                      <p className={cartStyles.paymentMeta}>
+                        Diamonds Cannot Buy Merchandise. Pay With Card.
+                      </p>
                     )}
 
                     {/* Pay with Card Option */}

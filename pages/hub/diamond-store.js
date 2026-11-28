@@ -368,7 +368,7 @@ export const TAB_META = {
   diamonds: {
     title: 'Diamond Store: Smarter.Poker',
     description:
-      'Buy Diamonds To Unlock Premium Features Across Smarter.Poker And Poker Arena: Time Banks, Cosmetics, Club Shop Items And VIP Day Passes. Diamonds Are A Promotional Rewards Currency With No Cash Value.',
+      'Buy Diamonds To Unlock Premium Features Across Smarter.Poker And Poker Arena: Time Banks, Cosmetics, Club Shop Items And VIP Day Passes. Diamonds Are Play-Money Virtual Currency With No Cash Value.',
   },
   vip: {
     title: 'VIP Membership: Smarter.Poker',
@@ -383,12 +383,12 @@ export const TAB_META = {
   rewards: {
     title: 'Smarter Rewards: Smarter.Poker',
     description:
-      'Every Way To Earn Diamonds On Smarter.Poker, The Real Daily And Monthly Caps, And Every Hidden Achievement. Diamonds Are A Promotional Rewards Currency With No Cash Value.',
+      'Every Way To Earn Diamonds On Smarter.Poker, The Real Daily And Monthly Caps, And Every Hidden Achievement. Diamonds Are Play-Money Virtual Currency With No Cash Value.',
   },
   'club-shop': {
     title: 'Club Shop: Smarter.Poker',
     description:
-      'Spend Diamonds On Time Banks, Cosmetics And The Items Your Club Owner Stocks For Their Members. Diamonds Are A Promotional Rewards Currency With No Cash Value, And Nothing Here Is A Wager.',
+      'Spend Diamonds On Time Banks, Cosmetics And The Items Your Club Owner Stocks For Their Members. Diamonds Are Play-Money Virtual Currency With No Cash Value, And Nothing Here Is A Wager.',
   },
 };
 

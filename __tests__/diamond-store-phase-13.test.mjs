@@ -289,9 +289,11 @@ test('marketplace carts persist JSON and expose mobile-safe payment controls', (
   assert.match(cartStore, /createJSONStorage\(\(\) => getStorage\(\)\)/);
   assert.match(cart, /role="radiogroup"/);
   assert.match(cart, /role="radio"/);
-  assert.match(cart, /aria-checked=\{usingDiamonds\}/);
+  assert.match(cart, /aria-checked=\{!usingDiamonds\}/);
+  assert.match(cart, /Diamonds Cannot Buy Merchandise/);
+  assert.doesNotMatch(cart, /aria-label="Pay With Diamonds"/);
   assert.match(cart, /handlePaymentChoiceKeyDown/);
-  assert.match(cart, /tabIndex=\{usingDiamonds \? 0 : -1\}/);
+  assert.match(cart, /tabIndex=\{!usingDiamonds \? 0 : -1\}/);
   assert.match(cart, /className=\{cartStyles\.quantityButton\}/);
   assert.match(
     cartCss,

@@ -13,6 +13,7 @@ import { checkSettlementLock, sendLockedResponse } from '../../../src/lib/settle
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { normalizeClubPurchaseRpcSuccess } from '../../../src/lib/store/clubCardCheckout.mjs';
+import { cashValueRedemptionRefusal } from '../../../src/lib/store/cashValueDiamondRedemption.mjs';
 
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 const { beginIdempotent } = require('../../../src/lib/club-arena/durableIdempotency');
@@ -138,6 +139,8 @@ export default async function handler(req, res) {
     if (!fulfillmentItem) {
       return sendBoundFailure(404, { error: 'Item Not Found', reason: 'not_found' });
     }
+    const cashValueRefusal = cashValueRedemptionRefusal(fulfillmentItem);
+    if (cashValueRefusal) return sendBoundFailure(403, cashValueRefusal);
     if (!isDeliverableShopItem(fulfillmentItem)) {
       return sendBoundFailure(409, {
         error: PURCHASE_ERRORS.fulfillment_unavailable[0],

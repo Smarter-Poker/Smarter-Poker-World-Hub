@@ -1,8 +1,8 @@
 /**
  * THE OPEN COMMAND MENU PAINTS ABOVE THE HEADER (2026-11-28)
  *
- * UniversalHeader portals the header to <body> at z 10050 but renders the
- * World command menu in place. Any page wrapper that creates a stacking
+ * The global header is rendered outside every page wrapper at z 10050 but the
+ * World command menu renders in place. Any page wrapper that creates a stacking
  * context caps the open drawer at that wrapper's level: Training's isolated
  * route shell, Preflop Charts and the Video Library header area (z 40) all let
  * the header and guest bar paint over the drawer's title, edit and close
@@ -25,5 +25,5 @@ test('every ancestor of the open drawer rises to the drawer layer, above the hea
   const rule = menu.match(/body :has\(\.sp-drawer\[data-open='true'\]\) \{([^}]*)\}/);
   assert.ok(rule, 'the open-drawer ancestor rule is missing from the command menu styles');
   const z = Number(rule[1].match(/z-index:\s*(\d+)\s*!important/)?.[1]);
-  assert.ok(z > 10050, `open-drawer ancestors must sit above the portaled header (10050), got ${z}`);
+  assert.ok(z > 10050, `open-drawer ancestors must sit above the global header (10050), got ${z}`);
 });

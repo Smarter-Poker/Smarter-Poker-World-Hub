@@ -250,7 +250,7 @@ export default function LandingProductSummary() {
         Smarter Poker Is A Free Online Poker Platform From Smarter Software Inc. That Combines GTO Training,
         Private Poker Clubs, A Live Poker Room Directory, Bankroll Tracking And Community Features In One
         World Hub. There Is No Real-Money Gambling: Club Chips Are Play Credits With No Cash Value, And
-        Diamonds Are A Promotional Rewards Currency.
+        Diamonds Are Play-Money Virtual Currency With No Cash Value.
       </p>
       <div style={styles.grid}>
         {LANDING_PRODUCTS.map((product) => (

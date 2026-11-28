@@ -252,7 +252,7 @@ test('every page carries the Checked line, the disclosure, a table and a Sources
 
 test('the play-credit disclosure says what Smarter.Poker is not', () => {
   const text = PLAY_CREDIT_DISCLOSURE.value;
-  for (const phrase of ['No Real-Money Gambling', 'Play Credits With No Cash Value', 'Promotional Rewards Currency']) {
+  for (const phrase of ['No Real-Money Gambling', 'Play Credits With No Cash Value', 'Play-Money Virtual Currency With No Cash Value']) {
     assert.ok(text.includes(phrase), `the disclosure says "${phrase}"`);
   }
   assert.deepEqual(sourceKeysOf(PLAY_CREDIT_DISCLOSURE), ['spHome']);

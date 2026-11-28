@@ -34,6 +34,14 @@
   aspect-ratio: 1648 / 168;
   padding-top: env(safe-area-inset-top, 0px);
   background: #000 url('/images/global-header/global-header-desktop.png') center / contain no-repeat;
+  /* The same derivatives the header's own <picture> serves. A browser with
+     image-set() fetches only the first type it decodes, so a phone no longer
+     downloads the 296 KB PNG for this reserve (e2e/mobile-budget.spec.ts). */
+  background-image: image-set(
+    url('/images/global-header/global-header-desktop-1200.91e724a2ee.avif') type('image/avif'),
+    url('/images/global-header/global-header-desktop-1200.c58360aee1.webp') type('image/webp'),
+    url('/images/global-header/global-header-desktop.png') type('image/png')
+  );
 }
 
 .loadingPanel {
