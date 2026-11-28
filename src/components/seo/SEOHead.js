@@ -228,7 +228,7 @@ function usePathname() {
 }
 
 import Head from 'next/head';
-import { shareImageMetadata } from '../../lib/seo/shareImageMetadata.mjs';
+import { absoluteShareImage, shareImageMetadata } from '../../lib/seo/shareImageMetadata.mjs';
 
 export default function SEOHead(props) {
   const pathname = usePathname();
@@ -263,7 +263,7 @@ export default function SEOHead(props) {
     }
   }
   const baseOgImage = props.ogImage || productOgImage(pathname);
-  const ogImage = solvedSpotOgImage || baseOgImage;
+  const ogImage = absoluteShareImage(solvedSpotOgImage || baseOgImage);
   const imageMetadata = shareImageMetadata(ogImage);
   const { geoRegion, geoPlacename, geoPosition, markdownUrl, calendarUrl } = props;
 

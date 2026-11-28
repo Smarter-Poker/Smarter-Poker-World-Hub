@@ -757,7 +757,7 @@ export const COMPARE_PAGES = [
     description:
       'Poker Bankroll Tracker, Pokerbase, Poker Income And The Smarter.Poker Bankroll Manager Compared On Price, Session Logging, Export And Platforms.',
     summary: p(
-      'Poker Bankroll Tracker Is Free With A Pro Upgrade At $29.99 A Year, Runs On Apple, Android And Desktop, And Adds A Hand Replayer. Pokerbase Provides Mobile Session Tracking And Hand Notes. Poker Income Costs $9.99 On The App Store And Tracks Cash Games And Tournaments With Monthly Reports. The Smarter.Poker Bankroll Manager Is Free On The Web, With Trips, Series, Tax Reports And CSV Export.',
+      'Poker Bankroll Tracker Is Free With A Pro Upgrade At $29.99 A Year, Runs On Apple, Android And Desktop, And Adds A Hand Replayer. Pokerbase Provides Mobile Session Tracking And Hand Notes. Poker Income Costs $9.99 On The App Store And Tracks Cash Games And Tournaments With Monthly Reports. The Smarter.Poker Bankroll Manager Logs Sessions Free On The Web, With Trips, Series, Tax Reports And CSV Export Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
       ['pbtAppStore', 'pbtSite', 'pokerbaseSite', 'pokerIncomeAppStore', 'spBankroll']
     ),
     intro: p(
@@ -801,7 +801,7 @@ export const COMPARE_PAGES = [
     faq: [
       {
         q: 'Is There A Free Poker Bankroll Tracker?',
-        a: p('Yes. The Smarter.Poker Bankroll Manager Is Free, And Poker Bankroll Tracker Is Free To Download With An Optional Pro Upgrade.', ['spBankroll', 'pbtAppStore']),
+        a: p('Yes. The Smarter.Poker Bankroll Manager Logs Sessions Free, With Optional Pro Tools On VIP Or A 25-Diamond Day Pass, And Poker Bankroll Tracker Is Free To Download With An Optional Pro Upgrade.', ['spBankroll', 'pbtAppStore']),
       },
       {
         q: 'Does Pokerbase Support Hand Replays?',
@@ -1732,7 +1732,7 @@ export const COMPARE_PAGES = [
       },
       {
         q: 'How Do Smarter.Poker And Flopzilla Compare On Pricing?',
-        a: p('Flopzilla Offers A 7-Day Free Trial Followed By A $25 One-Time Windows License Including FlopzillaPro. Smarter.Poker Equity Calculators, GTO Preflop Ranges, 107 Training Games And Bankroll Tools Are Free Forever.', ['flopzillaSite', 'spOddsCalculator', 'spTraining', 'spBankroll', 'spHome']),
+        a: p('Flopzilla Offers A 7-Day Free Trial Followed By A $25 One-Time Windows License Including FlopzillaPro. Smarter.Poker Equity Calculators, GTO Preflop Ranges, 107 Training Games And Bankroll Session Logging Are Free Forever.', ['flopzillaSite', 'spOddsCalculator', 'spTraining', 'spBankroll', 'spHome']),
       },
       {
         q: 'Does Smarter.Poker Support Pot-Limit Omaha Equity Better Than Flopzilla?',
@@ -2229,7 +2229,7 @@ export const COMPARE_PAGES = [
     description:
       'Smarter.Poker Bankroll Manager And Poker Bankroll Tracker Compared On Free Cloud Tracking, CSV Export, Tax Reports, GTO Training And Live Venues.',
     summary: p(
-      'Poker Bankroll Tracker From Pixelnomads Ltd Is A Standalone Bankroll App Free To Download With A Publicly Listed Pro Upgrade At $29.99 A Year Or $199.99 Lifetime That Unlocks CSV Export. Smarter.Poker Bankroll Manager Is Free Forever In The Browser With Unlimited CSV Export, Tax Reports, Integrated GTO Training And Live Venue Discovery.',
+      'Poker Bankroll Tracker From Pixelnomads Ltd Is A Standalone Bankroll App Free To Download With A Publicly Listed Pro Upgrade At $29.99 A Year Or $199.99 Lifetime That Unlocks CSV Export. Smarter.Poker Bankroll Manager Logs Sessions Free In The Browser, With CSV Export And Tax Reports Included With VIP Or A 24-Hour Pass For 25 Diamonds, Plus Integrated GTO Training And Live Venue Discovery.',
       ['pbtAppStore', 'pbtSite', 'spBankroll', 'spTraining', 'spPokerNearMe', 'spPokerSeries', 'spHome']
     ),
     intro: p(
@@ -2253,16 +2253,16 @@ export const COMPARE_PAGES = [
       {
         heading: 'Where Smarter.Poker Bankroll Manager Stands Out',
         bullets: [
-          p('Smarter.Poker Bankroll Manager Is 100% Free Forever With Unlimited CSV Export, Trip And Series Grouping, Receipt Scanning, Tax Reports, Staking Tracking And A Dealer Toke Tracker.', ['spBankroll', 'spHome']),
+          p('Smarter.Poker Bankroll Manager Logs Sessions Free, And Includes A Free Dealer Toke Tracker. CSV Export, Trip And Series Grouping, Receipt Scanning, Tax Reports And Staking Tracking Come With VIP Or A 24-Hour Pass For 25 Diamonds, With No Annual Subscription Required.', ['spBankroll', 'spHome']),
           p('Smarter.Poker Connects Every Logged Session To A Complete Poker Platform: 107 Interactive GTO Training Games, Live Venue Directory, Series Calendar And Free Multi-Variant Odds And ICM Calculators.', ['spBankroll', 'spTraining', 'spPokerNearMe', 'spPokerSeries', 'spOddsCalculator', 'spIcmCalculator']),
-          p('Smarter.Poker Runs Instantly In Any Desktop Or Mobile Web Browser With Zero Paywalls For Exporting Your Own Session Data.', ['spBankroll', 'spHome']),
+          p('Smarter.Poker Runs Instantly In Any Desktop Or Mobile Web Browser With No App To Install.', ['spBankroll', 'spHome']),
         ],
       },
       {
         heading: 'Standalone Tracker App Vs All-In-One Poker Workspace',
         paragraphs: [
           p(
-            'Poker Bankroll Tracker Is Well Suited To Players Who Specifically Want A Dedicated Native Mobile App With 40 Currencies, A Built-In Replayer And A Public API. Players Who Want Free Cloud Bankroll Accounting, Free CSV Exports, Tax Documentation And Integrated GTO Training Plus Live Venue Discovery In One Place Can Switch To Smarter.Poker Bankroll Manager At $0.',
+            'Poker Bankroll Tracker Is Well Suited To Players Who Specifically Want A Dedicated Native Mobile App With 40 Currencies, A Built-In Replayer And A Public API. Players Who Want Free Cloud Session Logging, CSV Exports And Tax Documentation With VIP Or A 25-Diamond Day Pass, And Integrated GTO Training Plus Live Venue Discovery In One Place Can Switch To Smarter.Poker Bankroll Manager.',
             ['pbtSite', 'pbtAppStore', 'spBankroll', 'spTraining', 'spPokerNearMe', 'spHome']
           ),
         ],
@@ -2271,11 +2271,11 @@ export const COMPARE_PAGES = [
     faq: [
       {
         q: 'Is Smarter.Poker Bankroll Manager Free Compared To Poker Bankroll Tracker?',
-        a: p('Yes. Smarter.Poker Bankroll Manager Is Free Forever Including CSV Export, Tax Reports, Receipt Scanning And Staking Tools. Poker Bankroll Tracker Is Free To Download With A Pro Upgrade Listed At $29.99 A Year Or $199.99 Lifetime On The Apple App Store.', ['spBankroll', 'spHome', 'pbtAppStore']),
+        a: p('Session Logging, Win-Loss Tracking And The Profit Graph Are Free. CSV Export, Tax Reports, Receipt Scanning And Staking Tools Are Included With VIP Or A 24-Hour Pass For 25 Diamonds. Poker Bankroll Tracker Is Free To Download With A Pro Upgrade Listed At $29.99 A Year Or $199.99 Lifetime On The Apple App Store.', ['spBankroll', 'spHome', 'pbtAppStore']),
       },
       {
         q: 'Does Smarter.Poker Charge For CSV Export Like Poker Bankroll Tracker Pro?',
-        a: p('No. Smarter.Poker Bankroll Manager Includes Free CSV Export For All Players, Whereas The Poker Bankroll Tracker App Store Listing Places CSV Export In Its Paid Pro Tier.', ['spBankroll', 'pbtAppStore']),
+        a: p('CSV Export Is A Bankroll Pro Tool: It Is Included With VIP Or A 24-Hour Pass For 25 Diamonds, With No Annual Subscription. The Poker Bankroll Tracker App Store Listing Places CSV Export In Its Paid Pro Tier.', ['spBankroll', 'pbtAppStore']),
       },
       {
         q: 'What Tools Come With Smarter.Poker Beyond Bankroll Tracking?',

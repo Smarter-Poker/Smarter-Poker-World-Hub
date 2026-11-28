@@ -7,7 +7,7 @@
  *      tracks with safe HTML escaping, honest `savedSpotCount` (zero fabricated stats), Title Case,
  *      zero em/en dashes, zero banned gold hexes, and zero PII.
  *   2. `buildVipTrialGraduationEmail`: Day-25 VIP trial graduation email linking cleanly to
- *      `${origin}/hub/vip?src=vip-trial-day25` with honest `savedSpotCount`, zero fabricated stats,
+ *      `${origin}/hub/vip-membership?src=vip-trial-day25` with honest `savedSpotCount`, zero fabricated stats,
  *      Title Case, zero em/en dashes, zero banned gold, and zero PII.
  *   3. `runOrganicWelcomeDrip` Phase E (Day-7 144h-336h, Day-21 480h-576h) and Phase F (Day-25 VIP
  *      576h-696h) for phone-verified organic users in the SAME single bounded
@@ -106,7 +106,7 @@ test('OTC TIER 7 LAW 1 - buildHabitDigestEmail renders Day-7 and Day-21 digests 
   assert.match(singularEmail.text, /Hi Player,/);
 });
 
-test('OTC TIER 7 LAW 2 - buildVipTrialGraduationEmail links to /hub/vip?src=vip-trial-day25 with honest savedSpotCount, zero fabricated stats, zero dashes, zero gold, and zero PII', () => {
+test('OTC TIER 7 LAW 2 - buildVipTrialGraduationEmail links to /hub/vip-membership?src=vip-trial-day25 with honest savedSpotCount, zero fabricated stats, zero dashes, zero gold, and zero PII', () => {
   const email = buildVipTrialGraduationEmail({
     firstName: '<b>Alex</b>',
     savedSpotCount: 5,
@@ -117,9 +117,9 @@ test('OTC TIER 7 LAW 2 - buildVipTrialGraduationEmail links to /hub/vip?src=vip-
     email.subject,
     'Your 30-Day Free VIP Access Wraps Up Soon - Keep Unlimited GTO & Live Tools',
   );
-  assert.equal(email.ctaUrl, 'https://smarter.poker/hub/vip?src=vip-trial-day25');
-  assert.ok(email.html.includes('https://smarter.poker/hub/vip?src=vip-trial-day25'));
-  assert.ok(email.text.includes('https://smarter.poker/hub/vip?src=vip-trial-day25'));
+  assert.equal(email.ctaUrl, 'https://smarter.poker/hub/vip-membership?src=vip-trial-day25');
+  assert.ok(email.html.includes('https://smarter.poker/hub/vip-membership?src=vip-trial-day25'));
+  assert.ok(email.text.includes('https://smarter.poker/hub/vip-membership?src=vip-trial-day25'));
   assert.ok(email.html.includes('5 saved spots'));
   assert.ok(email.text.includes('5 saved spots'));
   assert.doesNotMatch(email.html, /<b>Alex<\/b>/i);
@@ -569,7 +569,7 @@ test('OTC TIER 7 LAW 4 - runOrganicWelcomeDrip Phase F (Day-25 VIP Trial Graduat
     sentEmails[0].subject,
     'Your 30-Day Free VIP Access Wraps Up Soon - Keep Unlimited GTO & Live Tools',
   );
-  assert.ok(sentEmails[0].text.includes('https://smarter.poker/hub/vip?src=vip-trial-day25'));
+  assert.ok(sentEmails[0].text.includes('https://smarter.poker/hub/vip-membership?src=vip-trial-day25'));
   assert.ok(sentEmails[0].text.includes('3 saved spots'));
   assert.equal(sentEmails[1].idempotencyKey, 'organic-vip-day25-vip-high-696h');
 

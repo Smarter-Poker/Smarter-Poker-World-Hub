@@ -426,9 +426,10 @@ export default function TrainingArenaPage() {
                 }
                 if (res.ok && json?.persisted === true) {
                     const reviewState = json?.state || json?.record || null;
-                    const accuracy = Number.isFinite(Number(results.accuracy))
+                    const hasExplicitAccuracy = results.accuracy !== null && results.accuracy !== undefined && String(results.accuracy).trim() !== '' && Number.isFinite(Number(results.accuracy));
+                    const accuracy = hasExplicitAccuracy
                         ? Math.round(Number(results.accuracy))
-                        : Math.round((Number(results.questionsCorrect || 0) / questionsAnswered) * 100);
+                        : (questionsAnswered > 0 ? Math.round((Number(results.questionsCorrect || 0) / questionsAnswered) * 100) : 0);
                     const newStatus = json?.newStatus
                         || (reviewState?.retired === true
                             ? 'retired'

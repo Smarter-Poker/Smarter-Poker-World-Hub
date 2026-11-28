@@ -143,7 +143,7 @@ export function buildSeoFunnelSummary(eventCounts, { windowDays = 7 } = {}) {
 }
 
 /**
- * Aggregate-only HogQL query for the 17 canonical SEO funnel events.
+ * Aggregate-only HogQL query for the 21 canonical SEO funnel events.
  * No visitor rows, session IDs, or person properties leave PostHog.
  */
 export function buildSeoFunnelHogqlQuery(start, end) {

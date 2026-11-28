@@ -13,7 +13,62 @@ import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import styles from './SmarterSeoKit.module.css';
 
 export const CALC_ENGAGEMENTS_SESSION_KEY = 'sp_calc_engagements_v1';
+export const CALC_SAVED_SPOTS_STORAGE_KEY = 'sp_saved_spots_v1';
 const MAX_CALC_ENGAGEMENTS = 25;
+const MAX_GUEST_SAVED_SPOTS = 25;
+
+export function persistCalculatorSpotToGuestStorage({
+  toolSlug = 'poker-calculator',
+  toolName = 'Poker Calculator',
+  spotTitle = '',
+  summaryText = '',
+  redirectPath = '/tools',
+  storage,
+} = {}) {
+  const store =
+    storage ||
+    (typeof window !== 'undefined' && window.localStorage ? window.localStorage : null);
+  if (!store || typeof store.getItem !== 'function' || typeof store.setItem !== 'function') {
+    return null;
+  }
+  const cleanSlug = String(toolSlug || 'poker-calculator').trim().slice(0, 80) || 'poker-calculator';
+  const cleanName = String(toolName || 'Smarter.Poker Calculator').trim().slice(0, 140) || 'Smarter.Poker Calculator';
+  const cleanSummary = String(summaryText || spotTitle || cleanName).trim().slice(0, 320);
+  const safePath = String(redirectPath || '/tools').trim().startsWith('/')
+    ? String(redirectPath).trim().slice(0, 200)
+    : '/tools';
+  const entry = {
+    id: `calc-spot-${cleanSlug}`.slice(0, 80),
+    kind: 'calculator-spot',
+    toolSlug: cleanSlug,
+    toolName: cleanName,
+    label: String(spotTitle || cleanName).trim().slice(0, 140),
+    summaryText: cleanSummary,
+    path: safePath,
+    url: safePath,
+    savedAt: new Date().toISOString(),
+  };
+  try {
+    const raw = store.getItem(CALC_SAVED_SPOTS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const existing = Array.isArray(parsed) ? parsed : [];
+    const next = [entry, ...existing.filter((item) => item && item.id !== entry.id)].slice(
+      0,
+      MAX_GUEST_SAVED_SPOTS,
+    );
+    store.setItem(CALC_SAVED_SPOTS_STORAGE_KEY, JSON.stringify(next));
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('sp:saved-spots-updated', { detail: { count: next.length, id: entry.id } }));
+      } catch (_) {
+        /* non-blocking */
+      }
+    }
+    return entry;
+  } catch (_) {
+    return null;
+  }
+}
 
 export function recordCalcEngagement(spotKey, storage) {
   try {
@@ -89,10 +144,25 @@ export function buildAttributedCalcSpotUrl({
 function hasStoredAuthSession() {
   if (typeof window === 'undefined') return false;
   try {
-    const raw = window.localStorage.getItem('smarter-poker-auth');
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    return Boolean(parsed && (parsed.access_token || parsed.user));
+    const storage = window.localStorage;
+    if (!storage) return false;
+    const raw = storage.getItem('smarter-poker-auth');
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed.access_token || parsed.user)) return true;
+      } catch (_) {
+        if (raw.length > 10) return true;
+      }
+    }
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key && /^sb-.*-auth-token$/.test(key)) {
+        const sbRaw = storage.getItem(key);
+        if (sbRaw && sbRaw !== '{}' && sbRaw !== 'null') return true;
+      }
+    }
+    return false;
   } catch (_) {
     return false;
   }
@@ -165,6 +235,13 @@ export default function SmarterCalculatorSaveBar({
   const resolvedUnlockKey = unlockKey || `calc-save-${toolSlug}`;
 
   const handleMilestoneUnlock = () => {
+    persistCalculatorSpotToGuestStorage({
+      toolSlug,
+      toolName,
+      spotTitle: resolvedSpotTitle,
+      summaryText,
+      redirectPath,
+    });
     trackSeoFunnelEvent('seo_calc_milestone_click', {
       tool_slug: toolSlug,
       count: engagementCount,
@@ -185,6 +262,13 @@ export default function SmarterCalculatorSaveBar({
   };
 
   const handleSaveClick = () => {
+    persistCalculatorSpotToGuestStorage({
+      toolSlug,
+      toolName,
+      spotTitle: resolvedSpotTitle,
+      summaryText,
+      redirectPath,
+    });
     try {
       window.dispatchEvent(
         new CustomEvent('sp:seo-tool-engaged', { detail: { toolSlug } }),

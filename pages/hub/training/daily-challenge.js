@@ -317,7 +317,7 @@ export default function DailyChallengePage() {
       eventBus?.emit?.(
         'training:daily-challenge-completed',
         {
-          accuracy: Number.isFinite(Number(completed.accuracy))
+          accuracy: (completed.accuracy !== null && completed.accuracy !== undefined && String(completed.accuracy).trim() !== '' && Number.isFinite(Number(completed.accuracy)))
             ? Number(completed.accuracy)
             : null,
           responseTimeMs,
@@ -394,6 +394,9 @@ export default function DailyChallengePage() {
           ...recorded.feedback,
           evLossMeasured: recorded.evidence.evLossMeasured === true,
           evLoss: recorded.evidence.evLossMeasured === true
+            && recorded.evidence.evLoss !== null
+            && recorded.evidence.evLoss !== undefined
+            && String(recorded.evidence.evLoss).trim() !== ''
             && Number.isFinite(Number(recorded.evidence.evLoss))
             ? Number(recorded.evidence.evLoss)
             : null,
@@ -628,6 +631,9 @@ export default function DailyChallengePage() {
                         solverAction={feedback?.solverVerified === true ? correctAnswerText : undefined}
                         referenceLabel={sourceBadge.label}
                         evLoss={feedback?.evLossMeasured === true
+                          && feedback?.evLoss !== null
+                          && feedback?.evLoss !== undefined
+                          && String(feedback.evLoss).trim() !== ''
                           && Number.isFinite(Number(feedback?.evLoss))
                           ? Number(feedback.evLoss)
                           : undefined}

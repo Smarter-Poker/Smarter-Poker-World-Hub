@@ -47,7 +47,14 @@ function normalizePath(rawPath) {
   return base.replace(/\/+$/, '') || '/';
 }
 
+export function isEmbedRequest(rawPath, queryObj) {
+  const qEmbed = String(queryObj?.embed || '').trim().toLowerCase();
+  if (qEmbed === '1' || qEmbed === 'true') return true;
+  return /[?&]embed=(?:1|true)(?:&|$)/i.test(String(rawPath || ''));
+}
+
 export function isGuestBarHiddenRoute(rawPath) {
+  if (isEmbedRequest(rawPath)) return true;
   const path = normalizePath(rawPath);
   if (path === '/') return true;
   if (path === '/404' || path === '/500' || path === '/_error') return true;
@@ -153,7 +160,10 @@ export default function GuestConversionBar() {
 
   const rawPath = router?.asPath || router?.pathname || '/';
   const currentPath = normalizePath(rawPath);
-  const routeHidden = isGuestBarHiddenRoute(currentPath) || isGuestBarHiddenRoute(router?.pathname || '/');
+  const routeHidden =
+    isEmbedRequest(rawPath, router?.query) ||
+    isGuestBarHiddenRoute(currentPath) ||
+    isGuestBarHiddenRoute(router?.pathname || '/');
 
   useEffect(() => {
     const syncState = () => {
