@@ -1054,6 +1054,7 @@ import './render-marketplace-fixtures.test.mjs';
 import './store-header-art-manifest.test.mjs';
 import './the-live-stream-sdk-stays-off-pages-that-never-stream.law.test.mjs';
 import './the-open-command-menu-paints-above-the-header.law.test.mjs';
+import './the-global-header-is-rendered-once.law.test.mjs';
 import './the-citation-box-loads-its-solver-on-demand.law.test.mjs';
 import './a-toast-shows-even-when-its-animation-cannot-load.law.test.mjs';
 import './otc-tier1-overlay-attribution-onetap-20261127.law.test.mjs';

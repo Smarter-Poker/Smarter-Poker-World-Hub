@@ -107,14 +107,12 @@ test('every World footer has exactly one generated source for the preload to nam
 });
 
 test('the approved header art is in the server HTML and is fetched at high priority', () => {
-  // renderHeader keeps the header inline until mount; the server output and
-  // the first client render therefore both contain the <picture>.
-  assert.match(
-    headerSource,
-    /const renderHeader = \(header\) => isMounted \? createPortal\(header, document\.body\) : header;/,
-  );
-  const call = headerSource.indexOf('{renderHeader(');
-  assert.ok(call > 0, 'the header is rendered through renderHeader');
+  // The header element is offered to GlobalHeaderSlot during render, so the
+  // server output and the hydration pass both contain the <picture>.
+  assert.match(headerSource, /if \(store\) store\.offer\(id, header\);/);
+  assert.match(headerSource, /const headerInPlace = useGlobalHeaderSlot\(globalHeader, isMounted\);/);
+  const call = headerSource.indexOf('const globalHeader = (');
+  assert.ok(call > 0, 'the header element is built as globalHeader');
   const header = headerSource.slice(call, headerSource.indexOf('</header>', call));
   const picture = header.indexOf('<picture className="approved-global-header__picture">');
   assert.ok(picture > 0, 'the header <picture> is part of the rendered header');
