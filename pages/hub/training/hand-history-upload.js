@@ -34,6 +34,7 @@ import TrainingPageHead from '../../../src/components/training/TrainingPageHead'
 import { FolderOpen, Loader2 } from 'lucide-react';
 import at from '../../../src/styles/training/analysis-tools.module.css';
 import hh from '../../../src/styles/training/hand-history-upload.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
 // TRAIN-WIRE-EMPTY-7b — adoption: shared empty-state primitive
 
@@ -1046,7 +1047,7 @@ export default function HandHistoryUploadPage() {
                   <article key={session.id || i} className={`sd-panel ${hh.sessionRow}`}>
                     <div style={{ minWidth: 0 }}>
                       <h3 className={at.subTitle}>
-                        {session.totalHands} Hands From {session.site}
+                        {countLabel(session.totalHands, 'Hand')} From {session.site}
                       </h3>
                       <p className={at.small}>
                         {new Date(session.timestamp).toLocaleDateString()} • {session.heroActions}{' '}
@@ -1136,7 +1137,7 @@ export default function HandHistoryUploadPage() {
                 <>
                   <div className={at.panelHead}>
                     <h2 className={at.sectionTitle}>
-                      {parsedHands.length} Hands Parsed
+                      {countLabel(parsedHands.length, 'Hand')} Parsed
                     </h2>
                     <button
                       type="button"
@@ -1156,7 +1157,7 @@ export default function HandHistoryUploadPage() {
                   </div>
                   {parsedHands.length > 50 && (
                     <p className={at.small} style={{ textAlign: 'center' }}>
-                      Showing First 50 Of {parsedHands.length} Hands
+                      Showing First 50 Of {countLabel(parsedHands.length, 'Hand')}
                     </p>
                   )}
                 </>

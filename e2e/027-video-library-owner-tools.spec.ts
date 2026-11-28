@@ -98,10 +98,13 @@ test.describe('Phase 8 Video Library Owner Tools', () => {
     });
     test('member clip native deep link preserves sign-in destination and requires sharing rights', async ({ page }) => {
         await fixtures(page);
-        await page.goto('/hub/video-library', { waitUntil: 'commit' });
+        // Wait for DOM parse + initial stylesheets before measuring and tapping
+        // the server-rendered Upload Poker Clip link; with waitUntil: 'commit'
+        // mobile-webkit on CI can tap during stylesheet reflow and stay on /hub/video-library.
+        await page.goto('/hub/video-library', { waitUntil: 'domcontentloaded' });
         const upload = page.getByRole('link', { name: 'Upload Poker Clip', exact: true });
         await expect(upload).toHaveAttribute('href', UPLOAD);
-        expect((await upload.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        await expect.poll(async () => (await upload.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
         await nativeClick(upload);
         await expect(page).toHaveURL(url => url.pathname === '/auth/login' && url.searchParams.get('redirect') === UPLOAD);
         // The guest router still owns its redirect. A separate document models

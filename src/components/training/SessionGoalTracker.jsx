@@ -5,6 +5,7 @@
  * with visual bars, streaks, and completion history.
  */
 import React, { useState, useCallback } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const DEFAULT_GOALS = [
   { id: 'hands', label: 'Hands Played', target: 500, current: 0, unit: 'hands', icon: '', color: '#3b82f6'},
@@ -168,7 +169,7 @@ function SessionGoalTracker() {
             <div style={{ height: '100%', width: `${totalPct}%`, background: totalPct >= 100 ? '#10b981' : 'linear-gradient(90deg, #8b5cf6, #a78bfa)', borderRadius: 5, transition: 'width 0.3s ease' }} />
           </div>
           <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
-            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Current Streak: <span style={{ color: '#86daff', fontWeight: 700 }}>{currentStreak} Days</span></span>
+            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Current Streak: <span style={{ color: '#86daff', fontWeight: 700 }}>{countLabel(currentStreak, 'Day')}</span></span>
             {activePreset && <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Preset: <span style={{ color: '#86daff', fontWeight: 600 }}>{activePreset}</span></span>}
           </div>
         </div>

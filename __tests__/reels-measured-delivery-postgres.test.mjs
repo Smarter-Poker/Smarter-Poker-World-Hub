@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import net from 'node:net';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 const tool = name => [process.env.PG17_BINDIR && join(process.env.PG17_BINDIR,name),join('/opt/homebrew/opt/postgresql@17/bin',name),join('/usr/lib/postgresql/17/bin',name)].filter(Boolean).find(existsSync);
 test('PG17 measured-event additive schema keeps NULL unknowns, constraints and service-only writes', async t => {
  const bins=['initdb','pg_ctl','psql'].map(tool);
@@ -17,7 +18,7 @@ test('PG17 measured-event additive schema keeps NULL unknowns, constraints and s
  const file=name=>execFileSync(psql,[...args,'-f',fileURLToPath(new URL('../supabase/migrations/'+name, import.meta.url))],{stdio:['ignore','pipe','pipe']});let started=false;
  try{
  execFileSync(initdb,['-D',data,'-U','postgres','--no-locale','--encoding=UTF8'],{stdio:'ignore'});
- execFileSync(ctl,['-D',data,'-l',join(dir,'pg.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'],{stdio:'ignore'});started=true;
+ execFileSync(ctl,['-D',data,'-l',join(dir,'pg.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'],{stdio:'ignore',env:postgresEnv()});started=true;
  query('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;');
  file('20261004180000_reels_delivery_metrics.sql');
  assert.throws(()=>query("INSERT INTO public.reels_delivery_metrics(surface,feed_mode,viewport_width,event_kind) VALUES('social','for-you',390,'swipe')"));

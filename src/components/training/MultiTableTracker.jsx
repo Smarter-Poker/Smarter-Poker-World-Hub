@@ -5,6 +5,7 @@
  * per-table breakdowns, and cross-table analysis.
  */
 import React, { useState, useMemo } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const TABLES = [
   {
@@ -116,7 +117,7 @@ function TableCard({ table, selected, onClick }) {
 
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
         <span>Win Rate: <span style={{ color: table.winRate >= 0 ? '#10b981' : '#ef4444', fontWeight: 600 }}>{table.winRate >= 0 ? '+' : ''}{table.winRate} BB/100</span></span>
-        <span>{table.players} Players • {table.status}</span>
+        <span>{countLabel(table.players, 'Player')} • {table.status}</span>
       </div>
     </div>
   );
