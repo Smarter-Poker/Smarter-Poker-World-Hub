@@ -133680,7 +133680,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/hub/diamond-store.js",
-          "pages/hub/memory-games.js"
+          "src/components/memory-games/PreflopVipUpsell.jsx"
         ]
       },
       {
@@ -136079,7 +136079,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/ClubShopPurchaseLedger.jsx",
           "src/components/store/ClubShopSalesAnalytics.jsx",
           "src/components/store/MerchStore.jsx",
@@ -136139,7 +136139,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/DiamondWalletModal.jsx",
           "src/components/store/MerchStore.jsx"
         ]
@@ -136160,7 +136160,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/MerchStore.jsx"
         ]
       },
@@ -146327,7 +146327,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/hub/diamond-store.js",
-          "pages/hub/memory-games.js"
+          "src/components/memory-games/PreflopVipUpsell.jsx"
         ]
       },
       {
@@ -148726,7 +148726,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/ClubShopPurchaseLedger.jsx",
           "src/components/store/ClubShopSalesAnalytics.jsx",
           "src/components/store/MerchStore.jsx",
@@ -148786,7 +148786,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/DiamondWalletModal.jsx",
           "src/components/store/MerchStore.jsx"
         ]
@@ -148807,7 +148807,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/MerchStore.jsx"
         ]
       },
