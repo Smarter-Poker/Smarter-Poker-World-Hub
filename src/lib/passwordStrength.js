@@ -117,23 +117,25 @@ function validatePasswordLocal(pw) {
  * cryptographically broken but HIBP's API uses it by design (they truncate
  * to first 5 chars anyway). We never use SHA-1 for password storage.
  *
- * Uses Web Crypto on the client; on the server, falls back to Node's
- * `crypto` module.
+ * Uses Web Crypto (globalThis.crypto.subtle) in the browser and on Node.
  */
 async function sha1Hex(str) {
-    // Browser path
-    if (typeof window !== 'undefined' && window.crypto && window.crypto.subtle) {
-        const buf = new TextEncoder().encode(str);
-        const digest = await window.crypto.subtle.digest('SHA-1', buf);
-        return Array.from(new Uint8Array(digest))
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('')
-            .toUpperCase();
-    }
-    // Node path
-    // eslint-disable-next-line global-require
-    const crypto = require('crypto');
-    return crypto.createHash('sha1').update(str, 'utf8').digest('hex').toUpperCase();
+    // Web Crypto only. Browsers and Node 19+ both expose globalThis.crypto.subtle.
+    // There is deliberately no require('crypto') fallback: webpack bundles a
+    // require() even behind a runtime branch, and this module ships on the
+    // sign-in and sign-up pages, which World roots prefetch, so that fallback
+    // put crypto-browserify and stream-browserify (about 122 KB) on nearly
+    // every World root. Without Web Crypto, checkHIBP fails open as it does on
+    // a network error. Pinned by
+    // __tests__/client-bundles-never-import-node-crypto.law.test.mjs.
+    const subtle = globalThis.crypto && globalThis.crypto.subtle;
+    if (!subtle) throw new Error('Web Crypto is unavailable');
+    const buf = new TextEncoder().encode(str);
+    const digest = await subtle.digest('SHA-1', buf);
+    return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase();
 }
 
 /**

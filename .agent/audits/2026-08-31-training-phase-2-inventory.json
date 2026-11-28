@@ -18,8 +18,8 @@
     "dialogs": 26,
     "persistenceFiles": 100,
     "realtimeFiles": 7,
-    "tests": 220,
-    "markerCandidates": 409,
+    "tests": 222,
+    "markerCandidates": 411,
     "possibleUnwiredFunctions": 536,
     "routeStateCells": 752,
     "routeStateCoverageGaps": 0,
@@ -10169,11 +10169,14 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
+            "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
+            "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/020-hamburger.spec.ts",
             "e2e/030-training-smarterdesign-layout.spec.ts",
@@ -10205,11 +10208,14 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
+            "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
+            "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/020-hamburger.spec.ts",
             "e2e/030-training-smarterdesign-layout.spec.ts",
@@ -10236,11 +10242,14 @@
             "src/utils/trainingApiUtils.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
+            "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
+            "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/020-hamburger.spec.ts",
             "e2e/030-training-smarterdesign-layout.spec.ts",
@@ -10258,11 +10267,14 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
+            "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
+            "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/020-hamburger.spec.ts",
             "e2e/030-training-smarterdesign-layout.spec.ts",
@@ -10283,11 +10295,14 @@
             "src/lib/training/solverMatrixTrust.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
+            "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
+            "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/020-hamburger.spec.ts",
             "e2e/030-training-smarterdesign-layout.spec.ts",
@@ -10308,11 +10323,14 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
+            "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
+            "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/020-hamburger.spec.ts",
             "e2e/030-training-smarterdesign-layout.spec.ts",
@@ -10327,11 +10345,14 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
+            "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
+            "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/020-hamburger.spec.ts",
             "e2e/030-training-smarterdesign-layout.spec.ts",
@@ -10347,11 +10368,14 @@
             "src/lib/venueCount.mjs"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
+            "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
+            "__tests__/world-menu-mobile-phase3.test.mjs",
             "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
             "e2e/020-hamburger.spec.ts",
             "e2e/030-training-smarterdesign-layout.spec.ts",
@@ -10360,11 +10384,14 @@
         }
       },
       "existingTests": [
+        "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
         "__tests__/gsc-series2-phase2.test.mjs",
         "__tests__/gsc-series3-phase2.test.mjs",
         "__tests__/phase23-calculator-schema.test.mjs",
+        "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
+        "__tests__/world-menu-mobile-phase3.test.mjs",
         "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
         "e2e/020-hamburger.spec.ts",
         "e2e/030-training-smarterdesign-layout.spec.ts",
@@ -20583,6 +20610,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20610,6 +20638,7 @@
             "src/utils/pokerHandEvaluator.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20637,6 +20666,7 @@
             "src/utils/pokerHandEvaluator.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20655,6 +20685,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20677,6 +20708,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20706,6 +20738,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20725,6 +20758,7 @@
             "src/data/trainingImageHeaders.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20747,6 +20781,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20758,6 +20793,7 @@
         }
       },
       "existingTests": [
+        "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
         "__tests__/page-tutorials.test.mjs",
         "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -37501,7 +37537,7 @@
         {
           "element": "button",
           "name": "`Close ${title}`",
-          "line": 98,
+          "line": 116,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -37511,7 +37547,7 @@
         {
           "element": "button",
           "name": "`${rank} Of ${suit.name}`",
-          "line": 108,
+          "line": 126,
           "handler": "() => !used && onPick(rank, suit)",
           "destination": null,
           "type": "button",
@@ -37521,7 +37557,7 @@
         {
           "element": "button",
           "name": "`Select hole card ${idx + 1}`",
-          "line": 161,
+          "line": 179,
           "handler": "() => {\n                setSlot(idx);\n                setOpen(true);\n              }",
           "destination": null,
           "type": "button",
@@ -37531,7 +37567,7 @@
         {
           "element": "button",
           "name": "`Select board card ${idx + 1}`",
-          "line": 238,
+          "line": 256,
           "handler": "() => setActiveSlot(idx)",
           "destination": null,
           "type": "button",
@@ -37541,7 +37577,7 @@
         {
           "element": "link",
           "name": "Training",
-          "line": 683,
+          "line": 729,
           "handler": null,
           "destination": "/hub/training",
           "type": null,
@@ -37551,7 +37587,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 727,
+          "line": 773,
           "handler": "() => changeVariant(v.id)",
           "destination": null,
           "type": "button",
@@ -37561,7 +37597,7 @@
         {
           "element": "button",
           "name": "-Way",
-          "line": 752,
+          "line": 798,
           "handler": "() => changePlayerCount(n)",
           "destination": null,
           "type": "button",
@@ -37571,7 +37607,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 792,
+          "line": 838,
           "handler": "calculate",
           "destination": null,
           "type": "button",
@@ -37581,7 +37617,7 @@
         {
           "element": "button",
           "name": "Clear All",
-          "line": 800,
+          "line": 846,
           "handler": "clearAll",
           "destination": null,
           "type": "button",
@@ -37591,7 +37627,7 @@
         {
           "element": "button",
           "name": "Retry Server Simulation",
-          "line": 809,
+          "line": 855,
           "handler": "() => {\n                    setRetryCount((c) => c + 1);\n                    calculate();\n                  }",
           "destination": null,
           "type": "button",
@@ -37601,7 +37637,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 837,
+          "line": 883,
           "handler": "() => {\n                  setRetryCount((c) => c + 1);\n                  calculate();\n                }",
           "destination": null,
           "type": "button",
@@ -37611,7 +37647,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 900,
+          "line": 946,
           "handler": "() => loadPreset(preset)",
           "destination": null,
           "type": "button",
@@ -37650,8 +37686,16 @@
       },
       "functions": [
         {
+          "name": "loadHorseBrainAdapter",
+          "line": 38,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "CardGrid",
-          "line": 78,
+          "line": 96,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37659,7 +37703,7 @@
         },
         {
           "name": "CardPicker",
-          "line": 132,
+          "line": 150,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37667,7 +37711,7 @@
         },
         {
           "name": "BoardPicker",
-          "line": 213,
+          "line": 231,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37675,7 +37719,7 @@
         },
         {
           "name": "EquityBar",
-          "line": 285,
+          "line": 303,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37683,7 +37727,7 @@
         },
         {
           "name": "formatHand",
-          "line": 321,
+          "line": 339,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37691,7 +37735,7 @@
         },
         {
           "name": "EquityCalculatorPage",
-          "line": 336,
+          "line": 354,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -37699,15 +37743,15 @@
         },
         {
           "name": "showLocalResults",
-          "line": 568,
-          "references": 3,
+          "line": 602,
+          "references": 4,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "onKeyDown",
-          "line": 80,
+          "line": 98,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -37715,7 +37759,7 @@
         },
         {
           "name": "handlePick",
-          "line": 136,
+          "line": 154,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -37723,7 +37767,7 @@
         },
         {
           "name": "removeCard",
-          "line": 148,
+          "line": 166,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -37731,7 +37775,7 @@
         },
         {
           "name": "handleOnline",
-          "line": 360,
+          "line": 378,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37739,7 +37783,7 @@
         },
         {
           "name": "handleOffline",
-          "line": 361,
+          "line": 379,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37759,8 +37803,25 @@
           "rationale": "Poker/training simulation is an intentional product capability; solver provenance is audited separately."
         },
         {
+          "kind": "FALLBACK",
+          "line": 33,
+          "excerpt": "// calculation runs (so an offline fallback is ready) or when the page goes",
+          "disposition": "input-normalization-default",
+          "review": "accepted",
+          "rationale": "Explicit function default used to normalize missing display/input values."
+        },
+        {
+          "kind": "FALLBACK",
+          "line": 619,
+          "excerpt": "// Warm the engine while the server simulates, so an offline fallback",
+          "disposition": "training-data-provenance-fallback",
+          "review": "accepted",
+          "certifiedPhase": 4,
+          "rationale": "Training-data provenance and deterministic solver fallback certified across all 5 variants (NLH, PLO4, PLO5, PLO6, PLO8) and 3 betting structures."
+        },
+        {
           "kind": "SIMULATION",
-          "line": 648,
+          "line": 694,
           "excerpt": "name: 'How To Calculate Hand-Vs-Hand Poker Equity With Monte Carlo Simulation',",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37768,7 +37829,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 664,
+          "line": 710,
           "excerpt": "name: 'Run Monte Carlo Equity Simulation',",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37776,7 +37837,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 675,
+          "line": 721,
           "excerpt": "description=\"Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards.\"",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37784,7 +37845,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 806,
+          "line": 852,
           "excerpt": "<section data-offline-equity-fallback=\"true\" className={`sd-panel ${at.panel} ${at.tight}`}>",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -37792,7 +37853,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 817,
+          "line": 863,
           "excerpt": "Retry Server Simulation {retryCount > 0 ? `(${retryCount})` : ''}",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -91258,6 +91319,7 @@
     "__tests__/backlink-embed-citation-engine.test.mjs",
     "__tests__/business-hub-guide-render.test.mjs",
     "__tests__/business-hub-guide.test.mjs",
+    "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
     "__tests__/daily-challenges-casino-realism.test.mjs",
     "__tests__/every-glossary-term-has-a-page.law.test.mjs",
     "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
@@ -91305,6 +91367,7 @@
     "__tests__/smarter-poker-magazine.law.test.mjs",
     "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
     "__tests__/the-app-reopens-where-you-left-it.test.mjs",
+    "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
     "__tests__/the-glossary-is-readable-by-an-engine.law.test.mjs",
     "__tests__/the-home-page-title-and-share-image-are-honest.law.test.mjs",
     "__tests__/the-shell-artwork-is-in-the-server-html.law.test.mjs",
@@ -93117,11 +93180,11 @@
       "effectRef": "pages/hub/training/daily-challenge.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:98:1",
+      "id": "pages/hub/training/equity-calculator.js:116:1",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`Close ${title}`",
-      "line": 98,
+      "line": 116,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -93130,11 +93193,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:108:2",
+      "id": "pages/hub/training/equity-calculator.js:126:2",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`${rank} Of ${suit.name}`",
-      "line": 108,
+      "line": 126,
       "handler": "() => !used && onPick(rank, suit)",
       "destination": null,
       "type": "button",
@@ -93143,11 +93206,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:161:3",
+      "id": "pages/hub/training/equity-calculator.js:179:3",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`Select hole card ${idx + 1}`",
-      "line": 161,
+      "line": 179,
       "handler": "() => {\n                setSlot(idx);\n                setOpen(true);\n              }",
       "destination": null,
       "type": "button",
@@ -93156,11 +93219,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:238:4",
+      "id": "pages/hub/training/equity-calculator.js:256:4",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`Select board card ${idx + 1}`",
-      "line": 238,
+      "line": 256,
       "handler": "() => setActiveSlot(idx)",
       "destination": null,
       "type": "button",
@@ -93169,11 +93232,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:683:5",
+      "id": "pages/hub/training/equity-calculator.js:729:5",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "link",
       "name": "Training",
-      "line": 683,
+      "line": 729,
       "handler": null,
       "destination": "/hub/training",
       "type": null,
@@ -93182,11 +93245,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:727:6",
+      "id": "pages/hub/training/equity-calculator.js:773:6",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 727,
+      "line": 773,
       "handler": "() => changeVariant(v.id)",
       "destination": null,
       "type": "button",
@@ -93195,11 +93258,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:752:7",
+      "id": "pages/hub/training/equity-calculator.js:798:7",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "-Way",
-      "line": 752,
+      "line": 798,
       "handler": "() => changePlayerCount(n)",
       "destination": null,
       "type": "button",
@@ -93208,11 +93271,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:792:8",
+      "id": "pages/hub/training/equity-calculator.js:838:8",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 792,
+      "line": 838,
       "handler": "calculate",
       "destination": null,
       "type": "button",
@@ -93221,11 +93284,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:800:9",
+      "id": "pages/hub/training/equity-calculator.js:846:9",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "Clear All",
-      "line": 800,
+      "line": 846,
       "handler": "clearAll",
       "destination": null,
       "type": "button",
@@ -93234,11 +93297,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:809:10",
+      "id": "pages/hub/training/equity-calculator.js:855:10",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "Retry Server Simulation",
-      "line": 809,
+      "line": 855,
       "handler": "() => {\n                    setRetryCount((c) => c + 1);\n                    calculate();\n                  }",
       "destination": null,
       "type": "button",
@@ -93247,11 +93310,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:837:11",
+      "id": "pages/hub/training/equity-calculator.js:883:11",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "Retry",
-      "line": 837,
+      "line": 883,
       "handler": "() => {\n                  setRetryCount((c) => c + 1);\n                  calculate();\n                }",
       "destination": null,
       "type": "button",
@@ -93260,11 +93323,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:900:12",
+      "id": "pages/hub/training/equity-calculator.js:946:12",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 900,
+      "line": 946,
       "handler": "() => loadPreset(preset)",
       "destination": null,
       "type": "button",
@@ -107320,7 +107383,9 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
         "__tests__/phase23-calculator-schema.test.mjs",
+        "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs"
       ]
@@ -112831,6 +112896,7 @@
         }
       ],
       "tests": [
+        "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
         "__tests__/page-tutorials.test.mjs",
         "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -124526,7 +124592,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs"
+      ]
     },
     {
       "file": "src/lib/poker-engine/HandEvaluator.js",
@@ -126838,6 +126906,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs"
       ]
@@ -127682,6 +127751,7 @@
       "realtime": [],
       "tests": [
         "__tests__/business-hub-guide.test.mjs",
+        "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
         "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
         "__tests__/gsc-series2-phase2.test.mjs",
         "__tests__/no-slide-to-see.law.test.mjs",
@@ -127722,6 +127792,7 @@
         "__tests__/an-internal-link-reaches-a-page.law.test.mjs",
         "__tests__/backlink-embed-citation-engine.test.mjs",
         "__tests__/business-hub-guide.test.mjs",
+        "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
         "__tests__/every-glossary-term-has-a-page.law.test.mjs",
         "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
@@ -127793,6 +127864,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
         "__tests__/page-tutorials.test.mjs",
         "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -127809,6 +127881,7 @@
       "realtime": [],
       "tests": [
         "__tests__/business-hub-guide.test.mjs",
+        "__tests__/client-bundles-never-import-node-crypto.law.test.mjs",
         "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
         "__tests__/indexnow-submit.test.mjs",
         "__tests__/no-slide-to-see.law.test.mjs",
@@ -128218,8 +128291,27 @@
       },
       {
         "file": "pages/hub/training/equity-calculator.js",
+        "kind": "FALLBACK",
+        "line": 33,
+        "excerpt": "// calculation runs (so an offline fallback is ready) or when the page goes",
+        "disposition": "input-normalization-default",
+        "review": "accepted",
+        "rationale": "Explicit function default used to normalize missing display/input values."
+      },
+      {
+        "file": "pages/hub/training/equity-calculator.js",
+        "kind": "FALLBACK",
+        "line": 619,
+        "excerpt": "// Warm the engine while the server simulates, so an offline fallback",
+        "disposition": "training-data-provenance-fallback",
+        "review": "accepted",
+        "certifiedPhase": 4,
+        "rationale": "Training-data provenance and deterministic solver fallback certified across all 5 variants (NLH, PLO4, PLO5, PLO6, PLO8) and 3 betting structures."
+      },
+      {
+        "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 648,
+        "line": 694,
         "excerpt": "name: 'How To Calculate Hand-Vs-Hand Poker Equity With Monte Carlo Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -128228,7 +128320,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 664,
+        "line": 710,
         "excerpt": "name: 'Run Monte Carlo Equity Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -128237,7 +128329,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 675,
+        "line": 721,
         "excerpt": "description=\"Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards.\"",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -128246,7 +128338,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "FALLBACK",
-        "line": 806,
+        "line": 852,
         "excerpt": "<section data-offline-equity-fallback=\"true\" className={`sd-panel ${at.panel} ${at.tight}`}>",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -128255,7 +128347,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 817,
+        "line": 863,
         "excerpt": "Retry Server Simulation {retryCount > 0 ? `(${retryCount})` : ''}",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -132692,7 +132784,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "name": "EquityCalculatorPage",
-        "line": 336,
+        "line": 354,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -141128,8 +141220,27 @@
       },
       {
         "file": "pages/hub/training/equity-calculator.js",
+        "kind": "FALLBACK",
+        "line": 33,
+        "excerpt": "// calculation runs (so an offline fallback is ready) or when the page goes",
+        "disposition": "input-normalization-default",
+        "review": "accepted",
+        "rationale": "Explicit function default used to normalize missing display/input values."
+      },
+      {
+        "file": "pages/hub/training/equity-calculator.js",
+        "kind": "FALLBACK",
+        "line": 619,
+        "excerpt": "// Warm the engine while the server simulates, so an offline fallback",
+        "disposition": "training-data-provenance-fallback",
+        "review": "accepted",
+        "certifiedPhase": 4,
+        "rationale": "Training-data provenance and deterministic solver fallback certified across all 5 variants (NLH, PLO4, PLO5, PLO6, PLO8) and 3 betting structures."
+      },
+      {
+        "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 648,
+        "line": 694,
         "excerpt": "name: 'How To Calculate Hand-Vs-Hand Poker Equity With Monte Carlo Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -141138,7 +141249,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 664,
+        "line": 710,
         "excerpt": "name: 'Run Monte Carlo Equity Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -141147,7 +141258,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 675,
+        "line": 721,
         "excerpt": "description=\"Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards.\"",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -141156,7 +141267,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "FALLBACK",
-        "line": 806,
+        "line": 852,
         "excerpt": "<section data-offline-equity-fallback=\"true\" className={`sd-panel ${at.panel} ${at.tight}`}>",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -141165,7 +141276,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 817,
+        "line": 863,
         "excerpt": "Retry Server Simulation {retryCount > 0 ? `(${retryCount})` : ''}",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145602,7 +145713,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "name": "EquityCalculatorPage",
-        "line": 336,
+        "line": 354,
         "references": 1,
         "exported": true,
         "defaultExport": true,

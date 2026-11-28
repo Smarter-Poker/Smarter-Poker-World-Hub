@@ -1091,6 +1091,8 @@ import './every-internal-link-reaches-a-page-before-merge.law.test.mjs';
 import './preflop-guest-save-prompt.law.test.mjs';
 import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
+import './client-bundles-never-import-node-crypto.law.test.mjs';
+import './the-equity-calculator-loads-its-engine-on-demand.law.test.mjs';
 import './the-build-compiles-in-a-worker.law.test.mjs';
 import './a-module-name-is-unique-without-its-case.law.test.mjs';
 import './the-mini-player-is-never-a-scroll-anchor.law.test.mjs';

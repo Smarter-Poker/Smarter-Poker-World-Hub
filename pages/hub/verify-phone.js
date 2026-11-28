@@ -32,7 +32,7 @@ import {
     getOrCreateClubArenaDeviceId,
     readPendingPromoSignupToken,
     rememberPromoSignupToken,
-} from '../../src/lib/promoCampaigns/promoSignupToken.mjs';
+} from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 
 const RESEND_COOLDOWN_S = 60;
 const DISMISS_KEY = 'phone_prompt_dismissed_at';

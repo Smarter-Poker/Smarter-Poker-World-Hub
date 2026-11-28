@@ -20,7 +20,7 @@ const hamburgerRegistry = read('src/config/hamburgerMenus.js');
 const footerRegistry = JSON.parse(read('src/config/world-footer-navigation.json'));
 const mobileBudget = JSON.parse(read('scripts/ci/mobile-budget.json'));
 
-test('mobile budgets cover exactly the twelve non-Social World roots', () => {
+test('mobile budgets cover exactly the twelve non-Social World roots and the Equity Calculator', () => {
   const expectedRoots = [
     '/hub/bankroll-manager',
     '/hub/marketplace',
@@ -35,8 +35,11 @@ test('mobile budgets cover exactly the twelve non-Social World roots', () => {
     '/hub/trivia',
     '/hub/video-library',
   ];
+  // Not a World root: it loads the Horse Brain engine on demand, and this row
+  // keeps it from shipping the engine before first paint again.
+  const extraRoutes = ['/hub/training/equity-calculator'];
 
-  assert.deepEqual(Object.keys(mobileBudget.routes).sort(), expectedRoots.sort());
+  assert.deepEqual(Object.keys(mobileBudget.routes).sort(), [...expectedRoots, ...extraRoutes].sort());
   assert.equal(mobileBudget.routes['/hub/social-media'], undefined);
 });
 
