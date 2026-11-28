@@ -911,7 +911,7 @@ export default function ManageHomeGamePage() {
               <button
                 type="button"
                 onClick={() => router.push(`/hub/commander/home-games/${id}`)}
-                aria-label={`Back To ${group?.name || 'Home Game'}`}
+                aria-label={`Back to ${group?.name || 'home game'}`}
                 className="cmd-btn cmd-btn-secondary px-4 h-11"
               >
                 View The Group
