@@ -142,8 +142,11 @@ export default function PlayerTournamentsHub() {
   const [myAlternates, setMyAlternates] = useState([]);
   const [filter, setFilter] = usePersistedState('sp-filters-commander-tournaments', 'all');
   const [message, setMessage] = useState(null); // { type: 'success'|'error', text: '' }
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
 
-  const { data: swrData, isLoading, mutate: refreshTournaments } = useSWR('/api/commander/tournaments?status=active', async (url) => {
+  // Gate SWR until mounted so swrLocalStorageProvider never hydrates ahead of SSR.
+  const { data: swrData, isLoading, mutate: refreshTournaments } = useSWR(mounted ? '/api/commander/tournaments?status=active' : null, async (url) => {
     const token = getAccessToken();
     // Every branch must expose .json(): the old catch fallback returned
     // { ok: false } with no json, so ONE failed /my request threw a TypeError
@@ -169,7 +172,7 @@ export default function PlayerTournamentsHub() {
     setMyAlternates(liveRegistrations.filter(r => r.status === 'alternate').map(r => r.tournament_id));
     return tourData?.data?.tournaments || tourData?.tournaments || [];
   });
-  const tournaments = swrData || [];
+  const tournaments = Array.isArray(swrData) ? swrData : [];
 
   const loadTournaments = () => refreshTournaments();
 

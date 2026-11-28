@@ -7,6 +7,7 @@
 
 import { motion } from 'framer-motion';
 import { openQuickSignup } from '../../seo/SmarterQuickSignupSheet';
+import { Z_INDEX } from '../../../lib/zIndexAuthority';
 
 export default function LogSignInPrompt({
   closeLogModal, router, signInScrim
@@ -27,9 +28,8 @@ export default function LogSignInPrompt({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        // Above the header (100) and bottom nav (90): fixed overlays
-        // render at z >= 900 (mobile standard).
-        zIndex: 1000,
+        // Above the fixed global header (10050) and the bottom nav.
+        zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
       }}
       {...signInScrim}
     >

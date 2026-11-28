@@ -4,7 +4,7 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  * Per DATABASE_SCHEMA.sql: commander_self_exclusions, commander_spending_limits
  */
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -99,8 +99,8 @@ export default function ResponsibleGamingPage() {
   const { checking: authChecking } = useRequireAuth('/hub/commander/responsible-gaming');
   useTrainingBus('responsible-gaming');
 
-  const { isLoading: loading, mutate: refreshSettings } = useSWR(
-    '/api/commander/responsible-gaming/limits',
+  const { data: swrData, isLoading: loading, mutate: refreshSettings } = useSWR(
+    authChecking ? null : '/api/commander/responsible-gaming/limits',
     async (url) => {
       const token = getAccessToken();
       if (!token) return null;
@@ -111,17 +111,24 @@ export default function ResponsibleGamingPage() {
       ]);
       if (!limRes.ok) throw new Error(`Request failed (${limRes.status})`);
       const [limData, exData] = await Promise.all([limRes.json(), exRes.json()]);
-      if (limData.success && limData.data?.limits) setLimits(limData.data.limits);
-      if (exData.success && exData.data?.exclusion) setActiveExclusion(exData.data.exclusion);
       // Background risk check
       if (limData.data?.player_id) {
         fetch(`/api/commander/responsible-gaming/check/${limData.data.player_id}`, { headers: h })
           .then(r => r.json()).then(cd => { if (cd.success) setRiskStatus(cd.data?.risk_level || null); })
           .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
       }
-      return limData;
+      return { limData, exData };
     }
   );
+
+  useEffect(() => {
+    if (swrData?.limData?.success && swrData.limData.data?.limits) {
+      setLimits(swrData.limData.data.limits);
+    }
+    if (swrData?.exData?.success && swrData.exData.data?.exclusion) {
+      setActiveExclusion(swrData.exData.data.exclusion);
+    }
+  }, [swrData]);
 
   async function handleSaveLimits(signal) {
     setSaving(true);

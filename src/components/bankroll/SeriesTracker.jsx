@@ -9,6 +9,7 @@ import BankrollHeaderAdd from './BankrollHeaderAdd';
 
 import { GRADIENTS, METAL } from './metalStyles';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { useFxRates } from './useFxRates';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePendingDeletes } from './usePendingDeletes';
 import { withoutHidden } from '../../lib/bankroll/pendingDeletes.mjs';
@@ -40,6 +41,9 @@ const CATEGORY_LABELS = {
 };
 
 function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshTrigger, openSeriesId, displayEUR = false }) {
+    // Memoised: subscribe so the one switch from the dated rate to today's ECB
+    // rate redraws every euro figure here (useFxRates.js).
+    useFxRates();
     const [activeSeries, setActiveSeries] = useState(null);
     const [completedSeries, setCompletedSeries] = useState([]);
     const [loadedSeriesEntries, setSeriesEntries] = useState([]);

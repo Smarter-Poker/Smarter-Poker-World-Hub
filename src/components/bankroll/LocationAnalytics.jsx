@@ -33,7 +33,7 @@ export default function LocationAnalytics({ entries = [], isLoading, displayEUR 
   const visible = all ? sorted : sorted.slice(0, 5);
   const max = visible.reduce((m, v) => Math.max(m, sort === 'sessions' ? v.count : Math.abs(v.net)), 1);
   return (
-    <section className={styles.card} aria-label="Venue Analytics">
+    <section className={styles.card} aria-label="Venue Analytics" aria-busy={Boolean(isLoading)}>
       <h3>
         <MapPin aria-hidden size={18} />
         Venue Analytics
@@ -46,7 +46,7 @@ export default function LocationAnalytics({ entries = [], isLoading, displayEUR 
         ))}
       </div>
       {isLoading ? (
-        <p className={styles.empty}>Loading Venue Results…</p>
+        <p role="status" className={styles.empty}>Loading Venue Results…</p>
       ) : !visible.length ? (
         <p className={styles.empty}>No Venue Data Yet</p>
       ) : (
