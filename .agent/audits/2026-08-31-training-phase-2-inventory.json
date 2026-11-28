@@ -49640,7 +49640,7 @@
         {
           "element": "link",
           "name": "Claim 30-Day VIP + 500 Diamonds",
-          "line": 680,
+          "line": 683,
           "handler": "() => dismiss('claim-vip')",
           "destination": "/hub/verify-phone?welcome=1",
           "type": null,
@@ -49650,7 +49650,7 @@
         {
           "element": "link",
           "name": "Launch 107 GTO Games",
-          "line": 688,
+          "line": 691,
           "handler": "() => dismiss('launch-training')",
           "destination": "/hub/training",
           "type": null,
@@ -49660,7 +49660,7 @@
         {
           "element": "button",
           "name": "Dismiss Account Unlocked Banner",
-          "line": 696,
+          "line": 699,
           "handler": "() => dismiss('dismiss')",
           "destination": null,
           "type": "button",
@@ -49670,7 +49670,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 760,
+          "line": 763,
           "handler": "() => markDay0Win(item.id)",
           "destination": "item.href",
           "type": null,
@@ -49680,7 +49680,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 822,
+          "line": 825,
           "handler": "() => dismiss(`gravity-${link.href}`)",
           "destination": "link.href",
           "type": null,
@@ -49690,7 +49690,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 869,
+          "line": 872,
           "handler": "handleCopyInviteLink",
           "destination": null,
           "type": "button",
@@ -49786,7 +49786,7 @@
         },
         {
           "name": "buildDay0ChecklistState",
-          "line": 310,
+          "line": 313,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -49794,7 +49794,7 @@
         },
         {
           "name": "resolveHubGravityLinks",
-          "line": 338,
+          "line": 341,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -49802,7 +49802,7 @@
         },
         {
           "name": "readLocalSavedSpotCount",
-          "line": 391,
+          "line": 394,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49810,7 +49810,7 @@
         },
         {
           "name": "readCompletedDay0Wins",
-          "line": 403,
+          "line": 406,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49818,7 +49818,7 @@
         },
         {
           "name": "hasStoredAuthSession",
-          "line": 415,
+          "line": 418,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49826,7 +49826,7 @@
         },
         {
           "name": "readStoredMemberIdentity",
-          "line": 420,
+          "line": 423,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49834,7 +49834,7 @@
         },
         {
           "name": "recordPendingSeoUnlock",
-          "line": 454,
+          "line": 457,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -49842,7 +49842,7 @@
         },
         {
           "name": "promotePendingSeoUnlock",
-          "line": 469,
+          "line": 472,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -49850,7 +49850,7 @@
         },
         {
           "name": "resolveWelcomeBody",
-          "line": 494,
+          "line": 497,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49858,7 +49858,7 @@
         },
         {
           "name": "SmarterUnlockedWelcomeBanner",
-          "line": 505,
+          "line": 508,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -49866,7 +49866,7 @@
         },
         {
           "name": "handleCopyInviteLink",
-          "line": 590,
+          "line": 593,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49874,7 +49874,7 @@
         },
         {
           "name": "markDay0Win",
-          "line": 612,
+          "line": 615,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -49882,7 +49882,7 @@
         },
         {
           "name": "dismiss",
-          "line": 633,
+          "line": 636,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -95467,11 +95467,11 @@
       "effectRef": "src/components/seo/SmarterQuickSignupSheet.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:680:1",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:683:1",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "link",
       "name": "Claim 30-Day VIP + 500 Diamonds",
-      "line": 680,
+      "line": 683,
       "handler": "() => dismiss('claim-vip')",
       "destination": "/hub/verify-phone?welcome=1",
       "type": null,
@@ -95480,11 +95480,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:688:2",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:691:2",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "link",
       "name": "Launch 107 GTO Games",
-      "line": 688,
+      "line": 691,
       "handler": "() => dismiss('launch-training')",
       "destination": "/hub/training",
       "type": null,
@@ -95493,11 +95493,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:696:3",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:699:3",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "button",
       "name": "Dismiss Account Unlocked Banner",
-      "line": 696,
+      "line": 699,
       "handler": "() => dismiss('dismiss')",
       "destination": null,
       "type": "button",
@@ -95506,11 +95506,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:760:4",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:763:4",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 760,
+      "line": 763,
       "handler": "() => markDay0Win(item.id)",
       "destination": "item.href",
       "type": null,
@@ -95519,11 +95519,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:822:5",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:825:5",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 822,
+      "line": 825,
       "handler": "() => dismiss(`gravity-${link.href}`)",
       "destination": "link.href",
       "type": null,
@@ -95532,11 +95532,11 @@
       "effectRef": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
     },
     {
-      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:869:6",
+      "id": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx:872:6",
       "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 869,
+      "line": 872,
       "handler": "handleCopyInviteLink",
       "destination": null,
       "type": "button",
@@ -133488,6 +133488,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "pages/freerolls.js",
           "pages/glossary/[term].js",
           "pages/hub/tournaments/this-weekend.js",
           "pages/hub/venues/[id].js",
@@ -133509,6 +133510,8 @@
           "src/components/seo/SmarterConversionCta.jsx",
           "src/components/seo/SmarterEngagedConversionPrompt.jsx",
           "src/components/seo/SmarterHandPasteTeaser.jsx",
+          "src/components/seo/SmarterLearnBridgeCard.jsx",
+          "src/components/seo/SmarterLocalGeoActionBar.jsx",
           "src/components/seo/SmarterMiniGtoDrill.jsx",
           "src/components/seo/SmarterSeoMasthead.jsx",
           "src/components/tools/CalculatorShareAndPresets.js"
@@ -133532,7 +133535,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "recordPendingSeoUnlock",
-        "line": 454,
+        "line": 457,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -133548,7 +133551,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "promotePendingSeoUnlock",
-        "line": 469,
+        "line": 472,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -133565,7 +133568,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "SmarterUnlockedWelcomeBanner",
-        "line": 505,
+        "line": 508,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -136425,6 +136428,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "pages/freerolls.js",
           "pages/glossary/[term].js",
           "pages/hub/tournaments/this-weekend.js",
           "pages/hub/venues/[id].js",
@@ -136436,6 +136440,7 @@
           "pages/rules/[slug].js",
           "pages/tools/embeds.js",
           "pages/tools/gto-leak-finder/index.js",
+          "pages/tools/odds/[matchup].js",
           "pages/tools/preflop-ranges/[position].js",
           "src/components/memory-games/PreflopGuestSavePrompt.jsx",
           "src/components/seo/Day0IntentRouter.jsx",
@@ -136444,6 +136449,8 @@
           "src/components/seo/SmarterEngagedConversionPrompt.jsx",
           "src/components/seo/SmarterGoogleOneTap.jsx",
           "src/components/seo/SmarterHandPasteTeaser.jsx",
+          "src/components/seo/SmarterLearnBridgeCard.jsx",
+          "src/components/seo/SmarterLocalGeoActionBar.jsx",
           "src/components/seo/SmarterMiniGtoDrill.jsx",
           "src/components/seo/SmarterQuickSignupSheet.jsx",
           "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
@@ -146201,6 +146208,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "pages/freerolls.js",
           "pages/glossary/[term].js",
           "pages/hub/tournaments/this-weekend.js",
           "pages/hub/venues/[id].js",
@@ -146222,6 +146230,8 @@
           "src/components/seo/SmarterConversionCta.jsx",
           "src/components/seo/SmarterEngagedConversionPrompt.jsx",
           "src/components/seo/SmarterHandPasteTeaser.jsx",
+          "src/components/seo/SmarterLearnBridgeCard.jsx",
+          "src/components/seo/SmarterLocalGeoActionBar.jsx",
           "src/components/seo/SmarterMiniGtoDrill.jsx",
           "src/components/seo/SmarterSeoMasthead.jsx",
           "src/components/tools/CalculatorShareAndPresets.js"
@@ -146245,7 +146255,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "recordPendingSeoUnlock",
-        "line": 454,
+        "line": 457,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -146261,7 +146271,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "promotePendingSeoUnlock",
-        "line": 469,
+        "line": 472,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -146278,7 +146288,7 @@
       {
         "file": "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "name": "SmarterUnlockedWelcomeBanner",
-        "line": 505,
+        "line": 508,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -149138,6 +149148,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "pages/freerolls.js",
           "pages/glossary/[term].js",
           "pages/hub/tournaments/this-weekend.js",
           "pages/hub/venues/[id].js",
@@ -149149,6 +149160,7 @@
           "pages/rules/[slug].js",
           "pages/tools/embeds.js",
           "pages/tools/gto-leak-finder/index.js",
+          "pages/tools/odds/[matchup].js",
           "pages/tools/preflop-ranges/[position].js",
           "src/components/memory-games/PreflopGuestSavePrompt.jsx",
           "src/components/seo/Day0IntentRouter.jsx",
@@ -149157,6 +149169,8 @@
           "src/components/seo/SmarterEngagedConversionPrompt.jsx",
           "src/components/seo/SmarterGoogleOneTap.jsx",
           "src/components/seo/SmarterHandPasteTeaser.jsx",
+          "src/components/seo/SmarterLearnBridgeCard.jsx",
+          "src/components/seo/SmarterLocalGeoActionBar.jsx",
           "src/components/seo/SmarterMiniGtoDrill.jsx",
           "src/components/seo/SmarterQuickSignupSheet.jsx",
           "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"

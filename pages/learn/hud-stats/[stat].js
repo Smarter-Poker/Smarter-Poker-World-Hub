@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   HUD_STATS,
   HUD_STATS_AS_OF,
@@ -197,6 +198,12 @@ export default function PokerHudStatDetailPage({ statData, allStats = [] }) {
             ))}
           </div>
         </section>
+        <SmarterLearnBridgeCard
+          clusterType="hud-stats"
+          slug={statData.slug}
+          label={statData.name || statData.h1}
+          redirectPath={canonicalPath}
+        />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-hud-stat-${statData.slug}`}

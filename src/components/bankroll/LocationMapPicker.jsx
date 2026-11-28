@@ -17,6 +17,7 @@
 
 import { GRADIENTS, METAL } from './metalStyles';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 export default function LocationMapPicker({ initialLat, initialLng, onConfirm, onClose }) {
     const mapRef = useRef(null);
@@ -256,7 +257,7 @@ const styles = {
         position: 'fixed',
         inset: 0,
         background: 'rgba(0,0,0,0.85)',
-        zIndex: 10000,
+        zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

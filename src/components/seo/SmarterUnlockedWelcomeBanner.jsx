@@ -305,6 +305,9 @@ const UNLOCK_COPY_MAP = {
   'engaged-venues': 'Live Poker Room Alerts, Saved Cardrooms & Tournament Schedules Are Now Active.',
   'engaged-seo': 'Your Free Smarter.Poker Account Is Active With Full Tools, Ranges & Live Room Tracking.',
   'hand-paste-teaser': 'Your Pasted Hand Is Saved To Cloud - Continue Your Multi-Street GTO Breakdown Free.',
+  'freeroll-reminder': 'Your Daily Freeroll Start Reminder Is Saved - Join The Next Free Event In Club Arena.',
+  'local-pnm-geo': 'Your Local Poker Room Directory Alerts & Live Session Tracker Are Now Active.',
+  'learn-bridge-save': 'Your Poker Strategy Guide Is Saved To Cloud - Practice This Concept In 107 Free GTO Games.',
 };
 
 export function buildDay0ChecklistState({ savedSpotCount = 0, completedIds = [] } = {}) {
