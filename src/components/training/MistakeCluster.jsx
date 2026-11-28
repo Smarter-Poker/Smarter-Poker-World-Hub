@@ -5,6 +5,7 @@
  */
 
 import React, { useMemo } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 export default function MistakeCluster({ progressData = [] }) {
     const clusters = useMemo(() => {
@@ -84,7 +85,7 @@ export default function MistakeCluster({ progressData = [] }) {
                                 borderRadius: 4
                             }} />
                         </div>
-                        <div style={styles.mistakeLabel}>{cluster.mistakes} Mistakes Recorded</div>
+                        <div style={styles.mistakeLabel}>{countLabel(cluster.mistakes, 'Mistake')} Recorded</div>
                     </div>
                 ))}
             </div>

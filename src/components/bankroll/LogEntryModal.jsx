@@ -24,6 +24,7 @@ import {
 } from '../../lib/bankroll/entryCurrency.mjs';
 import EntryCurrencyFields from './EntryCurrencyFields';
 import LedgerEntryHistory from './LedgerEntryHistory';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 // Clean SmarterPoker-style categories (no emojis)
 const CATEGORIES = [
@@ -1720,7 +1721,7 @@ const styles = {
     // At 1000 the sheet slid under the header: once the Log Session step
     // grew taller (the Club Arena sessions panel, #3294) its title and Close
     // sat beneath the header on a 720px-tall desktop and could not be clicked.
-    zIndex: 10100,
+    zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
     padding: 20,
   },
   modal: {

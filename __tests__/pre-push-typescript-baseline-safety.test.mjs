@@ -18,7 +18,9 @@ test('TypeScript pre-push comparison is safe when Husky invokes a shell wrapper'
   const hook = await readFile(hookUrl, 'utf8');
 
   assert.doesNotMatch(hook, /<\(\s*(?:echo|printf)/);
-  assert.match(hook, /grep -Fqx "\$error_line"/);
+  // Compared by "file(line,col): error TSnnnn" key (2026-11-28): tsc prints
+  // the same error's truncated union differently from run to run.
+  assert.match(hook, /grep -Fqx "\$error_key"/);
 });
 
 // Execute the maintained guard against actual isolated Git candidates. Git

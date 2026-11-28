@@ -22,6 +22,7 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // TRAIN-WIRE-EMPTY-3a — adoption: shared empty-state primitive
 
 const MOOD_OPTIONS = [
@@ -474,7 +475,7 @@ export default function SessionNotesPage() {
                     onClick={exportNotes}
                     className={`sd-button ${st.block}`}
                   >
-                    Download {filtered.length} Notes As CSV
+                    Download {countLabel(filtered.length, 'Note')} As CSV
                   </motion.button>
                 )}
               </section>

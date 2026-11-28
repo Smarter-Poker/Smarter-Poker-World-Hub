@@ -93,6 +93,7 @@ import {
     computeSurvivingRangeFunnel,
     evaluateTiltAndDecisionPacingGuard,
 } from '../../../lib/training/trainingPresets.mjs';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const soundManager = typeof window !== 'undefined'
     ? new PokerSoundManager()
@@ -6772,7 +6773,7 @@ function UniversalDynamicTable({
                             }}
                         >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 900, color: '#86daff' }}>
-                                <span>{`On-Felt Sitting Hand History (${sessionHandHistoryLog.length} Hands · Button Seat: ${dealerButtonSeat})`}</span>
+                                <span>{`On-Felt Sitting Hand History (${countLabel(sessionHandHistoryLog.length, 'Hand')} · Button Seat: ${dealerButtonSeat})`}</span>
                                 <span>{`Rule: ${activeTableRule.toUpperCase()}`}</span>
                             </div>
                             {sessionHandHistoryLog.slice(0, 6).map((hItem) => (

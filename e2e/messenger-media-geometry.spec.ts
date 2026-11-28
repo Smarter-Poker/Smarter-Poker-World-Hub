@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import type { ComponentType } from 'react';
 import * as messageMedia from '../src/lib/messenger/messageMedia.mjs';
 import * as liveInvite from '../src/lib/messenger/liveInvite.mjs';
 import * as callReceipt from '../src/lib/messenger/callReceipt.mjs';
@@ -31,7 +32,9 @@ function loadMessageBubble() {
             esModuleInterop: true,
         },
     }).outputText;
-    const mod = { exports: {} };
+    // The transpiled CommonJS module fills `exports` at runtime; type the one
+    // export this spec renders so `mod.exports.MessageBubble` is not `{}`.
+    const mod: { exports: { MessageBubble?: ComponentType<Record<string, unknown>> } } = { exports: {} };
     const Nothing = () => null;
     new Function('require', 'module', 'exports', code)((name: string) => ({
         './MediaViewer': { __esModule: true, default: Nothing, ATTACHMENT_ATTRIBUTE: 'data-message-attachment' },

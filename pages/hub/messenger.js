@@ -46,7 +46,7 @@ import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, messengerOperationMessage,
     mergeMessengerPendingMessages, reconcileMessengerMessage, acknowledgeMessengerSend,
     performMessengerSend, saveMessengerSendOperation } from '../../src/lib/messengerSendOperation.mjs';
-import { dockFailureText } from '../../src/components/messenger/dock/messengerDock.mjs';
+import { dockFailureText } from '../../src/components/messenger/dock/dockState.mjs';
 
 
 // JarvisMessengerWidget's dynamic import was removed 2026-08-21: it was

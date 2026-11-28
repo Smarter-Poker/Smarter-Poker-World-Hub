@@ -16,6 +16,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   PLAYER_ARCHETYPES,
   PLAYER_TYPES_AS_OF,
@@ -293,6 +294,12 @@ export default function PokerPlayerTypeDetailPage({ archetype, allArchetypes = [
             ))}
           </div>
         </section>
+        <SmarterLearnBridgeCard
+          clusterType="player-types"
+          slug={archetype.slug}
+          label={archetype.name || archetype.h1}
+          redirectPath={canonicalPath}
+        />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-player-type-${archetype.slug}`}
