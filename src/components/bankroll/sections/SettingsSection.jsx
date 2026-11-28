@@ -9,6 +9,7 @@ import layout from '../../../../styles/BankrollManager.module.css';
 import { eurRateNote } from '../../../lib/bankroll/currencyUtils';
 import { styles } from './bankrollPageStyles';
 import { lazySection } from './lazySection';
+import { useFxRates } from '../useFxRates';
 
 const BankrollDataTools = lazySection(() => import('../BankrollDataTools'));
 
@@ -16,6 +17,7 @@ export default function SettingsSection({
   goToSection, haptic, preferences, setShowVenueModal, updatePreference,
   userId
 }) {
+  const fxRates = useFxRates();
   return (
     <div className={`sd-panel ${layout.panel}`}>
       <h2 className="sd-section-title">Bankroll Settings</h2>
@@ -25,7 +27,7 @@ export default function SettingsSection({
           <span style={{ minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: 14, color: '#fff' }}>Display EUR</span>
             <span style={styles.settingHint}>Show Bankroll Results, Balances, Totals And Averages In Euros.</span>
-            <span data-testid="eur-rate-note" style={styles.settingHint}>{eurRateNote()}</span>
+            <span data-testid="eur-rate-note" style={styles.settingHint}>{eurRateNote(fxRates)}</span>
           </span>
           <input type="checkbox" checked={Boolean(preferences.currencyEUR)} onChange={(e) => updatePreference('currencyEUR', e.target.checked)} style={styles.settingCheck} />
         </label>

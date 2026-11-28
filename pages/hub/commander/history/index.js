@@ -93,7 +93,7 @@ export default function PlayerHistoryPage() {
 
   // SWR-backed session history - re-fetches when filter changes
   const { data: swrData, isLoading: loading } = useSWR(
-    `/api/commander/sessions?period=${filter}`,
+    authChecking ? null : `/api/commander/sessions?period=${filter}`,
     async (url) => {
       // 2026-07-25 audit fix: the Bearer header was already present here (the
       // API now uses it to scope results to the caller); this fix stops sending

@@ -71,10 +71,12 @@
   cursor: default;
 }
 
+/* z-index is Z_INDEX.ABOVE_GLOBAL_HEADER (src/lib/zIndexAuthority.js): above the
+   fixed global header (10050), below the toasts. Law test pins the value. */
 .scrim {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 10100;
   background: rgba(0, 0, 0, 0.7);
   display: flex;
   align-items: flex-end;

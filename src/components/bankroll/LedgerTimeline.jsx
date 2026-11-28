@@ -242,7 +242,6 @@ function EntryRow({ entry, index, onEdit: editHandler, onDelete: deleteHandler, 
           <button
             type="button"
             aria-label="Entry Actions"
-            aria-haspopup="menu"
             aria-expanded={menuOpen ? 'true' : 'false'}
             style={styles.menuButton}
             onClick={(e) => { e.stopPropagation(); setMenuOpen(!menuOpen); setConfirmDelete(false); }}
@@ -252,14 +251,18 @@ function EntryRow({ entry, index, onEdit: editHandler, onDelete: deleteHandler, 
           <AnimatePresence>
             {menuOpen && (
               <motion.div
+                role="group"
+                aria-label="Entry Actions"
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 style={styles.actionMenu}
                 onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => { if (e.key === 'Escape') { setMenuOpen(false); setConfirmDelete(false); } }}
               >
                 {onEdit && (
                   <button
+                    type="button"
                     style={styles.actionItem}
                     onClick={() => { onEdit(entry); setMenuOpen(false); }}
                   >
@@ -268,6 +271,7 @@ function EntryRow({ entry, index, onEdit: editHandler, onDelete: deleteHandler, 
                 )}
                 {onDelete && (
                   <button
+                    type="button"
                     style={{ ...styles.actionItem, color: confirmDelete ? '#fff' : '#ef4444', background: confirmDelete ? '#ef4444' : 'transparent' }}
                     onClick={handleDelete}
                   >
@@ -286,7 +290,7 @@ function EntryRow({ entry, index, onEdit: editHandler, onDelete: deleteHandler, 
 export default function LedgerTimeline({ entries, isLoading, onEdit, onDelete, displayEUR = false }) {
   if (isLoading) {
     return (
-      <div style={styles.loadingContainer}>
+      <div role="status" aria-busy="true" aria-label="Loading Recent Activity" style={styles.loadingContainer}>
         {[1, 2, 3, 4].map((i) => (
           <div key={i} style={styles.loadingRow}>
             <div style={styles.loadingIcon} />
