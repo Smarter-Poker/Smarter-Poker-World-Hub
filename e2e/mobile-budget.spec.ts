@@ -167,6 +167,9 @@ for (const route of ROUTES) {
     }
 
     test.info().annotations.push({ type: 'budget', description: JSON.stringify({ route, jsKb, ...metrics }) });
+    // One line per route on every run, pass or fail, so the job log shows how
+    // much headroom each root has left before a change pushes it over.
+    console.log(`[mobile-budget] ${route} js ${jsKb}/${budget.jsKb}KB (${Math.round((jsKb / budget.jsKb) * 100)}%) lcp ${Math.round(metrics.lcp)}/${budget.lcpMs}ms (${Math.round((metrics.lcp / budget.lcpMs) * 100)}%)`);
 
     expect(metrics.overflow, `${route} scrolls sideways by ${metrics.overflow}px`).toBeLessThanOrEqual(0);
     // A miss names the heaviest scripts, so the log says what to cut.
