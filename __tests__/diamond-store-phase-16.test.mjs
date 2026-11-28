@@ -675,7 +675,7 @@ test('marketplace Diamond requests prove durable identity before every financial
     read('src/components/store/MerchStore.jsx'),
     read('pages/hub/club-shop/[itemId].js'),
     read('src/components/store/DiamondWalletModal.jsx'),
-    read('pages/hub/memory-games.js'),
+    read('src/components/memory-games/PreflopVipUpsell.jsx'),
   ]);
   const section = (source, startMarker, endMarker) => {
     const start = source.indexOf(startMarker);

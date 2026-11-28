@@ -83,7 +83,8 @@ test('query commands preserve authorization gates and meaningful empty states', 
   const taxModal = readFileSync(join(ROOT, 'src/components/bankroll/TaxSummaryModal.jsx'), 'utf8');
 
   assert.match(bankroll, /requestedView === 'log-session'[\s\S]*void handleLogClick\(\)/);
-  assert.match(bankroll, /if \(!guardAction\(\)\) return/);
+  // Logging is free (bankrollAccess.mjs); Pro sections keep their gate.
+  assert.match(bankroll, /if \(bankrollSectionNeedsPro\(sectionId\) && !guardAction\(\)\) return/);
   assert.match(bankroll, /bankrollInitialized === false[\s\S]*setShowStartingBankroll\(true\)/);
   assert.match(bankroll, /const closeLogModal = useCallback/);
   assert.match(bankroll, /delete nextQuery\.view/);

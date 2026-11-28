@@ -602,6 +602,13 @@ export function persistHandPasteSpot(parsed, { redirectPath = '/tools', storage 
     const filtered = existing.filter((item) => item && item.id !== entry.id);
     const next = [entry, ...filtered].slice(0, MAX_SAVED_SPOTS);
     store.setItem(HAND_PASTE_SAVED_SPOTS_KEY, JSON.stringify(next));
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('sp:saved-spots-updated', { detail: { count: next.length, id: entry.id } }));
+      } catch (_) {
+        /* non-blocking */
+      }
+    }
     return entry;
   } catch (_) {
     return null;
@@ -690,10 +697,49 @@ export default function SmarterHandPasteTeaser({
       context,
       redirect_path: redirectPath,
     });
+    let hasAuthToken = false;
+    try {
+      const storage = typeof window !== 'undefined' ? window.localStorage : null;
+      if (storage) {
+        const rawAuth = storage.getItem('smarter-poker-auth');
+        if (rawAuth) {
+          const parsedAuth = JSON.parse(rawAuth);
+          if (parsedAuth && (parsedAuth.access_token || parsedAuth.user)) hasAuthToken = true;
+        }
+        if (!hasAuthToken && typeof storage.length === 'number') {
+          for (let i = 0; i < storage.length; i += 1) {
+            const k = storage.key(i);
+            if (k && /^sb-.*-auth-token$/.test(k)) {
+              const sbRaw = storage.getItem(k);
+              if (sbRaw && sbRaw !== '{}' && sbRaw !== 'null') {
+                hasAuthToken = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {
+      hasAuthToken = false;
+    }
+    if (hasAuthToken) {
+      import('./SmarterUnlockedWelcomeBanner')
+        .then((mod) => {
+          if (typeof mod?.syncGuestSavedSpotsToCloud === 'function') {
+            return mod.syncGuestSavedSpotsToCloud();
+          }
+          return false;
+        })
+        .catch(() => {});
+      if (typeof window !== 'undefined' && window.location) {
+        window.location.assign('/hub/training');
+      }
+      return;
+    }
     const heroSummary = result?.heroCards?.length ? result.heroCards.join(' ') : 'Your Hand';
     const boardSummary = result?.boardCards?.length ? ` On ${result.boardCards.join(' ')}` : '';
     openQuickSignup({
-      unlockKey: 'solver-matrix',
+      unlockKey: 'hand-paste-teaser',
       source: 'hand-paste-teaser',
       redirectPath,
       eyebrow: 'Free Multi-Street GTO Breakdown',

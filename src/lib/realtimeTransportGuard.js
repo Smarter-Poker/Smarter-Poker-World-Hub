@@ -351,6 +351,21 @@ export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce } = 
         };
     }
 
+    if (typeof client.removeAllChannels === 'function') {
+        const origRemoveAllChannels = client.removeAllChannels.bind(client);
+        client.removeAllChannels = function guardedRemoveAllChannels() {
+            try {
+                const res = origRemoveAllChannels();
+                if (res && typeof res.catch === 'function') {
+                    return res.catch(() => []);
+                }
+                return res;
+            } catch {
+                return Promise.resolve([]);
+            }
+        };
+    }
+
     Object.defineProperty(client, HARDENED_CLIENT, {
         value: { markDegraded, getDegradedError: () => degradedError },
         enumerable: false,
