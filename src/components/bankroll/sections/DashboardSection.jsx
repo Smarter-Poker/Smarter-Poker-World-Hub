@@ -20,6 +20,7 @@ import BankrollTrendChart from '../BankrollTrendChart';
 import { CATEGORY_LABELS } from './bankrollPageConstants';
 import { styles } from './bankrollPageStyles';
 import { lazySection } from './lazySection';
+import { Z_INDEX } from '../../../lib/zIndexAuthority';
 
 const ClubArenaSessionsPrompt = dynamic(() => import('../ClubArenaSessions').then((m) => m.ClubArenaSessionsPrompt), { ssr: false });
 const HistoricalComparison = lazySection(() => import('../HistoricalComparison'));
@@ -594,7 +595,7 @@ export default function DashboardSection({
             bottom: 0,
             background: 'rgba(0, 0, 0, 0.85)',
             backdropFilter: 'blur(6px)',
-            zIndex: 9999,
+            zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
