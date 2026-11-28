@@ -32,6 +32,8 @@
  *   });
  */
 
+import { diversifyQuestionArchetypes } from './trivia/diversifyQuestionArchetypes.mjs';
+
 // ═══════════════════════════════════════════════════════════════════════════
 // CONSTANTS
 // ═══════════════════════════════════════════════════════════════════════════
@@ -452,6 +454,23 @@ export function filterAndShuffle(questions, excludeIds, minFallback = 10, opts =
 
     shuffleInPlace(unseen);
 
+    const shouldDiversify = opts.diversify !== false && opts.mode !== 'daily';
+
+    const diversifyWithinBuckets = (list, keyFn) => {
+        if (!shouldDiversify || list.length <= 1) return list;
+        const buckets = new Map();
+        for (const item of list) {
+            const key = keyFn(item);
+            if (!buckets.has(key)) buckets.set(key, []);
+            buckets.get(key).push(item);
+        }
+        const out = [];
+        for (const group of buckets.values()) {
+            out.push(...diversifyQuestionArchetypes(group, group.length));
+        }
+        return out;
+    };
+
     // Presentation transforms are applied WITHIN each degradation tier, never
     // across tiers — otherwise a quality or difficulty sort would pull
     // recently-seen questions back ahead of unseen ones.
@@ -467,7 +486,17 @@ export function filterAndShuffle(questions, excludeIds, minFallback = 10, opts =
                 (DIFFICULTY_ORDER[a?.difficulty] ?? 1) - (DIFFICULTY_ORDER[b?.difficulty] ?? 1)
             );
         }
-        return out;
+        if (!shouldDiversify || out.length <= 1) return out;
+        if (opts.difficultyCurve && opts.preferHighQuality) {
+            return diversifyWithinBuckets(out, q => `${DIFFICULTY_ORDER[q?.difficulty] ?? 1}:${q.quality_score ?? 5}`);
+        }
+        if (opts.difficultyCurve) {
+            return diversifyWithinBuckets(out, q => DIFFICULTY_ORDER[q?.difficulty] ?? 1);
+        }
+        if (opts.preferHighQuality) {
+            return diversifyWithinBuckets(out, q => q.quality_score ?? 5);
+        }
+        return diversifyQuestionArchetypes(out, out.length);
     };
 
     const wanted = Number.isFinite(minFallback) && minFallback > 0 ? minFallback : 0;
@@ -482,7 +511,17 @@ export function filterAndShuffle(questions, excludeIds, minFallback = 10, opts =
             `[triviaQuestionLoader] only ${result.length} unseen questions available for a request of ${wanted}; ` +
             'replaying oldest-seen questions to fill the gap.'
         );
-        result = result.concat(oldestFirst);
+        if (shouldDiversify && oldestFirst.length > 1) {
+            const shortfall = wanted - result.length;
+            const windowSize = Math.min(oldestFirst.length, Math.max(shortfall * 2, 20));
+            const diversifiedWindow = diversifyQuestionArchetypes(
+                oldestFirst.slice(0, windowSize),
+                windowSize
+            );
+            result = result.concat(diversifiedWindow, oldestFirst.slice(windowSize));
+        } else {
+            result = result.concat(oldestFirst);
+        }
     }
 
     // Pool-health emergency ladder — but NEVER resurrect quarantined
@@ -497,7 +536,12 @@ export function filterAndShuffle(questions, excludeIds, minFallback = 10, opts =
             `[triviaQuestionLoader] pool exhausted above quality floor (${result.length}/${wanted}); ` +
             'falling back to below-floor (but never quarantined) questions.'
         );
-        result = result.concat(shuffleInPlace(emergencyPool));
+        const emergencyShuffled = shuffleInPlace(emergencyPool);
+        result = result.concat(
+            shouldDiversify && emergencyShuffled.length > 1
+                ? diversifyQuestionArchetypes(emergencyShuffled, emergencyShuffled.length)
+                : emergencyShuffled
+        );
     }
 
     return result;
@@ -609,7 +653,10 @@ export async function loadQuestionsForUser(supabase, opts = {}) {
         preferHighQuality = false,
         difficultyCurve = false,
         sessionExcludeIds,
+        mode,
+        diversify = true,
     } = opts;
+    const shouldDiversify = diversify !== false && mode !== 'daily';
     const pageSize = Number.isFinite(opts.pageSize) && opts.pageSize > 0
         ? opts.pageSize
         : Math.max(200, count * 5);
@@ -623,7 +670,10 @@ export async function loadQuestionsForUser(supabase, opts = {}) {
                 p_count: count,
             });
             if (!error && Array.isArray(data) && data.length >= count) {
-                return { questions: data.slice(0, count), excludeIds: [], degraded: false, historyOk: true };
+                const selected = shouldDiversify
+                    ? diversifyQuestionArchetypes(data, count)
+                    : data.slice(0, count);
+                return { questions: selected, excludeIds: [], degraded: false, historyOk: true };
             }
         } catch (_e) {
             // RPC absent (PGRST202) or signature mismatch — fall through.
@@ -647,6 +697,8 @@ export async function loadQuestionsForUser(supabase, opts = {}) {
         preferHighQuality,
         difficultyCurve,
         sessionExcludeIds,
+        mode,
+        diversify: shouldDiversify,
     });
 
     const questions = ordered.slice(0, count);

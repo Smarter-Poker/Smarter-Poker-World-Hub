@@ -445,6 +445,12 @@
       "sha256": "87d74032ec258c6c6f66c8349d0e7627a9a5804c645bd6343fa7fa281dbdb857",
       "installedVersion": "20261128191500",
       "installedName": "trivia_deep_poker_evaluator_audit"
+    },
+    {
+      "path": "supabase/migrations/20261128210000_trivia_phase7_final_bank_perfection.sql",
+      "sha256": "21241ab628001043c57b0c23e42f0c1d851d7845c3a754cd3e9af23a72789629",
+      "installedVersion": "20261128210000",
+      "installedName": "trivia_phase7_final_bank_perfection"
     }
   ]
 }

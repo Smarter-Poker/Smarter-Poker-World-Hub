@@ -5,6 +5,7 @@ import {
     tokenizePokerCardText,
 } from '../../lib/trivia/pokerCardText.mjs';
 import PokerCardSvg from './PokerCardSvg';
+import TriviaSpotContextBar from './TriviaSpotContextBar';
 
 function renderCardGraphic(token, key, size = 'hero', extraClass = '') {
     const dims = size === 'board' || size === 'hole'
@@ -155,6 +156,7 @@ export default function TriviaCardText({
         const boardAlt = parsed.boardCards.map((c) => `${c.rank} Of ${c.label || c.suit}`).join(', ');
         return (
             <span className="trivia-q-structured" data-structured-question="true">
+                <TriviaSpotContextBar text={raw} />
                 {setupLineTokens.length > 0 ? (
                     <span className="trivia-q-line trivia-q-line--setup">
                         {setupLineTokens.map((lineTokens, lineIdx) => (
