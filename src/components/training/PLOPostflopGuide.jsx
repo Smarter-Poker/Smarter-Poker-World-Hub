@@ -51,7 +51,7 @@ export default function PLOPostflopGuide() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: t.color, marginBottom: 8 }}>{t.icon} {t.title}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{t.detail}</p>
         <div style={{ display: 'grid', gap: 8 }}>

@@ -124,15 +124,15 @@ export const activeRingVariants: Variants = {
     inactive: {
         opacity: 0,
         scale: 0.9,
-        boxShadow: '0 0 0 0 rgba(245, 158, 11, 0)',
+        boxShadow: '0 0 0 0 rgba(56, 189, 248, 0)',
     },
     active: {
         opacity: 1,
         scale: 1,
         boxShadow: [
-            '0 0 0 0 rgba(245, 158, 11, 0.8)',
-            '0 0 20px 10px rgba(245, 158, 11, 0.4)',
-            '0 0 0 0 rgba(245, 158, 11, 0)'
+            '0 0 0 0 rgba(56, 189, 248, 0.8)',
+            '0 0 20px 10px rgba(56, 189, 248, 0.4)',
+            '0 0 0 0 rgba(56, 189, 248, 0)'
         ],
         transition: {
             boxShadow: {
@@ -456,10 +456,10 @@ export function AnimatedDealerButton({
                 marginLeft: '-16px',
                 marginTop: '-16px',
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #FFD700, #FFA500)',
+                background: 'linear-gradient(135deg, #86daff, #38bdf8)',
                 border: '3px solid #fff',
                 boxShadow: `
-                    0 0 15px rgba(255, 215, 0, 0.6),
+                    0 0 15px rgba(134, 218, 255, 0.6),
                     0 4px 12px rgba(0,0,0,0.3)
                 `,
                 display: 'flex',
@@ -495,7 +495,7 @@ export function ActivePlayerRing({ isActive, size = 80 }: ActivePlayerRingProps)
                 width: size,
                 height: size,
                 borderRadius: '50%',
-                border: '3px solid #f59e0b',
+                border: '3px solid #38bdf8',
                 pointerEvents: 'none',
                 left: '50%',
                 top: '50%',

@@ -56,7 +56,7 @@ export default function TournamentLifecycle() {
       </div>
 
       <motion.div key={stageIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 24 }}>{stage.icon}</span>

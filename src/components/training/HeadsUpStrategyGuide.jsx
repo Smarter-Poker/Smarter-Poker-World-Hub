@@ -58,7 +58,7 @@ function HeadsUpStrategyGuide() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Heads-Up Strategy</h3>
 
         <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
@@ -86,7 +86,7 @@ function HeadsUpStrategyGuide() {
         </div>
 
         {/* HU Ranges summary */}
-        <div style={{ padding: 10, background: 'rgba(139,92,246,0.06)', borderRadius: 8, border: '1px solid rgba(139,92,246,0.12)' }}>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250, 0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 8 }}>HU Range Summary</div>
           {RANGES_HU.map(r => (
             <div key={r.position} style={{ marginBottom: 6 }}>

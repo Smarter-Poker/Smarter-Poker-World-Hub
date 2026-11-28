@@ -162,7 +162,7 @@ function RangeMemorizationDrill() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#10b981' }}>Range Memorization Drill</h3>
           <button
@@ -206,7 +206,7 @@ function RangeMemorizationDrill() {
         {/* Hand Display */}
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <div style={{
-            display: 'inline-block', padding: '30px 50px', borderRadius: 16,
+            display: 'inline-block', padding: '30px 50px', borderRadius: 0,
             background: result ? (result.correct ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)') : 'rgba(255,255,255,0.05)',
             border: `2px solid ${result ? (result.correct ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.4)') : 'rgba(255,255,255,0.1)'}`,
           }}>
@@ -242,7 +242,7 @@ function RangeMemorizationDrill() {
               onClick={nextHand}
               style={{
                 padding: '14px 40px', borderRadius: 10, border: 'none', fontSize: 16, fontWeight: 700,
-                cursor: 'pointer', background: '#8b5cf6', color: '#fff',
+                cursor: 'pointer', background: '#60a5fa', color: '#fff',
               }}
             >Next Hand →</button>
           ) : (

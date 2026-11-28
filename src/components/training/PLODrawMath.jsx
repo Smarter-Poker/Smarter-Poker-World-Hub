@@ -39,7 +39,7 @@ export default function PLODrawMath() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         PLO Draw Mathematics
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Calculate Outs, Equity, And Wraps In Omaha.</p>
@@ -56,10 +56,10 @@ export default function PLODrawMath() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: d.color }}>{d.icon} {d.name}</span>
-          <span style={{ padding: '4px 10px', borderRadius: 20, background: `${d.color}20`, fontSize: 13, fontWeight: 800, color: d.color }}>{d.outs} Outs</span>
+          <span style={{ padding: '4px 10px', borderRadius: 0, background: `${d.color}20`, fontSize: 13, fontWeight: 800, color: d.color }}>{d.outs} Outs</span>
         </div>
         <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, marginBottom: 10, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: d.color }}>{d.example}</div>

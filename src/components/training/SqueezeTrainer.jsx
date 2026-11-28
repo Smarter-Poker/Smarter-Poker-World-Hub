@@ -88,15 +88,15 @@ function SqueezeTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Squeeze Trainer</h3>
           <div style={{ display: 'flex', gap: 8 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'rgba(255,255,255,0.6)', cursor: 'pointer' }}>
-              <input type="checkbox" checked={quizMode} onChange={e => { setQuizMode(e.target.checked); setGuess(null); }} style={{ accentColor: '#7c3aed' }} />Quiz
+              <input type="checkbox" checked={quizMode} onChange={e => { setQuizMode(e.target.checked); setGuess(null); }} style={{ accentColor: '#1d8fe0' }} />Quiz
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'rgba(255,255,255,0.6)', cursor: 'pointer' }}>
-              <input type="checkbox" checked={showRanges} onChange={e => setShowRanges(e.target.checked)} style={{ accentColor: '#7c3aed' }} />Ranges
+              <input type="checkbox" checked={showRanges} onChange={e => setShowRanges(e.target.checked)} style={{ accentColor: '#1d8fe0' }} />Ranges
             </label>
           </div>
         </div>
@@ -106,14 +106,14 @@ function SqueezeTrainer() {
           {SQUEEZE_SPOTS.map(s => (
             <button key={s.id} onClick={() => { setSelectedId(s.id); setGuess(null); }} style={{
               padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedId === s.id ? '#7c3aed' : 'rgba(255,255,255,0.06)',
+              background: selectedId === s.id ? '#1d8fe0' : 'rgba(255,255,255,0.06)',
               color: selectedId === s.id ? '#fff' : 'rgba(255,255,255,0.7)', border: 'none',
             }}>{s.name}</button>
           ))}
         </div>
 
         {/* Spot Header */}
-        <div style={{ padding: 14, background: 'rgba(124,58,237,0.06)', borderRadius: 10, border: '1px solid rgba(124,58,237,0.15)', marginBottom: 16 }}>
+        <div style={{ padding: 14, background: 'rgba(96, 165, 250,0.06)', borderRadius: 10, border: '1px solid rgba(96, 165, 250,0.15)', marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
             <span style={{ fontSize: 14, fontWeight: 700, color: '#86daff' }}>{spot.name}</span>
             <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>{spot.stackDepth}</span>
@@ -135,7 +135,7 @@ function SqueezeTrainer() {
               {freqBrackets.map(b => (
                 <button key={b} onClick={() => setGuess(b)} style={{
                   padding: '8px 16px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 700,
-                  cursor: 'pointer', background: 'rgba(124,58,237,0.1)', color: '#7c3aed',
+                  cursor: 'pointer', background: 'rgba(96, 165, 250,0.1)', color: '#1d8fe0',
                 }}>{b}</button>
               ))}
             </div>

@@ -57,7 +57,7 @@ export default function MergeRangeGuide() {
               {rangeType.visual.value > 10 && 'Value'}
             </motion.div>
             <motion.div initial={{ width: 0 }} animate={{ width: `${rangeType.visual.medium}%` }}
-              style={{ background: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
+              style={{ background: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
               {rangeType.visual.medium > 10 && 'Medium'}
             </motion.div>
             <motion.div initial={{ width: 0 }} animate={{ width: `${rangeType.visual.bluff}%` }}

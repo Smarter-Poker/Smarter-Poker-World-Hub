@@ -149,7 +149,7 @@ export function TrainingStreak({ userId, compact = false, onStreakUpdate }) {
                                 style={{
                                     ...styles.milestone,
                                     opacity: m.achieved ? 1 : 0.4,
-                                    borderColor: m.claimed ? '#22c55e' : m.achieved ? '#ffd700' : '#333'
+                                    borderColor: m.claimed ? '#22c55e' : m.achieved ? '#86daff' : '#333'
                                 }}
                             >
                                 <div style={styles.mDays}>{m.days}d</div>
@@ -166,9 +166,9 @@ export function TrainingStreak({ userId, compact = false, onStreakUpdate }) {
 
 const styles = {
     container: {
-        background: 'linear-gradient(135deg, rgba(0,0,0,0.8), rgba(40,20,20,0.9))',
-        borderRadius: 16,
-        border: '1px solid rgba(255,107,53,0.3)',
+        background: 'linear-gradient(135deg, rgba(0,0,0,0.8), rgba(13,22,40,0.9))',
+        borderRadius: 0,
+        border: '1px solid rgba(56,189,248,0.3)',
         padding: 20
     },
     header: {
@@ -178,7 +178,7 @@ const styles = {
         margin: 0,
         fontSize: 18,
         fontWeight: 700,
-        color: '#ff6b35'
+        color: '#86daff'
     },
     loading: {
         textAlign: 'center' as const,
@@ -192,7 +192,7 @@ const styles = {
     streakNumber: {
         fontSize: 64,
         fontWeight: 800,
-        background: 'linear-gradient(135deg, #ff6b35, #ff9f1c)',
+        background: 'linear-gradient(135deg, #86daff, #38bdf8)',
         WebkitBackgroundClip: 'text',
         WebkitTextFillColor: 'transparent'
     },
@@ -207,8 +207,8 @@ const styles = {
         color: '#666'
     },
     claimableSection: {
-        background: 'rgba(255,215,0,0.1)',
-        borderRadius: 12,
+        background: 'rgba(134,218,255,0.1)',
+        borderRadius: 0,
         padding: 12,
         marginTop: 16
     },
@@ -224,8 +224,8 @@ const styles = {
         justifyContent: 'space-between',
         alignItems: 'center',
         padding: '10px 14px',
-        background: 'linear-gradient(135deg, rgba(255,215,0,0.3), rgba(255,215,0,0.1))',
-        border: '1px solid rgba(255,215,0,0.5)',
+        background: 'linear-gradient(135deg, rgba(134,218,255,0.3), rgba(134,218,255,0.1))',
+        border: '1px solid rgba(134,218,255,0.5)',
         borderRadius: 10,
         color: '#fff',
         fontSize: 14,
@@ -241,7 +241,7 @@ const styles = {
         marginTop: 20,
         padding: 16,
         background: 'rgba(255,255,255,0.05)',
-        borderRadius: 12
+        borderRadius: 0
     },
     nextLabel: {
         fontSize: 12,
@@ -264,7 +264,7 @@ const styles = {
     },
     progressFill: {
         height: '100%',
-        background: 'linear-gradient(90deg, #ff6b35, #ff9f1c)',
+        background: 'linear-gradient(90deg, #1d8fe0, #38bdf8)',
         borderRadius: 3
     },
     rewardPreview: {

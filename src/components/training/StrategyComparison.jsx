@@ -118,8 +118,8 @@ function getCellColor(cell, mode) {
 
 function getDiffColor(diff) {
   if (diff > 30) return 'rgba(239,68,68,0.6)';
-  if (diff > 15) return 'rgba(245,158,11,0.5)';
-  if (diff > 5) return 'rgba(245,158,11,0.25)';
+  if (diff > 15) return 'rgba(56, 189, 248,0.5)';
+  if (diff > 5) return 'rgba(56, 189, 248,0.25)';
   return 'rgba(34,197,94,0.15)';
 }
 
@@ -242,7 +242,7 @@ function DiffSummary({ leftGrid, rightGrid }) {
         {topDiffs.map((d, i) => (
           <div key={i} style={{
             padding: '4px 8px', borderRadius: 4,
-            background: d.diff > 30 ? 'rgba(239,68,68,0.15)' : d.diff > 15 ? 'rgba(245,158,11,0.15)' : 'rgba(34,197,94,0.1)',
+            background: d.diff > 30 ? 'rgba(239,68,68,0.15)' : d.diff > 15 ? 'rgba(56, 189, 248,0.15)' : 'rgba(34,197,94,0.1)',
             color: d.diff > 30 ? '#ef4444' : d.diff > 15 ? '#86daff' : '#22c55e',
             fontSize: 12, fontWeight: 700,
           }}>
@@ -255,8 +255,8 @@ function DiffSummary({ leftGrid, rightGrid }) {
       <div style={{ display: 'flex', gap: 12, marginTop: 10 }}>
         {[
           { color: 'rgba(34,197,94,0.4)', label: '< 5%' },
-          { color: 'rgba(245,158,11,0.4)', label: '5-15%' },
-          { color: 'rgba(245,158,11,0.7)', label: '15-30%' },
+          { color: 'rgba(56, 189, 248,0.4)', label: '5-15%' },
+          { color: 'rgba(56, 189, 248,0.7)', label: '15-30%' },
           { color: 'rgba(239,68,68,0.7)', label: '30%+' },
         ].map((l, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -281,7 +281,7 @@ export default function StrategyComparison() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
@@ -305,7 +305,7 @@ export default function StrategyComparison() {
             ))}
             <button onClick={() => setShowLabels(!showLabels)} style={{
               padding: '4px 10px', borderRadius: 4, border: 'none', cursor: 'pointer',
-              background: showLabels ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.06)',
+              background: showLabels ? 'rgba(56, 189, 248,0.15)' : 'rgba(255,255,255,0.06)',
               color: showLabels ? '#86daff' : '#94a3b8',
               fontSize: 12, fontWeight: 600,
             }}>
@@ -368,7 +368,7 @@ export default function StrategyComparison() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Strategy Comparison</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

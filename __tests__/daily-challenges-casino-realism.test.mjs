@@ -39,7 +39,8 @@ test('every Daily Challenges surface adopts the casino realism visual system', (
   assert.match(challengesPage, /<TrainingDailyNav current="\/hub\/training\/challenges" \/>/);
   assert.match(goalsPage, /<TrainingDailyNav current="\/hub\/training\/daily-goals" \/>/);
   assert.match(challengesWidget, /#25c8ff/i);
-  assert.match(challengesWidget, /#f2b84b/i);
+  assert.match(challengesWidget, /#86daff/i);
+  assert.doesNotMatch(challengesWidget, /#f2b84b|#f4c44e|#ffd700/i, 'ChallengesWidget carries no gold token under #SMARTERDESIGN');
   assert.match(challengesWidget, /borderRadius:\s*'2px'/);
   // TrainingSignInPrompt upgraded to #SMARTERDESIGN brushed-chrome frame & primary CTA in PR #3178
   assert.match(trainingSignInPrompt, /className="sd-button sd-primary"/);

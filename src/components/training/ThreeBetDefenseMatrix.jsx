@@ -47,7 +47,7 @@ function ThreeBetDefenseMatrix() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>3-Bet Defense Matrix</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
@@ -68,7 +68,7 @@ function ThreeBetDefenseMatrix() {
         <div style={{ marginBottom: 16 }}>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>Defense Breakdown</div>
           <div style={{ display: 'flex', height: 36, borderRadius: 8, overflow: 'hidden', marginBottom: 4 }}>
-            <div style={{ width: `${matchup.defense.fourBet}%`, background: '#e879f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: `${matchup.defense.fourBet}%`, background: '#60a5fa', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{matchup.defense.fourBet}%</span>
             </div>
             <div style={{ width: `${matchup.defense.call}%`, background: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -102,7 +102,7 @@ function ThreeBetDefenseMatrix() {
           ))}
         </div>
 
-        <div style={{ padding: 10, background: 'rgba(244,114,182,0.06)', borderRadius: 8, border: '1px solid rgba(244,114,182,0.12)' }}>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250,0.12)' }}>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>{matchup.note}</div>
         </div>
       </div>

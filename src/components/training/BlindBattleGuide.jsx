@@ -65,13 +65,13 @@ function BlindBattleGuide() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Blind Battle Guide</h3>
 
         <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           <button onClick={() => setPerspective('sb')} style={{
             flex: 1, padding: '10px 0', borderRadius: 8, border: 'none', cursor: 'pointer',
-            background: perspective === 'sb' ? '#f59e0b' : 'rgba(255,255,255,0.06)',
+            background: perspective === 'sb' ? '#38bdf8' : 'rgba(255,255,255,0.06)',
             color: perspective === 'sb' ? '#000' : 'rgba(255,255,255,0.5)',
             fontSize: 13, fontWeight: 700,
           }}>Small Blind</button>

@@ -413,7 +413,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                     <div style={{
                         fontSize: '48px',
                         fontWeight: 900,
-                        background: 'linear-gradient(135deg, #00d4ff, #FFD700)',
+                        background: 'linear-gradient(135deg, #00d4ff, #86daff)',
                         WebkitBackgroundClip: 'text',
                         WebkitTextFillColor: 'transparent',
                     }}>
@@ -469,14 +469,14 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                                 ? 'linear-gradient(135deg, #00d4ff, #0099cc)'
                                 : 'linear-gradient(135deg, #444, #333)',
                             border: 'none',
-                            borderRadius: '12px',
+                            borderRadius: 0,
                             color: canStart ? '#fff' : '#666',
                             cursor: canStart ? 'pointer' : 'not-allowed',
                             boxShadow: canStart ? '0 0 30px rgba(0, 212, 255, 0.5)' : 'none',
                             opacity: canStart ? 1 : 0.6
                         }}
                     >
-                        {canStart ? 'START GAME': '⏳ Loading...'}
+                        {canStart ? 'START GAME': 'Loading...'}
                     </motion.button>
 
                     {/* Failed Assets Warning (subtle) */}
@@ -547,8 +547,8 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                                 alignItems: 'center',
                                 gap: '4px',
                                 padding: '4px 8px',
-                                background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
-                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #1d8fe0, #0c4ea9)',
+                                borderRadius: 0,
                                 fontSize: '12px',
                                 fontWeight: 700,
                                 color: '#fff'
@@ -607,7 +607,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                     fontSize: '36px',
                     fontWeight: 900,
                     color: '#86daff',
-                    textShadow: '0 0 20px rgba(255, 215, 0, 0.5)',
+                    textShadow: '0 0 20px rgba(134, 218, 255, 0.5)',
                     zIndex: 50
                 }}
             >
@@ -630,7 +630,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                             width: '100px',
                             height: '100px',
                             borderRadius: '50%',
-                            background: 'radial-gradient(circle, #FFD700 0%, transparent 70%)',
+                            background: 'radial-gradient(circle, #86daff 0%, transparent 70%)',
                             zIndex: 200
                         }}
                     />
@@ -650,7 +650,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                             left: '50%',
                             transform: 'translateX(-50%)',
                             padding: '16px 48px',
-                            borderRadius: '12px',
+                            borderRadius: 0,
                             fontSize: '28px',
                             fontWeight: 900,
                             color: '#fff',
@@ -700,8 +700,8 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                             padding: '12px 16px',
                             background: currentLeak.severity === 'critical'
                                 ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.9), rgba(185, 28, 28, 0.9))'
-                                : 'linear-gradient(135deg, rgba(245, 158, 11, 0.9), rgba(217, 119, 6, 0.9))',
-                            borderRadius: '12px',
+                                : 'linear-gradient(135deg, rgba(29, 143, 224, 0.9), rgba(12, 78, 169, 0.9))',
+                            borderRadius: 0,
                             color: '#fff',
                             zIndex: 150
                         }}
@@ -755,8 +755,8 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                                 background: isHero
                                     ? 'linear-gradient(135deg, rgba(0,212,255,0.3), rgba(0,0,0,0.9))'
                                     : 'rgba(0, 0, 0, 0.85)',
-                                border: `2px solid ${isHero ? '#00d4ff' : player.hasFolded ? '#666' : '#FFD700'}`,
-                                borderRadius: '12px',
+                                border: `2px solid ${isHero ? '#00d4ff' : player.hasFolded ? '#666' : '#86daff'}`,
+                                borderRadius: 0,
                                 color: '#fff',
                                 opacity: player.hasFolded ? 0.5 : 1,
                                 minWidth: '80px',
@@ -793,7 +793,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                         padding: '16px 24px',
                         background: 'rgba(0, 0, 0, 0.9)',
                         border: '2px solid #00d4ff',
-                        borderRadius: '12px',
+                        borderRadius: 0,
                         textAlign: 'center',
                         color: '#fff',
                         fontSize: '16px',
@@ -827,7 +827,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                                 fontSize: '16px',
                                 fontWeight: 700,
                                 border: 'none',
-                                borderRadius: '12px',
+                                borderRadius: 0,
                                 cursor: buttonsDisabled ? 'not-allowed' : 'pointer',
                                 color: '#fff',
                                 opacity: buttonsDisabled ? 0.5 : 1,
@@ -837,7 +837,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                                         ? 'linear-gradient(135deg, #2563eb, #1d4ed8)'
                                         : action === 'RAISE'
                                             ? 'linear-gradient(135deg, #22c55e, #16a34a)'
-                                            : 'linear-gradient(135deg, #f59e0b, #d97706)'
+                                            : 'linear-gradient(135deg, #ef4444, #dc2626)'
                             }}
                         >
                             {action.replace('_', ' ')}
@@ -860,7 +860,7 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                             right: '20px',
                             background: 'rgba(0, 0, 0, 0.95)',
                             border: '2px solid #00d4ff',
-                            borderRadius: '12px',
+                            borderRadius: 0,
                             overflow: 'hidden'
                         }}
                     >
@@ -970,12 +970,12 @@ export function Director({ config, onScenarioComplete }: DirectorProps) {
                             padding: '16px 48px',
                             fontSize: '18px',
                             fontWeight: 700,
-                            background: 'linear-gradient(135deg, #FFD700, #f59e0b)',
+                            background: 'linear-gradient(135deg, #86daff, #38bdf8)',
                             border: 'none',
-                            borderRadius: '12px',
+                            borderRadius: 0,
                             color: '#000',
                             cursor: 'pointer',
-                            boxShadow: '0 0 20px rgba(255, 215, 0, 0.4)',
+                            boxShadow: '0 0 20px rgba(134, 218, 255, 0.4)',
                             zIndex: 200
                         }}
                     >

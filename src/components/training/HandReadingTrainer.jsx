@@ -57,7 +57,7 @@ function HandReadingTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Hand Reading Trainer</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Exercise {exerciseIdx + 1}/{EXERCISES.length}</span>
@@ -69,7 +69,7 @@ function HandReadingTrainer() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
           {exercise.streets.map((s, i) => {
             const visible = i <= revealedStreet;
-            const streetColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444'];
+            const streetColors = ['#3b82f6', '#10b981', '#38bdf8', '#ef4444'];
             return (
               <div key={i} role={!visible && i === revealedStreet + 1 ? 'button' : undefined} tabIndex={!visible && i === revealedStreet + 1 ? 0 : -1} aria-label={!visible && i === revealedStreet + 1 ? `Reveal ${s.street}` : undefined} style={{
                 padding: 12, borderRadius: 8, borderLeft: `4px solid ${streetColors[i]}`,
@@ -100,14 +100,14 @@ function HandReadingTrainer() {
         {/* Question + Answer */}
         {revealedStreet >= exercise.streets.length - 1 && (
           <div>
-            <div style={{ padding: 12, background: 'rgba(192,132,252,0.06)', borderRadius: 8, border: '1px solid rgba(192,132,252,0.15)', marginBottom: 12 }}>
+            <div style={{ padding: 12, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250, 0.15)', marginBottom: 12 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Decision Point</div>
               <div style={{ fontSize: 13, color: '#fff' }}>{exercise.question}</div>
             </div>
 
             {!showAnswer ? (
               <div style={{ textAlign: 'center' }}>
-                <button onClick={() => setShowAnswer(true)} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#c084fc', color: '#fff' }}>Show Answer</button>
+                <button onClick={() => setShowAnswer(true)} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#60a5fa', color: '#fff' }}>Show Answer</button>
               </div>
             ) : (
               <div>
@@ -115,7 +115,7 @@ function HandReadingTrainer() {
                   <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{exercise.answer}</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>
-                  <button onClick={nextExercise} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#c084fc', color: '#fff' }}>Next Exercise →</button>
+                  <button onClick={nextExercise} style={{ padding: '10px 28px', borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: '#60a5fa', color: '#fff' }}>Next Exercise →</button>
                 </div>
               </div>
             )}

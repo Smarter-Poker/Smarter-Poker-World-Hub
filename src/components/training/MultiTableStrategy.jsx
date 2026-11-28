@@ -39,7 +39,7 @@ export default function MultiTableStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ■ Multi-Table Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Find Your Optimal Table Count For Maximum Hourly Profit.</p>
@@ -57,7 +57,7 @@ export default function MultiTableStrategy() {
       </div>
 
       <motion.div key={tierIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: `${tier.color}08`, border: `1px solid ${tier.color}25`, borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: `${tier.color}08`, border: `1px solid ${tier.color}25`, borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
           <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Win Rate</div>

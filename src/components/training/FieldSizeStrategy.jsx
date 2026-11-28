@@ -56,7 +56,7 @@ export default function FieldSizeStrategy() {
       </div>
 
       <motion.div key={sizeIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 24 }}>{field.icon}</span>
           <span style={{ fontSize: 15, fontWeight: 800, color: field.color }}>{field.size}</span>

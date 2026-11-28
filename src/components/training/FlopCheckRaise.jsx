@@ -56,7 +56,7 @@ export default function FlopCheckRaise() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: spot.color }}>{spot.spot}</div>
           <div style={{ background: `${spot.color}20`, borderRadius: 6, padding: '3px 10px' }}>

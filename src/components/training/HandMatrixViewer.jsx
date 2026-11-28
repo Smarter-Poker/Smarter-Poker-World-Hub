@@ -55,8 +55,8 @@ function getCellColor(strat, mode) {
   if (mode === 'raise') {
     if (strat.raise >= 80) return '#dc2626';
     if (strat.raise >= 50) return '#ef4444';
-    if (strat.raise >= 20) return '#f97316';
-    if (strat.raise > 0) return '#fbbf24';
+    if (strat.raise >= 20) return '#38bdf8';
+    if (strat.raise > 0) return '#86daff';
     return 'transparent';
   }
   if (mode === 'call') {
@@ -71,9 +71,9 @@ function getCellColor(strat, mode) {
   if (strat.raise >= 50) return '#ef4444';
   if (strat.call >= 80) return '#22c55e';
   if (strat.call >= 50) return '#4ade80';
-  if (strat.raise >= 20) return '#f97316';
+  if (strat.raise >= 20) return '#38bdf8';
   if (strat.call >= 20) return '#86efac';
-  if (strat.raise > 0 || strat.call > 0) return '#fbbf24';
+  if (strat.raise > 0 || strat.call > 0) return '#86daff';
   return 'rgba(100,116,139,0.2)';
 }
 

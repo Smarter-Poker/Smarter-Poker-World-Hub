@@ -36,14 +36,14 @@ function PreFlopAllInEquity() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Preflop All-In Equity</h3>
 
         <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
           {CATEGORIES.map(c => (
             <button key={c} onClick={() => setFilter(c)} style={{
               padding: '4px 10px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: filter === c ? '#e879f9' : 'rgba(255,255,255,0.06)',
+              background: filter === c ? '#60a5fa' : 'rgba(255,255,255,0.06)',
               color: filter === c ? '#000' : 'rgba(255,255,255,0.6)', border: 'none',
             }}>{c}</button>
           ))}
@@ -51,12 +51,12 @@ function PreFlopAllInEquity() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {filtered.map((m, i) => {
-            const h1Color = m.eq1 > 60 ? '#10b981' : m.eq1 > 50 ? '#f59e0b' : '#ef4444';
-            const h2Color = m.eq2 > 60 ? '#10b981' : m.eq2 > 50 ? '#f59e0b' : '#ef4444';
+            const h1Color = m.eq1 > 60 ? '#10b981' : m.eq1 > 50 ? '#38bdf8' : '#ef4444';
+            const h2Color = m.eq2 > 60 ? '#10b981' : m.eq2 > 50 ? '#38bdf8' : '#ef4444';
             return (
               <div key={i} role="button" tabIndex={0} aria-expanded={showDetail === i} onClick={() => setShowDetail(showDetail === i ? null : i)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setShowDetail(showDetail === i ? null : i); } }} style={{
                 padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, cursor: 'pointer',
-                border: showDetail === i ? '1px solid rgba(232,121,249,0.3)' : '1px solid rgba(255,255,255,0.04)',
+                border: showDetail === i ? '1px solid rgba(96, 165, 250,0.3)' : '1px solid rgba(255,255,255,0.04)',
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ flex: 1, textAlign: 'right' }}>
@@ -90,7 +90,7 @@ function PreFlopAllInEquity() {
           })}
         </div>
 
-        <div style={{ marginTop: 12, padding: 10, background: 'rgba(232,121,249,0.06)', borderRadius: 8, border: '1px solid rgba(232,121,249,0.12)' }}>
+        <div style={{ marginTop: 12, padding: 10, background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250,0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Quick Rules</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>
             Overpair Vs Underpair: ~80/20. Pair Vs Two Overcards: ~55/45 (Coin Flip). Dominated Hand (AK Vs AQ): ~70/30. Pair Vs Random Hand: ~82/18. The Closer In Rank, The Closer To 50/50.

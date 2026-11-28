@@ -63,19 +63,19 @@ function MultiStreetPlanner() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Multi-Street Planner</h3>
 
         {/* Setup */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
           <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Starting Pot (BB)</div>
-            <input type="range" min={2} max={30} step={0.5} value={startPot} onChange={e => setStartPot(parseFloat(e.target.value))} style={{ width: '100%', accentColor: '#a78bfa' }} />
+            <input type="range" min={2} max={30} step={0.5} value={startPot} onChange={e => setStartPot(parseFloat(e.target.value))} style={{ width: '100%', accentColor: '#60a5fa' }} />
             <div style={{ fontSize: 16, fontWeight: 700, color: '#fff', textAlign: 'center' }}>{startPot} BB</div>
           </div>
           <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8 }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>Effective Stack (BB)</div>
-            <input type="range" min={20} max={200} step={5} value={effectiveStack} onChange={e => setEffectiveStack(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#a78bfa' }} />
+            <input type="range" min={20} max={200} step={5} value={effectiveStack} onChange={e => setEffectiveStack(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#60a5fa' }} />
             <div style={{ fontSize: 16, fontWeight: 700, color: '#fff', textAlign: 'center' }}>{effectiveStack} BB</div>
           </div>
         </div>
@@ -85,14 +85,14 @@ function MultiStreetPlanner() {
           {PRESETS.map(p => (
             <button key={p.name} onClick={() => applyPreset(p)} style={{
               padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: activePreset === p.name ? '#a78bfa' : 'rgba(255,255,255,0.06)',
+              background: activePreset === p.name ? '#60a5fa' : 'rgba(255,255,255,0.06)',
               color: activePreset === p.name ? '#000' : 'rgba(255,255,255,0.6)', border: 'none',
             }}>{p.name}</button>
           ))}
         </div>
 
         {activePreset && (
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 12, padding: 8, background: 'rgba(167,139,250,0.06)', borderRadius: 6 }}>
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 12, padding: 8, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 6 }}>
             {PRESETS.find(p => p.name === activePreset)?.description}
           </div>
         )}
@@ -118,11 +118,11 @@ function MultiStreetPlanner() {
             <div key={s.street} style={{
               display: 'grid', gridTemplateColumns: '70px 1fr 80px 80px 60px', alignItems: 'center', gap: 8,
               padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8,
-              borderLeft: `3px solid ${['#3b82f6', '#10b981', '#f59e0b'][i]}`,
+              borderLeft: `3px solid ${['#3b82f6', '#10b981', '#38bdf8'][i]}`,
             }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: ['#3b82f6', '#10b981', '#86daff'][i] }}>{s.street}</span>
               <div style={{ height: 10, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${Math.min((s.bet / effectiveStack) * 100 * 3, 100)}%`, background: ['#3b82f6', '#10b981', '#f59e0b'][i], borderRadius: 4 }} />
+                <div style={{ height: '100%', width: `${Math.min((s.bet / effectiveStack) * 100 * 3, 100)}%`, background: ['#3b82f6', '#10b981', '#38bdf8'][i], borderRadius: 4 }} />
               </div>
               <span style={{ fontSize: 12, color: '#fff', fontWeight: 600, textAlign: 'right' }}>
                 {s.bet > 0 ? `${s.bet.toFixed(1)} bb` : 'Check'}

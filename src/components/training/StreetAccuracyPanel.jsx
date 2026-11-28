@@ -18,8 +18,8 @@ const STREET_CONFIG = {
 const CLASSIFICATION_COLORS = {
     best: '#3b82f6',
     correct: '#22c55e',
-    inaccuracy: '#fbbf24',
-    wrong: '#f97316',
+    inaccuracy: '#86daff',
+    wrong: '#38bdf8',
     blunder: '#ef4444',
 };
 
@@ -159,7 +159,7 @@ const styles = {
         marginBottom: 16,
         padding: '12px 14px',
         background: 'rgba(0,0,0,0.2)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.04)',
     },
     title: {

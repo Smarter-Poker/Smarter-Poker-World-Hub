@@ -42,7 +42,7 @@ export default function FlopDonkDefense() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ■ Donk Bet Defense
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>When They Lead Into You - Don't Panic, Exploit Their Sizing.</p>
@@ -66,7 +66,7 @@ export default function FlopDonkDefense() {
 
         <div style={{ display: 'grid', gap: 8 }}>
           {donk.response.map((r, i) => {
-            const actionColor = r.action.includes('Raise') || r.action.includes('all-in') ? '#22c55e' : r.action.includes('Call') ? '#f59e0b' : '#ef4444';
+            const actionColor = r.action.includes('Raise') || r.action.includes('all-in') ? '#22c55e' : r.action.includes('Call') ? '#38bdf8' : '#ef4444';
             return (
               <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: 12, borderLeft: `3px solid ${actionColor}` }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: actionColor, marginBottom: 2 }}>{r.action}</div>

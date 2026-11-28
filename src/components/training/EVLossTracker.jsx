@@ -408,7 +408,7 @@ export default function EVLossTracker({ handHistory, compact = false }) {
     return (
         <div style={{
             background: 'linear-gradient(135deg, rgba(15,15,30,0.95), rgba(20,20,40,0.95))',
-            borderRadius: 14, padding: compact ? 12 : 16,
+            borderRadius: 0, padding: compact ? 12 : 16,
             border: '1px solid rgba(255,255,255,0.06)',
         }}>
             {/* Header Stats */}

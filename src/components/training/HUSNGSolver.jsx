@@ -60,7 +60,7 @@ export default function HUSNGSolver() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #ef4444, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         » HU SNG Solver
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 16 }}>Nash Equilibrium Push/Fold Charts For Heads-Up Sit & Go Tournaments.</p>
@@ -80,7 +80,7 @@ export default function HUSNGSolver() {
 
       <motion.div key={depthIdx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         {/* Strategy Overview */}
-        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 14, marginBottom: 14 }}>
+        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 14, marginBottom: 14 }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: depth.color, marginBottom: 8 }}>{depth.icon} {depth.phase} Phase ({depth.label})</div>
           <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{depth.strategy}</p>
           <div style={{ display: 'grid', gap: 8 }}>
