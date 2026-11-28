@@ -47485,7 +47485,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 82,
+          "line": 94,
           "handler": null,
           "destination": "back.href",
           "type": null,
@@ -94627,11 +94627,11 @@
       "effectRef": "src/components/bankroll/BankrollHelp.jsx"
     },
     {
-      "id": "src/components/bankroll/BankrollImageHeader.jsx:82:1",
+      "id": "src/components/bankroll/BankrollImageHeader.jsx:94:1",
       "file": "src/components/bankroll/BankrollImageHeader.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 82,
+      "line": 94,
       "handler": null,
       "destination": "back.href",
       "type": null,
