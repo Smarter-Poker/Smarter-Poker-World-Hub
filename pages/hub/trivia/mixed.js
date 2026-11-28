@@ -9,7 +9,7 @@ import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
-import { getAuthUser, getSessionToken } from '../../../src/lib/authUtils';
+import { getAccessToken, getAuthUser, getSessionToken } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
@@ -107,7 +107,10 @@ export default function MixedModePage() {
     // Server-authoritative run: /api/trivia/session-start deals (and permutes)
     // the questions, session-answer grades each tap, session-submit caps and
     // pays - the client never receives an answer key.
-    const serverRun = useServerGradedRun('mixed', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('mixed', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     // Current question's server verdict (wasCorrect / correctDisplayIndex /
     // explanation); null until session-answer resolves, cleared on advance.
     const [verdict, setVerdict] = useState(null);
@@ -732,6 +735,8 @@ export default function MixedModePage() {
                             titleId="mixed-trivia-title"
                             subtitle="Every Poker Discipline"
                             pill={stateLabel}
+                            onPillClick={stateLabel === 'Resume' ? resumeServerRun : undefined}
+                            onClose={gameState === 'playing' ? () => router.push('/hub/trivia') : undefined}
                             headerAction={(
                                 <TriviaHelpButton
                                     ariaLabel="Mixed Trivia Help"

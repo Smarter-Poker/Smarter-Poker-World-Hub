@@ -30,12 +30,50 @@
     box-shadow: 0 1px 0 rgb(255 255 255 / 8%);
 }
 
+.headRight {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
 .headActions {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
-    margin-left: auto;
+}
+
+.closeButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1.5px solid #445e77;
+    border-radius: 10px;
+    background: #0e2236;
+    color: #f2f7ff;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, color 140ms ease;
+}
+
+.closeButton:active {
+    transform: scale(0.95);
+    border-color: #ff5b6e;
+    color: #ff5b6e;
+}
+
+.closeButton:focus-visible {
+    outline: 2px solid #86daff;
+    outline-offset: 2px;
 }
 
 .headCopy {
@@ -93,6 +131,24 @@
     white-space: nowrap;
 }
 
+.pillButton {
+    min-height: 44px;
+    min-width: 72px;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), filter 140ms ease;
+}
+
+.pillButton:active {
+    transform: scale(0.97);
+    filter: brightness(1.12);
+}
+
+.pillButton:focus-visible {
+    outline: 2px solid #86daff;
+    outline-offset: 2px;
+}
+
 .body {
     position: relative;
     display: flex;
@@ -135,6 +191,22 @@
 .platePrimary {
     background: linear-gradient(180deg, #1981ec 0%, #0c4ea9 100%);
     box-shadow: inset 0 1px 0 rgb(242 247 255 / 35%), 0 2px 8px rgb(4 13 24 / 45%);
+}
+
+.plateBorderGreen {
+    border: 2px solid #4ade80;
+    border-image: none;
+    border-radius: 10px;
+    background: #0e2236;
+    box-shadow: 0 0 12px rgb(74 222 128 / 28%), inset 0 1px 0 rgb(242 247 255 / 20%);
+}
+
+.plateBorderRed {
+    border: 2px solid #ff5b6e;
+    border-image: none;
+    border-radius: 10px;
+    background: #0e2236;
+    box-shadow: 0 0 12px rgb(255 91 110 / 24%), inset 0 1px 0 rgb(242 247 255 / 15%);
 }
 
 .plateWell {
@@ -230,7 +302,7 @@
 }
 
 @media (max-width: 520px) {
-    .foot {
+    .foot:not(.footInline) {
         grid-template-columns: 1fr;
     }
 }
