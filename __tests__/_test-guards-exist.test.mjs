@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
+import './training-counts-agree-with-their-number.test.mjs';
 import './image-header-scene-is-sized-for-the-device.test.mjs';
 import './video-library-breadcrumbs.test.mjs';
 import './video-library-mobile-phase8-delivery.test.mjs';
@@ -1037,6 +1038,8 @@ import './smarterdesign-standard.test.mjs';
 import './diamond-store-smarterdesign.test.mjs';
 import './trivia-hardening-audit.test.mjs';
 import './trivia-phase4-polish.test.mjs';
+import './trivia-phase5-launch-polish.test.mjs';
+import './trivia-question-bank-cleanup-migration.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
 import './the-live-stream-sdk-stays-off-pages-that-never-stream.law.test.mjs';

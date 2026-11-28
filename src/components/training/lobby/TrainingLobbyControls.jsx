@@ -1,6 +1,7 @@
 import { Search, SlidersHorizontal, Star, X } from 'lucide-react';
 import { LOBBY_CATEGORY_META, countAdvancedFilters } from '../../../lib/training/trainingLobbyFilter.mjs';
 import styles from './TrainingLobby.module.css';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const CATEGORIES = [
   { id: 'ALL', label: 'All Games' },
@@ -56,7 +57,7 @@ export default function TrainingLobbyControls({
     <div className={styles.controls} ref={controlsRef} id="training-lobby-controls">
       <div className={styles.keyboardShortcuts}>
         <h2 ref={headingRef} id="lib-h" tabIndex={-1}>Find Your Game</h2>
-        <a href="#training-results">{filteredCount == null ? 'View Favorites' : `View ${filteredCount} Games`}</a>
+        <a href="#training-results">{filteredCount == null ? 'View Favorites' : `View ${countLabel(filteredCount, 'Game')}`}</a>
       </div>
       <div className={styles.searchRow} data-tutorial="search">
         <div className={styles.searchWell}>

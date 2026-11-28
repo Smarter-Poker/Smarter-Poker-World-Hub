@@ -19,6 +19,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -75,4 +76,43 @@ test('the memory measurement exists, never gates, and runs the production comman
   const sampler = read('scripts/ci/measure-build-memory.py');
   assert.match(sampler, /\/usr\/bin\/time/);
   assert.match(sampler, /smaps_rollup/, 'it sums PSS over the whole process tree, as the container counts');
+});
+
+test('Vercel Build Parity enforces a process-tree PSS ceiling below Vercel 8 GB limit (incident 86bcafc1)', () => {
+  const gate = read('.github/workflows/build-safety-gate.yml');
+  const m = gate.match(
+    /python3 scripts\/ci\/measure-build-memory\.py[^\n]*--max-pss-mb\s+(\d+)[^\n]*--\s+npm run build:vercel/
+  );
+  assert.ok(
+    m,
+    'vercel-build-parity in build-safety-gate.yml must run npm run build:vercel under measure-build-memory.py --max-pss-mb'
+  );
+  const ceilingMb = Number(m[1]);
+  assert.ok(
+    ceilingMb >= 5500 && ceilingMb <= 7200,
+    `vercel-build-parity --max-pss-mb=${ceilingMb} must sit safely below Vercel 8,192 MB container limit (expected 5500..7200)`
+  );
+
+  // Exercise the real Python check_memory_ceilings helper directly: OOM peak (7400 MB) refused,
+  // healthy worker peak (4945 MB) allowed.
+  const out = execFileSync(
+    'python3',
+    [
+      '-c',
+      [
+        'import importlib.util, json, sys',
+        'spec = importlib.util.spec_from_file_location("mbm", sys.argv[1])',
+        'mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)',
+        'ok = mod.check_memory_ceilings({"peak_tree_pss_mb": 4945, "peak_tree_rss_mb": 5061, "peak_phase": "compile"}, max_pss_mb=7000)',
+        'bad = mod.check_memory_ceilings({"peak_tree_pss_mb": 7400, "peak_tree_rss_mb": 7600, "peak_phase": "collect page data"}, max_pss_mb=7000)',
+        'print(json.dumps({"ok": ok, "bad": bad}))',
+      ].join('; '),
+      join(ROOT, 'scripts/ci/measure-build-memory.py'),
+    ],
+    { encoding: 'utf8' }
+  );
+  const parsed = JSON.parse(out.trim());
+  assert.deepEqual(parsed.ok, [], 'healthy 4,945 MB build must pass 7,000 MB ceiling');
+  assert.equal(parsed.bad.length, 1, '7,400 MB build must be refused by 7,000 MB ceiling');
+  assert.match(parsed.bad[0], /7400 MB.*exceeds ceiling 7000 MB/);
 });

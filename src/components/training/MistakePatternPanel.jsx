@@ -10,6 +10,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const SPOT_TYPE_LABELS = {
     facing_cbet: 'Facing C-bet',
@@ -81,7 +82,7 @@ export default function MistakePatternPanel({ mistakePatterns }) {
             <div style={styles.header}>
                 <div style={styles.title}>Mistake Patterns</div>
                 <div style={styles.headerStats}>
-                    <span style={styles.headerStat}>{totalMistakes} Mistakes</span>
+                    <span style={styles.headerStat}>{countLabel(totalMistakes, 'Mistake')}</span>
                     <span style={{ ...styles.headerStat, color: totalEvLoss === null ? '#64748b' : '#ef4444' }}>
                         {totalEvLoss === null ? 'EV Not Measured' : `-${totalEvLoss.toFixed(1)} EV`}
                     </span>

@@ -129,6 +129,60 @@ export function chipClick() {
     playTone(1200, 0.04, 'sine', 0.1);
 }
 
+/** Millionaire-style Final Answer lock-in suspense pulse */
+export function finalAnswerLock() {
+    if (_muted) return;
+    const ctx = getCtx(); if (!ctx) return;
+    // Deep dramatic low pulse + warm rising fifth lock-in chord
+    playTone(110, 0.32, 'triangle', 0.28);
+    playTone(164.81, 0.26, 'sine', 0.16);
+    setTimeout(() => {
+        playTone(220, 0.24, 'triangle', 0.18);
+        playTone(329.63, 0.22, 'sine', 0.12);
+    }, 95);
+}
+
+/** Millionaire-style triumphant reveal fanfare — scales up with streak */
+export function dramaticRevealCorrect(streakLevel = 1) {
+    if (_muted) return;
+    const lift = Math.min(Math.max(0, Number(streakLevel) - 1), 6) * 28;
+    const chord = [523.25 + lift, 659.25 + lift, 783.99 + lift, 1046.5 + lift];
+    chord.forEach((freq, idx) => {
+        setTimeout(() => {
+            playTone(freq, idx === chord.length - 1 ? 0.42 : 0.18, 'triangle', idx === chord.length - 1 ? 0.3 : 0.22);
+            playTone(freq * 1.5, 0.14, 'sine', 0.08);
+        }, idx * 72);
+    });
+}
+
+/** Classic game-show dramatic low minor boom on miss */
+export function dramaticRevealWrong() {
+    if (_muted) return;
+    playTone(233.08, 0.26, 'sawtooth', 0.18);
+    playTone(116.54, 0.34, 'triangle', 0.24);
+    setTimeout(() => {
+        playTone(196.0, 0.32, 'sawtooth', 0.15);
+        playTone(98.0, 0.46, 'triangle', 0.26);
+    }, 125);
+}
+
+/** Spotlight card-deal shimmer when a fresh question enters */
+export function questionSpotlightDeal() {
+    if (_muted) return;
+    playNoise(0.06, 0.08);
+    playTone(440, 0.1, 'sine', 0.12);
+    setTimeout(() => playTone(659.25, 0.14, 'sine', 0.14), 55);
+}
+
+/** Celebratory milestone arpeggio for streaks & perfect rounds */
+export function milestoneFanfare() {
+    if (_muted) return;
+    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5];
+    notes.forEach((f, i) => {
+        setTimeout(() => playTone(f, i === notes.length - 1 ? 0.48 : 0.16, 'triangle', 0.26), i * 65);
+    });
+}
+
 /** Correct — ascending 3-note major chime */
 export function correctChime() {
     playTone(523, 0.15, 'sine', 0.25);

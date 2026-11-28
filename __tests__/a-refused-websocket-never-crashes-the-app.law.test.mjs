@@ -281,3 +281,52 @@ test('source contract: no unguarded browser createClient() exists outside server
         `Found unhardened browser createClient() files: ${violations.join(', ')}. Route them through createHardenedSupabaseClient / hardenSupabaseRealtime from src/lib/realtimeTransportGuard.js.`
     );
 });
+
+test('hardened client guards removeAllChannels() against synchronous throws and rejections', async () => {
+    const fakeClient = {
+        realtime: { connect() {} },
+        channel() { return { subscribe() { return this; }, unsubscribe() { return Promise.resolve('ok'); } }; },
+        removeChannel() { throw new Error('sync teardown error'); },
+        removeAllChannels() { throw new Error('sync removeAllChannels error'); },
+    };
+    hardenSupabaseRealtime(fakeClient);
+    assert.equal(await fakeClient.removeChannel({}), 'ok');
+    assert.deepEqual(await fakeClient.removeAllChannels(), []);
+
+    const rejectingClient = {
+        realtime: { connect() {} },
+        channel() { return { subscribe() { return this; } }; },
+        removeAllChannels() { return Promise.reject(new Error('async removeAllChannels error')); },
+    };
+    hardenSupabaseRealtime(rejectingClient);
+    assert.deepEqual(await rejectingClient.removeAllChannels(), []);
+});
+
+test('restricted browser Worker constructor refusal never crashes /hub/poker-tools or runLocalTrainingEquity', () => {
+    const pokerToolsSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/poker-tools.js'), 'utf8');
+    assert.match(
+        pokerToolsSrc,
+        /typeof Worker !== 'function'/,
+        'pages/hub/poker-tools.js must check typeof Worker before constructing a Worker'
+    );
+    assert.match(
+        pokerToolsSrc,
+        /try\s*\{\s*worker\s*=\s*new Worker\(/,
+        'pages/hub/poker-tools.js must wrap new Worker(...) in try/catch with main-thread fallback'
+    );
+
+    const trainingEqSrc = fs.readFileSync(
+        path.join(ROOT, 'src/lib/poker/runLocalTrainingEquity.js'),
+        'utf8'
+    );
+    assert.match(
+        trainingEqSrc,
+        /typeof Worker !== 'function'/,
+        'src/lib/poker/runLocalTrainingEquity.js must check typeof Worker before constructing a Worker'
+    );
+    assert.match(
+        trainingEqSrc,
+        /try\s*\{\s*worker\s*=\s*new Worker\(/,
+        'src/lib/poker/runLocalTrainingEquity.js must wrap new Worker(...) in try/catch with localTrainingEquity fallback'
+    );
+});

@@ -33,6 +33,7 @@ import { buildCustomTrainingArenaHref } from '../../../src/lib/training/customTr
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import at from '../../../src/styles/training/analysis-tools.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // TRAIN-CSS-MOTION-ADOPT-23 — durations routed through MOTION tokens matched to
 // --sp-motion-* CSS contract (TRAIN-CSS-MOTION-1). Values kept in seconds.
 const MOTION = { fast: 0.12, standard: 0.2, slow: 0.32, glacial: 0.52 };
@@ -359,7 +360,7 @@ export default function ReplayTheaterPage() {
                 <div>
                   <h2 id="rt-leak-title" className={at.label}>Biggest Leak</h2>
                   <strong className={at.subTitle} style={{ display: 'block' }}>{worstLeak[0]}</strong>
-                  <span className={at.small}>{worstLeak[1].count} Mistakes · <span className={at.down}>{worstLeak[1].evLoss.toFixed(1)} BB Lost</span></span>
+                  <span className={at.small}>{countLabel(worstLeak[1].count, 'Mistake')} · <span className={at.down}>{worstLeak[1].evLoss.toFixed(1)} BB Lost</span></span>
                 </div>
                 <button
                   type="button"
