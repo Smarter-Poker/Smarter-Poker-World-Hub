@@ -82844,7 +82844,7 @@
         },
         {
           "name": "listedVenueCount",
-          "line": 130,
+          "line": 131,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -82852,7 +82852,7 @@
         },
         {
           "name": "listedVenueLabel",
-          "line": 135,
+          "line": 136,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -82860,7 +82860,7 @@
         },
         {
           "name": "buildVenueStats",
-          "line": 185,
+          "line": 186,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -82868,7 +82868,7 @@
         },
         {
           "name": "snapshotOverClaims",
-          "line": 237,
+          "line": 238,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -82876,7 +82876,7 @@
         },
         {
           "name": "snapshotBehind",
-          "line": 255,
+          "line": 256,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -138532,7 +138532,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
-        "line": 135,
+        "line": 136,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -138554,7 +138554,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotOverClaims",
-        "line": 237,
+        "line": 238,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -138573,7 +138573,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotBehind",
-        "line": 255,
+        "line": 256,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -151166,7 +151166,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
-        "line": 135,
+        "line": 136,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -151188,7 +151188,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotOverClaims",
-        "line": 237,
+        "line": 238,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -151207,7 +151207,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotBehind",
-        "line": 255,
+        "line": 256,
         "references": 1,
         "exported": true,
         "defaultExport": false,
