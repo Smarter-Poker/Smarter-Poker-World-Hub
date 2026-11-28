@@ -133,6 +133,8 @@ test('browse index omits removed filter and study-streak frames and renders over
   assert.match(PAGE, /<LiveNow\b/);
   assert.match(CSS, /\.vl-source-logo-media \{[^}]*width:\s*104px;[^}]*height:\s*104px;[^}]*padding:\s*0;/);
   assert.match(CSS, /\.vl-source-logo-media \{[^}]*width:\s*clamp\(86px,\s*24\.5vw,\s*100px\)/);
+  assert.doesNotMatch(CSS, /\.vl-source-button\.is-active \{[^}]*(#0c2340|#0c2031|--vl-chrome-active)/);
+  assert.doesNotMatch(read('../src/components/video-library/LiveNow.jsx'), /Refresh Live Status/);
   for (const source of VIDEO_LIBRARY_SOURCES) {
     if (!source.logo) continue;
     assert.match(source.logo, /^\/images\/video-sources\/[a-z0-9_]+\.(webp|svg)$/, `${source.id} logo must be HD webp or svg`);

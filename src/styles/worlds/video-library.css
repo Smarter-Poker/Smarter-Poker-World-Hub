@@ -2194,8 +2194,8 @@
 .vl-source-logo-media { width: 104px; height: 104px; flex: 0 0 104px; border: 0; padding: 0; border-radius: 50%; background: radial-gradient(circle at 50% 38%, #1d3a59, #050d17 72%); box-shadow: 0 0 0 2.5px #9fb3c6, 0 0 0 4.5px #182534, 0 6px 14px #000b; }
 .vl-source-logo-media img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; border-radius: 50%; background: transparent; }
 .vl-source-all-mark { color: #eef7ff; font-size: 22px; font-weight: 800; letter-spacing: .04em; }
-.vl-source-button.is-active { background: #0c2031; border-color: #26597c; }
-.vl-source-button.is-active .vl-source-logo-media { box-shadow: 0 0 0 3px #48b7ff, 0 0 0 5.5px #102a42, 0 0 18px #38bdf866, 0 6px 14px #000b; }
+.vl-source-button.is-active { background: transparent; border-color: transparent; }
+.vl-source-button.is-active:not([data-source-id="ALL"]) .vl-source-logo-media { box-shadow: 0 0 0 3px #48b7ff, 0 0 0 5.5px #102a42, 0 0 18px #38bdf866, 0 6px 14px #000b; }
 .vl-source-name { font-size: 13px; line-height: 1.3; color: #dbe7f1; text-wrap: pretty; }
 .vl-avatar img, .vl-channel-logo img { object-fit: contain; }
 .vl-avatar { border: 1px solid #404d5b; background: #1b242f; }
@@ -2238,7 +2238,8 @@
 @media (hover: hover) {
     .vl-filter-button:hover::before, .vl-pill-button:hover, .vl-text-button:hover,
     .vl-learning-navigation a:hover, .vl-member-clips a:hover, .vl-live-heading button:hover { border-color: #70a6c9; filter: brightness(1.15); }
-    .vl-source-button:hover { background: #161e29; border-color: #3d536b; }
+    .vl-source-button:hover { background: transparent; border-color: transparent; }
+    .vl-source-button:hover .vl-source-logo-media { box-shadow: 0 0 0 2.5px #c5daf0, 0 0 0 4.5px #1d3044, 0 6px 16px #000c; }
     .vl-video-card:hover .vl-video-thumb, .vl-live-card:hover .vl-live-media { border-color: #5b91bb; }
     .vl-card-menu-button:hover { background: #243144; }
 }
@@ -2347,7 +2348,7 @@
 .vl-live-note { text-align: center; }
 .vl-source-button { justify-content: center; text-align: center; }
 .vl-source-name { text-align: center; font-size: 13px; font-weight: 600; color: #dbe7f1; }
-.vl-source-button.is-active { border: 3px solid transparent; border-image: var(--vl-chrome-active) 13 / 5px stretch; background: #0c2340; }
+.vl-source-button.is-active { border: 2px solid transparent; border-image: none; background: transparent; }
 
 /* Diamond Study Streak: a chrome panel of three centred readouts. */
 .vl-study-status {
