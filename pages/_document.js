@@ -42,9 +42,14 @@ export default class MyDocument extends Document {
                         contacted. Club Arena's index.html was still injecting the
                         real SDK until 2026-08-29 — that is removed too. */}
                     {/* iOS PWA support */}
-                    {/* Route-specific icon links are owned by _app.js. */}
+                    {/* Route-specific icon links are owned by _app.js.
+                        Use opaque "black" (never "black-translucent"): on iOS 26+,
+                        black-translucent triggers the system progressive Liquid Glass
+                        top blur extending ~38-40pt below the status bar directly over
+                        the global header artwork. Guarded by
+                        __tests__/mobile-header-never-faded.law.test.mjs. */}
                     <meta name="apple-mobile-web-app-capable" content="yes" />
-                    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+                    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
                     <meta name="apple-mobile-web-app-title" content="Smarter.Poker" />
                     <meta name="mobile-web-app-capable" content="yes" />
                     {/* Supabase storage CDN (avatars, uploads, media) */}
