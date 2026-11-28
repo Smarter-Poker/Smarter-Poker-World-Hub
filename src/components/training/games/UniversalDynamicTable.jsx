@@ -5331,8 +5331,8 @@ function UniversalDynamicTable({
                         box-shadow: 0 0 70px rgba(0,0,0,0.62), inset 0 0 60px rgba(27,154,196,0.035) !important;
                     }
                     .gto-trainer-container .sp-club-gto-table-area {
-                        flex: 1 0 406px !important;
-                        min-height: 406px !important;
+                        flex: 1 0 384px !important;
+                        min-height: 384px !important;
                     }
                 }
                 .gto-trainer-container {
@@ -7629,13 +7629,13 @@ function UniversalDynamicTable({
                 ...styles.tableArea,
                 // Reserve head clearance so top-row seats (MP / HJ / SB / BB) never clip
                 // against the upper table edge on either desktop or mobile.
-                paddingTop: isMobile ? 34 : 24,
+                paddingTop: isMobile ? 34 : 20,
                 // On a phone the felt fills the table area edge to edge and the
                 // gutters beside the oval are too narrow to hold the countdown
                 // and the question pill without them reaching into hero's hole
                 // cards. Reserve a strip UNDER the felt for them instead, and
                 // let the oval shrink into what is left.
-                paddingBottom: isMobile ? clubArenaHeroClearPx(viewportWidth) : 12,
+                paddingBottom: isMobile ? clubArenaHeroClearPx(viewportWidth) : 8,
             }}>
 
                 <aside className="sp-club-gto-desktop-rail is-left" aria-label="Current Training Decision">
@@ -12003,11 +12003,11 @@ const styles = {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: '8px 12px',
+        padding: '4px 12px',
         background: 'linear-gradient(180deg, #141419 0%, #0d0d11 100%)',
         borderBottom: '1px solid rgba(255,255,255,0.08)',
         flexShrink: 0,
-        minHeight: 46,
+        minHeight: 40,
         zIndex: 6,
     },
 
@@ -12491,7 +12491,7 @@ const styles = {
         display: 'flex',
         alignItems: 'center',
         gap: 10,
-        padding: '7px 16px 9px',
+        padding: '3px 16px 4px',
         flexShrink: 0,
     },
     sessionRailTrack: {

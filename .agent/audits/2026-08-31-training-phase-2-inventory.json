@@ -21060,6 +21060,7 @@
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-simplification-mtt-design.test.mjs"
           ]
@@ -21085,6 +21086,7 @@
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-simplification-mtt-design.test.mjs"
           ]
@@ -21118,6 +21120,7 @@
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-simplification-mtt-design.test.mjs"
           ]
@@ -21137,6 +21140,7 @@
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-simplification-mtt-design.test.mjs"
           ]
@@ -21164,6 +21168,7 @@
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-simplification-mtt-design.test.mjs"
           ]
@@ -21194,6 +21199,7 @@
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-simplification-mtt-design.test.mjs"
           ]
@@ -21207,6 +21213,7 @@
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-simplification-mtt-design.test.mjs"
           ]
@@ -21225,6 +21232,7 @@
           ],
           "tests": [
             "__tests__/training-community-phase-11.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-simplification-mtt-design.test.mjs"
           ]
@@ -21232,6 +21240,7 @@
       },
       "existingTests": [
         "__tests__/training-community-phase-11.test.mjs",
+        "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs"
       ],
@@ -25137,6 +25146,7 @@
           "tests": [
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/phases-35-50-aeo.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-question-integrity.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
@@ -25160,6 +25170,7 @@
           "tests": [
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/phases-35-50-aeo.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-question-integrity.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
@@ -25182,6 +25193,7 @@
           "tests": [
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/phases-35-50-aeo.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-question-integrity.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
@@ -25202,6 +25214,7 @@
           "tests": [
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/phases-35-50-aeo.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-question-integrity.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
@@ -25221,6 +25234,7 @@
           "tests": [
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/phases-35-50-aeo.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-question-integrity.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
@@ -25247,6 +25261,7 @@
           "tests": [
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/phases-35-50-aeo.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-question-integrity.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
@@ -25266,6 +25281,7 @@
           "tests": [
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/phases-35-50-aeo.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-question-integrity.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
@@ -25288,6 +25304,7 @@
           "tests": [
             "__tests__/horse-phase3-training-cache-truth.test.mjs",
             "__tests__/phases-35-50-aeo.test.mjs",
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-question-integrity.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
@@ -25301,6 +25318,7 @@
       "existingTests": [
         "__tests__/horse-phase3-training-cache-truth.test.mjs",
         "__tests__/phases-35-50-aeo.test.mjs",
+        "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-question-integrity.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
         "__tests__/training-reference-is-public-b.test.mjs",
@@ -35107,7 +35125,7 @@
         {
           "element": "button",
           "name": "Return To Training",
-          "line": 498,
+          "line": 499,
           "handler": "() => router.replace('/hub/training')",
           "destination": null,
           "type": "button",
@@ -35117,7 +35135,7 @@
         {
           "element": "button",
           "name": "Retry Save",
-          "line": 617,
+          "line": 618,
           "handler": "() => {\n                                            void handleComplete(leakReviewSync.lastResults);\n                                        }",
           "destination": null,
           "type": "button",
@@ -35127,7 +35145,7 @@
         {
           "element": "button",
           "name": "← Return To Personal Assistant",
-          "line": 641,
+          "line": 642,
           "handler": "handleExit",
           "destination": null,
           "type": "button",
@@ -35137,7 +35155,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 692,
+          "line": 693,
           "handler": null,
           "destination": "syncedHandReturnHref",
           "type": null,
@@ -35147,7 +35165,7 @@
         {
           "element": "a",
           "name": "Customize Pack In Drill Builder →",
-          "line": 728,
+          "line": 729,
           "handler": null,
           "destination": "/hub/training/drill-builder",
           "type": null,
@@ -35157,7 +35175,7 @@
         {
           "element": "a",
           "name": "Return To Coach Broadcast →",
-          "line": 765,
+          "line": 766,
           "handler": null,
           "destination": "/hub/training/coach-mode",
           "type": null,
@@ -35167,7 +35185,7 @@
         {
           "element": "a",
           "name": "View Club Leaderboard →",
-          "line": 801,
+          "line": 802,
           "handler": null,
           "destination": "/hub/training/leaderboard",
           "type": null,
@@ -35177,7 +35195,7 @@
         {
           "element": "a",
           "name": "View Verified Two-Player Scoreboard →",
-          "line": 836,
+          "line": 837,
           "handler": null,
           "destination": "`/hub/training/pvp-lobby?duelToken=${encodeURIComponent(duelToken)}`",
           "type": null,
@@ -36676,7 +36694,7 @@
         {
           "element": "button",
           "name": "Retry Loading Today's Challenge",
-          "line": 477,
+          "line": 480,
           "handler": "fetchChallenge",
           "destination": null,
           "type": "button",
@@ -36686,7 +36704,7 @@
         {
           "element": "button",
           "name": "Retry Saving Daily Challenge Completion",
-          "line": 684,
+          "line": 690,
           "handler": "() => completeDailyAttempt(\n                            activeAttemptId,\n                            completionResponseTimeRef.current,\n                          )",
           "destination": null,
           "type": "button",
@@ -36696,7 +36714,7 @@
         {
           "element": "button",
           "name": "Continue To Training Hub",
-          "line": 698,
+          "line": 704,
           "handler": "() => router.push('/hub/training')",
           "destination": null,
           "type": "button",
@@ -36706,7 +36724,7 @@
         {
           "element": "button",
           "name": "Continue To Training Hub",
-          "line": 718,
+          "line": 724,
           "handler": "() => router.push('/hub/training')",
           "destination": null,
           "type": "button",
@@ -82835,7 +82853,7 @@
         },
         {
           "name": "listedVenueCount",
-          "line": 130,
+          "line": 131,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -82843,7 +82861,7 @@
         },
         {
           "name": "listedVenueLabel",
-          "line": 135,
+          "line": 136,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -82851,7 +82869,7 @@
         },
         {
           "name": "buildVenueStats",
-          "line": 185,
+          "line": 186,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -82859,7 +82877,7 @@
         },
         {
           "name": "snapshotOverClaims",
-          "line": 237,
+          "line": 238,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -82867,7 +82885,7 @@
         },
         {
           "name": "snapshotBehind",
-          "line": 255,
+          "line": 256,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -91613,11 +91631,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:498:2",
+      "id": "pages/hub/training/arena/[gameId].js:499:2",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "button",
       "name": "Return To Training",
-      "line": 498,
+      "line": 499,
       "handler": "() => router.replace('/hub/training')",
       "destination": null,
       "type": "button",
@@ -91626,11 +91644,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:617:3",
+      "id": "pages/hub/training/arena/[gameId].js:618:3",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "button",
       "name": "Retry Save",
-      "line": 617,
+      "line": 618,
       "handler": "() => {\n                                            void handleComplete(leakReviewSync.lastResults);\n                                        }",
       "destination": null,
       "type": "button",
@@ -91639,11 +91657,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:641:4",
+      "id": "pages/hub/training/arena/[gameId].js:642:4",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "button",
       "name": "← Return To Personal Assistant",
-      "line": 641,
+      "line": 642,
       "handler": "handleExit",
       "destination": null,
       "type": "button",
@@ -91652,11 +91670,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:692:5",
+      "id": "pages/hub/training/arena/[gameId].js:693:5",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "<dynamic>",
-      "line": 692,
+      "line": 693,
       "handler": null,
       "destination": "syncedHandReturnHref",
       "type": null,
@@ -91665,11 +91683,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:728:6",
+      "id": "pages/hub/training/arena/[gameId].js:729:6",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "Customize Pack In Drill Builder →",
-      "line": 728,
+      "line": 729,
       "handler": null,
       "destination": "/hub/training/drill-builder",
       "type": null,
@@ -91678,11 +91696,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:765:7",
+      "id": "pages/hub/training/arena/[gameId].js:766:7",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "Return To Coach Broadcast →",
-      "line": 765,
+      "line": 766,
       "handler": null,
       "destination": "/hub/training/coach-mode",
       "type": null,
@@ -91691,11 +91709,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:801:8",
+      "id": "pages/hub/training/arena/[gameId].js:802:8",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "View Club Leaderboard →",
-      "line": 801,
+      "line": 802,
       "handler": null,
       "destination": "/hub/training/leaderboard",
       "type": null,
@@ -91704,11 +91722,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/arena/[gameId].js:836:9",
+      "id": "pages/hub/training/arena/[gameId].js:837:9",
       "file": "pages/hub/training/arena/[gameId].js",
       "element": "a",
       "name": "View Verified Two-Player Scoreboard →",
-      "line": 836,
+      "line": 837,
       "handler": null,
       "destination": "`/hub/training/pvp-lobby?duelToken=${encodeURIComponent(duelToken)}`",
       "type": null,
@@ -91977,11 +91995,11 @@
       "effectRef": "pages/hub/training/custom-solve.js"
     },
     {
-      "id": "pages/hub/training/daily-challenge.js:477:1",
+      "id": "pages/hub/training/daily-challenge.js:480:1",
       "file": "pages/hub/training/daily-challenge.js",
       "element": "button",
       "name": "Retry Loading Today's Challenge",
-      "line": 477,
+      "line": 480,
       "handler": "fetchChallenge",
       "destination": null,
       "type": "button",
@@ -91990,11 +92008,11 @@
       "effectRef": "pages/hub/training/daily-challenge.js"
     },
     {
-      "id": "pages/hub/training/daily-challenge.js:684:2",
+      "id": "pages/hub/training/daily-challenge.js:690:2",
       "file": "pages/hub/training/daily-challenge.js",
       "element": "button",
       "name": "Retry Saving Daily Challenge Completion",
-      "line": 684,
+      "line": 690,
       "handler": "() => completeDailyAttempt(\n                            activeAttemptId,\n                            completionResponseTimeRef.current,\n                          )",
       "destination": null,
       "type": "button",
@@ -92003,11 +92021,11 @@
       "effectRef": "pages/hub/training/daily-challenge.js"
     },
     {
-      "id": "pages/hub/training/daily-challenge.js:698:3",
+      "id": "pages/hub/training/daily-challenge.js:704:3",
       "file": "pages/hub/training/daily-challenge.js",
       "element": "button",
       "name": "Continue To Training Hub",
-      "line": 698,
+      "line": 704,
       "handler": "() => router.push('/hub/training')",
       "destination": null,
       "type": "button",
@@ -92016,11 +92034,11 @@
       "effectRef": "pages/hub/training/daily-challenge.js"
     },
     {
-      "id": "pages/hub/training/daily-challenge.js:718:4",
+      "id": "pages/hub/training/daily-challenge.js:724:4",
       "file": "pages/hub/training/daily-challenge.js",
       "element": "button",
       "name": "Continue To Training Hub",
-      "line": 718,
+      "line": 724,
       "handler": "() => router.push('/hub/training')",
       "destination": null,
       "type": "button",
@@ -112232,6 +112250,7 @@
       ],
       "tests": [
         "__tests__/training-community-phase-11.test.mjs",
+        "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs"
       ]
@@ -114316,6 +114335,7 @@
       "realtime": [],
       "tests": [
         "__tests__/horse-phase3-training-cache-truth.test.mjs",
+        "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-question-integrity.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
         "__tests__/training-reference-is-public-b.test.mjs",
@@ -138536,7 +138556,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
-        "line": 135,
+        "line": 136,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -138558,7 +138578,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotOverClaims",
-        "line": 237,
+        "line": 238,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -138577,7 +138597,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotBehind",
-        "line": 255,
+        "line": 256,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -151183,7 +151203,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
-        "line": 135,
+        "line": 136,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -151205,7 +151225,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotOverClaims",
-        "line": 237,
+        "line": 238,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -151224,7 +151244,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotBehind",
-        "line": 255,
+        "line": 256,
         "references": 1,
         "exported": true,
         "defaultExport": false,
