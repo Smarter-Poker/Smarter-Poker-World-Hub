@@ -29,6 +29,7 @@ import FeedbackCard from '../../../src/components/poker/FeedbackCard';
 import DailyPersonalQuiz from '../../../src/components/training/DailyPersonalQuiz';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import { trainingSourcePresentation } from '../../../src/lib/training/cacheTruthContract.mjs';
+import { formatTrainingQuestionPrompt } from '../../../src/lib/training/formatQuestionPrompt.mjs';
 import styles from '../../../src/styles/training/daily-challenge-casino.module.css';
 
 import TrainingPageHead, { TrainingDailyNav } from '../../../src/components/training/TrainingPageHead';
@@ -427,7 +428,9 @@ export default function DailyChallengePage() {
     || correctAnswer;
   const board = challenge?.boardCards || challenge?.board_cards || challenge?.board || [];
   const heroHand = challenge?.scenario?.heroHand || challenge?.heroHand || challenge?.hero_hand || challenge?.hand || '';
-  const scenario = challenge?.question || challenge?.scenario_text || challenge?.scenario?.context || 'What Is The Best Play?';
+  const scenario = formatTrainingQuestionPrompt(
+    challenge?.question || challenge?.scenario_text || challenge?.scenario?.context || 'What Is The Best Play?',
+  );
   const explanation = feedback?.explanation || '';
   const frequencies = feedback?.gtoFrequencies || feedback?.frequencies || null;
   const position = challenge?.scenario?.heroPosition || challenge?.hero_position || challenge?.position || '';
