@@ -780,6 +780,82 @@ export default function SandboxPokerTable({
                 {liveStatusAnnouncement}
             </div>
 
+            {/* Prominent Top-Of-Table Quick Start Guide Banner (Non-Blocking Above Felt) */}
+            {!readOnly && showCoachMarks && (
+                <div
+                    role="region"
+                    aria-label="Start Here Quick Table Guide"
+                    data-arena-coach-marks="true"
+                    data-coach-position="top"
+                    data-no-swipe="true"
+                    style={{
+                        padding: '11px 13px',
+                        borderRadius: 12,
+                        background: 'linear-gradient(135deg, #0c5c8c 0%, #0a4275 52%, #07335c 100%)',
+                        border: '1.5px solid #56D8FF',
+                        borderLeft: '4px solid #7CE8FF',
+                        boxShadow: '0 0 22px rgba(86, 216, 255, 0.28), inset 0 1px 0 rgba(210, 244, 255, 0.36), 0 8px 20px rgba(0, 0, 0, 0.44)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        flexWrap: 'wrap',
+                    }}
+                >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 210px', minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <span
+                                data-start-here-badge="true"
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    padding: '2px 8px',
+                                    borderRadius: 999,
+                                    background: '#0EA5E9',
+                                    border: '1px solid #BAE6FD',
+                                    color: '#FFFFFF',
+                                    fontSize: 12,
+                                    fontWeight: 900,
+                                    letterSpacing: '0.05em',
+                                    textTransform: 'uppercase',
+                                    lineHeight: 1.25,
+                                    boxShadow: '0 0 10px rgba(56, 214, 255, 0.45)',
+                                }}
+                            >
+                                Start Here
+                            </span>
+                            <span style={{ fontSize: 12, fontWeight: 800, color: '#D6F3FF', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                                Quick Start Guide
+                            </span>
+                        </div>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF', lineHeight: 1.38 }}>
+                            1. Tap Any Card To Change The Scenario · 2. Tap Bet Or Check · 3. Watch Your Win Chance Update
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        data-no-swipe="true"
+                        onClick={() => onDismissCoachMarks?.()}
+                        style={{
+                            minHeight: 40,
+                            padding: '0 15px',
+                            borderRadius: 9,
+                            border: '1.5px solid #BAE6FD',
+                            background: 'linear-gradient(180deg, #22B8F6 0%, #0284C7 52%, #0369A1 100%)',
+                            color: '#FFFFFF',
+                            fontSize: 13,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            touchAction: 'manipulation',
+                            boxShadow: '0 2px 10px rgba(14, 165, 233, 0.42)',
+                        }}
+                    >
+                        <span>Got It</span>
+                    </button>
+                </div>
+            )}
+
             <div
                 ref={rootRef}
                 data-arena-table="true"
@@ -1554,58 +1630,6 @@ export default function SandboxPokerTable({
                     </div>
                 )}
             </div>
-
-            {/* Optional 3-Step First-Visit Quick Start Strip (Non-Blocking Below Felt) */}
-            {!readOnly && showCoachMarks && (
-                <div
-                    role="region"
-                    aria-label="Quick Table Guide"
-                    data-arena-coach-marks="true"
-                    data-no-swipe="true"
-                    style={{
-                        marginTop: 4,
-                        padding: '10px 12px',
-                        borderRadius: 10,
-                        background: 'linear-gradient(155deg, #182d43 0%, #0b1c2c 48%, #050e18 92%)',
-                        border: '1px solid rgba(86, 216, 255, 0.45)',
-                        boxShadow: 'inset 0 1px 0 rgba(201, 223, 240, 0.14), 0 6px 16px rgba(0, 0, 0, 0.36)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 10,
-                        flexWrap: 'wrap',
-                    }}
-                >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: '1 1 200px', minWidth: 0 }}>
-                        <span style={{ fontSize: 12, fontWeight: 800, color: '#86DAFF', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                            Quick Start Guide
-                        </span>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: '#F1F5FC', lineHeight: 1.35 }}>
-                            1. Tap Your Cards · 2. Tap Bet Or Check · 3. Watch Your Win Chance Update
-                        </span>
-                    </div>
-                    <button
-                        type="button"
-                        data-no-swipe="true"
-                        onClick={() => onDismissCoachMarks?.()}
-                        style={{
-                            minHeight: 40,
-                            padding: '0 14px',
-                            borderRadius: 8,
-                            border: '1px solid #56D8FF',
-                            background: 'linear-gradient(180deg, #1981EC, #0C55C0 45%, #07377E 100%)',
-                            color: '#FFFFFF',
-                            fontSize: 13,
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap',
-                            touchAction: 'manipulation',
-                        }}
-                    >
-                        <span>Got It</span>
-                    </button>
-                </div>
-            )}
 
             {/* Club Arena 3-Button Action Panel + Bet Slider + Actor Toggle (hidden in readOnly mode) */}
             {!readOnly && onQuickAction && (

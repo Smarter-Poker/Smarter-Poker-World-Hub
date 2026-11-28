@@ -251,6 +251,13 @@ test('3. Virtual Sandbox Simplicity UX and Review My Play Real Club Arena Cards 
   assert.match(sandbox, /VisualOpponentSlider/);
   assert.match(table, /data-arena-bet-helper="true"/);
   assert.match(table, /formatStakeAmount/);
+  assert.match(table, /data-arena-coach-marks="true"/);
+  assert.match(table, /data-coach-position="top"/);
+  assert.match(table, /Start Here/);
+  assert.match(table, /Tap Any Card To Change The Scenario/);
+  const coachIdx = table.indexOf('data-arena-coach-marks="true"');
+  const arenaTableIdx = table.indexOf('data-arena-table="true"');
+  assert.ok(coachIdx > 0 && arenaTableIdx > 0 && coachIdx < arenaTableIdx, 'Quick Start Guide must render above the poker table');
   assert.match(summary, /data-simple-odds-bar="true"/);
   assert.match(summary, /data-what-changed="true"/);
   assert.match(slider, /data-opponent-slider="true"/);
