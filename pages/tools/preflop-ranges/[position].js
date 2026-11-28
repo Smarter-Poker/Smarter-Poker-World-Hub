@@ -15,6 +15,70 @@ import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs
 
 const VALID_POSITIONS = new Set(['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB']);
 
+function hasStoredAuthSession() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const storage = window.localStorage;
+    if (!storage) return false;
+    const explicit = storage.getItem('smarter-poker-auth');
+    if (explicit) {
+      try {
+        const parsed = JSON.parse(explicit);
+        if (parsed && (parsed.access_token || parsed.user)) return true;
+      } catch (_) {
+        if (explicit.length > 10) return true;
+      }
+    }
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key && /^sb-.*-auth-token$/.test(key)) {
+        const raw = storage.getItem(key);
+        if (raw && raw !== '{}' && raw !== 'null') return true;
+      }
+    }
+  } catch (_) {
+    return false;
+  }
+  return false;
+}
+
+export function persistPreflopQuizSpot({ position = 'UTG', correct = 0, total = 0, canonicalPath = '/tools/preflop-ranges/utg', storage } = {}) {
+  const store = storage || (typeof window !== 'undefined' && window.localStorage ? window.localStorage : null);
+  if (!store || typeof store.getItem !== 'function' || typeof store.setItem !== 'function') return null;
+  const pos = String(position || 'UTG').trim().toUpperCase();
+  const safePath = String(canonicalPath || `/tools/preflop-ranges/${pos.toLowerCase()}`).trim().startsWith('/')
+    ? String(canonicalPath || `/tools/preflop-ranges/${pos.toLowerCase()}`).trim().slice(0, 200)
+    : `/tools/preflop-ranges/${pos.toLowerCase()}`;
+  const entry = {
+    id: `preflop-quiz-${pos.toLowerCase()}`.slice(0, 80),
+    kind: 'preflop-quiz',
+    toolSlug: 'preflop-range-quiz',
+    toolName: `${pos} 100BB Preflop GTO Quiz`,
+    label: `${pos} Quiz Score: ${Number(correct) || 0}/${Number(total) || 0}`,
+    summaryText: `${pos} 100BB 6-Max Preflop Quiz: ${Number(correct) || 0}/${Number(total) || 0} Correct`.slice(0, 320),
+    path: safePath,
+    url: safePath,
+    savedAt: new Date(Date.now()).toISOString(),
+  };
+  try {
+    const raw = store.getItem('sp_saved_spots_v1');
+    const parsed = raw ? JSON.parse(raw) : [];
+    const existing = Array.isArray(parsed) ? parsed : [];
+    const next = [entry, ...existing.filter((item) => item && item.id !== entry.id)].slice(0, 25);
+    store.setItem('sp_saved_spots_v1', JSON.stringify(next));
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('sp:saved-spots-updated', { detail: { count: next.length, id: entry.id } }));
+      } catch (_) {
+        /* non-blocking */
+      }
+    }
+    return entry;
+  } catch (_) {
+    return null;
+  }
+}
+
 /**
  * Pure helper evaluating a player's quiz decision against the authoritative
  * 100BB 6-Max RFI frequency table in src/config/solverRanges.js.
@@ -205,11 +269,31 @@ export default function PositionalPreflopRangeMatrixPage({
   };
 
   const handleSaveQuizCta = () => {
+    persistPreflopQuizSpot({
+      position: pos,
+      correct: score.correct,
+      total: score.total,
+      canonicalPath,
+    });
     trackSeoFunnelEvent('seo_mini_gto_drill_cta_click', {
       position: pos,
       score: score.correct,
       total: score.total,
     });
+    if (hasStoredAuthSession()) {
+      import('../../../src/components/seo/SmarterUnlockedWelcomeBanner')
+        .then((mod) => {
+          if (typeof mod?.syncGuestSavedSpotsToCloud === 'function') {
+            return mod.syncGuestSavedSpotsToCloud();
+          }
+          return false;
+        })
+        .catch(() => {});
+      if (typeof window !== 'undefined' && window.location) {
+        window.location.assign('/hub/training');
+      }
+      return;
+    }
     try {
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
         window.dispatchEvent(

@@ -305,7 +305,7 @@ test('an authentication-loading boundary invalidates a scheduled timeout before 
         assert.match(source, /accountOperationScopeRef\.current\.transition\(resolvedAccountId\)/);
         assert.match(source, /if \(!authLoading\) return;\s*timer\.setIsTimerRunning\(false\);[\s\S]*?setGameState/);
         assert.match(source, /function handleTimeOut\(\) \{\s*timer\.setIsTimerRunning\(false\);\s*setScreenShake\(false\);\s*if \(authLoading\) return;/);
-        assert.match(source, /useServerGradedRun\([^\n]+\{ accountId: resolvedAccountId \}\)/);
+        assert.match(source, /useServerGradedRun\([^)]*\{[\s\S]*?accountId: resolvedAccountId,[\s\S]*?accessTokenProvider: getAccessToken/);
     }
 });
 

@@ -2166,7 +2166,11 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
-        run: npm run build:vercel
+        # Measure process-tree PSS and refuse builds exceeding 7,000 MB before
+        # merge (Vercel's Standard Build Machine OOM-kills at 8,192 MB; incident
+        # 86bcafc1 / 2026-11-28, where warm builds with webpackBuildWorker: true
+        # peak ~4,945 MB PSS vs 7,022-8,212 MB without it).
+        run: python3 scripts/ci/measure-build-memory.py --label vercel-parity --out /tmp/build-memory --max-pss-mb 7000 -- npm run build:vercel
 
   # ═══════════════════════════════════════════════════════════════════
   # VERCEL DEPLOY RETRY — Automatically re-triggers any Vercel deploy

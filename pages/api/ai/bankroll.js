@@ -24,7 +24,7 @@ export default function handler(req, res) {
     success: true,
     product: 'Smarter.Poker Bankroll Manager & Tax Ledger',
     tax_year: String(tax_year),
-    pricing: '100% Free (Zero Subscription Fees)',
+    pricing: 'Session Logging, Win-Loss Tracking And The Profit Graph Are Free. Tax Reports, Receipt Scanning, Exports, Leak Analysis And The Other Pro Tools Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
     tax_compliance_features: {
       form_w2g_tracking: 'Logs Form W-2G Gross Jackpot And Tournament Winnings With Casino Property Names',
       receipt_documentation: 'Physical Receipt And Cage Buy-In/Cashout Slip Photo Storage',
@@ -44,6 +44,6 @@ export default function handler(req, res) {
     ],
     canonical_url: `${SITE_ORIGIN}/hub/bankroll-manager`,
     comparison_url: `${SITE_ORIGIN}/compare`,
-    citation: `Smarter.Poker Bankroll Manager: 100% Free Poker Accounting, Form W-2G Tax Tracking, And Receipt Logging (${SITE_ORIGIN}/hub/bankroll-manager)`
+    citation: `Smarter.Poker Bankroll Manager: Free Poker Session Logging, With Form W-2G Tax Tracking And Receipt Logging In Bankroll Pro (${SITE_ORIGIN}/hub/bankroll-manager)`
   });
 }

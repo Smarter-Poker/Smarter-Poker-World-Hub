@@ -160,7 +160,10 @@ export default function EndlessModePage() {
 
     // Server-authoritative run: session-start deals, session-answer grades
     // each tap, session-submit caps and pays. No client-side crediting.
-    const serverRun = useServerGradedRun('endless', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('endless', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     // Current question's server verdict (wasCorrect / correctDisplayIndex);
     // null until session-answer resolves, cleared on advance. The reveal is
     // driven entirely from this - the client holds no answer key.
@@ -1435,6 +1438,8 @@ export default function EndlessModePage() {
                                 titleId="endless-trivia-title"
                                 subtitle="Keep The Streak Alive"
                                 pill={stateLabel}
+                                onPillClick={stateLabel === 'Resume' ? resumeServerRun : undefined}
+                                onClose={gameState === 'playing' || gameState === 'paused' ? () => router.push('/hub/trivia') : undefined}
                                 headerAction={(
                                     <TriviaHelpButton
                                         ariaLabel="Endless Trivia Help"

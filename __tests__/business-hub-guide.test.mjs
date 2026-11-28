@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { REQUIRED_INPUTS, recordFileName, recordPath, hashText, verifyReviewRecords, readRecordFiles, checkRepo } from '../scripts/business-hub-guide-review.mjs';
 import { createRequire } from 'node:module';
 import { GUIDE_COPY, GUIDE_DESTINATIONS, businessHubKnowledge } from '../src/lib/businessHubGuide.mjs';
 import { JOURNEY_COPY, VENUE_TOOLS, goalRecommendation, prepareVenueInquiry } from '../src/lib/businessHubJourney.mjs';
@@ -142,11 +143,50 @@ test('exported guidance preserves launch, payment, safe-support and language bou
 });
 
 test('changed authoritative inputs require explicit content review', () => {
-  const review = JSON.parse(read('docs/business-hub-guide-review.json'));
-  for (const path of ['pages/terms.js', 'pages/legal/official-rules.js', 'pages/about.js', 'src/lib/businessHubGuide.mjs', 'src/lib/businessHubJourney.mjs', 'pages/hub/commander/index.js', 'pages/hub/bankroll-manager.js', 'pages/hub/training.js', 'pages/hub/poker-near-me/lobby.js']) assert.ok(review.inputs[path], `${path} must remain covered by factual review`);
-  for (const [path, expected] of Object.entries(review.inputs)) {
-    assert.equal(createHash('sha256').update(read(path)).digest('hex'), expected,
-      `${path} changed. Review guide/agent claims and changed-topic tests using docs/business-hub-guide.md before updating the reviewed hash.`);
+  for (const path of ['pages/terms.js', 'pages/legal/official-rules.js', 'pages/about.js', 'src/lib/businessHubGuide.mjs', 'src/lib/businessHubJourney.mjs', 'pages/hub/commander/index.js', 'pages/hub/bankroll-manager.js', 'pages/hub/training.js', 'pages/hub/poker-near-me/lobby.js']) {
+    assert.ok(REQUIRED_INPUTS.includes(path), `${path} must remain covered by factual review`);
+    assert.ok(existsSync(new URL(recordPath(path), root)), `${path} must keep its review record at ${recordPath(path)}`);
+  }
+  assert.equal(existsSync(new URL('docs/business-hub-guide-review.json', root)), false, 'the single shared review file is retired: one record per input lives under docs/business-hub-guide-review/');
+  assert.deepEqual(checkRepo(fileURLToPath(root)), []);
+});
+
+test('a changed input without a refreshed record fails, and a refreshed record passes', () => {
+  const required = ['pages/a.js'];
+  const text = { 'pages/a.js': 'a v1', 'pages/b.js': 'b v1' };
+  const record = input => JSON.stringify({ input, sha256: hashText(text[input]), reviewedAt: '2026-11-28', guideVersion: 'v' });
+  const files = Object.fromEntries(Object.keys(text).map(input => [recordFileName(input), record(input)]));
+  const readInput = p => (p in text ? text[p] : null);
+  const verify = () => verifyReviewRecords({ required, files, readInput });
+  assert.deepEqual(verify(), []);
+  for (const input of ['pages/a.js', 'pages/b.js']) {
+    const before = text[input];
+    text[input] = `${before} edited`;
+    const problems = verify();
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0].startsWith(`${input} changed. Review guide/agent claims`), true, problems[0]);
+    files[recordFileName(input)] = record(input);
+    assert.deepEqual(verify(), []);
+  }
+  // A required input with no record, an orphan record, a misfiled record and
+  // a malformed record all fail.
+  const { [recordFileName('pages/a.js')]: removed, ...missing } = files;
+  assert.match(verifyReviewRecords({ required, files: missing, readInput }).join('\n'), /pages\/a\.js has no review record/);
+  assert.match(verifyReviewRecords({ required, files: { ...files, [recordFileName('pages/gone.js')]: JSON.stringify({ input: 'pages/gone.js', sha256: 'a'.repeat(64), reviewedAt: '2026-11-28', guideVersion: 'v' }) }, readInput }).join('\n'), /orphan record/);
+  assert.match(verifyReviewRecords({ required, files: { ...missing, 'elsewhere.json': removed }, readInput }).join('\n'), /does not match its input/);
+  assert.match(verifyReviewRecords({ required, files: { ...files, [recordFileName('pages/b.js')]: '{"input":"pages/b.js"}' }, readInput }).join('\n'), /must hold exactly/);
+});
+
+test('each sealed input has its own record file, so edits to different pages cannot conflict', () => {
+  const files = readRecordFiles(fileURLToPath(root));
+  const inputs = Object.values(files).map(raw => JSON.parse(raw).input);
+  assert.ok(inputs.length >= REQUIRED_INPUTS.length);
+  assert.equal(new Set(inputs).size, inputs.length, 'one record per input');
+  assert.equal(new Set(inputs.map(recordFileName)).size, inputs.length, 'record file names must be distinct');
+  for (const [name, raw] of Object.entries(files)) {
+    const { input } = JSON.parse(raw);
+    assert.equal(name, recordFileName(input));
+    for (const other of inputs) if (other !== input) assert.ok(!raw.includes(`"${other}"`), `${name} must not mention ${other}`);
   }
 });
 
