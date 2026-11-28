@@ -439,6 +439,18 @@
       "sha256": "858db39bed012a4257a50eaf6dba545b2aee9849a7c941a87b0f7421074a7855",
       "installedVersion": "20261128173000",
       "installedName": "trivia_question_bank_accuracy_cleanup"
+    },
+    {
+      "path": "supabase/migrations/20261128182700_gto_chart_study_sessions.sql",
+      "sha256": "311805c33b2f0015280b43ac281c5cdd5b023153e25ded6e6acc4ec665d5e106",
+      "installedVersion": "20261128182700",
+      "installedName": "gto_chart_study_sessions"
+    },
+    {
+      "path": "supabase/migrations/20261128182701_gto_chart_study_is_awarded.sql",
+      "sha256": "324cb37275be36c1d2338ea456cbdbb0414f0fe8e746a15b5fe2b9ef04190c9e",
+      "installedVersion": "20261128182701",
+      "installedName": "gto_chart_study_is_awarded"
     }
   ]
 }

@@ -1084,6 +1084,7 @@ import './the-build-compiles-in-a-worker.law.test.mjs';
 import './bankroll-chart-ticks-in-display-currency.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
+import './gto-chart-study-is-awarded.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
