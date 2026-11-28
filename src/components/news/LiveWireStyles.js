@@ -621,8 +621,6 @@ export default function LiveWireStyles() {
                 display: none !important;
             }
 
-            .live-wire .box-actions button,
-            .live-wire .readlater-overlay-btn,
             .live-wire .read-time-badge,
             .live-wire .read-indicator {
                 border: 1px solid #486779 !important;
@@ -1220,21 +1218,9 @@ export default function LiveWireStyles() {
                     bottom: 9px !important;
                 }
 
-                /* Three action buttons covered most of a half-width picture.
-                   They stay on the hero; a grid card is one tap to open. */
-                .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child) .box-actions,
-                .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child) .readlater-overlay-btn {
-                    display: none !important;
-                }
-
                 /* A lone last card spans the row instead of leaving a hole. */
                 .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child):last-child:nth-child(even) {
                     grid-column: 1 / -1 !important;
-                }
-
-                .live-wire .box-actions,
-                .live-wire .readlater-overlay-btn {
-                    opacity: 1 !important;
                 }
 
                 .live-wire .more-stories-section {

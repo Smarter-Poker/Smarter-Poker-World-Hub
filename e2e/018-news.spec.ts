@@ -118,10 +118,10 @@ function feedCards(page: Page): Locator {
 
 const BOOKMARK_BUTTON = /Bookmark article|Remove bookmark/;
 
-/** Source-box cards that carry a real article (placeholders have no actions). */
+/** "More Stories" rows that carry inline Bookmark / Read Later / Share actions. */
 function bookmarkableCard(page: Page): Locator {
   return page
-    .locator('.news-box')
+    .locator('.news-list-item')
     .filter({ has: page.getByRole('button', { name: BOOKMARK_BUTTON }) });
 }
 
@@ -379,7 +379,7 @@ test.describe('10. News Hub — Saving Articles', () => {
     const card = bookmarkableCard(page).first();
     test.skip((await card.count()) === 0, 'no bookmarkable article card rendered');
     await expect(card).toBeVisible({ timeout: 20_000 });
-    const title = (await card.locator('h3').first().innerText()).replace(/\s+/g, ' ').trim();
+    const title = (await card.locator('h3, h4').first().innerText()).replace(/\s+/g, ' ').trim();
 
     // The quick-action row only fades in on hover; hovering is what a user does.
     await card.hover();
