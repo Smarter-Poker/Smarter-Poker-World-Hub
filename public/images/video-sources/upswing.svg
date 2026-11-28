@@ -1,23 +1,24 @@
-<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#141c28"/>
-      <stop offset="100%" stop-color="#0c1018"/>
+    <radialGradient id="up-bg" cx="50%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#17304d"/>
+      <stop offset="65%" stop-color="#0b1728"/>
+      <stop offset="100%" stop-color="#050b14"/>
+    </radialGradient>
+    <linearGradient id="up-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#53e3ff"/>
+      <stop offset="55%" stop-color="#22b8ff"/>
+      <stop offset="100%" stop-color="#0e7ad6"/>
     </linearGradient>
-    <linearGradient id="metalRing" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#a0b0c0"/>
-      <stop offset="50%" stop-color="#405060"/>
-      <stop offset="100%" stop-color="#a0b0c0"/>
+    <linearGradient id="up-ring" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8ad7ff"/>
+      <stop offset="100%" stop-color="#275580"/>
     </linearGradient>
-    <filter id="glow">
-      <feGaussianBlur stdDeviation="8" result="coloredBlur"/>
-      <feMerge>
-        <feMergeNode in="coloredBlur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
   </defs>
-  <rect width="256" height="256" rx="64" fill="url(#bg)"/>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="url(#metalRing)" stroke-width="16"/>
-  <text x="128" y="160" font-family="-apple-system, system-ui, sans-serif" font-size="96" font-weight="900" fill="#becde1" text-anchor="middle" letter-spacing="-4">UP</text>
+  <rect width="512" height="512" fill="url(#up-bg)"/>
+  <circle cx="256" cy="256" r="232" fill="none" stroke="url(#up-ring)" stroke-width="10" opacity="0.7"/>
+  <path d="M256 96 L354 214 L302 214 L256 158 L210 214 L158 214 Z" fill="url(#up-accent)"/>
+  <path d="M256 172 L322 252 L284 252 L256 218 L228 252 L190 252 Z" fill="#ffffff" opacity="0.92"/>
+  <text x="256" y="346" font-family="'Arial Narrow', 'Helvetica Neue', Arial, sans-serif" font-size="78" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="3">UPSWING</text>
+  <text x="256" y="398" font-family="'Helvetica Neue', Arial, sans-serif" font-size="38" font-weight="700" fill="#6fd6ff" text-anchor="middle" letter-spacing="10">POKER</text>
 </svg>

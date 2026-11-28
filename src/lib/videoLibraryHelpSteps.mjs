@@ -45,10 +45,8 @@ export const VIDEO_LIBRARY_HELP_STEPS = Object.freeze({
     index: freezeSteps([
         step('welcome', 'Poker Video Library', 'Poker Sessions, Strategy And Live Coverage. Study Complete Sessions, Tournament Coverage And Creator Breakdowns In One Place.', 'mast'),
         step('search', 'Search And Browse', 'Search Every Published Poker Video, Then Use The Chips To Switch Between Cash Games, Tournaments, Reels, Latest, Trending And Your Saved Lists.', 'search'),
-        step('filters', 'Game, Stakes And Skill Level', 'Filters Match Published Titles And Tags. Unlabeled Videos Appear In All. With A Filter On, Search Matches Published Titles And Channels.', 'filters'),
         step('upload', 'Upload Poker Clip', 'Share Your Own Poker Clip In Poker Reels. Sign In And Confirm Your Sharing Rights Before Publishing.', 'upload'),
         step('sources', 'Channels', 'Pick A Channel To See Only Its Videos. Show All Channels Lists Every Channel In The Library.', 'sources'),
-        step('study', 'Diamond Study Streak', 'Counts Days With Verified Video Watch Diamond Credits. Watch Rewards Use Existing Eligibility And Limits. No Extra Streak Bonus. Earn A Video Watch Reward Each Day To Continue Your Streak.', 'study'),
         S.liveNow('live'),
         S.handTimeline(INDEX_PLAYER_TARGET),
         S.pauseQuiz(INDEX_PLAYER_TARGET),
@@ -85,6 +83,7 @@ export const VIDEO_LIBRARY_HELP_STEPS = Object.freeze({
         S.pauseQuiz('watch-player'),
         step('progress', 'Watch Progress', 'Signed In, Your Watch Progress Saves While You Watch And Verified Watch Time Can Earn A Diamond Reward.', 'watch-title'),
         step('actions', 'Video Actions', 'Share To Your Feed, Queue The Next Video, Save It To Playlists And Training, Or Watch On YouTube.', 'watch-actions'),
+        step('study', 'Diamond Study Streak', 'Counts Days With Verified Video Watch Diamond Credits. Watch Rewards Use Existing Eligibility And Limits. No Extra Streak Bonus. Earn A Video Watch Reward Each Day To Continue Your Streak.', 'study'),
         step('more', 'More To Watch', 'More From This Channel And Related Videos Are Picked From The Verified Library.', 'watch-more'),
     ]),
 });
