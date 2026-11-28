@@ -170,6 +170,7 @@ import './pg17-parallel-and-build-parity.law.test.mjs';
 // them by name with the reason. Both run their own harness and call
 // process.exit() on import, which would truncate this whole run.
 import './api-routes-exist.test.mjs';
+import './bankroll-header-actions-on-the-title-row.test.mjs';
 import './bankroll-export-download.test.mjs';
 import './bankroll-analytics-view.test.mjs';
 import './bankroll-trend-axis.test.mjs';

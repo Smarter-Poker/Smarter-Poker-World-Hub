@@ -1555,7 +1555,7 @@ export default function BankrollManagerPage() {
             bottomLinks={menuConfig.bottomLinks}
           />
 
-          <BankrollImageHeader className={layout.mast} title={sectionTitle}
+          <BankrollImageHeader className={layout.mast} title={sectionTitle} actionsInline
             art={HEADER_ART[headerSection] || headerSection} section={headerSection}
             parent={sectionTitle !== 'Bankroll Manager' ? 'Bankroll Manager' : undefined}
             onTutorial={requestPageTutorial}
