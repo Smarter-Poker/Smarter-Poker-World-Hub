@@ -26,7 +26,12 @@ import TrainerEmptyState from '../../../src/components/training/TrainerEmptyStat
 import { useSWRConfig } from 'swr';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
-import { LEADERBOARD_MIN_QUESTIONS } from '../../../src/lib/training/leaderboardQualification.mjs';
+import {
+  LEADERBOARD_MIN_QUESTIONS,
+  THIN_BOARD_THRESHOLD,
+  normalizeLeaderboardSort,
+  qualificationProgressPercent,
+} from '../../../src/lib/training/leaderboardQualification.mjs';
 import sd from '../../../src/styles/training/training-smarterdesign.module.css';
 import {
   TRAINING_LEADERBOARD_DEFAULT_KEY,
@@ -61,10 +66,27 @@ const CATEGORIES = [
   { id: 'advanced', label: 'Poker Strategy' },
 ];
 
+const SORT_MODES = [
+  { id: 'accuracy', label: 'By Accuracy', aria: 'Rank players by accuracy' },
+  { id: 'correct', label: 'Most Correct', aria: 'Rank players by most correct answers' },
+];
+
+const TIMEFRAME_WINDOW_LABELS = {
+  daily: 'Today',
+  weekly: 'This Week',
+  'all-time': 'All Time',
+};
+
+function formatCount(n, singular, plural) {
+  const num = Math.max(0, Number(n) || 0);
+  const unit = num === 1 ? singular : (plural || `${singular}s`);
+  return `${num.toLocaleString()} ${unit}`;
+}
+
 const LEADERBOARD_HELP = (
   <>
-    <p>Rankings Come From Verified Training Answers. Choose Daily, Weekly Or All Time, Then Pick A Game Category To Narrow The Board.</p>
-    <p>Each Row Shows The Questions Answered, The Accuracy Across Them And The Number Answered Correctly. The Board Refreshes When You Finish A Training Session.</p>
+    <p>Rankings Come From Verified Training Answers. Choose Daily, Weekly Or All Time, Switch Between By Accuracy And Most Correct, Then Pick A Game Category To Narrow The Board.</p>
+    <p>By Accuracy Requires A Minimum Number Of Verified Answers For Each Timeframe; Players Still Building Their Sample Appear Under Provisional With A Progress Bar. Most Correct Ranks Every Active Player By Total Verified Correct Answers.</p>
   </>
 );
 
@@ -76,11 +98,14 @@ export default function TrainingLeaderboard({ seed = null }) {
   const { filters, setFilter } = usePersistedFilters('training-leaderboard', {
     timeframe: 'all-time',
     view: 'global',
+    sort: 'accuracy',
   });
   const timeframe = filters.timeframe;
   const view = filters.view;
+  const sortMode = normalizeLeaderboardSort(filters.sort);
   const setTimeframe = (val) => setFilter('timeframe', val);
   const setView = (val) => setFilter('view', val);
+  const setSortMode = (val) => setFilter('sort', normalizeLeaderboardSort(val));
 
   // Load auth user once
   useEffect(() => {
@@ -111,9 +136,10 @@ export default function TrainingLeaderboard({ seed = null }) {
   const periodMap = { daily: 'daily', weekly: 'weekly', 'all-time': 'alltime' };
   const period = periodMap[timeframe] || 'alltime';
 
-  // SWR-backed leaderboard fetch — cached 60s, instant on timeframe/category switch
+  // SWR-backed leaderboard fetch — cached 60s, instant on timeframe/category/sort switch
   const categoryParam = view && view !== 'global' ? `&category=${view}` : '';
-  const swrKey = `/api/training/leaderboard?period=${period}&limit=100${categoryParam}`;
+  const sortParam = sortMode === 'correct' ? '&sort=correct' : '';
+  const swrKey = `/api/training/leaderboard?period=${period}&limit=100${categoryParam}${sortParam}`;
   const { data: swrData, isLoading: loading, error: swrError, mutate: mutateLeaderboard } = useSWR(swrKey, (url) =>
     authedFetch(url)
       .then((r) => r.json())
@@ -122,6 +148,7 @@ export default function TrainingLeaderboard({ seed = null }) {
         return {
           leaderboard: data.leaderboard,
           minQuestions: data.minQuestions ?? null,
+          sort: normalizeLeaderboardSort(data.sort),
           myRank: data.myRank,
           myEntry: data.myEntry,
         };
@@ -133,11 +160,36 @@ export default function TrainingLeaderboard({ seed = null }) {
   const userRank = user ? swrData?.myRank ?? null : null;
   // Accuracy is ranked only over a minimum sample; below it a player is
   // provisional (src/lib/training/leaderboardQualification.mjs).
+  // Most Correct ranks all active players directly by verified correct answers.
+  const isVolumeSort = sortMode === 'correct';
   const minQuestions = swrData?.minQuestions ?? LEADERBOARD_MIN_QUESTIONS[period] ?? null;
-  const rankedCount = leaderboard.filter((entry) => entry.qualified !== false).length;
-  const firstProvisional = leaderboard.findIndex((entry) => entry.qualified === false);
+  const rankedCount = isVolumeSort
+    ? leaderboard.length
+    : leaderboard.filter((entry) => entry.qualified !== false).length;
+  const firstProvisional = isVolumeSort
+    ? -1
+    : leaderboard.findIndex((entry) => entry.qualified === false);
   const myEntry = user ? swrData?.myEntry ?? null : null;
-  const myProvisional = Boolean(myEntry && myEntry.qualified === false);
+  const myProvisional = Boolean(!isVolumeSort && myEntry && myEntry.qualified === false);
+  const myAnswered = Math.max(0, Number(myEntry?.questionsAnswered) || 0);
+  const myMinQuestions = myEntry?.minQuestions || minQuestions || 100;
+  const myQualPercent = qualificationProgressPercent(myAnswered, myMinQuestions);
+  const showThinBoardCta = leaderboard.length > 0 && rankedCount < THIN_BOARD_THRESHOLD;
+  const windowLabel = TIMEFRAME_WINDOW_LABELS[timeframe] || 'All Time';
+  const openSpots = Math.max(1, THIN_BOARD_THRESHOLD - rankedCount);
+  const thinBoardHeading = isVolumeSort
+    ? `Climb The Most Correct Board ${windowLabel}`
+    : rankedCount === 0
+      ? `Be The First Ranked ${windowLabel}`
+      : `${formatCount(openSpots, 'Open Top-5 Spot')} ${windowLabel}`;
+  const thinBoardCopy = isVolumeSort
+    ? `Only ${formatCount(leaderboard.length, 'Player')} ${leaderboard.length === 1 ? 'Is' : 'Are'} On This Board So Far. Start A Drill To Stack Verified Answers.`
+    : rankedCount === 0
+      ? `Answer ${formatCount(minQuestions || 100, 'Verified Question')} To Claim The #1 Spot On This Board.`
+      : `Only ${formatCount(rankedCount, 'Player')} ${rankedCount === 1 ? 'Has' : 'Have'} Qualified With ${minQuestions}+ Verified Answers. Start A Drill To Climb The Board.`;
+  const goToTraining = () => {
+    router.push('/hub/training');
+  };
 
   return (
     <PageTransition disableInitialAnimation>
@@ -180,6 +232,23 @@ export default function TrainingLeaderboard({ seed = null }) {
               ))}
             </div>
             <hr className={sd.rule} />
+            {/* Sort mode: By Accuracy vs Most Correct */}
+            <div className={sd.segmented} role="group" aria-label="Ranking Mode" data-leaderboard-sort-group="true">
+              {SORT_MODES.map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  className="sd-button"
+                  data-leaderboard-sort={mode.id}
+                  onClick={() => setSortMode(mode.id)}
+                  aria-label={mode.aria}
+                  aria-pressed={sortMode === mode.id}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+            <hr className={sd.rule} />
             {/* Category filter */}
             <div className={sd.chips} role="group" aria-label="Game Category">
               {CATEGORIES.map((cat) => (
@@ -204,15 +273,49 @@ export default function TrainingLeaderboard({ seed = null }) {
 
           {/* User Rank */}
           {user && userRank && (
-            <div className={sd.metrics} style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-              <div className={`sd-metric ${sd.metric}`}>
-                <span className={sd.metricLabel}>{myProvisional ? 'Your Place (Provisional)' : 'Your Rank'}</span>
-                <strong className={sd.metricValue} data-tone="ice">#{userRank}</strong>
+            <div className={sd.panel}>
+              <div className={sd.metrics} style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+                <div className={`sd-metric ${sd.metric}`}>
+                  <span className={sd.metricLabel}>{myProvisional ? 'Your Place (Provisional)' : 'Your Rank'}</span>
+                  <strong className={sd.metricValue} data-tone="ice">#{userRank}</strong>
+                </div>
+                <div className={`sd-metric ${sd.metric}`}>
+                  <span className={sd.metricLabel}>
+                    {myProvisional ? 'Answers To Rank' : isVolumeSort ? 'Players On Board' : 'Players Ranked'}
+                  </span>
+                  <strong className={sd.metricValue}>{myProvisional ? myEntry.questionsToQualify : rankedCount}</strong>
+                </div>
               </div>
-              <div className={`sd-metric ${sd.metric}`}>
-                <span className={sd.metricLabel}>{myProvisional ? 'Answers To Rank' : 'Players Ranked'}</span>
-                <strong className={sd.metricValue}>{myProvisional ? myEntry.questionsToQualify : rankedCount}</strong>
-              </div>
+              {myProvisional && Number(myEntry?.questionsToQualify) > 0 && (
+                <div className={`sd-panel ${sd.qualProgress}`} data-viewer-qualification-progress="true">
+                  <div className={sd.barHead}>
+                    <span>Progress To Ranked</span>
+                    <span>{myAnswered.toLocaleString()} / {myMinQuestions.toLocaleString()} Verified ({myQualPercent}%)</span>
+                  </div>
+                  <div
+                    className={sd.track}
+                    role="progressbar"
+                    aria-label="Progress Toward Ranked Leaderboard Qualification"
+                    aria-valuenow={myAnswered}
+                    aria-valuemin={0}
+                    aria-valuemax={myMinQuestions}
+                  >
+                    <div className={`${sd.fill} ${sd.fillIcm}`} style={{ width: `${myQualPercent}%` }} />
+                  </div>
+                  <div className={sd.qualProgressFoot}>
+                    <span className={sd.sub}>
+                      {formatCount(myEntry.questionsToQualify, 'More Answer')} Needed To Rank By Accuracy
+                    </span>
+                    <button
+                      type="button"
+                      className="sd-button sd-primary"
+                      onClick={goToTraining}
+                    >
+                      Continue Training
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -230,32 +333,55 @@ export default function TrainingLeaderboard({ seed = null }) {
               />
             )
           ) : (
-            <section className={`sd-panel ${sd.panel}`} aria-labelledby="training-board-title">
-              <div className={sd.panelHead}>
-                <h2 id="training-board-title" className={sd.sectionTitle}>
-                  {(TIMEFRAMES.find((t) => t.id === timeframe) || TIMEFRAMES[2]).label} · {(CATEGORIES.find((c) => c.id === view) || CATEGORIES[0]).label}
-                </h2>
-                <span className={sd.metricLabel}>
-                  {minQuestions ? `Ranked By Accuracy · ${minQuestions}+ Answers` : 'Ranked By Accuracy'}
-                </span>
-              </div>
-              <div className={sd.board}>
-                {leaderboard.map((entry, index) => (
-                  <Fragment key={entry.userId || `rank-${entry.rank}`}>
-                    {index === firstProvisional && (
-                      <div className={sd.boardDivider} role="separator" data-provisional-divider="true">
-                        Provisional · Fewer Than {entry.minQuestions || minQuestions} Answers, Ordered By Correct Answers
-                      </div>
-                    )}
-                    <LeaderboardEntry
-                      rank={entry.rank}
-                      {...entry}
-                      isCurrentUser={Boolean(user?.id) && user.id === entry.userId}
-                    />
-                  </Fragment>
-                ))}
-              </div>
-            </section>
+            <>
+              <section className={`sd-panel ${sd.panel}`} aria-labelledby="training-board-title">
+                <div className={sd.panelHead}>
+                  <h2 id="training-board-title" className={sd.sectionTitle}>
+                    {(TIMEFRAMES.find((t) => t.id === timeframe) || TIMEFRAMES[2]).label} · {(CATEGORIES.find((c) => c.id === view) || CATEGORIES[0]).label}
+                  </h2>
+                  <span className={sd.metricLabel}>
+                    {isVolumeSort
+                      ? 'Ranked By Most Correct'
+                      : minQuestions
+                        ? `Ranked By Accuracy · ${minQuestions}+ Verified`
+                        : 'Ranked By Accuracy'}
+                  </span>
+                </div>
+                <div className={sd.board}>
+                  {leaderboard.map((entry, index) => (
+                    <Fragment key={entry.userId || `rank-${entry.rank}`}>
+                      {!isVolumeSort && index === firstProvisional && (
+                        <div className={sd.boardDivider} role="separator" data-provisional-divider="true">
+                          Provisional · Fewer Than {entry.minQuestions || minQuestions} Verified, Ordered By Correct
+                        </div>
+                      )}
+                      <LeaderboardEntry
+                        rank={entry.rank}
+                        {...entry}
+                        minQuestions={entry.minQuestions || minQuestions}
+                        isVolumeSort={isVolumeSort}
+                        isCurrentUser={Boolean(user?.id) && user.id === entry.userId}
+                      />
+                    </Fragment>
+                  ))}
+                </div>
+              </section>
+              {showThinBoardCta && (
+                <section className={`sd-panel ${sd.thinBoardCta}`} data-thin-board-cta="true" aria-label="Climb The Leaderboard">
+                  <div className={sd.thinBoardCopy}>
+                    <h3 className={sd.sectionTitle}>{thinBoardHeading}</h3>
+                    <p className={sd.copy}>{thinBoardCopy}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className={`sd-button sd-primary ${sd.thinBoardAction}`}
+                    onClick={goToTraining}
+                  >
+                    Start A Training Drill
+                  </button>
+                </section>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -280,9 +406,14 @@ function LeaderboardEntry({
   accuracy,
   qualified,
   questionsToQualify,
+  minQuestions,
+  isVolumeSort,
   isCurrentUser,
 }) {
-  const provisional = qualified === false;
+  const provisional = !isVolumeSort && qualified === false;
+  const answered = Math.max(0, Number(questionsAnswered || 0));
+  const targetQuestions = Math.max(1, Number(minQuestions) || 100);
+  const progressPct = provisional ? qualificationProgressPercent(answered, targetQuestions) : 100;
   // TRAIN-LEADERBOARD-A11Y-1: ranks 1-3 once rendered empty strings where the
   // stripped medal emoji had been. Every rank, podium included, now shows its
   // number in a labelled steel badge (podium ranks get the cobalt rim), and the
@@ -303,11 +434,26 @@ function LeaderboardEntry({
           {isCurrentUser && <span className={sd.you}>You</span>}
         </div>
         <div className={sd.sub}>
-          {Number(questionsAnswered || 0).toLocaleString()} {Number(questionsAnswered || 0) === 1 ? 'Question' : 'Questions'} · {accuracy}% Accuracy
+          {formatCount(answered, 'Question')} · {accuracy}% Accuracy
           {provisional && Number(questionsToQualify) > 0 && (
             <span className={sd.provisionalNote}> · {Number(questionsToQualify).toLocaleString()} More To Rank</span>
           )}
         </div>
+        {provisional && Number(questionsToQualify) > 0 && (
+          <div className={sd.rowProgress} data-provisional-progress="true">
+            <div
+              className={sd.rowProgressTrack}
+              role="progressbar"
+              aria-label={`${username} qualification progress`}
+              aria-valuenow={answered}
+              aria-valuemin={0}
+              aria-valuemax={targetQuestions}
+            >
+              <div className={sd.rowProgressFill} style={{ width: `${progressPct}%` }} />
+            </div>
+            <span className={sd.rowProgressText}>{answered.toLocaleString()}/{targetQuestions.toLocaleString()}</span>
+          </div>
+        )}
       </div>
       <div className={sd.score}>
         <div className={sd.scoreValue}>{Number(questionsCorrect || 0).toLocaleString()}</div>

@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
 import * as lobbyFilters from '../src/lib/training/trainingLobbyFilter.mjs';
 import * as trainingPresets from '../src/lib/training/trainingPresets.mjs';
+import * as leaderboardQualification from '../src/lib/training/leaderboardQualification.mjs';
 
 const require = createRequire(import.meta.url);
 const React = require('react');
@@ -41,6 +42,8 @@ function loadComponent(name) {
     if (specifier === '../../smarterdesign/headerHelp') return { SD_HEADER_HELP_ICON: '/images/smarterdesign/header-help.webp' };
     if (specifier.endsWith('/trainingLobbyFilter.mjs')) return lobbyFilters;
     if (specifier.endsWith('/trainingPresets.mjs')) return trainingPresets;
+    if (specifier.endsWith('/leaderboardQualification.mjs')) return leaderboardQualification;
+    if (specifier === '../../../lib/authUtils') return { getAuthUser: () => null, authedFetch: async () => ({ ok: false }) };
     if (specifier.startsWith('./')) return loadComponent(specifier.slice(2));
     assert.fail(`Unexpected dependency in ${name}: ${specifier}`);
   };
@@ -54,6 +57,7 @@ const Results = loadComponent('TrainingLobbyResults').default;
 const SortBar = loadComponent('TrainingSortBar').default;
 const Header = loadComponent('TrainingLobbyHeader').default;
 const Preview = loadComponent('TrainingGamePreviewSheet').default;
+const LeaderboardProgress = loadComponent('TrainingLeaderboardProgress').default;
 
 function render(t, Component, props) {
   let tree;
@@ -245,4 +249,25 @@ test('Configure changes variant and street before launching the same canonical g
   assert.equal(closed, 1);
   assert.equal(launched[0], item.game);
   assert.deepEqual(launched[1], { variant: 'plo5', bettingStructure: 'pot_limit', targetStreet: 'turn' });
+});
+
+test('TrainingLeaderboardProgress shows qualification progress for provisional players and stays hidden otherwise', (t) => {
+  const hiddenSignedOut = render(t, LeaderboardProgress, { initialEntry: null });
+  assert.equal(hiddenSignedOut.toJSON(), null);
+
+  const hiddenQualified = render(t, LeaderboardProgress, {
+    initialEntry: { questionsAnswered: 120, minQuestions: 100, questionsToQualify: 0, qualified: true },
+  });
+  assert.equal(hiddenQualified.toJSON(), null);
+
+  const provisional = render(t, LeaderboardProgress, {
+    initialEntry: { questionsAnswered: 21, minQuestions: 100, questionsToQualify: 79, qualified: false },
+  });
+  const section = provisional.root.findByProps({ 'data-lobby-leaderboard-progress': 'true' });
+  assert.match(text(section), /21 \/ 100 Verified · 79 More Answers To Rank/);
+  const bar = provisional.root.findByProps({ role: 'progressbar' });
+  assert.equal(bar.props['aria-valuenow'], 21);
+  assert.equal(bar.props['aria-valuemax'], 100);
+  const link = provisional.root.findByType('a');
+  assert.equal(link.props.href, '/hub/training/leaderboard');
 });
