@@ -23,29 +23,66 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 export function usePersistedState(key, defaultValue, options = {}) {
   const { ttl, debounceMs } = options;
   const timerRef = useRef(null);
+  const defaultValueRef = useRef(defaultValue);
+  defaultValueRef.current = defaultValue;
+  const lastKeyRef = useRef(key);
 
-  // ── Lazy initializer: read from storage on first render ──────────────
-  const [value, setValueRaw] = useState(() => {
-    if (typeof window === 'undefined') return defaultValue;
+  // IMPORTANT: Always initialize with defaultValue (SSR-safe). Reading
+  // localStorage inside useState(() => ...) causes React error #418 (hydration
+  // mismatch) whenever a returning user has a saved value that differs from
+  // the server-rendered default.
+  const [value, setValueRaw] = useState(defaultValue);
+
+  // Hydrate from localStorage after mount and whenever key/ttl changes.
+  useEffect(() => {
+    const keyChanged = lastKeyRef.current !== key;
+    lastKeyRef.current = key;
+    if (keyChanged && timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+      if (keyChanged) {
+        const init = defaultValueRef.current;
+        setValueRaw(typeof init === 'function' ? init() : init);
+      }
+      return;
+    }
+
     try {
       const raw = localStorage.getItem(key);
-      if (raw === null) return defaultValue;
+      if (raw === null) {
+        if (keyChanged) {
+          const init = defaultValueRef.current;
+          setValueRaw(typeof init === 'function' ? init() : init);
+        }
+        return;
+      }
       const parsed = JSON.parse(raw);
 
       // TTL check
-      if (ttl && parsed && parsed.__exp) {
+      if (ttl && parsed && typeof parsed === 'object' && parsed.__exp) {
         if (Date.now() > parsed.__exp) {
           localStorage.removeItem(key);
-          return defaultValue;
+          if (keyChanged) {
+            const init = defaultValueRef.current;
+            setValueRaw(typeof init === 'function' ? init() : init);
+          }
+          return;
         }
-        return parsed.__v;
+        setValueRaw(parsed.__v);
+        return;
       }
 
-      return parsed;
+      setValueRaw(parsed);
     } catch {
-      return defaultValue;
+      if (keyChanged) {
+        const init = defaultValueRef.current;
+        setValueRaw(typeof init === 'function' ? init() : init);
+      }
     }
-  });
+  }, [key, ttl]);
 
   // ── Write to localStorage when value changes ─────────────────────────
   const writeToStorage = useCallback((val) => {

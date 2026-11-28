@@ -41,7 +41,7 @@ import {
   cleanPromoTokenShape,
   readPendingPromoSignupToken,
   rememberPromoSignupToken,
-} from '../../src/lib/promoCampaigns/promoSignupToken.mjs';
+} from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 // [Phase 6.1.20] Password strength + HIBP breach-list check
 import {
   validatePassword,

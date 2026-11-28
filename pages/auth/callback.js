@@ -44,7 +44,7 @@ import {
     cleanPromoTokenShape,
     readPendingPromoSignupToken,
     rememberPromoSignupToken,
-} from '../../src/lib/promoCampaigns/promoSignupToken.mjs';
+} from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 
 // Email-link `type` values that Supabase produces.
 // https://supabase.com/docs/reference/javascript/auth-verifyotp

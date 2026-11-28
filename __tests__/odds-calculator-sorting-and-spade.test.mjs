@@ -267,3 +267,18 @@ test('pages/hub/poker-tools.js renders Spades suit icon in solid black (#000000)
         'Active suit button underline must use --suit-accent so Spades stays visible',
     );
 });
+
+test('pages/hub/poker-tools.js removes the calculator seal and renders the full vault scene across the header background', () => {
+    const src = fs.readFileSync(POKER_TOOLS_PATH, 'utf8');
+
+    assert.match(
+        src,
+        /<BankrollImageHeader\s+art="poker-odds"\s+section="odds"\s+title="Poker Odds Calculator"\s+seal=\{false\}\s+className="odds-masthead"/,
+        'Poker Odds Calculator header must opt out of the round seal and apply odds-masthead',
+    );
+    assert.match(
+        src,
+        /\.odds-page\s+\.odds-masthead\s*>\s*img\s*\{[^}]*width:\s*100%[^}]*height:\s*100%[^}]*mask-image:\s*none/i,
+        'Poker Odds Calculator header scene must fill 100% width and height without a left fade mask',
+    );
+});

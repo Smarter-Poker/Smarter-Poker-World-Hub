@@ -1096,6 +1096,8 @@ import './preflop-guest-save-prompt.law.test.mjs';
 import './gto-chart-study-is-awarded.law.test.mjs';
 import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
+import './client-bundles-never-import-node-crypto.law.test.mjs';
+import './the-equity-calculator-loads-its-engine-on-demand.law.test.mjs';
 import './the-build-compiles-in-a-worker.law.test.mjs';
 import './a-module-name-is-unique-without-its-case.law.test.mjs';
 import './the-mini-player-is-never-a-scroll-anchor.law.test.mjs';
@@ -1112,6 +1114,7 @@ import './odds-calculator-sorting-and-spade.test.mjs';
 import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
+import './usePersistedState.hydration.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
