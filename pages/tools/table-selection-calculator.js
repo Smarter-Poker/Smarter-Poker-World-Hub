@@ -23,7 +23,8 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const STAKES_OPTIONS = [
   { id: '1_2', label: '$1/$2 No-Limit Holdem', bb: 2 },
@@ -93,7 +94,9 @@ const TABLE_SELECTION_FAQS = [
   },
 ];
 
-export default function TableSelectionCalculatorPage() {
+function TableSelectionCalculatorPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const router = useRouter();
   const [stakeId, setStakeId] = useState('2_5');
   const [recPlayers, setRecPlayers] = useState(5);
@@ -538,7 +541,7 @@ export default function TableSelectionCalculatorPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Score Live Tables & Find Softest Poker Rooms Free"
-          description={`Compare Live Room Traffic Across ${VENUE_COUNT_LABEL} Venues, Log Session Winrates, And Unlock 107 Free GTO Games.`}
+          description={`Compare Live Room Traffic Across ${roomLabel} Venues, Log Session Winrates, And Unlock 107 Free GTO Games.`}
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/table-selection-calculator&src=table-selection"
           secondaryLabel="Sign In"
@@ -586,5 +589,8 @@ export async function getServerSideProps({ req, res, query }) {
     }
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(TableSelectionCalculatorPage);

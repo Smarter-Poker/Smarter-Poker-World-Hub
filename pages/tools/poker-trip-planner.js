@@ -23,7 +23,8 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const TRIP_PRESETS = [
   {
@@ -129,7 +130,9 @@ const TRIP_PLANNER_FAQS = [
   },
 ];
 
-export default function PokerTripPlannerPage() {
+function PokerTripPlannerPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const router = useRouter();
   const [tripDays, setTripDays] = useState(10);
   const [flightCost, setFlightCost] = useState(480);
@@ -523,7 +526,7 @@ export default function PokerTripPlannerPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Your Poker Trip Budget & Track Live Series Free"
-          description={`Plan Festival Travel Costs, Browse ${VENUE_COUNT_LABEL} Poker Rooms, And Track Series Results In Bankroll Manager.`}
+          description={`Plan Festival Travel Costs, Browse ${roomLabel} Poker Rooms, And Track Series Results In Bankroll Manager.`}
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/poker-trip-planner&src=trip-planner"
           secondaryLabel="Sign In"
@@ -571,5 +574,8 @@ export async function getServerSideProps({ req, res, query }) {
     }
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerTripPlannerPage);

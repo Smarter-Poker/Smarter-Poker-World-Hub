@@ -40,7 +40,8 @@ import {
   glossaryHref,
   pageSources,
 } from '../../src/content/compare/pages';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../src/lib/server/venueStats.mjs';
 
 export async function getStaticPaths() {
   return {
@@ -52,7 +53,8 @@ export async function getStaticPaths() {
 export async function getStaticProps({ params }) {
   const page = getComparePage(params.slug);
   if (!page) return { notFound: true };
-  return { props: { slug: page.slug } };
+  // ISR: the room count is re-read at most once an hour (venueStats).
+  return { props: { slug: page.slug, venueStats: await getVenueStatsProps() }, revalidate: VENUE_STATS_REVALIDATE_S };
 }
 
 function Cell({ productId, column }) {
@@ -64,7 +66,9 @@ function Cell({ productId, column }) {
   );
 }
 
-export default function ComparePage({ slug }) {
+function ComparePage({ slug }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const page = getComparePage(slug);
   const sources = pageSources(page);
   const related = page.related.map((relatedSlug) => getComparePage(relatedSlug)).filter(Boolean);
@@ -196,7 +200,7 @@ export default function ComparePage({ slug }) {
           <SmarterConversionCta
             eyebrow="Switch To 100% Free Poker Tools"
             title="Start Using Smarter.Poker Free With Zero Subscriptions"
-            description={`Get 107 Free GTO Training Games, Browser-Native Odds & ICM Calculators, And ${VENUE_COUNT_LABEL} Live Poker Room Listings In One Free Account.`}
+            description={`Get 107 Free GTO Training Games, Browser-Native Odds & ICM Calculators, And ${roomLabel} Live Poker Room Listings In One Free Account.`}
             primaryLabel="Create Free Account"
             primaryHref={`/auth/signup?redirect=/hub/training&src=compare-${encodeURIComponent(page.slug)}`}
             secondaryLabel="Browse Free Poker Tools"
@@ -374,3 +378,6 @@ export default function ComparePage({ slug }) {
     </>
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(ComparePage);

@@ -22,7 +22,8 @@ import {
   researchPath,
   renderResearchIndexMarkdown,
 } from '../../src/content/research/reports.js';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
   const acceptHeader = String(req?.headers?.accept || '');
@@ -41,10 +42,10 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
 
-function researchIndexJsonLd() {
+function researchIndexJsonLd(roomLabel) {
   const url = `${SITE_URL}${RESEARCH_BASE_PATH}`;
   return [
     schemas.organization,
@@ -79,7 +80,7 @@ function researchIndexJsonLd() {
       '@id': `${url}#datacatalog`,
       name: 'Smarter.Poker Open Quantitative Poker & Live Cardroom Data Catalog',
       description:
-        `Public CC-BY 4.0 Catalog Of Smarter.Poker Research Pages, 169 Starting Hand Guides, And The Directory Of ${VENUE_COUNT_LABEL} Listed US Poker Rooms.`,
+        `Public CC-BY 4.0 Catalog Of Smarter.Poker Research Pages, 169 Starting Hand Guides, And The Directory Of ${roomLabel} Listed US Poker Rooms.`,
       url,
       inLanguage: 'en-US',
       license: 'https://creativecommons.org/licenses/by/4.0/',
@@ -141,7 +142,9 @@ function researchIndexJsonLd() {
   ];
 }
 
-export default function ResearchIndexPage() {
+function ResearchIndexPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const url = `${SITE_URL}${RESEARCH_BASE_PATH}`;
   return (
     <div style={{ minHeight: '100vh', background: '#070b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
@@ -149,7 +152,7 @@ export default function ResearchIndexPage() {
         title="Poker Industry Research And Benchmarks"
         description="Smarter.Poker Research Pages: Exact Poker Math, US Poker Tax Rules, A Dated Tournament Buy-In Index, And Guides To Rake, Dealers And Clubs."
         canonical={RESEARCH_BASE_PATH}
-        jsonLd={researchIndexJsonLd()}
+        jsonLd={researchIndexJsonLd(roomLabel)}
       >
         <meta key="citation-title" name="citation_title" content="Smarter.Poker Open Quantitative Poker & Live Cardroom Data Catalog" />
         <meta key="citation-author" name="citation_author" content="Smarter.Poker Research Division" />
@@ -188,7 +191,7 @@ export default function ResearchIndexPage() {
         </div>
 
         <p style={{ fontSize: 17, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-          Every Page States The Basis Of Its Figures: Exact Mathematics Anyone Can Recompute, Federal Statute With Its Citation, A Dated Read Of The Smarter.Poker Directory Of {VENUE_COUNT_LABEL} US Poker Rooms, Or An Editorial Guide That States No Measured Figures. No Page Reports A Survey, Because None Was Run.
+          Every Page States The Basis Of Its Figures: Exact Mathematics Anyone Can Recompute, Federal Statute With Its Citation, A Dated Read Of The Smarter.Poker Directory Of {roomLabel} US Poker Rooms, Or An Editorial Guide That States No Measured Figures. No Page Reports A Survey, Because None Was Run.
         </p>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
@@ -405,3 +408,6 @@ export default function ResearchIndexPage() {
     </div>
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(ResearchIndexPage);

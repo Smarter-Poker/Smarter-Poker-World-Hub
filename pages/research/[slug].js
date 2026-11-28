@@ -26,7 +26,8 @@ import {
   renderResearchReportMarkdown,
   RESEARCH_BASIS,
 } from '../../src/content/research/reports.js';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 export async function getServerSideProps({ req, res, params, query }) {
   const slug = String(params?.slug || '').replace(/\.md$/i, '');
@@ -50,7 +51,7 @@ export async function getServerSideProps({ req, res, params, query }) {
   }
 
   setPublicSeoHtmlCache(res);
-  return { props: { report } };
+  return { props: { report, venueStats: await getVenueStatsProps() } };
 }
 
 function reportJsonLd(report) {
@@ -193,7 +194,9 @@ function reportJsonLd(report) {
   ];
 }
 
-export default function ResearchReportDetailPage({ report }) {
+function ResearchReportDetailPage({ report }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const [chartCopiedKey, setChartCopiedKey] = useState('');
   const path = researchPath(report.slug);
   const url = `${SITE_URL}${path}`;
@@ -485,7 +488,7 @@ export default function ResearchReportDetailPage({ report }) {
         <SmarterConversionCta
           eyebrow="Free Poker Analytics & GTO Tools"
           title="Turn Industry Data Into Winning Decisions On Smarter.Poker"
-          description={`Track Your Own Bankroll And Rake, Explore ${VENUE_COUNT_LABEL} Live Poker Rooms, And Train With 107 Free GTO Games In One Account.`}
+          description={`Track Your Own Bankroll And Rake, Explore ${roomLabel} Live Poker Rooms, And Train With 107 Free GTO Games In One Account.`}
           primaryLabel="Create Free Account"
           primaryHref={`/auth/signup?redirect=/hub/training&src=research-${encodeURIComponent(report.slug)}`}
           secondaryLabel="Explore Free Calculators"
@@ -535,3 +538,6 @@ export default function ResearchReportDetailPage({ report }) {
     </div>
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(ResearchReportDetailPage);
