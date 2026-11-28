@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { REVIEWED_INPUTS, recordFileName, recordPath, hashText, verifyReviewRecords, readRecordFiles, checkRepo } from '../scripts/business-hub-guide-review.mjs';
 import { createRequire } from 'node:module';
 import { GUIDE_COPY, GUIDE_DESTINATIONS, businessHubKnowledge } from '../src/lib/businessHubGuide.mjs';
 import { JOURNEY_COPY, VENUE_TOOLS, goalRecommendation, prepareVenueInquiry } from '../src/lib/businessHubJourney.mjs';
@@ -142,11 +143,43 @@ test('exported guidance preserves launch, payment, safe-support and language bou
 });
 
 test('changed authoritative inputs require explicit content review', () => {
-  const review = JSON.parse(read('docs/business-hub-guide-review.json'));
-  for (const path of ['pages/terms.js', 'pages/legal/official-rules.js', 'pages/about.js', 'src/lib/businessHubGuide.mjs', 'src/lib/businessHubJourney.mjs', 'pages/hub/commander/index.js', 'pages/hub/bankroll-manager.js', 'pages/hub/training.js', 'pages/hub/poker-near-me/lobby.js']) assert.ok(review.inputs[path], `${path} must remain covered by factual review`);
-  for (const [path, expected] of Object.entries(review.inputs)) {
-    assert.equal(createHash('sha256').update(read(path)).digest('hex'), expected,
-      `${path} changed. Review guide/agent claims and changed-topic tests using docs/business-hub-guide.md before updating the reviewed hash.`);
+  for (const path of ['pages/terms.js', 'pages/legal/official-rules.js', 'pages/about.js', 'src/lib/businessHubGuide.mjs', 'src/lib/businessHubJourney.mjs', 'pages/hub/commander/index.js', 'pages/hub/bankroll-manager.js', 'pages/hub/training.js', 'pages/hub/poker-near-me/lobby.js']) {
+    assert.ok(REVIEWED_INPUTS.includes(path), `${path} must remain covered by factual review`);
+    assert.ok(existsSync(new URL(recordPath(path), root)), `${path} must keep its review record at ${recordPath(path)}`);
+  }
+  assert.equal(existsSync(new URL('docs/business-hub-guide-review.json', root)), false, 'the single shared review file is retired: one record per input lives under docs/business-hub-guide-review/');
+  assert.deepEqual(checkRepo(fileURLToPath(root)), []);
+});
+
+test('a changed input without a refreshed record fails, and a refreshed record passes', () => {
+  const declared = ['pages/a.js', 'pages/b.js'];
+  const text = { 'pages/a.js': 'a v1', 'pages/b.js': 'b v1' };
+  const record = input => JSON.stringify({ input, sha256: hashText(text[input]), reviewedAt: '2026-11-28', guideVersion: 'v' });
+  const files = Object.fromEntries(declared.map(input => [recordFileName(input), record(input)]));
+  const verify = () => verifyReviewRecords({ declared, files, readInput: p => text[p] });
+  assert.deepEqual(verify(), []);
+  text['pages/a.js'] = 'a v2';
+  const problems = verify();
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /^pages\/a\.js changed\. Review guide\/agent claims/);
+  files[recordFileName('pages/a.js')] = record('pages/a.js');
+  assert.deepEqual(verify(), []);
+  // A missing record, an orphan record and a misfiled record all fail.
+  const { [recordFileName('pages/b.js')]: removed, ...missing } = files;
+  assert.match(verifyReviewRecords({ declared, files: missing, readInput: p => text[p] }).join('\n'), /pages\/b\.js has no review record/);
+  assert.match(verifyReviewRecords({ declared: ['pages/a.js'], files, readInput: p => text[p] }).join('\n'), /orphan record/);
+  assert.match(verifyReviewRecords({ declared, files: { ...missing, 'elsewhere.json': removed }, readInput: p => text[p] }).join('\n'), /does not match its input/);
+});
+
+test('each sealed input has its own record file, so edits to different pages cannot conflict', () => {
+  const names = REVIEWED_INPUTS.map(recordFileName);
+  assert.equal(new Set(names).size, REVIEWED_INPUTS.length, 'record file names must be distinct');
+  const files = readRecordFiles(fileURLToPath(root));
+  assert.deepEqual(Object.keys(files).sort(), [...names].sort());
+  for (const input of REVIEWED_INPUTS) {
+    const raw = files[recordFileName(input)];
+    assert.equal(JSON.parse(raw).input, input);
+    for (const other of REVIEWED_INPUTS) if (other !== input) assert.ok(!raw.includes(`"${other}"`), `${recordFileName(input)} must not mention ${other}`);
   }
 });
 
