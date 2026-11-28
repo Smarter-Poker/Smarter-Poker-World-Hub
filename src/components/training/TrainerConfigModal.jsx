@@ -14,6 +14,7 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { validateTrainingPreset } from '../../lib/training/trainingPresets.mjs';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const QUICK_TRAINER_PRESETS = [
     { id: 'cash_nlh_6max', label: '6-Max Cash 100 BB', gameType: 'cash', variant: 'nlh', bettingStructure: 'no_limit', format: 'cash', stackDepth: 100, position: 'BTN' },
@@ -717,7 +718,7 @@ export default function TrainerConfigModal({ isOpen, onClose, onStart, currentGa
                                 {street === 'all' ? '◇ All' : STREETS.find(s => s.id === street)?.icon + ' ' + street.charAt(0).toUpperCase() + street.slice(1)}
                             </span>
                             <span style={styles.summaryBadge}>
-                                {questionsCount} Hands
+                                {countLabel(questionsCount, 'Hand')}
                             </span>
                         </div>
                         <motion.button

@@ -149,8 +149,18 @@ function LeftOutNotes({ notes }) {
 function SessionRow({ session, onLog, busy }) {
   const net = session.netCents;
   const detail = session.kind === 'cash'
-    ? [session.stakes, minutesText(session.minutes)].filter(Boolean).join(' · ')
-    : [session.gameName, session.position ? `Finished ${session.position}` : null, minutesText(session.minutes)].filter(Boolean).join(' · ');
+    ? [
+      session.stakes,
+      session.jackpotCents > 0 ? `Jackpot ${formatChipCents(session.jackpotCents)}` : null,
+      minutesText(session.minutes),
+    ].filter(Boolean).join(' · ')
+    : [
+      session.gameName,
+      session.ticketEntries > 0 ? 'Ticket Entry' : null,
+      session.ticketAwardCents > 0 ? `Ticket Prize ${formatChipCents(session.ticketAwardCents)}` : null,
+      session.position ? `Finished ${session.position}` : null,
+      minutesText(session.minutes),
+    ].filter(Boolean).join(' · ');
   return (
     <li style={styles.row} data-testid="club-arena-session">
       <div style={styles.rowMain}>

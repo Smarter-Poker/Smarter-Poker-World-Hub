@@ -7,6 +7,7 @@
 
 import { GRADIENTS, METAL } from './metalStyles';
 import React from 'react';
+import { useFxRates } from './useFxRates';
 import { formatCurrency, formatCurrencyWithSign } from '../../lib/bankroll/currencyUtils';
 import { parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
 import { tripContribution } from '../../lib/bankroll/tripMath.mjs';
@@ -25,6 +26,9 @@ const orDash = (value, displayEUR) => (value == null ? '-' : formatCurrency(valu
 const signColor = (value) => (value == null ? '#fff' : value >= 0 ? '#10b981' : '#ef4444');
 
 function TripReport({ report, onBack, onReopen, kind = 'trip', displayEUR = false }) {
+    // Memoised: subscribe so the one switch from the dated rate to today's ECB
+    // rate redraws every euro figure here (useFxRates.js).
+    useFxRates();
     const { trip, stats, categoryBreakdown, dailyBreakdown, entries = [] } = report;
     const noun = kind === 'series' ? 'Series' : 'Trip';
 

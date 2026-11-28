@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import ResponsiveModeArt from '../console/ResponsiveModeArt';
 import StreakFreezeWidget from '../StreakFreezeWidget';
+import TriviaResultSummaryCard from '../TriviaResultSummaryCard';
 import { printPlayerName } from '../LeaderboardDisplay';
 import { formatTriviaDisplayNumber } from '../../../lib/trivia/formatTriviaDisplayNumber';
 import { formatDailyResetCountdown, normalizeDailyLeaderboard, projectDailyAttempt } from './dailyTriviaModel.mjs';
@@ -150,68 +151,29 @@ export function DailySettlementReceipt({ result }) {
     const reward = Math.max(0, Number(result.diamondsEarned) || 0);
     const bonus = Math.max(0, Number(result.dailyBonusDiamonds) || 0);
     const voided = Math.max(0, Number(result.voidedCount) || 0);
-    const transactions = Array.isArray(receipt?.transactions) ? receipt.transactions : [];
-    const transactionLabel = role => role === 'daily_bonus'
-        ? 'Bonus Transaction'
-        : role === 'reward'
-            ? 'Reward Transaction'
-            : role === 'entry'
-                ? 'Entry Transaction'
-                : 'Diamond Transaction';
+    const skipped = Math.max(0, Number(result.skippedCount) || 0);
     return (
-        <section className={styles.receipt} aria-labelledby="daily-settlement-receipt">
-            <div className={styles.sectionHead}>
-                <h2 id="daily-settlement-receipt">Settlement Receipt</h2>
-                <span className={result.settlementReplayed ? 'tc-ink--cyan' : 'tc-ink--green'}>
-                    {result.settlementReplayed ? 'Verified Replay' : 'Settled'}
-                </span>
-            </div>
+        <div className={styles.receipt}>
             {!receipt ? (
                 <div className={styles.state} role="alert">
-                    <p>The Server Grade Was Received, But Its Verified Settlement Receipt Is Unavailable.</p>
+                    <p>The Server Grade Was Received, But Its Verified Confirmation Is Currently Unavailable.</p>
                 </div>
             ) : null}
-            <dl className={styles.receiptRows}>
-                <div><dt>Session</dt><dd data-preserve-case="true">{receipt?.sessionId || result.sessionId}</dd></div>
-                {receipt?.scoreId ? <div><dt>Score Record</dt><dd data-preserve-case="true">{receipt.scoreId}</dd></div> : null}
-                {receipt?.settlementReference ? <div><dt>Settlement Reference</dt><dd data-preserve-case="true">{receipt.settlementReference}</dd></div> : null}
-                {receipt?.requestId ? <div><dt>Request</dt><dd data-preserve-case="true">{receipt.requestId}</dd></div> : null}
-                {receipt?.resultHash ? <div><dt>Result Hash</dt><dd data-preserve-case="true">{receipt.resultHash}</dd></div> : null}
-                {receipt?.submittedAt ? <div><dt>Submitted</dt><dd><time data-preserve-case="true" dateTime={receipt.submittedAt}>{receipt.submittedAt}</time></dd></div> : null}
-                <div><dt>Server Grade</dt><dd>{formatTriviaDisplayNumber(result.correctCount)} / {formatTriviaDisplayNumber(result.totalQuestions)}</dd></div>
-                <div><dt>Run Reward</dt><dd className={reward > 0 ? 'tc-ink--green' : undefined}>{formatTriviaDisplayNumber(reward)} Diamonds</dd></div>
-                <div><dt>Daily Bonus</dt><dd className={bonus > 0 ? 'tc-ink--green' : undefined}>{formatTriviaDisplayNumber(bonus)} Diamonds</dd></div>
-                <div><dt>Voided Questions</dt><dd>{formatTriviaDisplayNumber(voided)}</dd></div>
-            </dl>
-            {receipt && transactions.length > 0 ? (
-                <ol className={styles.transactions} aria-label="Verified Diamond Transactions">
-                    {transactions.map((transaction, index) => (
-                        <li key={transaction.id || transaction.referenceId || index} className={styles.transaction}>
-                            <div className={styles.transactionHead}>
-                                <strong>{transactionLabel(transaction.role)}</strong>
-                                <span className={Number(transaction.amount) > 0 ? 'tc-ink--green' : 'tc-ink--silver'}>
-                                    {Number(transaction.amount) > 0 ? '+' : ''}{formatTriviaDisplayNumber(Number(transaction.amount) || 0)} Diamonds
-                                </span>
-                            </div>
-                            <dl className={styles.transactionRows}>
-                                <div><dt>Reference</dt><dd data-preserve-case="true">{transaction.referenceId}</dd></div>
-                                {transaction.id ? <div><dt>Record</dt><dd data-preserve-case="true">{transaction.id}</dd></div> : null}
-                                {transaction.kind ? <div><dt>Type</dt><dd data-preserve-case="true">{transaction.kind}</dd></div> : null}
-                                {transaction.balanceAfter != null ? <div><dt>Balance After</dt><dd>{formatTriviaDisplayNumber(transaction.balanceAfter)}</dd></div> : null}
-                                {transaction.createdAt ? <div><dt>Posted</dt><dd><time data-preserve-case="true" dateTime={transaction.createdAt}>{transaction.createdAt}</time></dd></div> : null}
-                            </dl>
-                        </li>
-                    ))}
-                </ol>
-            ) : receipt ? (
-                <p className="trivia-console-copy tc-ink--muted">No Diamond Movement Was Recorded For This Settlement.</p>
-            ) : null}
-            {voided > 0 ? (
-                <p className="trivia-console-copy tc-ink--muted">
-                    {voided === 1 ? 'One invalid question was excluded from the grade.' : `${voided} invalid questions were excluded from the grade.`}
-                </p>
-            ) : null}
-        </section>
+            <TriviaResultSummaryCard
+                modeTitle="Daily Trivia"
+                correct={result.correctCount}
+                total={result.totalQuestions}
+                diamondsAwarded={reward}
+                dailyBonusDiamonds={bonus}
+                streak={result.streak > 0 ? result.streak : null}
+                timeSpent={result.timeSpent}
+                skippedCount={skipped}
+                voidedCount={voided}
+                verifiedLabel={result.settlementReplayed ? 'Synced' : 'Verified'}
+                sessionId={receipt?.sessionId || result.sessionId}
+                resultHash={receipt?.resultHash}
+            />
+        </div>
     );
 }
 

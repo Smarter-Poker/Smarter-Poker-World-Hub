@@ -46,6 +46,7 @@ import {
   VARIANT_METADATA,
 } from '../../lib/training/trainingPresets.mjs';
 import TrainingGameArt from './TrainingGameArt';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const DIFFICULTY_OPTIONS = [
   { id: 'beginner', label: 'Beginner', desc: 'Generous tolerances' },
@@ -544,7 +545,7 @@ export default function SessionSetupModal({
               {lastSession && (
                 <div className="sp-caption" style={{ marginTop: 4 }}>
                   Last Accuracy: <span className="sp-num-tabular">{lastAccuracy != null ? `${lastAccuracy}%` : '-'}</span>
-                  {lastHands != null ? ` · ${lastHands} Hands` : ''}
+                  {lastHands != null ? ` · ${countLabel(lastHands, 'Hand')}` : ''}
                   {lastRel ? ` · ${lastRel}` : ''}
                 </div>
               )}

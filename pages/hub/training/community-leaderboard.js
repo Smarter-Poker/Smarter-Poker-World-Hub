@@ -27,6 +27,7 @@ import useSWR, { useSWRConfig } from 'swr';
 
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 // CATEGORIES
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -318,7 +319,7 @@ export default function CommunityLeaderboardPage() {
                   <span className={sd.rankIdentity}>
                     <span className={`${sd.title} ${entry.isYou ? sd.ice : ''}`}>{entry.name}</span>
                     <span className={sd.skillNodeHint}>
-                      {entry.correctAnswers} Correct Answers · {entry.sessions} Sessions
+                      {countLabel(entry.correctAnswers, 'Correct Answer')} · {countLabel(entry.sessions, 'Session')}
                     </span>
                   </span>
                   <span className={`${sd.value} ${entry.score >= 80 ? sd.good : entry.score >= 65 ? sd.ice : sd.muted}`}>

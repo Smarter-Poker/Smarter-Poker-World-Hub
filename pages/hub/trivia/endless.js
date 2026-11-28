@@ -45,6 +45,7 @@ import { DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
 import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
 import { getAccessToken } from '../../../src/lib/authUtils';
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
@@ -160,7 +161,10 @@ export default function EndlessModePage() {
 
     // Server-authoritative run: session-start deals, session-answer grades
     // each tap, session-submit caps and pays. No client-side crediting.
-    const serverRun = useServerGradedRun('endless', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('endless', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     // Current question's server verdict (wasCorrect / correctDisplayIndex);
     // null until session-answer resolves, cleared on advance. The reveal is
     // driven entirely from this - the client holds no answer key.
@@ -211,7 +215,7 @@ export default function EndlessModePage() {
     useEffect(() => {
         if (!authLoading) return;
         timer.setIsTimerRunning(false);
-        setIsPaused(true);
+        setIsPaused(false);
         setGameState(previous => previous === 'ready' ? previous : 'ready');
     }, [authLoading, timer.setIsTimerRunning]);
 
@@ -299,6 +303,7 @@ export default function EndlessModePage() {
             diamondsEarnedRef.current = 0;
             missesRef.current = 0;
             currentIndexRef.current = 0;
+            setIsPaused(false);
             setGameState('ready');
         }
         async function init() {
@@ -460,11 +465,11 @@ export default function EndlessModePage() {
     // Visibility-based pause: sets overlay UI (timer stopped by useTriviaTimer; resume is explicit here)
     useEffect(() => {
         const handleVisibilityChange = () => {
-            if (document.hidden && timer.isTimerRunning) setIsPaused(true);
+            if (document.hidden && gameState === 'playing' && timer.isTimerRunning) setIsPaused(true);
         };
         document.addEventListener('visibilitychange', handleVisibilityChange);
         return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }, [timer.isTimerRunning]);
+    }, [gameState, timer.isTimerRunning]);
 
     async function resumeServerRun() {
         if (isStartingRef.current) return;
@@ -704,6 +709,7 @@ export default function EndlessModePage() {
             busEmit.diamondsSpent(served.entryCost, 'Endless entry');
         }
         setQuestions(served.questions);
+        setIsPaused(false);
         setGameState('playing');
         setStreak(0);
         setDiamondsEarned(0);
@@ -832,6 +838,7 @@ export default function EndlessModePage() {
         setSaveErrorPayload(null);
         setSettlementResult(null);
         setAwardedDiamonds(null);
+        setIsPaused(false);
         setGameState('ready');
         setLoadError('That Server Run Is Closed Or Expired. Its Custody Was Retired; Start A Fresh Run.');
         timer.setIsTimerRunning(false);
@@ -916,6 +923,8 @@ export default function EndlessModePage() {
                 endRun(operationScope);
                 return;
             }
+            triviaAudio.questionSpotlightDeal();
+            triggerTriviaHaptic('deal');
             setCurrentIndex(prev => { const next = prev + 1; currentIndexRef.current = next; return next; });
             trivia.reset();
             setVerdict(null);
@@ -1008,7 +1017,11 @@ export default function EndlessModePage() {
             setTimeoutRetryQuestionId(q.id);
             setIsTimeoutRetrying(true);
         }
-        if (displayIndex >= 0) trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
+        if (displayIndex >= 0) {
+            trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
+            triviaAudio.finalAnswerLock();
+            triggerTriviaHaptic('lock');
+        }
         try {
             const v = await serverRun.answer({ questionId: q.id, displayIndex });
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
@@ -1090,8 +1103,16 @@ export default function EndlessModePage() {
             // answer (capped daily at settle time). The old streak-multiplier
             // and speed-bonus diamond math promised amounts the server never
             // pays, so the running total now mirrors the real formula.
+            const nextStreak = streakRef.current + 1;
             setDiamondsEarned(prev => { const next = prev + 1; diamondsEarnedRef.current = next; return next; });
             setStreak(prev => { const next = prev + 1; streakRef.current = next; return next; });
+            if (nextStreak > 0 && nextStreak % 5 === 0) {
+                triviaAudio.milestoneFanfare();
+                triggerTriviaHaptic('streak');
+            } else {
+                triviaAudio.dramaticRevealCorrect(nextStreak);
+                triggerTriviaHaptic(nextStreak >= 3 ? 'streak' : 'correct');
+            }
             busEmit.decisionCorrect(streakRef.current);
             if (v?.runMissLimitReached === true) {
                 if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
@@ -1107,6 +1128,8 @@ export default function EndlessModePage() {
                 : missesRef.current + 1;
             missesRef.current = missCount;
             setMisses(missCount);
+            triviaAudio.dramaticRevealWrong();
+            triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(streakRef.current);
             if (!reduceMotion) busEmit.screenShake('medium');
             if (v?.runMissLimitReached === true || missCount >= MAX_MISSES) {
@@ -1131,6 +1154,8 @@ export default function EndlessModePage() {
                 endRun(operationScope);
                 return;
             }
+            triviaAudio.questionSpotlightDeal();
+            triggerTriviaHaptic('deal');
             setCurrentIndex(prev => { const next = prev + 1; currentIndexRef.current = next; return next; });
             setVerdict(null);
             trivia.reset();
@@ -1298,6 +1323,7 @@ export default function EndlessModePage() {
     }
 
     function pauseGame() {
+        if (gameState !== 'playing') return;
         timer.setIsTimerRunning(false);
         setIsPaused(true);
     }
@@ -1321,7 +1347,7 @@ export default function EndlessModePage() {
     const balanceLabel = isVip ? 'VIP' : 'Ready';
     const stateLabel = showOutOfDiamonds
         ? 'Balance'
-        : isPaused
+        : gameState === 'playing' && isPaused
             ? 'Paused'
             : isLoading
                 ? 'Loading'
@@ -1336,7 +1362,7 @@ export default function EndlessModePage() {
     const endlessCostLabel = isVip ? 'VIP Free' : `${formatTriviaDisplayNumber(GAME_ENTRY_COST)} Diamonds`;
     const primaryAction = showOutOfDiamonds
         ? { label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }
-        : isPaused
+        : gameState === 'playing' && isPaused
             ? { label: 'Resume Game', onClick: resumePausedGame }
         : gameState === 'ready'
             ? {
@@ -1435,6 +1461,8 @@ export default function EndlessModePage() {
                                 titleId="endless-trivia-title"
                                 subtitle="Keep The Streak Alive"
                                 pill={stateLabel}
+                                onPillClick={stateLabel === 'Resume' ? resumeServerRun : undefined}
+                                onClose={gameState === 'playing' || gameState === 'paused' ? () => router.push('/hub/trivia') : undefined}
                                 headerAction={(
                                     <TriviaHelpButton
                                         ariaLabel="Endless Trivia Help"
@@ -1755,7 +1783,7 @@ export default function EndlessModePage() {
                                         {trivia.showResult && verdict?.explanation && (
                                             <section className="trivia-challenge-explanation" aria-labelledby="endless-explanation-title">
                                                 <h3 id="endless-explanation-title">Why This Is Correct</h3>
-                                                <p>{verdict.explanation}</p>
+                                                <p><TriviaCardText text={verdict.explanation} formatText={toTitleCase} cardStyle="mini" /></p>
                                             </section>
                                         )}
 

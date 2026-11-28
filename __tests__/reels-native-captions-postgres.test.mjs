@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import net from 'node:net';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 const tool = name => [process.env.PG17_BINDIR && join(process.env.PG17_BINDIR,name),join('/opt/homebrew/opt/postgresql@17/bin',name),join('/usr/lib/postgresql/17/bin',name)].filter(Boolean).find(existsSync);
 test('PG17 native captions preserve unknown rows, owned paths, service-only metadata and replay refusal', async t => {
  const bins=['initdb','pg_ctl','psql'].map(tool);
@@ -17,7 +18,7 @@ test('PG17 native captions preserve unknown rows, owned paths, service-only meta
  const file=name=>execFileSync(psql,[...args,'-f',fileURLToPath(new URL('../supabase/migrations/'+name, import.meta.url))],{stdio:['ignore','pipe','pipe']});let started=false;
  try{
  execFileSync(initdb,['-D',data,'-U','postgres','--no-locale','--encoding=UTF8'],{stdio:'ignore'});
- execFileSync(ctl,['-D',data,'-l',join(dir,'pg.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'],{stdio:'ignore'});started=true;
+ execFileSync(ctl,['-D',data,'-l',join(dir,'pg.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'],{stdio:'ignore',env:postgresEnv()});started=true;
  query('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;CREATE SCHEMA storage;CREATE TABLE storage.objects(bucket_id text,name text);ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;GRANT USAGE ON SCHEMA storage TO anon,authenticated,service_role;GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO anon,authenticated,service_role;CREATE POLICY old_broad ON storage.objects FOR ALL TO anon,authenticated USING(true) WITH CHECK(true);CREATE TABLE storage.buckets(id text,public boolean,allowed_mime_types text[]);INSERT INTO storage.buckets VALUES(\'social-media\',true,ARRAY[\'video/mp4\']);CREATE TABLE social_reels(id uuid PRIMARY KEY,author_id uuid,playback_type text);GRANT INSERT,UPDATE,SELECT ON social_reels TO authenticated,service_role;');
  const owner='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222';
  const url=`https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/social-media/reels/${owner}/caption-${id}-${'a'.repeat(64)}.vtt`;

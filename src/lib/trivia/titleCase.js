@@ -5,16 +5,59 @@
 
 // Poker/Gaming & Technical acronyms to preserve in UPPERCASE
 const ACRONYMS = new Set([
-    'TDA', 'WSOP', 'WPT', 'EPT', 'GTO', 'ICM', 'EV', 'SPR', 'HUD', 'MTT', 'SNG',
+    'TDA', 'WSOP', 'WPT', 'EPT', 'PCA', 'LAPT', 'NAPT',
+    'GTO', 'ICM', 'EV', 'SPR', 'HUD', 'MTT', 'SNG',
     'PLO', 'PLO4', 'PLO5', 'PLO8', 'NLH', 'NLHE', 'LHE', 'PL', 'NL', 'FL',
     'BB', 'SB', 'BTN', 'CO', 'HJ', 'LJ', 'UTG', 'MP', 'LP', 'EP', 'IP', 'OOP',
     'VPIP', 'PFR', 'AF', '3BET', 'ATC',
-    'LAG', 'TAG', 'ABC', 'AI', 'AKA', 'APT', 'BRM', 'CBet', 'DON', 'FPS',
+    'LAG', 'TAG', 'ABC', 'AI', 'AKA', 'APT', 'BRM', 'DON', 'FPS',
     'HH', 'HSP', 'ITM', 'LATB', 'MDF', 'NFD', 'OESD', 'OMC', 'OTB', 'PAD',
     'POF', 'PIO', 'RIO', 'ROI', 'RNG', 'SRP', 'TNT', 'TOC', 'WA', 'WB',
     'API', 'URL', 'ID', 'UUID', 'CT', 'UTC', 'VIP', 'ELO', 'MFA', 'SMS', 'PWA',
     'USA', 'US', 'UK', 'TV', 'UIGEA', 'DOJ', 'IRS', 'LV', 'LA', 'NYC'
 ]);
+
+// Canonical mixed-case poker brands & proper terms preserved regardless of input casing
+export const POKER_BRAND_CASING = Object.freeze({
+    pokerstars: 'PokerStars',
+    ultimatebet: 'UltimateBet',
+    partypoker: 'PartyPoker',
+    ggpoker: 'GGPoker',
+    fulltilt: 'FullTilt',
+    fulltiltpoker: 'FullTiltPoker',
+    '888poker': '888poker',
+    pokergo: 'PokerGO',
+    clubwpt: 'ClubWPT',
+    'smarter.poker': 'Smarter.Poker',
+    pokernews: 'PokerNews',
+    betmgm: 'BetMGM',
+    cbet: 'CBet',
+});
+
+function matchCanonicalPokerTerm(token) {
+    if (!token) return null;
+    const lower = token.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(POKER_BRAND_CASING, lower)) {
+        return POKER_BRAND_CASING[lower];
+    }
+    const upper = token.toUpperCase();
+    if (ACRONYMS.has(upper)) {
+        return upper;
+    }
+    const possessive = token.match(/^(.+?)((?:['’]s))$/i);
+    if (possessive) {
+        const [, base, suffix] = possessive;
+        const baseLower = base.toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(POKER_BRAND_CASING, baseLower)) {
+            return POKER_BRAND_CASING[baseLower] + suffix.toLowerCase();
+        }
+        const baseUpper = base.toUpperCase();
+        if (ACRONYMS.has(baseUpper)) {
+            return baseUpper + suffix.toLowerCase();
+        }
+    }
+    return null;
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // POKER CARD NOTATION DETECTION
@@ -78,10 +121,10 @@ export function toTitleCase(text, strict = true) {
         .map((word, index) => {
             if (!word) return word;
 
-            // Check if the word (uppercased) is an acronym - preserve original if matches
-            const upperWord = word.toUpperCase();
-            if (ACRONYMS.has(upperWord)) {
-                return upperWord;
+            // Check canonical poker brands and acronyms first (e.g., PokerStars, UltimateBet, 888poker, Smarter.Poker, WSOP, GTO)
+            const canonicalWord = matchCanonicalPokerTerm(word);
+            if (canonicalWord) {
+                return canonicalWord;
             }
 
             // Card notation is checked on the RAW token first. The
@@ -114,18 +157,22 @@ export function toTitleCase(text, strict = true) {
                 return leadingPunct + fixedCards + trailingPunct;
             }
 
-            // Check if core word is an acronym or big-blind stack notation (e.g., 10BB, 30BB, 2.5BB)
+            // Check if core word is a canonical poker brand, acronym, or big-blind stack notation (e.g., 10BB, 30BB, 2.5BB)
+            const canonicalCore = matchCanonicalPokerTerm(coreWord);
+            if (canonicalCore) {
+                return leadingPunct + canonicalCore + trailingPunct;
+            }
             const upperCore = coreWord.toUpperCase();
-            if (ACRONYMS.has(upperCore) || /^\d+(?:\.\d+)?BB$/i.test(coreWord)) {
+            if (/^\d+(?:\.\d+)?BB$/i.test(coreWord)) {
                 return leadingPunct + upperCore + trailingPunct;
             }
 
-            // Preserve acronyms inside hyphenated words (e.g., TDA-governed -> TDA-Governed)
+            // Preserve brands & acronyms inside hyphenated words (e.g., TDA-governed -> TDA-Governed, PokerStars-hosted -> PokerStars-Hosted)
             if (coreWord.includes('-')) {
                 const formattedParts = coreWord.split('-').map((part, partIdx) => {
                     if (!part) return part;
-                    const upperPart = part.toUpperCase();
-                    if (ACRONYMS.has(upperPart)) return upperPart;
+                    const canonicalPart = matchCanonicalPokerTerm(part);
+                    if (canonicalPart) return canonicalPart;
                     if (isCardNotation(part)) {
                         return SUIT_GLYPH.test(part)
                             ? part.replace(/[akqjt]/g, m => m.toUpperCase())

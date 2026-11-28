@@ -15,6 +15,12 @@
       "installedName": "daily_content_least_privilege_grants"
     },
     {
+      "path": "supabase/migrations/20261114163409_digest_error_spike_counts_people_not_test_browsers.sql",
+      "sha256": "b9d35b09b0eb842ec77545a86feca55f3744ded288bc3098bf3d3a755baff3b5",
+      "installedVersion": "20261128170420",
+      "installedName": "digest_error_spike_counts_people_not_test_browsers"
+    },
+    {
       "path": "supabase/migrations/20261117190500_messenger_saved_statements.sql",
       "sha256": "9e43cfbdfce82639a681493e629d051e19cb488539de9cb7aa7e810492988783",
       "installedVersion": "20261117192249",
@@ -369,10 +375,22 @@
       "installedName": "fn_bankroll_totals_expense_rule"
     },
     {
+      "path": "supabase/migrations/20261128110431_bankroll_owner_delete_policies.sql",
+      "sha256": "4a47f95f3dafafbb5c1dc8d6416c23486ad908c47fbcb090dae73404cce91afa",
+      "installedVersion": "20261128110431",
+      "installedName": "bankroll_owner_delete_policies"
+    },
+    {
       "path": "supabase/migrations/20261128112757_touring_series_rows_are_not_rooms.sql",
       "sha256": "8d86f620b3fca72c2c65830e2cdc0cd1e5b834437f34d8e308f9c7c37483b532",
       "installedVersion": "20261128112757",
       "installedName": "touring_series_rows_are_not_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261128120608_fn_staking_link_is_active.sql",
+      "sha256": "0df60f06ff338da5b1e096e91e6550d1835d72a3d092dc8f681ce770c3bf0863",
+      "installedVersion": "20261128120608",
+      "installedName": "fn_staking_link_is_active"
     },
     {
       "path": "supabase/migrations/20261128164243_venue_games_catalog_mapping_functions.sql",
@@ -405,10 +423,28 @@
       "installedName": "duplicate_rooms_retired_into_their_canonical_row"
     },
     {
+      "path": "supabase/migrations/20261128170421_pnm_missouri_room_coordinates.sql",
+      "sha256": "e9263695db2cb4abf8f269a8397b6f3682ddb670757c7018a02562f9419981fe",
+      "installedVersion": "20261128170421",
+      "installedName": "pnm_missouri_room_coordinates"
+    },
+    {
       "path": "supabase/migrations/20261128170447_bankroll_restore_puts_links_back.sql",
       "sha256": "7e7e4843354b9e5533616f6ab11b9ca9b78e4eda345e8ccc03b071fcb1e6dc45",
       "installedVersion": "20261128170447",
       "installedName": "bankroll_restore_puts_links_back"
+    },
+    {
+      "path": "supabase/migrations/20261128173000_trivia_question_bank_accuracy_cleanup.sql",
+      "sha256": "858db39bed012a4257a50eaf6dba545b2aee9849a7c941a87b0f7421074a7855",
+      "installedVersion": "20261128173000",
+      "installedName": "trivia_question_bank_accuracy_cleanup"
+    },
+    {
+      "path": "supabase/migrations/20261128191500_trivia_deep_poker_evaluator_audit.sql",
+      "sha256": "87d74032ec258c6c6f66c8349d0e7627a9a5804c645bd6343fa7fa281dbdb857",
+      "installedVersion": "20261128191500",
+      "installedName": "trivia_deep_poker_evaluator_audit"
     }
   ]
 }

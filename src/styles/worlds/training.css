@@ -2492,9 +2492,12 @@ body.world-training {
    from 480 by MOBILE PHASE 5, because the standard sanctions three
    breakpoints only (900, 768, 600). Four stat columns inside a 599px viewport
    is about 140px a cell, which is the tight end of legible, so two columns is
-   the safe side of the same intent. */
+   the safe side of the same intent.
+   Only strips of FOUR or more stats split: a three-stat strip forced into two
+   columns left its third cell alone on a second row (Hand Comparison), which
+   is taller and harder to scan than three ~110px cells. */
 @media (max-width: 600px) {
-    body.world-training [data-stats-grid] {
+    body.world-training [data-stats-grid]:has(> :nth-child(4)) {
         grid-template-columns: repeat(2, 1fr) !important;
         gap: 6px !important;
     }

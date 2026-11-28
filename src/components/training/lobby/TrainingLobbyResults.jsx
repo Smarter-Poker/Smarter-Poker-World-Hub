@@ -9,6 +9,7 @@ import {
 } from '../../../lib/training/trainingLobbyFilter.mjs';
 import TrainingGameCard from './TrainingGameCard';
 import TrainingGameShelf from './TrainingGameShelf';
+import TrainingLeaderboardProgress from './TrainingLeaderboardProgress';
 import styles from './TrainingLobby.module.css';
 
 export default function TrainingLobbyResults({
@@ -131,6 +132,7 @@ export default function TrainingLobbyResults({
           )}
         </>
       )}
+      <TrainingLeaderboardProgress />
     </div>
   );
 }

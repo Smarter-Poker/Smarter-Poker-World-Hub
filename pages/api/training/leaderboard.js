@@ -14,7 +14,12 @@ import {
     getTrainingLeaderboardCategory,
     normalizeTrainingLeaderboardCategory,
 } from '../../../src/lib/training/leaderboardDimensions.mjs';
-import { minQuestionsForPeriod, qualificationFor } from '../../../src/lib/training/leaderboardQualification.mjs';
+import {
+    minQuestionsForPeriod,
+    qualificationFor,
+    normalizeLeaderboardSort,
+    isDeletedLeaderboardProfile,
+} from '../../../src/lib/training/leaderboardQualification.mjs';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -26,6 +31,24 @@ function getSupabase() {
         );
     }
     return _supabase;
+}
+
+const PROFILE_IN_BATCH_SIZE = 100;
+
+async function fetchProfilesIntoMap(supabase, ids, profilesMap) {
+    const missing = [...new Set((ids || []).filter((id) => id && !profilesMap[id]))];
+    for (let start = 0; start < missing.length; start += PROFILE_IN_BATCH_SIZE) {
+        const { data: profiles, error: profilesError } = await supabase
+            .from('profiles')
+            .select('id, username, avatar_url')
+            .in('id', missing.slice(start, start + PROFILE_IN_BATCH_SIZE));
+
+        if (profilesError) throw profilesError;
+
+        for (const p of profiles || []) {
+            profilesMap[p.id] = p;
+        }
+    }
 }
 
 export default async function handler(req, res) {
@@ -63,8 +86,10 @@ export default async function handler(req, res) {
           limit: rawLimit = '20',
           gameId: rawGameId,
           category: rawCategory,
+          sort: rawSort = 'accuracy',
       } = req.query;
       const period = ['daily', 'weekly', 'monthly', 'alltime'].includes(rawPeriod) ? rawPeriod : 'daily';
+      const sort = normalizeLeaderboardSort(rawSort);
       const gameId = rawGameId ? sanitizeParam(rawGameId, 100)?.toLowerCase() : null;
       const category = rawCategory
           ? normalizeTrainingLeaderboardCategory(rawCategory)
@@ -121,6 +146,7 @@ export default async function handler(req, res) {
           // players below it are PROVISIONAL, listed after every ranked player
           // by correct answers. One correct answer can no longer outrank 738.
           const minQuestions = minQuestionsForPeriod(period);
+          const fetchLimit = Math.min(boundedLimit + 50, 200);
           const boardQuery = () => {
               let query = supabase
                   .from('training_verified_leaderboard')
@@ -149,28 +175,38 @@ export default async function handler(req, res) {
               return query;
           };
 
-          const { data: rankedRows, error } = await boardQuery()
-              .gte('questions_answered', minQuestions)
-              .order('accuracy', { ascending: false })
-              .order('questions_correct', { ascending: false })
-              .order('user_id', { ascending: true })
-              .limit(boundedLimit);
-
-          if (error) throw error;
-
-          let provisionalRows = [];
-          const remaining = boundedLimit - (rankedRows || []).length;
-          if (remaining > 0) {
-              const { data: provisionalData, error: provisionalError } = await boardQuery()
-                  .lt('questions_answered', minQuestions)
+          let candidateRows = [];
+          if (sort === 'correct') {
+              const { data: correctRows, error } = await boardQuery()
                   .order('questions_correct', { ascending: false })
                   .order('accuracy', { ascending: false })
                   .order('user_id', { ascending: true })
-                  .limit(remaining);
-              if (provisionalError) throw provisionalError;
-              provisionalRows = provisionalData || [];
+                  .limit(fetchLimit);
+              if (error) throw error;
+              candidateRows = correctRows || [];
+          } else {
+              const { data: rankedRows, error } = await boardQuery()
+                  .gte('questions_answered', minQuestions)
+                  .order('accuracy', { ascending: false })
+                  .order('questions_correct', { ascending: false })
+                  .order('user_id', { ascending: true })
+                  .limit(fetchLimit);
+
+              if (error) throw error;
+
+              let provisionalRows = [];
+              if ((rankedRows || []).length < fetchLimit) {
+                  const { data: provisionalData, error: provisionalError } = await boardQuery()
+                      .lt('questions_answered', minQuestions)
+                      .order('questions_correct', { ascending: false })
+                      .order('accuracy', { ascending: false })
+                      .order('user_id', { ascending: true })
+                      .limit(fetchLimit);
+                  if (provisionalError) throw provisionalError;
+                  provisionalRows = provisionalData || [];
+              }
+              candidateRows = [...(rankedRows || []), ...provisionalRows];
           }
-          const leaderboard = [...(rankedRows || []), ...provisionalRows];
 
           let viewerRank = { myRank: null, myEntry: null };
           if (viewer) {
@@ -201,29 +237,22 @@ export default async function handler(req, res) {
               }
           }
 
-          // Fetch profiles separately for any entries
+          // Fetch profiles separately for any entries in bounded batches
           const userIds = [...new Set([
-              ...(leaderboard || []).map(e => e.user_id),
+              ...candidateRows.map(e => e.user_id),
               ...(viewerRank.myEntry?.userId ? [viewerRank.myEntry.userId] : []),
           ])];
-          let profilesMap = {};
+          const profilesMap = {};
+          await fetchProfilesIntoMap(supabase, userIds, profilesMap);
 
-          if (userIds.length > 0) {
-              const { data: profiles, error: profilesError } = await supabase
-                  .from('profiles')
-                  .select('id, username, avatar_url')
-                  .in('id', userIds);
-
-              if (profilesError) throw profilesError;
-
-              profilesMap = (profiles || []).reduce((acc, p) => {
-                  acc[p.id] = p;
-                  return acc;
-              }, {});
-          }
+          // Closed/deleted accounts stay in profiles as tombstones (`deleted-*`)
+          // for financial journal integrity, so skip them on public boards.
+          const activeLeaderboard = candidateRows
+              .filter((entry) => !isDeletedLeaderboardProfile(profilesMap[entry.user_id]))
+              .slice(0, boundedLimit);
 
           // Format response with rankings
-          const rankings = (leaderboard || []).map((entry, index) => ({
+          const rankings = activeLeaderboard.map((entry, index) => ({
               rank: index + 1,
               userId: entry.user_id,
               username: profilesMap[entry.user_id]?.username || 'Anonymous',
@@ -236,14 +265,62 @@ export default async function handler(req, res) {
               bestStreak: entry.best_streak,
               ...qualificationFor(entry.questions_answered, period),
           }));
-          const myEntry = viewerRank.myEntry
+
+          const viewerProfile = viewerRank.myEntry?.userId
+              ? profilesMap[viewerRank.myEntry.userId]
+              : null;
+          const viewerIsDeleted = Boolean(viewerRank.myEntry && isDeletedLeaderboardProfile(viewerProfile));
+          const myEntry = viewerRank.myEntry && !viewerIsDeleted
               ? {
                   ...viewerRank.myEntry,
-                  username: profilesMap[viewerRank.myEntry.userId]?.username || 'Anonymous',
-                  avatarUrl: profilesMap[viewerRank.myEntry.userId]?.avatar_url,
+                  username: viewerProfile?.username || 'Anonymous',
+                  avatarUrl: viewerProfile?.avatar_url,
                   ...qualificationFor(viewerRank.myEntry.questionsAnswered, period),
               }
               : null;
+
+          let resolvedMyRank = null;
+          if (myEntry) {
+              const matchedActive = rankings.find((row) => row.userId === myEntry.userId);
+              if (matchedActive) {
+                  resolvedMyRank = matchedActive.rank;
+              } else if (sort === 'accuracy' && Number.isInteger(viewerRank.myRank)) {
+                  const deletedAhead = candidateRows.filter((entry) => {
+                      if (!isDeletedLeaderboardProfile(profilesMap[entry.user_id])) return false;
+                      const mineQualified = (Number(myEntry.questionsAnswered) || 0) >= minQuestions;
+                      const entryQualified = (Number(entry.questions_answered) || 0) >= minQuestions;
+                      if (mineQualified) {
+                          if (!entryQualified) return false;
+                          if (entry.accuracy !== myEntry.accuracy) return entry.accuracy > myEntry.accuracy;
+                          if (entry.questions_correct !== myEntry.questionsCorrect) return entry.questions_correct > myEntry.questionsCorrect;
+                          return String(entry.user_id) < String(myEntry.userId);
+                      }
+                      if (entryQualified) return true;
+                      if (entry.questions_correct !== myEntry.questionsCorrect) return entry.questions_correct > myEntry.questionsCorrect;
+                      if (entry.accuracy !== myEntry.accuracy) return entry.accuracy > myEntry.accuracy;
+                      return String(entry.user_id) < String(myEntry.userId);
+                  }).length;
+                  resolvedMyRank = Math.max(1, viewerRank.myRank - deletedAhead);
+              } else if (sort === 'correct') {
+                  const { data: aheadRows, error: aheadError } = await boardQuery()
+                      .gte('questions_correct', Number(myEntry.questionsCorrect) || 0)
+                      .order('questions_correct', { ascending: false })
+                      .order('accuracy', { ascending: false })
+                      .order('user_id', { ascending: true })
+                      .limit(500);
+                  if (aheadError) throw aheadError;
+                  const aheadIds = (aheadRows || []).map((r) => r.user_id);
+                  await fetchProfilesIntoMap(supabase, aheadIds, profilesMap);
+                  const activeAhead = (aheadRows || []).filter((entry) => {
+                      if (entry.user_id === myEntry.userId) return false;
+                      if (isDeletedLeaderboardProfile(profilesMap[entry.user_id])) return false;
+                      if (entry.questions_correct !== myEntry.questionsCorrect) return entry.questions_correct > myEntry.questionsCorrect;
+                      if (entry.accuracy !== myEntry.accuracy) return entry.accuracy > myEntry.accuracy;
+                      return String(entry.user_id) < String(myEntry.userId);
+                  }).length;
+                  resolvedMyRank = activeAhead + 1;
+              }
+          }
 
           return res.status(200).json({
               success: true,
@@ -251,9 +328,10 @@ export default async function handler(req, res) {
               periodKey,
               dimensionType,
               dimensionKey,
+              sort,
               leaderboard: rankings,
               minQuestions,
-              myRank: viewerRank.myRank,
+              myRank: resolvedMyRank,
               myEntry,
               timestamp: new Date().toISOString()
           });

@@ -395,3 +395,59 @@
   .chromeButton { transition: none; }
   .shelfTrack { scroll-behavior: auto; }
 }
+
+.leaderboardProgress {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #0d2136 0%, #071422 100%);
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  display: grid;
+  gap: 10px;
+}
+
+.leaderboardProgressHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.leaderboardProgressTitle {
+  margin: 0;
+  color: #f2f7ff;
+  font: 700 1.05rem / 1.2 var(--sd-type, 'Arial Narrow'), sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.leaderboardProgressSub {
+  margin: 3px 0 0;
+  color: #bdd0e2;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboardProgressLink {
+  min-height: 44px;
+  padding-inline: 14px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.leaderboardProgressTrack {
+  position: relative;
+  height: 8px;
+  background: #06111c;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px rgba(124, 158, 187, 0.25);
+  overflow: hidden;
+}
+
+.leaderboardProgressFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #7fe7ff, #1d8fe0);
+  box-shadow: 0 0 8px rgba(64, 196, 255, 0.45);
+}

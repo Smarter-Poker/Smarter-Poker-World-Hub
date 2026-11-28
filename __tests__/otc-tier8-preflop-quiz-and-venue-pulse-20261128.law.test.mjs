@@ -170,6 +170,13 @@ test('OTC TIER 8 LAW 1: /tools/preflop-ranges/[position] preserves PreflopRangeM
       if (name.endsWith('seoFunnelTelemetry')) {
         return { trackSeoFunnelEvent: (event, props) => trackedEvents.push({ event, props }) };
       }
+      if (name.endsWith('shareResultCard.mjs')) {
+        return {
+          buildCanonicalShareUrl: (p) => `https://smarter.poker${p}`,
+          readStoredReferralCode: () => null,
+          shareOrCopyCard: async () => ({ ok: true, method: 'clipboard' }),
+        };
+      }
       if (name.endsWith('solverRanges')) {
         return solverRanges;
       }
