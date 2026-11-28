@@ -19,6 +19,7 @@ export const PENDING_UNLOCK_KEY = 'sp_pending_unlock_v1';
 export const JUST_UNLOCKED_KEY = 'sp_just_unlocked_v1';
 export const SAVED_SPOTS_STORAGE_KEY = 'sp_saved_spots_v1';
 export const SPOTS_SYNCED_SESSION_KEY = 'sp_spots_synced_v1';
+export const SPOTS_SYNCED_SIGNATURE_KEY = 'sp_spots_synced_sig_v1';
 export const DAY0_WINS_STORAGE_KEY = 'sp_day0_wins_v1';
 
 export function buildMemberShareReferralUrl({ userId, playerNumber, siteUrl = 'https://smarter.poker' } = {}) {
@@ -196,8 +197,12 @@ export async function syncGuestSavedSpotsToCloud(deps = {}) {
     if (spots.length === 0) return false;
 
     const syncSignature = computeSpotsSyncSignature(spots);
+    const prevSig = sessionStore.getItem(SPOTS_SYNCED_SIGNATURE_KEY);
     const prevSynced = sessionStore.getItem(SPOTS_SYNCED_SESSION_KEY);
-    if (prevSynced && (prevSynced === syncSignature || (prevSynced === '1' && spots.length <= 1))) {
+    if (prevSig && prevSig === syncSignature) {
+      return false;
+    }
+    if (!prevSig && prevSynced === '1' && spots.length <= 1) {
       return false;
     }
 
@@ -248,7 +253,10 @@ export async function syncGuestSavedSpotsToCloud(deps = {}) {
       }
 
       try {
-        sessionStore.setItem(SPOTS_SYNCED_SESSION_KEY, syncSignature || '1');
+        sessionStore.setItem(SPOTS_SYNCED_SESSION_KEY, '1');
+        if (syncSignature) {
+          sessionStore.setItem(SPOTS_SYNCED_SIGNATURE_KEY, syncSignature);
+        }
       } catch (_) {
         /* ignore storage restrictions */
       }
