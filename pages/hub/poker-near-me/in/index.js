@@ -2,7 +2,8 @@ import PokerNearMeLocationPage from '../../../../src/components/poker-near-me/Po
 import SmarterAccountUnlockGate from '../../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterConversionCta from '../../../../src/components/seo/SmarterConversionCta';
 import { aggregateVenueStates, fetchPokerVenueLocation, venueLocationCanonical, venuesWithoutAState } from '../../../../src/lib/poker-near-me/locationPages';
-import { VENUE_COUNT_LABEL } from '../../../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../../../src/lib/server/venueStats.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
   try {
@@ -30,6 +31,7 @@ export async function getServerSideProps({ req, res, query }) {
     }
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
     return { props: {
+      venueStats: await getVenueStatsProps(),
       venues: [],
       resultCount: result.venues.length,
       states,
@@ -43,11 +45,13 @@ export async function getServerSideProps({ req, res, query }) {
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');
-    return { props: { venues: [], resultCount: 0, states: [], unplacedVenues: [], degraded: true, dataSource: 'unavailable', dataRevision: null, snapshot: null, fetchedAt: null } };
+    return { props: { venueStats: await getVenueStatsProps(), venues: [], resultCount: 0, states: [], unplacedVenues: [], degraded: true, dataSource: 'unavailable', dataRevision: null, snapshot: null, fetchedAt: null } };
   }
 }
 
-export default function PokerLocationsIndex(props) {
+function PokerLocationsIndex({ venueStats: _venueStats, ...props }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   return (
     <PokerNearMeLocationPage
       {...props}
@@ -70,10 +74,13 @@ export default function PokerLocationsIndex(props) {
             primaryHref="/auth/signup?redirect=%2Fhub%2Fpoker-near-me%2Fin&src=pnm-locations-index"
             secondaryLabel="Sign In"
             secondaryHref="/auth/login?redirect=%2Fhub%2Fpoker-near-me%2Fin"
-            highlights={['100% Free Account', `${VENUE_COUNT_LABEL} Poker Rooms`, 'Bankroll Tracker']}
+            highlights={['100% Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
       )}
     />
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerLocationsIndex);

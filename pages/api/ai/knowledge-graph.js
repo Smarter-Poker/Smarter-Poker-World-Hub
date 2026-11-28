@@ -34,7 +34,8 @@ import { INTERNATIONAL_POKER_GUIDES, INTERNATIONAL_GUIDES_AS_OF } from '../../..
 import { SCHEMA_ROUTES } from '../../../src/lib/seo/summarySchema.js';
 import { getHubPageSummaries } from '../../../src/lib/seo/hubPageSummariesData.js';
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY.js';
-import { VENUE_COUNT_LABEL } from '../../../src/lib/venueCount.mjs';
+import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
+import { renderWithLiveVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -44,7 +45,7 @@ const VERTICAL_APPLICATIONS = [
     name: 'Smarter.Poker Live Poker Near Me Directory',
     category: 'SportsApplication',
     url: `${SITE}/features/poker-near-me`,
-    description: `Directory Of ${VENUE_COUNT_LABEL} Live Poker Rooms, 800+ Weekly Daily Tournaments, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.`,
+    get description() { return `Directory Of ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Daily Tournaments, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.`; },
   },
   {
     id: 'bankroll-tax-tracker',
@@ -158,7 +159,7 @@ export function buildKnowledgeGraph() {
         url: SITE,
         logo: `${SITE}/images/logo.png`,
         description:
-          `Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 52 Free Poker Calculators, 70 Zero-Auth MCP Tools, 44 Streamer Bot Commands, ${VENUE_COUNT_LABEL} Live Poker Rooms, 800+ Weekly Tournaments And Free Cloud Tools.`,
+          `Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 52 Free Poker Calculators, 70 Zero-Auth MCP Tools, 44 Streamer Bot Commands, ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments And Free Cloud Tools.`,
         foundingDate: '2025-10',
         publishingPrinciples: `${SITE}/editorial-standards`,
         verificationFactCheckingPolicy: `${SITE}/verification-methodology`,
@@ -207,7 +208,7 @@ export function buildKnowledgeGraph() {
         '@type': 'Dataset',
         '@id': `${SITE}/hub/poker-near-me/venues#dataset`,
         name: 'US Live Poker Room Directory Dataset',
-        description: `Structured Directory Of ${VENUE_COUNT_LABEL} Active Casino Poker Rooms, Cardrooms And Social Poker Clubs Across The United States.`,
+        description: `Structured Directory Of ${currentRoomLabel()} Active Casino Poker Rooms, Cardrooms And Social Poker Clubs Across The United States.`,
         url: `${SITE}/hub/poker-near-me/venues`,
         license: 'https://creativecommons.org/licenses/by/4.0/',
         creator: { '@id': `${SITE}/#organization` },
@@ -220,7 +221,7 @@ export function buildKnowledgeGraph() {
         '@type': 'Dataset',
         '@id': `${SITE}/hub/daily-tournaments#dataset`,
         name: 'North American Daily Poker Tournament Schedule Dataset',
-        description: `Recurring Weekly And Daily Live Poker Tournament Schedules, Buy-Ins, Blind Levels And Guarantees Across ${VENUE_COUNT_LABEL} Venues.`,
+        description: `Recurring Weekly And Daily Live Poker Tournament Schedules, Buy-Ins, Blind Levels And Guarantees Across ${currentRoomLabel()} Venues.`,
         url: `${SITE}/hub/daily-tournaments`,
         license: 'https://creativecommons.org/licenses/by/4.0/',
         creator: { '@id': `${SITE}/#organization` },
@@ -512,16 +513,17 @@ export function buildKnowledgeGraph() {
   };
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const graph = buildKnowledgeGraph();
+  // Every room count in the graph states one live read (snapshot fallback), as /api/ai/facts does.
+  const body = await renderWithLiveVenueStats(() => JSON.stringify(buildKnowledgeGraph(), null, 2));
   res.setHeader('Content-Type', 'application/ld+json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1');
-  return res.status(200).send(JSON.stringify(graph, null, 2));
+  return res.status(200).send(body);
 }

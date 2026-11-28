@@ -34,6 +34,7 @@ import './union-leave-read-errors.test.mjs';
 import './delete-account-closes-the-account.test.mjs';
 import './poker-arena-is-always-first.law.test.mjs';
 import './every-hub-summary-call-names-its-page.law.test.mjs';
+import './every-hub-summary-claim-is-true.law.test.mjs';
 import './schema-faq-and-rich-results.test.mjs';
 import './series-edge-cache-and-410.test.mjs';
 import './watch-page-links-only-to-real-channels.test.mjs';
@@ -58,6 +59,7 @@ import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
+import './the-required-browser-gates-always-report.law.test.mjs';
 import './aeo-video-library-schema.test.mjs';
 import './llms-corpus-parity.law.test.mjs';
 import './phase31-security-txt.test.mjs';
@@ -1021,6 +1023,8 @@ import './the-venue-claims-are-real.law.test.mjs';
 import './the-room-counts-maintain-themselves.law.test.mjs';
 // The AI corpus (.md routes, llms-*.txt, markdownIngestion) states the live room count (2026-11-28).
 import './the-ai-corpus-room-count-is-live.law.test.mjs';
+// The pages and the route-served AI surfaces state the live room count (2026-11-28).
+import './the-pages-state-the-live-room-count.law.test.mjs';
 import './the-research-figures-are-real.law.test.mjs';
 import './phase3-conversion-funnel-fortress-20261127.law.test.mjs';
 import './phase4-seo-ctr-and-activation-fortress-20261127.law.test.mjs';
@@ -1042,6 +1046,7 @@ import './trivia-hardening-audit.test.mjs';
 import './trivia-phase4-polish.test.mjs';
 import './trivia-phase5-launch-polish.test.mjs';
 import './trivia-question-bank-cleanup-migration.test.mjs';
+import './trivia-phase6-poker-truth-and-ux.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
 import './store-header-art-manifest.test.mjs';
@@ -1096,6 +1101,11 @@ import './vercel-build-test-deps-survive-vercelignore.law.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
 import './bankroll-accessibility.law.test.mjs';
+import './bankroll-fx-rates.test.mjs';
+import './no-crisp-edges-image-degradation.law.test.mjs';
+import './no-tilde-in-ui-copy.law.test.mjs';
+
+import './mobile-header-never-faded.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -210,6 +210,7 @@ test('card stylesheet: rails stay clear, plates keep their ratio, artwork is nev
   assert.equal(pngSize('public/images/pnm-console/painted-controls-v1/search-well.png').join('x'), '1829x313');
   assert.match(css, /img:is\(\.pnm-console-card__logo, \.tour-logo-img, \.vc3-logo-img\) \{[^}]*max-width: 96px;[^}]*object-fit: scale-down;/);
   assert.match(css, /aspect-ratio: 1105 \/ 1133;/);
+  assert.doesNotMatch(css, /utility-well/, 'initials, rating choices and identity halos are chrome wells (2026-11-28)');
   assert.match(css, /--pnm-command-inset: 0 0 transparent;/);
   assert.match(css, /\.pnm-console-card\.pnm-console-card :is\(\.action-btn, \.hex-btn-small, \.tour-action-btn, \.pnm-card-plate\) \{[^}]*min-height: 44px;/);
   assert.match(css, /\.pnm-console-card\.pnm-console-card \.pnm-console-card__text-action \{[^}]*min-height: 44px;/);

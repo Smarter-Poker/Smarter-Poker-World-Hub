@@ -12,6 +12,7 @@ import useAccessibleDialog from '../../hooks/useAccessibleDialog';
 import BankrollHeaderAdd from './BankrollHeaderAdd';
 import shift from './toke/ShiftConsole.module.css';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useFxRates } from './useFxRates';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Activity, Camera, CarFront, CircleCheck, Download, Pencil, PlusCircle, Receipt, Trash2 } from 'lucide-react';
 import ReceiptScanner from './ReceiptScanner';
@@ -94,6 +95,9 @@ const EXPENSE_CATEGORIES = [
 const isAbortError = (err) => err?.name === 'AbortError' || (err?.message || '').includes('aborted');
 
 function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, tokePrefs = {}, displayEUR = false }) {
+    // Memoised: subscribe so the one switch from the dated rate to today's ECB
+    // rate redraws every euro figure here (useFxRates.js).
+    useFxRates();
     const [activeGig, setActiveGig] = useState(null);
     const [completedGigs, setCompletedGigs] = useState([]);
     const [locations, setLocations] = useState([]);

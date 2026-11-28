@@ -244,6 +244,46 @@
     color: #e4e7ec;
 }
 
+.verifiedBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: linear-gradient(180deg, rgba(74, 222, 128, 0.18), rgba(4, 13, 24, 0.45));
+    border: 1px solid rgba(74, 222, 128, 0.48);
+    color: #c8ffd2;
+}
+
+.flawlessBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: linear-gradient(180deg, rgba(244, 247, 251, 0.22), rgba(25, 129, 236, 0.24));
+    border: 1px solid rgba(158, 227, 255, 0.65);
+    color: #f4f7fb;
+    box-shadow: 0 0 10px rgba(134, 218, 255, 0.24);
+}
+
+.bestBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: linear-gradient(180deg, rgba(74, 222, 128, 0.24), rgba(10, 24, 41, 0.45));
+    border: 1px solid rgba(74, 222, 128, 0.58);
+    color: #c8ffd2;
+}
+
 .headline {
     margin: 0;
     font-family: var(--sd-type, 'Arial Narrow', sans-serif);
@@ -431,6 +471,63 @@
     color: #e4e7ec;
 }
 
+.statTone_red {
+    color: #ff5b6e;
+    text-shadow: 0 0 8px rgba(239, 68, 68, 0.3), 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.metaStrip {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid rgba(68, 94, 119, 0.62);
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgba(10, 24, 41, 0.82) 0%, rgba(4, 13, 24, 0.92) 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(242, 247, 255, 0.12),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.metaChip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(68, 94, 119, 0.55);
+    background: rgba(10, 24, 41, 0.72);
+    font-size: 13px;
+    line-height: 1.25;
+}
+
+.metaChipLabel {
+    font-weight: 700;
+    color: #9ab0c7;
+}
+
+.metaChipValue {
+    font-family: var(--sd-type, 'Arial Narrow', sans-serif);
+    font-weight: 800;
+    color: #f2f7ff;
+    font-variant-numeric: tabular-nums;
+}
+
+.subtitleNote {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #86daff;
+    text-align: center;
+    line-height: 1.45;
+}
+
 .voidedNote {
     position: relative;
     z-index: 1;
@@ -438,6 +535,7 @@
     font-size: 13px;
     color: #9ab0c7;
     text-align: center;
+    line-height: 1.45;
 }
 
 .actions {
@@ -452,10 +550,15 @@
 }
 
 .actions :is(a, button) {
-    width: 100%;
-    min-height: 44px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 16px;
     text-align: center;
+    text-decoration: none;
 }
 
 @keyframes summaryCardReveal {

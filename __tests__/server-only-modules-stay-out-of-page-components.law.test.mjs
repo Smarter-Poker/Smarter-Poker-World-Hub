@@ -138,8 +138,14 @@ function extractTopLevelFunctions(source) {
         let inDouble = false;
         let inTemplate = false;
         let escaped = false;
-        let end = source.length;
-        for (let i = braceStart; i < source.length; i++) {
+        // A top-level function never runs past the next column-0 declaration.
+        // The quote tracking below cannot read JSX text ("Don't" opens a
+        // string), so without this cap one apostrophe in a page component
+        // swallowed the rest of the file, getServerSideProps included.
+        const nextTopLevel = source.slice(braceStart).search(/\n(?:export\s|(?:async\s+)?function\s|const\s|let\s|class\s)/);
+        const limit = nextTopLevel < 0 ? source.length : braceStart + nextTopLevel;
+        let end = limit;
+        for (let i = braceStart; i < limit; i++) {
             const ch = source[i];
             if (escaped) { escaped = false; continue; }
             if (ch === '\\') { escaped = true; continue; }

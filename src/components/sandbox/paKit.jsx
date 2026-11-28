@@ -193,6 +193,15 @@ export function PAStyles() {
                 padding: 12px 14px;
             }
             .pa-sheet-backdrop { padding-top: max(12px, env(safe-area-inset-top, 0px)); }
+            .pa-sheet-backdrop.pa-sheet-centered {
+                align-items: center !important;
+                justify-content: center !important;
+                padding: max(16px, env(safe-area-inset-top, 0px)) 12px max(16px, env(safe-area-inset-bottom, 0px)) !important;
+            }
+            .pa-sheet.pa-sheet-centered-dialog {
+                border-radius: 14px !important;
+                max-height: 86dvh !important;
+            }
             .pa-sheet {
                 isolation: isolate;
                 position: relative;
@@ -357,6 +366,8 @@ export function BottomSheet({
     sheetStyleOverride = null,
     /** Rendered between the header and the scrolling body (sticky sub-header). */
     stickyTop = null,
+    /** When true, always opens centered in the middle of the viewport on both mobile and desktop. */
+    centered = false,
 }) {
     const reduce = usePrefersReducedMotion();
     const [mounted, setMounted] = useState(false);
@@ -441,7 +452,7 @@ export function BottomSheet({
             transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
         };
 
-    const dragProps = (reduce || !dismissOnBackdrop) ? {} : {
+    const dragProps = (reduce || !dismissOnBackdrop || centered) ? {} : {
         drag: 'y',
         dragConstraints: { top: 0, bottom: 0 },
         dragElastic: { top: 0, bottom: 0.5 },
@@ -455,16 +466,21 @@ export function BottomSheet({
             {open && (
                 <motion.div
                     key="pa-backdrop"
-                    className="pa-sheet-backdrop"
+                    className={centered ? 'pa-sheet-backdrop pa-sheet-centered' : 'pa-sheet-backdrop'}
+                    data-modal-placement={centered ? 'center' : 'bottom'}
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                     transition={{ duration: reduce ? 0 : 0.18 }}
-                    style={{ ...sheetBackdrop, fontFamily: FONT }}
+                    style={{
+                        ...sheetBackdrop,
+                        ...(centered ? { alignItems: 'center', justifyContent: 'center', padding: 12 } : {}),
+                        fontFamily: FONT,
+                    }}
                     onClick={(e) => { if (dismissOnBackdrop && e.target === e.currentTarget) onClose?.(); }}
                 >
                     <motion.div
                         key="pa-sheet"
                         ref={sheetRef}
-                        className="pa-sheet"
+                        className={centered ? 'pa-sheet pa-sheet-centered-dialog' : 'pa-sheet'}
                         role="dialog"
                         aria-modal="true"
                         aria-label={ariaLabel || (typeof title === 'string' ? title : 'Dialog')}
@@ -472,9 +488,14 @@ export function BottomSheet({
                         {...motionProps}
                         {...dragProps}
                         onClick={(e) => e.stopPropagation()}
-                        style={{ ...sheetStyle, maxWidth, ...(sheetStyleOverride || {}) }}
+                        style={{
+                            ...sheetStyle,
+                            ...(centered ? { borderRadius: 14, maxHeight: '86dvh' } : {}),
+                            maxWidth,
+                            ...(sheetStyleOverride || {}),
+                        }}
                     >
-                        <div style={sheetGrip} aria-hidden="true" />
+                        {!centered && <div style={sheetGrip} aria-hidden="true" />}
 
                         <div className="pa-sheet-header" style={sheetHeader}>
                             <div style={{ minWidth: 0, flex: 1 }}>

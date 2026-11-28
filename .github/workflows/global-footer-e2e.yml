@@ -39,6 +39,177 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # REQUIRED BROWSER GATES (2026-11-28). The job below took about 34 minutes
+  # and was not required, so other workstreams' merges broke it three times in
+  # one day and nobody saw it until a later PR went red. The gates that most
+  # often regress and that guard owner laws (the footer fixed at bottom 0, the
+  # Bankroll and Toke #SmarterDesign headers, the Video Library one-frame rule
+  # and the mobile performance budget) run here, on their own build, in about
+  # a third of the time, and this job is a required check on main. Everything
+  # else stays in the non-required job below, which runs in parallel.
+  #
+  # A required check that never reports blocks every PR, so this job has no
+  # paths filter and the workflow's pull_request trigger stays unfiltered.
+  # Each spec keeps its own retry policy from playwright.config.ts.
+  required-browser-gates:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live }}
+    name: Required browser gates
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      # Same shared node_modules cache and skip-on-hit rule as the job below.
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts
+
+      - name: Restore Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-wh-${{ runner.os }}-
+
+      - name: Install Chromium and WebKit
+        run: |
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then npx playwright install chromium webkit; else npx playwright install --with-deps chromium webkit; fi
+
+      # `npm run build` runs the V31 scalar export contracts first, so the
+      # pinned numerical runtime is needed here too.
+      - name: Setup pinned Python for V31 scalar export contracts
+        id: v31-numeric-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.2'
+          update-environment: false
+
+      - name: Install locked V31 test numerical dependencies
+        run: |
+          '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
+          "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
+          echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
+
+      - name: Build production application
+        id: production_build
+        run: npm run build -- --webpack
+        env:
+          PWA_ENABLED: '1'
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+
+      # #SmarterDesign: one chrome frame per section, never a framed card inside
+      # a framed section, on all eight Video Library pages at 375px and 1280px.
+      # This script starts its own server from the build.
+      - name: Verify Video Library one frame per section
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: node scripts/qualification/videoLibraryOneFrameBrowser.mjs
+        env:
+          CI: true
+          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
+          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-one-frame
+
+      - name: Reserve this runner's port
+        id: port
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          PORT=$(node scripts/ci/e2e-port.mjs 3000)
+          echo "port=$PORT" >> "$GITHUB_OUTPUT"
+          echo "Server port for ${RUNNER_NAME:-local}: $PORT"
+          PIDS=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)
+          if [ -n "$PIDS" ]; then echo "freeing port $PORT held by orphaned pid(s): $PIDS"; kill -9 $PIDS 2>/dev/null || true; fi
+
+      - name: Start production server
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          nohup node_modules/.bin/next start -p ${{ steps.port.outputs.port }} > /tmp/required-gates-next-server.log 2>&1 &
+          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+          TRIVIA_PVP_ENABLED: 'true'
+          TRIVIA_TOURNAMENTS_ENABLED: 'true'
+
+      - name: Wait for server
+        id: production_server_ready
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:${{ steps.port.outputs.port }}/hub/install -o /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -100 /tmp/required-gates-next-server.log || true
+          exit 1
+
+      # Footer locked to the bottom (CLAUDE.md 10, rule 15): fixed at bottom 0
+      # at all 16 viewports, the hide-on-scroll travel and the inner-scroller
+      # case, in Chromium and WebKit. The rest of the spec runs below with
+      # --grep-invert of this same expression.
+      - name: Verify footer position contract
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/global-footer-visual.spec.ts --project=footer-chromium --project=footer-webkit --workers=1 --grep "$FOOTER_POSITION_CONTRACT"
+        env:
+          CI: true
+          FOOTER_POSITION_CONTRACT: 'footer remains fixed, complete, and non-scrolling|every footer drops while the reader travels down|a small inner scroller cannot countermand'
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # Bankroll Manager, Toke Tracker and Jarvis image headers (#SmarterDesign).
+      # It mocks every request as a guest and needs no secrets.
+      - name: Verify Bankroll and Toke #SmarterDesign headers
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/029-bankroll-toke-smarterdesign.spec.ts --project=chromium --project=mobile-chrome --no-deps --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # Mobile performance budget: all thirteen non-Social World roots at
+      # 375px against scripts/ci/mobile-budget.json.
+      - name: Mobile performance budget (thirteen World roots)
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/mobile-budget.spec.ts --project=mobile-budget --workers=2
+        env:
+          CI: true
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Stop server and surface log
+        if: always()
+        run: |
+          if [ -n "${SERVER_PID:-}" ]; then
+            kill "$SERVER_PID" 2>/dev/null || true
+          fi
+          tail -100 /tmp/required-gates-next-server.log 2>/dev/null || true
+
+      - name: Upload required gate results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: required-browser-gates-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
   footer:
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live }}
     name: Chromium and WebKit footer contract
@@ -186,16 +357,6 @@ jobs:
           VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
           VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-personal
 
-      # #SmarterDesign: one chrome frame per section, never a framed card inside
-      # a framed section, on all eight Video Library pages at 375px and 1280px.
-      - name: Verify Video Library one frame per section
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: node scripts/qualification/videoLibraryOneFrameBrowser.mjs
-        env:
-          CI: true
-          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
-          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-one-frame
-
       # PER-RUNNER PORT (2026-09-04). `next start -p 3000` collided the hour the
       # World Hub got six runners per box: two pull requests reaching this step
       # together, and the second died with EADDRINUSE. Same fix as Club Arena's
@@ -243,18 +404,6 @@ jobs:
       - name: Verify Stable Admin tab and nested navigation
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
         run: npx playwright test e2e/025-horses-console-phase9.spec.ts --project=chromium --project=mobile-chrome --no-deps --workers=1
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      # Bankroll Manager, Toke Tracker and Jarvis image headers (#SmarterDesign).
-      # No workflow ran this spec until 2026-11-27, so when the painted header
-      # "?" landed (#3168) its 52 failures went unseen until a manual run. It
-      # mocks every request as a guest and needs no secrets.
-      - name: Verify Bankroll and Toke #SmarterDesign headers
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/029-bankroll-toke-smarterdesign.spec.ts --project=chromium --project=mobile-chrome --no-deps --workers=2
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
@@ -341,15 +490,20 @@ jobs:
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
+      # The footer POSITION contract (fixed at bottom 0 at 16 viewports, the
+      # hide-on-scroll travel, the inner-scroller case) runs in the required
+      # job above. This step runs the rest of the same spec, so no test runs
+      # twice and none is dropped.
       - name: Verify footer routes and geometry
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
         # This suite deliberately exercises 203 SSR routes, 84 live controls, and
         # 16 viewport sizes against one production server. Running its large
         # browser cases concurrently can exhaust the shared server and turn
         # healthy route hydration into transient 500/hidden-node failures.
-        run: npx playwright test e2e/global-footer-visual.spec.ts --project=footer-chromium --project=footer-webkit --workers=1
+        run: npx playwright test e2e/global-footer-visual.spec.ts --project=footer-chromium --project=footer-webkit --workers=1 --grep-invert "$FOOTER_POSITION_CONTRACT"
         env:
           CI: true
+          FOOTER_POSITION_CONTRACT: 'footer remains fixed, complete, and non-scrolling|every footer drops while the reader travels down|a small inner scroller cannot countermand'
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       - name: Verify premium World menu presentation
@@ -366,16 +520,6 @@ jobs:
       - name: Verify Phase 3 mobile World menu behavior
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
         run: npx playwright test e2e/024-world-menu-mobile-phase3.spec.ts --project=world-menu-phase3-chromium --project=world-menu-phase3-webkit --workers=1
-        env:
-          CI: true
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      # Mobile performance budget: all thirteen non-Social World roots at
-      # 375px against scripts/ci/mobile-budget.json. Same server,
-      # same build, so it costs one more minute, not another job.
-      - name: Mobile performance budget (thirteen World roots)
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/mobile-budget.spec.ts --project=mobile-budget --workers=2
         env:
           CI: true
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}

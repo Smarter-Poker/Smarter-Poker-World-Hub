@@ -34,7 +34,8 @@ test('the training leaderboard fetches its default board on the server', () => {
 test('the seed key is the exact key the page builds for its default filters', () => {
   assert.match(page, /timeframe: 'all-time'/);
   assert.match(page, /view: 'global'/);
-  assert.match(page, /const swrKey = `\/api\/training\/leaderboard\?period=\$\{period\}&limit=100\$\{categoryParam\}`/);
+  assert.match(page, /sort: 'accuracy'/);
+  assert.match(page, /const swrKey = `\/api\/training\/leaderboard\?period=\$\{period\}&limit=100\$\{categoryParam\}\$\{sortParam\}`/);
   assert.equal(TRAINING_LEADERBOARD_DEFAULT_KEY, '/api/training/leaderboard?period=alltime&limit=100');
 });
 

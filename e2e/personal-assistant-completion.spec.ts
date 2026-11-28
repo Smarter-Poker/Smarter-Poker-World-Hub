@@ -112,9 +112,20 @@ test('approved artwork, fixed chrome and all six landing destinations work', asy
     expect(Math.abs(scales[0] / scales[1] - 1), 'Artwork Uses Uniform Scaling').toBeLessThan(0.001);
   }
   if (testInfo.project.use.viewport!.width > 768) {
-    const heights = await Promise.all(['review', 'sandbox', 'leaks'].map(name => main.locator(`section[aria-labelledby="card-${name}-title"]`).evaluate(element => element.getBoundingClientRect().height)));
-    expect(heights[0]).toBeGreaterThan(heights[1]);
-    expect(heights[1]).toBeGreaterThan(heights[2]);
+    const boxes = await Promise.all(['review', 'sandbox', 'leaks'].map(name => main.locator(`section[aria-labelledby="card-${name}-title"]`).boundingBox()));
+    expect(boxes[0] && boxes[1] && boxes[2]).toBeTruthy();
+    expect(boxes[0]!.height).toBeGreaterThan(boxes[1]!.height);
+    // Owner direction (Nov 28): My Leaks aligns 1:1 with Virtual Sandbox above it,
+    // with its dynamic View My Leaks CTA at the bottom and fixed count in the upper right.
+    expect(Math.abs(boxes[1]!.height - boxes[2]!.height)).toBeLessThanOrEqual(24);
+    const sandboxTitle = await main.locator('#card-sandbox-title').boundingBox();
+    const leaksTitle = await main.locator('#card-leaks-title').boundingBox();
+    const sandboxCta = await main.getByRole('link', { name: 'Open Sandbox', exact: true }).boundingBox();
+    const leaksCta = await main.getByRole('link', { name: 'View My Leaks', exact: true }).boundingBox();
+    expect(sandboxTitle && leaksTitle && sandboxCta && leaksCta).toBeTruthy();
+    expect(Math.abs(sandboxTitle!.x - leaksTitle!.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(sandboxCta!.x - leaksCta!.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(sandboxCta!.width - leaksCta!.width)).toBeLessThanOrEqual(2);
   }
   await page.evaluate(() => scrollTo(0, 0));
   await healthyLayout(page);

@@ -17,6 +17,7 @@
 import { evaluateRuleViolations } from './ruleViolations.mjs';
 import { centsToDollars, entryCents, formatCents, toCents } from './ledgerMath.mjs';
 import { localDay } from './localDates.mjs';
+import { foreignToUsdCents, isForeignCurrency, moneyIn, normaliseCurrency, parseRate } from './entryCurrency.mjs';
 
 const VERSION = 1;
 export const TIME_WARNING_LEAD_MS = 15 * 60 * 1000;
@@ -54,8 +55,14 @@ export function parseLiveSession(raw, userId) {
   if (!CATEGORY_IDS.includes(s.category) || !Number.isFinite(s.startedAt)) return null;
   if (!Array.isArray(s.buyIns) || s.buyIns.length === 0 || !s.buyIns.every(validBuyIn)) return null;
   if (s.ended && !(Number.isFinite(s.ended.at) && isCents(s.ended.cashOutCents))) return null;
+  const currency = normaliseCurrency(s.currency);
+  if (!currency) return null;
+  const fxRateToUsd = isForeignCurrency(currency) ? parseRate(s.fxRateToUsd) : null;
+  if (isForeignCurrency(currency) && fxRateToUsd === null) return null;
   return {
     ...s,
+    currency,
+    fxRateToUsd,
     detail: typeof s.detail === 'string' ? s.detail : '',
     venue: s.venue && typeof s.venue === 'object' ? s.venue : {},
     alerts: s.alerts && typeof s.alerts === 'object' ? s.alerts : {},
@@ -97,16 +104,22 @@ export function finishLiveSession(storage, userId, sessionId) {
   return cleared;
 }
 
-export function startLiveSession({ userId, id, category, detail = '', venue = {}, tripId = null, buyInCents, now }) {
+export function startLiveSession({ userId, id, category, detail = '', venue = {}, tripId = null, buyInCents, currency = 'USD', fxRateToUsd = null, now }) {
   if (!userId) throw new Error('Sign In To Start A Session');
   if (!CATEGORY_IDS.includes(category)) throw new Error('Choose A Category');
   if (!isCents(buyInCents)) throw new Error('Enter A Buy-In Of $0 Or More');
   if (category !== 'poker_mtt' && buyInCents === 0) throw new Error('Enter The Buy-In');
+  const code = normaliseCurrency(currency);
+  if (!code) throw new Error('Choose A Valid Currency');
+  const rate = isForeignCurrency(code) ? parseRate(fxRateToUsd) : null;
+  if (isForeignCurrency(code) && rate === null) throw new Error(`Enter The Rate: US Dollars Per 1 ${code}`);
   return {
     v: VERSION,
     id: String(id || now),
     userId,
     category,
+    currency: code,
+    fxRateToUsd: rate,
     detail: String(detail || '').trim().slice(0, 120),
     venue: venue || {},
     tripId: tripId || null,
@@ -137,6 +150,17 @@ export function addTopUp(session, { kind, cents, now }) {
 
 export function investedCents(session) {
   return (session?.buyIns || []).reduce((sum, b) => sum + b.cents, 0);
+}
+
+/** Convert whole cents in the session's own currency to whole US cents. */
+export function sessionCentsToUsdCents(session, cents) {
+  const code = normaliseCurrency(session?.currency);
+  if (!isForeignCurrency(code)) return cents;
+  return foreignToUsdCents(centsToDollars(cents), session.fxRateToUsd);
+}
+
+export function investedUsdCents(session) {
+  return sessionCentsToUsdCents(session, investedCents(session));
 }
 
 export function elapsedMs(session, now) {
@@ -188,14 +212,18 @@ function clockLabel(ms) {
 
 /** One line per buy-in, with its time, for the saved entry's notes. */
 export function buyInLog(session) {
-  return session.buyIns.map((b) => `${KIND_LABEL[b.kind]} ${formatCents(b.cents)} at ${clockLabel(b.at)}`).join('; ');
+  const code = normaliseCurrency(session?.currency) || 'USD';
+  const fmt = (cents) => (isForeignCurrency(code) ? moneyIn(code, centsToDollars(cents)) : formatCents(cents));
+  return session.buyIns.map((b) => `${KIND_LABEL[b.kind]} ${fmt(b.cents)} at ${clockLabel(b.at)}`).join('; ');
 }
 
 /**
- * The Log form's fields for an ended session. Amounts are USD dollars as
- * strings, the way the form holds them. The entry is dated the local day the
- * session started; an end time earlier than the start is the next morning,
- * which the form already stores as such (sessionEndStamp).
+ * The Log form's fields for an ended session. Amounts are typed-currency
+ * units as strings (USD for USD sessions; the session's own currency when
+ * foreign, paired with currency + fxRateToUsd so LogEntryModal saves the
+ * original amounts and converts to US dollars once). The entry is dated the
+ * local day the session started; an end time earlier than the start is the
+ * next morning, which the form already stores as such (sessionEndStamp).
  */
 export function toLogPrefill(session) {
   if (!session || !session.ended) throw new Error('End The Session First');
@@ -239,21 +267,24 @@ export function toLogPrefill(session) {
     notes.push(`Game: ${detail}`);
   }
   fields.notes = notes.join('\n');
-  return { category: session.category, sessionId: session.id, fields };
+  const currency = normaliseCurrency(session.currency) || 'USD';
+  const fxRateToUsd = isForeignCurrency(currency) ? session.fxRateToUsd : null;
+  return { category: session.category, sessionId: session.id, currency, fxRateToUsd, fields };
 }
 
 const ms = (t) => new Date(t).toISOString();
 
 /**
  * The ledger row this session would save if it ended at `now` with nothing
- * cashed out, plus `extraCents` more invested. This is what the rules judge.
+ * cashed out, plus `extraCents` more invested (in the session's currency).
+ * Rules judge US dollars, so foreign amounts convert once at the session rate.
  */
 export function projectedEntry(session, { now, extraCents = 0 }) {
   return {
     id: 'live-session-' + session.id,
     category: session.category,
     entry_date: localDay(new Date(session.startedAt)),
-    gross_in: centsToDollars(investedCents(session) + extraCents),
+    gross_in: centsToDollars(sessionCentsToUsdCents(session, investedCents(session) + extraCents)),
     gross_out: 0,
     start_time: ms(session.startedAt),
     end_time: ms(Math.max(now, session.startedAt + 1)),
@@ -280,8 +311,11 @@ export function topUpWarnings({ rules, session, addCents, now, todayEntries, bal
 }
 
 /** The same checks for the first buy-in, before the session exists. */
-export function startWarnings({ rules, userId, category, buyInCents, now, todayEntries, balanceCents }) {
-  const probe = { v: VERSION, id: 'probe', userId, category, startedAt: now, buyIns: [{ kind: 'buy_in', cents: 0, at: now }], ended: null, alerts: {} };
+export function startWarnings({ rules, userId, category, buyInCents, currency = 'USD', fxRateToUsd = null, now, todayEntries, balanceCents }) {
+  const probe = {
+    v: VERSION, id: 'probe', userId, category, currency, fxRateToUsd,
+    startedAt: now, buyIns: [{ kind: 'buy_in', cents: 0, at: now }], ended: null, alerts: {},
+  };
   return topUpWarnings({ rules, session: probe, addCents: buyInCents, now, todayEntries, balanceCents });
 }
 

@@ -1958,21 +1958,6 @@ export default function TriviaModePage() {
 
                     {gameState === 'results' && result && (
                         <div className="results-section">
-                            {result.beatPersonalBest && (
-                                <p className="trivia-console-copy tc-ink--green new-best-callout">New Personal Best!</p>
-                            )}
-                            {result.capReached && (
-                                <p className="trivia-console-copy tc-ink--muted cap-callout">
-                                    Daily Earning Cap Reached For This Mode. {formatTriviaDisplayNumber(result.diamondsEarned)} Of {formatTriviaDisplayNumber(result.rawDiamonds)} Diamonds Awarded. Come Back Tomorrow For Full Rewards!
-                                </p>
-                            )}
-                            {result.skippedCount > 0 && (
-                                <p className="trivia-console-copy tc-ink--muted cap-callout">
-                                    {result.skippedCount === 1
-                                        ? '1 Question Was Skipped And Scored Neutral. It Is Not Counted In Your Accuracy.'
-                                        : `${result.skippedCount} Questions Were Skipped And Scored Neutral. They Are Not Counted In Your Accuracy.`}
-                                </p>
-                            )}
                             {result.projectionWarning && (
                                 <p className="trivia-console-copy tc-ink--cyan cap-callout" role="status">
                                     {result.projectionWarning}
@@ -1983,6 +1968,12 @@ export default function TriviaModePage() {
                             )}
                             <TriviaResult
                                 {...result}
+                                modeTitle={modeName}
+                                sessionId={result.sessionId}
+                                resultHash={result.receipt?.resultHash}
+                                voidedCount={result.voidedCount}
+                                verifiedLabel={result.settlementReplayed ? 'Synced' : 'Verified'}
+                                receiptMissing={!result.receipt && (mode === 'daily' || isPhase9KnowledgeMode)}
                                 onPlayAgain={handlePlayAgain}
                                 personalBest={personalBest}
                                 showDailyBonusRow={mode === 'daily'}
@@ -1997,26 +1988,6 @@ export default function TriviaModePage() {
                                 // `false &&` guard, which is one keystroke from
                                 // re-offering a bet that cannot pay.
                             />
-
-                            {mode === 'daily' ? <DailySettlementReceipt result={result} /> : null}
-                            {isPhase9KnowledgeMode ? (
-                                <Phase9SettlementReceipt
-                                    settlement={{
-                                        ...result.receipt,
-                                        receipt: result.receipt,
-                                        sessionId: result.sessionId,
-                                        diamondsAwarded: result.diamondsEarned,
-                                        correct: result.correctCount,
-                                        total: result.totalQuestions,
-                                        voided: result.voidedCount,
-                                        replayed: result.settlementReplayed,
-                                    }}
-                                    modeLabel={modeName}
-                                    correctCount={result.correctCount}
-                                    totalQuestions={result.totalQuestions}
-                                    showShareReviewActions={false}
-                                />
-                            ) : null}
 
                             {mode === 'arcade' && (
                                 <div className="leaderboard-section">

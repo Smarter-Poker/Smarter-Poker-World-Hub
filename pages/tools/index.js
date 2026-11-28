@@ -18,7 +18,8 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const INTERACTIVE_TOOLS = [
   {
@@ -594,7 +595,9 @@ const TOOLS_FAQS = [
 
 const TOOLS = INTERACTIVE_TOOLS;
 
-export default function PokerToolsDirectoryPage() {
+function PokerToolsDirectoryPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All 52 Tools');
   const canonicalPath = '/tools';
@@ -959,7 +962,7 @@ export default function PokerToolsDirectoryPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Solved Spots & Unlock 107 Free GTO Training Games"
-          description={`Create A Free Smarter.Poker Account To Bookmark All 52 Calculators, Track Live Sessions, And Find ${VENUE_COUNT_LABEL} Poker Rooms.`}
+          description={`Create A Free Smarter.Poker Account To Bookmark All 52 Calculators, Track Live Sessions, And Find ${roomLabel} Poker Rooms.`}
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools&src=tools-index"
           secondaryLabel="Sign In"
@@ -1006,5 +1009,8 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerToolsDirectoryPage);

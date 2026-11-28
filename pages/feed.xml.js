@@ -17,7 +17,8 @@ import { HAND_MATCHUPS, matchupPath } from '../src/content/learn/matchups.js';
 import { SERIES_GUIDES, seriesGuidePath } from '../src/content/guides/seriesGuides.js';
 import { SITE_URL, sendSitemapXmlResponse } from '../src/lib/seo/sitemapBuilders.mjs';
 import { xmlEscape } from '../src/lib/videoLibraryWatch.mjs';
-import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
+import { currentRoomLabel } from '../src/lib/venueClaims.mjs';
+import { renderWithLiveVenueStats } from '../src/lib/server/venueStats.mjs';
 
 const FEATURE_ITEMS = [
     {
@@ -78,7 +79,7 @@ const FEATURE_ITEMS = [
     {
         title: 'Live Poker Near Me & Cardroom Directory',
         link: `${SITE_URL}/features/poker-near-me`,
-        description: `Explore ${VENUE_COUNT_LABEL} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`,
+        get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
     },
     {
         title: 'Private Poker Clubs & Union Hosting Arena',
@@ -533,7 +534,7 @@ const TOOL_ITEMS = [
     {
         title: 'Best Live Poker Rooms By Game Variant (PLO, Big O, Mixed, Stud & High-Stakes)',
         link: `${SITE_URL}/poker-rooms/by-game`,
-        description: `Curated Directory Grouping ${VENUE_COUNT_LABEL} US Poker Rooms By PLO, Big O, Mixed Games, 7-Card Stud, High-Stakes NLH, And Daily MTTs.`,
+        get description() { return `Curated Directory Grouping ${currentRoomLabel()} US Poker Rooms By PLO, Big O, Mixed Games, 7-Card Stud, High-Stakes NLH, And Daily MTTs.`; },
         category: 'Live Poker Guides',
         pubDate: LEARN_MODIFIED,
     },
@@ -610,7 +611,7 @@ const TOOL_ITEMS = [
     {
         title: 'Universal Poker Search & Command Directory',
         link: `${SITE_URL}/search`,
-        description: `Instant Command Palette And Search Directory Indexing 52 Interactive Calculators, 70 MCP Tools, And ${VENUE_COUNT_LABEL} Live Poker Rooms.`,
+        get description() { return `Instant Command Palette And Search Directory Indexing 52 Interactive Calculators, 70 MCP Tools, And ${currentRoomLabel()} Live Poker Rooms.`; },
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },
@@ -900,7 +901,8 @@ ${itemsXml}
 }
 
 export async function getServerSideProps({ req, res }) {
-    const xml = buildRssFeedXml();
+    // Every room count in the feed states one live read (snapshot fallback), as /api/ai/facts does.
+    const xml = await renderWithLiveVenueStats(buildRssFeedXml);
     const latestTime = Math.max(
         new Date(`${LEARN_MODIFIED}T00:00:00Z`).getTime(),
         new Date(`${COMPARE_AS_OF}T00:00:00Z`).getTime()
