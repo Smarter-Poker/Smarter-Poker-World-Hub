@@ -1033,6 +1033,7 @@ import './trivia-hardening-audit.test.mjs';
 import './trivia-phase4-polish.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
+import './store-header-art-manifest.test.mjs';
 import './the-live-stream-sdk-stays-off-pages-that-never-stream.law.test.mjs';
 import './the-open-command-menu-paints-above-the-header.law.test.mjs';
 import './the-citation-box-loads-its-solver-on-demand.law.test.mjs';
