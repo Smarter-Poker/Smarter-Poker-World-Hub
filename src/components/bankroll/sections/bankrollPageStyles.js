@@ -2,6 +2,7 @@
    section modules (moved out of pages/hub/bankroll-manager.js, 2026-11-28). */
 
 import { GRADIENTS, METAL } from '../metalStyles';
+import { Z_INDEX } from '../../../lib/zIndexAuthority';
 
 export const styles = {
   settingRow: {
@@ -248,7 +249,7 @@ export const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 9000,
+    zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
     padding: 16,
   },
   scannerModalContent: {

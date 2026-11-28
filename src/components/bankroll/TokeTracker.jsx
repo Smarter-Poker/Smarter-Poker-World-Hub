@@ -53,6 +53,7 @@ import { busEmit } from '../../engine/EventBus';
 import { localDay } from '../../lib/bankroll/localDates.mjs';
 import { buildGigReportCsv, downloadCsv, irsMileageRate, safeFileName } from '../../lib/bankroll/tokeReport.mjs';
 import { formatCurrency } from '../../lib/bankroll/currencyUtils';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 // ── Down type metadata ──
 const DOWN_TYPES = [
@@ -1862,7 +1863,7 @@ const styles = {
         transition: 'border-color 0.2s ease',
     },
     lightboxOverlay: {
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.9)', zIndex: 11000,
+        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.9)', zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
         paddingTop: 'max(env(safe-area-inset-top, 0px), 20px)',
         paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)',
