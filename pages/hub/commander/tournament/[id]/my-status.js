@@ -322,8 +322,15 @@ export default function MyTournamentStatus() {
     );
 
     if (!tournament) return (
-        <div className="min-h-screen bg-[#040D18] flex items-center justify-center p-6">
-            <p className="text-[#BDD0E2] text-lg">Tournament Not Found</p>
+        <div className="cmd-page">
+            <header className="cmd-header-bar">
+                <div className="max-w-lg mx-auto px-4 py-3">
+                    <h1 className="text-lg font-bold text-white">Tournament Status</h1>
+                </div>
+            </header>
+            <main className="max-w-lg mx-auto px-4 py-12 text-center">
+                <p className="text-[#BDD0E2] text-lg">Tournament Not Found</p>
+            </main>
         </div>
     );
 

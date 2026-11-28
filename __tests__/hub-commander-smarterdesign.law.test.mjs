@@ -316,6 +316,13 @@ test('not-seated / not-found / checked-in screens still render their #SmarterDes
     ['pages/hub/commander/hand-history/[handId].js', 'if (!hand) {', 'cmd-header-bar'],
     ['pages/hub/commander/tournament/[id]/register.js', 'if (!tournament) {', 'cmd-header-full'],
     ['pages/hub/commander/leagues/[id].js', 'if (!league) {', 'cmd-header-bar'],
+    ['pages/hub/commander/squads/[id].js', 'if (error && !squad) {', 'cmd-header-bar'],
+    ['pages/hub/commander/tournament/[id]/my-status.js', 'if (!tournament) return (', 'cmd-header-bar'],
+    ['pages/hub/commander/home-games/[id].js', 'if (!group) {', 'cmd-header-bar'],
+    ['pages/hub/commander/home-games/[id]/manage.js', 'if (group && currentUserId && !isGroupStaff) {', 'cmd-header-bar'],
+    ['pages/hub/commander/venue/[id].js', 'if (!venue) {', 'cmd-header-full'],
+    ['pages/hub/commander/venues/[id].js', 'if (!venue) {', 'cmd-header-full'],
+    ['pages/hub/commander/waitlist/[venueId].js', 'if (!venue) {', 'cmd-header-full'],
   ];
   for (const [file, marker, headerClass] of cases) {
     const src = read(file);
@@ -324,4 +331,27 @@ test('not-seated / not-found / checked-in screens still render their #SmarterDes
     const block = src.slice(at, at + 900);
     assert.ok(block.includes(`<header className="${headerClass}`), `${file} ${marker} must render <header className="${headerClass}">`);
   }
+});
+
+test('CommanderPageShell serves responsive AVIF/WebP header scenes via optimizedSrcSet', () => {
+  const shell = maskComments(read(SHELL));
+  assert.match(shell, /import\s*\{\s*optimizedSrcSet\s*\}\s*from\s*'\.\.\/\.\.\/lib\/images\/optimizedSrcSet\.mjs'/);
+  assert.match(shell, /className="sd-header-scene-img"/);
+  assert.match(shell, /srcSet=\{optimizedSrcSet\(sceneSrc\)\}/);
+  assert.match(shell, /sizes=\{HEADER_SCENE_SIZES\}/);
+  assert.match(shell, /fetchpriority="high"/);
+
+  const css = read(CSS);
+  const layer = css.slice(css.indexOf('#SMARTERDESIGN LAYER'));
+  assert.match(layer, /\.sd-header-scene-img\s*\{[\s\S]*?width:\s*57%;[\s\S]*?object-fit:\s*cover;/);
+  assert.match(layer, /:has\(>\s*\.sd-header-scene-img\)::before\s*\{[\s\S]*?background-image:\s*none;/);
+  assert.match(layer, /> \*:not\(\.sd-header-help\):not\(\.sd-header-scene-img\)/);
+});
+
+test('usePersistedState is SSR-safe and hydrates from localStorage in useEffect only', () => {
+  const hook = maskComments(read('src/hooks/usePersistedState.js'));
+  const useStateCall = hook.match(/useState\s*\(([\s\S]*?)\);/);
+  assert.ok(useStateCall, 'usePersistedState initializes state with useState');
+  assert.doesNotMatch(useStateCall[1], /localStorage/, 'usePersistedState must not read localStorage inside useState');
+  assert.match(hook, /useEffect\s*\([\s\S]*?localStorage\.getItem\(key\)/, 'usePersistedState hydrates from localStorage inside useEffect');
 });

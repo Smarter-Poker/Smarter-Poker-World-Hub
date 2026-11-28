@@ -896,9 +896,14 @@ export default function ManageHomeGamePage() {
     return (
       <CommanderPageShell>
         <SEOHead title="Not Authorized" description="Smarter.Poker" noindex={true} />
-        <div className="cmd-page flex items-center justify-center px-4" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
-          <main className="max-w-md w-full text-center py-16">
-            <h1 className="text-xl font-semibold text-white mb-2">You Do Not Manage This Game</h1>
+        <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
+          <header className="cmd-header-bar">
+            <div className="max-w-4xl mx-auto px-4 py-3">
+              <h1 className="font-bold text-white">Manage Group</h1>
+            </div>
+          </header>
+          <main className="max-w-md mx-auto w-full text-center px-4 py-16">
+            <h2 className="text-xl font-semibold text-white mb-2">You Do Not Manage This Game</h2>
             <p className="text-sm text-[#9FB3C8] mb-6">
               Only The Host And Group Staff Can Open The Management Console.
             </p>
@@ -906,7 +911,7 @@ export default function ManageHomeGamePage() {
               <button
                 type="button"
                 onClick={() => router.push(`/hub/commander/home-games/${id}`)}
-                aria-label={`Back to ${group?.name || 'home game'}`}
+                aria-label={`Back To ${group?.name || 'Home Game'}`}
                 className="cmd-btn cmd-btn-secondary px-4 h-11"
               >
                 View The Group
