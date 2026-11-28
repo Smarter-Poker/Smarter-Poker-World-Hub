@@ -1,4 +1,5 @@
 import React, { memo, useState } from 'react';
+import { useFxRates } from '../useFxRates';
 import { CalendarDays, ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import shift from './ShiftConsole.module.css';
 import controls from './TokeForm.module.css';
@@ -7,6 +8,9 @@ import { formatCurrency } from '../../../lib/bankroll/currencyUtils';
 const date = value => new Date(value + 'T12:00:00').toLocaleDateString();
 
 function CompletedEventsList({ completedGigs, isLoading, loadError, onRetry, onViewReport, onSaveEdit, onDeleteGig, displayEUR = false }) {
+    // Memoised: subscribe so the one switch from the dated rate to today's ECB
+    // rate redraws every euro figure here (useFxRates.js).
+    useFxRates();
     const money = value => formatCurrency(value || 0, displayEUR, { cents: true });
     const [editing, setEditing] = useState(null);
     const [form, setForm] = useState({});

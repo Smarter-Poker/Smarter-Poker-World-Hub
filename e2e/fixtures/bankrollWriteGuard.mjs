@@ -196,8 +196,8 @@ export function judgeRequest({ method, url: rawUrl, headers = {}, body = null },
       if (userEq === uid && has(owned.ledger, eqValue(q.assigned_id))) return { kind: 'allow', reason: 'receipt release of an owned row' };
       return refuse('receipt write not tied to an owned row');
     }
-    if (table === 'bankroll_trips' && verb === 'PATCH') {
-      if (userEq === uid && has(owned.trips, idEq)) return { kind: 'allow', reason: 'owned trip update' };
+    if (table === 'bankroll_trips' && (verb === 'PATCH' || verb === 'DELETE')) {
+      if (userEq === uid && has(owned.trips, idEq)) return { kind: 'allow', reason: `owned trip ${verb}` };
       return refuse('trip write on a trip this suite does not own');
     }
     if (table === 'staking_arrangements') {

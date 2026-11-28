@@ -22,12 +22,13 @@ test('buildVenueFactKernel generates concise Title Case extractive direct-answer
     poker_tables: 82,
     hours: '24/7',
     has_tournaments: true,
+    daily_tournaments: [{ source_url: null, schedules: [{ tournament_name: 'Noon Deepstack' }, { tournament_name: 'Friday Bounty' }] }],
   };
 
   const kernel = buildVenueFactKernel(venue);
   assert.ok(kernel.length > 50, 'Kernel should be detailed');
-  assert.ok(kernel.includes('The Lodge Card Club is a verified card room located in Round Rock, TX featuring 82 poker tables.'));
-  assert.ok(kernel.includes('Daily poker tournaments are scheduled.'));
+  assert.ok(kernel.includes('The Lodge Card Club is a card room located in Round Rock, TX featuring 82 poker tables.'));
+  assert.ok(kernel.includes('2 tournaments are listed on its current schedule.'));
 });
 
 test('buildVenuePaaQuestions generates structured conversational Q&A pairs', () => {
@@ -40,6 +41,7 @@ test('buildVenuePaaQuestions generates structured conversational Q&A pairs', () 
     poker_tables: 82,
     hours: 'Open 24 Hours',
     has_tournaments: true,
+    daily_tournaments: [{ schedules: [{ tournament_name: 'Noon Deepstack' }] }],
   };
 
   const questions = buildVenuePaaQuestions(venue);
@@ -49,9 +51,9 @@ test('buildVenuePaaQuestions generates structured conversational Q&A pairs', () 
   assert.equal(questions[1].question, 'What Are The Operating Hours At The Lodge Card Club?');
   assert.ok(questions[1].answer.includes('Open 24 Hours'));
   assert.equal(questions[2].question, 'Does The Lodge Card Club Run Poker Tournaments?');
-  assert.ok(questions[2].answer.includes('Yes, The Lodge Card Club hosts scheduled poker tournaments.'));
+  assert.ok(questions[2].answer.includes('Yes. The Lodge Card Club has 1 tournament listed on its current schedule.'));
   assert.equal(questions[3].question, 'How Many Poker Tables Does The Lodge Card Club Have?');
-  assert.ok(questions[3].answer.includes('82 dedicated tables'));
+  assert.ok(questions[3].answer.includes('82 poker tables'));
 });
 
 test('buildVenueFaqJsonLd produces valid Schema.org FAQPage graph node', () => {

@@ -58,6 +58,7 @@ import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
+import './the-required-browser-gates-always-report.law.test.mjs';
 import './aeo-video-library-schema.test.mjs';
 import './llms-corpus-parity.law.test.mjs';
 import './phase31-security-txt.test.mjs';
@@ -1041,6 +1042,7 @@ import './trivia-hardening-audit.test.mjs';
 import './trivia-phase4-polish.test.mjs';
 import './trivia-phase5-launch-polish.test.mjs';
 import './trivia-question-bank-cleanup-migration.test.mjs';
+import './trivia-phase6-poker-truth-and-ux.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
 import './store-header-art-manifest.test.mjs';
@@ -1095,7 +1097,7 @@ import './vercel-build-test-deps-survive-vercelignore.law.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
 import './bankroll-accessibility.law.test.mjs';
-import './the-required-browser-gates-always-report.law.test.mjs';
+import './bankroll-fx-rates.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

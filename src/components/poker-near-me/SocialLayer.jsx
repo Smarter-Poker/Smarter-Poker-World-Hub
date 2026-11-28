@@ -10,6 +10,10 @@ import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeCons
 
 // Friend check-ins older than this are history, not "at the venue right now".
 const CHECKIN_WINDOW_MS = 24 * 60 * 60 * 1000;
+// pages/api/poker/checkins.js FRIEND_IDS_MAX: the batched friends read refuses
+// a longer list, so the feed asks for at most this many friends.
+const FRIEND_BATCH_MAX = 50;
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 function timeAgo(dateStr) {
     const now = Date.now();
@@ -164,7 +168,7 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
             // "online" dot and counted in the "N active" badge — a check-in from
             // three weeks ago looked like the friend was at the venue right now.
             // BUG FIX 2: this was a serial await loop (up to 50 sequential round
-            // trips); NearMeNowFeed already uses Promise.allSettled for the same job.
+            // trips), then a parallel fan-out; it is now one batched request.
             const cutoffMs = Date.now() - CHECKIN_WINDOW_MS;
             const since = new Date(cutoffMs).toISOString();
             // WIRING FIX 3: these requests carried NO Authorization header, but
@@ -172,34 +176,39 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
             // (it is a physical location log). Every call 401'd, the 401 was swallowed
             // by the `r.ok ? ... : { checkins: [] }` fallback, and "Friends at Venues"
             // rendered its empty state even when friends were checked in.
+            // REQUEST FLOOD FIX (2026-11-28): this was one `?user_id=<friend>`
+            // request per friend (up to 50 on every load). `friend_ids=` asks
+            // for all of them at once; the server applies the same accepted-
+            // friendship check to every id against the caller's JWT and
+            // answers only the ones the caller may read.
             const headers = authHeaders();
-            const targets = friendIds.slice(0, 50);
-            const results = await Promise.allSettled(
-                targets.map(fid =>
-                    fetch(`/api/poker/checkins?user_id=${fid}&since=${encodeURIComponent(since)}`, {
+            const targets = [...new Set(friendIds.map(fid => String(fid)).filter(fid => UUID_RE.test(fid)))].slice(0, FRIEND_BATCH_MAX);
+            const byId = new Map(friendsList.map(f => [String(f.friend_id || f.id).toLowerCase(), f]));
+            let users = {};
+            if (targets.length > 0) {
+                try {
+                    const res = await fetch(`/api/poker/checkins?friend_ids=${targets.map(encodeURIComponent).join(',')}&since=${encodeURIComponent(since)}`, {
                         headers,
                         signal: checkinsController.signal,
-                    })
-                        .then(r => (r.ok ? r.json() : { checkins: [] }))
-                        .then(data => ({ fid, checkins: data.checkins || [] }))
-                        .catch(() => ({ fid, checkins: [] }))
-                )
-            );
+                    });
+                    const data = res.ok ? await res.json() : null;
+                    users = (data && data.users) || {};
+                } catch (fetchErr) {
+                    if (checkinsController.signal.aborted) return;
+                    users = {};
+                }
+            }
             if (!isMounted.current || checkinsController.signal.aborted) return;
 
             const allCheckins = [];
-            results.forEach(result => {
-                if (result.status !== 'fulfilled') return;
-                const { fid, checkins } = result.value;
-                checkins.forEach(c => {
-                    // The API ignores `since` on the user_id branch, so enforce the
-                    // 24h window client-side too.
+            Object.entries(users).forEach(([fid, entry]) => {
+                const friend = byId.get(String(fid).toLowerCase());
+                if (!friend) return;
+                (entry?.checkins || []).forEach(c => {
+                    // Enforce the 24h window client-side too.
                     const ts = c.created_at ? new Date(c.created_at).getTime() : NaN;
                     if (isNaN(ts) || ts < cutoffMs) return;
-                    allCheckins.push({
-                        ...c,
-                        friend: friendsList.find(f => (f.friend_id || f.id) === fid),
-                    });
+                    allCheckins.push({ ...c, friend });
                 });
             });
 
