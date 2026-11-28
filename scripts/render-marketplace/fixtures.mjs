@@ -214,6 +214,25 @@ function rest(r, rows) {
  *                  (the plain route renders of shoot.mjs)
  * @param supabase  Supabase origin the dev build calls (mocked entirely)
  */
+export const WALLET_FRIENDS = [
+  { id: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', username: 'riverrat', display_name: 'River Rat', is_vip: true, avatar_url: null },
+];
+// Shape of the daily-cap refusal /api/store/diamond-transfer passes through
+// from fn_diamond_transfer (gateType + the popup copy and the 24h counters).
+export const CAP_HIT_REFUSAL = {
+  success: false,
+  error: 'Daily Send Limit Reached',
+  gateType: 'daily_amount_cap',
+  idempotencyTerminal: true,
+  title: 'Daily Send Limit Reached',
+  popup_message: 'You Have Sent 5,000 Diamonds In The Last 24 Hours.',
+  popup_explanation: 'Sending limits keep the diamond economy fair and protect players from account takeovers. Your limit resets on a rolling 24 hour window.',
+  next_send_message: 'You Can Send Again In 6 Hours',
+  limits_lift_message: 'VIP Members Can Send Up To 25,000 Diamonds A Day',
+  amount_sent_24h: 5000,
+  amount_cap_24h: 5000,
+};
+
 const FULFILLMENT_ADDRESS = { name: 'Dan Fisher', address1: '1200 Main Street', address2: 'Suite 400', city: 'Dallas', state_code: 'TX', zip: '75201', country_code: 'US' };
 export const FULFILLMENT_ORDERS = [
   { id: 'b7f3c2d1-5e4a-4c11-9f20-0a1b2c3d4e5f', status: 'paid', payment_method: 'card', total_usd: 60, items: [{ name: 'Diamond Altitude Hoodie', quantity: 1 }], shipping_address: FULFILLMENT_ADDRESS, metadata: { fulfillment_mode: 'manual', fulfillment_status: 'paid' }, fulfillment_version: 1 },
@@ -263,6 +282,10 @@ export async function prep(ctx, { auth = true, role = 'player', populated = true
     ? r.fulfill({ json: { success: true, data: { orders: FULFILLMENT_ORDERS, nextCursor: null } } })
     : r.fulfill({ json: { success: true, data: {} } }));
   await ctx.route('**/api/store/operations-summary**', J(OPERATIONS_SUMMARY));
+  // Diamond Wallet send flow (wallet-cap-hit): one friend to pick, and a
+  // transfer refused by the daily send cap, which opens CapHitPopup.
+  await ctx.route('**/api/friends?action=list**', J({ success: true, data: { friends: WALLET_FRIENDS } }));
+  await ctx.route('**/api/store/diamond-transfer**', (r) => r.fulfill({ status: 400, json: CAP_HIT_REFUSAL }));
   await ctx.route('**/api/user/get-header-stats**', (r) => auth ? r.fulfill({ json: HEADER_STATS }) : r.fulfill({ status: 401, json: { success: false } }));
   await ctx.route(`${supabase}/**`, (r) => {
     const u = r.request().url();

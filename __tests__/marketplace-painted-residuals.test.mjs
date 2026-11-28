@@ -51,6 +51,8 @@ const files = {
 };
 
 const paintedMarketplaceScope = [
+  'src/components/diamonds/CapHitPopup.module.css',
+  'src/components/diamonds/CapHitPopup.jsx',
   'src/components/diamond-store/DiamondStoreShell.module.css',
   'src/components/store/DiamondWalletModal.module.css',
   'src/components/store/DiamondWalletModal.jsx',
@@ -504,6 +506,8 @@ test('no commerce surface renders text below 12px', () => {
 // the `font:` shorthand, multi-line or not, at its first length (a clamp()
 // floor included), which is where the 9-11px labels used to hide.
 const STORE_TEXT_SCOPE = [
+  'src/components/diamonds/CapHitPopup.jsx',
+  'src/components/diamonds/CapHitPopup.module.css',
   'src/components/diamond-store/CheckoutStatusPanel.jsx',
   'src/components/diamond-store/CheckoutStatusPanel.module.css',
   'src/components/diamond-store/DiamondStoreShell.module.css',

@@ -4,15 +4,14 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir as operatingSystemTmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-function tmpdir() {
-  const directory=operatingSystemTmpdir();
-  if (process.platform === 'darwin') assert.ok(directory.startsWith('/Volumes/SmarterWork/agent-work/'), 'Mac test fixtures require task-owned external SSD TMPDIR');
-  return directory;
-}
+import { scratchRoot } from './helpers/postgres-scratch.mjs';
+// First writable scratch root (RUNNER_TEMP, TMPDIR, os.tmpdir(), /tmp). This
+// used to demand TMPDIR under /Volumes/SmarterWork/agent-work on macOS, which
+// is now read-only, so every Mac run failed before testing anything.
+const tmpdir = () => scratchRoot();
 import {
   buildTrainingAttestationContinuationPrecommit,
   TRAINING_ATTESTATION_CONTINUATION_SELECTION_RULE,

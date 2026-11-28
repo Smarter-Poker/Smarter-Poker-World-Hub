@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import net from 'node:net';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 const tool = name => [process.env.PG17_BINDIR && join(process.env.PG17_BINDIR,name),join('/opt/homebrew/opt/postgresql@17/bin',name),join('/usr/lib/postgresql/17/bin',name)].filter(Boolean).find(existsSync);
 test('PG17 optional social reward errors return NEW without changing award rules or INVOKER authority', async t => {
  const bins=['initdb','pg_ctl','psql'].map(tool);
@@ -17,7 +18,7 @@ test('PG17 optional social reward errors return NEW without changing award rules
  const file=name=>execFileSync(psql,[...args,'-f',fileURLToPath(new URL('../supabase/migrations/'+name, import.meta.url))],{stdio:['ignore','pipe','pipe']});let started=false;
  try{
  execFileSync(initdb,['-D',data,'-U','postgres','--no-locale','--encoding=UTF8'],{stdio:'ignore'});
- execFileSync(ctl,['-D',data,'-l',join(dir,'pg.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'],{stdio:'ignore'});started=true;
+ execFileSync(ctl,['-D',data,'-l',join(dir,'pg.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'],{stdio:'ignore',env:postgresEnv()});started=true;
  query("CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;CREATE SCHEMA extensions;CREATE TABLE social_posts(id uuid PRIMARY KEY,author_id uuid,origin_type text);CREATE TABLE fixture_awards(post_id uuid PRIMARY KEY,author_id uuid,kind text);GRANT INSERT,SELECT ON social_posts TO authenticated;CREATE FUNCTION claim_reward(actor uuid,kind text,metadata jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN INSERT INTO fixture_awards VALUES((metadata->>'post_id')::uuid,actor,kind) ON CONFLICT DO NOTHING;RETURN '{}'::jsonb;END $$;REVOKE ALL ON FUNCTION claim_reward(uuid,text,jsonb) FROM PUBLIC;");
  query(`CREATE OR REPLACE FUNCTION public.fn_social_post_reward() RETURNS trigger LANGUAGE plpgsql SET search_path TO 'public', 'extensions' AS $function$
 declare    v_result JSONB;
