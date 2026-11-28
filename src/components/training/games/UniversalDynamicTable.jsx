@@ -1862,6 +1862,7 @@ function TrainingResultPopupModal({
 
                             {customSizingNode}
 
+                            {/* TRAIN-FB-COPY-1: Concise plain-English GTO takeaway inside centered Result Popup */}
                             <div
                                 style={{
                                     padding: '11px 13px',
@@ -1884,6 +1885,7 @@ function TrainingResultPopupModal({
                                 </div>
                             </div>
 
+                            {/* TRAIN-FB-IA-1: Auxiliary coaching & replay tools collapsed behind disclosure */}
                             {studyToolsNode && (
                                 <details
                                     className="sp-mtt-disclosure"
@@ -2081,7 +2083,7 @@ function TrainingResultPopupModal({
                     )}
                 </div>
 
-                {/* 4. STICKY BOTTOM PRIMARY ACTION BAR (ZERO SCROLLING NEEDED) */}
+                {/* TRAIN-NEXT-HAND-STICKY-1: Sticky bottom primary action bar (zero scrolling needed) */}
                 <div
                     className="sp-training-next-bar"
                     style={{
@@ -9756,7 +9758,7 @@ function UniversalDynamicTable({
                         {!presetOnly && brainMeta && (
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                                 <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(14, 165, 233, 0.2)', color: '#7dd3fc', fontWeight: 700, fontSize: 12 }}>
-                                    Brain: {brainMeta.engineModule}
+                                    HORSE BRAIN GTO: {brainMeta.engineModule}
                                 </span>
                                 {brainMeta.madeHandCategory && (
                                     <span style={{ padding: '2px 7px', borderRadius: 999, background: 'rgba(16, 185, 129, 0.2)', color: '#6ee7b7', fontWeight: 700, fontSize: 12 }}>
