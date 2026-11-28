@@ -58,6 +58,7 @@ import {
   buildVenueFactKernel,
   buildVenuePaaQuestions,
   buildVenueFaqJsonLd,
+  buildVenueOfferSentence,
   buildVenueSpeakableJsonLd,
 } from '../../../src/lib/poker-near-me/venueAeo.mjs';
 import { resolveVenueWikidataLinks } from '../../../src/lib/seo/wikidataRegistry.mjs';
@@ -156,7 +157,12 @@ function buildVenueSeo(venue, routeId, scheduleCount) {
   const rawBlurb = venue.about || venue.description || venue.tagline;
   const venueBlurb = typeof rawBlurb === 'string' ? rawBlurb.replace(/\s+/g, ' ').trim() : '';
   if (venueBlurb) description += ' ' + venueBlurb;
-  description += ' Live games, tournament schedule, hours, directions and player reviews.';
+  // SEO HONESTY (2026-11-28): this closed every description with "Live
+  // games, tournament schedule, hours, directions and player reviews." for
+  // a room with no schedule, no hours and no reviews. It now names only
+  // what this record carries (venueSeoFacts); live game reports load in the
+  // browser, so server copy never promises them.
+  description += buildVenueOfferSentence(venue, scheduleCount);
 
   return {
     title,
