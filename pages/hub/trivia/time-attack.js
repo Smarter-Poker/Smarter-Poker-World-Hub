@@ -32,6 +32,8 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { getTodayStartCST } from '../../../src/lib/trivia/getTodayCST';
 import { DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
+import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
@@ -95,6 +97,7 @@ export default function TimeAttackPage() {
     const accountIdentityRef = useRef(null);
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
+    const streakRef = useRef(0);
 
     useEffect(() => {
         if (authLoading) return;
@@ -111,6 +114,7 @@ export default function TimeAttackPage() {
             savePhaseRef.current = 0;
             serverResultRef.current = null;
             sessionAnswersRef.current = [];
+            streakRef.current = 0;
             setQuestions([]);
             setResult(null);
             setSettlementResult(null);
@@ -335,6 +339,7 @@ export default function TimeAttackPage() {
         savePhaseRef.current = 0;
         serverResultRef.current = null;
         sessionAnswersRef.current = [];
+        streakRef.current = 0;
         setSaveErrorPayload(null);
         setResult(null);
         setSettlementResult(null);
@@ -405,11 +410,29 @@ export default function TimeAttackPage() {
         if (operationScope.identity !== (userId || null)) {
             throw new Error('stale_account_operation');
         }
+        if (displayIndex >= 0) {
+            triviaAudio.finalAnswerLock();
+            triggerTriviaHaptic('lock');
+        }
         const verdict = await serverRun.answer({ questionId, displayIndex });
         if (!accountOperationScopeRef.current.isCurrent(operationScope)) {
             throw new Error('stale_account_operation');
         }
         sessionAnswersRef.current.push({ questionId, displayIndex });
+        if (verdict?.wasCorrect === true) {
+            streakRef.current += 1;
+            if (streakRef.current > 0 && streakRef.current % 5 === 0) {
+                triviaAudio.milestoneFanfare();
+                triggerTriviaHaptic('streak');
+            } else {
+                triviaAudio.dramaticRevealCorrect(streakRef.current);
+                triggerTriviaHaptic(streakRef.current >= 3 ? 'streak' : 'correct');
+            }
+        } else {
+            streakRef.current = 0;
+            triviaAudio.dramaticRevealWrong();
+            triggerTriviaHaptic('wrong');
+        }
         return verdict;
     }
 

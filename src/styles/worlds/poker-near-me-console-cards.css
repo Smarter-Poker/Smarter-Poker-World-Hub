@@ -207,12 +207,15 @@
   max-height: 88px;
 }
 
-/* No artwork: the initials sit in the painted utility well, at its own ratio. */
+/* No artwork: the initials sit in a chrome well (chrome-row rim, ink-navy face). */
 .pnm-console-card .vc3-logo[data-media-state='fallback'] {
   width: 56px;
   aspect-ratio: 1105 / 1133;
   justify-content: center;
-  background: url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
 }
 
 .pnm-console-card .vc3-logo-initials {
@@ -1465,7 +1468,7 @@
   gap: 6px;
 }
 
-/* Each rating choice is a numeral printed in the painted utility well. */
+/* Each rating choice is a numeral printed in a chrome well (chrome-row rim, ink-navy face). */
 .pnm-reviews-dialog.pnm-reviews-dialog .pnm-reviews__rating-choice {
   all: unset;
   box-sizing: border-box;
@@ -1475,7 +1478,10 @@
   flex: 0 0 44px;
   place-items: center;
   color: #9aa5b3;
-  background: url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
   font: 800 16px / 1 var(--font-rajdhani), Rajdhani, Inter, system-ui, sans-serif;
   cursor: pointer;
   touch-action: manipulation;
@@ -1537,7 +1543,10 @@
   display: grid;
   place-items: center;
   color: #e4e7ec;
-  background: url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
   font-size: 14px;
   font-weight: 800;
 }
@@ -1837,7 +1846,7 @@ body.world-poker-near-me .pnm-venue-compare__search input,
 /* ---------- Shared identity mark (series, tournaments, venue profiles) ---------- */
 
 /* Remote artwork prints bare at its own ratio and is never enlarged past its
-   own pixels. Without artwork, the initials sit in the painted utility well
+   own pixels. Without artwork, the initials sit in the chrome well
    (the __halo layer). No drawn border, fill, gradient or shadow. */
 .pnm-identity-mark {
   position: relative;
@@ -1872,7 +1881,10 @@ body.world-poker-near-me .pnm-venue-compare__search input,
 .pnm-identity-mark__halo {
   position: absolute;
   inset: 0;
-  background: url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
 }
 
 .pnm-identity-mark__initials {
