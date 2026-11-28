@@ -69,7 +69,7 @@ export default function StakingStatementView({ status, rows = [] }) {
                     </>
                 )}
                 {status === 'empty' && (
-                    <div style={styles.empty} data-testid="statement-empty">
+                    <div role="status" style={styles.empty} data-testid="statement-empty">
                         <h2 style={styles.emptyTitle}>No Sessions Linked Yet</h2>
                         <p style={styles.emptyText}>
                             This Link Is Active. Sessions Appear Here As The Player Links Them To The Deal.
@@ -77,7 +77,7 @@ export default function StakingStatementView({ status, rows = [] }) {
                     </div>
                 )}
                 {!found && status !== 'error' && status !== 'empty' && (
-                    <div style={styles.empty} data-testid="statement-unavailable">
+                    <div role="status" style={styles.empty} data-testid="statement-unavailable">
                         <h2 style={styles.emptyTitle}>This Link Has Expired Or Was Revoked</h2>
                         <p style={styles.emptyText}>
                             Ask The Player For A New Link.
@@ -85,7 +85,7 @@ export default function StakingStatementView({ status, rows = [] }) {
                     </div>
                 )}
                 {status === 'error' && (
-                    <div style={styles.empty} data-testid="statement-error">
+                    <div role="alert" style={styles.empty} data-testid="statement-error">
                         <h2 style={styles.emptyTitle}>This Statement Could Not Be Loaded</h2>
                         <p style={styles.emptyText}>Reload The Page In A Moment.</p>
                     </div>
