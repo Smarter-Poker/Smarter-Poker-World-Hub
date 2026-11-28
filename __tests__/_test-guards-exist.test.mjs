@@ -1107,6 +1107,7 @@ import './no-crisp-edges-image-degradation.law.test.mjs';
 import './no-tilde-in-ui-copy.law.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
+import './usePersistedState.hydration.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

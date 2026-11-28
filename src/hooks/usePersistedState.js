@@ -42,21 +42,21 @@ export function usePersistedState(key, defaultValue, options = {}) {
       timerRef.current = null;
     }
 
-    const resetIfKeyChanged = () => {
-      if (!keyChanged) return;
-      const fallback = defaultValueRef.current;
-      setValueRaw(typeof fallback === 'function' ? fallback() : fallback);
-    };
-
     if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
-      resetIfKeyChanged();
+      if (keyChanged) {
+        const init = defaultValueRef.current;
+        setValueRaw(typeof init === 'function' ? init() : init);
+      }
       return;
     }
 
     try {
       const raw = localStorage.getItem(key);
       if (raw === null) {
-        resetIfKeyChanged();
+        if (keyChanged) {
+          const init = defaultValueRef.current;
+          setValueRaw(typeof init === 'function' ? init() : init);
+        }
         return;
       }
       const parsed = JSON.parse(raw);
@@ -65,7 +65,10 @@ export function usePersistedState(key, defaultValue, options = {}) {
       if (ttl && parsed && typeof parsed === 'object' && parsed.__exp) {
         if (Date.now() > parsed.__exp) {
           localStorage.removeItem(key);
-          resetIfKeyChanged();
+          if (keyChanged) {
+            const init = defaultValueRef.current;
+            setValueRaw(typeof init === 'function' ? init() : init);
+          }
           return;
         }
         setValueRaw(parsed.__v);
@@ -74,7 +77,10 @@ export function usePersistedState(key, defaultValue, options = {}) {
 
       setValueRaw(parsed);
     } catch {
-      resetIfKeyChanged();
+      if (keyChanged) {
+        const init = defaultValueRef.current;
+        setValueRaw(typeof init === 'function' ? init() : init);
+      }
     }
   }, [key, ttl]);
 
