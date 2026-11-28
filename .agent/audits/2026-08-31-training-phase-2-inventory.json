@@ -32429,8 +32429,16 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "fetchProfilesIntoMap",
+          "line": 38,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "handler",
-          "line": 36,
+          "line": 54,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -32438,7 +32446,7 @@
         },
         {
           "name": "boardQuery",
-          "line": 132,
+          "line": 150,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -55358,7 +55366,7 @@
         {
           "element": "link",
           "name": "View Leaderboard",
-          "line": 77,
+          "line": 80,
           "handler": null,
           "destination": "/hub/training/leaderboard",
           "type": null,
@@ -97911,11 +97919,11 @@
       "effectRef": "src/components/training/lobby/TrainingGameShelf.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingLeaderboardProgress.jsx:77:1",
+      "id": "src/components/training/lobby/TrainingLeaderboardProgress.jsx:80:1",
       "file": "src/components/training/lobby/TrainingLeaderboardProgress.jsx",
       "element": "link",
       "name": "View Leaderboard",
-      "line": 77,
+      "line": 80,
       "handler": null,
       "destination": "/hub/training/leaderboard",
       "type": null,
@@ -131359,7 +131367,7 @@
       {
         "file": "pages/api/training/leaderboard.js",
         "name": "handler",
-        "line": 36,
+        "line": 54,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -144079,7 +144087,7 @@
       {
         "file": "pages/api/training/leaderboard.js",
         "name": "handler",
-        "line": 36,
+        "line": 54,
         "references": 1,
         "exported": true,
         "defaultExport": true,
