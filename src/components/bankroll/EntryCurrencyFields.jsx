@@ -2,10 +2,11 @@
  * ENTRY CURRENCY FIELDS
  *
  * The currency picker and exchange-rate field on the session form. US dollars
- * are the default and need no rate. Euros start at the European Central Bank
- * reference rate the Bankroll Manager already uses for Display EUR; every
- * other currency asks the player for the rate they were actually given. The
- * line under the field always says where the rate came from and its date.
+ * are the default and need no rate. Euros, pounds, Canadian and Australian
+ * dollars start at the current European Central Bank reference rate
+ * (/api/bankroll/fx-rates); if it could not be read, euros start at the dated
+ * rate behind Display EUR and the others ask the player. The line under the
+ * field always says where the rate came from and its date.
  *
  * What the player types is stored as typed (original_gross_in/out); the
  * ledger's gross_in/gross_out are the US dollar amounts at this rate, so every
@@ -58,7 +59,7 @@ export default function EntryCurrencyFields({ value, onChange, entryDay, editEnt
       </div>
       {foreign && (
         <p id={`${idPrefix}-rate-note`} style={styles.note} data-testid="entry-rate-note">
-          {rateSourceNote({ code: value.currency, source: value.source, day: entryDay })}
+          {rateSourceNote({ code: value.currency, source: value.source, day: entryDay, asOf: value.asOf, live: value.live })}
           {' '}Type Amounts In {value.currency}; They Are Saved In US Dollars At This Rate, And All Totals Stay In US Dollars.
         </p>
       )}

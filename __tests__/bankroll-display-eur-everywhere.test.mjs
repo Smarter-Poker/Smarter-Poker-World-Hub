@@ -24,15 +24,20 @@ import { BANKROLL_MANAGER_PAGE, bankrollManagerSource } from './helpers/bankroll
 const read = (path) => (path === BANKROLL_MANAGER_PAGE ? bankrollManagerSource() : readFileSync(new URL('../' + path, import.meta.url), 'utf8'));
 const code = (path) => read(path).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-test('the rate is one dated constant from a cited primary source', () => {
+// Since 2026-11-28 the rate in use is today's ECB rate from
+// /api/bankroll/fx-rates (__tests__/bankroll-fx-rates.test.mjs). The constant
+// is the dated fallback used until that answers or when it cannot be read;
+// these tests run with no fetch, so they pin the fallback's behaviour.
+test('the fallback rate is one dated constant from a cited primary source', () => {
   assert.equal(USD_TO_EUR, 0.9127);
   assert.match(USD_TO_EUR_AS_OF, /^\d{4}-\d{2}-\d{2}$/);
   const src = read('src/lib/bankroll/currencyUtils.js');
   assert.match(src, /European Central Bank/);
   assert.match(src, /ecb\.europa\.eu/);
   assert.equal((src.match(/USD_TO_EUR = /g) || []).length, 1);
+  // The formatter never fetches or schedules; the page hands it the rate.
   assert.doesNotMatch(src, /fetch\(|setInterval|setTimeout/);
-  assert.equal(eurRateNote(), 'Converted at 0.9127 per dollar, rate as of Nov 27, 2026. Tax reports, exports and entry forms stay in US dollars.');
+  assert.equal(eurRateNote(), 'Converted at 0.9127 per dollar, the saved ECB rate of Nov 27, 2026. Tax reports, exports and entry forms stay in US dollars.');
 });
 
 test('the rate is applied once, never twice', () => {
@@ -142,7 +147,7 @@ test('page money all comes from currencyUtils, and Settings states the rate', ()
   assert.doesNotMatch(page, /reportCurrency|convertCurrency/);
   assert.match(page, /formatCurrencyWithSign\(report\.net, preferences\.currencyEUR, \{ cents: true \}\)/);
   assert.match(page, /formatCurrencyWithSign\(entry\.net_result, preferences\.currencyEUR\)/);
-  assert.match(page, /data-testid="eur-rate-note"[^>]*>\{eurRateNote\(\)\}/);
+  assert.match(page, /data-testid="eur-rate-note"[^>]*>\{eurRateNote\(fxRates\)\}/);
   assert.match(page, /Tax Reports Stay In US Dollars\./);
   assert.match(page, /Exports Stay In US Dollars\./);
 });

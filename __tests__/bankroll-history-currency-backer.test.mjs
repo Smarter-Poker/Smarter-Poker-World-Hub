@@ -51,10 +51,13 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 // ---------------------------------------------------------------------------
 // Entry currency
 
-test('the EUR default is the Display EUR rate inverted, and only EUR has one', () => {
+// Before /api/bankroll/fx-rates answers (and in these tests, which fetch
+// nothing) the picker has the dated fallback: EUR only. With today's rates
+// GBP, CAD and AUD get one too (__tests__/bankroll-fx-rates.test.mjs).
+test('the fallback EUR default is the Display EUR rate inverted, and only EUR has one', () => {
   assert.equal(EUR_RATE_TO_USD, 1.0957, '1 / 0.9127 to 4 places is the ECB 1.0957 of 2026-11-27');
-  assert.deepEqual(defaultRateFor('EUR'), { rate: 1.0957, asOf: '2026-11-27', source: 'ecb' });
-  assert.equal(defaultRateFor('GBP'), null, 'any other currency asks the player');
+  assert.deepEqual(defaultRateFor('EUR'), { rate: 1.0957, asOf: '2026-11-27', source: 'ecb', live: false });
+  assert.equal(defaultRateFor('GBP'), null, 'without today\'s rates another currency asks the player');
   assert.deepEqual(ENTRY_CURRENCY_CODES, ['USD', 'EUR', 'GBP', 'CAD', 'AUD']);
 });
 
@@ -129,13 +132,13 @@ test('editing a foreign entry shows it in its own currency', () => {
 
 test('the picker defaults EUR, asks for other rates and says where a rate came from', () => {
   const start = initialCurrencyState(null);
-  assert.deepEqual(chooseCurrency(start, 'EUR'), { currency: 'EUR', rate: '1.0957', source: 'ecb' });
+  assert.deepEqual(chooseCurrency(start, 'EUR'), { currency: 'EUR', rate: '1.0957', source: 'ecb', asOf: '2026-11-27', live: false });
   assert.deepEqual(chooseCurrency(start, 'GBP'), { currency: 'GBP', rate: '', source: 'player' });
   assert.deepEqual(chooseCurrency(start, 'USD'), { currency: 'USD', rate: '', source: 'usd' });
   assert.deepEqual(typeRate({ currency: 'EUR', rate: '1.0957', source: 'ecb' }, '1.1'), { currency: 'EUR', rate: '1.1', source: 'player' });
   const saved = { entry_currency: 'CAD', fx_rate_to_usd: 0.71, original_gross_in: 1, original_gross_out: 1 };
   assert.deepEqual(chooseCurrency(start, 'CAD', saved), { currency: 'CAD', rate: '0.71', source: 'saved' });
-  assert.match(rateSourceNote({ code: 'EUR', source: 'ecb' }), /European Central Bank Reference Rate For EUR, Nov 27, 2026/);
+  assert.match(rateSourceNote({ code: 'EUR', source: 'ecb', asOf: '2026-11-27', live: false }), /European Central Bank Reference Rate For EUR, Nov 27, 2026 \(Saved Rate/);
   assert.match(rateSourceNote({ code: 'GBP', source: 'player', day: '2026-11-20' }), /Your Rate For Nov 20, 2026/);
   assert.match(rateSourceNote({ code: 'CAD', source: 'saved' }), /Saved With This Entry/);
 });
