@@ -18,7 +18,7 @@
     "dialogs": 26,
     "persistenceFiles": 100,
     "realtimeFiles": 7,
-    "tests": 217,
+    "tests": 218,
     "markerCandidates": 408,
     "possibleUnwiredFunctions": 524,
     "routeStateCells": 752,
@@ -4707,6 +4707,7 @@
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -4742,6 +4743,7 @@
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -4782,6 +4784,7 @@
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -4809,6 +4812,7 @@
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -4843,6 +4847,7 @@
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -4880,6 +4885,7 @@
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -4901,6 +4907,7 @@
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -4926,6 +4933,7 @@
           ],
           "tests": [
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
             "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -4939,6 +4947,7 @@
       },
       "existingTests": [
         "__tests__/aeo-traffic-expansion-master.test.mjs",
+        "__tests__/preflop-accessibility-phase7.test.mjs",
         "__tests__/preflop-charts-smarterdesign.law.test.mjs",
         "__tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs",
         "__tests__/training-final-honesty-surfaces.test.mjs",
@@ -15505,6 +15514,7 @@
           "tests": [
             "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
             "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -15546,6 +15556,7 @@
           "tests": [
             "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
             "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -15591,6 +15602,7 @@
           "tests": [
             "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
             "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -15622,6 +15634,7 @@
           "tests": [
             "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
             "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -15661,6 +15674,7 @@
           "tests": [
             "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
             "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -15709,6 +15723,7 @@
           "tests": [
             "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
             "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -15735,6 +15750,7 @@
           "tests": [
             "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
             "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -15765,6 +15781,7 @@
           "tests": [
             "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
             "__tests__/aeo-traffic-expansion-master.test.mjs",
+            "__tests__/preflop-accessibility-phase7.test.mjs",
             "__tests__/preflop-charts-smarterdesign.law.test.mjs",
             "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
             "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -15781,6 +15798,7 @@
       "existingTests": [
         "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
         "__tests__/aeo-traffic-expansion-master.test.mjs",
+        "__tests__/preflop-accessibility-phase7.test.mjs",
         "__tests__/preflop-charts-smarterdesign.law.test.mjs",
         "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
         "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -47271,7 +47289,7 @@
         {
           "element": "button",
           "name": "`Help For ${title}`",
-          "line": 50,
+          "line": 51,
           "handler": "() => { if (!dialog.current.open) dialog.current.showModal(); }",
           "destination": null,
           "type": "button",
@@ -47281,7 +47299,7 @@
         {
           "element": "button",
           "name": "Close Help",
-          "line": 58,
+          "line": 59,
           "handler": "close",
           "destination": null,
           "type": "button",
@@ -47291,7 +47309,7 @@
         {
           "element": "button",
           "name": "Page Tutorial",
-          "line": 62,
+          "line": 63,
           "handler": "() => { launchTutorial.current = true; close(); }",
           "destination": null,
           "type": "button",
@@ -47331,7 +47349,7 @@
       "functions": [
         {
           "name": "BankrollHelp",
-          "line": 41,
+          "line": 42,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -47339,7 +47357,7 @@
         },
         {
           "name": "close",
-          "line": 46,
+          "line": 47,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -90183,6 +90201,7 @@
     "__tests__/phase23-calculator-schema.test.mjs",
     "__tests__/phases-35-50-aeo.test.mjs",
     "__tests__/poker-near-me-phase-6.test.mjs",
+    "__tests__/preflop-accessibility-phase7.test.mjs",
     "__tests__/preflop-charts-smarterdesign.law.test.mjs",
     "__tests__/robots-crawler-policy.law.test.mjs",
     "__tests__/scroll-lock.test.mjs",
@@ -94366,11 +94385,11 @@
       "effectRef": "pages/hub/training/weakness-scanner.js"
     },
     {
-      "id": "src/components/bankroll/BankrollHelp.jsx:50:1",
+      "id": "src/components/bankroll/BankrollHelp.jsx:51:1",
       "file": "src/components/bankroll/BankrollHelp.jsx",
       "element": "button",
       "name": "`Help For ${title}`",
-      "line": 50,
+      "line": 51,
       "handler": "() => { if (!dialog.current.open) dialog.current.showModal(); }",
       "destination": null,
       "type": "button",
@@ -94379,11 +94398,11 @@
       "effectRef": "src/components/bankroll/BankrollHelp.jsx"
     },
     {
-      "id": "src/components/bankroll/BankrollHelp.jsx:58:2",
+      "id": "src/components/bankroll/BankrollHelp.jsx:59:2",
       "file": "src/components/bankroll/BankrollHelp.jsx",
       "element": "button",
       "name": "Close Help",
-      "line": 58,
+      "line": 59,
       "handler": "close",
       "destination": null,
       "type": "button",
@@ -94392,11 +94411,11 @@
       "effectRef": "src/components/bankroll/BankrollHelp.jsx"
     },
     {
-      "id": "src/components/bankroll/BankrollHelp.jsx:62:3",
+      "id": "src/components/bankroll/BankrollHelp.jsx:63:3",
       "file": "src/components/bankroll/BankrollHelp.jsx",
       "element": "button",
       "name": "Page Tutorial",
-      "line": 62,
+      "line": 63,
       "handler": "() => { launchTutorial.current = true; close(); }",
       "destination": null,
       "type": "button",
@@ -98231,6 +98250,7 @@
       "realtime": [],
       "tests": [
         "__tests__/aeo-traffic-expansion-master.test.mjs",
+        "__tests__/preflop-accessibility-phase7.test.mjs",
         "__tests__/preflop-charts-smarterdesign.law.test.mjs",
         "__tests__/training-final-honesty-surfaces.test.mjs",
         "__tests__/training-learning-journey-phase-9.test.mjs",
@@ -100294,6 +100314,7 @@
       "tests": [
         "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
         "__tests__/aeo-traffic-expansion-master.test.mjs",
+        "__tests__/preflop-accessibility-phase7.test.mjs",
         "__tests__/preflop-charts-smarterdesign.law.test.mjs",
         "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
         "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -102445,6 +102466,7 @@
       ],
       "tests": [
         "__tests__/aeo-traffic-expansion-master.test.mjs",
+        "__tests__/preflop-accessibility-phase7.test.mjs",
         "__tests__/preflop-charts-smarterdesign.law.test.mjs",
         "__tests__/training-final-honesty-surfaces.test.mjs",
         "__tests__/training-learning-journey-phase-9.test.mjs",
@@ -109306,6 +109328,7 @@
       "tests": [
         "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
         "__tests__/aeo-traffic-expansion-master.test.mjs",
+        "__tests__/preflop-accessibility-phase7.test.mjs",
         "__tests__/preflop-charts-smarterdesign.law.test.mjs",
         "__tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs",
         "__tests__/training-community-leaderboard-authority.test.mjs",
@@ -132612,6 +132635,7 @@
           "pages/rules/[slug].js",
           "pages/tools/gto-leak-finder/index.js",
           "pages/tools/preflop-ranges/[position].js",
+          "src/components/memory-games/PreflopGuestSavePrompt.jsx",
           "src/components/seo/GuestConversionBar.jsx",
           "src/components/seo/ReturningGuestSyncPill.jsx",
           "src/components/seo/SmarterAccountUnlockGate.jsx",
@@ -135516,6 +135540,7 @@
           "pages/tools/embeds.js",
           "pages/tools/gto-leak-finder/index.js",
           "pages/tools/preflop-ranges/[position].js",
+          "src/components/memory-games/PreflopGuestSavePrompt.jsx",
           "src/components/seo/Day0IntentRouter.jsx",
           "src/components/seo/ReturningGuestSyncPill.jsx",
           "src/components/seo/SmarterCalculatorSaveBar.jsx",
@@ -136208,6 +136233,7 @@
           "src/lib/__tests__/supabaseKeys.test.mjs",
           "src/lib/authUtils.js",
           "src/lib/authUtils.ts",
+          "src/lib/bankroll/stakingStatement.mjs",
           "src/lib/clubInvite.js",
           "src/lib/seo/publicFeedData.js",
           "src/lib/sharedGameLink.js",
@@ -145243,6 +145269,7 @@
           "pages/rules/[slug].js",
           "pages/tools/gto-leak-finder/index.js",
           "pages/tools/preflop-ranges/[position].js",
+          "src/components/memory-games/PreflopGuestSavePrompt.jsx",
           "src/components/seo/GuestConversionBar.jsx",
           "src/components/seo/ReturningGuestSyncPill.jsx",
           "src/components/seo/SmarterAccountUnlockGate.jsx",
@@ -148147,6 +148174,7 @@
           "pages/tools/embeds.js",
           "pages/tools/gto-leak-finder/index.js",
           "pages/tools/preflop-ranges/[position].js",
+          "src/components/memory-games/PreflopGuestSavePrompt.jsx",
           "src/components/seo/Day0IntentRouter.jsx",
           "src/components/seo/ReturningGuestSyncPill.jsx",
           "src/components/seo/SmarterCalculatorSaveBar.jsx",
@@ -148839,6 +148867,7 @@
           "src/lib/__tests__/supabaseKeys.test.mjs",
           "src/lib/authUtils.js",
           "src/lib/authUtils.ts",
+          "src/lib/bankroll/stakingStatement.mjs",
           "src/lib/clubInvite.js",
           "src/lib/seo/publicFeedData.js",
           "src/lib/sharedGameLink.js",

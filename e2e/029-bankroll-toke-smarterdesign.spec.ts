@@ -2,7 +2,6 @@ import { verifyBankrollHeader } from './fixtures/verifyBankrollHeader';
 import { captureBankrollPanel } from './fixtures/bankrollPanelCapture';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
-import { totalsFromRows } from '../src/lib/bankroll/bankrollTotals.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 
@@ -171,6 +170,10 @@ async function installInitialisedProBankroll(page: Page, userId: string) {
 // fn_bankroll_totals answered from fixture rows, by the client-side statement
 // of the function's rules (totalsFromRows), with the period the page asked for.
 async function answerBankrollTotals(page: Page, ledgerRows: Record<string, unknown>[], segments: Record<string, unknown>[] = []) {
+  // Loaded as native ESM, like the other bankroll .mjs this spec imports at
+  // runtime: a static import here was transpiled to CommonJS and its cached
+  // ledgerMath.mjs then broke sessionInsights.mjs's named imports.
+  const { totalsFromRows } = await import('../src/lib/bankroll/bankrollTotals.mjs');
   await page.route('**/rest/v1/rpc/fn_bankroll_totals*', route => {
     const args = route.request().postDataJSON() || {};
     return route.fulfill({ json: totalsFromRows({ ledgerRows, segments, from: args.p_from, to: args.p_to, locationId: args.p_location_id }) });
@@ -392,7 +395,9 @@ test('Reports count filtered ledger sessions across pages and preserve signed cu
   const user = await installBankrollSession(page);
   const rows = Array.from({ length: 501 }, (_, i) => ({
     id: 'fixture-' + i, user_id: user.id, category: 'poker_cash', is_revision: false, entry_date: '2026-10-10',
-    gross_in: 20, gross_out: 20, net_result: i === 500 ? -125.25 : 0,
+    // One rule for every total since #3289: a session's result is gross_out -
+    // gross_in (ledgerMath entryCents). The losing row says so in both fields.
+    gross_in: i === 500 ? 145.25 : 20, gross_out: 20, net_result: i === 500 ? -125.25 : 0,
   }));
   const offsets: number[] = [];
   await answerBankrollTotals(page, rows);
@@ -549,7 +554,9 @@ test('Ledger chart modes, venue ordering, history and staking privacy use the di
   await page.goto('/hub/bankroll-manager');
   const trend = page.getByRole('region',{name:'Bankroll Trend'});
   await expect(trend).toContainText('+$15.25');
-  await expect(trend.locator('.recharts-area-curve')).toBeVisible();
+  // #3309 adds a dashed, shaded tail ("No sessions since <date>") after the
+  // last session; the plotted results are the solid curve.
+  await expect(trend.locator('.recharts-area-curve:not([stroke-dasharray])')).toBeVisible();
   const shots = (locator:Locator,name:string) => captureBankrollPanel(page,locator,info,name);
   await shots(trend,'ledger-trend');
   let previous='Line Chart';
