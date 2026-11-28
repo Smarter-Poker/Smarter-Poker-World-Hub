@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, X, Maximize2, Send, ImagePlus, Reply, Smile, ThumbsUp, Phone, VideoCamera } from './DockIcons';
 import { requestCall } from '../../calls/CallProvider';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
-import { dockFailureText, dockName } from './messengerDock.mjs';
+import { dockFailureText, dockName } from './dockState.mjs';
 import { visibleMessageBoundary, isMessageId, CONTINUITY_PREFIX } from './messengerContinuity.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, performMessengerSend,
     mergeMessengerPendingMessages, reconcileMessengerMessage, messengerOperationMessage, acknowledgeMessengerSend } from './messengerSendOperation.mjs';

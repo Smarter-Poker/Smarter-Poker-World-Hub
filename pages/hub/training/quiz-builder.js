@@ -24,6 +24,7 @@ import { buildCustomTrainingArenaHref } from '../../../src/lib/training/horseBra
 import { encodeSharedDrillPack } from '../../../src/lib/training/trainingPresets.mjs';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // TRAIN-WIRE-EMPTY-8b — adoption: shared empty-state primitive
 
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -93,7 +94,7 @@ function QuestionEditor({ question, index, onChange, onRemove }) {
         <label className={st.field}>
           <span className={st.label}>Your Position</span>
           <select
-            aria-label={`Question ${index + 1} Game Type`}
+            aria-label={`Question ${index + 1} Your Position`}
             value={question.position}
             onChange={(e) => update('position', e.target.value)}
             className={st.input}
@@ -108,7 +109,7 @@ function QuestionEditor({ question, index, onChange, onRemove }) {
         <label className={st.field}>
           <span className={st.label}>Villain</span>
           <select
-            aria-label={`Question ${index + 1} Difficulty`}
+            aria-label={`Question ${index + 1} Villain Position`}
             value={question.vilPosition}
             onChange={(e) => update('vilPosition', e.target.value)}
             className={st.input}
@@ -123,7 +124,7 @@ function QuestionEditor({ question, index, onChange, onRemove }) {
         <label className={st.field}>
           <span className={st.label}>Street</span>
           <select
-            aria-label={`Question ${index + 1} Position`}
+            aria-label={`Question ${index + 1} Street`}
             value={question.street}
             onChange={(e) => update('street', e.target.value)}
             className={st.input}
@@ -141,6 +142,7 @@ function QuestionEditor({ question, index, onChange, onRemove }) {
       <label className={st.field}>
         <span className={st.label}>Scenario</span>
         <textarea
+          aria-label={`Question ${index + 1} Scenario`}
           value={question.scenario}
           onChange={(e) => update('scenario', e.target.value)}
           placeholder="e.g. Hero opens BTN to 2.5x, BB 3-bets to 8x. Hero holds AKo. What is the best action?"
@@ -153,7 +155,7 @@ function QuestionEditor({ question, index, onChange, onRemove }) {
       <label className={st.field}>
         <span className={st.label}>Correct Action</span>
         <select
-          aria-label={`Question ${index + 1} Correct Answer`}
+          aria-label={`Question ${index + 1} Correct Action`}
           value={question.correctAction}
           onChange={(e) => update('correctAction', e.target.value)}
           className={st.input}
@@ -170,6 +172,7 @@ function QuestionEditor({ question, index, onChange, onRemove }) {
       <label className={st.field}>
         <span className={st.label}>Explanation (Optional)</span>
         <textarea
+          aria-label={`Question ${index + 1} Explanation`}
           value={question.explanation}
           onChange={(e) => update('explanation', e.target.value)}
           placeholder="Why is this the correct play?"
@@ -457,7 +460,7 @@ export default function QuizBuilderPage() {
                       {quiz.name}
                     </div>
                     <div className={st.small}>
-                      {quiz.questions.length} Questions · Created{' '}
+                      {countLabel(quiz.questions.length, 'Question')} · Created{' '}
                       {new Date(quiz.createdAt).toLocaleDateString()}
                     </div>
                   </div>

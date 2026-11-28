@@ -100,6 +100,29 @@ export function sanitizeGradeParam(raw) {
   return cleaned || 'Optimal';
 }
 
+export function sanitizeEquityPctParam(raw, fallback = '50.0') {
+  if (raw === undefined || raw === null) return fallback;
+  const trimmed = String(raw).trim().replace(/%$/, '');
+  if (!trimmed || !/^-?\d+(?:\.\d+)?$/.test(trimmed)) return fallback;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(num * 10) / 10)).toFixed(1);
+}
+
+export function sanitizeQuizIntParam(raw, min, max, fallback) {
+  if (raw === undefined || raw === null) return fallback;
+  const trimmed = String(raw).trim();
+  if (!/^\d+$/.test(trimmed)) return fallback;
+  const num = Number.parseInt(trimmed, 10);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, num));
+}
+
+export function sanitizeGameParam(raw) {
+  const cleaned = stripUnsafeText(raw).slice(0, 18).trim();
+  return cleaned || 'NLHE';
+}
+
 export function buildToolCardModel(searchParams) {
   const getParam = (key) => {
     if (!searchParams) return null;
@@ -119,6 +142,8 @@ export function buildToolCardModel(searchParams) {
     (tool === 'gto-leak-finder' &&
       (getParam('score') !== null || getParam('leak') !== null || getParam('bb100') !== null));
   const isGtoDrill = tool === 'gto-drill';
+  const isPreflopQuiz = tool === 'preflop-quiz';
+  const isMatchup = tool === 'matchup';
 
   if (isLeakFinder) {
     const score = sanitizeScoreParam(getParam('score'));
@@ -196,6 +221,81 @@ export function buildToolCardModel(searchParams) {
       subtitle: `${grade} Play: ${action} · 100BB 6-Max Solver Verified`,
       metrics,
       domain: 'Smarter.Poker/Hub/Training',
+      accentColor: '#38BDF8',
+      pillColor: '#34D399',
+    };
+  }
+
+  if (isPreflopQuiz) {
+    const pos = sanitizePosParam(getParam('pos'));
+    const total = sanitizeQuizIntParam(getParam('total'), 1, 25, 5);
+    const correct = Math.min(total, sanitizeQuizIntParam(getParam('correct'), 0, total, total));
+    const pct = Math.round((correct / total) * 100);
+
+    const metrics = [
+      {
+        label: 'SEAT POSITION',
+        value: `${pos} 100BB`,
+        accent: '#F2F7FF',
+      },
+      {
+        label: 'QUIZ SCORE',
+        value: `${correct}/${total} CORRECT`,
+        accent: '#38BDF8',
+      },
+      {
+        label: 'GTO ACCURACY',
+        value: `${pct}%`,
+        accent: pct >= 80 ? '#34D399' : '#86DAFF',
+      },
+    ];
+
+    return {
+      mode: 'preflop-quiz',
+      badge: '13X13 GTO PREFLOP QUIZ',
+      pill: 'BEAT MY SCORE FREE',
+      title: `${pos} Preflop GTO Quiz Scorecard · ${correct}/${total} (${pct}%)`,
+      subtitle: '100BB 6-Max Solver Verified · Tap Any Hand Free On Smarter.Poker',
+      metrics,
+      domain: `Smarter.Poker/Tools/Preflop-Ranges/${pos}`,
+      accentColor: '#38BDF8',
+      pillColor: '#34D399',
+    };
+  }
+
+  if (isMatchup) {
+    const handA = sanitizeHandParam(getParam('handA') || 'AA');
+    const handB = sanitizeHandParam(getParam('handB') || 'KK');
+    const eqA = sanitizeEquityPctParam(getParam('eqA'), '82.2');
+    const eqB = sanitizeEquityPctParam(getParam('eqB'), '17.8');
+    const game = sanitizeGameParam(getParam('game') || 'NLHE');
+
+    const metrics = [
+      {
+        label: `${handA} EQUITY`,
+        value: `${eqA}%`,
+        accent: '#38BDF8',
+      },
+      {
+        label: `${handB} EQUITY`,
+        value: `${eqB}%`,
+        accent: '#34D399',
+      },
+      {
+        label: 'VARIANT',
+        value: game.toUpperCase(),
+        accent: '#F2F7FF',
+      },
+    ];
+
+    return {
+      mode: 'matchup',
+      badge: 'EXACT PREFLOP EQUITY',
+      pill: 'FREE ODDS SOLVER',
+      title: `${handA} (${eqA}%) Vs ${handB} (${eqB}%)`,
+      subtitle: `${game} Exact Head-To-Head Equity Breakdown · Smarter.Poker`,
+      metrics,
+      domain: 'Smarter.Poker/Tools/Odds',
       accentColor: '#38BDF8',
       pillColor: '#34D399',
     };

@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
+import './training-counts-agree-with-their-number.test.mjs';
+import './image-header-scene-is-sized-for-the-device.test.mjs';
 import './video-library-breadcrumbs.test.mjs';
 import './video-library-mobile-phase8-delivery.test.mjs';
 import './video-library-mobile-phase8-integration.test.mjs';
@@ -168,6 +170,7 @@ import './pg17-parallel-and-build-parity.law.test.mjs';
 // them by name with the reason. Both run their own harness and call
 // process.exit() on import, which would truncate this whole run.
 import './api-routes-exist.test.mjs';
+import './bankroll-header-actions-on-the-title-row.test.mjs';
 import './bankroll-export-download.test.mjs';
 import './bankroll-analytics-view.test.mjs';
 import './bankroll-trend-axis.test.mjs';
@@ -183,6 +186,7 @@ import './bankroll-staking-math.test.mjs';
 import './bankroll-toke-report.test.mjs';
 import './bankroll-ledger-math.test.mjs';
 import './bankroll-club-arena-sessions.test.mjs';
+import './bankroll-club-arena-sessions-disappear.test.mjs';
 import './bankroll-history-currency-backer.test.mjs';
 import './bankroll-lib-w3.test.mjs';
 import './bankroll-db-rpc-fallback.test.mjs';
@@ -894,6 +898,10 @@ import './video-operations-phase10.test.mjs';
 import './news-sidebar-dock-sticks.test.mjs';
 // Dan 2026-10-11: four World Hub cards hidden from everyone but him.
 import './owner-only-hub-cards.test.mjs';
+// 2026-11-28: venue games from the PokerAtlas catalog, touring rows are not rooms (20261128164243/164318/164501, 20261128112757).
+import './venue-directory-data-root-postgres.test.mjs';
+// 2026-11-28: wrong PokerAtlas slugs and duplicate rooms fixed in the data (20261128164646, 20261128164731).
+import './venue-slug-and-duplicate-fixes.postgres.test.mjs';
 // Dan 2026-10-15: Share & Invite short links credit the sender.
 import './club-invite-short-links.test.mjs';
 import './club-invite-figures.test.mjs';
@@ -1031,8 +1039,11 @@ import './smarterdesign-standard.test.mjs';
 import './diamond-store-smarterdesign.test.mjs';
 import './trivia-hardening-audit.test.mjs';
 import './trivia-phase4-polish.test.mjs';
+import './trivia-phase5-launch-polish.test.mjs';
+import './trivia-question-bank-cleanup-migration.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
+import './store-header-art-manifest.test.mjs';
 import './the-live-stream-sdk-stays-off-pages-that-never-stream.law.test.mjs';
 import './the-open-command-menu-paints-above-the-header.law.test.mjs';
 import './the-citation-box-loads-its-solver-on-demand.law.test.mjs';
@@ -1063,15 +1074,27 @@ import './otc-tier8-preflop-quiz-and-venue-pulse-20261128.law.test.mjs';
 import './otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs';
 import './otc-tier8-hand-paste-teaser-and-link-mesh-20261128.law.test.mjs';
 import './otc-tier9-auth-og-sitemap-and-parity-20261128.law.test.mjs';
+import './otc-forensic-tiers-1-to-9-hardening-20261128.law.test.mjs';
+import './otc-tier10-freeroll-and-pnm-geo-conversion-20261128.law.test.mjs';
+import './otc-tier10-learn-clusters-bridge-and-mesh-20261128.law.test.mjs';
+import './otc-tier10-viral-og-scorecards-and-referral-share-20261128.law.test.mjs';
 import './site-wide-payload-budget.test.mjs';
 import './jarvis-photo-reader-removed.test.mjs';
 import './an-internal-link-reaches-a-page.law.test.mjs';
+import './preflop-vip-upsell-loads-on-demand.law.test.mjs';
 import './every-internal-link-reaches-a-page-before-merge.law.test.mjs';
 import './preflop-guest-save-prompt.law.test.mjs';
 import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
 import './the-build-compiles-in-a-worker.law.test.mjs';
+import './a-module-name-is-unique-without-its-case.law.test.mjs';
+import './the-mini-player-is-never-a-scroll-anchor.law.test.mjs';
 import './bankroll-chart-ticks-in-display-currency.test.mjs';
+import './repo-traps-stay-fixed.law.test.mjs';
+import './vercel-build-test-deps-survive-vercelignore.law.test.mjs';
+import './bankroll-restore-puts-links-back.test.mjs';
+import './bankroll-access-follows-the-feature-matrix.test.mjs';
+import './bankroll-accessibility.law.test.mjs';
 import './the-required-browser-gates-always-report.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {

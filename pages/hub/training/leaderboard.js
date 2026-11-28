@@ -33,6 +33,7 @@ import {
   fetchPublicTrainingLeaderboardSeed,
   requestOrigin,
 } from '../../../src/lib/training/publicLeaderboardSeed.mjs';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 
 // A Googlebot crawl measured this page at 130 words because the rankings
@@ -244,7 +245,7 @@ export default function TrainingLeaderboard({ seed = null }) {
                   <Fragment key={entry.userId || `rank-${entry.rank}`}>
                     {index === firstProvisional && (
                       <div className={sd.boardDivider} role="separator" data-provisional-divider="true">
-                        Provisional · Fewer Than {entry.minQuestions || minQuestions} Answers, Ordered By Correct Answers
+                        Provisional · Fewer Than {countLabel(entry.minQuestions || minQuestions, 'Answer')}, Ordered By Correct Answers
                       </div>
                     )}
                     <LeaderboardEntry

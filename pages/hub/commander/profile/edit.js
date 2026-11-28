@@ -3,7 +3,7 @@
  * Edit display name, avatar, contact info
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -26,19 +26,19 @@ export default function ProfileEditPage() {
   const { checking: authChecking } = useRequireAuth('/hub/commander/profile/edit');
   useTrainingBus('profile-edit-commander');
 
-  const { isLoading: loading } = useSWR('/api/commander/profile', async (url) => {
+  const { data: swrData, isLoading: loading } = useSWR(authChecking ? null : 'commander:profile:edit', async () => {
     const token = getAccessToken();
     if (!token) return null;
-    return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.json())
-      .then(data => {
-        if (data.success && data.data?.profile) {
-          const p = data.data.profile;
-          setFormData({ display_name: p.display_name || '', email: p.email || '', phone: p.phone || '', bio: p.bio || '', avatar_url: p.avatar_url || '' });
-        }
-        return data;
-      });
+    return fetch('/api/commander/profile', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json());
   });
+
+  useEffect(() => {
+    if (swrData?.success && swrData.data?.profile) {
+      const p = swrData.data.profile;
+      setFormData({ display_name: p.display_name || '', email: p.email || '', phone: p.phone || '', bio: p.bio || '', avatar_url: p.avatar_url || '' });
+    }
+  }, [swrData]);
 
   async function handleSave(signal) {
     if (!formData.display_name.trim()) {

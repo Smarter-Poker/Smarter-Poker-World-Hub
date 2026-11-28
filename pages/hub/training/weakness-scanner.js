@@ -24,6 +24,7 @@ import { buildCustomTrainingArenaHref } from '../../../src/lib/training/customTr
 import { analyzeVerifiedTrainingWeaknesses } from '../../../src/lib/training/weaknessAnalysis.mjs';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import s from '../../../src/styles/training/sessions-coaching.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 // TRAIN-WIRE-EMPTY-6a — adoption: shared empty-state primitive
 
 export const analyzeData = analyzeVerifiedTrainingWeaknesses;
@@ -146,7 +147,7 @@ export default function WeaknessScannerPage() {
             <section data-leak-brain-panel="true" data-leak-basis="verified-history" data-leak-sample-count={topLeak.sample}
               aria-labelledby="top-weakness" className={`sd-panel ${s.panel}`}>
               <h2 id="top-weakness" className={s.sectionTitle}>Top Weakness</h2>
-              <p className={s.copy}>{topLeak.area || topLeak.name} Across {topLeak.sample} Decisions</p>
+              <p className={s.copy}>{topLeak.area || topLeak.name} Across {countLabel(topLeak.sample, 'Decision')}</p>
               <a href={topLeakHref} data-fix-top-leak-cta="true" className={`sd-button sd-primary ${s.button} ${s.primary}`}>Practice This Spot</a>
             </section>
           )}

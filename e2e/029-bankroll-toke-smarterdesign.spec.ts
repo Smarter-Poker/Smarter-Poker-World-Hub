@@ -376,6 +376,60 @@ test('Tournament entry records the entered buy-in and applies each bounty once a
   }
 });
 
+// The point at a control's centre must be the control itself (or inside it):
+// on a short desktop window a centred sheet reaches the top of the viewport,
+// and an overlay below the fixed global header (10050) has its Close painted
+// over by the header controls (#3332, #3338). Every Bankroll overlay now takes
+// Z_INDEX.ABOVE_GLOBAL_HEADER; these two were still at 9000 and 9999.
+async function expectHitTarget(close: Locator) {
+  await expect(close).toBeVisible();
+  const hit = await close.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return { ok: !!top && el.contains(top), top: top ? top.tagName + '.' + String(top.className) : 'nothing', y: rect.y };
+  });
+  expect(hit, 'the element at the Close centre is the Close button').toMatchObject({ ok: true });
+}
+
+test('At 1280x720 the receipt scanner and Recent Activity Close buttons are not under the global header', async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium', 'a short desktop window');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const user = await installBankrollSession(page);
+  await installInitialisedProBankroll(page, user.id);
+  await page.addInitScript(() => localStorage.setItem('bankroll_tutorial_seen_v1:prompt', '1'));
+  const rows = [8, 7, 6, 5, 4, 3, 2].map((offset, i) => {
+    const entry_date = new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    return {
+      id: 'activity-' + i, user_id: user.id, entry_date, category: 'poker_cash',
+      gross_in: 20, gross_out: 25, net_result: 5, location_id: 'river', bankroll_locations: { name: 'River Room' },
+      start_time: entry_date + 'T12:00:00Z', end_time: entry_date + 'T14:00:00Z', is_revision: false,
+    };
+  });
+  await answerBankrollTotals(page, rows);
+  await page.route('**/rest/v1/bankroll_ledger*', route => {
+    const q = new URL(route.request().url()).searchParams;
+    return q.get('select')?.includes('bankroll_locations') ? route.fulfill({ json: rows }) : route.fallback();
+  });
+
+  await page.goto('/hub/bankroll-manager?view=receipts', { waitUntil: 'domcontentloaded' });
+  await page.locator('.sd-masthead').getByRole('button', { name: 'Add + · Scan Receipt' }).click();
+  const scanner = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Scan Receipt', exact: true }) });
+  await expect(scanner).toBeVisible();
+  const scannerClose = scanner.getByRole('button', { name: 'Close', exact: true });
+  await expectHitTarget(scannerClose);
+  await scannerClose.click();
+  await expect(scanner).toBeHidden();
+
+  await page.goto('/hub/bankroll-manager', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'View All (7)' }).click();
+  const activity = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Recent Activity', exact: true }) });
+  await expect(activity).toBeVisible();
+  const activityClose = activity.getByRole('button', { name: 'Close', exact: true });
+  await expectHitTarget(activityClose);
+  await activityClose.click();
+  await expect(activity).toBeHidden();
+});
+
 test('Bankroll entry screens open their own real form from the masthead', async ({ page }) => {
   const user = await installBankrollSession(page);
   await installInitialisedProBankroll(page, user.id);

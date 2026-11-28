@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   FAMOUS_HANDS,
   FAMOUS_HANDS_AS_OF,
@@ -273,6 +274,12 @@ export default function FamousHandDetailPage({ hand, peerHands = [] }) {
             ))}
           </div>
         </section>
+        <SmarterLearnBridgeCard
+          clusterType="famous-hands"
+          slug={hand.slug}
+          label={hand.name || hand.h1}
+          redirectPath={canonicalPath}
+        />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-famous-hand-${hand.slug}`}

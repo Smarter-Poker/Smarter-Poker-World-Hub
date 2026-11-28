@@ -7,6 +7,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { authedFetch } from '../../lib/authUtils';
 import { formatSignedScore, getArenaScoreColor } from '../../engines/GTOScoreEngine';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 export default function SessionHistoryList({ gameId, userId, limit = 10 }) {
     const [sessions, setSessions] = useState(null);
@@ -86,7 +87,7 @@ export default function SessionHistoryList({ gameId, userId, limit = 10 }) {
         <div style={styles.container}>
             <div style={styles.header}>
                 <div style={styles.title}>Session History</div>
-                <div style={styles.count}>{sessions.length} Sessions</div>
+                <div style={styles.count}>{countLabel(sessions.length, 'Session')}</div>
             </div>
 
             <div style={styles.list}>
@@ -134,7 +135,7 @@ export default function SessionHistoryList({ gameId, userId, limit = 10 }) {
                             <div style={styles.sessionInfo}>
                                 <div style={styles.sessionDate}>{timeAgo}</div>
                                 <div style={styles.sessionMeta}>
-                                    {handCount === null ? 'Hands Unavailable' : `${handCount} Hands`}
+                                    {handCount === null ? 'Hands Unavailable' : `${countLabel(handCount, 'Hand')}`}
                                     {measuredEvLoss !== null ? ` · ${measuredEvLoss.toFixed(3)} BB Measured EV Loss` : ' · EV Unmeasured'}
                                     {session.mistake_count ? ` · ${session.mistake_count} mistakes` : ''}
                                 </div>

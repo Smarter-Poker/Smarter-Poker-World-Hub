@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   POKER_STAKES,
   MOVE_UP_READINESS_CHECKLIST,
@@ -332,6 +333,12 @@ export default function PokerStakeDetailPage({ stake, otherStakes = [] }) {
             ))}
           </div>
         </section>
+        <SmarterLearnBridgeCard
+          clusterType="stakes"
+          slug={stake.slug}
+          label={stake.name || stake.h1}
+          redirectPath={canonicalPath}
+        />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-stake-${stake.slug}`}

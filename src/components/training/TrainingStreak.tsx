@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { authedFetch } from '../../lib/authUtils';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 export function TrainingStreak({ userId, compact = false, onStreakUpdate }) {
     const [streak, setStreak] = useState<any>(null);
@@ -86,7 +87,7 @@ export function TrainingStreak({ userId, compact = false, onStreakUpdate }) {
                 </div>
                 {streak?.longestStreak > currentStreak && (
                     <div style={styles.longestStreak}>
-                        Personal Best: {streak.longestStreak} Days
+                        Personal Best: {countLabel(streak.longestStreak, 'Day')}
                     </div>
                 )}
             </div>
@@ -120,7 +121,7 @@ export function TrainingStreak({ userId, compact = false, onStreakUpdate }) {
                     <div style={styles.nextInfo}>
                         <span>{nextMilestone.name}</span>
                         <span style={{ color: '#888' }}>
-                            {nextMilestone.days - currentStreak} Days To Go
+                            {countLabel(nextMilestone.days - currentStreak, 'Day')} To Go
                         </span>
                     </div>
                     <div style={styles.progressBar}>

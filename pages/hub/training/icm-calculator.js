@@ -27,6 +27,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import VerifiedToolGateway from '../../../src/components/training/VerifiedToolGateway';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 // FAQ reference: What is ICM in tournament poker?
 const ICM_CALCULATOR_FAQS = [
@@ -442,7 +443,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                 {/* Chip Stacks Input */}
                 <section className={`sd-panel ${sd.panel}`} aria-labelledby="icm-stacks-title">
                   <div className={sd.panelHead}>
-                    <h2 id="icm-stacks-title" className={sd.sectionTitle}>Chip Stacks ({stacks.length} Players)</h2>
+                    <h2 id="icm-stacks-title" className={sd.sectionTitle}>Chip Stacks ({countLabel(stacks.length, 'Player')})</h2>
                     <div className={sd.stepper}>
                       <button type="button" className="sd-button" onClick={removePlayer} disabled={stacks.length <= 2} aria-label="Remove A Player">-</button>
                       <button type="button" className="sd-button" onClick={addPlayer} disabled={stacks.length >= 9} aria-label="Add A Player">+</button>

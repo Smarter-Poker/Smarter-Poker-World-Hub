@@ -3,7 +3,7 @@
  * Notification preferences, privacy, display settings
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -51,18 +51,18 @@ export default function ProfileSettingsPage() {
   const { checking: authChecking } = useRequireAuth('/hub/commander/profile/settings');
   useTrainingBus('profile-settings');
 
-  const { isLoading: loading } = useSWR('/api/commander/profile', async (url) => {
+  const { data: swrData, isLoading: loading } = useSWR(authChecking ? null : 'commander:profile:settings', async () => {
     const token = getAccessToken();
     if (!token) return null;
-    return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.json())
-      .then(data => {
-        if (data.success && data.data?.profile?.settings) {
-          setSettings(prev => ({ ...prev, ...data.data.profile.settings }));
-        }
-        return data;
-      });
+    return fetch('/api/commander/profile', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json());
   });
+
+  useEffect(() => {
+    if (swrData?.success && swrData.data?.profile?.settings) {
+      setSettings(prev => ({ ...prev, ...swrData.data.profile.settings }));
+    }
+  }, [swrData]);
 
   async function handleSave(signal) {
     setSaving(true);
