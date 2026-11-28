@@ -1217,7 +1217,7 @@ function checkDryBoardDonkBetHallucination(q, boardInfo, texture) {
     // 4. Is the flop a dry high-card flop (A/K/Q high, non-monotone, non-3-connected, unpaired)?
     if (texture?.known && texture.isDryHighCardFlop) {
         const boardStr = boardInfo.flopCards.map((c) => c.code).join(' ');
-        return `GTO_DRY_DONK_BET: Recommends OOP cold-caller donk-bet on dry high-card flop (${boardStr}) vs IP preflop raiser (~0% GTO frequency)`;
+        return `GTO_DRY_DONK_BET: Recommends OOP cold-caller donk-bet on dry high-card flop (${boardStr}) vs IP preflop raiser (near-0% GTO frequency)`;
     }
 
     return null;
