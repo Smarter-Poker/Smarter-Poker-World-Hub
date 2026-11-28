@@ -162,7 +162,7 @@ export default function ActionAccuracyPanel({ actionAccuracy }) {
                     {actions.map(a => (
                         <span key={a.key} style={{ fontSize: 12, color: '#64748b', display: 'flex', alignItems: 'center', gap: 3 }}>
                             <div style={{ width: 5, height: 5, borderRadius: 1, background: a.config.color }} />
-                            {a.config.label} {Math.round((a.total / totalHands) * 100)}%
+                            {a.config.label} {totalHands > 0 ? Math.round((a.total / totalHands) * 100) : 0}%
                         </span>
                     ))}
                 </div>
