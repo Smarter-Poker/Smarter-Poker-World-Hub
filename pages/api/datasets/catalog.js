@@ -17,6 +17,8 @@ import {
   WIKIPEDIA_CITATION_TARGETS,
 } from '../../../src/lib/seo/datasetCatalog.mjs';
 import { findResearchReport } from '../../../src/content/research/reports.js';
+import { withVenueStats } from '../../../src/lib/venueClaims.mjs';
+import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
 export function buildJupyterNotebookPayload() {
   return {
@@ -331,7 +333,17 @@ export function buildJupyterNotebookPayload() {
   };
 }
 
-export default function handler(req, res) {
+/**
+ * Every room count in the response states one live read (snapshot fallback),
+ * the figure /api/ai/facts serves: the catalog strings call currentRoomLabel()
+ * and the whole (synchronous) response is written inside that read.
+ */
+export default async function handler(req, res) {
+  const venueStats = await getVenueStats();
+  return withVenueStats(venueStats, () => respond(req, res));
+}
+
+function respond(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method Not Allowed' });

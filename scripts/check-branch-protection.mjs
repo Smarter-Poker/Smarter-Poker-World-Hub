@@ -16,7 +16,8 @@
  *
  * Canonical state for this repo:
  *   - required_status_checks.contexts: ["Audit-marker registry vs. tree",
- *                                        "Top bars own their safe-area inset"]
+ *                                        "Top bars own their safe-area inset",
+ *                                        "Required browser gates"]
  *   - required_pull_request_reviews: null  (no review requirement)
  *   - enforce_admins: false  (admins can push directly when checks pass)
  *   - allow_force_pushes: false
@@ -43,11 +44,21 @@ const BRANCH = 'main';
 //                         or <body> grew one back. Added 2026-11-09, after the
 //                         landing page shipped untappable Sign Up / Sign In
 //                         buttons under the iPhone status bar.
-// A required check that never reports blocks every PR, so neither workflow may
+//   Required browser gates  the footer position contract (Chromium and
+//                         WebKit), the Bankroll and Toke #SmarterDesign
+//                         headers, the Video Library one-frame rule and the
+//                         mobile performance budget, on a production build.
+//                         Added 2026-11-28 after it passed 3 of 3 runs on
+//                         main, because the 34-minute job it came out of was
+//                         not required and broke three times in one day
+//                         unnoticed. It is a browser gate, not a static scan;
+//                         its specs keep their own retry policy.
+// A required check that never reports blocks every PR, so no workflow here may
 // ever carry a paths filter on `pull_request`.
 const REQUIRED_CHECKS = [
   'Audit-marker registry vs. tree',
   'Top bars own their safe-area inset',
+  'Required browser gates',
 ];
 
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;

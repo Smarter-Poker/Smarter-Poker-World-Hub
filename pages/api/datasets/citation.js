@@ -18,7 +18,8 @@ import {
   findResearchReport,
   researchPath,
 } from '../../../src/content/research/reports.js';
-import { VENUE_COUNT_LABEL } from '../../../src/lib/venueCount.mjs';
+import { currentRoomLabel, withVenueStats } from '../../../src/lib/venueClaims.mjs';
+import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
 const PRIMARY_DOI = '10.5281/zenodo.24115647';
 const COLLECTION_DOI = '10.5281/zenodo.24115647';
@@ -30,8 +31,10 @@ const ANNUAL_WHITEPAPER_STUDY = {
   publishedDate: '2026-11-24',
   modifiedDate: '2026-11-24',
   category: 'Flagship Industry Synthesis Whitepaper',
-  summary:
-    `Smarter.Poker 2026 Whitepaper: Exact Poker Math, US Poker Tax Rules, And Dated Directory Data, Including The Directory Of ${VENUE_COUNT_LABEL} Listed US Poker Rooms. Every Figure Is Labelled With Its Basis.`,
+  // Read at request time: the handler copies the studies inside one live room-count read.
+  get summary() {
+    return `Smarter.Poker 2026 Whitepaper: Exact Poker Math, US Poker Tax Rules, And Dated Directory Data, Including The Directory Of ${currentRoomLabel()} Listed US Poker Rooms. Every Figure Is Labelled With Its Basis.`;
+  },
   doi: PRIMARY_DOI,
 };
 
@@ -90,7 +93,7 @@ export function formatStudyRis(study, index = 1) {
   ].join('\n');
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method Not Allowed' });
@@ -104,10 +107,13 @@ export default function handler(req, res) {
     .trim()
     .toLowerCase();
 
-  let selectedStudies = [ANNUAL_WHITEPAPER_STUDY, ...RESEARCH_REPORTS];
+  // The whitepaper summary states one live room-count read (snapshot fallback), as /api/ai/facts does.
+  const venueStats = await getVenueStats();
+  const whitepaperStudy = withVenueStats(venueStats, () => ({ ...ANNUAL_WHITEPAPER_STUDY }));
+  let selectedStudies = [whitepaperStudy, ...RESEARCH_REPORTS];
   if (rawStudy) {
     if (rawStudy === 'annual-state-of-poker-2026') {
-      selectedStudies = [ANNUAL_WHITEPAPER_STUDY];
+      selectedStudies = [whitepaperStudy];
     } else {
       const matched = findResearchReport(rawStudy);
       if (!matched) {

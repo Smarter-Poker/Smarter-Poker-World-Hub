@@ -25,7 +25,8 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderStraddleCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const BASE_BLINDS = [
   { id: '1/3', label: '$1/$3 Base Blinds ($6 Straddle)', sb: 1, bb: 3, straddle: 6 },
@@ -95,7 +96,7 @@ const STRADDLE_FAQS = [
   },
 ];
 
-export default function StraddleCalculatorPage({
+function StraddleCalculatorPage({
   initialBlinds = '2/5',
   initialStraddleType = 'MISSISSIPPI_BTN',
   initialStack = 1000,
@@ -104,6 +105,8 @@ export default function StraddleCalculatorPage({
   initialBombPlayers = 8,
   initialBombFormat = 'DOUBLE_PLO4',
 }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const router = useRouter();
   const [blinds, setBlinds] = useState(initialBlinds);
   const [straddleType, setStraddleType] = useState(initialStraddleType);
@@ -673,7 +676,7 @@ export default function StraddleCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Straddle & Bomb Pot EV Math & Track Live Games Free"
-              description={`Bookmark Mississippi Straddle Adjustments, Find ${VENUE_COUNT_LABEL} Poker Rooms, And Unlock 107 Free GTO Games.`}
+              description={`Bookmark Mississippi Straddle Adjustments, Find ${roomLabel} Poker Rooms, And Unlock 107 Free GTO Games.`}
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/straddle-calculator&src=straddle-calc"
               secondaryLabel="Sign In"
@@ -729,5 +732,8 @@ export async function getServerSideProps({ req, res, query }) {
     }
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(StraddleCalculatorPage);
