@@ -8,6 +8,7 @@
 
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { authedFetch } from '../../lib/authUtils';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 // Generates a map of dates to intensities based on session count
 function buildDateMap(sessionHistory) {
@@ -95,7 +96,7 @@ export default function StudyStreakMap({ sessionHistory = [] }) {
             <div style={styles.header}>
                 <div>
                     <h3 style={styles.title}>Study Routine</h3>
-                    <p style={styles.subtitle}>{sessionHistory.length} Sessions Recorded</p>
+                    <p style={styles.subtitle}>{countLabel(sessionHistory.length, 'Session')} Recorded</p>
                 </div>
                 <div style={styles.statsRow}>
                     <div style={styles.statBox}>

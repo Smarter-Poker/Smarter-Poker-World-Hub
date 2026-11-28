@@ -98,9 +98,9 @@ pinned inventory, are unchanged.
 When this was added, one merged file had never been installed:
 `20261114163409_digest_error_spike_counts_people_not_test_browsers.sql`. It was
 installed on 2026-11-28 at 17:04 UTC (after confirming its guarded block was
-present exactly once in the live function), recorded by production as version
-`20261128170420`, and renamed to that version so the file and the history
-agree.
+present exactly once in the live function) and recorded in
+`supabase/history/installed-after-baseline.json` with production's installed
+version `20261128170420`.
 
 A refusal now prints the exact entry each unrecorded file needs, after the
 instruction to confirm the version in `supabase_migrations.schema_migrations`

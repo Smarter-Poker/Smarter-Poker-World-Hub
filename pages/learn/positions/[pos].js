@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   POKER_POSITIONS,
   POSITIONS_AS_OF,
@@ -306,6 +307,12 @@ export default function PokerPositionDetailPage({ position, allPositions = [] })
             })}
           </div>
         </section>
+        <SmarterLearnBridgeCard
+          clusterType="positions"
+          slug={position.slug}
+          label={position.name || position.h1}
+          redirectPath={canonicalPath}
+        />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-position-${position.slug}`}

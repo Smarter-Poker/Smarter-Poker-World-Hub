@@ -15,11 +15,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { makeScratchDir, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const read = (path) => readFileSync(join(repoRoot, path), 'utf8');
@@ -300,13 +300,13 @@ test('the migration executes on PostgreSQL and admits only provably free terms',
   }
   const require = createRequire(import.meta.url);
   const { Client } = require('pg');
-  const root = mkdtempSync(join(tmpdir(), 'vipterm-'));
+  const root = makeScratchDir('vipterm-');
   const data = join(root, 'd');
   let started = false;
   let client;
   try {
     execFileSync(initdb, ['-D', data, '-U', 'postgres', '--no-locale', '--encoding=UTF8', '-A', 'trust'], { stdio: 'ignore' });
-    execFileSync(pgCtl, ['-D', data, '-w', '-o', `-c listen_addresses='' -c unix_socket_directories='${root}' -c fsync=off`, '-l', join(root, 'log'), 'start'], { stdio: 'ignore' });
+    execFileSync(pgCtl, ['-D', data, '-w', '-o', `-c listen_addresses='' -c unix_socket_directories='${root}' -c fsync=off`, '-l', join(root, 'log'), 'start'], { stdio: 'ignore', env: postgresEnv() });
     started = true;
     client = new Client({ host: root, user: 'postgres', database: 'postgres' });
     await client.connect();

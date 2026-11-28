@@ -31,6 +31,7 @@ import {
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import s from '../../../src/styles/training/sessions-coaching.module.css';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 const OFFLINE_PACK_DELIVERY_CONTRACT = createOfflineQuestionCacheContract({
   difficulty: 'standard',
   gameMode: 'full',
@@ -362,7 +363,7 @@ export default function GtoPreloaderPage() {
                     <div className={`sd-metric ${s.metric}`} style={{ flex: 'none', minWidth: 104 }}>
                       <strong className={s.metricValue} data-tone="ice">{state.cachedLevels || 0}/{state.eligibleLevels || '-'}</strong>
                       <span className={s.metricLabel}>Unlocked Levels</span>
-                      <span className={s.metricLabel}>{state.questionCount || 0} Questions</span>
+                      <span className={s.metricLabel}>{countLabel(state.questionCount || 0, 'Question')}</span>
                     </div>
                   </div>
 
