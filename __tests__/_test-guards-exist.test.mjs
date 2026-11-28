@@ -1090,6 +1090,7 @@ import './a-module-name-is-unique-without-its-case.law.test.mjs';
 import './the-mini-player-is-never-a-scroll-anchor.law.test.mjs';
 import './bankroll-chart-ticks-in-display-currency.test.mjs';
 import './repo-traps-stay-fixed.law.test.mjs';
+import './vercel-build-test-deps-survive-vercelignore.law.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
 
