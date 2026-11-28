@@ -13,7 +13,7 @@
 import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import LazyPanel from './LazyPanel';
-import { MORE_SECTIONS, sectionId } from './pnmSections';
+import { MORE_TOOL_SECTIONS, moreSectionForSlug, orderedMoreSections, sectionId } from './pnmSections';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 
 const RoadTripPlanner = dynamic(() => import('./RoadTripPlanner'), { ssr: false });
@@ -32,11 +32,12 @@ const TOOL_CARDS = [
     { id: 'tripcost', title: 'Trip Cost Calculator', desc: 'Estimate Gas, Hotel, And Total Trip Expenses Before You Go', icon: 'directions' },
 ];
 
-const SUB_ANCHORS = [{ key: 'besttime', label: 'Best Time', heading: 'Best Time To Go' }, ...MORE_SECTIONS];
+const SUB_ANCHORS = MORE_TOOL_SECTIONS;
 
 export default function MoreTabPanel({
     activeMoreTab,
     setActiveMoreTab,
+    entrySlug = null,
     allVenuesForMap,
     venues,
     userLocation,
@@ -58,6 +59,8 @@ export default function MoreTabPanel({
     requireOnline,
 }) {
     const effectiveVenues = allVenuesForMap.length > 0 ? allVenuesForMap : venues;
+    const leadingToolKey = moreSectionForSlug(entrySlug);
+    const orderedTools = orderedMoreSections(entrySlug);
 
     // `user` comes from AvatarContext — a Supabase auth user/profile object. Supabase puts
     // the JWT on the *session*, not the user, so user?.access_token is normally undefined and
@@ -101,83 +104,88 @@ export default function MoreTabPanel({
         }
     };
 
-    return (
-        <div className="more-tools-stack" style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '8px 0 20px', width: '100%' }}>
-            <div className="more-tools-overview">
-                <PokerNearMePanelShell as="div" className="pnm-section__frame" bodyClassName="pnm-anchor-well">
-                <nav className="pnm-sub-tabs" aria-label="Discovery tools">
-                    {SUB_ANCHORS.map((sub) => {
-                        const selected = activeMoreTab === sub.key;
-                        return (
-                            <button
-                                key={sub.key}
-                                type="button"
-                                className={'pnm-sub-tab' + (selected ? ' active' : '')}
-                                aria-current={selected ? 'true' : undefined}
-                                onClick={() => jumpTo(sub.key)}
-                            >
-                                {sub.label}
-                            </button>
-                        );
-                    })}
-                </nav>
-                </PokerNearMePanelShell>
-                <div className="more-tools-grid">
-                    {TOOL_CARDS.map(tool => (
-                        <PokerNearMePanelShell
-                            as="button"
-                            key={tool.id}
+    const overviewBlock = (
+        <div className="more-tools-overview">
+            <PokerNearMePanelShell as="div" className="pnm-section__frame" bodyClassName="pnm-anchor-well">
+            <nav className="pnm-sub-tabs" aria-label="Discovery tools">
+                {SUB_ANCHORS.map((sub) => {
+                    const selected = activeMoreTab === sub.key;
+                    return (
+                        <button
+                            key={sub.key}
                             type="button"
-                            className="more-tool-card"
-                            onClick={() => jumpTo(tool.id)}
+                            className={'pnm-sub-tab' + (selected ? ' active' : '')}
+                            aria-current={selected ? 'true' : undefined}
+                            onClick={() => jumpTo(sub.key)}
                         >
-                            <div className="more-tool-icon"><PokerNearMeConsoleIcon name={tool.icon} /></div>
-                            <div className="more-tool-info">
-                                <h3 className="more-tool-name">{tool.title}</h3>
-                                <p className="more-tool-desc">{tool.desc}</p>
-                            </div>
-                            <PokerNearMeConsoleIcon name="directions" className="more-tool-arrow" />
-                        </PokerNearMePanelShell>
-                    ))}
-                </div>
+                            {sub.label}
+                        </button>
+                    );
+                })}
+            </nav>
+            </PokerNearMePanelShell>
+            <div className="more-tools-grid">
+                {TOOL_CARDS.map(tool => (
+                    <PokerNearMePanelShell
+                        as="button"
+                        key={tool.id}
+                        type="button"
+                        className="more-tool-card"
+                        onClick={() => jumpTo(tool.id)}
+                    >
+                        <div className="more-tool-icon"><PokerNearMeConsoleIcon name={tool.icon} /></div>
+                        <div className="more-tool-info">
+                            <h3 className="more-tool-name">{tool.title}</h3>
+                            <p className="more-tool-desc">{tool.desc}</p>
+                        </div>
+                        <PokerNearMeConsoleIcon name="directions" className="more-tool-arrow" />
+                    </PokerNearMePanelShell>
+                ))}
             </div>
+        </div>
+    );
 
-            {/* BEST TIME TO GO publishes only when qualified observed history is
-                available. Catalog/schedule rows never become activity counts. */}
+    const toolSections = {
+        besttime: (
+            /* BEST TIME TO GO publishes only when qualified observed history is
+               available. Catalog/schedule rows never become activity counts. */
             <div id={sectionId('besttime')} className="pnm-subsection" data-tutorial="best-time">
                 <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
                     <h3 className="pnm-subsection__title">Best Time To Go</h3>
                 </PokerNearMePanelShell>
-                <LazyPanel minHeight={260}>
+                <LazyPanel eager={leadingToolKey === 'besttime'} minHeight={260}>
                     <PeakActivityHeatmap />
                 </LazyPanel>
             </div>
-
+        ),
+        roadtrip: (
             <div id={sectionId('roadtrip')} className="pnm-subsection">
                 <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
                     <h3 className="pnm-subsection__title">Road Trip Planner</h3>
                 </PokerNearMePanelShell>
-                <LazyPanel minHeight={320}>
+                <LazyPanel eager={leadingToolKey === 'roadtrip'} minHeight={320}>
                     <div onClickCapture={gate}>
                         <RoadTripPlanner venues={effectiveVenues} userLocation={userLocation} dailyTournaments={dailyTournaments} series={series} locationCity={gpsLocationLabel ? gpsLocationLabel.split(',')[0]?.trim() : ''} locationState={gpsLocationLabel ? gpsLocationLabel.split(',')[1]?.trim() : ''} />
                     </div>
                 </LazyPanel>
             </div>
-
+        ),
+        social: (
             <div id={sectionId('social')} className="pnm-subsection" data-tutorial="social">
                 <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
                     <h3 className="pnm-subsection__title">Social Feed</h3>
                 </PokerNearMePanelShell>
-                <LazyPanel minHeight={320}>
+                <LazyPanel eager={leadingToolKey === 'social'} minHeight={320}>
                     <SocialLayer userId={userId} userLocation={userLocation} venues={effectiveVenues} authToken={authToken} requireOnline={requireOnline} />
                 </LazyPanel>
             </div>
-
+        ),
+        alerts: (
             <div id={sectionId('alerts')} className="pnm-subsection">
                 <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
                     <h3 className="pnm-subsection__title">Game Alerts</h3>
                 </PokerNearMePanelShell>
-                <LazyPanel minHeight={260}>
+                <LazyPanel eager={leadingToolKey === 'alerts'} minHeight={260}>
                     {geofenceStatus === 'denied' && (
                         <div className="geofence-notice denied" style={{ marginBottom: 12 }}>
                             <PokerNearMeConsoleIcon name="close" className="pnc-icon--notice" />
@@ -201,26 +209,43 @@ export default function MoreTabPanel({
                     />
                 </LazyPanel>
             </div>
-
+        ),
+        nearmenow: (
             <div id={sectionId('nearmenow')} className="pnm-subsection">
                 <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
                     <h3 className="pnm-subsection__title">Near Me Now</h3>
                 </PokerNearMePanelShell>
-                <LazyPanel minHeight={260}>
+                <LazyPanel eager={leadingToolKey === 'nearmenow'} minHeight={260}>
                     <NearMeNowFeed userLocation={userLocation} venues={effectiveVenues} onRequestGPS={requestGpsLocation} onSwitchTab={setActiveTab} onNavigateVenue={(venueId) => { if (openVenueModal) openVenueModal(`/hub/venues/${venueId}`); else if (typeof window !== 'undefined') window.location.href = `/hub/venues/${venueId}`; }} />
                 </LazyPanel>
             </div>
-
+        ),
+        tripcost: (
             <div id={sectionId('tripcost')} className="pnm-subsection">
                 <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
                     <h3 className="pnm-subsection__title">Trip Cost Calculator</h3>
                 </PokerNearMePanelShell>
-                <LazyPanel minHeight={260}>
+                <LazyPanel eager={leadingToolKey === 'tripcost'} minHeight={260}>
                     <div onClickCapture={gate}>
                         <TripCostCalculator venues={effectiveVenues} userLocation={userLocation} />
                     </div>
                 </LazyPanel>
             </div>
+        ),
+    };
+
+    const leadingTools = leadingToolKey ? orderedTools.slice(0, 1) : [];
+    const trailingTools = leadingToolKey ? orderedTools.slice(1) : orderedTools;
+
+    return (
+        <div className="more-tools-stack" style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '8px 0 20px', width: '100%' }}>
+            {leadingTools.map((tool) => (
+                <React.Fragment key={tool.key}>{toolSections[tool.key]}</React.Fragment>
+            ))}
+            {overviewBlock}
+            {trailingTools.map((tool) => (
+                <React.Fragment key={tool.key}>{toolSections[tool.key]}</React.Fragment>
+            ))}
         </div>
     );
 }

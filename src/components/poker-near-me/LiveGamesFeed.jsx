@@ -896,7 +896,7 @@ function LiveGamesFeed({
                                 </span>
                             ) : isPASource ? (
                                 <span style={{ color: '#ffffff', fontWeight: 600, whiteSpace: 'nowrap', fontSize: 12 }}>
-                                    {g.runs || `~${g.tables_running} est.`}
+                                    {g.runs || `Est. ${g.tables_running}`}
                                 </span>
                             ) : (
                                 <span style={{ color: '#3fb950', fontWeight: 700, whiteSpace: 'nowrap' }}>{g.tables_running} {g.tables_running === 1 ? 'table' : 'tables'}</span>
