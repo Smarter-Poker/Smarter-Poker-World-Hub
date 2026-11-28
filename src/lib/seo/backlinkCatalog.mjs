@@ -10,7 +10,7 @@
  * 3. Journalist & Digital PR Data Pitch Templates (backed by /research/*)
  * 4. Proprietary Card Room, Club Operator, & Creator Embed Loops
  */
-import { VENUE_COUNT_LABEL } from '../venueCount.mjs';
+import { currentRoomLabel } from '../venueClaims.mjs';
 
 export const DEAD_TOOL_REPLACEMENTS = [
   {
@@ -280,8 +280,10 @@ export const JOURNALIST_PR_ANGLES = [
     headline: '2026 US Live Poker Room Rake & Bad-Beat Jackpot Drop Benchmark',
     researchUrl: 'https://smarter.poker/research/us-live-poker-room-rake-and-jackpot-benchmark',
     targetBeats: ['Casino Industry', 'Las Vegas Travel', 'Texas Business', 'Personal Finance'],
-    quotableStat:
-      `Smarter.Poker's benchmark of ${VENUE_COUNT_LABEL} US poker rooms compares standard 10% capped casino rake in Las Vegas and California against time-collection ($10-$15/hr) membership models in Texas social clubs.`,
+    // Read at request time: /api/ai/backlink-opportunities serialises it inside one live room-count read.
+    get quotableStat() {
+      return `Smarter.Poker's benchmark of ${currentRoomLabel()} US poker rooms compares standard 10% capped casino rake in Las Vegas and California against time-collection ($10-$15/hr) membership models in Texas social clubs.`;
+    },
   },
   {
     id: 'pr-tax-w2g',

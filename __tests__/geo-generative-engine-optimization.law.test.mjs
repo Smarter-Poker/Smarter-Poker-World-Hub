@@ -225,7 +225,7 @@ test('GEO LAW 6: Machine-Readable GEO Endpoints (rag-chunks, geo-directory.geojs
   // 1. /api/ai/geo-directory.geojson
   const geoHandler = (await import('../pages/api/ai/geo-directory.geojson.js')).default;
   const geoRes = createMockRes();
-  geoHandler({ method: 'GET', query: {}, headers: {} }, geoRes);
+  await geoHandler({ method: 'GET', query: {}, headers: {} }, geoRes);
   assert.equal(geoRes.statusCode, 200);
   const geoPayload = geoRes.body || JSON.parse(geoRes.rawSent);
   assert.equal(geoPayload.type, 'FeatureCollection');
@@ -254,13 +254,13 @@ test('GEO LAW 6: Machine-Readable GEO Endpoints (rag-chunks, geo-directory.geojs
   // 4. /api/datasets/citation (.bib and .ris)
   const citHandler = (await import('../pages/api/datasets/citation.js')).default;
   const bibRes = createMockRes();
-  citHandler({ method: 'GET', query: { format: 'bibtex' }, headers: {} }, bibRes);
+  await citHandler({ method: 'GET', query: { format: 'bibtex' }, headers: {} }, bibRes);
   assert.equal(bibRes.statusCode, 200);
   assert.ok(String(bibRes.rawSent).includes('@techreport{'), 'BibTeX endpoint must emit @techreport entries');
   assert.ok(String(bibRes.rawSent).includes('10.5281/zenodo.24115647'), 'BibTeX endpoint must include Zenodo DOI');
 
   const risRes = createMockRes();
-  citHandler({ method: 'GET', query: { format: 'ris' }, headers: {} }, risRes);
+  await citHandler({ method: 'GET', query: { format: 'ris' }, headers: {} }, risRes);
   assert.equal(risRes.statusCode, 200);
   assert.ok(String(risRes.rawSent).includes('TY  - RPRT'), 'RIS endpoint must emit TY  - RPRT entries');
 

@@ -20,6 +20,7 @@ import {
   buildA2AAgentCard,
 } from '../../../src/lib/mcp/mcpServer.mjs';
 import { originFrom } from '../../../src/lib/poker-near-me/seriesSeo.mjs';
+import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
 export default async function handler(req, res) {
   // CORS Headers for AI Agent clients
@@ -32,11 +33,13 @@ export default async function handler(req, res) {
   }
 
   const origin = originFrom(req);
+  // The room counts this response states: one live read (snapshot fallback), as /api/ai/facts serves.
+  const venueStats = await getVenueStats();
 
   // SSE (Server-Sent Events) endpoint: GET /api/mcp or GET /api/mcp?transport=sse
   if (req.method === 'GET') {
     if (String(req.query?.format || '').toLowerCase() === 'a2a') {
-      return res.status(200).json(buildA2AAgentCard(origin));
+      return res.status(200).json(buildA2AAgentCard(origin, venueStats));
     }
 
     const acceptHeader = String(req.headers.accept || '');
@@ -118,7 +121,7 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     try {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-      const rpcResponse = await handleMcpRpc(body, { origin });
+      const rpcResponse = await handleMcpRpc(body, { origin, venueStats });
       return res.status(200).json(rpcResponse);
     } catch (err) {
       return res.status(400).json({

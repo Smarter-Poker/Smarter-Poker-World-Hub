@@ -33,7 +33,8 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { summarySchema } from '../../lib/seo/summarySchema';
 import SmarterConversionCta from './SmarterConversionCta';
-import { VENUE_COUNT_LABEL } from '../../lib/venueCount.mjs';
+import { currentRoomLabel } from '../../lib/venueClaims.mjs';
+import { useWithVenueStats } from '../../lib/venueStatsContext.mjs';
 import { WEEKLY_TOURNAMENT_LABEL } from '../../lib/research/tournamentDirectoryFacts.mjs';
 
 
@@ -1402,7 +1403,7 @@ export const HUB_PAGE_SUMMARIES = {
       'The Live Poker Travel Corridors Directory Maps Ten North American Airport, Interstate And Cross-Border Poker Routes, Connecting Metro Areas Without A Local Casino To Their Closest Legal Commercial, Tribal And Social-Membership Cardrooms, With Driving Times, Flagship Venues, Rake And State Tax Notes. Free Travel Hub.',
     metrics: [
       { label: 'Indexed Travel Corridors', value: '10 Major Airport & Border Routes' },
-      { label: 'Connected Venue Database', value: `${VENUE_COUNT_LABEL} US Rooms` },
+      { label: 'Connected Venue Database', get value() { return `${currentRoomLabel()} US Rooms`; } },
       { label: 'Routing Coverage', value: 'Drive Times, Airports, Rake & Tax' },
     ],
     links: [
@@ -1417,7 +1418,7 @@ export const HUB_PAGE_SUMMARIES = {
       'The Live Poker Rooms By Game Directory Groups Listed US Cardrooms Into Six Guides: Pot-Limit Omaha Including 5-Card PLO, Double-Board PLO Bomb Pots And Action Games, Daily No-Limit Holdem Tournaments With Nightly Guarantees, Bad Beat Jackpots And Promotional Drops, Time-Collection And Membership Clubs With No Pot Rake, And High-Stakes Cash Games From 5/10 Up. Free Variant Directory.',
     metrics: [
       { label: 'Variant Directories', value: '6 Specialized Game Categories' },
-      { label: 'Listed Room Coverage', value: `${VENUE_COUNT_LABEL} US Venues` },
+      { label: 'Listed Room Coverage', get value() { return `${currentRoomLabel()} US Venues`; } },
       { label: 'Listed For Each Room', value: 'Typical Stakes And Rake Or Time Charge' },
     ],
     links: [
@@ -1458,10 +1459,11 @@ export const HUB_PAGE_SUMMARIES = {
   },
   'research-annual-state-of-poker-2026': {
     heading: 'About The 2026 Annual State Of Live And Online Poker Industry Whitepaper',
-    lead:
-      `The 2026 Annual State Of Poker Whitepaper Collects The Smarter.Poker Research Figures That Have A Real Basis: Exact Poker Math, US Tax Statute, And Dated Reads Of The Directory Of ${VENUE_COUNT_LABEL} Listed US Cardrooms. Each Figure Names Its Basis, And Figures From Surveys Or Simulations That Were Never Run Have Been Removed. Free Report.`,
+    get lead() {
+      return `The 2026 Annual State Of Poker Whitepaper Collects The Smarter.Poker Research Figures That Have A Real Basis: Exact Poker Math, US Tax Statute, And Dated Reads Of The Directory Of ${currentRoomLabel()} Listed US Cardrooms. Each Figure Names Its Basis, And Figures From Surveys Or Simulations That Were Never Run Have Been Removed. Free Report.`;
+    },
     metrics: [
-      { label: 'Listed Live Venue Sample', value: `${VENUE_COUNT_LABEL} US Poker Rooms` },
+      { label: 'Listed Live Venue Sample', get value() { return `${currentRoomLabel()} US Poker Rooms`; } },
       { label: 'Basis Of Each Figure', value: 'Poker Math, Tax Statute Or A Dated Directory Read' },
       { label: 'Archival Citation DOI', value: '10.5281/zenodo.24115647 (CC-BY 4.0)' },
     ],
@@ -1493,7 +1495,7 @@ export const HUB_PAGE_SUMMARIES = {
     metrics: [
       { label: 'Interactive Calculators', value: '52 Deterministic Browser Solvers' },
       { label: 'Zero-Auth MCP Server', value: '70 Tools / 14 Prompts / 24 Templates' },
-      { label: 'Listed Venue Directory', value: `${VENUE_COUNT_LABEL} US Poker Rooms` },
+      { label: 'Listed Venue Directory', get value() { return `${currentRoomLabel()} US Poker Rooms`; } },
     ],
     links: [
       { name: 'Verification Methodology', href: '/verification-methodology', text: 'Review The 5-Stage Venue And Solver Verification Pipeline.' },
@@ -1597,9 +1599,12 @@ export function lookupHubSummaryEntry(page) {
 }
 
 export function HubPageSummarySchema({ page, path }) {
+  // Entries whose copy states a room count read it inside this page's read.
+  const withPageStats = useWithVenueStats();
   const resolvedPage = page || path;
-  const entry = lookupHubSummaryEntry(resolvedPage);
-  if (!entry) return null;
+  const found = lookupHubSummaryEntry(resolvedPage);
+  if (!found) return null;
+  const entry = withPageStats(() => ({ ...found }));
   const schema = summarySchema(resolvedPage, entry);
   if (!schema) return null;
   return (
@@ -1614,9 +1619,13 @@ export function HubPageSummarySchema({ page, path }) {
 }
 
 export default function HubPageSummary({ page, path, as = 'h2' }) {
+  // Entries whose copy states a room count read it inside this page's read.
+  const withPageStats = useWithVenueStats();
   page = page || path;
-  const entry = lookupHubSummaryEntry(page);
-  if (!entry) return null;
+  const found = lookupHubSummaryEntry(page);
+  if (!found) return null;
+  // Copy the entry inside the read: its lead getters resolve to this page's figures.
+  const entry = withPageStats(() => ({ ...found }));
   const Heading = as === 'h1' ? 'h1' : 'h2';
   // The console pages are printed on the #ClubArenaConsole chassis: black
   // glass, the master's inks and engraved rules, never rounded boxes.

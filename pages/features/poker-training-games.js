@@ -2,8 +2,10 @@ import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import SmarterMiniGtoDrill from '../../src/components/seo/SmarterMiniGtoDrill';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
-export default function PokerTrainingGamesPage() {
+function PokerTrainingGamesPage() {
   const features = [
     {
       title: '100+ Multi-Street Scenarios',
@@ -128,7 +130,11 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   setPublicSeoHtmlCache(res);
+  // FeatureLanderLayout states this read (venueStatsContext).
   return {
-    props: {},
+    props: { venueStats: await getVenueStatsProps() },
   };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerTrainingGamesPage);

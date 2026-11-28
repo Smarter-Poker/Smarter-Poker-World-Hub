@@ -29,7 +29,8 @@ import { SNAPSHOT_VENUE_STATS, listedVenueLabel } from './venueCount.mjs';
 
 let scoped = null;
 
-function isStats(s) {
+/** True for a whole venue stats read (live or snapshot), as venueStats returns. */
+export function isVenueStats(s) {
   return Boolean(
     s
       && typeof s === 'object'
@@ -47,7 +48,7 @@ function isStats(s) {
  */
 export function withVenueStats(stats, render) {
   const prev = scoped;
-  scoped = isStats(stats) ? stats : null;
+  scoped = isVenueStats(stats) ? stats : null;
   try {
     const out = render();
     if (out && typeof out.then === 'function') {
@@ -57,6 +58,15 @@ export function withVenueStats(stats, render) {
   } finally {
     scoped = prev;
   }
+}
+
+/**
+ * `stats` when it is a whole read, otherwise the current scope (or the
+ * snapshot). For async code that carries the read explicitly, such as the MCP
+ * server, where a synchronous scope would close under an await.
+ */
+export function venueStatsOr(stats) {
+  return isVenueStats(stats) ? stats : currentVenueStats();
 }
 
 /** The stats a render should state right now. Never null. */

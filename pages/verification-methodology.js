@@ -17,13 +17,16 @@ import SEOHead, { schemas } from '../src/components/seo/SEOHead';
 import CitationBacklinkBox from '../src/components/seo/CitationBacklinkBox';
 import SmarterSeoMasthead from '../src/components/seo/SmarterSeoMasthead';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
-import { VENUE_COUNT_LABEL, VERIFIED_VENUE_COUNT } from '../src/lib/venueCount.mjs';
+import { currentVenueStats } from '../src/lib/venueClaims.mjs';
+import { useVenueStats, withPageVenueStats } from '../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps, renderWithLiveVenueStats } from '../src/lib/server/venueStats.mjs';
 
 const SITE_URL = 'https://smarter.poker';
 const CANONICAL_PATH = '/verification-methodology';
 const CANONICAL_URL = `${SITE_URL}${CANONICAL_PATH}`;
 
 export function renderVerificationMethodologyMarkdown() {
+  const { label: roomLabel, verified: verifiedCount } = currentVenueStats();
   return [
     '# Smarter.Poker Data Provenance And Verification Methodology',
     '',
@@ -33,7 +36,7 @@ export function renderVerificationMethodologyMarkdown() {
     'Smarter.Poker Is Operated By Smarter Software Inc. Every Dataset, Comparison Table, Live Poker Venue Profile, And Strategy Calculation Published On Smarter.Poker Follows Strict Primary-Source Provenance Rules. Unknown Facts Are Printed As Not Published Rather Than Estimated, And Every Mathematical Figure Is Derived From Deterministic Formulas.',
     '',
     '## 1. Live Poker Venue & Tournament Schedule Verification',
-    `- **Venue Profiles**: Smarter.Poker Lists ${VENUE_COUNT_LABEL} Licensed Casino Poker Rooms, Cardrooms, And Charity Poker Rooms Across The United States. ${VERIFIED_VENUE_COUNT} Of Them Carry A Recorded Verification Date; The Rest Show Their Source.`,
+    `- **Venue Profiles**: Smarter.Poker Lists ${roomLabel} Licensed Casino Poker Rooms, Cardrooms, And Charity Poker Rooms Across The United States. ${verifiedCount} Of Them Carry A Recorded Verification Date; The Rest Show Their Source.`,
     '- **Recurring Daily Tournaments & Series**: Tournament Series (/hub/poker-series) And Daily Tournaments (/hub/daily-tournaments) Record Explicit Data Quality Classifications And Primary Operator Sources.',
     '',
     '## 2. Competitor & Cardroom Comparison Provenance (/compare)',
@@ -70,7 +73,8 @@ export async function getServerSideProps({ req, res, query }) {
     req?.url?.includes('format=md');
 
   if (isMarkdown) {
-    const md = renderVerificationMethodologyMarkdown();
+    // The room counts state one live read (snapshot fallback), as /api/ai/facts does.
+    const md = await renderWithLiveVenueStats(renderVerificationMethodologyMarkdown);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
     res.write(md);
@@ -78,10 +82,12 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
 
-export default function VerificationMethodologyPage() {
+function VerificationMethodologyPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const { label: roomLabel, verified: verifiedCount } = useVenueStats();
   const title = 'Data Provenance And Verification Methodology';
   const description =
     'How Smarter.Poker Verifies Live Poker Room Schedules, Competitor Comparisons, Deterministic ICM And Equity Math, And Play-Credit Compliance.';
@@ -140,8 +146,8 @@ export default function VerificationMethodologyPage() {
               title={title}
               lead="Every Live Venue Profile, Software Comparison Matrix & GTO Calculation Verified Against Primary Sources & Zenodo DOIs."
               stats={[
-                { label: 'Listed Venues', value: `${VENUE_COUNT_LABEL} Rooms` },
-                { label: 'Verified Venues', value: `${VERIFIED_VENUE_COUNT} Rooms` },
+                { label: 'Listed Venues', value: `${roomLabel} Rooms` },
+                { label: 'Verified Venues', value: `${verifiedCount} Rooms` },
                 { label: 'Zenodo Deposits', value: '6 Archives' },
                 { label: 'CFR Precision', value: '<= 0.05% Pot' },
                 { label: 'Open License', value: 'CC BY 4.0' },
@@ -166,9 +172,9 @@ export default function VerificationMethodologyPage() {
               Our Live Discovery Hubs (<Link href="/hub/poker-near-me/venues" style={styles.link}>Poker Venues</Link>,{' '}
               <Link href="/hub/daily-tournaments" style={styles.link}>Daily Tournaments</Link>,{' '}
               <Link href="/hub/poker-series" style={styles.link}>Poker Series</Link>, And{' '}
-              <Link href="/hub/poker-tours" style={styles.link}>Poker Tours</Link>) List {VENUE_COUNT_LABEL} Licensed Casino Poker
+              <Link href="/hub/poker-tours" style={styles.link}>Poker Tours</Link>) List {roomLabel} Licensed Casino Poker
               Rooms And Cardrooms Across The United States. Each Record Stores Its Primary Operator Source, And{' '}
-              {VERIFIED_VENUE_COUNT} Carry A Recorded Verification Date.
+              {verifiedCount} Carry A Recorded Verification Date.
             </p>
           </section>
 
@@ -274,7 +280,7 @@ export default function VerificationMethodologyPage() {
             badgeType="research"
             badgeLabel="Data Provenance"
             badgeValue="Verified By Smarter.Poker"
-            summary={`Primary-Source Verification Rules For ${VENUE_COUNT_LABEL} Live Poker Rooms, Tournament Schedules, Software Comparisons, And Deterministic GTO Math.`}
+            summary={`Primary-Source Verification Rules For ${roomLabel} Live Poker Rooms, Tournament Schedules, Software Comparisons, And Deterministic GTO Math.`}
             slug="verification-methodology"
           />
 
@@ -321,3 +327,6 @@ const styles = {
   link: { color: '#00c6ff', textDecoration: 'underline' },
   compliance: { fontSize: 12, lineHeight: 1.6, color: '#7f8ca3', margin: '36px 0 0' },
 };
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(VerificationMethodologyPage);
