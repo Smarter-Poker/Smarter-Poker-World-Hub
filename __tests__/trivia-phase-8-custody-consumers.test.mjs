@@ -8,12 +8,12 @@ const ROOT = process.cwd();
 const read = path => readFileSync(join(ROOT, path), 'utf8');
 
 const NON_PVP = [
-    ['pages/hub/trivia/[mode].js', /useServerGradedRun\(mode, \{ accountId: resolvedAccountId \}\)/],
-    ['src/components/trivia/StrategyTrivia.jsx', /useServerGradedRun\(mode, \{[\s\S]*?accountId: userId/],
-    ['pages/hub/trivia/mixed.js', /useServerGradedRun\('mixed', \{ accountId: resolvedAccountId \}\)/],
-    ['pages/hub/trivia/endless.js', /useServerGradedRun\('endless', \{ accountId: resolvedAccountId \}\)/],
-    ['pages/hub/trivia/survival-game.js', /useServerGradedRun\('survival', \{ accountId: resolvedAccountId \}\)/],
-    ['pages/hub/trivia/time-attack.js', /useServerGradedRun\('time-attack', \{ accountId: resolvedAccountId \}\)/],
+    ['pages/hub/trivia/[mode].js', /useServerGradedRun\(mode, \{[\s\S]*?accountId: resolvedAccountId,[\s\S]*?accessTokenProvider: getAccessToken/],
+    ['src/components/trivia/StrategyTrivia.jsx', /useServerGradedRun\(mode, \{[\s\S]*?accountId: userId,[\s\S]*?accessTokenProvider: getAccessToken/],
+    ['pages/hub/trivia/mixed.js', /useServerGradedRun\('mixed', \{[\s\S]*?accountId: resolvedAccountId,[\s\S]*?accessTokenProvider: getAccessToken/],
+    ['pages/hub/trivia/endless.js', /useServerGradedRun\('endless', \{[\s\S]*?accountId: resolvedAccountId,[\s\S]*?accessTokenProvider: getAccessToken/],
+    ['pages/hub/trivia/survival-game.js', /useServerGradedRun\('survival', \{[\s\S]*?accountId: resolvedAccountId,[\s\S]*?accessTokenProvider: getAccessToken/],
+    ['pages/hub/trivia/time-attack.js', /useServerGradedRun\('time-attack', \{[\s\S]*?accountId: resolvedAccountId,[\s\S]*?accessTokenProvider: getAccessToken/],
 ];
 
 function defaultComponent(source, file) {

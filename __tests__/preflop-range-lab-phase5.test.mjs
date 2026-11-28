@@ -87,15 +87,20 @@ test('VIP checkout sends the server-owned plan key and is idempotent', () => {
        This test's own name says "and is idempotent"; the assertion under it was
        pinning the thing that was not. The pin follows the guarantee rather than
        the string: the key comes from the shared helper, and it is scoped to
-       this purchase so it cannot collide with another product's. */
-  assert.match(PAGE, /let checkoutRequestId = null/);
-  assert.match(PAGE, /checkoutRequestId = getOrCreateCommerceRequestId\(commerceIntent\)/);
-  assert.match(PAGE, /scope: 'preflop-vip-monthly'/);
-  assert.match(PAGE, /'X-Checkout-Request-ID': checkoutRequestId/);
-  assert.doesNotMatch(PAGE, /'X-Checkout-Request-ID': `preflop-vip-\$\{crypto\.randomUUID\(\)\}`/);
-  assert.match(PAGE, /items: \[\{ plan: 'monthly' \}\]/);
-  assert.doesNotMatch(PAGE, /NEXT_PUBLIC_STRIPE_VIP_PRICE_ID|price_vip_monthly/);
-  assert.match(PAGE, /if \(vipCheckoutRef\.current\) return;[\s\S]*vipCheckoutRef\.current = true/);
-  assert.match(PAGE, /disabled=\{vipCheckoutPending\}/);
-  assert.match(PAGE, /className="preflop-vip-notice" role="status"/);
+       this purchase so it cannot collide with another product's.
+
+       2026-11-28: the checkout moved with the Go VIP panel into
+       PreflopVipUpsell.jsx, loaded only for a confirmed non-VIP player, so
+       these pins read that module. */
+  const VIP = read('src/components/memory-games/PreflopVipUpsell.jsx');
+  assert.match(VIP, /let checkoutRequestId = null/);
+  assert.match(VIP, /checkoutRequestId = getOrCreateCommerceRequestId\(commerceIntent\)/);
+  assert.match(VIP, /scope: 'preflop-vip-monthly'/);
+  assert.match(VIP, /'X-Checkout-Request-ID': checkoutRequestId/);
+  assert.doesNotMatch(VIP, /'X-Checkout-Request-ID': `preflop-vip-\$\{crypto\.randomUUID\(\)\}`/);
+  assert.match(VIP, /items: \[\{ plan: 'monthly' \}\]/);
+  assert.doesNotMatch(VIP, /NEXT_PUBLIC_STRIPE_VIP_PRICE_ID|price_vip_monthly/);
+  assert.match(VIP, /if \(vipCheckoutRef\.current\) return;[\s\S]*vipCheckoutRef\.current = true/);
+  assert.match(VIP, /disabled=\{vipCheckoutPending\}/);
+  assert.match(VIP, /className="preflop-vip-notice" role="status"/);
 });

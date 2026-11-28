@@ -4,6 +4,8 @@ Dan, verbatim: "PREFLOP CHARTS NEEDS THE SAME #SMARTERDESIGN UPGRADE TO EVERY SI
 
 Preflop Charts (`/hub/preflop-charts`, also opened inside Club Arena's "+" tab) kept its image header but everything under it was the older console: hairline boxes, gold and violet kickers, a purple Smart Practice panel, pill-shaped gold and pink game buttons, emoji icons and the Orbitron face. It now uses the same vocabulary as Bankroll Manager, Training and Trivia (`docs/SMARTERDESIGN.md`, `styles/smarterdesign.css`).
 
+> **Correction (2026-11-28):** the note above that Preflop Charts is "also opened inside Club Arena's \"+\" tab" is wrong. Club Arena does not embed or open Preflop Charts. Its only reference is the Diamond Earn page (`src/pages/DiamondEarnPage.tsx` in the Club Arena repo), which links `/hub/training/preflop-charts`, the Training range browser, a different page. Checked in the Club Arena source on 2026-11-28.
+
 ## What changed
 
 - **One chrome layer**, `src/styles/worlds/preflop-smarterdesign.css`, loaded after `memory-games.css` and `styles/smarterdesign.css`: every surface sits in the `chrome-readout` nine-slice rim on ink navy, rows use `chrome-row`, readouts use `chrome-stat`, controls are steel keys and the selected or primary control is cobalt in `chrome-active-v2`. White titles in the condensed face, silver body, ice-blue kickers.

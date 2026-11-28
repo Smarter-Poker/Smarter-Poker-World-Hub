@@ -20,7 +20,7 @@
     "realtimeFiles": 7,
     "tests": 219,
     "markerCandidates": 409,
-    "possibleUnwiredFunctions": 524,
+    "possibleUnwiredFunctions": 525,
     "routeStateCells": 752,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -72158,8 +72158,16 @@
           "namedFunctionExpression": true
         },
         {
+          "name": "guardedRemoveAllChannels",
+          "line": 356,
+          "references": 1,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": true
+        },
+        {
           "name": "createHardenedSupabaseClient",
-          "line": 366,
+          "line": 381,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -72180,6 +72188,7 @@
         "guardedSubscribe",
         "guardedUnsubscribe",
         "guardedRemoveChannel",
+        "guardedRemoveAllChannels",
         "createHardenedSupabaseClient"
       ],
       "markers": [
@@ -124245,7 +124254,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/a-refused-websocket-never-crashes-the-app.law.test.mjs"
+      ]
     },
     {
       "file": "src/lib/poker/tournamentEquity.js",
@@ -133680,7 +133691,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/hub/diamond-store.js",
-          "pages/hub/memory-games.js"
+          "src/components/memory-games/PreflopVipUpsell.jsx"
         ]
       },
       {
@@ -135517,8 +135528,21 @@
       },
       {
         "file": "src/lib/realtimeTransportGuard.js",
+        "name": "guardedRemoveAllChannels",
+        "line": 356,
+        "references": 1,
+        "exported": false,
+        "defaultExport": false,
+        "namedFunctionExpression": true,
+        "disposition": "assigned-or-returned-function-expression",
+        "review": "accepted",
+        "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
+        "externalReferenceFiles": []
+      },
+      {
+        "file": "src/lib/realtimeTransportGuard.js",
         "name": "createHardenedSupabaseClient",
-        "line": 366,
+        "line": 381,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -136079,7 +136103,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/ClubShopPurchaseLedger.jsx",
           "src/components/store/ClubShopSalesAnalytics.jsx",
           "src/components/store/MerchStore.jsx",
@@ -136139,7 +136163,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/DiamondWalletModal.jsx",
           "src/components/store/MerchStore.jsx"
         ]
@@ -136160,7 +136184,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/MerchStore.jsx"
         ]
       },
@@ -146327,7 +146351,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/hub/diamond-store.js",
-          "pages/hub/memory-games.js"
+          "src/components/memory-games/PreflopVipUpsell.jsx"
         ]
       },
       {
@@ -148164,8 +148188,21 @@
       },
       {
         "file": "src/lib/realtimeTransportGuard.js",
+        "name": "guardedRemoveAllChannels",
+        "line": 356,
+        "references": 1,
+        "exported": false,
+        "defaultExport": false,
+        "namedFunctionExpression": true,
+        "disposition": "assigned-or-returned-function-expression",
+        "review": "accepted",
+        "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
+        "externalReferenceFiles": []
+      },
+      {
+        "file": "src/lib/realtimeTransportGuard.js",
         "name": "createHardenedSupabaseClient",
-        "line": 366,
+        "line": 381,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -148726,7 +148763,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/ClubShopPurchaseLedger.jsx",
           "src/components/store/ClubShopSalesAnalytics.jsx",
           "src/components/store/MerchStore.jsx",
@@ -148786,7 +148823,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/DiamondWalletModal.jsx",
           "src/components/store/MerchStore.jsx"
         ]
@@ -148807,7 +148844,7 @@
           "pages/hub/club-shop/[itemId].js",
           "pages/hub/diamond-store.js",
           "pages/hub/diamond-store/cart.js",
-          "pages/hub/memory-games.js",
+          "src/components/memory-games/PreflopVipUpsell.jsx",
           "src/components/store/MerchStore.jsx"
         ]
       },

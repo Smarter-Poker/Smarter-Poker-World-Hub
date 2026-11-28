@@ -23,6 +23,7 @@ export const DATA_SOURCES = Object.freeze([
   { key: 'segments', table: 'bankroll_segments', label: 'Starting Bankroll And Balances' },
   { key: 'staking_deals', table: 'staking_arrangements', label: 'Staking Deals' },
   { key: 'staking_sessions', table: 'staking_sessions', label: 'Staking Sessions', byDeal: true },
+  { key: 'staking_session_changes', table: 'staking_session_changes', label: 'Staking Links Kept For Restore' },
   { key: 'staking_share_links', table: 'staking_share_links', label: 'Staking Share Links', order: 'token' },
   { key: 'goals', table: 'bankroll_goals', label: 'Goals' },
   { key: 'rules', table: 'bankroll_rules', label: 'Bankroll Rules' },
@@ -248,11 +249,12 @@ export function buildZip(files, now = new Date()) {
  * before their deals, revisions before the entries they revise, the ledger
  * before trips and venues, alerts and venue memory before venues. Toke downs,
  * expenses and days go before their gigs. The ledger's edit history goes
- * after the ledger, because deleting a ledger row writes a history row.
+ * after the ledger, because deleting a ledger row writes a history row; so
+ * do the staking links kept for restore (a ledger delete can write those too).
  */
 export const DELETE_ORDER = Object.freeze([
   'rule_violations', 'staking_sessions', 'staking_share_links', 'staking_deals', 'receipts', 'w2g_forms',
-  'ledger_revisions', 'ledger', 'ledger_changes',
+  'ledger_revisions', 'ledger', 'ledger_changes', 'staking_session_changes',
   'toke_downs', 'toke_expenses', 'toke_gig_days', 'toke_gigs',
   'dealer_documents', 'dealer_calendar',
   'alerts', 'venue_memory', 'venue_visits',
