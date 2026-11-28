@@ -1090,6 +1090,7 @@ import './an-internal-link-reaches-a-page.law.test.mjs';
 import './preflop-vip-upsell-loads-on-demand.law.test.mjs';
 import './every-internal-link-reaches-a-page-before-merge.law.test.mjs';
 import './preflop-guest-save-prompt.law.test.mjs';
+import './gto-chart-study-is-awarded.law.test.mjs';
 import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
 import './the-build-compiles-in-a-worker.law.test.mjs';
