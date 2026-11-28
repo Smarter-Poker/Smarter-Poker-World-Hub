@@ -145,7 +145,7 @@ test.describe('Phase 5 Video Library Channels', () => {
     expect(following).toBe(false);
     await geometry(page);
   });
-  test('Live Now reflects active, ended and failed provider reads and recovers explicitly', async ({ page }) => {
+  test('Live Now reflects active, ended and failed provider reads without Refresh Live Status button', async ({ page }) => {
     let outcome: 'active' | 'ended' | 'error' = 'active';
     await page.route('**/api/video-library/live**', route => route.fulfill({ status: outcome === 'error' ? 503 : 200, contentType: 'application/json', body: JSON.stringify(outcome === 'error' ? { success: false } : livePayload(outcome === 'active' ? [live] : [])) }));
     await page.goto(PATH, { waitUntil: 'commit' });
@@ -154,16 +154,17 @@ test.describe('Phase 5 Video Library Channels', () => {
     await expect(watch).toHaveAttribute('href', live.watchUrl);
     await expect(watch).toHaveAttribute('target', '_blank');
     await expect(row.getByRole('link', { name: NAME, exact: true })).toHaveAttribute('href', PATH);
+    await expect(row.getByRole('button', { name: 'Refresh Live Status', exact: true })).toHaveCount(0);
     outcome = 'ended';
-    await row.getByRole('button', { name: 'Refresh Live Status', exact: true }).click();
+    await page.reload({ waitUntil: 'commit' });
     await expect(watch).toHaveCount(0);
     await expect(row.getByText('No Verified Live Streams Right Now.', { exact: true })).toBeVisible();
     outcome = 'error';
-    await row.getByRole('button', { name: 'Refresh Live Status', exact: true }).click();
-    await expect(row.getByRole('alert')).toHaveText('Live Status Is Temporarily Unavailable. Try Refreshing.');
+    await page.reload({ waitUntil: 'commit' });
+    await expect(row.getByRole('alert')).toHaveText('Live Status Is Temporarily Unavailable.');
     await expect(watch).toHaveCount(0);
     outcome = 'active';
-    await row.getByRole('button', { name: 'Refresh Live Status', exact: true }).click();
+    await page.reload({ waitUntil: 'commit' });
     await expect(watch).toBeVisible();
     await geometry(page);
   });

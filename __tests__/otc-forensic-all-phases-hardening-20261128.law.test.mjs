@@ -305,7 +305,7 @@ test('FORENSIC LAW F4: pages/hub/verify-phone.js appends ?unlocked=1 and describ
     '../../src/engine/EventBus': { busEmit: () => {} },
     '../../src/lib/clubInvite': { fetchPendingJoinPath: async () => null, isSafeRelativePath: () => true, safeClubArenaPath: (p) => p },
     '../../src/lib/sms/codeDelivery.mjs': { codeNotDeliveredMessage: () => '' },
-    '../../src/lib/promoCampaigns/promoSignupToken.mjs': {
+    '../../src/lib/promoCampaigns/promoSignupStorage.mjs': {
       cleanPromoTokenShape: () => null,
       clearPendingPromoSignupToken: () => {},
       getOrCreateClubArenaDeviceId: () => '',

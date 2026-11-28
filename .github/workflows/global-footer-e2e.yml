@@ -183,9 +183,9 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
-      # Mobile performance budget: all thirteen non-Social World roots at
-      # 375px against scripts/ci/mobile-budget.json.
-      - name: Mobile performance budget (thirteen World roots)
+      # Mobile performance budget: the twelve non-Social World roots and the
+      # Equity Calculator at 375px against scripts/ci/mobile-budget.json.
+      - name: Mobile performance budget (twelve World roots and the Equity Calculator)
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
         run: npx playwright test e2e/mobile-budget.spec.ts --project=mobile-budget --workers=2
         env:

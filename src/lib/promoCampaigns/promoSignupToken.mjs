@@ -16,89 +16,29 @@
  *      Organic signups carry no valid `pt` token and therefore never receive the
  *      25 promotional chips.
  */
+// Server only: browser code imports ./promoSignupStorage.mjs instead, because
+// this Node `crypto` import costs a browser bundle crypto-browserify and
+// stream-browserify (about 122 KB).
 import crypto from 'crypto';
 
-export const PROMO_SIGNUP_STORAGE_KEY = 'sp_promo_signup_token';
-export const CLUB_ARENA_DEVICE_ID_KEY = 'ca_device_id';
-export const PROMO_SIGNUP_CAMPAIGN_ID = 'sp_promo_20261123';
-export const DEFAULT_PROMO_TOKEN_TTL_DAYS = 90;
-export const KINGS_CLUB_JOIN_PATH = '/hub/club-arena/?join=25450';
-
-const TOKEN_SHAPE_RE = /^[A-Za-z0-9_-]{8,256}\.[A-Za-z0-9_-]{16,128}$/;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-let memoryDeviceId = null;
-
-export function isValidDeviceUuid(raw) {
-    return typeof raw === 'string' && UUID_RE.test(raw.trim().toLowerCase());
-}
-
-function generateDeviceUuid() {
-    const webCrypto = globalThis.crypto;
-    if (webCrypto && typeof webCrypto.randomUUID === 'function') {
-        return webCrypto.randomUUID().toLowerCase();
-    }
-    const bytes = crypto.randomBytes(16);
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    const hex = bytes.toString('hex');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-/**
- * Return or create the persistent `ca_device_id` UUID shared with Club Arena's
- * `src/lib/deviceSighting.ts` on the same `https://smarter.poker` origin so
- * `fn_ca_signup_promo_claim_identity` enforces 1 promo grant per physical install.
- */
-export function getOrCreateClubArenaDeviceId(storage = typeof window !== 'undefined' ? window.localStorage : null) {
-    try {
-        const stored = storage ? storage.getItem(CLUB_ARENA_DEVICE_ID_KEY) : null;
-        if (stored && UUID_RE.test(stored.trim().toLowerCase())) {
-            return stored.trim().toLowerCase();
-        }
-        const id = memoryDeviceId || generateDeviceUuid();
-        if (storage) storage.setItem(CLUB_ARENA_DEVICE_ID_KEY, id);
-        memoryDeviceId = id;
-        return id;
-    } catch {
-        if (!memoryDeviceId) memoryDeviceId = generateDeviceUuid();
-        return memoryDeviceId;
-    }
-}
-
-export function cleanPromoTokenShape(raw) {
-    const value = typeof raw === 'string' ? raw.trim() : '';
-    return TOKEN_SHAPE_RE.test(value) ? value : null;
-}
-
-export function rememberPromoSignupToken(raw, storage = typeof window !== 'undefined' ? window.localStorage : null) {
-    const token = cleanPromoTokenShape(raw);
-    if (!token || !storage) return null;
-    try {
-        storage.setItem(PROMO_SIGNUP_STORAGE_KEY, token);
-    } catch {
-        /* private browsing: query string / user_metadata still carries it */
-    }
-    return token;
-}
-
-export function readPendingPromoSignupToken(storage = typeof window !== 'undefined' ? window.localStorage : null) {
-    if (!storage) return null;
-    try {
-        return cleanPromoTokenShape(storage.getItem(PROMO_SIGNUP_STORAGE_KEY));
-    } catch {
-        return null;
-    }
-}
-
-export function clearPendingPromoSignupToken(storage = typeof window !== 'undefined' ? window.localStorage : null) {
-    if (!storage) return;
-    try {
-        storage.removeItem(PROMO_SIGNUP_STORAGE_KEY);
-    } catch {
-        /* ignore */
-    }
-}
+export {
+    PROMO_SIGNUP_STORAGE_KEY,
+    CLUB_ARENA_DEVICE_ID_KEY,
+    PROMO_SIGNUP_CAMPAIGN_ID,
+    DEFAULT_PROMO_TOKEN_TTL_DAYS,
+    KINGS_CLUB_JOIN_PATH,
+    isValidDeviceUuid,
+    getOrCreateClubArenaDeviceId,
+    cleanPromoTokenShape,
+    rememberPromoSignupToken,
+    readPendingPromoSignupToken,
+    clearPendingPromoSignupToken,
+} from './promoSignupStorage.mjs';
+import {
+    PROMO_SIGNUP_CAMPAIGN_ID,
+    DEFAULT_PROMO_TOKEN_TTL_DAYS,
+    KINGS_CLUB_JOIN_PATH,
+} from './promoSignupStorage.mjs';
 
 function promoTokenSecret(explicitSecret) {
     if (typeof explicitSecret === 'string' && explicitSecret.trim()) {

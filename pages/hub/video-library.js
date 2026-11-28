@@ -2138,6 +2138,7 @@ export default function VideoLibraryPage() {
                                 <button
                                     type="button"
                                     key={source.id}
+                                    data-source-id={source.id}
                                     className={`vl-source-button${isActive ? ' is-active' : ''}`}
                                     aria-label={`Show videos from ${source.name}`}
                                     aria-pressed={isActive}
