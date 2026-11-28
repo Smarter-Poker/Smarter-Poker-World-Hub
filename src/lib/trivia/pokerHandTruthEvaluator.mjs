@@ -907,7 +907,7 @@ export function evaluateHandTruth(heroHand, boardInfo) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const VILLAIN_OR_HYPOTHETICAL_PREFIX_RE =
-    /(?:\b(?:opponent(?:'s)?|villain(?:'s)?|defender(?:'s)?|caller(?:'s)?|raiser(?:'s)?|aggressor(?:'s)?|their|his|her|ranges?|against|vs\.?|versus|facing|beats?|beating|loses?\s+to|beaten\s+by|dominated\s+by|protect(?:s|ing)?\s+against|charge(?:s|ing)?|deny(?:ing)?|block(?:s|ing)?|unblock(?:s|ing)?|blockers?\s+to|lack(?:s|ing)?\s+(?:a\s+|any\s+)?blockers?\s+to|fear(?:s|ing)?|vulnerable\s+to|like|such\s+as|including|containing|represents?|representing|polarized|capped|possible|potential|could\s+have|might\s+have|may\s+have|who\s+(?:may|might|could|can|will)\s+(?:call|raise|shove|bet|have|hold)\s+with|if\s+(?:villain|opponent|he|she|they)|when\s+(?:villain|opponent|they)|not\s+an?|no|without\s+an?|misses?|missed|missing|avoid\s+overbetting|fold\s+out\s+better\s+hands?\s+like|value\s+hands?\s+like|value\s+from|strong(?:er)?\s+hands?\s+like|draw(?:s)?\s+like|board\s+with|flop\s+with|texture\s+with|dry\s+with|wet\s+with|called\s+by)\b[^.!?;:]{0,48}$)/i;
+    /(?:\b(?:opponent(?:'s)?|villain(?:'s)?|defender(?:'s)?|caller(?:'s)?|raiser(?:'s)?|aggressor(?:'s)?|their|his|her|ranges?|against|vs\.?|versus|facing|beats?|beating|loses?\s+to|beaten\s+by|dominated\s+by|protect(?:s|ing)?\s+against|charge(?:s|ing)?|deny(?:ing)?|block(?:s|ing)?|unblock(?:s|ing)?|blockers?\s+to|lack(?:s|ing)?\s+(?:a\s+|any\s+)?blockers?\s+to|fear(?:s|ing)?|vulnerable\s+to|like|such\s+as|including|containing|represents?|representing|polarized|capped|possible|potential|could\s+have|might\s+have|may\s+have|who\s+(?:may|might|could|can|will)\s+(?:call|raise|shove|bet|have|hold)\s+with|if\s+(?:villain|opponent|he|she|they)|when\s+(?:villain|opponent|they)|not\s+an?|no|without\s+an?|misses?|missed|missing|avoid\s+overbetting|fold\s+out\s+better\s+hands?\s+like|value\s+hands?\s+like|value\s+from|strong(?:er)?\s+hands?\s+like|draw(?:s)?\s+like|board\s+with|(?<!calling\s+the\s+|betting\s+the\s+|raising\s+the\s+|checking\s+the\s+|floating\s+the\s+)flop\s+with|texture\s+with|dry\s+with|wet\s+with|called\s+by)\b[^.!?;:]{0,48}$)/i;
 
 const FUTURE_OR_OUTS_PREFIX_RE =
     /(?:\b(?:to\s+(?:potentially\s+|possibly\s+|likely\s+)?(?:hit|make|complete|form|improve\s+to)|improve\s+to|improves?\s+to|outs?\s+(?:\([^)]+\)\s+)?(?:to|for)|draw(?:ing)?\s+to|chase|chasing|chance\s+to\s+(?:hit|make)|equity\s+to\s+(?:hit|make)|odds\s+to\s+(?:hit|make)|hoping\s+to\s+(?:hit|make)|need(?:s|ing)?\s+to\s+(?:hit|make)|could\s+(?:hit|make|improve\s+to)|can\s+(?:hit|make|improve\s+to)|if\s+(?:you|hero)\s+(?:hit|make)|when\s+(?:you|hero)\s+(?:hit|make)|for\s+(?:a\s+|the\s+)?(?:top\s+pair|set|straight|flush))\s*(?:a\s+|an\s+|the\s+|your\s+)?$)/i;
@@ -1298,14 +1298,189 @@ function checkStructureAndSync(q) {
 }
 
 /**
+ * Check if the correct option or explanation claims a specific card (e.g. `Jh`,
+ * `Th`, `As`, `6s`, `J♥`) blocks sets or two pair when that card's rank does NOT
+ * actually appear on the dealt board.
+ */
+export function checkBlockerNotOnBoard(q, boardInfo) {
+    if (!boardInfo || !Array.isArray(boardInfo.cards) || boardInfo.cards.length < 3) {
+        return [];
+    }
+    const defects = [];
+    const boardRanks = new Set(boardInfo.cards.map((c) => c.rank));
+    const boardLabel = boardInfo.cards.map((c) => c.code).join(' ');
+    const correctOpt = Array.isArray(q?.options) ? String(q.options[q.correct_index] || '') : '';
+    const expText = String(q?.explanation || '');
+    const sources = [correctOpt, expText].filter(Boolean);
+
+    const exactCardTokenRe = new RegExp(EXACT_CARD_SRC);
+    const blockerRe = new RegExp(
+        `(?<![A-Za-z0-9♠♣♥♦])(10|[AKQJT2-9])([shdc♠♣♥♦])(?![A-Za-z0-9♠♣♥♦])([^.!?;]{0,24}?)\\b[Bb]locks?\\b([^.!?;]{0,52}?)\\b(?:[Ss]ets?|[Tt]wo[- ]?[Pp]air)\\b`,
+        'g'
+    );
+
+    for (const src of sources) {
+        blockerRe.lastIndex = 0;
+        let m;
+        while ((m = blockerRe.exec(src)) !== null) {
+            const rawRank = m[1];
+            const rawSuit = m[2];
+            const gapBeforeBlocks = m[3] || '';
+            // If another exact card appears closer to "blocks", let that match speak for itself
+            if (exactCardTokenRe.test(gapBeforeBlocks)) continue;
+            // Skip negated claims ("does not block", "doesn't block", "never blocks", "unblocks")
+            if (/\b(?:not|never|cannot|can't|doesn't|don't|fails?\s+to)\s*$/i.test(gapBeforeBlocks)) continue;
+            if (/\bun$/i.test(gapBeforeBlocks)) continue;
+
+            const rank = normalizeRankChar(rawRank);
+            if (!rank) continue;
+            if (!boardRanks.has(rank)) {
+                const cardLabel = `${rawRank}${rawSuit}`;
+                defects.push(
+                    `BLOCKER_NOT_ON_BOARD: Claims ${cardLabel} blocks sets or two pair on ${boardLabel}, but rank ${rank} does not appear on the board`
+                );
+            }
+        }
+    }
+
+    return defects;
+}
+
+/**
+ * Check for arbitrary mixed-frequency percentage options in strategy categories
+ * (e.g. >=3 options that are bare percentage-frequency variations of an action
+ * like `Check-call 40% / 50% / 60% of the time`, or claiming Hero is indifferent
+ * between check-calling and check-folding when holding an 8+ out OESD/flush draw).
+ */
+export function checkArbitraryMixedFreqOptions(q, heroHand, boardInfo, handTruth) {
+    const defects = [];
+    const qText = String(q?.question || '');
+    const opts = Array.isArray(q?.options) ? q.options.map((o) => String(o || '').trim()) : [];
+    const correctOpt = Number.isInteger(q?.correct_index) ? String(opts[q.correct_index] || '') : '';
+
+    // 1. Indifference hallucination with an 8+ out straight draw or flush draw
+    if (
+        handTruth &&
+        boardInfo &&
+        (boardInfo.street === 'flop' || boardInfo.street === 'turn')
+    ) {
+        const straightOuts = handTruth.straightDraw?.outs || 0;
+        const flushOuts = handTruth.flushState?.flushOuts || 0;
+        const combinedOuts = handTruth.drawOuts?.combinedOuts || 0;
+        const bestDrawOuts = Math.max(straightOuts, flushOuts, combinedOuts);
+
+        if (bestDrawOuts >= 8) {
+            const indiffText = `${qText} ${correctOpt}`;
+            if (/\bindifferent\s+between\s+(?:check-?)?(?:calling|folding)\s+and\s+(?:check-?)?(?:folding|calling)\b/i.test(indiffText)) {
+                const boardLabel = boardInfo.cards.map((c) => c.code).join(' ');
+                defects.push(
+                    `ARBITRARY_MIXED_FREQ_OPTIONS: Claims Hero is indifferent between calling and folding while holding an ${bestDrawOuts}-out draw (${heroHand?.raw || 'draw'} on ${boardLabel})`
+                );
+            }
+        }
+    }
+
+    // 2. >=3 options are bare percentage-frequency action variations (not pot sizing or pure MDF/pot-odds math)
+    if (opts.length === 4) {
+        const hasContext =
+            Boolean(heroHand) ||
+            (boardInfo && boardInfo.cards.length >= 3) ||
+            /\b(?:flop|turn|river|c-?bet|check-?call|check-?raise|mixed\s+strategy|mixed\s+defense|mixed\s+betting)\b/i.test(qText);
+
+        const asksPureMathFormula =
+            /\b(?:MDF|minimum\s+defense\s+frequency|pot\s+odds|required\s+equity|minimum\s+equity|breakeven|break-?even|alpha)\b/i.test(qText) &&
+            !/\b(?:mixed\s+defense|mixed\s+strategy|mixed\s+betting|exploitative|exploit|overfolds?|under-?folds?|under-?bluffs?|indifferent)\b/i.test(qText);
+
+        if (hasContext && !asksPureMathFormula) {
+            const actionFreqRe =
+                /\b(?:check-?call|check-?raise|check-?fold|c-?bet|bet|barrel|call|fold|raise|shove|jam|defend|bluff|continue)\b[^.?!]{0,28}?\b\d+(?:\.\d+)?\s*(?:%|percent\b)/i;
+            const bareRangeFreqRe =
+                /^\s*\d+(?:\.\d+)?\s*(?:%|percent\b)\s*(?:of\s+(?:your\s+|the\s+)?(?:range|hands|time|continuing\s+range))?\s*$/i;
+            const potSizingRe = /\b\d+(?:\.\d+)?\s*(?:%|percent\b)\s*(?:of\s+(?:the\s+)?)?pot\b/i;
+            const pureMathOptRe = /\b(?:MDF\s+is|\d+(?:\.\d+)?\s*%\s+equity|pot\s+odds)\b/i;
+
+            const freqOptions = opts.filter((opt) => {
+                const pctMatch = opt.match(/\b(\d+(?:\.\d+)?)\s*(?:%|percent\b)/i);
+                if (!pctMatch) return false;
+                const pctVal = parseFloat(pctMatch[1]);
+                if (!Number.isFinite(pctVal) || pctVal <= 0 || pctVal >= 100) return false;
+                if (potSizingRe.test(opt)) return false;
+                if (pureMathOptRe.test(opt)) return false;
+                return actionFreqRe.test(opt) || bareRangeFreqRe.test(opt);
+            });
+
+            if (freqOptions.length >= 3) {
+                defects.push(
+                    `ARBITRARY_MIXED_FREQ_OPTIONS: ${freqOptions.length} options are arbitrary percentage-frequency action variations`
+                );
+            }
+        }
+    }
+
+    return defects;
+}
+
+/**
+ * Analyze whether a question exhibits a severe answer-length giveaway where the
+ * correct option is both > 2.0x the average distractor length AND > 55 chars.
+ */
+export function analyzeAnswerLengthGiveaway(q) {
+    if (!q || !Array.isArray(q.options) || q.options.length !== 4) {
+        return {
+            flagged: false,
+            code: null,
+            correctLength: 0,
+            avgDistractorLength: 0,
+            ratio: 0,
+        };
+    }
+    const idx = q.correct_index;
+    if (typeof idx !== 'number' || !Number.isInteger(idx) || idx < 0 || idx > 3) {
+        return {
+            flagged: false,
+            code: null,
+            correctLength: 0,
+            avgDistractorLength: 0,
+            ratio: 0,
+        };
+    }
+
+    const trimmed = q.options.map((o) => String(o || '').trim());
+    const correctLength = trimmed[idx].length;
+    const distractorLengths = trimmed.filter((_, i) => i !== idx).map((o) => o.length);
+    const avgDistractorLength =
+        distractorLengths.reduce((sum, len) => sum + len, 0) / distractorLengths.length;
+    const ratio = avgDistractorLength > 0 ? correctLength / avgDistractorLength : 0;
+    const flagged = correctLength > 55 && avgDistractorLength > 0 && correctLength > 2.0 * avgDistractorLength;
+
+    return {
+        flagged,
+        code: flagged ? 'SEVERE_ANSWER_LENGTH_GIVEAWAY' : null,
+        correctLength,
+        avgDistractorLength,
+        ratio,
+    };
+}
+
+/**
+ * Advisory helper returning true when the correct option is a severe length
+ * giveaway (> 2.0x average distractor length AND > 55 characters).
+ */
+export function hasSevereLengthGiveaway(q) {
+    return analyzeAnswerLengthGiveaway(q).flagged;
+}
+
+/**
  * Evaluate a Trivia question for deterministic poker hand-truth, draw/outs,
- * board-texture, duplicate-card, GTO donk-bet, SYNC, and postflop-context truth.
+ * board-texture, duplicate-card, blocker-on-board, arbitrary mixed-frequency,
+ * GTO donk-bet, SYNC, and postflop-context truth.
  *
  * @param {object} q - Question object `{ question, options, correct_index, explanation, category }`
- * @returns {{ valid: boolean, defects: string[], details: object }}
+ * @returns {{ valid: boolean, defects: string[], advisories: string[], details: object }}
  */
 export function evaluatePokerQuestionTruth(q) {
     const defects = [];
+    const advisories = [];
     const qText = String(q?.question || '');
     const correctOpt = Array.isArray(q?.options) ? String(q.options[q.correct_index] || '') : '';
     const expText = String(q?.explanation || '');
@@ -1314,6 +1489,14 @@ export function evaluatePokerQuestionTruth(q) {
 
     // 0. Structure & SYNC checks (applies to ALL categories)
     defects.push(...checkStructureAndSync(q));
+
+    // 0b. Advisory severe answer-length giveaway check (applies to ALL categories)
+    const lengthGiveaway = analyzeAnswerLengthGiveaway(q);
+    if (lengthGiveaway.flagged) {
+        advisories.push(
+            `SEVERE_ANSWER_LENGTH_GIVEAWAY: Correct option (${lengthGiveaway.correctLength} chars) is ${lengthGiveaway.ratio.toFixed(2)}x average distractor length (${lengthGiveaway.avgDistractorLength.toFixed(1)} chars)`
+        );
+    }
 
     // 1. Parse Hero hand & Board cards
     const heroHand = extractHeroHand(qText);
@@ -1325,6 +1508,11 @@ export function evaluatePokerQuestionTruth(q) {
     const duplicateCards = findDuplicateDealtCards(heroHand?.cards || [], boardInfo.cards);
     if (duplicateCards.length > 0) {
         defects.push(`DUP_CARD: Duplicate dealt card(s) detected: ${duplicateCards.join(', ')}`);
+    }
+
+    // 2b. Blocker-not-on-board check (specific card claimed to block sets/two-pair must appear on board)
+    if (boardInfo.cards.length >= 3) {
+        defects.push(...checkBlockerNotOnBoard(q, boardInfo));
     }
 
     // 3 & 4. Street-aware Deterministic Made-Hand & Draw Verification
@@ -1409,6 +1597,8 @@ export function evaluatePokerQuestionTruth(q) {
         const donkDefect = checkDryBoardDonkBetHallucination(q, boardInfo, texture);
         if (donkDefect) defects.push(donkDefect);
 
+        defects.push(...checkArbitraryMixedFreqOptions(q, heroHand, boardInfo, handTruth));
+
         // Missing critical context: currently facing an unsized postflop bet with neither bet size nor pot size
         const isPostflop = boardInfo.cards.length >= 3 || /\b(?:on\s+the\s+(?:flop|turn|river)|flop\s+(?:is|comes))\b/i.test(qText);
         if (isPostflop) {
@@ -1435,16 +1625,19 @@ export function evaluatePokerQuestionTruth(q) {
 
     // Deduplicate identical defect strings
     const uniqueDefects = [...new Set(defects)];
+    const uniqueAdvisories = [...new Set(advisories)];
 
     return {
         valid: uniqueDefects.length === 0,
         defects: uniqueDefects,
+        advisories: uniqueAdvisories,
         details: {
             heroHand,
             board: boardInfo,
             texture,
             handTruth,
             duplicateCards,
+            lengthGiveaway,
         },
     };
 }

@@ -159,6 +159,8 @@ export default function TriviaResultSummaryCard({
     subtitleNote = null,
     flawless = false,
     cashedOut = false,
+    dailyRank = null,
+    beatPercentile = null,
     children = null,
 }) {
     const gradientId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -321,6 +323,21 @@ export default function TriviaResultSummaryCard({
     }
 
     const showVerifiedPill = !settlementPending && Boolean(verifiedLabel) && !shownInTiles.has('status');
+    const dailyRankNum = dailyRank !== null && dailyRank !== undefined
+        && Number.isFinite(Number(dailyRank)) && Number(dailyRank) >= 1
+        ? Math.floor(Number(dailyRank))
+        : null;
+    const beatPctNum = beatPercentile !== null && beatPercentile !== undefined
+        && Number.isFinite(Number(beatPercentile)) && Number(beatPercentile) >= 0 && Number(beatPercentile) <= 100
+        ? Math.round(Number(beatPercentile))
+        : null;
+    const dailyPercentileLabel = !settlementPending && (dailyRankNum !== null || beatPctNum !== null)
+        ? (dailyRankNum !== null && beatPctNum !== null
+            ? `Rank #${formatTriviaDisplayNumber(dailyRankNum)} Today \u2022 Beat ${beatPctNum}%`
+            : dailyRankNum !== null
+                ? `Rank #${formatTriviaDisplayNumber(dailyRankNum)} Today`
+                : `Beat ${beatPctNum}% Today`)
+        : null;
 
     return (
         <section
@@ -352,6 +369,11 @@ export default function TriviaResultSummaryCard({
                         ) : null}
                         {!settlementPending && beatPersonalBest ? (
                             <span className={styles.bestBadge}>New Personal Best</span>
+                        ) : null}
+                        {dailyPercentileLabel ? (
+                            <span className={styles.dailyPercentileBadge} data-daily-percentile="true">
+                                {dailyPercentileLabel}
+                            </span>
                         ) : null}
                     </div>
                     <h2 className={styles.headline}>{tierInfo.headline}</h2>

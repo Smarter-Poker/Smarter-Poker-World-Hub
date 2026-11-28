@@ -122,6 +122,7 @@ export default function EndlessModePage() {
         autoResumeOnVisible: false,
     });
     const [streak, setStreak] = useState(0);
+    const [hotStreak, setHotStreak] = useState(0);
     const [diamondsEarned, setDiamondsEarned] = useState(0);
     // Misses this run (wrong answers + timeouts). The third one ends the game.
     const [misses, setMisses] = useState(0);
@@ -211,6 +212,7 @@ export default function EndlessModePage() {
     const [screenShake, setScreenShake] = useState(false);
     const [isPaused, setIsPaused] = useState(false); // Visibility-based pause
     const heartbeatIntervalRef = useRef(null);
+    const lastHeartbeatTickRef = useRef(null);
 
     useEffect(() => {
         if (!authLoading) return;
@@ -289,6 +291,7 @@ export default function EndlessModePage() {
             setSaveErrorPayload(null);
             setActionError(null);
             setStreak(0);
+            setHotStreak(0);
             setDiamondsEarned(0);
             setMisses(0);
             setLifelinesUsedThisGame(0);
@@ -590,6 +593,7 @@ export default function EndlessModePage() {
             missesRef.current = projection.wrongCount;
             currentIndexRef.current = Math.min(projection.questionIndex, Math.max(0, resumedQuestions.length - 1));
             setStreak(projection.correctCount);
+            setHotStreak(0);
             setDiamondsEarned(projection.correctCount);
             setMisses(projection.wrongCount);
             setCurrentIndex(currentIndexRef.current);
@@ -712,6 +716,7 @@ export default function EndlessModePage() {
         setIsPaused(false);
         setGameState('playing');
         setStreak(0);
+        setHotStreak(0);
         setDiamondsEarned(0);
         setMisses(0);
         setCurrentIndex(0);
@@ -788,6 +793,18 @@ export default function EndlessModePage() {
             closeHeartbeatAudio();
         };
     }, [timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings, reduceMotion]);
+
+    // Rising 5-second Millionaire heartbeat pulse (independent of visual motion preference)
+    useEffect(() => {
+        if (gameState !== 'playing' || isPaused || !timer.isTimerRunning || trivia.showResult || timer.timeLeft <= 0) {
+            lastHeartbeatTickRef.current = null;
+            return;
+        }
+        if (timer.timeLeft <= 5 && lastHeartbeatTickRef.current !== timer.timeLeft) {
+            lastHeartbeatTickRef.current = timer.timeLeft;
+            triviaAudio.clockHeartbeatTick(timer.timeLeft);
+        }
+    }, [gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft]);
 
     // Handle timeout - one miss, not instant game over. The timeout is
     // recorded server-side as a skip (displayIndex -1), which session-answer
@@ -1106,6 +1123,7 @@ export default function EndlessModePage() {
             const nextStreak = streakRef.current + 1;
             setDiamondsEarned(prev => { const next = prev + 1; diamondsEarnedRef.current = next; return next; });
             setStreak(prev => { const next = prev + 1; streakRef.current = next; return next; });
+            setHotStreak(prev => prev + 1);
             if (nextStreak > 0 && nextStreak % 5 === 0) {
                 triviaAudio.milestoneFanfare();
                 triggerTriviaHaptic('streak');
@@ -1128,6 +1146,7 @@ export default function EndlessModePage() {
                 : missesRef.current + 1;
             missesRef.current = missCount;
             setMisses(missCount);
+            setHotStreak(0);
             triviaAudio.dramaticRevealWrong();
             triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(streakRef.current);
@@ -1639,7 +1658,7 @@ export default function EndlessModePage() {
                                             {settings.timerEnabled !== false && (
                                                 <div className="trivia-challenge-stat">
                                                     <dt>Time</dt>
-                                                    <dd aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
+                                                    <dd className={timer.timeLeft <= 5 && timer.timeLeft > 0 ? 'trivia-clock-urgent' : undefined} aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
                                                 </div>
                                             )}
                                         </dl>
@@ -1653,6 +1672,15 @@ export default function EndlessModePage() {
                                                 aria-controls="endless-game-settings"
                                             >
                                                 {showSettingsPanel ? 'Close Settings' : 'Game Settings'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="trivia-challenge-action trivia-sound-toggle"
+                                                onClick={() => triviaAudio.toggleMute()}
+                                                aria-label={settings.audio ? 'Turn Sound Off' : 'Turn Sound On'}
+                                                aria-pressed={!settings.audio}
+                                            >
+                                                {settings.audio ? 'Sound On' : 'Sound Off'}
                                             </button>
                                             {lifelinesUsedThisGame > 0 && (
                                                 <span className="trivia-challenge-note">
@@ -1739,6 +1767,7 @@ export default function EndlessModePage() {
                                             <TriviaQuestionProgress
                                                 total={questions.length}
                                                 currentIndex={currentIndex}
+                                                streak={hotStreak}
                                                 label={`Question ${currentIndex + 1} Of ${questions.length}`}
                                             />
                                         </div>

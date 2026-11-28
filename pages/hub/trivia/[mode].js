@@ -1636,6 +1636,46 @@ export default function TriviaModePage() {
     const needsDiamonds = typeof error === 'string' && /Diamonds/.test(error);
     const backToTrivia = { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') };
     const showPlayAgain = gameState === 'results' && result && (mode === 'arcade' || mode !== 'daily');
+
+    let resultDailyRank = null;
+    let resultBeatPercentile = null;
+    if (gameState === 'results' && result) {
+        if (mode === 'daily' && Array.isArray(dailyLeaderboard) && dailyLeaderboard.length > 0) {
+            const selfIdx = userId ? dailyLeaderboard.findIndex((entry) => entry?.userId === userId) : -1;
+            if (selfIdx >= 0) {
+                resultDailyRank = selfIdx + 1;
+                if (dailyLeaderboard.length >= 2) {
+                    resultBeatPercentile = Math.min(
+                        99,
+                        Math.max(0, Math.round(((dailyLeaderboard.length - 1 - selfIdx) / (dailyLeaderboard.length - 1)) * 100)),
+                    );
+                }
+            } else if (dailyLeaderboard.length >= 2 && Number(result.totalQuestions) > 0) {
+                const roundAcc = Math.round(((Number(result.correctCount) || 0) / Number(result.totalQuestions)) * 100);
+                const beaten = dailyLeaderboard.filter((entry) => (Number(entry?.accuracy) || 0) < roundAcc).length;
+                const above = dailyLeaderboard.filter((entry) => (Number(entry?.accuracy) || 0) > roundAcc).length;
+                resultDailyRank = above + 1;
+                resultBeatPercentile = Math.min(99, Math.max(0, Math.round((beaten / dailyLeaderboard.length) * 100)));
+            }
+        } else if (mode === 'arcade' && Array.isArray(leaderboard) && leaderboard.length > 0) {
+            const selfIdx = userId ? leaderboard.findIndex((entry) => entry?.user_id === userId) : -1;
+            if (selfIdx >= 0) {
+                resultDailyRank = selfIdx + 1;
+                if (leaderboard.length >= 2) {
+                    resultBeatPercentile = Math.min(
+                        99,
+                        Math.max(0, Math.round(((leaderboard.length - 1 - selfIdx) / (leaderboard.length - 1)) * 100)),
+                    );
+                }
+            } else if (leaderboard.length >= 2) {
+                const runScore = Number(result.score ?? result.correctCount) || 0;
+                const beaten = leaderboard.filter((entry) => (Number(entry?.score) || 0) < runScore).length;
+                const above = leaderboard.filter((entry) => (Number(entry?.score) || 0) > runScore).length;
+                resultDailyRank = above + 1;
+                resultBeatPercentile = Math.min(99, Math.max(0, Math.round((beaten / leaderboard.length) * 100)));
+            }
+        }
+    }
     const startLabel = isStarting
         ? 'Starting'
         : mode === 'arcade'
@@ -1977,6 +2017,8 @@ export default function TriviaModePage() {
                                 onPlayAgain={handlePlayAgain}
                                 personalBest={personalBest}
                                 showDailyBonusRow={mode === 'daily'}
+                                dailyRank={resultDailyRank}
+                                beatPercentile={resultBeatPercentile}
                                 onSpinWheel={openPrizeWheel}
                                 showSpinButton={isPerfectScore && !showPrizeWheel && !wheelSpun}
                                 // Back To Trivia and Play Again print on the

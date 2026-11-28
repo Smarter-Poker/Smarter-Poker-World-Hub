@@ -233,6 +233,26 @@ export function timerTick() {
     playTone(1000, 0.03, 'square', 0.12);
 }
 
+/** Rising 5-second Millionaire heartbeat pulse — crisp low thump + rising harmonic tick */
+export function clockHeartbeatTick(secondsLeft) {
+    if (isMuted()) return;
+    const secs = Number(secondsLeft);
+    if (!Number.isFinite(secs) || secs > 5 || secs < 1) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    const urgency = 6 - Math.round(secs); // 1 at 5s -> 5 at 1s
+    const lowFreq = 72 + (urgency * 10);
+    const highFreq = 580 + (urgency * 95);
+    const lowVol = Math.min(0.24, 0.13 + (urgency * 0.02));
+    const highVol = Math.min(0.16, 0.07 + (urgency * 0.018));
+    playTone(lowFreq, 0.09, 'triangle', lowVol);
+    playTone(highFreq, 0.045, 'sine', highVol);
+    setTimeout(() => {
+        if (isMuted()) return;
+        playTone(lowFreq * 1.12, 0.07, 'sine', lowVol * 0.72);
+    }, 115);
+}
+
 /** Bust / lose all — dramatic descending */
 export function bustDrop() {
     playTone(400, 0.15, 'sawtooth', 0.3);

@@ -1,0 +1,53 @@
+/* Ultra-clean 1-line #SMARTERDESIGN metallic chip strip for structured poker spots.
+ * Canonical palette only, zero :hover, zero text-transform: uppercase. */
+
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 8px;
+    width: 100%;
+    margin-bottom: 4px;
+    line-height: 1.2;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #445e77;
+    background: linear-gradient(180deg, #0e2236 0%, #0a1829 65%, #040d18 100%);
+    box-shadow:
+        inset 0 1px 0 rgb(242 247 255 / 16%),
+        0 2px 6px rgb(0 0 0 / 45%);
+    font-family: var(--sd-type, 'Arial Narrow', sans-serif);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #f2f7ff;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.chip_position {
+    border-color: rgb(134 218 255 / 55%);
+    background: linear-gradient(180deg, rgb(25 129 236 / 24%) 0%, #0a1829 100%);
+    color: #9ee3ff;
+}
+
+.chip_stack {
+    border-color: #445e77;
+    color: #f2f7ff;
+}
+
+.chip_pot,
+.chip_blinds {
+    border-color: rgb(74 222 128 / 45%);
+    color: #c8ffd2;
+}
+
+.value {
+    display: inline-block;
+}
