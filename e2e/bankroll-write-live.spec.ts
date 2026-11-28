@@ -114,6 +114,21 @@ async function rest(page: Page, ctx: Ctx, query: string): Promise<any[]> {
 const ledgerRows = (page: Page, ctx: Ctx) => rest(page, ctx,
   `bankroll_ledger?select=id,category,entry_date,gross_in,gross_out,net_result,notes,trip_id,user_id&user_id=eq.${ctx.uid}&is_revision=eq.false&order=id.asc`);
 
+/** Remove an owned test row via REST (guarded by bankrollWriteGuard). */
+async function restDelete(page: Page, ctx: Ctx, query: string) {
+  await refreshSession(page, ctx);
+  expect(ctx.supabase && ctx.apikey, 'the page made no Supabase request to learn its origin from').toBeTruthy();
+  const url = `${ctx.supabase}/rest/v1/${query}`;
+  const decision = judgeRequest({ method: 'DELETE', url }, ctx);
+  expect(decision.kind, `restDelete refused: ${decision.reason || decision.kind}`).toBe('allow');
+  const response = await fetch(url, {
+    method: 'DELETE',
+    headers: { apikey: ctx.apikey!, Authorization: `Bearer ${ctx.token}` },
+    signal: AbortSignal.timeout(30_000),
+  });
+  expect(response.ok, `DELETE ${query.split('?')[0]} failed: ${response.status}`).toBe(true);
+}
+
 async function install(page: Page, ctx: Ctx) {
   await installRealtimeSessionGuard(page.context());
   await page.addInitScript(() => {
@@ -239,8 +254,8 @@ async function adjust(page: Page, kind: 'Deposit' | 'Withdraw', amount: number, 
   await expect(page.locator('dialog[open]').filter({ hasText: 'Amount (USD)' })).toHaveCount(0, { timeout: 30_000 });
 }
 
-/** Delete one Recent Activity row through its action menu. */
-async function deleteRow(page: Page, amountText: string) {
+/** Delete one Recent Activity row through its action menu and wait for the undo window to commit. */
+async function deleteRow(page: Page, amountText: string, ctx?: Ctx, targetIds?: string[]) {
   await dashboard(page);
   const actions = page.getByRole('button', { name: 'Entry Actions' });
   const row = page.locator('div').filter({ hasText: amountText }).filter({ has: actions }).last();
@@ -249,6 +264,14 @@ async function deleteRow(page: Page, amountText: string) {
   await row.getByRole('button', { name: 'Delete', exact: true }).click();
   await row.getByRole('button', { name: 'Confirm Delete' }).click();
   await expect(page.getByText('Entry Deleted').first()).toBeVisible({ timeout: 20_000 });
+  // Wait for the undo toast to finish committing to Supabase before asserting DB state.
+  await expect(page.getByTestId('bankroll-undo-toast')).toHaveCount(0, { timeout: 20_000 });
+  if (ctx && targetIds && targetIds.length) {
+    await expect.poll(async () => {
+      const remaining = await ledgerRows(page, ctx);
+      return remaining.filter((r) => targetIds.includes(r.id)).length;
+    }, { timeout: 20_000 }).toBe(0);
+  }
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -294,16 +317,25 @@ test('bankroll write paths on the published site, as the service account', async
       steps.leftoverTestRows = leftovers.map((r) => `${r.category} ${r.entry_date}`);
       for (const r of leftovers) {
         ctx.owned.ledger.add(r.id);
-        await deleteRow(page, signedText(Math.round(Number(r.gross_out) * 100) - Math.round(Number(r.gross_in) * 100)));
+        await deleteRow(page, signedText(Math.round(Number(r.gross_out) * 100) - Math.round(Number(r.gross_in) * 100)), ctx, [r.id]);
       }
-      const leftoverTrips = await rest(page, ctx, `bankroll_trips?select=id,name,status&user_id=eq.${ctx.uid}&status=eq.active`);
+      const leftoverTrips = await rest(page, ctx, `bankroll_trips?select=id,name,status&user_id=eq.${ctx.uid}`);
       for (const t of leftoverTrips.filter((t: any) => String(t.name || '').includes(TEST_MARKER))) {
         ctx.owned.trips.add(t.id);
-        await page.goto('/hub/bankroll-manager?view=trips', { waitUntil: 'domcontentloaded', timeout: 60_000 });
-        await waitForSection(page, 'Trip Tracker');
-        await page.getByRole('button', { name: 'Delete Trip' }).click();
-        await page.getByRole('button', { name: 'Yes, Delete' }).click();
-        await expect(page.getByText('LIVE TRIP')).toHaveCount(0, { timeout: 30_000 });
+        if (t.status === 'active') {
+          await page.goto('/hub/bankroll-manager?view=trips', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+          await waitForSection(page, 'Trip Tracker');
+          await page.getByRole('button', { name: 'Delete Trip' }).click();
+          await page.getByRole('button', { name: 'Yes, Delete' }).click();
+          await expect(page.getByText('LIVE TRIP')).toHaveCount(0, { timeout: 30_000 });
+          await expect(page.getByTestId('bankroll-undo-toast')).toHaveCount(0, { timeout: 20_000 });
+          await expect.poll(async () => {
+            const left = await rest(page, ctx, `bankroll_trips?select=status&id=eq.${t.id}`);
+            return left.map((row: any) => row.status);
+          }, { timeout: 20_000 }).toEqual(['deleted']);
+        }
+        // Hard-delete leftover marked test trips (active or previously soft-deleted) so the account stays spotless.
+        await restDelete(page, ctx, `bankroll_trips?user_id=eq.${ctx.uid}&id=eq.${t.id}`);
       }
       rows = await ledgerRows(page, ctx);
       expect(rows.filter(isTestRow), 'test rows from an earlier run could not be removed').toEqual([]);
@@ -381,7 +413,7 @@ test('bankroll write paths on the published site, as the service account', async
       await waitForSection(page, 'Staking Tracker');
       await page.getByRole('button', { name: /New Staking Deal|^\+ New Deal$/ }).first().click();
       await page.getByPlaceholder('Enter Backer Name...').fill(backer);
-      await page.getByPlaceholder('Optional notes...').fill(`${TEST_MARKER} ${RUN} deal`);
+      await page.getByPlaceholder(/Optional notes/i).fill(`${TEST_MARKER} ${RUN} deal`);
       await page.getByRole('button', { name: 'Create Deal' }).click();
       await expect(page.getByText(backer).first()).toBeVisible({ timeout: 30_000 });
       ctx.allowDeactivateAll = false;
@@ -406,12 +438,16 @@ test('bankroll write paths on the published site, as the service account', async
       await page.getByRole('button', { name: `Delete The Deal With ${backer}` }).click();
       await page.getByRole('button', { name: 'Delete', exact: true }).click();
       await expect(page.getByText(backer)).toHaveCount(0, { timeout: 30_000 });
-      expect((await rest(page, ctx, `staking_arrangements?select=id&id=eq.${dealId}`)).length, 'the deal was not deleted').toBe(0);
+      await expect(page.getByTestId('bankroll-undo-toast')).toHaveCount(0, { timeout: 20_000 });
+      await expect.poll(async () => {
+        const left = await rest(page, ctx, `staking_arrangements?select=id&id=eq.${dealId}`);
+        return left.length;
+      }, { timeout: 20_000, message: 'the deal was not deleted when the undo window closed' }).toBe(0);
       noRefusals('staking');
     });
 
     await test.step('c3. delete the logged entry', async () => {
-      await deleteRow(page, SESSION.text);
+      await deleteRow(page, SESSION.text, ctx, [...ctx.owned.ledger]);
       await dashboard(page);
       expect(await tile(page, 'Bankroll Balance'), 'Bankroll Balance after delete').toBe(baseBalance);
       expect(await tile(page, 'Net Results'), 'Net Results after delete').toBe(baseNet);
@@ -430,9 +466,12 @@ test('bankroll write paths on the published site, as the service account', async
       const afterWithdrawal = await tile(page, 'Bankroll Balance');
       expect(afterWithdrawal - afterDeposit, 'withdrawal moves the balance by its amount').toBe(-3300);
       steps.adjust = { afterDeposit, afterWithdrawal };
-      for (const r of (await ledgerRows(page, ctx)).filter(isTestRow)) ctx.owned.ledger.add(r.id);
-      await deleteRow(page, '+$77.00');
-      await deleteRow(page, '-$33.00');
+      const adjustRows = (await ledgerRows(page, ctx)).filter(isTestRow);
+      for (const r of adjustRows) ctx.owned.ledger.add(r.id);
+      const depRow = adjustRows.find((r) => r.category === 'deposit');
+      const wdRow = adjustRows.find((r) => r.category === 'withdrawal');
+      await deleteRow(page, '+$77.00', ctx, depRow ? [depRow.id] : []);
+      await deleteRow(page, '-$33.00', ctx, wdRow ? [wdRow.id] : []);
       await dashboard(page);
       expect(await tile(page, 'Bankroll Balance'), 'balance after removing both adjustments').toBe(baseBalance);
       expect((await ledgerRows(page, ctx)).filter(isTestRow)).toEqual([]);
@@ -465,9 +504,16 @@ test('bankroll write paths on the published site, as the service account', async
       await page.getByRole('button', { name: 'Delete Trip' }).click();
       await page.getByRole('button', { name: 'Yes, Delete' }).click();
       await expect(page.getByText('LIVE TRIP')).toHaveCount(0, { timeout: 30_000 });
+      await expect(page.getByTestId('bankroll-undo-toast')).toHaveCount(0, { timeout: 20_000 });
       const tripId = [...ctx.owned.trips][0];
-      const left = await rest(page, ctx, `bankroll_trips?select=status&id=eq.${tripId}`);
-      expect(left.map((t: any) => t.status), 'the trip is deleted (the app keeps a deleted row)').toEqual(['deleted']);
+      await expect.poll(async () => {
+        const left = await rest(page, ctx, `bankroll_trips?select=status&id=eq.${tripId}`);
+        return left.map((t: any) => t.status);
+      }, { timeout: 20_000, message: 'the trip was not soft-deleted when the undo window closed' }).toEqual(['deleted']);
+      // Clean up the suite's own soft-deleted test trip so runs never accumulate residue.
+      await restDelete(page, ctx, `bankroll_trips?user_id=eq.${ctx.uid}&id=eq.${tripId}`);
+      const remaining = await rest(page, ctx, `bankroll_trips?select=id&id=eq.${tripId}`);
+      expect(remaining, 'owned test trip was not cleaned up').toEqual([]);
       noRefusals('trip');
     });
 

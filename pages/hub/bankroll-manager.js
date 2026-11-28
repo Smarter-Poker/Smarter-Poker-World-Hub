@@ -109,7 +109,7 @@ import BankrollProGate from '../../src/components/bankroll/BankrollProGate';
 import ManageVenuesModal from '../../src/components/bankroll/ManageVenuesModal';
 import { requestPageTutorial, TUTORIAL_WILL_OPEN_EVENT } from '../../src/tutorials';
 import BankrollDock, { UndoDeleteToasts } from '../../src/components/bankroll/BankrollDock';
-import { usePendingDeletes, scheduleLedgerDelete } from '../../src/components/bankroll/usePendingDeletes';
+import { isHidden, usePendingDeletes, scheduleLedgerDelete } from '../../src/components/bankroll/usePendingDeletes';
 import { hiddenRowsIn, withoutHidden, withoutHiddenFromStats } from '../../src/lib/bankroll/pendingDeletes.mjs';
 import { finishLiveSession } from '../../src/lib/bankroll/liveSession.mjs';
 
@@ -454,8 +454,10 @@ export default function BankrollManagerPage() {
     [loadedStats, loadedEntries, analysisLedger, hiddenDeletes],
   );
   const latestLoad = useRef(0);
-  const [trips, setTrips] = useState([]);
-  const [activeSeries, setActiveSeries] = useState(null);
+  const [loadedTrips, setTrips] = useState([]);
+  const [loadedActiveSeries, setActiveSeries] = useState(null);
+  const trips = useMemo(() => withoutHidden(loadedTrips, hiddenDeletes, 'trip'), [loadedTrips, hiddenDeletes]);
+  const activeSeries = loadedActiveSeries && !isHidden(hiddenDeletes, 'series', loadedActiveSeries.id) ? loadedActiveSeries : null;
   const [locations, setLocations] = useState([]);
   const [showVenueModal, setShowVenueModal] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
