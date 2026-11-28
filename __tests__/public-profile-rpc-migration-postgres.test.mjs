@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const migrationPath = join(
@@ -98,7 +99,7 @@ test('public profile migration removes private keys and preserves lookup semanti
       '-l', join(scratch, 'postgres.log'),
       '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,
       '-w', 'start',
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', env: postgresEnv() });
     started = true;
 
     query(String.raw`

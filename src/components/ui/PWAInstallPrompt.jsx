@@ -79,6 +79,7 @@ const PEAK_UTILITY_LOCAL_KEYS = new Set([
     'local-city-rooms',
     'local-game-rooms',
     'local-corridor-rooms',
+    'local-pnm-geo',
     'live-venue-intel',
     'venue-follow',
 ]);
@@ -91,11 +92,14 @@ const PEAK_UTILITY_GTO_KEYS = new Set([
     'video-practice',
     'video-bookmark',
     'returning-guest-sync',
+    'google-one-tap',
+    'hand-paste-teaser',
+    'learn-bridge-save',
 ]);
 
 export function resolvePeakUtilityPwaCopy(unlockKey) {
     const key = String(unlockKey || '').trim().toLowerCase();
-    if (key === 'series-alerts-event-reminder' || key.startsWith('series-alerts')) {
+    if (key === 'series-alerts-event-reminder' || key.startsWith('series-alerts') || key === 'freeroll-reminder') {
         return 'Install Smarter.Poker For 1-Tap Tournament Alerts';
     }
     if (PEAK_UTILITY_LOCAL_KEYS.has(key) || key.startsWith('local-')) {

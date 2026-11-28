@@ -11,7 +11,12 @@
 # A bare group with no prefix is treated as states:<group>.
 #
 # Env: WIDTHS (default 393,1280), CHROME_PATH (browser override),
-#      HEALTH_TRIES (default 100, 3s apart).
+#      HEALTH_TRIES (default 100, 3s apart),
+#      RENDER_FONT_CACHE (a fonts.mjs cache dir, for machines that cannot
+#      reach fonts.gstatic.com).
+#
+# A group FAILS if next/font fell back to system fonts: those shots would show
+# the wrong typeface. Fix with RENDER_FONT_CACHE (see fonts.mjs).
 set -uo pipefail
 
 if [ $# -lt 4 ]; then
@@ -36,6 +41,13 @@ stop_server() {
 trap stop_server EXIT INT TERM
 
 port_busy() { curl -s -o /dev/null --max-time 3 "http://localhost:$PORT/" ; }
+
+if [ -n "${RENDER_FONT_CACHE:-}" ]; then
+  if [ ! -f "$RENDER_FONT_CACHE/mock.cjs" ]; then
+    echo "RENDER_FONT_CACHE=$RENDER_FONT_CACHE has no mock.cjs; run fonts.mjs build or relink first." >&2; exit 1
+  fi
+  export NEXT_FONT_GOOGLE_MOCKED_RESPONSES="$RENDER_FONT_CACHE/mock.cjs"
+fi
 
 status=0
 for group in "$@"; do
@@ -70,5 +82,11 @@ for group in "$@"; do
   [ -n "$only" ] && args+=(--only "$only")
   (cd "$REPO" && timeout 900 node "$HERE/$script" "${args[@]}") || status=1
   stop_server
+  if grep -q "from Google Fonts" "$LOG"; then
+    echo "FONTS FELL BACK in this group: its shots use system fonts and must not be compared." >&2
+    grep -m3 "from Google Fonts" "$LOG" >&2
+    echo "Set RENDER_FONT_CACHE to a fonts.mjs cache dir (see scripts/render-marketplace/fonts.mjs)." >&2
+    status=1
+  fi
 done
 exit $status

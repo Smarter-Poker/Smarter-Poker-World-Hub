@@ -647,8 +647,10 @@ class GenericTournamentFallbackTests(unittest.TestCase):
     def test_identity_checked_empty_schedule_is_wired_to_venue_result(self, _sleep):
         page = self._pa_page("Verified Room", "NV").replace(
             "</body>", '''
-              <section class="tournament-schedule">
-                <p class="no-tournaments">No recurring tournament schedule.</p>
+              <section class="tournament-schedule"><h2>Tournament Schedule</h2>
+                <p class="no-tournaments">
+                  Bad beat! We are told that Verified Room does not currently run any poker tournaments.
+                </p>
               </section>
               <table><tr class="live-tournament">
                 <td>Oct 9 10:00am $300 Buy In No Limit Hold'em Tournament</td>
@@ -1358,6 +1360,399 @@ class ConfirmedEmptyPersistenceTests(unittest.TestCase):
                 mock.patch.object(DAEMON, "deactivate_stale_rows") as retire:
             self.assertEqual(DAEMON.persist_confirmed_empty_schedules([self._empty()], "b"), 0)
         retire.assert_not_called()
+
+
+# Trimmed from the saved PokerAtlas page for Lodge Card Club Austin (venue
+# 1828), the only saved copy of PokerAtlas' empty-schedule markup. Reviews,
+# member names, phone, street address, tokens and scripts are removed; the
+# head identity, the room heading, the calendar and the schedule section are
+# kept as served.
+LODGE_EMPTY_PAGE = """
+<html><head><title>Lodge Austin Round Rock, TX Poker Tournaments</title>
+<link rel="canonical" href="https://www.pokeratlas.com/poker-room/lodge-card-club-austin-round-rock/tournaments">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Casino",
+ "@id": "https://thelodgepokerclub.com/austin/", "name": "Lodge Card Club Austin",
+ "url": "https://thelodgepokerclub.com/austin/",
+ "address": {"@type": "PostalAddress", "addressLocality": "Round Rock", "addressRegion": "TX",
+             "addressCountry": "United States"}}</script>
+</head><body><main><header><div class="venue-header temporarily-closed"><div class="primary">
+  <div class="main-info"><div class="venue-name"><h1>
+    <span class="current-name">Lodge Card Club Austin</span>
+  </h1></div></div></div></div>
+<nav class="venue-nav tournaments"><a class="tournaments nav-link" id="tournaments-tab"
+  href="/poker-room/lodge-card-club-austin-round-rock/tournaments"><div class="nav-wrapper">
+  <span class="nav-label">Tournaments</span></div></a></nav></header>
+<section class="tournament-calendar"><h2>Tournament Calendar</h2>
+  <div class="simple-calendar"><div class="calendar-heading">
+    <span class="calendar-title">April 2026</span></div>
+  <table class="table table-striped"><tbody><tr>
+    <td class="day wday-0 future current-month">19</td>
+    <td class="day wday-1 future current-month">20</td>
+  </tr></tbody></table>
+  <div class="popover-container"><div class="popover-body"><div class="popover-close"></div></div></div></div>
+</section><section class="tournament-schedule"><h2>Tournament Schedule</h2>
+  <p class="no-tournaments">
+    Bad beat! We are told that Lodge Austin does not currently run any poker tournaments.
+      Find other <a href="/poker-tournaments/texas/upcoming">nearby poker tournaments here</a>.
+    Have a question about Lodge Austin?
+    <a href="/table-talk">Ask our community!</a>
+  </p>
+</section></main><aside class="sidebar"><section class="panel live-info-panel">
+  <h2 class="panel-header">Games in Progress</h2></section></aside></body></html>
+"""
+
+LODGE_URL = "https://www.pokeratlas.com/poker-room/lodge-card-club-austin-round-rock/tournaments"
+
+
+def _pa_block(name, hour, price, active=(4,)):
+    days = "".join(
+        f'<li class="{"active" if i in active else ""}">{d}</li>'
+        for i, d in enumerate("MTWTFSS")
+    )
+    return (
+        f'<li><a><div class="tournament"><h2><span class="name"><span>{name}</span></span></h2>'
+        f'<div class="details"><div class="time"><span class="hour">{hour}</span>'
+        f'<div class="days"><ul>{days}</ul></div></div>'
+        f'<div class="game"><span class="buy-in">${price}</span>'
+        f'<span class="type">NL Holdem</span></div></div></div></a></li>'
+    )
+
+
+class ConfirmedEmptyMarkerTests(unittest.TestCase):
+    """A confirmed empty needs PokerAtlas' own statement about this room.
+
+    2026-11-28 audit: 222 of 446 rooms were "confirmed empty" daily, among
+    them Wynn, The Venetian, The Bicycle Casino, Thunder Valley and WinStar.
+    The old rule matched a ``no-tournaments`` class anywhere in the page.
+    """
+
+    def test_saved_lodge_page_is_a_real_room_owned_empty_statement(self):
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(LODGE_EMPTY_PAGE, "Lodge Poker Club"),
+            (True, "matched"),
+        )
+        ok, _origins, reason = DAEMON.pokeratlas_room_page_identity(
+            LODGE_EMPTY_PAGE, "Lodge Card Club Austin", "TX",
+        )
+        self.assertTrue(ok, reason)
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_response_identity(LODGE_URL, LODGE_EMPTY_PAGE, LODGE_URL),
+            (True, "matched"),
+        )
+
+    def test_marker_naming_another_room_is_not_this_rooms_empty(self):
+        page = LODGE_EMPTY_PAGE.replace(
+            "We are told that Lodge Austin", "We are told that Golden Spur Saloon",
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(page, "Lodge Poker Club"),
+            (False, "empty_marker_names_another_room"),
+        )
+
+    def test_marker_outside_the_schedule_section_does_not_count(self):
+        page = LODGE_EMPTY_PAGE.replace(
+            '<p class="no-tournaments">', '<p class="schedule-note">', 1,
+        ).replace(
+            '<div class="popover-close"></div>',
+            '<div class="popover-close"></div><p class="no-tournaments">'
+            'We are told that Lodge Austin does not currently run any poker tournaments.</p>',
+        )
+        self.assertFalse(DAEMON.pokeratlas_schedule_confirms_empty(page, "Lodge Poker Club")[0])
+
+    def test_generic_or_blocked_page_with_the_class_is_never_empty(self):
+        for page in (
+            '<html><title>Poker Rooms</title><p class="no-tournaments">'
+            'We are told that Lodge Austin does not currently run any poker tournaments.</p></html>',
+            '<html><title>Access denied</title><section class="tournament-schedule">'
+            '<p class="no-tournaments"></p></section></html>',
+            '<section class="tournament-schedule"><p class="no-tournaments">'
+            'No recurring tournament schedule.</p></section>',
+        ):
+            with self.subTest(page=page[:40]):
+                self.assertFalse(
+                    DAEMON.pokeratlas_schedule_confirms_empty(page, "Lodge Poker Club")[0],
+                )
+
+    def test_populated_schedule_with_a_stray_empty_widget_is_parsed_not_emptied(self):
+        page = LODGE_EMPTY_PAGE.replace(
+            '<p class="no-tournaments">',
+            '<ol>' + _pa_block("Friday Deep Stack", "7:00pm", 150) + '</ol><p class="hidden-note">',
+            1,
+        ).replace(
+            '<h2 class="panel-header">Games in Progress</h2>',
+            '<p class="no-tournaments">No tournaments today.</p>',
+        )
+        self.assertFalse(DAEMON.pokeratlas_schedule_confirms_empty(page, "Lodge Poker Club")[0])
+        rows = DAEMON.parse_pa_html(page, "Lodge Poker Club", 1828, "b", LODGE_URL, "TX")
+        self.assertEqual([(r["day_of_week"], r["buy_in"]) for r in rows], [("Friday", 150)])
+
+    def test_schedule_with_nested_sections_is_read_to_its_own_close(self):
+        page = (
+            '<section class="tournament-schedule"><h2>Tournament Schedule</h2>'
+            '<section class="day-group"><ol>' + _pa_block("Monday Turbo", "11:00am", 80, (0,))
+            + '</ol></section><section class="day-group"><ol>'
+            + _pa_block("Friday Main", "7:00pm", 200, (4,))
+            + '</ol></section></section><section class="sidebar"></section>'
+        )
+        rows = DAEMON.parse_pa_html(page, "Verified Room", 1, "b", LODGE_URL, "NV")
+        self.assertEqual(sorted((r["day_of_week"], r["buy_in"]) for r in rows),
+                         [("Friday", 200), ("Monday", 80)])
+
+    def test_only_the_schedule_section_itself_is_read(self):
+        page = ('<section class="tournament-schedule-header"><p>Header</p></section>'
+                '<section class="panel tournament-schedule"><ol>'
+                + _pa_block("Friday Main", "7:00pm", 200) + '</ol></section>')
+        section = DAEMON.pokeratlas_schedule_section(page)
+        self.assertIn("Friday Main", section)
+        self.assertNotIn("Header", section)
+
+    def test_website_marker_needs_words_not_only_a_class(self):
+        self.assertFalse(DAEMON.page_marker_confirms_empty(
+            '<div class="no-tournaments" hidden></div>'))
+        self.assertFalse(DAEMON.page_marker_confirms_empty(
+            '<div class="no-tournaments">Check back soon</div>'))
+        self.assertTrue(DAEMON.page_marker_confirms_empty(
+            '<div class="event-list no-tournaments">There are no tournaments scheduled.</div>'))
+
+    def test_schedule_shape_is_reported_for_evidence(self):
+        page = ('<section class="tournament-schedule">'
+                + _pa_block("A", "7:00pm", 100)
+                + '<div class="tournament"><li class="exception">with an exception</li></div>'
+                + '</section>')
+        self.assertEqual(DAEMON.pokeratlas_schedule_shape(page),
+                         {"schedule_section": True, "schedule_blocks": 2, "exception_blocks": 1})
+        self.assertEqual(DAEMON.pokeratlas_schedule_shape("<html></html>")["schedule_section"], False)
+
+
+class PokerAtlasProbeAccountingTests(unittest.TestCase):
+    """Guessed slugs that do not exist are answers, not source errors."""
+
+    FOXWOODS = {
+        "id": 1835, "name": "Foxwoods Resort Casino", "city": "Mashantucket", "state": "CT",
+        "pokeratlas_slug": "foxwoods-resort-casino-mashantucket",
+        "pokeratlas_url": "https://www.pokeratlas.com/poker-room/foxwoods-mashantucket/tournaments",
+        "scrape_url": "https://www.pokeratlas.com/poker-room/foxwoods-mashantucket/tournaments",
+    }
+
+    def test_verified_urls_come_before_the_seeded_slug_and_guesses(self):
+        urls = DAEMON.pokeratlas_candidate_urls(self.FOXWOODS)
+        self.assertEqual(urls[0], (
+            "https://www.pokeratlas.com/poker-room/foxwoods-mashantucket/tournaments", True))
+        self.assertEqual(urls[1], (
+            "https://www.pokeratlas.com/poker-room/foxwoods-resort-casino-mashantucket/tournaments",
+            True))
+        self.assertTrue(all(not configured for _url, configured in urls[2:]))
+        self.assertEqual(len({u for u, _c in urls}), len(urls))
+
+    class Session:
+        def __init__(self, pages):
+            self.pages = pages
+            self.fetched = []
+            self.source_errors = 0
+            self.failure_causes = {}
+            self.probe_outcomes = {}
+            self.last_fetch_status = 0
+            self.last_fetch_final_url = ""
+
+        def note_source_error(self):
+            self.source_errors += 1
+
+        def record_failure_cause(self, cause):
+            self.failure_causes[cause] = self.failure_causes.get(cause, 0) + 1
+
+        def record_probe_outcome(self, kind):
+            self.probe_outcomes[kind] = self.probe_outcomes.get(kind, 0) + 1
+
+        def fetch_page(self, url, **_kwargs):
+            self.fetched.append(url)
+            page = self.pages.get(url)
+            self.last_fetch_final_url = url
+            self.last_fetch_status = 200 if page else 404
+            return page or ""
+
+    def _scrape(self, venue, session):
+        with mock.patch.object(DAEMON.time, "sleep"), \
+                mock.patch.object(DAEMON, "save_evidence", return_value="x.json"), \
+                mock.patch.object(DAEMON, "save_html_snapshot", return_value=None):
+            return DAEMON.scrape_venue(venue, session, "b", {}, {})
+
+    def test_empty_room_is_read_once_and_guessed_404s_are_not_errors(self):
+        venue = {"id": 1828, "name": "Lodge Poker Club", "city": "Austin", "state": "TX",
+                 "pokeratlas_slug": "lodge-poker-club-austin", "scrape_url": LODGE_URL}
+        session = self.Session({LODGE_URL: LODGE_EMPTY_PAGE})
+        result = self._scrape(venue, session)
+        self.assertTrue(result["valid_empty"])
+        self.assertEqual(result["primary_url"], LODGE_URL)
+        pa_fetches = [u for u in session.fetched if "pokeratlas.com" in u]
+        self.assertEqual(pa_fetches, [LODGE_URL])
+        self.assertEqual(session.source_errors, 0)
+
+    def test_unknown_room_guesses_are_counted_as_probes(self):
+        venue = {"id": 7, "name": "Nowhere Card Room", "city": "Reno", "state": "NV"}
+        session = self.Session({})
+        result = self._scrape(venue, session)
+        self.assertFalse(result["found"])
+        self.assertFalse(result["valid_empty"])
+        self.assertEqual(session.source_errors, 0)
+        self.assertGreaterEqual(session.probe_outcomes.get("pa_guessed_slug_not_found", 0), 3)
+        self.assertTrue(result["source_unresolvable"])
+
+    def test_stored_slug_404_is_a_catalog_finding_not_an_outage(self):
+        venue = dict(self.FOXWOODS, scrape_url="", pokeratlas_url="")
+        session = self.Session({})
+        self._scrape(venue, session)
+        self.assertEqual(session.probe_outcomes.get("pa_configured_url_not_found"), 1)
+        self.assertEqual(session.source_errors, 0)
+        self.assertFalse(DAEMON.venue_has_no_configured_source(venue))
+
+    def test_real_fetch_failure_is_still_an_error_with_its_cause(self):
+        venue = {"id": 7, "name": "Blocked Room", "city": "Reno", "state": "NV",
+                 "scrape_url": "https://www.pokeratlas.com/poker-room/blocked-room/tournaments"}
+        session = self.Session({})
+        original = session.fetch_page
+
+        def blocked(url, **kwargs):
+            html = original(url, **kwargs)
+            if url.endswith("/blocked-room/tournaments"):
+                session.last_fetch_status = 403
+                session.note_source_error()
+                session.record_failure_cause("http_403_blocked")
+            return html
+
+        session.fetch_page = blocked
+        self._scrape(venue, session)
+        self.assertEqual(session.source_errors, 1)
+        self.assertEqual(session.failure_causes, {"http_403_blocked": 1})
+
+    def test_website_page_of_another_room_is_a_probe_not_an_error(self):
+        venue = {"id": 9, "name": "Victim Casino", "city": "Reno", "state": "NV",
+                 "website": "https://victim.test"}
+        other = ("<html><head><title>Other Casino Poker</title></head>"
+                 "<body><h1>Other Casino</h1></body></html>")
+        pages = {f"https://victim.test{p}": other for p in (
+            "/poker/tournaments", "/poker-room/tournaments", "/gaming/poker/tournaments",
+            "/tournaments", "/events", "/poker", "/poker-room", "")}
+        session = self.Session(pages)
+        self._scrape(venue, session)
+        self.assertEqual(session.source_errors, 0)
+        self.assertEqual(session.probe_outcomes.get("website_room_name_identity_mismatch"), 8)
+
+
+class SourcelessVenueStatusTests(unittest.TestCase):
+    def test_pending_sourceless_venue_is_labelled_no_url_without_freshness(self):
+        vr = {"vid": 3485, "found": False, "records": [], "valid_empty": False,
+              "source_unresolvable": True, "scrape_status": "pending"}
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue:
+            self.assertEqual(DAEMON.persist_unresolvable_sources([vr]), 1)
+        patch_venue.assert_called_once_with(3485, {"scrape_status": "no_url"})
+
+    def test_labelled_or_resolvable_venues_are_left_alone(self):
+        rows = [
+            {"vid": 1, "source_unresolvable": True, "scrape_status": "no_url"},
+            {"vid": 2, "source_unresolvable": False, "scrape_status": "pending"},
+            {"vid": 3, "source_unresolvable": True, "scrape_status": "pending", "valid_empty": True},
+        ]
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue:
+            self.assertEqual(DAEMON.persist_unresolvable_sources(rows), 0)
+        patch_venue.assert_not_called()
+
+
+class FetchRetryAndCauseTests(unittest.TestCase):
+    class _Response:
+        def __init__(self, status, html=""):
+            self.status = status
+            self.html_content = html
+            self.body = b""
+
+    PAGE = "<html><h1>Verified Room</h1><p>Schedule</p></html>"
+
+    def _manager(self):
+        manager = DAEMON.DaemonSessionManager()
+        manager.session = mock.Mock()
+        manager.session.fetch.return_value = object()
+        return manager
+
+    @mock.patch.object(DAEMON.time, "sleep")
+    def test_one_transient_5xx_is_retried_inside_the_request(self, sleep):
+        manager = self._manager()
+        with mock.patch.object(manager, "_await", side_effect=[
+                self._Response(503), self._Response(200, self.PAGE)]):
+            self.assertEqual(manager.fetch_page("https://example.test/a"), self.PAGE)
+        self.assertEqual(manager.source_errors, 0)
+        self.assertEqual(manager.fetch_attempts, 2)
+        sleep.assert_called_once_with(2.0)
+
+    @mock.patch.object(DAEMON.time, "sleep")
+    def test_rate_limit_backs_off_longer_and_a_second_failure_counts(self, sleep):
+        manager = self._manager()
+        with mock.patch.object(manager, "_await", side_effect=[
+                self._Response(429), self._Response(429)]):
+            self.assertEqual(manager.fetch_page("https://example.test/a"), "")
+        self.assertEqual(manager.source_errors, 1)
+        self.assertEqual(manager.failure_causes, {"http_429_rate_limited": 1})
+        sleep.assert_called_once_with(5.0)
+
+    @mock.patch.object(DAEMON.time, "sleep")
+    def test_timeout_is_retried_once_then_classified(self, _sleep):
+        manager = self._manager()
+        with mock.patch.object(manager, "_await", side_effect=[
+                TimeoutError("Timeout 25000ms exceeded"), self._Response(200, self.PAGE)]):
+            self.assertEqual(manager.fetch_page("https://example.test/a"), self.PAGE)
+        self.assertEqual(manager.source_errors, 0)
+        with mock.patch.object(manager, "_await", side_effect=[
+                TimeoutError("Timeout 25000ms exceeded"), TimeoutError("Timeout 25000ms exceeded")]):
+            self.assertEqual(manager.fetch_page("https://example.test/b"), "")
+        self.assertEqual(manager.failure_causes, {"timeout": 1})
+
+    @mock.patch.object(DAEMON.time, "sleep")
+    def test_blocks_and_not_found_are_never_retried(self, sleep):
+        manager = self._manager()
+        with mock.patch.object(manager, "_await", side_effect=[
+                self._Response(403), self._Response(404)]):
+            self.assertEqual(manager.fetch_page("https://example.test/a"), "")
+            self.assertEqual(manager.fetch_page("https://example.test/b"), "")
+        sleep.assert_not_called()
+        self.assertEqual(manager.failure_causes, {"http_403_blocked": 1})
+        self.assertEqual(manager.source_errors, 1)
+
+    def test_cause_names(self):
+        self.assertEqual(DAEMON.http_status_cause(0), "http_status_0")
+        self.assertEqual(DAEMON.http_status_cause(502), "http_5xx")
+        self.assertEqual(DAEMON.fetch_exception_cause("net::ERR_NAME_NOT_RESOLVED"), "dns_dead_host")
+        self.assertEqual(DAEMON.fetch_exception_cause("Target page, context or browser has been closed"),
+                         "browser_closed")
+        self.assertEqual(DAEMON.format_cause_counts({"b": 1, "a": 3, "c": 1}), "a:3,b:1,c:1")
+
+
+class HtmlSnapshotTests(unittest.TestCase):
+    def test_snapshot_is_gzipped_bounded_and_overwritten(self):
+        import gzip
+        with tempfile.TemporaryDirectory() as temp_dir, \
+                mock.patch.object(DAEMON, "EVIDENCE_DIR", Path(temp_dir)):
+            DAEMON.save_html_snapshot("pokeratlas_foxwoods-mashantucket", "<html>one</html>")
+            name = DAEMON.save_html_snapshot("pokeratlas_foxwoods-mashantucket", "<html>two</html>")
+            files = list((Path(temp_dir) / "snapshots").iterdir())
+            self.assertEqual([f.name for f in files], [name])
+            with gzip.open(files[0], "rb") as handle:
+                self.assertEqual(handle.read(), b"<html>two</html>")
+
+
+class RetryCohortTests(unittest.TestCase):
+    def test_confirmed_empty_unproven_rooms_are_reread_daily(self):
+        calls = []
+
+        def fake_get(_table, params):
+            calls.append(params)
+            return []
+
+        with mock.patch.object(DAEMON, "sb_get_checked", side_effect=fake_get):
+            DAEMON.load_venues()
+        retry = calls[1]
+        self.assertIn("has_tournaments=not.is.true", retry)
+        self.assertIn("scrape_status.eq.no_tournaments", retry)
+        self.assertIn("schedule_last_scraped_at.is.null", retry)
+        self.assertNotIn("+", retry)
+        self.assertIn("scrape_status", calls[0])
 
 
 if __name__ == "__main__":

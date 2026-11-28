@@ -52,6 +52,7 @@ import { CLASSIFICATION_CONFIG, MOVE_CLASSIFICATIONS } from '../../hooks/useGTOW
 // SESSION ANALYTICS (2026-08-08): pure selectors over the one handHistory
 // accumulator — the same functions the session-analytics harness asserts.
 import { deriveTopLeaks } from '../../lib/sessionAnalytics';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 const Confetti = dynamic(() => import('react-confetti'), { ssr: false });
 import { getLevel } from '../../config/LevelRegistry';
 import { getGameConfig as getGameEngineConfig } from '../../config/gameConfigs';
@@ -2118,7 +2119,7 @@ function GodModeArenaInner({
                     WHAT WAS PRACTICED
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#c7e0ec' }}>
-                    Level {currentLevel} · {totalQuestions} Hands · {accuracy}% Accuracy
+                    Level {currentLevel} · {countLabel(totalQuestions, 'Hand')} · {accuracy}% Accuracy
                   </div>
                 </div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: '#f4fbff', marginTop: 4 }}>
@@ -4700,7 +4701,7 @@ function GodModeArenaInner({
                     {gameName || 'GTO Training'}
                   </div>
                   <div style={{ fontSize: 13, color: '#9ec6da', fontWeight: 600, marginTop: 4 }}>
-                    Level {currentLevel} Of {totalLevels || 12} • {totalQuestions || 25} Questions
+                    Level {currentLevel} Of {totalLevels || 12} • {countLabel(totalQuestions || 25, 'Question')}
                   </div>
                   {(() => {
                     const levelDef = getLevel(currentLevel);
@@ -4785,7 +4786,7 @@ function GodModeArenaInner({
                   </div>
                   <div style={{ fontSize: 12, color: '#9ec6da', marginTop: 2 }}>
                     Answer {requiredCorrect || Math.ceil((totalQuestions || 25) * 0.85)} of{' '}
-                    {totalQuestions || 25} Questions Correctly
+                    {countLabel(totalQuestions || 25, 'Question')} Correctly
                   </div>
                 </motion.div>
 

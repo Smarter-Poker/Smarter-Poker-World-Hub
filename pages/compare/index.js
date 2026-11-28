@@ -58,7 +58,7 @@ const COMPARE_FAQS = [
   },
   {
     question: 'How Does Smarter.Poker Bankroll Manager Compare To Pokerbase And Poker Bankroll Tracker?',
-    answer: 'Smarter.Poker Bankroll Manager provides 100% free session tracking, trip and series grouping, Form W-2G tax reports, staking tracking, and CSV exports with zero paid paywalls, whereas Poker Bankroll Tracker charges $29.99 per year for pro features.',
+    answer: 'Smarter.Poker Bankroll Manager provides free session tracking, with trip and series grouping, Form W-2G tax reports, staking tracking and CSV exports included with VIP or a 24-hour pass for 25 diamonds, whereas Poker Bankroll Tracker charges $29.99 per year for pro features.',
   },
   {
     question: 'Is The Smarter.Poker Dealer Toke Tracker Really Free For Casino Dealers?',

@@ -1,0 +1,49 @@
+{
+  "script": {
+    "scripts/art/derive-store-headers.py": "c4642792cf14d16976e0092c79998a3fcbae3bcbff48205a3f539bea002538a1"
+  },
+  "masters": {
+    ".agent/art/store-headers/store-cart-scene.jpg": "24597f575c873e1bbbcfd6e21b78edc601af721c4d8c1ebb49b379aebaf848dd",
+    ".agent/art/store-headers/store-cart-seal.jpg": "1843b2a3a03bd2faaf18f4e1ee6553b00a601a7796d1a58a8456dab8d133ea41",
+    ".agent/art/store-headers/store-club-shop-scene.jpg": "eafa575de64d75bd75a7189a8ad4a8cc9789062e76368ab9e0ff61c87ba90d71",
+    ".agent/art/store-headers/store-club-shop-seal.jpg": "3cc1ffc38ab8548ac8f011ad3f77351ccbdc04c334d9c0ce28370fe0ba165c63",
+    ".agent/art/store-headers/store-diamonds-scene.jpg": "edaacd12b8453d36d0f075b806f74761d328a1f9a33dd68ed04b7924d4564ef8",
+    ".agent/art/store-headers/store-diamonds-seal.jpg": "7f1176ca866f5bf7b626d5d96ca0cec350eba373700cc0be51acfcd95344cf5f",
+    ".agent/art/store-headers/store-merch-scene.jpg": "2f8169791ccb129f456afa51377438f2935dd2781a9fd503873fcb4aa10f2d2e",
+    ".agent/art/store-headers/store-merch-seal.jpg": "283f57577f339dc0b5652dfd88dca6f690c4b78c856f9621bc0c2522f56ffe80",
+    ".agent/art/store-headers/store-order-detail-scene.jpg": "52b73516bc2594f77c33a2c4808f4d21382a0221f84dd4a5e80072c75fc25d00",
+    ".agent/art/store-headers/store-order-detail-seal.jpg": "bca6804152ea9e8ebdc219a611e2c7d09e7a4688b835d37dfeb41d3521338bbd",
+    ".agent/art/store-headers/store-orders-scene.jpg": "05b53966d3d78032190209652e2eaaad12c56739f795d9741c1ba8216622e40b",
+    ".agent/art/store-headers/store-orders-seal.jpg": "e9beeab56302b4661d9581b5e355c7b9bfcdb7b2326754cb226d281f6b6a21b1",
+    ".agent/art/store-headers/store-rewards-scene.jpg": "97215c55b379c0cb66f3ca44f9c30366a79f1d890d0aa2417bdc90082b901a90",
+    ".agent/art/store-headers/store-rewards-seal.jpg": "63c630c8dacdfbe5e5cf8b298afcbde7f6c764b077aca21ec8568db55d5be50b",
+    ".agent/art/store-headers/store-wishlist-scene.jpg": "b46084354a6134145073872f8dc5183a31017d92bd1fb6b38e97af6af48b68ad",
+    ".agent/art/store-headers/store-wishlist-seal.jpg": "48ba81f00e1e8d3a083a175d6f26eaf0c4fd1a26751a9d23971c6e581ce30246"
+  },
+  "files": {
+    "public/images/smarterdesign/headers/store-diamonds-seal.webp": "c46b558a2f02d2887edb65aaddb25c4c98bf2405351f7ab987b3443b30d7dc75",
+    "public/images/smarterdesign/headers/store-diamonds-scene.webp": "6cf0d26d8025b8d4c2cd83066bcdb8d9c2cbdfd461b44b65fbac74905ffaa81d",
+    "public/images/smarterdesign/headers/store-diamonds-scene-phone.webp": "ae451b8aaa97af16276e8d5edca3134dfabaaafea7dbe07fcef3d2031627212f",
+    "public/images/smarterdesign/headers/store-merch-seal.webp": "e95e1a4c73320be03a176b1c11ea80d464ec0acfb1ba92e4e569166f98cd209f",
+    "public/images/smarterdesign/headers/store-merch-scene.webp": "7c6f5b7b6c7242330cbd92def0ff7e04d47e14584aa5e5fc7807446a773cc833",
+    "public/images/smarterdesign/headers/store-merch-scene-phone.webp": "e3408f78aa1667d205df1c5c70b3b46bd5e0a8fb30d648674847329cf0387467",
+    "public/images/smarterdesign/headers/store-rewards-seal.webp": "f920f43fa9465a707c13275bdc8c5071159ee0b0d12578bcdca1c0d1aa6226bb",
+    "public/images/smarterdesign/headers/store-rewards-scene.webp": "2c5845f42ba5d0365b506135a0ad1545b26b802e33f2e8f37643601e9f0c92bc",
+    "public/images/smarterdesign/headers/store-rewards-scene-phone.webp": "cb4f6d0464b8e34faa98ad6cbbff3fb6ede359a3f7334a49186263c3dd4f0954",
+    "public/images/smarterdesign/headers/store-club-shop-seal.webp": "8498a01c9be4ff460633feb8f4432c2ff2b26fd65b48cd4d7db7a4900bbd27d8",
+    "public/images/smarterdesign/headers/store-club-shop-scene.webp": "f7c695a1c4feb50b1591be2a796f2c6beb0c073f379fdb0da15708d815b0d07a",
+    "public/images/smarterdesign/headers/store-club-shop-scene-phone.webp": "8d0b9606c098d2a94e1394c1322ee44f7511726fe474e1337a1f7ea4a7d35723",
+    "public/images/smarterdesign/headers/store-cart-seal.webp": "ebcea3fff8e98da2fde0f5f37a5ca95b230122b299897005998523547d1925b4",
+    "public/images/smarterdesign/headers/store-cart-scene.webp": "964281e709b03eeb53d314d6858bac9087fa671c6caa9d837104debc26e102f9",
+    "public/images/smarterdesign/headers/store-cart-scene-phone.webp": "08c4314e5dbc66b27b0453a2bf9ccf8db794b43b04fe42e70382a246f8e3c8ac",
+    "public/images/smarterdesign/headers/store-orders-seal.webp": "c2f983f0f7ada9946dab91ea5957be483844e49466160de71f70b2e5ba5eb8b8",
+    "public/images/smarterdesign/headers/store-orders-scene.webp": "5eb3c2c93346f1999a9f7bc36014367555225852baa32f9a4b33e697ef3ad3ee",
+    "public/images/smarterdesign/headers/store-orders-scene-phone.webp": "5747873bfeb5cc75ee531e84d6c205231dea9576fd8cd56bbe8b8853744ec09e",
+    "public/images/smarterdesign/headers/store-order-detail-seal.webp": "b2961df7b507c3206d77a39499e7d80c2d378834d22bd5c2b9d2ea6ab459e928",
+    "public/images/smarterdesign/headers/store-order-detail-scene.webp": "38bbbf683e2809d19ed9f41138bb6b9af5cad1478d30f3cb44e24edebff8b8cd",
+    "public/images/smarterdesign/headers/store-order-detail-scene-phone.webp": "df925689b7108ecb7b82ea40b8fd620eee9f33b249468ef6f6153962c3e80364",
+    "public/images/smarterdesign/headers/store-wishlist-seal.webp": "2c17b006f7f6286f6e6909a7db19cd409d79950d24262e7ea602a467548fd614",
+    "public/images/smarterdesign/headers/store-wishlist-scene.webp": "1acb6ef58e3109e8afa08a5879e33188792d815c1df503ffd886c533a4678d32",
+    "public/images/smarterdesign/headers/store-wishlist-scene-phone.webp": "c77643cecb9442a6180ccda2241baf512bbdeace74a1b4b6d5d0f7bb13bd96ca"
+  }
+}

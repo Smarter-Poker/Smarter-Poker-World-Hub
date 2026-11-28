@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 // ●●● TAG DEFINITIONS ●●●
 const TAGS = [
@@ -91,7 +92,7 @@ export default function HandNoteTagger() {
           <div>
             <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Hand Notes</h3>
             <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>
-              {filteredHands.length} Hands • {hands.filter(h => h.starred).length} Starred • Total EV Loss: {totalEVLoss.toFixed(1)}bb
+              {countLabel(filteredHands.length, 'Hand')} • {hands.filter(h => h.starred).length} Starred • Total EV Loss: {totalEVLoss.toFixed(1)}bb
             </div>
           </div>
           <div style={{ display: 'flex', gap: 4 }}>

@@ -170,6 +170,13 @@ test('OTC TIER 8 LAW 1: /tools/preflop-ranges/[position] preserves PreflopRangeM
       if (name.endsWith('seoFunnelTelemetry')) {
         return { trackSeoFunnelEvent: (event, props) => trackedEvents.push({ event, props }) };
       }
+      if (name.endsWith('shareResultCard.mjs')) {
+        return {
+          buildCanonicalShareUrl: (p) => `https://smarter.poker${p}`,
+          readStoredReferralCode: () => null,
+          shareOrCopyCard: async () => ({ ok: true, method: 'clipboard' }),
+        };
+      }
       if (name.endsWith('solverRanges')) {
         return solverRanges;
       }
@@ -389,9 +396,13 @@ test('OTC TIER 8 LAW 2: /hub/venues/[id] mounts venue-stake-alert-btn beside Fol
     venueId: '1828',
   });
 
-  assert.equal(dispatchedEvents.length, 1);
-  assert.equal(dispatchedEvents[0].type, 'sp:peak-utility-pwa');
-  assert.deepEqual(JSON.parse(JSON.stringify(dispatchedEvents[0].detail)), { unlockKey: 'venue-follow' });
+  const pwaEvent = dispatchedEvents.find((e) => e.type === 'sp:peak-utility-pwa');
+  assert.ok(pwaEvent, 'must dispatch sp:peak-utility-pwa');
+  assert.deepEqual(JSON.parse(JSON.stringify(pwaEvent.detail)), { unlockKey: 'venue-follow' });
+  assert.ok(
+    dispatchedEvents.some((e) => e.type === 'sp:saved-spots-updated'),
+    'must dispatch sp:saved-spots-updated so ReturningGuestSyncPill refreshes in same tab',
+  );
 
   assert.equal(signupCalls.length, 1);
   assert.equal(signupCalls[0].unlockKey, 'venue-follow');

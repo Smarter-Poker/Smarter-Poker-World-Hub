@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dockCapacity, dockLayout, dockNotificationLayout, dockHasSurface, dockPreviewLayout, isDockResolutionCurrent, updateDockPreviews, restoreDock, updateDock, DOCK_MAX_CHATS } from '../src/components/messenger/dock/messengerDock.mjs';
+import { dockCapacity, dockLayout, dockNotificationLayout, dockHasSurface, dockPreviewLayout, isDockResolutionCurrent, updateDockPreviews, restoreDock, updateDock, DOCK_MAX_CHATS } from '../src/components/messenger/dock/dockState.mjs';
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const open = (rows,n,options={}) => updateDock(rows,{type:'open',conversation:{id:id(n),title:`Player ${n}`},...options});
 test('idle has no launcher; a new authorized notice is dismissible without opening or marking read',()=>{
@@ -148,7 +148,7 @@ test('minimize/restore reuses one continuity owner so late receipts retain the n
 
 // 2026-11-18: "signal timed out" was printed in red over the poker table.
 test('a failed dock request is said plainly, and a background refresh never floats over the page', async () => {
- const { dockFailureText } = await import('../src/components/messenger/dock/messengerDock.mjs');
+ const { dockFailureText } = await import('../src/components/messenger/dock/dockState.mjs');
  assert.equal(dockFailureText(Object.assign(new Error('signal timed out'), { name: 'TimeoutError' })), 'Messages Are Taking Too Long. Try Again');
  assert.equal(dockFailureText(new TypeError('Failed to fetch')), 'Messages Are Unavailable. Check Your Connection');
  assert.equal(dockFailureText(new Error('Messenger Is Temporarily Unavailable')), 'Messenger Is Temporarily Unavailable');
