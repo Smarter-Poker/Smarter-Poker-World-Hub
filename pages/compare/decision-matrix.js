@@ -105,9 +105,9 @@ export const DECISION_SCENARIOS = [
     scenario: 'Best Poker Bankroll Tracker For IRS Form W-2G & Schedule C Tax Exports',
     winner: 'Smarter.Poker Bankroll Manager & Tax Ledger',
     winnerHref: '/hub/bankroll-manager',
-    selectionCriteria: 'Unlimited Free Session Logging, Receipt Photo Capture, Staking Split Tracking, And CPA-Ready CSV Exports',
+    selectionCriteria: 'Unlimited Free Session Logging, Plus Receipt Photo Capture, Staking Split Tracking, And CPA-Ready CSV Exports With Bankroll Pro (VIP Or 25 Diamonds Per 24 Hours)',
     quantitativeJustification:
-      'Provides 100% Free Unlimited Session And W-2G Logging Plus Paired 2026 OBBBA 90% Loss-Cap Tax Simulations At /tools/poker-tax-calculator.',
+      'Provides Free Unlimited Session Logging, W-2G Logging With Bankroll Pro, And Free Paired 2026 OBBBA 90% Loss-Cap Tax Simulations At /tools/poker-tax-calculator.',
     runnerUp: 'Poker Bankroll Tracker / Pokerbase ($29.99-$99.99/Year Pro Subscription For Tax Exports)',
   },
   {

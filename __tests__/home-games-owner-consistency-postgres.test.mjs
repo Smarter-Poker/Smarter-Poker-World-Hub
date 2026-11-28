@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migration = join(root, 'supabase/migrations/20261010190000_home_games_owner_consistency_context.sql');
@@ -28,7 +29,7 @@ async function portNumber() {
   return port;
 }
 test('pending public membership preserves authoritative owner integrity on PostgreSQL 17', async () => {
-  const base = process.env.HOME_GAMES_OWNER_POSTGRES_ROOT;
+  const base = scratchRoot('HOME_GAMES_OWNER_POSTGRES_ROOT');
   assert.ok(base && existsSync(base) && tool('initdb') && tool('pg_ctl') && tool('psql'), 'Required PostgreSQL tools/root must exist; no skipped proof');
   assert.match(execFileSync(tool('postgres'), ['--version'], { encoding: 'utf8' }), /\b17\./);
   const scratch = mkdtempSync(join(base, 'run-')); const data = join(scratch, 'data');
@@ -41,7 +42,7 @@ test('pending public membership preserves authoritative owner integrity on Postg
   const unchanged = () => query(`SELECT jsonb_build_object('acl',p.proacl,'owner',p.proowner,'binding',(SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgfoid=p.oid),'policies',(SELECT jsonb_agg(to_jsonb(q) ORDER BY polname) FROM pg_policy q WHERE polrelid IN ('commander_home_groups'::regclass,'commander_home_members'::regclass)),'rls',(SELECT jsonb_agg(jsonb_build_object('name',relname,'rls',relrowsecurity,'force',relforcerowsecurity) ORDER BY relname) FROM pg_class WHERE oid IN ('commander_home_groups'::regclass,'commander_home_members'::regclass))) FROM pg_proc p WHERE p.oid='verify_home_group_owner_consistency()'::regprocedure;`);
   try {
     execFileSync(tool('initdb'), ['-D',data,'-U','postgres','-A','trust','--no-locale','--encoding=UTF8'], {stdio:'ignore'});
-    execFileSync(tool('pg_ctl'), ['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'], {stdio:'ignore'}); started=true;
+    execFileSync(tool('pg_ctl'), ['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'], {stdio:'ignore',env:postgresEnv()}); started=true;
     query(`CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE ROLE anon NOLOGIN;
       CREATE SCHEMA auth; CREATE SCHEMA extensions;
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;

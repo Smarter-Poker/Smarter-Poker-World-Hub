@@ -12,7 +12,7 @@ import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
-import { getAuthUser } from '../../../src/lib/authUtils';
+import { getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 // NOTE: ReportQuestionButton was imported here but never rendered — the
 // per-question UI for this mode lives in <TimeAttackGame>, which this page does
@@ -82,7 +82,10 @@ export default function TimeAttackPage() {
     const [startError, setStartError] = useState(null);
     // Server-authoritative run: session-start deals, session-answer grades
     // each tap, session-submit caps and pays. No client-side crediting.
-    const serverRun = useServerGradedRun('time-attack', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('time-attack', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     // Answers actually recorded via session-answer this game, in tap order:
     // { questionId, displayIndex }. This is what session-submit grades from;
     // unanswered served questions are deliberately omitted (the server counts
@@ -581,6 +584,7 @@ export default function TimeAttackPage() {
                             titleId="time-attack-title"
                             subtitle="Beat The Clock"
                             pill={stateLabel}
+                            onClose={gameState === 'playing' ? () => router.push('/hub/trivia') : undefined}
                             headerAction={(
                                 <TriviaHelpButton
                                     ariaLabel="Time Attack Trivia Help"

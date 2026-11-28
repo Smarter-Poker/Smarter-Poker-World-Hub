@@ -69,7 +69,9 @@ test('the page is built on the phase 0a foundation', () => {
 
 test('every remaining network mutation is guarded and every mode pick has a haptic', () => {
   const src = read(PAGE);
-  const guards = (src.match(/requireOnline\(\)/g) || []).length;
+  // The VIP checkout guard moved with the upsell into its on-demand module
+  // (2026-11-28); the page's mutations plus that one still total five.
+  const guards = (`${src}\n${read('src/components/memory-games/PreflopVipUpsell.jsx')}`.match(/requireOnline\(\)/g) || []).length;
   assert.ok(guards >= 5, `expected at least 5 requireOnline() guards, found ${guards}`);
   assert.doesNotMatch(src, /checkAndDeductDiamonds|DiamondEngine\.deduct\s*\(/, 'free local practice has no entry-fee mutation');
   assert.match(

@@ -980,10 +980,10 @@ export const PRODUCTS = {
     href: '/hub/bankroll-manager',
     facts: {
       maker: fact('Smarter.Poker', 'spBankroll'),
-      pricing: fact('Free To Play', 'spBankroll'),
+      pricing: fact('Free Session Logging; Pro Tools With VIP Or A 24-Hour Pass For 25 Diamonds', 'spBankroll'),
       sessions: fact('Cash Game And Tournament Sessions With Stakes, Venue, Duration And Result, Grouped Into Trips And Series', 'spBankroll'),
       analysis: fact('Win Rate, Hourly, Variance And Bankroll Over Time, Plus Projections And Tax Reports', 'spBankroll'),
-      export: fact('CSV Export', 'spBankroll'),
+      export: fact('CSV Export With Bankroll Pro', 'spBankroll'),
       extras: fact('Receipt Scanning, Staking Tracker, Toke Tracker, Player Notes And A Tournament Calendar', 'spBankroll'),
       ecosystem: fact('Integrated With 107 Free GTO Training Games, Live Venue Directory, Series Calendar And Free Odds Calculators', ['spTraining', 'spPokerNearMe', 'spPokerSeries', 'spOddsCalculator']),
       platforms: fact('Web', 'spBankroll'),

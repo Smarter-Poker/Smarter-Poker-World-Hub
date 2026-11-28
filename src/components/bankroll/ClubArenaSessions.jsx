@@ -20,16 +20,17 @@ import { supabase } from '../../lib/supabase';
 import toast from '../../stores/toastStore';
 import { createLedgerEntry } from '../../lib/bankroll/bankrollSelectors';
 import { getOrCreateLocation } from '../../lib/bankroll/locationMemory';
-import { localDayOffset, parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
+import { localDayOffset } from '../../lib/bankroll/localDates.mjs';
 import {
   CHIP_RATE_NOTE,
   fetchClubArenaSessions,
-  externalRefOf,
   fetchLoggedMarkers,
   formatChipCents,
-  isAlreadyLoggedError,
-  isLogged,
   ledgerEntryFor,
+  logSessions,
+  markLogged,
+  panelView,
+  promptView,
   unloggedSessions,
   venueName,
 } from '../../lib/bankroll/clubArenaSessions.mjs';
@@ -56,6 +57,7 @@ export function useClubArenaSessions(userId, initialSinceDay) {
   const [state, setState] = useState({ loading: true, error: null, sessions: [], notes: null });
   const [logging, setLogging] = useState(null);
   const generation = useRef(0);
+  const instance = useRef(`club-arena-${Math.random().toString(36).slice(2)}`);
 
   const load = useCallback(async () => {
     if (!userId) { setState({ loading: false, error: null, sessions: [], notes: null }); return; }
@@ -71,6 +73,15 @@ export function useClubArenaSessions(userId, initialSinceDay) {
 
   useEffect(() => { void load(); }, [load]);
 
+  // Another surface (the Log sheet panel or the dashboard card) logged or a
+  // ledger row changed: read again, so the count always comes from the ledger.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onUpdated = (event) => { if (event?.detail?.source !== instance.current) void load(); };
+    window.addEventListener('bankroll-updated', onUpdated);
+    return () => window.removeEventListener('bankroll-updated', onUpdated);
+  }, [load]);
+
   const log = useCallback(async (targets) => {
     if (!userId || logging) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -78,7 +89,7 @@ export function useClubArenaSessions(userId, initialSinceDay) {
       return;
     }
     setLogging(targets.length === 1 ? targets[0].marker : 'all');
-    let done = 0;
+    let outcome = null;
     try {
       // Read the ledger again right before writing: another tab or device may
       // have logged some of these since the list was drawn. The unique
@@ -86,29 +97,32 @@ export function useClubArenaSessions(userId, initialSinceDay) {
       // insert it refuses (23505) was logged elsewhere a moment ago.
       const fresh = await fetchLoggedMarkers(supabase, userId);
       const venueIds = new Map();
-      for (const session of targets) {
-        const ref = externalRefOf(session);
-        if (isLogged(fresh, session)) continue;
-        const venue = venueName(session.clubName);
-        if (!venueIds.has(venue)) venueIds.set(venue, await getOrCreateLocation(userId, venue, 'online'));
-        try {
+      outcome = await logSessions(targets, {
+        fresh,
+        write: async (session) => {
+          const venue = venueName(session.clubName);
+          if (!venueIds.has(venue)) venueIds.set(venue, await getOrCreateLocation(userId, venue, 'online'));
           await createLedgerEntry(userId, ledgerEntryFor(session, { locationId: venueIds.get(venue) }));
-          done += 1;
-        } catch (error) {
-          if (!isAlreadyLoggedError(error)) throw error;
-        }
-        fresh.add(ref);
-        setState((prev) => ({ ...prev, sessions: prev.sessions.map((s) => (s.marker === session.marker ? { ...s, logged: true } : s)) }));
-      }
-      setState((prev) => ({ ...prev, sessions: prev.sessions.map((s) => (isLogged(fresh, s) ? { ...s, logged: true } : s)) }));
-      if (done > 0) toast.success(done === 1 ? 'Club Arena Session Logged' : `${done} Club Arena Sessions Logged`);
+        },
+      });
+      // What just landed (inserted, or already held by the ledger) leaves the
+      // list; a failed one stays, so the count drops to exactly what is left.
+      const landed = new Set([...fresh, ...outcome.loggedRefs]);
+      setState((prev) => ({ ...prev, sessions: markLogged(prev.sessions, landed) }));
+      const { done, failed } = outcome;
+      if (failed.length > 0) {
+        console.warn('[ClubArenaSessions] Log failed:', failed[0].error);
+        toast.error(done > 0 ? `${done} Logged, ${failed.length} Failed. Try Again.` : 'Could Not Log That Session. Try Again.');
+      } else if (done > 0) toast.success(done === 1 ? 'Club Arena Session Logged' : `${done} Club Arena Sessions Logged`);
       else toast.info(targets.length === 1 ? 'That Session Was Already Logged' : 'Those Sessions Were Already Logged');
     } catch (error) {
       console.warn('[ClubArenaSessions] Log failed:', error);
-      toast.error(done > 0 ? `${done} Logged, Then One Failed. Try Again.` : 'Could Not Log That Session. Try Again.');
+      toast.error('Could Not Log That Session. Try Again.');
     } finally {
       setLogging(null);
-      if (done > 0 && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
+      if (outcome && outcome.done > 0 && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('bankroll-updated', { detail: { source: instance.current } }));
+      }
     }
   }, [userId, logging]);
 
@@ -168,14 +182,21 @@ function SessionRow({ session, onLog, busy }) {
   );
 }
 
-/** The full list. Pass `data` to share a hook instance with the prompt. */
+/**
+ * The full list of sessions still to log. Pass `data` to share a hook
+ * instance with the prompt. It renders nothing while loading and nothing once
+ * every session is logged; a failed read shows its error here.
+ */
 export function ClubArenaSessionsPanel({ userId, data: shared }) {
   const own = useClubArenaSessions(shared ? null : userId);
   const data = shared || own;
-  const { loading, error, sessions, notes, sinceDay, setSinceDay, reload, log, logging } = data;
+  const { error, sessions, notes, sinceDay, setSinceDay, reload, log, logging } = data;
+  const view = panelView({ ...data, userId });
+  if (view === 'hidden') return null;
   const waiting = unloggedSessions(sessions);
+  // Newest first, as the list has always read.
+  const rows = waiting.slice().reverse();
 
-  if (!userId) return null;
   return (
     <section className="sd-panel" aria-label="Club Arena Sessions" data-testid="club-arena-sessions" style={styles.panel}>
       <div style={styles.header}>
@@ -187,15 +208,11 @@ export function ClubArenaSessionsPanel({ userId, data: shared }) {
       </div>
       <p style={styles.rate} data-testid="club-arena-rate-note">{CHIP_RATE_NOTE}</p>
 
-      {loading ? (
-        <p style={styles.muted}>Reading Your Club Arena History...</p>
-      ) : error ? (
+      {view === 'error' ? (
         <div role="alert" style={styles.error} data-testid="club-arena-error">
           <span>Could Not Read Your Club Arena Sessions. {error}</span>
           <button type="button" className="sd-button" onClick={reload}>Retry</button>
         </div>
-      ) : sessions.length === 0 ? (
-        <p style={styles.muted}>No Finished Club Arena Sessions Since {dayText(parseLedgerDay(sinceDay))}.</p>
       ) : (
         <>
           {waiting.length > 1 && (
@@ -204,34 +221,28 @@ export function ClubArenaSessionsPanel({ userId, data: shared }) {
             </button>
           )}
           <ul style={styles.list}>
-            {sessions.map((session) => (
+            {rows.map((session) => (
               <SessionRow key={session.marker} session={session} onLog={log} busy={logging === session.marker || logging === 'all'} />
             ))}
           </ul>
+          <LeftOutNotes notes={notes} />
         </>
       )}
-      {!loading && !error && <LeftOutNotes notes={notes} />}
     </section>
   );
 }
 
-/** Dashboard card: says how many sessions wait, and opens the list in place. */
+/**
+ * Dashboard card: says how many sessions wait, and opens the list in place.
+ * Hidden while loading, on a read error and whenever nothing waits, so it is
+ * gone the moment the last session is logged and stays gone on reload.
+ */
 export function ClubArenaSessionsPrompt({ userId }) {
   const data = useClubArenaSessions(userId);
   const [open, setOpen] = useState(false);
-  const waiting = unloggedSessions(data.sessions).length;
-
-  if (!userId || data.loading) return open ? <ClubArenaSessionsPanel userId={userId} data={data} /> : null;
-  if (data.error) {
-    return (
-      <div role="alert" className="sd-panel" style={styles.promptError} data-testid="club-arena-prompt-error">
-        <span>Could Not Check Your Club Arena Sessions.</span>
-        <button type="button" className="sd-button" onClick={data.reload}>Retry</button>
-      </div>
-    );
-  }
-  if (waiting === 0 && !open) return null;
-  if (open) {
+  const view = promptView({ ...data, userId }, open);
+  if (view === 'hidden') return null;
+  if (view === 'panel') {
     return (
       <div>
         <ClubArenaSessionsPanel userId={userId} data={data} />
@@ -239,6 +250,7 @@ export function ClubArenaSessionsPrompt({ userId }) {
       </div>
     );
   }
+  const waiting = unloggedSessions(data.sessions).length;
   return (
     <div className="sd-panel" style={styles.prompt} data-testid="club-arena-prompt">
       <span style={styles.promptText}>
@@ -273,7 +285,6 @@ const styles = {
   notes: { margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.5, color: '#94a3b8' },
   prompt: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 12, flexWrap: 'wrap' },
   promptText: { fontSize: 14, fontWeight: 600, color: '#f1f5f9', flex: '1 1 200px' },
-  promptError: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 12, flexWrap: 'wrap', fontSize: 13, color: '#fca5a5', fontWeight: 600 },
   hide: { marginTop: 8 },
 };
 

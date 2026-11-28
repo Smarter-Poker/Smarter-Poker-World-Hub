@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 const { Client }=createRequire(import.meta.url)('pg');
 const migration=readFileSync(new URL('../supabase/migrations/20260913170312_engine_alert_delivery_receipts.sql',import.meta.url),'utf8');
 const pgBin=[process.env.PHASE6_POSTGRES_BIN,process.env.PG17_BINDIR,'/opt/homebrew/opt/postgresql@17/bin','/usr/lib/postgresql/17/bin'].filter(Boolean).find(p=>existsSync(join(p,'postgres')));
@@ -19,7 +20,7 @@ test('PostgreSQL17 receipts enforce replay, collision, rollback, concurrency and
  const clients=[];let started=false;
  try{
   execFileSync(join(pgBin,'initdb'),['-D',data,'-U','postgres','--locale=en_US.UTF-8','--encoding=UTF8'],{stdio:'ignore'});
-  execFileSync(join(pgBin,'pg_ctl'),['-D',data,'-o',`-F -p ${port} -k ${socket} -c listen_addresses=''`,'-w','start'],{stdio:'ignore'});started=true;
+  execFileSync(join(pgBin,'pg_ctl'),['-D',data,'-o',`-F -p ${port} -k ${socket} -c listen_addresses=''`,'-w','start'],{stdio:'ignore',env:postgresEnv()});started=true;
   const connect=async()=>{const c=new Client({host:socket,port,user:'postgres',database:'postgres'});await c.connect();clients.push(c);return c;};const db=await connect();
   await db.query(`create role anon;create role authenticated;create role service_role bypassrls;
    create table public.engine_alerts(id bigserial primary key,fingerprint text not null,alertname text not null,severity text not null default 'unknown',component text,status text not null default 'firing',summary text,description text,labels jsonb not null default '{}',starts_at timestamptz,ends_at timestamptz,received_at timestamptz not null default now(),notified_via text[] not null default '{}');

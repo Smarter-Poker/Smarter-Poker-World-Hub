@@ -398,5 +398,5 @@ test('StrategyTrivia declutters playing header and all Trivia question surfaces 
     }
 
     const consoleCss = read('src/styles/worlds/trivia-console.css');
-    assert.match(consoleCss, /\.trivia-card-img--board\s*\{[\s\S]*width:\s*50px;[\s\S]*height:\s*70px;/);
+    assert.match(consoleCss, /\.trivia-card-img--board,\s*\.trivia-card-img--hole\s*\{[\s\S]*width:\s*50px;[\s\S]*height:\s*70px;/);
 });

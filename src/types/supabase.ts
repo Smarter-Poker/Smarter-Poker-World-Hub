@@ -3524,6 +3524,14 @@ export type Database = {
         | { Args: { table_name: string }; Returns: string }
       enablelongtransactions: { Args: never; Returns: string }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      fn_bankroll_totals: {
+        Args: {
+          p_from?: string | null
+          p_location_id?: string | null
+          p_to?: string | null
+        }
+        Returns: Json
+      }
       fn_complete_media_upload: {
         Args: {
           p_blurhash?: string

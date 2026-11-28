@@ -1822,6 +1822,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           ...existingSavedSpots.filter(function (item) { return item && item.id !== stakeAlertSpot.id; }),
         ].slice(0, 25);
         window.localStorage?.setItem('sp_saved_spots_v1', JSON.stringify(nextSavedSpots));
+        if (typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new CustomEvent('sp:saved-spots-updated', { detail: { count: nextSavedSpots.length, id: stakeAlertSpot.id } }));
+        }
       } catch (_) {
         /* ignore storage restrictions */
       }

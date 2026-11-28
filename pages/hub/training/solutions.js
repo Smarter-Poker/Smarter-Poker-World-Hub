@@ -16,6 +16,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { motion } from 'framer-motion';
 import { classifyAllHands, groupByClassification } from '../../../src/utils/pokerHandEvaluator';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 const RangeGrid = dynamic(() => import('../../../src/components/training/RangeGrid'), { ssr: false });
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -255,7 +256,7 @@ function ClassificationSidebar({ groups, actions, lockedClassifications, onToggl
                   borderRadius: 8,
                 }}
               >
-                {g.handCount} Hands
+                {countLabel(g.handCount, 'Hand')}
               </span>
             </div>
             {/* Action Summary */}

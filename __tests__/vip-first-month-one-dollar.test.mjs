@@ -169,7 +169,7 @@ test('every surface that sells monthly VIP states the first month price', async 
     read('pages/hub/diamond-store.js'),
     read('src/components/store/StoreCards.js'),
     read('src/components/gates/OutOfDiamondsModal.jsx'),
-    read('pages/hub/memory-games.js'),
+    read('src/components/memory-games/PreflopVipUpsell.jsx'),
     read('pages/hub/vip-membership/compare.js'),
     read('pages/api/store/vip-membership-status.js'),
     read('pages/api/club-arena/store-catalog.js'),

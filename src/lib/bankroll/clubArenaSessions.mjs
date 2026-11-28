@@ -400,6 +400,68 @@ export function unloggedSessions(sessions) {
 }
 
 // ---------------------------------------------------------------------------
+// What the surfaces show (owner, 2026-11-28: "log club arena sessions" should
+// disappear when there is nothing to add or once they are logged).
+//
+// Both surfaces derive from the ledger read, never from a dismissal flag, so a
+// reload after everything is logged still shows nothing: the dedupe set
+// (external_ref, or the old notes marker) is what says a session is logged.
+
+/**
+ * The dashboard card. 'hidden' while loading, on a read error (the honest
+ * error lives on the panel in the Log sheet) and when nothing waits;
+ * 'panel' when the player opened it and something still waits; else 'prompt'.
+ */
+export function promptView({ userId, loading, error, sessions }, open = false) {
+  if (!userId || loading || error) return 'hidden';
+  if (unloggedSessions(sessions).length === 0) return 'hidden';
+  return open ? 'panel' : 'prompt';
+}
+
+/**
+ * The panel. 'hidden' while loading and when nothing waits; 'error' when the
+ * read failed (pending sessions are never hidden silently); else 'list',
+ * which lists only the sessions still to log.
+ */
+export function panelView({ userId, loading, error, sessions }) {
+  if (!userId || loading) return 'hidden';
+  if (error) return 'error';
+  return unloggedSessions(sessions).length === 0 ? 'hidden' : 'list';
+}
+
+/**
+ * Log sessions one at a time and report exactly what landed.
+ * `write(session)` inserts one entry; an insert the unique (user_id,
+ * external_ref) index refuses is a session already logged elsewhere. One
+ * failure does not stop the rest, so the list drops to the ones that failed.
+ * @returns {Promise<{ done: number, already: number, failed: Array, loggedRefs: Set<string> }>}
+ */
+export async function logSessions(targets, { fresh = new Set(), write }) {
+  const loggedRefs = new Set();
+  const failed = [];
+  let done = 0;
+  let already = 0;
+  for (const session of targets || []) {
+    const ref = externalRefOf(session);
+    if (isLogged(fresh, session)) { loggedRefs.add(ref); already += 1; continue; }
+    try {
+      await write(session);
+      done += 1;
+      loggedRefs.add(ref);
+    } catch (error) {
+      if (isAlreadyLoggedError(error)) { already += 1; loggedRefs.add(ref); }
+      else failed.push({ session, error });
+    }
+  }
+  return { done, already, failed, loggedRefs };
+}
+
+/** Mark the sessions the ledger now holds as logged. */
+export function markLogged(sessions, loggedRefs) {
+  return (sessions || []).map((s) => (isLogged(loggedRefs, s) ? { ...s, logged: true } : s));
+}
+
+// ---------------------------------------------------------------------------
 // Reading. Every read throws on an error: a failed read is never an empty list.
 
 function failure(what, error) {

@@ -1,0 +1,135 @@
+/*
+ * CAP HIT POPUP / #SMARTERDESIGN
+ *
+ * Opened from the Diamond Wallet (send limit reached) and from Live Diamond
+ * Gifts. One chrome-readout panel on the ink-navy gradient, a chrome-stat well
+ * for the daily meter with a cobalt fill, and one cobalt chrome-active button.
+ * Square corners, white / silver / ice / cyan type at 12px or more, 44px touch
+ * targets, no hover states (press and focus are the feedback).
+ */
+
+/* Above the Diamond Wallet it opens from (backdrop 89, dialog 90) and Live
+   Diamond Gifts (50). At 60 it rendered BEHIND the wallet, so a player who
+   hit the daily send cap never saw why the send failed. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: #010811c4;
+  backdrop-filter: blur(5px);
+}
+
+.panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  padding: 22px 20px 20px;
+  border-radius: 0;
+  border: 5px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+  box-shadow: 0 18px 48px #000000b3;
+  color: #f2f7ff;
+  font-family: 'Roboto', var(--sd-type, Arial), sans-serif;
+}
+
+.title {
+  margin: 0 0 10px;
+  font-family: 'Roboto Condensed', var(--sd-type, 'Arial Narrow'), sans-serif;
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #f4f8ff;
+}
+
+.message {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #f2f7ff;
+}
+
+.explanation {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #c9d6e2;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #9ee3ff;
+}
+
+.noteIcon {
+  flex: none;
+  color: #67e8f9;
+}
+
+.meter {
+  margin: 14px 0 18px;
+}
+
+.meterLabel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #c9d6e2;
+  font-variant-numeric: tabular-nums;
+}
+
+.meterWell {
+  box-sizing: border-box;
+  height: 16px;
+  padding: 2px;
+  border-radius: 0;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: #050e18;
+}
+
+.meterFill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+}
+
+.button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 0;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch;
+  background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+  color: #f4f8ff;
+  font-family: 'Roboto Condensed', var(--sd-type, 'Arial Narrow'), sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.button:active {
+  filter: brightness(0.86);
+}
+
+.button:focus-visible {
+  outline: 2px solid #9ee3ff;
+  outline-offset: 2px;
+}

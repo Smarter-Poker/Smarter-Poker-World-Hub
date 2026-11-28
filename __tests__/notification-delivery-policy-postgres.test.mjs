@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join,resolve } from 'node:path';
 import net from 'node:net';
+import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 const root=resolve(import.meta.dirname,'..');
 const migration=join(root,'supabase/migrations/20261012152000_notification_delivery_policy.sql');
 // Fixture identity data comes from the immutable routing preflight, never a
@@ -15,8 +16,8 @@ const owner='47965354-0e56-43ef-931c-ddaab82af765', gmail='3bb71bfe-f723-427c-aa
 const bin=process.env.PG17_BINDIR || (existsSync('/opt/homebrew/opt/postgresql@17/bin')?'/opt/homebrew/opt/postgresql@17/bin':'/usr/lib/postgresql/17/bin');
 test('real PostgreSQL routes the original seat trigger to push only and guards every database writer',async()=>{
  assert.deepEqual(accountBindings.map(row=>row.id).sort(),[owner,gmail].sort(),'exact verified routing accounts seed only the local fixture');
- const base=process.env.NOTIFICATION_POLICY_POSTGRES_ROOT;
- assert.ok(base && existsSync(base),'An owned PostgreSQL scratch directory is required');
+ const base=scratchRoot('NOTIFICATION_POLICY_POSTGRES_ROOT');
+ assert.ok(base && existsSync(base),'A writable PostgreSQL scratch directory is required');
  const scratch=mkdtempSync(join(base,'notification-pg-'));const data=join(scratch,'data');
  const server=net.createServer();await new Promise(done=>server.listen(0,'127.0.0.1',done));const port=server.address().port;await new Promise(done=>server.close(done));
  const args=['-h','127.0.0.1','-p',String(port),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-Atq'];
@@ -24,7 +25,7 @@ test('real PostgreSQL routes the original seat trigger to push only and guards e
  const apply=()=>execFileSync(join(bin,'psql'),[...args,'-f',migration],{encoding:'utf8',stdio:['ignore','pipe','pipe']});let started=false;
  try {
   execFileSync(join(bin,'initdb'),['-D',data,'-U','postgres','-A','trust','--no-locale'],{stdio:'pipe'});
-  execFileSync(join(bin,'pg_ctl'),['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-p ${port} -h 127.0.0.1 -k ''`,'-w','start'],{stdio:'pipe'});started=true;
+  execFileSync(join(bin,'pg_ctl'),['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-p ${port} -h 127.0.0.1 -k ''`,'-w','start'],{stdio:'pipe',env:postgresEnv()});started=true;
   q(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;CREATE SCHEMA auth;
    CREATE TABLE auth.users(id uuid PRIMARY KEY,email text);INSERT INTO auth.users VALUES ${accountBindings.map(row=>`('${row.id}','${row.email}')`).join(',')},('${player}','player@example.invalid');
    CREATE TABLE notifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid,type text,title text,message text,link text,action_url text,data jsonb,created_at timestamptz DEFAULT now());
