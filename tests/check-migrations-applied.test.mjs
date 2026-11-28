@@ -10,6 +10,7 @@ import {
   fetchPrivateFunctionManifest,
   compositeRpcProbeCandidates,
   declaredObjects,
+  filterCrossFileDroppedRelations,
   proveCompositeRpcSignatures,
   unappliedObjects,
 } from '../scripts/ci/check-migrations-applied.mjs';
@@ -433,4 +434,25 @@ test('CHECK 17 an overgranted private function cannot pass through OpenAPI', () 
   const proofs = privateCatalogProofs(f.sources, f.expected, f.manifest);
   const live = { ...emptyLiveSchema(), fns: new Set(['hidden_helper']), rpcArgs: new Map([['hidden_helper', [new Set(['p_id'])]]]), privateFunctionRequired: required, privateFunctionProofs: proofs };
   assert.equal(unappliedObjects(declaredObjects(privateSource), live)[0][0], 'private function contract');
+});
+
+test('CHECK 17 excludes a staging table created in an earlier PR migration and dropped in a later PR migration', () => {
+  const part1 = 'CREATE TABLE public.staging_multi_v1 (id int PRIMARY KEY);';
+  const part2 = 'DROP TABLE public.staging_multi_v1;';
+  const filtered = filterCrossFileDroppedRelations([
+    { file: '20261128171000_part1.sql', sql: part1, declared: declaredObjects(part1) },
+    { file: '20261128172000_part2.sql', sql: part2, declared: declaredObjects(part2) },
+  ]);
+  assert.deepEqual(filtered[0].declared.tables, []);
+  assert.deepEqual(unappliedObjects(filtered[0].declared, emptyLiveSchema()), []);
+
+  // If recreated in a third migration, the table stays required.
+  const part3 = 'CREATE TABLE public.staging_multi_v1 (id int PRIMARY KEY);';
+  const recreated = filterCrossFileDroppedRelations([
+    { file: '20261128171000_part1.sql', sql: part1, declared: declaredObjects(part1) },
+    { file: '20261128172000_part2.sql', sql: part2, declared: declaredObjects(part2) },
+    { file: '20261128173000_part3.sql', sql: part3, declared: declaredObjects(part3) },
+  ]);
+  assert.deepEqual(recreated[2].declared.tables, ['staging_multi_v1']);
+  assert.deepEqual(unappliedObjects(recreated[2].declared, emptyLiveSchema()), [['table/view', 'staging_multi_v1']]);
 });

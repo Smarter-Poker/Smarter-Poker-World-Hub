@@ -904,6 +904,7 @@ import './owner-only-hub-cards.test.mjs';
 import './venue-directory-data-root-postgres.test.mjs';
 // 2026-11-28: wrong PokerAtlas slugs and duplicate rooms fixed in the data (20261128164646, 20261128164731).
 import './venue-slug-and-duplicate-fixes.postgres.test.mjs';
+import './pokeratlas-slugs-match-the-rooms-own-page.postgres.test.mjs';
 // Dan 2026-10-15: Share & Invite short links credit the sender.
 import './club-invite-short-links.test.mjs';
 import './club-invite-figures.test.mjs';
