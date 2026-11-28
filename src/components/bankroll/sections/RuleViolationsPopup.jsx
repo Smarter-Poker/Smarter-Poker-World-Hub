@@ -6,9 +6,16 @@
    accessible names and test ids are unchanged. */
 
 import { motion } from 'framer-motion';
+import { formatCentsCurrency } from '../../../lib/bankroll/currencyUtils';
+
+// An alert that carries its amounts in cents (limitCents / actualCents, the
+// shape #3306 and the live session's warnings use) follows Display EUR; one
+// that carries only text shows that text.
+const amount = (cents, text, displayEUR, signed) =>
+  (cents != null && Number.isFinite(Number(cents)) ? formatCentsCurrency(Number(cents), displayEUR, { signed: Boolean(signed) }) : text);
 
 export default function RuleViolationsPopup({
-  ruleViolations, setRuleViolations, violationsScrim
+  displayEUR = false, ruleViolations, setRuleViolations, violationsScrim
 }) {
   return (
     <motion.div
@@ -71,9 +78,9 @@ export default function RuleViolationsPopup({
                 {v.rule}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'rgba(255,255,255,0.6)' }}>
-                <span>Limit: {v.limit}</span>
+                <span>Limit: {amount(v.limitCents, v.limit, displayEUR)}</span>
                 <span style={{ fontWeight: 600, color: v.severity === 'high' ? '#ef4444' : v.severity === 'info' ? '#22c55e' : '#56c8dd' }}>
-                  Actual: {v.actual}
+                  Actual: {amount(v.actualCents, v.actual, displayEUR, v.signedActual)}
                 </span>
               </div>
             </div>
