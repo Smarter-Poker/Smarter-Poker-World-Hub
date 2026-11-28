@@ -236,7 +236,16 @@ const PlayingCard = React.memo(function PlayingCard({
         draggable={false}
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"
-        style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'block',
+          objectFit: 'contain',
+          background: isFaceDown ? 'transparent' : '#ffffff',
+          imageRendering: 'auto',
+          WebkitBackfaceVisibility: 'hidden',
+          transform: 'translateZ(0)',
+        }}
       />
     </span>
   );
