@@ -195,9 +195,10 @@ body.world-poker-near-me .sp-drawer[data-pnm-console='painted-command-drawer-v1'
   color: #ff5b6e !important;
 }
 
-/* Search well. Sticky directly under the title band. */
+/* Search well. Flows directly under the context band (position: relative with
+   a sticky top offset shifted the well down over the first menu row). */
 body.world-poker-near-me .sp-drawer[data-pnm-console='painted-command-drawer-v1'] .sp-command-search {
-  top: calc(env(safe-area-inset-top, 0px) + var(--pnm-row-height) + 10px) !important;
+  top: auto !important;
   z-index: 7;
   padding: 0 var(--pnm-menu-inset) 6px !important;
   background: #010305 !important;
