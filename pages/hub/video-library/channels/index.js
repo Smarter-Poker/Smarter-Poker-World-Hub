@@ -85,12 +85,22 @@ export default function VideoLibraryChannelsDirectory({ channels = [] }) {
                         <VideoLibraryWorkspaceHeader title="Poker Video Channels" eyebrow="Video Library" emblem="channel" helpId="channels" helpSteps={CHANNELS_HELP_STEPS} />
                         <section className="vl-console-frame" data-tutorial="channel-directory" aria-label="Poker Channels Directory">
                             {channels.length > 0 ? (
-                                <nav className="vl-player-directory-links" aria-label="Poker Channels">
-                                    {channels.map(ch => (
-                                        <Link key={ch.id} className="vl-pill-button" href={ch.path}>
-                                            {ch.name}
-                                        </Link>
-                                    ))}
+                                <nav className="vl-channel-directory-links" aria-label="Poker Channels">
+                                    {channels.map(ch => {
+                                        const initials = (ch.name || ch.id || '').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+                                        return (
+                                            <Link key={ch.id} className="vl-channel-directory-card" href={ch.path}>
+                                                <span className="vl-channel-directory-logo" aria-hidden="true">
+                                                    {ch.logo ? (
+                                                        <img src={ch.logo} alt="" width={96} height={96} loading="lazy" decoding="async" />
+                                                    ) : (
+                                                        <span>{initials}</span>
+                                                    )}
+                                                </span>
+                                                <span className="vl-channel-directory-name">{ch.name}</span>
+                                            </Link>
+                                        );
+                                    })}
                                 </nav>
                             ) : (
                                 <p className="vl-console-copy">Browse All Verified Channels Directly From The <Link href="/hub/video-library">Poker Video Library</Link>.</p>

@@ -275,6 +275,51 @@ export default function NewsSources({ initialSources = [] }) {
                         }
                         .news-sources-body :global(.news-sources-header) {
                             margin-bottom: 14px;
+                            overflow: hidden;
+                            border: 2px solid transparent;
+                            border-image: none;
+                            border-radius: 10px;
+                            background:
+                                radial-gradient(ellipse at 22% 110%, #153b64, transparent 63%) padding-box,
+                                linear-gradient(115deg, #0c2035, #071322 58%, #040b14) padding-box,
+                                linear-gradient(145deg, #cfe4f4 0%, #6b8ba4 18%, #253c52 46%, #88aec9 76%, #d8ecfb 100%) border-box;
+                            background-clip: padding-box, padding-box, border-box;
+                            box-shadow: inset 0 1px 0 rgba(242, 247, 255, 0.22), inset 0 -1px 0 rgba(2, 8, 16, 0.72), 0 8px 22px rgba(0, 0, 0, 0.42);
+                        }
+                        .news-sources-body :global(.news-sources-header .sd-header-help) {
+                            --sd-help-border: 2px;
+                            --sd-help-rim: 2px;
+                        }
+                        .news-sources-body :global(.sd-panel) {
+                            border: 2px solid transparent;
+                            border-image: none;
+                            border-radius: 10px;
+                            background:
+                                linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) padding-box,
+                                linear-gradient(145deg, #cfe4f4 0%, #6b8ba4 18%, #253c52 46%, #88aec9 76%, #d8ecfb 100%) border-box;
+                            background-clip: padding-box, border-box;
+                            box-shadow: inset 0 1px 0 rgba(242, 247, 255, 0.22), inset 0 -1px 0 rgba(2, 8, 16, 0.72), 0 8px 22px rgba(0, 0, 0, 0.42);
+                        }
+                        .news-sources-body :global(.sd-button) {
+                            border: 1.5px solid transparent;
+                            border-image: none;
+                            border-radius: 7px;
+                            background:
+                                linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box,
+                                linear-gradient(145deg, #a8c4da 0%, #4c6b84 24%, #1f354a 52%, #6889a4 80%, #bdd6ea 100%) border-box;
+                            background-clip: padding-box, border-box;
+                            box-shadow: inset 0 1px 0 rgba(242, 247, 255, 0.22), inset 0 -1px 0 rgba(2, 8, 16, 0.72);
+                        }
+                        .news-sources-body :global(.sd-button.active),
+                        .news-sources-body :global(.sd-button.sd-primary) {
+                            border: 1.5px solid transparent;
+                            border-image: none;
+                            border-radius: 7px;
+                            background:
+                                linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box,
+                                linear-gradient(145deg, #9ee3ff 0%, #2c97ff 28%, #0e5bc7 58%, #74dfff 100%) border-box;
+                            background-clip: padding-box, border-box;
+                            box-shadow: inset 0 1px 0 rgba(210, 240, 255, 0.42), inset 0 -1px 0 rgba(4, 24, 62, 0.72), 0 0 12px rgba(25, 129, 236, 0.32);
                         }
                         .news-sources-list {
                             display: grid;
@@ -292,9 +337,14 @@ export default function NewsSources({ initialSources = [] }) {
                             align-items: center;
                             gap: 14px;
                             padding: 12px 12px 12px 16px;
-                            border: 3px solid transparent;
-                            border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
-                            background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+                            border: 1.5px solid transparent;
+                            border-image: none;
+                            border-radius: 8px;
+                            background:
+                                linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) padding-box,
+                                linear-gradient(145deg, #a8c4da 0%, #4c6b84 24%, #1f354a 52%, #6889a4 80%, #bdd6ea 100%) border-box;
+                            background-clip: padding-box, border-box;
+                            box-shadow: inset 0 1px 0 rgba(242, 247, 255, 0.22), inset 0 -1px 0 rgba(2, 8, 16, 0.72);
                             transition: opacity 0.2s;
                         }
                         .news-source-row.is-off {

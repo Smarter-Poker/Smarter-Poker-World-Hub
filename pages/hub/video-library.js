@@ -14,7 +14,6 @@ import { useYouTubeErrorManager } from '../../src/hooks/useYouTubeErrorManager';
 import BrowseSearch from '../../src/components/video-library/BrowseSearch';
 import LiveNow from '../../src/components/video-library/LiveNow';
 import ThumbnailImage from '../../src/components/video-library/VideoThumbnail';
-import StudyStatus from '../../src/components/video-library/StudyStatus';
 import MemberClipUpload from '../../src/components/video-library/MemberClipUpload';
 import VideoQueue from '../../src/components/video-library/VideoQueue';
 import useVideoLibraryQueue from '../../src/components/video-library/useVideoLibraryQueue';
@@ -2123,24 +2122,6 @@ export default function VideoLibraryPage() {
                         />
                     </div>
 
-                    <section className="vl-browse-filters" aria-label="Poker Video Filters" data-tutorial="filters">
-                        <div className="vl-browse-filter-fields">
-                            {Object.entries({ game: 'Game', stakes: 'Stakes', skill: 'Skill Level' }).map(([key, label]) => (
-                                <label key={key}>{label}
-                                    <select aria-label={label} value={browseFilters[key]} onChange={event => {
-                                        const value = event.target.value;
-                                        const next = { ...browseFilters, [key]: value };
-                                        setBrowseFilters(next);
-                                        replaceNavigationQuery(next);
-                                    }}>
-                                        {BROWSE_FILTER_OPTIONS[key].map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-                                    </select>
-                                </label>
-                            ))}
-                            {Object.values(browseFilters).some(value => value !== 'ALL') && <button type="button" onClick={clearAllFilters}>Clear Filters</button>}
-                        </div>
-                    </section>
-
                     {/* One centred row of three controls: Poker Players, Refresh
                         Library and Upload Poker Clip (its explanation is in the "?"). */}
                     <div className="vl-library-actions">
@@ -2171,6 +2152,8 @@ export default function VideoLibraryPage() {
                                             <img
                                                 src={source.logo}
                                                 alt=""
+                                                width={112}
+                                                height={112}
                                                 loading="lazy"
                                                 decoding="async"
                                             />
@@ -2345,7 +2328,6 @@ export default function VideoLibraryPage() {
                 <span className="vl-sr-only" role="status" aria-live="polite">
                     {`${videos.length} videos available`}
                 </span>
-                <StudyStatus />
                 {playbackQueue.error && <p role="alert">{playbackQueue.error}</p>}
                 <VideoQueue currentVideoId={selectedVideo?.videoId} ownerId={userId} onPlay={item => void router.push(`${watchPath(item)}?play=1`)} />
                 {libraryFilter === 'playlists' && userId && <section className="vl-playlist-index" aria-label="Your Playlists">{playlists.map(list => <a key={list.id} className="vl-playlist-index-link" href={playlistPath(list.id)}><span data-user-content>{list.name}</span><span>{(list.items || []).length} Saved Videos</span></a>)}</section>}

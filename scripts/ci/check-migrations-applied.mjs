@@ -306,6 +306,53 @@ export function declaredObjects(sql) {
   };
 }
 
+// A multi-part migration sequence in one PR can create a private staging table
+// in an earlier migration file and drop it in a later file once the data swap
+// finishes. Evaluate the combined top-level CREATE/DROP sequence across all
+// sorted files so a staging relation dropped by a later migration (and never
+// recreated after) does not fail CHECK 17 as "unapplied", while a table that
+// is dropped then recreated (or never dropped) stays required.
+export function filterCrossFileDroppedRelations(declarations) {
+  const eventsByFile = declarations.map(({ sql }) => {
+    const events = [];
+    for (const statement of topLevelSqlStatements(sql)) {
+      const create = statement.match(
+        /^create\s+(?:table\s+|(?:or\s+replace\s+)?(?:materialized\s+)?view\s+)(?:if\s+not\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\b/i
+      );
+      if (create && create[1].toLowerCase() !== 'identifier') {
+        events.push({ name: create[1].toLowerCase(), operation: 'create' });
+        continue;
+      }
+      const drop = statement.match(
+        /^drop\s+(?:table|(?:materialized\s+)?view)\s+(?:if\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\b/i
+      );
+      if (drop && drop[1].toLowerCase() !== 'identifier') {
+        events.push({ name: drop[1].toLowerCase(), operation: 'drop' });
+      }
+    }
+    return events;
+  });
+
+  return declarations.map((entry, idx) => {
+    const laterState = new Map();
+    for (let j = idx + 1; j < eventsByFile.length; j += 1) {
+      for (const ev of eventsByFile[j]) laterState.set(ev.name, ev.operation);
+    }
+    const droppedLater = new Set(
+      [...laterState.entries()].filter(([, op]) => op === 'drop').map(([name]) => name)
+    );
+    if (droppedLater.size === 0) return entry;
+    return {
+      ...entry,
+      declared: {
+        ...entry.declared,
+        tables: entry.declared.tables.filter((t) => !droppedLater.has(t.toLowerCase())),
+        columns: entry.declared.columns.filter(([t]) => !droppedLater.has(t.toLowerCase())),
+      },
+    };
+  });
+}
+
 // Only reviewed, source-pinned declarations may use catalog evidence. This is
 // not an automatic exception for an absent RPC: missing contracts still fail.
 const normalizeType = value => String(value).toLowerCase().replace(/^public\./, '').trim();
@@ -590,12 +637,13 @@ async function main() {
     return;
   }
 
-  const declarations = [];
+  const rawDeclarations = [];
   for (const file of files) {
     if (!existsSync(join(REPO, file))) continue;
     const sql = readFileSync(join(REPO, file), 'utf8');
-    declarations.push({ file, sql, declared: declaredObjects(sql) });
+    rawDeclarations.push({ file, sql, declared: declaredObjects(sql) });
   }
+  const declarations = filterCrossFileDroppedRelations(rawDeclarations);
 
   const live = await liveSchema();
   const expected = JSON.parse(readFileSync(new URL('./private-function-contracts.json', import.meta.url), 'utf8'));
