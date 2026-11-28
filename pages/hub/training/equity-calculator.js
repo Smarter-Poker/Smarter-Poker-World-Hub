@@ -13,8 +13,7 @@ import { runLocalTrainingEquity } from '../../../src/lib/poker/runLocalTrainingE
 // TRAIN-CSS-TOKENS-BATCH5-11 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-8 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageHeader';
-import Link from 'next/link';
-import { ArrowLeft, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import at from '../../../src/styles/training/analysis-tools.module.css';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Head from 'next/head';
@@ -725,11 +724,6 @@ export default function EquityCalculatorPage() {
 
       <div className={`sp-training-tool sp-training-tool--analysis sp-analysis-equity ${at.shell}`}>
         <div className={`sp-training-head ${at.head}`}>
-          <div className="sd-back-row">
-            <Link href="/hub/training" className="sd-button">
-              <ArrowLeft size={16} aria-hidden /> Training
-            </Link>
-          </div>
           <BankrollImageHeader
             art="training-equity-calculator"
             title="Equity Calculator"

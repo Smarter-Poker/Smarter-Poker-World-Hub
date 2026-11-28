@@ -90,6 +90,8 @@ export default function TriviaResult({
     settled = true,
     playerName = '',
     userDiamonds = null,
+    dailyRank = null,
+    beatPercentile = null,
 }) {
     const safeTotal = Number.isFinite(totalQuestions) && totalQuestions > 0 ? totalQuestions : 0;
     const safeCorrect = Number.isFinite(correctCount) && correctCount > 0 ? correctCount : 0;
@@ -220,6 +222,8 @@ export default function TriviaResult({
                 resultHash={settled !== false ? resultHash : null}
                 flawless={isPerfect}
                 cashedOut={cashedOut}
+                dailyRank={dailyRank}
+                beatPercentile={beatPercentile}
                 subtitleNote={subtitleNote}
             >
                 {canReview ? (

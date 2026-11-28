@@ -24,11 +24,17 @@
  * Import: import { validateBatch, validateQuestion } from '../../src/lib/triviaValidator';
  */
 
-import { evaluatePokerQuestionTruth } from './trivia/pokerHandTruthEvaluator.mjs';
+import {
+    evaluatePokerQuestionTruth,
+    hasSevereLengthGiveaway,
+    analyzeAnswerLengthGiveaway,
+} from './trivia/pokerHandTruthEvaluator.mjs';
 
 const VALID_POSITIONS = ['UTG', 'UTG+1', 'UTG+2', 'MP', 'MP+1', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB', 'EP', 'LP'];
 const MATH_06_DEFECT_RE = /^(?:MADE_HAND_|DRAW_|TEXTURE_)/;
 const LOGIC_16_DEFECT_RE = /^(?:GTO_DRY_DONK_BET|GTO_IMPOSSIBLE_DONK)\b/;
+const LOGIC_17_DEFECT_RE = /^BLOCKER_NOT_ON_BOARD\b/;
+const LOGIC_18_DEFECT_RE = /^ARBITRARY_MIXED_FREQ_OPTIONS\b/;
 const SPELLED_OUT_POSITIONS = [
     'under the gun', 'under-the-gun',
     'middle position',
@@ -597,6 +603,20 @@ export function checkLogic(q, truthResult = null) {
         }
     }
 
+    // LOGIC-17: Blocker-on-Board Impossibility
+    for (const defect of handTruthResult.defects) {
+        if (LOGIC_17_DEFECT_RE.test(defect)) {
+            errors.push(`LOGIC-17: ${defect}`);
+        }
+    }
+
+    // LOGIC-18: Arbitrary Mixed-Frequency Percentage Options
+    for (const defect of handTruthResult.defects) {
+        if (LOGIC_18_DEFECT_RE.test(defect)) {
+            errors.push(`LOGIC-18: ${defect}`);
+        }
+    }
+
     return errors;
 }
 
@@ -679,7 +699,11 @@ export function validateQuestion(q) {
     return { valid: allErrors.length === 0, errors: allErrors, question: q };
 }
 
-export { evaluatePokerQuestionTruth };
+export {
+    evaluatePokerQuestionTruth,
+    hasSevereLengthGiveaway,
+    analyzeAnswerLengthGiveaway,
+};
 
 /**
  * Validate a batch, additionally rejecting duplicates.

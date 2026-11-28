@@ -904,6 +904,7 @@ import './owner-only-hub-cards.test.mjs';
 import './venue-directory-data-root-postgres.test.mjs';
 // 2026-11-28: wrong PokerAtlas slugs and duplicate rooms fixed in the data (20261128164646, 20261128164731).
 import './venue-slug-and-duplicate-fixes.postgres.test.mjs';
+import './pokeratlas-slugs-match-the-rooms-own-page.postgres.test.mjs';
 // Dan 2026-10-15: Share & Invite short links credit the sender.
 import './club-invite-short-links.test.mjs';
 import './club-invite-figures.test.mjs';
@@ -1046,6 +1047,7 @@ import './trivia-phase4-polish.test.mjs';
 import './trivia-phase5-launch-polish.test.mjs';
 import './trivia-question-bank-cleanup-migration.test.mjs';
 import './trivia-phase6-poker-truth-and-ux.test.mjs';
+import './trivia-phase7-master-enhancements.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
 import './store-header-art-manifest.test.mjs';
@@ -1089,6 +1091,7 @@ import './an-internal-link-reaches-a-page.law.test.mjs';
 import './preflop-vip-upsell-loads-on-demand.law.test.mjs';
 import './every-internal-link-reaches-a-page-before-merge.law.test.mjs';
 import './preflop-guest-save-prompt.law.test.mjs';
+import './gto-chart-study-is-awarded.law.test.mjs';
 import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
 import './client-bundles-never-import-node-crypto.law.test.mjs';
@@ -1105,6 +1108,8 @@ import './bankroll-accessibility.law.test.mjs';
 import './bankroll-fx-rates.test.mjs';
 import './no-crisp-edges-image-degradation.law.test.mjs';
 import './no-tilde-in-ui-copy.law.test.mjs';
+import './odds-calculator-sorting-and-spade.test.mjs';
+import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
 

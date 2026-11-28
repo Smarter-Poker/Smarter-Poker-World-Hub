@@ -28,8 +28,9 @@ test.describe('Phase 6 Personal Video Study', () => {
             return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...catalog, ownerId: null, ranking: { mode: 'recommended', personalized: false, coldStart: true, basis: 'verified_catalog' } }) });
         });
         await page.goto('/hub/video-library', { waitUntil: 'commit' });
-        const study = page.getByRole('region', { name: 'Diamond Study Streak', exact: true });
-        await expect(study.getByRole('link', { name: 'Sign In To See Your Study Streak' })).toHaveAttribute('href', '/auth/login?redirect=%2Fhub%2Fvideo-library');
+        await expect(page.locator('#video-library-grid .vl-card-title').first()).toHaveText('NLH Personal Study Lesson');
+        // Diamond Study Streak frame was removed from the browse index (Dan, 2026-11-28).
+        await expect(page.getByRole('region', { name: 'Diamond Study Streak', exact: true })).toHaveCount(0);
         // The filter button is server-rendered and visible from the first parse
         // (2026-10-16), so after waitUntil 'commit' it can be clicked before
         // React has attached its handler. Retry the click until it takes.
@@ -51,7 +52,7 @@ test.describe('Phase 6 Personal Video Study', () => {
             expect(new URL(route.request().url()).searchParams.get('ownerId')).toBe(OWNER); expect(route.request().headers().authorization).toBe('Bearer local-browser-fixture-only'); reads += 1;
             return route.fulfill({ status: outcome === 'error' ? 503 : 200, contentType: 'application/json', body: JSON.stringify(outcome === 'error' ? { success: false, error: 'Study Status Is Temporarily Unavailable' } : { success: true, ownerId: OWNER, data: { currentStreak: 2, studiedToday: true, diamondsToday: 7, basis: 'rewarded_video_watch_days' } }) });
         });
-        await page.goto('/hub/video-library', { waitUntil: 'commit' });
+        await page.goto('/hub/video-library/watch/phase5v0000/nlh-river-study-session-1', { waitUntil: 'commit' });
         const study = page.getByRole('region', { name: 'Diamond Study Streak', exact: true });
         await expect(study.getByRole('alert')).toHaveText('Study Status Is Temporarily Unavailable');
         await expect(study.locator('.vl-study-readout')).toHaveCount(0);

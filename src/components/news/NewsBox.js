@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Eye, Bookmark, BookmarkCheck, Share2, CheckCircle, Clock, Trophy, BookOpen, Briefcase, Newspaper, Monitor } from 'lucide-react';
+import { Eye, CheckCircle, Clock, Trophy, BookOpen, Briefcase, Newspaper, Monitor } from 'lucide-react';
 import { newsImageUrl } from '../../lib/security/imageHosts.js';
 import useHasMounted from '../../hooks/useHasMounted';
 
@@ -198,7 +198,7 @@ function NewsBoxFallback({ article }) {
     );
 }
 
-function NewsBoxCard({ article, index, onOpen, isBookmarked, onBookmark, onShare, isRead, priority = false }) {
+function NewsBoxCard({ article, index, onOpen, isRead, priority = false }) {
     // "8h Ago" is computed from the clock, and /hub/news HTML is served from a
     // cache for up to 15 minutes, so the server's label and the browser's can
     // differ - React #425 on every such visit. The relative time is filled in
@@ -257,21 +257,11 @@ function NewsBoxCard({ article, index, onOpen, isBookmarked, onBookmark, onShare
         >
             {/* ─────────────────────────────────────────────────────────────
                 ACCESSIBILITY: exactly one interactive wrapper.
-                This card used to be a div with role="button" + tabIndex that
-                CONTAINED the real bookmark/share <button>s — an axe
-                'nested-interactive' violation, and it left AT users with a
-                button inside a button.
-                It is now a plain container. The single card control is this
-                real <button>, stretched over the card (the "stretched link"
-                pattern) so the whole surface stays clickable and Enter/Space
-                work natively. .box-actions is a SIBLING of it, not a
-                descendant, and sits on a higher z-index so its buttons stay
-                clickable. Keeping the stretched button out of normal flow is
-                what preserves the layout: .box-image and .box-content remain
-                DIRECT flex children of .news-box, which the page's global
-                `.news-grid-list .news-box { flex-direction: row }` rule needs.
-                It is first in the DOM so it keeps the old tab order
-                (card, then bookmark, then share).
+                The single card control is this real <button>, stretched over
+                the card (the "stretched link" pattern) so the whole surface
+                stays clickable and Enter/Space work natively. Keeping it out
+                of normal flow preserves .box-image and .box-content as DIRECT
+                flex children of .news-box for `.news-grid-list .news-box`.
                 ───────────────────────────────────────────────────────────── */}
             {canOpen && (
                 <button
@@ -280,35 +270,6 @@ function NewsBoxCard({ article, index, onOpen, isBookmarked, onBookmark, onShare
                     aria-label={title || 'Open article'}
                     onClick={openArticle}
                 />
-            )}
-
-            {/* Quick Actions — siblings of .card-open, so no nested interactive.
-                stopPropagation is kept so a click here never reaches any handler
-                the page may attach to the surrounding card wrapper. */}
-            {(onBookmark || onShare) && (
-                <div className="box-actions">
-                    {onBookmark && (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onBookmark(article.id, article); }}
-                            title={isBookmarked ? 'Remove bookmark' : 'Bookmark'}
-                            aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark article'}
-                            aria-pressed={!!isBookmarked}
-                        >
-                            {isBookmarked ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
-                        </button>
-                    )}
-                    {onShare && (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onShare(article); }}
-                            title="Share"
-                            aria-label="Share article"
-                        >
-                            <Share2 size={14} />
-                        </button>
-                    )}
-                </div>
             )}
 
             {/* Read Indicator */}
@@ -432,9 +393,7 @@ function NewsBoxCard({ article, index, onOpen, isBookmarked, onBookmark, onShare
                 /* The single card control, stretched over the whole card.
                    Purely an overlay: it is out of flow, so it does not
                    participate in .news-box's flex layout. Sits above the image
-                   (z-index 1) and the gradient overlay (z-index 2) but below
-                   .box-actions (z-index 10), the chrome frame (::after,
-                   z-index 100) and the page's read-later chip (z-index 101). */
+                   (z-index 1) and the gradient overlay (z-index 2). */
                 .card-open {
                     position: absolute;
                     inset: 0;
@@ -468,42 +427,6 @@ function NewsBoxCard({ article, index, onOpen, isBookmarked, onBookmark, onShare
 
                 .news-box.read:hover {
                     opacity: 1;
-                }
-
-                .box-actions {
-                    position: absolute;
-                    top: 12px;
-                    right: 12px;
-                    display: flex;
-                    gap: 6px;
-                    z-index: 10;
-                    opacity: 0;
-                    transition: opacity 0.2s;
-                }
-
-                .news-box:hover .box-actions,
-                .news-box:focus-within .box-actions {
-                    opacity: 1;
-                }
-
-                .box-actions button {
-                    width: 28px;
-                    height: 28px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    background: rgba(0, 0, 0, 0.7);
-                    backdrop-filter: blur(8px);
-                    border: none;
-                    border-radius: 8px;
-                    color: #fff;
-                    cursor: pointer;
-                    transition: all 0.2s;
-                }
-
-                .box-actions button:hover,
-                .box-actions button:focus-visible {
-                    background: rgba(0, 212, 255, 0.4);
                 }
 
                 .read-indicator {
@@ -759,13 +682,10 @@ const COMPARED_ARTICLE_FIELDS = [
 
 export function areNewsBoxPropsEqual(prev, next) {
     if (prev === next) return true;
-    if (prev.isBookmarked !== next.isBookmarked) return false;
     if (prev.isRead !== next.isRead) return false;
     if (prev.index !== next.index) return false;
     if (prev.priority !== next.priority) return false;
     if (!!prev.onOpen !== !!next.onOpen) return false;
-    if (!!prev.onBookmark !== !!next.onBookmark) return false;
-    if (!!prev.onShare !== !!next.onShare) return false;
 
     const a = prev.article;
     const b = next.article;

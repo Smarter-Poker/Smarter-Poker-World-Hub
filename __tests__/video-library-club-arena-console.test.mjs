@@ -124,3 +124,19 @@ test('no emoji or decorative glyphs ship in the page source', () => {
   assert.doesNotMatch(`${PAGE}\n${RAIL}`, /[▶★☆◆◇●○◀▲▼☰✕×🔊🎤⏸⏯]/u);
   assert.doesNotMatch(PAGE, /<svg\b/i);
 });
+
+test('browse index omits removed filter and study-streak frames and renders oversized HD channel logos', async () => {
+  const { existsSync } = await import('node:fs');
+  const { VIDEO_LIBRARY_SOURCES } = await import('../src/data/videoLibraryCompatibility.js');
+  assert.doesNotMatch(PAGE, /vl-browse-filters|data-tutorial="filters"/);
+  assert.doesNotMatch(PAGE, /<StudyStatus/);
+  assert.match(PAGE, /<LiveNow\b/);
+  assert.match(CSS, /\.vl-source-logo-media \{[^}]*width:\s*104px;[^}]*height:\s*104px;[^}]*padding:\s*0;/);
+  assert.match(CSS, /\.vl-source-logo-media \{[^}]*width:\s*clamp\(86px,\s*24\.5vw,\s*100px\)/);
+  for (const source of VIDEO_LIBRARY_SOURCES) {
+    if (!source.logo) continue;
+    assert.match(source.logo, /^\/images\/video-sources\/[a-z0-9_]+\.(webp|svg)$/, `${source.id} logo must be HD webp or svg`);
+    const fileUrl = new URL(`../public${source.logo}`, import.meta.url);
+    assert.ok(existsSync(fileUrl), `missing logo asset for ${source.id}: ${source.logo}`);
+  }
+});
