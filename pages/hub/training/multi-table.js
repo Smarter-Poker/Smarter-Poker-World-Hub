@@ -352,7 +352,7 @@ export default function MultiTablePage() {
                     ? nextState.feedbackResult === 'correct'
                     : true;
               if (isHandCorrect) nextCorrect = prevTally.correct + 1;
-              if (Number.isFinite(Number(nextState?.lastEVLoss))) {
+              if (nextState?.lastEVLoss !== null && nextState?.lastEVLoss !== undefined && String(nextState.lastEVLoss).trim() !== '' && Number.isFinite(Number(nextState.lastEVLoss))) {
                 nextEvLoss = prevTally.evLoss + Number(nextState.lastEVLoss);
                 nextMeasured = prevTally.measuredEVDecisions + 1;
               }
