@@ -9,18 +9,18 @@
     "canonicalGames": 107,
     "trainingRouteTemplates": 94,
     "dynamicGameRouteExpansions": 214,
-    "trainingApiRouteTemplates": 55,
+    "trainingApiRouteTemplates": 56,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 437,
-    "componentFiles": 75,
+    "dependencyFiles": 440,
+    "componentFiles": 76,
     "hookFiles": 16,
-    "ctas": 502,
+    "ctas": 501,
     "dialogs": 28,
-    "persistenceFiles": 101,
+    "persistenceFiles": 102,
     "realtimeFiles": 7,
     "tests": 221,
     "markerCandidates": 408,
-    "possibleUnwiredFunctions": 540,
+    "possibleUnwiredFunctions": 544,
     "routeStateCells": 752,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -1668,7 +1668,7 @@
         "success": true,
         "authExpiry": false
       },
-      "ctaCount": 12,
+      "ctaCount": 11,
       "dialogCount": 1,
       "apiReferences": [
         "/api/training/equity"
@@ -10189,6 +10189,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10225,6 +10226,7 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10256,6 +10258,7 @@
             "src/utils/trainingApiUtils.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10278,6 +10281,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10303,6 +10307,7 @@
             "src/lib/training/solverMatrixTrust.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10328,6 +10333,7 @@
             "src/utils/v2Matrix.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10347,6 +10353,7 @@
             "src/lib/training/horseBrainTrainingAdapter.js"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10367,6 +10374,7 @@
             "src/lib/venueCount.mjs"
           ],
           "tests": [
+            "__tests__/equity-calculator-header-fixes.test.mjs",
             "__tests__/gsc-series2-phase2.test.mjs",
             "__tests__/gsc-series3-phase2.test.mjs",
             "__tests__/phase23-calculator-schema.test.mjs",
@@ -10380,6 +10388,7 @@
         }
       },
       "existingTests": [
+        "__tests__/equity-calculator-header-fixes.test.mjs",
         "__tests__/gsc-series2-phase2.test.mjs",
         "__tests__/gsc-series3-phase2.test.mjs",
         "__tests__/phase23-calculator-schema.test.mjs",
@@ -20569,6 +20578,7 @@
         "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "src/components/smarterdesign/headerHelp.js",
         "src/components/training/BlockerScorePanel.jsx",
+        "src/components/training/ChartStudyProgress.jsx",
         "src/components/training/ConnectionToast.js",
         "src/components/training/PreflopChartStats.jsx",
         "src/components/training/RangeGrid.jsx",
@@ -20613,6 +20623,7 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/training/chartStudy.js",
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
@@ -20629,6 +20640,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
+            "__tests__/gto-chart-study-is-awarded.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20656,6 +20668,7 @@
             "src/utils/pokerHandEvaluator.js"
           ],
           "tests": [
+            "__tests__/gto-chart-study-is-awarded.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20679,10 +20692,12 @@
             "src/lib/store/phoneWelcomeOfferTerms.mjs",
             "src/lib/supabase.js",
             "src/lib/training/boundedTrainingFetch.js",
+            "src/lib/training/chartStudy.js",
             "src/services/avatar-service.js",
             "src/utils/pokerHandEvaluator.js"
           ],
           "tests": [
+            "__tests__/gto-chart-study-is-awarded.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20701,6 +20716,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/gto-chart-study-is-awarded.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20723,6 +20739,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/gto-chart-study-is-awarded.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20752,6 +20769,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/gto-chart-study-is-awarded.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20771,6 +20789,7 @@
             "src/data/trainingImageHeaders.js"
           ],
           "tests": [
+            "__tests__/gto-chart-study-is-awarded.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20787,12 +20806,15 @@
             "src/components/seo/SmarterAccountUnlockGate.jsx",
             "src/components/seo/SmarterConversionCta.jsx",
             "src/components/seo/SmarterQuickSignupSheet.jsx",
+            "src/components/training/ChartStudyProgress.jsx",
             "src/lib/authUtils.js",
             "src/lib/supabaseKeys.js",
+            "src/lib/training/chartStudy.js",
             "src/lib/venueCount.mjs",
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/gto-chart-study-is-awarded.law.test.mjs",
             "__tests__/page-tutorials.test.mjs",
             "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -20804,6 +20826,7 @@
         }
       },
       "existingTests": [
+        "__tests__/gto-chart-study-is-awarded.law.test.mjs",
         "__tests__/page-tutorials.test.mjs",
         "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -23468,6 +23491,7 @@
         "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "src/components/smarterdesign/headerHelp.js",
         "src/components/training/BlockerScorePanel.jsx",
+        "src/components/training/ChartStudyProgress.jsx",
         "src/components/training/ConnectionToast.js",
         "src/components/training/PreflopChartStats.jsx",
         "src/components/training/RangeGrid.jsx",
@@ -23512,6 +23536,7 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/training/chartStudy.js",
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
@@ -23567,6 +23592,7 @@
             "src/lib/store/phoneWelcomeOfferTerms.mjs",
             "src/lib/supabase.js",
             "src/lib/training/boundedTrainingFetch.js",
+            "src/lib/training/chartStudy.js",
             "src/services/avatar-service.js",
             "src/utils/pokerHandEvaluator.js"
           ],
@@ -23646,8 +23672,10 @@
             "src/components/seo/SmarterAccountUnlockGate.jsx",
             "src/components/seo/SmarterConversionCta.jsx",
             "src/components/seo/SmarterQuickSignupSheet.jsx",
+            "src/components/training/ChartStudyProgress.jsx",
             "src/lib/authUtils.js",
             "src/lib/supabaseKeys.js",
+            "src/lib/training/chartStudy.js",
             "src/lib/venueCount.mjs",
             "src/services/avatar-service.js"
           ],
@@ -29857,6 +29885,10 @@
       "file": "pages/api/training/challenges.js"
     },
     {
+      "template": "/api/training/chart-study",
+      "file": "pages/api/training/chart-study.js"
+    },
+    {
       "template": "/api/training/coaching-summary",
       "file": "pages/api/training/coaching-summary.js"
     },
@@ -30970,6 +31002,59 @@
       "possibleUnwiredFunctions": [
         "handler"
       ],
+      "markers": []
+    },
+    {
+      "file": "pages/api/training/chart-study.js",
+      "imports": [
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/chartStudy.js"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "getSupabase",
+          "line": 13,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [],
       "markers": []
     },
     {
@@ -37560,7 +37645,7 @@
         {
           "element": "button",
           "name": "`Close ${title}`",
-          "line": 98,
+          "line": 97,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -37570,7 +37655,7 @@
         {
           "element": "button",
           "name": "`${rank} Of ${suit.name}`",
-          "line": 108,
+          "line": 107,
           "handler": "() => !used && onPick(rank, suit)",
           "destination": null,
           "type": "button",
@@ -37580,7 +37665,7 @@
         {
           "element": "button",
           "name": "`Select hole card ${idx + 1}`",
-          "line": 161,
+          "line": 160,
           "handler": "() => {\n                setSlot(idx);\n                setOpen(true);\n              }",
           "destination": null,
           "type": "button",
@@ -37590,7 +37675,7 @@
         {
           "element": "button",
           "name": "`Select board card ${idx + 1}`",
-          "line": 238,
+          "line": 237,
           "handler": "() => setActiveSlot(idx)",
           "destination": null,
           "type": "button",
@@ -37598,19 +37683,9 @@
           "wiring": "handler"
         },
         {
-          "element": "link",
-          "name": "Training",
-          "line": 683,
-          "handler": null,
-          "destination": "/hub/training",
-          "type": null,
-          "disabled": null,
-          "wiring": "destination"
-        },
-        {
           "element": "button",
           "name": "<dynamic>",
-          "line": 727,
+          "line": 721,
           "handler": "() => changeVariant(v.id)",
           "destination": null,
           "type": "button",
@@ -37620,7 +37695,7 @@
         {
           "element": "button",
           "name": "-Way",
-          "line": 752,
+          "line": 746,
           "handler": "() => changePlayerCount(n)",
           "destination": null,
           "type": "button",
@@ -37630,7 +37705,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 792,
+          "line": 786,
           "handler": "calculate",
           "destination": null,
           "type": "button",
@@ -37640,7 +37715,7 @@
         {
           "element": "button",
           "name": "Clear All",
-          "line": 800,
+          "line": 794,
           "handler": "clearAll",
           "destination": null,
           "type": "button",
@@ -37650,7 +37725,7 @@
         {
           "element": "button",
           "name": "Retry Server Simulation",
-          "line": 809,
+          "line": 803,
           "handler": "() => {\n                    setRetryCount((c) => c + 1);\n                    calculate();\n                  }",
           "destination": null,
           "type": "button",
@@ -37660,7 +37735,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 837,
+          "line": 831,
           "handler": "() => {\n                  setRetryCount((c) => c + 1);\n                  calculate();\n                }",
           "destination": null,
           "type": "button",
@@ -37670,7 +37745,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 900,
+          "line": 894,
           "handler": "() => loadPreset(preset)",
           "destination": null,
           "type": "button",
@@ -37710,7 +37785,7 @@
       "functions": [
         {
           "name": "CardGrid",
-          "line": 78,
+          "line": 77,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37718,7 +37793,7 @@
         },
         {
           "name": "CardPicker",
-          "line": 132,
+          "line": 131,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37726,7 +37801,7 @@
         },
         {
           "name": "BoardPicker",
-          "line": 213,
+          "line": 212,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37734,7 +37809,7 @@
         },
         {
           "name": "EquityBar",
-          "line": 285,
+          "line": 284,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37742,7 +37817,7 @@
         },
         {
           "name": "formatHand",
-          "line": 321,
+          "line": 320,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37750,7 +37825,7 @@
         },
         {
           "name": "EquityCalculatorPage",
-          "line": 336,
+          "line": 335,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -37758,7 +37833,7 @@
         },
         {
           "name": "showLocalResults",
-          "line": 568,
+          "line": 567,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37766,7 +37841,7 @@
         },
         {
           "name": "onKeyDown",
-          "line": 80,
+          "line": 79,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -37774,7 +37849,7 @@
         },
         {
           "name": "handlePick",
-          "line": 136,
+          "line": 135,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -37782,7 +37857,7 @@
         },
         {
           "name": "removeCard",
-          "line": 148,
+          "line": 147,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -37790,7 +37865,7 @@
         },
         {
           "name": "handleOnline",
-          "line": 360,
+          "line": 359,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37798,7 +37873,7 @@
         },
         {
           "name": "handleOffline",
-          "line": 361,
+          "line": 360,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37819,7 +37894,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 648,
+          "line": 647,
           "excerpt": "name: 'How To Calculate Hand-Vs-Hand Poker Equity With Monte Carlo Simulation',",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37827,7 +37902,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 664,
+          "line": 663,
           "excerpt": "name: 'Run Monte Carlo Equity Simulation',",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37835,7 +37910,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 675,
+          "line": 674,
           "excerpt": "description=\"Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards.\"",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37843,7 +37918,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 806,
+          "line": 800,
           "excerpt": "<section data-offline-equity-fallback=\"true\" className={`sd-panel ${at.panel} ${at.tight}`}>",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -37851,7 +37926,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 817,
+          "line": 811,
           "excerpt": "Retry Server Simulation {retryCount > 0 ? `(${retryCount})` : ''}",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -42386,6 +42461,7 @@
         "src/components/seo/HubPageSummary.js",
         "src/components/seo/SEOHead.js",
         "src/components/seo/SmarterAccountUnlockGate.jsx",
+        "src/components/training/ChartStudyProgress.jsx",
         "src/components/training/ConnectionToast.js",
         "src/components/training/PreflopChartStats.jsx",
         "src/components/training/RangeGrid.jsx",
@@ -42394,7 +42470,8 @@
         "src/components/ui/VIPGateModal.js",
         "src/hooks/useTrainingBus.js",
         "src/hooks/useVIPGate.js",
-        "src/lib/authUtils.js"
+        "src/lib/authUtils.js",
+        "src/lib/training/chartStudy.js"
       ],
       "links": [
         "/hub/training/preflop-charts"
@@ -42407,7 +42484,7 @@
         {
           "element": "button",
           "name": "s.desc",
-          "line": 257,
+          "line": 259,
           "handler": "() => {\n                      if (s.value !== 'rfi' && !allowed) {\n                        showUpgradeModal();\n                        return;\n                      }\n                      selectScenario(s.value);\n                    }",
           "destination": null,
           "type": "button",
@@ -42417,7 +42494,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 288,
+          "line": 290,
           "handler": "() => selectPosition(pos)",
           "destination": null,
           "type": "button",
@@ -42427,7 +42504,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 302,
+          "line": 304,
           "handler": "() => {\n                if (!compareMode && !allowed) {\n                  showUpgradeModal();\n                  return;\n                }\n                setCompareMode(!compareMode);\n                if (!compareMode && comparePosition === position) {\n                  const alt = displayedPositions.find((p) => p !== position);\n                  if (alt) setComparePosition(alt);\n                }\n              }",
           "destination": null,
           "type": "button",
@@ -42437,7 +42514,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 336,
+          "line": 338,
           "handler": "() => setComparePosition(pos)",
           "destination": null,
           "type": "button",
@@ -42479,7 +42556,7 @@
       "functions": [
         {
           "name": "PreflopCharts",
-          "line": 72,
+          "line": 74,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -50918,6 +50995,109 @@
         }
       ],
       "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
+      "file": "src/components/training/ChartStudyProgress.jsx",
+      "imports": [
+        "src/lib/authUtils.js"
+      ],
+      "links": [],
+      "apiReferences": [
+        "/api/training/chart-study"
+      ],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": true
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "send",
+          "line": 21,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "clock",
+          "line": 37,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "ChartStudyProgress",
+          "line": 42,
+          "references": 1,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "apply",
+          "line": 53,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "tick",
+          "line": 69,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "markActive",
+          "line": 90,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "leave",
+          "line": 95,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "ChartStudyProgress"
+      ],
       "markers": []
     },
     {
@@ -76075,6 +76255,91 @@
       ]
     },
     {
+      "file": "src/lib/training/chartStudy.js",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": true,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": true
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 1
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "chartKeyFor",
+          "line": 28,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "isMissingFunction",
+          "line": 34,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "parseStudyRequest",
+          "line": 43,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "createChartStudyHandler",
+          "line": 57,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "chartStudyHandler",
+          "line": 58,
+          "references": 1,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": true
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "chartKeyFor",
+        "createChartStudyHandler",
+        "chartStudyHandler"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/lib/training/clubArenaTableGeometry.mjs",
       "imports": [],
       "links": [],
@@ -86213,6 +86478,18 @@
       "to": "src/utils/trainingApiUtils.js"
     },
     {
+      "from": "pages/api/training/chart-study.js",
+      "to": "src/lib/apiRateLimit.js"
+    },
+    {
+      "from": "pages/api/training/chart-study.js",
+      "to": "src/lib/supabaseServerClient.js"
+    },
+    {
+      "from": "pages/api/training/chart-study.js",
+      "to": "src/lib/training/chartStudy.js"
+    },
+    {
       "from": "pages/api/training/coaching-summary.js",
       "to": "src/lib/apiErrorHandler.js"
     },
@@ -88550,6 +88827,10 @@
     },
     {
       "from": "pages/hub/training/preflop-charts.js",
+      "to": "src/components/training/ChartStudyProgress.jsx"
+    },
+    {
+      "from": "pages/hub/training/preflop-charts.js",
       "to": "src/components/training/ConnectionToast.js"
     },
     {
@@ -88583,6 +88864,10 @@
     {
       "from": "pages/hub/training/preflop-charts.js",
       "to": "src/lib/authUtils.js"
+    },
+    {
+      "from": "pages/hub/training/preflop-charts.js",
+      "to": "src/lib/training/chartStudy.js"
     },
     {
       "from": "pages/hub/training/progress.js",
@@ -89791,6 +90076,10 @@
     {
       "from": "src/components/store/StoreToast.jsx",
       "to": "src/lib/store/marketplaceCopy.js"
+    },
+    {
+      "from": "src/components/training/ChartStudyProgress.jsx",
+      "to": "src/lib/authUtils.js"
     },
     {
       "from": "src/components/training/games/PsychologyTiltControlUI.jsx",
@@ -91323,6 +91612,7 @@
     "src/components/store/StoreToast.jsx",
     "src/components/training/BlockerScorePanel.jsx",
     "src/components/training/Card.tsx",
+    "src/components/training/ChartStudyProgress.jsx",
     "src/components/training/ConnectionToast.js",
     "src/components/training/DailyPersonalQuiz.jsx",
     "src/components/training/EVGraph.jsx",
@@ -91406,6 +91696,7 @@
     "__tests__/business-hub-guide-render.test.mjs",
     "__tests__/business-hub-guide.test.mjs",
     "__tests__/daily-challenges-casino-realism.test.mjs",
+    "__tests__/equity-calculator-header-fixes.test.mjs",
     "__tests__/every-glossary-term-has-a-page.law.test.mjs",
     "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
     "__tests__/every-internal-link-reaches-a-page-before-merge.law.test.mjs",
@@ -91419,6 +91710,7 @@
     "__tests__/gsc-series4-phase3.test.mjs",
     "__tests__/gsc-series5-phase3.test.mjs",
     "__tests__/gsc-series5-phase7.test.mjs",
+    "__tests__/gto-chart-study-is-awarded.law.test.mjs",
     "__tests__/horse-phase3-training-cache-truth.test.mjs",
     "__tests__/horse-poker-gto-policy.test.mjs",
     "__tests__/indexnow-submit.test.mjs",
@@ -92585,6 +92877,17 @@
       }
     },
     {
+      "file": "src/lib/training/chartStudy.js",
+      "writes": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 1
+      }
+    },
+    {
       "file": "src/lib/training/gradingReceipt.mjs",
       "writes": {
         "localStorage": 0,
@@ -93276,11 +93579,11 @@
       "effectRef": "pages/hub/training/daily-challenge.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:98:1",
+      "id": "pages/hub/training/equity-calculator.js:97:1",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`Close ${title}`",
-      "line": 98,
+      "line": 97,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -93289,11 +93592,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:108:2",
+      "id": "pages/hub/training/equity-calculator.js:107:2",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`${rank} Of ${suit.name}`",
-      "line": 108,
+      "line": 107,
       "handler": "() => !used && onPick(rank, suit)",
       "destination": null,
       "type": "button",
@@ -93302,11 +93605,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:161:3",
+      "id": "pages/hub/training/equity-calculator.js:160:3",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`Select hole card ${idx + 1}`",
-      "line": 161,
+      "line": 160,
       "handler": "() => {\n                setSlot(idx);\n                setOpen(true);\n              }",
       "destination": null,
       "type": "button",
@@ -93315,11 +93618,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:238:4",
+      "id": "pages/hub/training/equity-calculator.js:237:4",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "`Select board card ${idx + 1}`",
-      "line": 238,
+      "line": 237,
       "handler": "() => setActiveSlot(idx)",
       "destination": null,
       "type": "button",
@@ -93328,24 +93631,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:683:5",
-      "file": "pages/hub/training/equity-calculator.js",
-      "element": "link",
-      "name": "Training",
-      "line": 683,
-      "handler": null,
-      "destination": "/hub/training",
-      "type": null,
-      "disabled": null,
-      "wiring": "destination",
-      "effectRef": "pages/hub/training/equity-calculator.js"
-    },
-    {
-      "id": "pages/hub/training/equity-calculator.js:727:6",
+      "id": "pages/hub/training/equity-calculator.js:721:5",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 727,
+      "line": 721,
       "handler": "() => changeVariant(v.id)",
       "destination": null,
       "type": "button",
@@ -93354,11 +93644,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:752:7",
+      "id": "pages/hub/training/equity-calculator.js:746:6",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "-Way",
-      "line": 752,
+      "line": 746,
       "handler": "() => changePlayerCount(n)",
       "destination": null,
       "type": "button",
@@ -93367,11 +93657,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:792:8",
+      "id": "pages/hub/training/equity-calculator.js:786:7",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 792,
+      "line": 786,
       "handler": "calculate",
       "destination": null,
       "type": "button",
@@ -93380,11 +93670,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:800:9",
+      "id": "pages/hub/training/equity-calculator.js:794:8",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "Clear All",
-      "line": 800,
+      "line": 794,
       "handler": "clearAll",
       "destination": null,
       "type": "button",
@@ -93393,11 +93683,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:809:10",
+      "id": "pages/hub/training/equity-calculator.js:803:9",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "Retry Server Simulation",
-      "line": 809,
+      "line": 803,
       "handler": "() => {\n                    setRetryCount((c) => c + 1);\n                    calculate();\n                  }",
       "destination": null,
       "type": "button",
@@ -93406,11 +93696,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:837:11",
+      "id": "pages/hub/training/equity-calculator.js:831:10",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "Retry",
-      "line": 837,
+      "line": 831,
       "handler": "() => {\n                  setRetryCount((c) => c + 1);\n                  calculate();\n                }",
       "destination": null,
       "type": "button",
@@ -93419,11 +93709,11 @@
       "effectRef": "pages/hub/training/equity-calculator.js"
     },
     {
-      "id": "pages/hub/training/equity-calculator.js:900:12",
+      "id": "pages/hub/training/equity-calculator.js:894:11",
       "file": "pages/hub/training/equity-calculator.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 900,
+      "line": 894,
       "handler": "() => loadPreset(preset)",
       "destination": null,
       "type": "button",
@@ -94407,11 +94697,11 @@
       "effectRef": "pages/hub/training/position-mastery.js"
     },
     {
-      "id": "pages/hub/training/preflop-charts.js:257:1",
+      "id": "pages/hub/training/preflop-charts.js:259:1",
       "file": "pages/hub/training/preflop-charts.js",
       "element": "button",
       "name": "s.desc",
-      "line": 257,
+      "line": 259,
       "handler": "() => {\n                      if (s.value !== 'rfi' && !allowed) {\n                        showUpgradeModal();\n                        return;\n                      }\n                      selectScenario(s.value);\n                    }",
       "destination": null,
       "type": "button",
@@ -94420,11 +94710,11 @@
       "effectRef": "pages/hub/training/preflop-charts.js"
     },
     {
-      "id": "pages/hub/training/preflop-charts.js:288:2",
+      "id": "pages/hub/training/preflop-charts.js:290:2",
       "file": "pages/hub/training/preflop-charts.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 288,
+      "line": 290,
       "handler": "() => selectPosition(pos)",
       "destination": null,
       "type": "button",
@@ -94433,11 +94723,11 @@
       "effectRef": "pages/hub/training/preflop-charts.js"
     },
     {
-      "id": "pages/hub/training/preflop-charts.js:302:3",
+      "id": "pages/hub/training/preflop-charts.js:304:3",
       "file": "pages/hub/training/preflop-charts.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 302,
+      "line": 304,
       "handler": "() => {\n                if (!compareMode && !allowed) {\n                  showUpgradeModal();\n                  return;\n                }\n                setCompareMode(!compareMode);\n                if (!compareMode && comparePosition === position) {\n                  const alt = displayedPositions.find((p) => p !== position);\n                  if (alt) setComparePosition(alt);\n                }\n              }",
       "destination": null,
       "type": "button",
@@ -94446,11 +94736,11 @@
       "effectRef": "pages/hub/training/preflop-charts.js"
     },
     {
-      "id": "pages/hub/training/preflop-charts.js:336:4",
+      "id": "pages/hub/training/preflop-charts.js:338:4",
       "file": "pages/hub/training/preflop-charts.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 336,
+      "line": 338,
       "handler": "() => setComparePosition(pos)",
       "destination": null,
       "type": "button",
@@ -100249,6 +100539,44 @@
         "__tests__/training-retired-achievement-challenge-authority.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/trivia-realtime-social-growth.test.mjs"
+      ]
+    },
+    {
+      "file": "pages/api/training/chart-study.js",
+      "reachableFiles": [
+        "pages/api/training/chart-study.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/chartStudy.js"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/apiRateLimit.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 1
+          }
+        },
+        {
+          "file": "src/lib/training/chartStudy.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 1
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/gto-chart-study-is-awarded.law.test.mjs"
       ]
     },
     {
@@ -107465,6 +107793,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/equity-calculator-header-fixes.test.mjs",
         "__tests__/phase23-calculator-schema.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs"
@@ -112780,6 +113109,7 @@
         "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
         "src/components/smarterdesign/headerHelp.js",
         "src/components/training/BlockerScorePanel.jsx",
+        "src/components/training/ChartStudyProgress.jsx",
         "src/components/training/ConnectionToast.js",
         "src/components/training/PreflopChartStats.jsx",
         "src/components/training/RangeGrid.jsx",
@@ -112824,6 +113154,7 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/training/chartStudy.js",
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
@@ -112838,6 +113169,7 @@
         "/api/poker/platform-counts",
         "/api/store/vip-membership-status",
         "/api/training/challenges",
+        "/api/training/chart-study",
         "/api/training/preflop-ranges",
         "/api/training/save-session",
         "/api/training/tool-records",
@@ -112956,6 +113288,17 @@
           }
         },
         {
+          "file": "src/lib/training/chartStudy.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 1
+          }
+        },
+        {
           "file": "src/services/avatar-service.js",
           "writes": {
             "localStorage": 0,
@@ -112988,6 +113331,7 @@
         }
       ],
       "tests": [
+        "__tests__/gto-chart-study-is-awarded.law.test.mjs",
         "__tests__/page-tutorials.test.mjs",
         "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -119625,6 +119969,49 @@
         "__tests__/horse-poker-gto-policy.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs"
+      ]
+    },
+    {
+      "file": "src/components/training/ChartStudyProgress.jsx",
+      "reachableFiles": [
+        "src/components/training/ChartStudyProgress.jsx",
+        "src/lib/authUtils.js",
+        "src/lib/supabase.js",
+        "src/lib/supabaseKeys.js",
+        "src/lib/training/boundedTrainingFetch.js"
+      ],
+      "apiReferences": [
+        "/api/training/challenges",
+        "/api/training/chart-study",
+        "/api/training/save-session"
+      ],
+      "persistence": [
+        {
+          "file": "src/lib/authUtils.js",
+          "writes": {
+            "localStorage": 2,
+            "sessionStorage": 2,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/training/boundedTrainingFetch.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/gto-chart-study-is-awarded.law.test.mjs"
       ]
     },
     {
@@ -126460,6 +126847,30 @@
       ]
     },
     {
+      "file": "src/lib/training/chartStudy.js",
+      "reachableFiles": [
+        "src/lib/training/chartStudy.js"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/training/chartStudy.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 1
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/gto-chart-study-is-awarded.law.test.mjs"
+      ]
+    },
+    {
       "file": "src/lib/training/clubArenaTableGeometry.mjs",
       "reachableFiles": [
         "src/lib/training/clubArenaTableGeometry.mjs"
@@ -128051,6 +128462,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/gto-chart-study-is-awarded.law.test.mjs",
         "__tests__/page-tutorials.test.mjs",
         "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -128478,7 +128890,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 648,
+        "line": 647,
         "excerpt": "name: 'How To Calculate Hand-Vs-Hand Poker Equity With Monte Carlo Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -128487,7 +128899,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 664,
+        "line": 663,
         "excerpt": "name: 'Run Monte Carlo Equity Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -128496,7 +128908,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 675,
+        "line": 674,
         "excerpt": "description=\"Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards.\"",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -128505,7 +128917,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "FALLBACK",
-        "line": 806,
+        "line": 800,
         "excerpt": "<section data-offline-equity-fallback=\"true\" className={`sd-panel ${at.panel} ${at.tight}`}>",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -128514,7 +128926,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 817,
+        "line": 811,
         "excerpt": "Retry Server Simulation {retryCount > 0 ? `(${retryCount})` : ''}",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -132941,7 +133353,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "name": "EquityCalculatorPage",
-        "line": 336,
+        "line": 335,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -134541,6 +134953,21 @@
         "rationale": "Default export is imported by another repository source file.",
         "externalReferenceFiles": [
           "src/components/training/HandReplayViewer.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/ChartStudyProgress.jsx",
+        "name": "ChartStudyProgress",
+        "line": 42,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "imported-default-entrypoint",
+        "review": "accepted",
+        "rationale": "Default export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "pages/hub/training/preflop-charts.js"
         ]
       },
       {
@@ -138289,6 +138716,51 @@
           "pages/api/training/batch-preload.js",
           "pages/api/training/get-question.js"
         ]
+      },
+      {
+        "file": "src/lib/training/chartStudy.js",
+        "name": "chartKeyFor",
+        "line": 28,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/gto-chart-study-is-awarded.law.test.mjs",
+          "pages/hub/training/preflop-charts.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/chartStudy.js",
+        "name": "createChartStudyHandler",
+        "line": 57,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/gto-chart-study-is-awarded.law.test.mjs",
+          "pages/api/training/chart-study.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/chartStudy.js",
+        "name": "chartStudyHandler",
+        "line": 58,
+        "references": 1,
+        "exported": false,
+        "defaultExport": false,
+        "namedFunctionExpression": true,
+        "disposition": "assigned-or-returned-function-expression",
+        "review": "accepted",
+        "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
+        "externalReferenceFiles": []
       },
       {
         "file": "src/lib/training/clubArenaTableGeometry.mjs",
@@ -141445,7 +141917,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 648,
+        "line": 647,
         "excerpt": "name: 'How To Calculate Hand-Vs-Hand Poker Equity With Monte Carlo Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -141454,7 +141926,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 664,
+        "line": 663,
         "excerpt": "name: 'Run Monte Carlo Equity Simulation',",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -141463,7 +141935,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 675,
+        "line": 674,
         "excerpt": "description=\"Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards.\"",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -141472,7 +141944,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "FALLBACK",
-        "line": 806,
+        "line": 800,
         "excerpt": "<section data-offline-equity-fallback=\"true\" className={`sd-panel ${at.panel} ${at.tight}`}>",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -141481,7 +141953,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "kind": "SIMULATION",
-        "line": 817,
+        "line": 811,
         "excerpt": "Retry Server Simulation {retryCount > 0 ? `(${retryCount})` : ''}",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145908,7 +146380,7 @@
       {
         "file": "pages/hub/training/equity-calculator.js",
         "name": "EquityCalculatorPage",
-        "line": 336,
+        "line": 335,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -147508,6 +147980,21 @@
         "rationale": "Default export is imported by another repository source file.",
         "externalReferenceFiles": [
           "src/components/training/HandReplayViewer.jsx"
+        ]
+      },
+      {
+        "file": "src/components/training/ChartStudyProgress.jsx",
+        "name": "ChartStudyProgress",
+        "line": 42,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "imported-default-entrypoint",
+        "review": "accepted",
+        "rationale": "Default export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "pages/hub/training/preflop-charts.js"
         ]
       },
       {
@@ -151256,6 +151743,51 @@
           "pages/api/training/batch-preload.js",
           "pages/api/training/get-question.js"
         ]
+      },
+      {
+        "file": "src/lib/training/chartStudy.js",
+        "name": "chartKeyFor",
+        "line": 28,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/gto-chart-study-is-awarded.law.test.mjs",
+          "pages/hub/training/preflop-charts.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/chartStudy.js",
+        "name": "createChartStudyHandler",
+        "line": 57,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/gto-chart-study-is-awarded.law.test.mjs",
+          "pages/api/training/chart-study.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/chartStudy.js",
+        "name": "chartStudyHandler",
+        "line": 58,
+        "references": 1,
+        "exported": false,
+        "defaultExport": false,
+        "namedFunctionExpression": true,
+        "disposition": "assigned-or-returned-function-expression",
+        "review": "accepted",
+        "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
+        "externalReferenceFiles": []
       },
       {
         "file": "src/lib/training/clubArenaTableGeometry.mjs",
