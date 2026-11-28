@@ -185,39 +185,59 @@ body.world-preflop-charts .preflop-command-deck .preflop-subpage-nav {
     margin: 0 0 14px;
 }
 
+body.world-preflop-charts .preflop-coach-deck {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+body.world-preflop-charts .preflop-coach-deck > * {
+    margin-bottom: 0;
+}
+
 body.world-preflop-charts .preflop-smart-practice {
     display: grid;
-    grid-template-columns: 116px minmax(0, 1fr) minmax(230px, 0.48fr);
+    grid-template-columns: 76px minmax(0, 1fr);
     align-items: center;
-    gap: 24px;
-    min-height: 158px;
+    gap: 12px 16px;
+    min-height: 0;
     margin: 0 0 12px;
-    padding: 20px 24px;
+    padding: 16px;
     border-color: rgba(59, 143, 255, 0.44);
     background:
         radial-gradient(circle at 10% 50%, rgba(25, 99, 206, 0.2), transparent 22%),
         linear-gradient(110deg, rgba(16, 11, 36, 0.98), rgba(4, 12, 22, 0.98));
 }
 
+body.world-preflop-charts .preflop-smart-practice .preflop-primary-cta {
+    grid-column: 1 / -1;
+    width: 100%;
+    align-self: end;
+}
+
 body.world-preflop-charts .preflop-jarvis-medallion {
     position: relative;
-    width: 104px;
-    height: 104px;
+    width: 76px;
+    height: 76px;
+    flex-shrink: 0;
+    padding: 0;
     overflow: hidden;
     border: 1px solid rgba(59, 143, 255, 0.72);
     border-radius: 50%;
-    background: #050711;
+    background: #050c16;
     box-shadow:
-        0 0 0 6px rgba(59, 143, 255, 0.055),
-        0 0 26px rgba(32, 120, 232, 0.3),
-        inset 0 0 28px rgba(18, 72, 160, 0.24);
+        0 0 0 4px rgba(59, 143, 255, 0.08),
+        0 0 22px rgba(32, 120, 232, 0.28);
 }
 
 body.world-preflop-charts .preflop-jarvis-medallion img {
-    width: 148%;
-    height: 148%;
-    object-fit: contain;
-    transform: translate(-16%, -18%);
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    transform: none;
 }
 
 body.world-preflop-charts .preflop-smart-copy h2 {
@@ -349,81 +369,117 @@ body.world-preflop-charts .preflop-suggestion-row > span:last-child {
     font-weight: 800;
 }
 
-/* Mode picker: a wrapping grid at every width (no rail, no snap, no hidden
-   scrollbar). Seven cards on a wide desktop, two per row on a phone. */
+/* Mode picker: full-bleed bespoke #SmarterDesign visual deck.
+   Range spans full width above 6 balanced mode cards (2x3 phone, 3x2 desktop),
+   eliminating the awkward orphan card while surfacing artwork immediately. */
 body.world-preflop-charts .preflop-mode-rail {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 7px;
-    margin-bottom: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
 }
 
 body.world-preflop-charts .preflop-mode-card {
+    container-type: inline-size;
     position: relative;
+    width: 100%;
     min-width: 0;
+    aspect-ratio: 16 / 10;
     min-height: 112px;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 12px 7px 11px;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 0;
     overflow: hidden;
     border: 1px solid rgba(109, 137, 163, 0.28);
-    border-radius: 2px;
-    background:
-        linear-gradient(145deg, rgba(255, 255, 255, 0.04), transparent 46%),
-        linear-gradient(180deg, rgba(11, 23, 37, 0.96), rgba(5, 11, 19, 0.98));
-    color: #a7b4c2;
+    border-radius: 0;
+    background: #040b14;
+    color: #f2f7ff;
+    text-align: left;
     cursor: pointer;
-    transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
-body.world-preflop-charts .preflop-mode-card::after {
-    content: '';
+body.world-preflop-charts .preflop-mode-card.is-featured {
+    grid-column: 1 / -1;
+    aspect-ratio: 16 / 7;
+    min-height: 136px;
+}
+
+body.world-preflop-charts .preflop-mode-media {
     position: absolute;
-    left: 18%;
-    right: 18%;
-    bottom: 0;
-    height: 2px;
-    background: var(--mode-accent);
-    box-shadow: 0 0 12px var(--mode-accent);
-    opacity: 0;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background: #040b14;
 }
 
-body.world-preflop-charts .preflop-mode-card.is-active::after {
-    opacity: 1;
+body.world-preflop-charts .preflop-mode-media img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    transition: transform 260ms ease, filter 260ms ease;
 }
 
-body.world-preflop-charts .preflop-mode-icon {
-    height: 29px;
-    display: grid;
-    place-items: center;
-    color: currentColor;
+body.world-preflop-charts .preflop-mode-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+        180deg,
+        rgba(4, 12, 22, 0.08) 0%,
+        rgba(4, 12, 22, 0.34) 46%,
+        rgba(3, 9, 17, 0.94) 100%
+    );
+}
+
+body.world-preflop-charts .preflop-mode-copy {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 12px 11px;
+}
+
+body.world-preflop-charts .preflop-mode-card.is-featured .preflop-mode-copy {
+    padding: 14px 16px;
 }
 
 body.world-preflop-charts .preflop-mode-label {
     max-width: 100%;
-    color: #dbe4ec;
-    font-size: 13px;
+    color: #ffffff;
+    font-size: clamp(16px, 9cqi, 20px);
     font-weight: 800;
-    line-height: 1.15;
-    text-align: center;
+    line-height: 1.1;
+    text-align: left;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92);
+}
+
+body.world-preflop-charts .preflop-mode-card.is-featured .preflop-mode-label {
+    font-size: clamp(20px, 5.5cqi, 28px);
 }
 
 body.world-preflop-charts .preflop-mode-desc {
-    min-height: 24px;
-    color: #8496a8;
+    min-height: 0;
+    color: #c7dced;
     font-size: 12px;
     line-height: 1.25;
-    text-align: center;
+    text-align: left;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
 }
 
 body.world-preflop-charts .preflop-quick-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    margin-bottom: 22px;
+    margin-bottom: 14px;
 }
 
 body.world-preflop-charts .preflop-quick-button,
@@ -443,42 +499,70 @@ body.world-preflop-charts .preflop-tool-button {
 }
 
 /* Mode launch card (CSS enter animation keyed by mode; no framer-motion in
-   the menu chunk). */
+   the menu chunk). Full-bleed hero artwork header above clean stats & CTA. */
 body.world-preflop-charts .preflop-launch-card {
     position: relative;
-    max-width: 520px;
-    margin: 0 auto 22px;
-    padding: 32px 28px;
+    max-width: 640px;
+    margin: 0 auto 18px;
+    padding: 0;
     overflow: hidden;
     border: 2px solid color-mix(in srgb, var(--launch-color) 30%, transparent);
-    border-radius: 20px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--launch-color) 7%, transparent), color-mix(in srgb, var(--launch-color) 3%, transparent));
+    border-radius: 0;
+    background: #061220;
     text-align: center;
     animation: preflopLaunchEnter 0.25s ease-out both;
 }
 
+body.world-preflop-charts .preflop-launch-hero {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    max-height: 240px;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(134, 218, 255, 0.22);
+    background: #040b14;
+}
+
+body.world-preflop-charts .preflop-launch-hero img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+}
+
+body.world-preflop-charts .preflop-launch-hero-scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+        180deg,
+        rgba(4, 12, 22, 0.08) 0%,
+        rgba(4, 12, 22, 0.22) 55%,
+        rgba(5, 14, 24, 0.94) 100%
+    );
+}
+
+body.world-preflop-charts .preflop-launch-body {
+    padding: 18px 20px 22px;
+}
+
 @keyframes preflopLaunchEnter {
-    from { opacity: 0; transform: translateY(16px) scale(0.98); }
+    from { opacity: 0; transform: translateY(12px) scale(0.99); }
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 body.world-preflop-charts .preflop-launch-difficulty {
     position: absolute;
-    top: 14px;
-    right: 14px;
-    padding: 5px 12px;
+    top: 12px;
+    right: 12px;
+    z-index: 2;
+    padding: 5px 11px;
     border: 1px solid;
-    border-radius: 20px;
+    border-radius: 0;
     font-size: 12px;
     font-weight: 800;
-    letter-spacing: 0.1em;
-}
-
-body.world-preflop-charts .preflop-launch-icon {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 12px;
-    color: var(--launch-color);
+    letter-spacing: 0.08em;
 }
 
 body.world-preflop-charts .preflop-launch-title {
@@ -1380,16 +1464,15 @@ body.world-preflop-charts .preflop-game-notice button {
 body.world-preflop-charts .preflop-daily-card {
     position: relative;
     display: grid;
-    grid-template-columns: 42px minmax(0, 1fr) auto;
-    gap: 11px;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
     margin-bottom: 14px;
-    padding: 14px;
+    padding: 16px;
     overflow: hidden;
     border: 1px solid rgba(134, 218, 255, 0.42);
-    border-radius: 2px;
-    background:
-        linear-gradient(90deg, rgba(2, 8, 12, .94), rgba(4, 14, 23, .88)),
-        url('/images/lobby-pods/daily.webp') center 44% / cover no-repeat;
+    border-radius: 0;
+    background: linear-gradient(145deg, rgba(11, 28, 44, 0.96), rgba(4, 13, 24, 0.98));
     box-shadow: inset 3px 0 0 #25c8ff, inset 0 1px rgba(255,255,255,.08);
 }
 
@@ -1414,7 +1497,7 @@ body.world-preflop-charts .preflop-daily-card.is-loading {
 }
 
 body.world-preflop-charts .preflop-daily-card.is-empty {
-    grid-template-columns: 42px minmax(0, 1fr);
+    grid-template-columns: 56px minmax(0, 1fr);
 }
 
 body.world-preflop-charts .preflop-daily-card.is-empty p {
@@ -1431,18 +1514,35 @@ body.world-preflop-charts .preflop-daily-card[data-completed] {
 }
 
 body.world-preflop-charts .preflop-daily-card-mark {
-    width: 42px;
-    height: 42px;
-    display: grid;
-    place-items: center;
-    border: 1px solid rgba(134, 218, 255, 0.4);
+    width: 56px;
+    height: 56px;
+    aspect-ratio: 1 / 1;
+    display: block;
+    overflow: hidden;
+    padding: 0;
+    border: 2px solid rgba(134, 218, 255, 0.5);
+    background: #050d18;
     color: #86daff;
-    transform: rotate(45deg);
 }
 
-body.world-preflop-charts .preflop-daily-card-mark svg { transform: rotate(-45deg); }
+body.world-preflop-charts .preflop-daily-card-mark img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+}
+
 body.world-preflop-charts .preflop-daily-card-copy > span { color: #bdd0e2; font: 700 12px/1.2 var(--font-rajdhani, 'Arial Narrow'), 'Arial Narrow', sans-serif; letter-spacing: 0.08em; }
-body.world-preflop-charts .preflop-daily-card-copy h2 { margin: 6px 0 0; color: #f2f7ff; font-size: 15px; }
+body.world-preflop-charts .preflop-daily-card-copy h2 { margin: 4px 0 0; color: #f2f7ff; font-size: 15px; }
+
+body.world-preflop-charts .preflop-daily-card-note {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #93a9bd;
+    font-size: 12px;
+    line-height: 1.45;
+}
 
 body.world-preflop-charts .preflop-daily-card-streak {
     display: grid;
@@ -1457,20 +1557,21 @@ body.world-preflop-charts .preflop-daily-card-metrics {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
+    gap: 6px;
 }
 
 body.world-preflop-charts .preflop-daily-card-metrics > div {
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 8px;
+    justify-content: center;
+    padding: 8px 6px;
     background: rgba(0, 0, 0, 0.22);
     color: #8aa4b6;
+    text-align: center;
 }
 
-body.world-preflop-charts .preflop-daily-card-metrics span { min-width: 0; display: grid; gap: 4px; }
+body.world-preflop-charts .preflop-daily-card-metrics span { min-width: 0; display: grid; gap: 3px; }
 body.world-preflop-charts .preflop-daily-card-metrics small { color: #7b93a3; font-size: 12px; text-transform: uppercase; }
 body.world-preflop-charts .preflop-daily-card-metrics strong { overflow: hidden; color: #c6d5dd; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
 
@@ -1494,7 +1595,7 @@ body.world-preflop-charts .preflop-daily-card-complete {
 body.world-preflop-charts .preflop-daily-card > button:active,
 body.world-preflop-charts .preflop-daily-card > button:focus-visible {
     border-color: #86daff;
-    color: #fff3cf;
+    color: #ffffff;
 }
 
 body.world-preflop-charts .preflop-daily-card-complete {
@@ -2081,15 +2182,39 @@ body.world-preflop-charts .preflop-ai-overlay-sub {
     50% { transform: translateY(-8px) scale(1.02); }
 }
 
+@media (min-width: 769px) {
+    body.world-preflop-charts .preflop-mode-rail {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    body.world-preflop-charts .preflop-mode-card.is-featured {
+        width: 100%;
+        aspect-ratio: auto;
+        height: 210px;
+    }
+}
+
+@media (min-width: 901px) {
+    body.world-preflop-charts .preflop-coach-deck {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+    }
+
+    body.world-preflop-charts .preflop-coach-deck .preflop-suggestions {
+        grid-column: 1 / -1;
+    }
+}
+
 @media (max-width: 900px) {
 
     body.world-preflop-charts .preflop-smart-practice {
-        grid-template-columns: 86px minmax(0, 1fr);
+        grid-template-columns: 72px minmax(0, 1fr);
     }
 
     body.world-preflop-charts .preflop-jarvis-medallion {
-        width: 82px;
-        height: 82px;
+        width: 72px;
+        height: 72px;
     }
 
     body.world-preflop-charts .preflop-primary-cta {
@@ -2192,15 +2317,15 @@ body.world-preflop-charts .preflop-ai-overlay-sub {
     }
 
     body.world-preflop-charts .preflop-smart-practice {
-        grid-template-columns: 70px minmax(0, 1fr);
+        grid-template-columns: 68px minmax(0, 1fr);
         gap: 12px;
         min-height: 0;
-        padding: 15px 13px;
+        padding: 14px 13px;
     }
 
     body.world-preflop-charts .preflop-jarvis-medallion {
-        width: 66px;
-        height: 66px;
+        width: 68px;
+        height: 68px;
     }
 
     body.world-preflop-charts .preflop-smart-copy h2 {
@@ -2230,7 +2355,7 @@ body.world-preflop-charts .preflop-ai-overlay-sub {
         text-align: right;
     }
 
-    /* Two mode cards per row: all seven always on screen, no rail. */
+    /* Two visual mode cards per row below the full-width featured Range card. */
     body.world-preflop-charts .preflop-mode-rail {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
@@ -2241,7 +2366,11 @@ body.world-preflop-charts .preflop-ai-overlay-sub {
     }
 
     body.world-preflop-charts .preflop-launch-card {
-        padding: 28px 16px 22px;
+        padding: 0;
+    }
+
+    body.world-preflop-charts .preflop-launch-body {
+        padding: 16px 14px 18px;
     }
 
     body.world-preflop-charts .preflop-board-panel {
@@ -3892,7 +4021,8 @@ body.world-preflop-charts :is(
 
 body.world-preflop-charts .preflop-launch-card {
     border-radius: 0;
-    max-width: 560px;
+    max-width: 640px;
+    padding: 0;
 }
 
 /* ── 2. Type: white titles, silver body, ice kickers ───────────────────── */
@@ -4161,21 +4291,42 @@ body.world-preflop-charts :is(
     box-shadow: none;
 }
 
-/* Mode picker. The selected mode lights cobalt; the per-mode neon strip and
-   coloured glow are gone. */
+/* Mode picker: full-bleed bespoke artwork framed in brushed steel (or glowing
+   cobalt chrome when selected). Interactive depth zoom on hover/focus/active. */
 body.world-preflop-charts .preflop-mode-card {
-    padding: 12px 8px 11px;
+    padding: 0;
+    background: #040b14;
 }
 
 body.world-preflop-charts .preflop-mode-card::after {
     content: none;
 }
 
-body.world-preflop-charts .preflop-mode-card .preflop-mode-icon {
-    color: var(--pcsd-ice);
+body.world-preflop-charts .preflop-mode-card:hover .preflop-mode-media img,
+body.world-preflop-charts .preflop-mode-card:active .preflop-mode-media img,
+body.world-preflop-charts .preflop-mode-card:focus-visible .preflop-mode-media img {
+    transform: scale(1.05);
+    filter: brightness(1.08);
 }
 
-body.world-preflop-charts .preflop-mode-card.is-active .preflop-mode-icon,
+body.world-preflop-charts .preflop-mode-card.is-active,
+body.world-preflop-charts .preflop-mode-card[aria-pressed='true'] {
+    background: #040b14;
+    box-shadow:
+        inset 0 0 0 1px rgba(134, 218, 255, 0.45),
+        0 0 20px rgba(25, 129, 236, 0.34);
+}
+
+body.world-preflop-charts .preflop-mode-card.is-active .preflop-mode-scrim,
+body.world-preflop-charts .preflop-mode-card[aria-pressed='true'] .preflop-mode-scrim {
+    background: linear-gradient(
+        180deg,
+        rgba(25, 129, 236, 0.14) 0%,
+        rgba(12, 85, 192, 0.26) 46%,
+        rgba(4, 18, 42, 0.92) 100%
+    );
+}
+
 body.world-preflop-charts .preflop-mode-card.is-active .preflop-mode-label,
 body.world-preflop-charts .preflop-mode-card.is-active .preflop-mode-desc {
     color: #fff;
@@ -4184,7 +4335,11 @@ body.world-preflop-charts .preflop-mode-card.is-active .preflop-mode-desc {
 body.world-preflop-charts .preflop-mode-label {
     color: var(--pcsd-text);
     font-family: var(--pcsd-type);
-    font-size: 16px;
+    font-size: clamp(16px, 9cqi, 20px);
+}
+
+body.world-preflop-charts .preflop-mode-card.is-featured .preflop-mode-label {
+    font-size: clamp(20px, 5.5cqi, 28px);
 }
 
 body.world-preflop-charts .preflop-mode-desc {
@@ -4497,16 +4652,11 @@ body.world-preflop-charts .preflop-launch-difficulty {
     border: 2px solid transparent;
     border-radius: 0;
     border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 3px stretch;
-    background: #0a1726;
+    background: rgba(6, 17, 30, 0.9);
     color: var(--pcsd-ice);
     font-family: var(--pcsd-type);
     font-weight: 700;
     letter-spacing: 0.04em;
-}
-
-body.world-preflop-charts .preflop-launch-icon {
-    color: var(--pcsd-ice);
-    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
 }
 
 body.world-preflop-charts .preflop-launch-best {
@@ -4563,6 +4713,16 @@ body.world-preflop-charts .preflop-board-table .sp-rtable th {
     font-family: var(--pcsd-type);
 }
 
+body.world-preflop-charts .preflop-board-emblem {
+    width: 56px;
+    height: 56px;
+    display: block;
+    margin: 0 auto 10px;
+    object-fit: cover;
+    border: 2px solid rgba(134, 218, 255, 0.5);
+    background: #050d18;
+}
+
 /* Daily Local Practice card (menu). */
 body.world-preflop-charts .preflop-daily-card-art {
     background: linear-gradient(90deg, transparent 60%, rgba(32, 129, 236, 0.08));
@@ -4570,7 +4730,7 @@ body.world-preflop-charts .preflop-daily-card-art {
 
 body.world-preflop-charts .preflop-daily-card-mark {
     border-color: rgba(134, 218, 255, 0.55);
-    background: #0a1a2c;
+    background: #050d18;
     color: var(--pcsd-ice);
 }
 
@@ -5327,5 +5487,11 @@ body.world-preflop-charts :is(.preflop-command-deck, .preflop-subpage, .preflop-
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
+    }
+
+    body.world-preflop-charts .preflop-mode-card:hover .preflop-mode-media img,
+    body.world-preflop-charts .preflop-mode-card:active .preflop-mode-media img,
+    body.world-preflop-charts .preflop-mode-card:focus-visible .preflop-mode-media img {
+        transform: none;
     }
 }

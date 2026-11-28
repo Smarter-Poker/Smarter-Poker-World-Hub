@@ -105,7 +105,8 @@ test('both daily-practice surfaces state the unsigned local authority without pr
 
 test('Jarvis daily suggestions are relabelled and use the same honest local launch', () => {
   const panelStart = PAGE.indexOf('{/* Jarvis Suggestions Panel */}');
-  const panelEnd = PAGE.indexOf('{/* Game Mode Selector', panelStart);
+  const panelEnd = PAGE.indexOf('</section>', panelStart);
+  assert.ok(panelStart > 0 && panelEnd > panelStart);
   const panel = PAGE.slice(panelStart, panelEnd);
   assert.match(panel, /suggestion\.actionType === 'daily_challenge'/);
   assert.match(panel, /startDailyPractice\(\)/);
