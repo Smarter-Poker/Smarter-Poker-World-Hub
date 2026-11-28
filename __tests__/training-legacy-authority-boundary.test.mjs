@@ -98,6 +98,8 @@ async function loadRoute(path, { client, user = { id: USER_ID } } = {}) {
     '../../../src/lib/training/leaderboardQualification.mjs': {
       minQuestionsForPeriod: () => 100,
       qualificationFor: () => ({ minQuestions: 100, qualified: true, questionsToQualify: 0 }),
+      normalizeLeaderboardSort: (value) => (value === 'correct' ? 'correct' : 'accuracy'),
+      isDeletedLeaderboardProfile: () => false,
     },
     '../../../src/lib/trivia/getTodayCST': { getTodayCST: () => '2026-09-06' },
     '../../../src/lib/training/questionContract.mjs': {

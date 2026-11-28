@@ -24,7 +24,11 @@
  * Import: import { validateBatch, validateQuestion } from '../../src/lib/triviaValidator';
  */
 
+import { evaluatePokerQuestionTruth } from './trivia/pokerHandTruthEvaluator.mjs';
+
 const VALID_POSITIONS = ['UTG', 'UTG+1', 'UTG+2', 'MP', 'MP+1', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB', 'EP', 'LP'];
+const MATH_06_DEFECT_RE = /^(?:MADE_HAND_|DRAW_|TEXTURE_)/;
+const LOGIC_16_DEFECT_RE = /^(?:GTO_DRY_DONK_BET|GTO_IMPOSSIBLE_DONK)\b/;
 const SPELLED_OUT_POSITIONS = [
     'under the gun', 'under-the-gun',
     'middle position',
@@ -280,8 +284,8 @@ function checkSync(q) {
     return errors;
 }
 
-// CHECK 3: MATH — Outs, pot odds, MDF, equity
-function checkMath(q) {
+// CHECK 3: MATH — Outs, pot odds, MDF, equity, deterministic hand-truth
+export function checkMath(q, truthResult = null) {
     const errors = [];
     const fullText = `${q.question} ${q.explanation || ''}`;
     const outsPatterns = [
@@ -357,11 +361,19 @@ function checkMath(q) {
             errors.push(`MATH-05: Impossible equity percentage: ${pct}%`);
     }
 
+    // MATH-06: Deterministic hand-strength, draw/outs, and board-texture verification
+    const handTruthResult = truthResult || evaluatePokerQuestionTruth(q);
+    for (const defect of handTruthResult.defects) {
+        if (MATH_06_DEFECT_RE.test(defect)) {
+            errors.push(`MATH-06: ${defect}`);
+        }
+    }
+
     return errors;
 }
 
 // CHECK 4: LOGIC — Impossible options
-function checkLogic(q) {
+export function checkLogic(q, truthResult = null) {
     const errors = [];
     const isAllInSituation = /\b(shoves?\s*(all[- ]?in)?|all[- ]?in|jams?)\b/i.test(q.question);
     if (isAllInSituation) {
@@ -449,9 +461,17 @@ function checkLogic(q) {
         }
     }
 
-    const duplicateCard = findDuplicateDealtCard(q.question);
-    if (duplicateCard)
-        errors.push(`LOGIC-08: Duplicate dealt card ${duplicateCard.toUpperCase()} appears in hero hand and/or board`);
+    const handTruthResult = truthResult || evaluatePokerQuestionTruth(q);
+    const duplicateCards = handTruthResult.details?.duplicateCards || [];
+    if (duplicateCards.length > 0) {
+        for (const dup of duplicateCards) {
+            errors.push(`LOGIC-08: Duplicate dealt card ${dup.toUpperCase()} appears in hero hand and/or board`);
+        }
+    } else {
+        const duplicateCard = findDuplicateDealtCard(q.question);
+        if (duplicateCard)
+            errors.push(`LOGIC-08: Duplicate dealt card ${duplicateCard.toUpperCase()} appears in hero hand and/or board`);
+    }
 
     const actionOrderError = impossibleLaterPositionOpen(q.question);
     if (actionOrderError)
@@ -570,6 +590,13 @@ function checkLogic(q) {
         }
     }
 
+    // LOGIC-16: Dry-Board OOP Donk-Bet GTO Hallucination
+    for (const defect of handTruthResult.defects) {
+        if (LOGIC_16_DEFECT_RE.test(defect)) {
+            errors.push(`LOGIC-16: ${defect}`);
+        }
+    }
+
     return errors;
 }
 
@@ -641,15 +668,18 @@ export function normalizeQuestionText(text) {
 
 // MASTER VALIDATOR
 export function validateQuestion(q) {
+    const truthResult = evaluatePokerQuestionTruth(q);
     const allErrors = [
         ...checkStructure(q),
         ...checkSync(q),
-        ...checkMath(q),
-        ...checkLogic(q),
+        ...checkMath(q, truthResult),
+        ...checkLogic(q, truthResult),
         ...checkQuality(q),
     ];
     return { valid: allErrors.length === 0, errors: allErrors, question: q };
 }
+
+export { evaluatePokerQuestionTruth };
 
 /**
  * Validate a batch, additionally rejecting duplicates.

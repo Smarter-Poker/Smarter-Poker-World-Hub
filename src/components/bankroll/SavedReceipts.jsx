@@ -15,6 +15,7 @@ import { parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
 import { receiptCards, mediaWithout, RECEIPT_UNASSIGN } from '../../lib/bankroll/receiptGallery.mjs';
 import { METAL } from './metalStyles';
 import { formatCurrencyWithSign } from '../../lib/bankroll/currencyUtils';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 export default function SavedReceipts({ userId, displayEUR = false }) {
     const [receipts, setReceipts] = useState([]);
@@ -383,7 +384,7 @@ const styles = {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 9999,
+        zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
         cursor: 'pointer',
     },
     lightboxClose: {

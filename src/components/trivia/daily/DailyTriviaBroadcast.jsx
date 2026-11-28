@@ -151,6 +151,7 @@ export function DailySettlementReceipt({ result }) {
     const reward = Math.max(0, Number(result.diamondsEarned) || 0);
     const bonus = Math.max(0, Number(result.dailyBonusDiamonds) || 0);
     const voided = Math.max(0, Number(result.voidedCount) || 0);
+    const skipped = Math.max(0, Number(result.skippedCount) || 0);
     return (
         <div className={styles.receipt}>
             {!receipt ? (
@@ -164,6 +165,9 @@ export function DailySettlementReceipt({ result }) {
                 total={result.totalQuestions}
                 diamondsAwarded={reward}
                 dailyBonusDiamonds={bonus}
+                streak={result.streak > 0 ? result.streak : null}
+                timeSpent={result.timeSpent}
+                skippedCount={skipped}
                 voidedCount={voided}
                 verifiedLabel={result.settlementReplayed ? 'Synced' : 'Verified'}
                 sessionId={receipt?.sessionId || result.sessionId}

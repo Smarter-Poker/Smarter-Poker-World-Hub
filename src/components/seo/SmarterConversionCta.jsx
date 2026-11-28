@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { buildSignupUrl, openQuickSignup } from './SmarterQuickSignupSheet';
 import styles from './SmarterSeoKit.module.css';
-import { VENUE_COUNT_LABEL } from '../../lib/venueCount.mjs';
+import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
 function hasStoredAuthSession() {
   if (typeof window === 'undefined') return false;
@@ -35,18 +35,22 @@ function hasStoredAuthSession() {
 export default function SmarterConversionCta({
   eyebrow = 'Free Smarter.Poker Account',
   title = 'Unlock Free GTO Tools And Live Poker Data',
-  description = `Save Your Study Progress, Track Bankroll Sessions, And Explore ${VENUE_COUNT_LABEL} Live Poker Rooms With One Free Account.`,
+  description,
   primaryLabel = 'Create Free Account',
   ctaLabel,
   primaryHref,
   secondaryLabel = 'Sign In',
   secondaryHref,
-  highlights = ['100% Free Forever', '107 GTO Drills', `${VENUE_COUNT_LABEL} Poker Rooms`],
+  highlights,
   compact = false,
   context = 'smarter-conversion-cta',
   redirectPath,
 }) {
   const router = useRouter();
+  // The default copy states this page's room-count read (venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const resolvedDescription = description !== undefined ? description : `Save Your Study Progress, Track Bankroll Sessions, And Explore ${roomLabel} Live Poker Rooms With One Free Account.`;
+  const resolvedHighlights = highlights !== undefined ? highlights : ['100% Free Forever', '107 GTO Drills', `${roomLabel} Poker Rooms`];
   const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
@@ -76,8 +80,8 @@ export default function SmarterConversionCta({
   const resolvedSecondaryHref =
     secondaryHref || `/auth/login?redirect=${encodeURIComponent(resolvedPath)}`;
 
-  const safeHighlights = Array.isArray(highlights)
-    ? highlights.filter((item) => typeof item === 'string' && item.trim().length > 0)
+  const safeHighlights = Array.isArray(resolvedHighlights)
+    ? resolvedHighlights.filter((item) => typeof item === 'string' && item.trim().length > 0)
     : [];
 
   const handlePrimaryClick = (e) => {
@@ -88,7 +92,7 @@ export default function SmarterConversionCta({
       unlockKey: context,
       eyebrow,
       title,
-      subtitle: description,
+      subtitle: resolvedDescription,
       benefits: safeHighlights.length > 0 ? safeHighlights : undefined,
       redirectPath: resolvedPath,
       source: context,
@@ -105,7 +109,7 @@ export default function SmarterConversionCta({
         <div className="sd-conv-cta__copy">
           {eyebrow ? <span className={styles.eyebrowTag}>{eyebrow}</span> : null}
           {title ? <h2 className="sd-conv-cta__title">{title}</h2> : null}
-          {description ? <p className="sd-conv-cta__desc">{description}</p> : null}
+          {resolvedDescription ? <p className="sd-conv-cta__desc">{resolvedDescription}</p> : null}
           {safeHighlights.length > 0 ? (
             <ul className="sd-conv-cta__highlights" aria-label="Account Highlights">
               {safeHighlights.map((item) => (

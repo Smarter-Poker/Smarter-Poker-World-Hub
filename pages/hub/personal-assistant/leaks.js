@@ -663,7 +663,7 @@ function ReviewQueueCard({
               {queueReason(top)}
             </span>
             {impact > 0 && (
-              <span style={{ ...styles.reviewTopEv, ...numeric }}>~{impact.toFixed(1)} BB Bled</span>
+              <span style={{ ...styles.reviewTopEv, ...numeric }}>{impact.toFixed(1)} BB Bled</span>
             )}
           </span>
         </button>
@@ -996,7 +996,7 @@ function BleedSummary({ leaks, isDemo }) {
     <section className={toolStyles.instrumentPanel} style={{ ...card, marginBottom: S.md }} aria-label="EV Bleed Summary">
       <h2 style={styles.bleedHeadline}>
         {isDemo ? 'Sample Data: ' : 'You Are Bleeding '}
-        <span style={{ ...numeric, color: T.danger, fontWeight: 800 }}>~{total.toFixed(1)} BB</span>
+        <span style={{ ...numeric, color: T.danger, fontWeight: 800 }}>{total.toFixed(1)} BB</span>
         {` Across ${leaks.length} Active ${leaks.length === 1 ? 'Leak' : 'Leaks'}`}
       </h2>
       <p style={styles.bleedSub}>Ranked By Total EV Lost (Per-Occurrence Loss X Occurrences).</p>
@@ -1428,7 +1428,7 @@ function LeakCard({
           <span style={styles.leakCardMetricDim}>
             {`${mistakes} ${mistakes === 1 ? 'Mistake' : 'Mistakes'} / ${opportunities} ${opportunities === 1 ? 'Spot' : 'Spots'}`}
           </span>
-          <span style={styles.leakCardMetricStrong}>{priced ? `~${total.toFixed(1)} BB Total` : 'Training Signal'}</span>
+          <span style={styles.leakCardMetricStrong}>{priced ? `${total.toFixed(1)} BB Total` : 'Training Signal'}</span>
         </span>
 
         <LeakCardProgress progress={progress} />
@@ -1802,7 +1802,7 @@ function LeakDetail({
       <div style={styles.statTileGrid}>
         <StatTile label="EV / spot" value={priced ? `-${ev.toFixed(2)}` : 'Unpriced'} tone={priced ? T.danger : T.textMuted} />
         <StatTile label="Occurrences" value={String(occ)} />
-        <StatTile label="Total BB lost" value={priced ? `~${(ev * occ).toFixed(1)}` : 'Unpriced'} tone={priced ? T.danger : T.textMuted} />
+        <StatTile label="Total BB lost" value={priced ? `${(ev * occ).toFixed(1)}` : 'Unpriced'} tone={priced ? T.danger : T.textMuted} />
       </div>
 
       {/* Progress to resolution · real leaks only; a demo leak has no record */}

@@ -1,12 +1,15 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL, VENUE_STATE_COUNT } from '../../src/lib/venueCount.mjs';
+import { useVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
-export default function PokerNearMeFeaturePage() {
+function PokerNearMeFeaturePage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const { label: roomLabel, stateCount } = useVenueStats();
   const features = [
     {
-      title: `${VENUE_COUNT_LABEL} Poker Venues`,
+      title: `${roomLabel} Poker Venues`,
       description: 'Directory Of Legal Casino Cardrooms And Poker Venues Across The United States With Contact Details And Hours.',
     },
     {
@@ -65,7 +68,7 @@ export default function PokerNearMeFeaturePage() {
   const faqs = [
     {
       question: 'How Many Poker Rooms Are Listed on Smarter.Poker?',
-      answer: `Smarter.Poker Lists ${VENUE_COUNT_LABEL} Legal Poker Venues Across ${VENUE_STATE_COUNT} US States.`,
+      answer: `Smarter.Poker Lists ${roomLabel} Legal Poker Venues Across ${stateCount} US States.`,
     },
     {
       question: 'Are Tournament Schedules Updated in Real Time?',
@@ -81,9 +84,9 @@ export default function PokerNearMeFeaturePage() {
     <FeatureLanderLayout
       title="Live Poker Rooms and Cardroom Directory"
       metaTitle="Live Poker Rooms and Cardroom Directory | Smarter.Poker"
-      description={`Discover ${VENUE_COUNT_LABEL} Legal Poker Rooms, Cardrooms, And 800+ Weekly Tournaments With Real-Time Waiting Lists, Tournament Clocks, Cash Games, And Phone Contacts.`}
+      description={`Discover ${roomLabel} Legal Poker Rooms, Cardrooms, And 800+ Weekly Tournaments With Real-Time Waiting Lists, Tournament Clocks, Cash Games, And Phone Contacts.`}
       canonical="/features/poker-near-me"
-      badgeText={`${VENUE_COUNT_LABEL} Venues & 800+ Weekly Tournaments`}
+      badgeText={`${roomLabel} Venues & 800+ Weekly Tournaments`}
       primaryCtaText="Explore Poker Near Me"
       primaryCtaHref="/hub/poker-near-me/lobby"
       secondaryCtaText="View Plain-Text Spec"
@@ -118,6 +121,9 @@ export async function getServerSideProps({ req, res, query }) {
 
   setPublicSeoHtmlCache(res);
   return {
-    props: {},
+    props: { venueStats: await getVenueStatsProps() },
   };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerNearMeFeaturePage);

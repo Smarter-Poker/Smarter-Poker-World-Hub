@@ -59,7 +59,6 @@
   "pages/api/notifications/send.js": 1,
   "pages/api/poker-brain/sessions.js": 1,
   "pages/api/poker-brain/stats.js": 1,
-  "pages/api/poker/checkins.js": 1,
   "pages/api/poker/checkins/badges.js": 1,
   "pages/api/poker/checkins/batch-counts.js": 1,
   "pages/api/poker/checkins/global-leaderboard.js": 1,

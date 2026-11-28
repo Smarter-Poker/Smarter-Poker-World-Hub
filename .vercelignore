@@ -40,13 +40,19 @@ data/pokeratlas-logs/
 .vscode/
 
 # The production build runs the bounded-solver authority contract, which reads
-# this exact reviewed runbook. Re-include only that file while keeping every
-# other agent artifact out of the deployment upload.
+# this exact reviewed runbook, and store-header-art-manifest.test.mjs, which
+# hashes the 16 store-header master JPGs. Re-include only those files while
+# keeping every other agent artifact out of the deployment upload.
 !/.agent/
 /.agent/*
 !/.agent/audits/
 /.agent/audits/*
 !/.agent/audits/2026-09-07-training-solver-catalog-admission-runbook.md
+!/.agent/art/
+/.agent/art/*
+!/.agent/art/store-headers/
+/.agent/art/store-headers/*
+!/.agent/art/store-headers/*.jpg
 
 # ── Planning and memory (agent-only) ─────────────────────────
 .planning/
@@ -96,6 +102,9 @@ _legacy_sql/
 # every tracked Node contract test so new gate members cannot disappear from a
 # direct Vercel CLI upload while remaining present in Git and local CI.
 !/__tests__/*.test.mjs
+!/__tests__/helpers/
+/__tests__/helpers/*
+!/__tests__/helpers/postgres-scratch.mjs
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
 !/__tests__/marketplace-console-v1-foundation.test.mjs
 !/__tests__/marketplace-console-user-correction.test.mjs
