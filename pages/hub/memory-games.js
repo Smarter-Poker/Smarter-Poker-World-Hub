@@ -2337,7 +2337,7 @@ export default function MemoryGamesPage() {
                       </button>
                     </section>
 
-                    {/* Jarvis Suggestions Panel (deduplicated against Daily Local Practice card) */}
+                    {/* Jarvis Suggestions Panel */}
                     {userId && visibleSuggestions.length > 0 && (
                       <section
                         className="preflop-suggestions"
