@@ -98,7 +98,8 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                     border-color: #688299;
                     background:
                         linear-gradient(180deg, #091727 0%, #050e19 62%, #030b14 100%) padding-box,
-                        linear-gradient(135deg, #fbffff 0%, #647988 7%, #e6f7ff 14%, #17222a 25%, #a2b5bf 40%, #ffffff 49%, #4c6470 59%, #101a22 72%, #e6f4fa 88%, #718691 100%) border-box !important;
+                        linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box !important;
+                    background-origin: border-box !important;
                     box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 16px 38px rgba(0,0,0,.62) !important;
                     text-align: left;
                     cursor: pointer;
@@ -125,7 +126,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                 .sp-casino-game-visual {
                     position: relative;
                     display: block;
-                    aspect-ratio: 16 / 10;
+                    aspect-ratio: 16 / 9;
                     overflow: hidden;
                     border: 1px solid #38515e;
                     background:
