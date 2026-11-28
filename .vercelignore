@@ -17,6 +17,12 @@
 node_modules/
 # Keep Git history: the ignored-build decision compares deployed source.
 
+# ── Local caches & non-runtime scratch artifacts (622+ files) ─
+# Keep total Vercel upload files well below the 15,000 hard limit.
+/.npm-cache-temp/
+/.p3-shots/
+/solver-evidence/
+
 # ── DATA SCRAPING OUTPUT (11k+ files — scraper logs only) ─────
 # These subdirs contain scraper logs/evidence NOT imported by code
 data/scrape-output/
@@ -103,8 +109,7 @@ _legacy_sql/
 # direct Vercel CLI upload while remaining present in Git and local CI.
 !/__tests__/*.test.mjs
 !/__tests__/helpers/
-/__tests__/helpers/*
-!/__tests__/helpers/postgres-scratch.mjs
+!/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
 !/__tests__/marketplace-console-v1-foundation.test.mjs
 !/__tests__/marketplace-console-user-correction.test.mjs

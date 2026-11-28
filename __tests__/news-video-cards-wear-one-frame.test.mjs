@@ -19,6 +19,9 @@ test('a video card draws no frame of its own', () => {
     }
 });
 
-test('the one frame is the thin chrome rim', () => {
-    assert.match(sd, /\.news-hub\.smarterdesign \.video-card,[\s\S]*?border: 3px solid transparent !important;\s*border-image: var\(--nsd-row\) !important;/);
+test('the one frame is the crisp vector steel rim', () => {
+    assert.match(
+        sd,
+        /\.news-hub\.smarterdesign \.video-card,[\s\S]*?border: 1\.5px solid transparent !important;\s*border-image: none !important;\s*border-radius: var\(--nsd-radius-card\) !important;[\s\S]*?var\(--nsd-steel-rim-soft\) border-box !important;/,
+    );
 });

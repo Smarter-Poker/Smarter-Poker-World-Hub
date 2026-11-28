@@ -136,7 +136,7 @@ export default function LevelCompleteModal({
                     position: relative;
                     background:
                         linear-gradient(165deg, #0c2031 0%, #06131f 48%, #020a12 100%) padding-box,
-                        linear-gradient(135deg, #fbffff 0%, #647988 7%, #e6f7ff 14%, #17222a 25%, #a2b5bf 40%, #ffffff 49%, #4c6470 59%, #101a22 72%, #e6f4fa 88%, #718691 100%) border-box;
+                        linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box;
                     border: 3px solid transparent;
                     border-radius: 18px;
                     max-width: 420px;
@@ -312,7 +312,7 @@ export default function LevelCompleteModal({
                 .btn-primary {
                     background:
                         linear-gradient(180deg, #51c9ff 0%, #0873ff 10%, #0648e2 38%, #022695 82%, #0b71c4 100%) padding-box,
-                        linear-gradient(135deg, #fbffff 0%, #647988 7%, #e6f7ff 14%, #17222a 25%, #a2b5bf 40%, #ffffff 49%, #4c6470 59%, #101a22 72%, #e6f4fa 88%, #718691 100%) border-box;
+                        linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box;
                     color: #ffffff;
                     box-shadow: inset 0 1px 2px #b9efff, 0 4px 16px rgba(6, 115, 199, 0.35);
                 }
@@ -324,7 +324,7 @@ export default function LevelCompleteModal({
                 .btn-secondary {
                     background:
                         linear-gradient(180deg, #34434c 0%, #0d1b25 12%, #030a0e 52%, #07151d 86%, #142e3b 100%) padding-box,
-                        linear-gradient(135deg, #fbffff 0%, #647988 7%, #e6f7ff 14%, #17222a 25%, #a2b5bf 40%, #ffffff 49%, #4c6470 59%, #101a22 72%, #e6f4fa 88%, #718691 100%) border-box;
+                        linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box;
                     color: #f3f7fb;
                     box-shadow: inset 0 1px 1px rgba(255,255,255,0.4), 0 3px 8px rgba(0,0,0,0.4);
                 }

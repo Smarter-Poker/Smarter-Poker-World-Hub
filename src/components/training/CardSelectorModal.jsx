@@ -62,7 +62,8 @@ export default function CardSelectorModal({ isOpen, onClose, onSelectCard, deadC
                         transition={{ type: 'spring', damping: 25, stiffness: 350 }}
                         onClick={e => e.stopPropagation()}
                         style={{
-                            background: 'linear-gradient(165deg, #0c2031 0%, #040d18 100%) padding-box, linear-gradient(135deg, #fbffff 0%, #647988 7%, #e6f7ff 14%, #17222a 25%, #a2b5bf 40%, #ffffff 49%, #4c6470 59%, #101a22 72%, #e6f4fa 88%, #718691 100%) border-box',
+                            background: 'linear-gradient(165deg, #0c2031 0%, #040d18 100%) padding-box, linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box',
+            backgroundOrigin: 'border-box',
                             border: '2px solid transparent',
                             borderRadius: 16,
                             padding: '22px 24px',
@@ -93,7 +94,8 @@ export default function CardSelectorModal({ isOpen, onClose, onSelectCard, deadC
                                 style={{
                                     minWidth: 44, minHeight: 44,
                                     display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                    background: 'linear-gradient(180deg, #34434c 0%, #0d1b25 12%, #030a0e 52%, #07151d 86%, #142e3b 100%) padding-box, linear-gradient(135deg, #fbffff 0%, #647988 7%, #e6f7ff 14%, #17222a 25%, #a2b5bf 40%, #ffffff 49%, #4c6470 59%, #101a22 72%, #e6f4fa 88%, #718691 100%) border-box',
+                                    background: 'linear-gradient(180deg, #34434c 0%, #0d1b25 12%, #030a0e 52%, #07151d 86%, #142e3b 100%) padding-box, linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box',
+            backgroundOrigin: 'border-box',
                                     border: '2px solid transparent',
                                     borderRadius: 10, padding: '0 10px', color: '#f3f7fb',
                                     cursor: 'pointer', fontSize: 16, fontWeight: 700,

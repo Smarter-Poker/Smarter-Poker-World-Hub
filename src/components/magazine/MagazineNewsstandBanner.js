@@ -52,10 +52,14 @@ function MagazineCover({ issue }) {
           width: clamp(116px, 31vw, 156px);
           aspect-ratio: 3 / 4;
           overflow: hidden;
-          border: 3px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
-          background: linear-gradient(160deg, #1d3550, #071322 70%);
-          box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+          border: 1.5px solid transparent;
+          border-image: none;
+          border-radius: 6px;
+          background:
+            linear-gradient(160deg, #1d3550, #071322 70%) padding-box,
+            linear-gradient(145deg, #a8c4da 0%, #4c6b84 24%, #1f354a 52%, #6889a4 80%, #bdd6ea 100%) border-box;
+          background-clip: padding-box, border-box;
+          box-shadow: inset 0 1px 0 rgba(242, 247, 255, 0.22), inset 0 -1px 0 rgba(2, 8, 16, 0.72), 0 6px 16px rgba(0, 0, 0, 0.55);
           text-decoration: none;
           cursor: pointer;
           touch-action: manipulation;

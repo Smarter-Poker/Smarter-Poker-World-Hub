@@ -122,5 +122,8 @@ test('the homepage sticky CTA renders the shared label', () => {
   assert.match(home, /import \{ VENUE_COUNT_LABEL \} from '\.\.\/src\/lib\/venueCount\.mjs';/);
   assert.match(home, /\{VENUE_COUNT_LABEL\} Poker Rooms &amp; 107 Free GTO Games/);
   const cta = fs.readFileSync(path.join(ROOT, 'src/components/seo/SmarterConversionCta.jsx'), 'utf8');
-  assert.match(cta, /`\$\{VENUE_COUNT_LABEL\} Poker Rooms`/, 'SmarterConversionCta default highlights must use the shared label');
+  // The default highlights state the page's read (venueStatsContext), which is
+  // the shared snapshot label on any page that does not pass a live one.
+  assert.match(cta, /const roomLabel = useRoomLabel\(\);/, 'SmarterConversionCta must read the room label from the page read');
+  assert.match(cta, /`\$\{roomLabel\} Poker Rooms`/, 'SmarterConversionCta default highlights must use the shared label');
 });
