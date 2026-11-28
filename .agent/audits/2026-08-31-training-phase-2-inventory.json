@@ -136109,6 +136109,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "pages/freerolls.js",
           "pages/glossary/[term].js",
           "pages/hub/tournaments/this-weekend.js",
           "pages/hub/venues/[id].js",
@@ -136120,6 +136121,7 @@
           "pages/rules/[slug].js",
           "pages/tools/embeds.js",
           "pages/tools/gto-leak-finder/index.js",
+          "pages/tools/odds/[matchup].js",
           "pages/tools/preflop-ranges/[position].js",
           "src/components/memory-games/PreflopGuestSavePrompt.jsx",
           "src/components/seo/Day0IntentRouter.jsx",
@@ -136128,6 +136130,8 @@
           "src/components/seo/SmarterEngagedConversionPrompt.jsx",
           "src/components/seo/SmarterGoogleOneTap.jsx",
           "src/components/seo/SmarterHandPasteTeaser.jsx",
+          "src/components/seo/SmarterLearnBridgeCard.jsx",
+          "src/components/seo/SmarterLocalGeoActionBar.jsx",
           "src/components/seo/SmarterMiniGtoDrill.jsx",
           "src/components/seo/SmarterQuickSignupSheet.jsx",
           "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
@@ -148772,6 +148776,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "pages/freerolls.js",
           "pages/glossary/[term].js",
           "pages/hub/tournaments/this-weekend.js",
           "pages/hub/venues/[id].js",
@@ -148783,6 +148788,7 @@
           "pages/rules/[slug].js",
           "pages/tools/embeds.js",
           "pages/tools/gto-leak-finder/index.js",
+          "pages/tools/odds/[matchup].js",
           "pages/tools/preflop-ranges/[position].js",
           "src/components/memory-games/PreflopGuestSavePrompt.jsx",
           "src/components/seo/Day0IntentRouter.jsx",
@@ -148791,6 +148797,8 @@
           "src/components/seo/SmarterEngagedConversionPrompt.jsx",
           "src/components/seo/SmarterGoogleOneTap.jsx",
           "src/components/seo/SmarterHandPasteTeaser.jsx",
+          "src/components/seo/SmarterLearnBridgeCard.jsx",
+          "src/components/seo/SmarterLocalGeoActionBar.jsx",
           "src/components/seo/SmarterMiniGtoDrill.jsx",
           "src/components/seo/SmarterQuickSignupSheet.jsx",
           "src/components/seo/SmarterUnlockedWelcomeBanner.jsx"
