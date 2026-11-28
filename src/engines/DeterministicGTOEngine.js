@@ -1225,7 +1225,7 @@ export class DeterministicGTOEngine {
      * Generate a batch of N questions from solver data
      * IMP-6 FIX: Strengthened dedup — rejects same heroHand+scenarioHash combos
      */
-    async generateBatch({ gameId, level, count = 25, gameConfig, targetPositions, targetStreet, difficulty = 'standard', scenarioLevels, spotTypes, stackDepths, seenIds = [], admissibleForCaller = null }) {
+    async generateBatch({ gameId, level, count = 25, gameConfig, targetPositions, targetStreet, difficulty = 'standard', scenarioLevels, spotTypes, stackDepths, seenIds = [], admissibleForCaller = null, preferFold = undefined }) {
         if (!gameConfig) return [];
 
         // The authored concept bank is the honest fallback for a solver family
@@ -1309,11 +1309,11 @@ export class DeterministicGTOEngine {
             const isTournamentChartGame = /^(mtt|sng|spins?)-/i.test(String(gameConfig.id || gameId || ''))
                 || ['final-table-sim', 'tournament-prep'].includes(String(gameConfig.id || gameId || '').toLowerCase());
             for (let i = 0; i < count; i++) {
-                const preferFold = typeof options?.preferFold === 'boolean'
-                    ? options.preferFold
+                const drawPreferFold = typeof preferFold === 'boolean'
+                    ? preferFold
                     : (i % 2 === 1);
                 const q = await this.generateFromCharts(gameConfig, level, seenAccumulated, {
-                    preferFold,
+                    preferFold: drawPreferFold,
                     isTournament: isTournamentChartGame,
                 });
                 if (!q) break;
