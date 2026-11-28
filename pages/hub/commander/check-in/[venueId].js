@@ -30,16 +30,16 @@ export default function PlayerCheckInPage() {
   const [loading, setLoading] = useState(true);
   const [checkingIn, setCheckingIn] = useState(false);
   const [checkedIn, setCheckedIn] = useState(false);
+  const [checkedInAt, setCheckedInAt] = useState('');
   const [error, setError] = useState(null);
 
   useEffect(() => {
-
-  if (!router.isReady) return null;
+    if (!router.isReady) return;
 
     if (venueId) {
       fetchVenueData();
     }
-  }, [venueId]);
+  }, [router.isReady, venueId]);
   // Realtime listener - live updates for check-in/[venueId].js
   useEffect(() => {
     if (!venueId) return;
@@ -115,6 +115,7 @@ export default function PlayerCheckInPage() {
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
+        setCheckedInAt(new Date().toLocaleTimeString());
         setCheckedIn(true);
       } else {
         const msg = data.error?.message || (typeof data.error === 'string' ? data.error : '') || `Check-in failed (${res.status}). Please see staff.`;
@@ -142,12 +143,20 @@ export default function PlayerCheckInPage() {
 
   if (!venue) {
     return (
-      <div className="cmd-page flex items-center justify-center p-4">
-        <div className="text-center">
+      <div className="cmd-page">
+        <header className="cmd-header-full p-6">
+          <div className="max-w-lg mx-auto text-center">
+            <div className="cmd-icon-box cmd-icon-box-glow mx-auto mb-3">
+              <MapPin className="w-6 h-6" />
+            </div>
+            <h1 className="text-xl font-extrabold text-white tracking-wider">Check In</h1>
+          </div>
+        </header>
+        <main className="max-w-lg mx-auto px-4 py-12 text-center">
           <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-3" />
           <p className="text-white font-medium">Venue Not Found</p>
           <p className="text-sm text-[#9FB3C8] mt-1">Please Check The QR Code And Try Again</p>
-        </div>
+        </main>
       </div>
     );
   }
@@ -161,17 +170,25 @@ export default function PlayerCheckInPage() {
           noindex={true}
         />
 
-        <div className="cmd-page flex items-center justify-center p-4">
-          <div className="text-center text-white">
+        <div className="cmd-page">
+          <header className="cmd-header-full p-6">
+            <div className="max-w-lg mx-auto text-center">
+              <div className="cmd-icon-box cmd-icon-box-glow mx-auto mb-3">
+                <CheckCircle className="w-6 h-6 text-[#10B981]" />
+              </div>
+              <h1 className="text-xl font-extrabold text-white tracking-wider">{venue.name}</h1>
+            </div>
+          </header>
+          <main className="max-w-lg mx-auto px-4 py-8 text-center text-white">
             <div className="cmd-icon-box cmd-icon-box-glow mx-auto mb-6" style={{ width: 80, height: 80, borderColor: '#10B981', boxShadow: '0 0 20px rgba(16, 185, 129, 0.4), 0 0 40px rgba(16, 185, 129, 0.15), inset 0 0 15px rgba(16, 185, 129, 0.1), inset 0 2px 6px rgba(0,0,0,0.4)' }}>
               <CheckCircle className="w-10 h-10 text-[#10B981]" />
             </div>
-            <h1 className="text-3xl font-extrabold tracking-wider mb-2" style={{ textShadow: '0 0 15px rgba(16, 185, 129, 0.5), 0 0 30px rgba(16, 185, 129, 0.2)' }}>You're Checked In!</h1>
+            <h2 className="text-3xl font-extrabold tracking-wider mb-2" style={{ textShadow: '0 0 15px rgba(16, 185, 129, 0.5), 0 0 30px rgba(16, 185, 129, 0.2)' }}>You're Checked In!</h2>
             <p className="text-[#9FB3C8] mb-6">Welcome To {venue.name}</p>
 
             <div className="cmd-panel mb-6" style={{ borderColor: '#10B981', boxShadow: '0 0 20px rgba(16, 185, 129, 0.15), 0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(16, 185, 129, 0.15), inset 0 -2px 0 rgba(0,0,0,0.3)' }}>
               <p className="text-sm text-[#9FB3C8] mb-1">Your Session Has Started</p>
-              <p className="text-lg font-semibold text-[#10B981]" style={{ textShadow: '0 0 10px rgba(16, 185, 129, 0.4)' }}>{new Date().toLocaleTimeString()}</p>
+              <p className="text-lg font-semibold text-[#10B981]" style={{ textShadow: '0 0 10px rgba(16, 185, 129, 0.4)' }}>{checkedInAt}</p>
             </div>
 
             <button
@@ -180,7 +197,7 @@ export default function PlayerCheckInPage() {
             >
               Join A Game Waitlist
             </button>
-          </div>
+          </main>
         </div>
       </>
     );

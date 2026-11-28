@@ -395,12 +395,17 @@ export default function ServicesPage() {
           description="Smarter.Poker - The Future Of The Game."
           noindex={true}
         />
-        <div className="cmd-page flex items-center justify-center px-4">
-          <div className="text-center">
+        <div className="cmd-page">
+          <header className="cmd-header-full text-white">
+            <div className="max-w-lg mx-auto px-4 py-6">
+              <h1 className="text-xl font-bold">In-Seat Services</h1>
+            </div>
+          </header>
+          <main className="max-w-lg mx-auto px-4 py-12 text-center">
             <div className="cmd-icon-box mx-auto mb-4">
               <AlertCircle className="w-7 h-7 text-[#22D3EE]" />
             </div>
-            <h1 className="text-xl font-bold text-white mb-2">Not Currently Seated</h1>
+            <h2 className="text-xl font-bold text-white mb-2">Not Currently Seated</h2>
             <p className="text-[#9FB3C8] mb-6">
               You Need To Be Seated At A Table To Request Services.
             </p>
@@ -410,7 +415,7 @@ export default function ServicesPage() {
             >
               Find A Game
             </button>
-          </div>
+          </main>
         </div>
       </>
     );

@@ -86,7 +86,10 @@ export default function PlayerProfilePage() {
   const { checking: authChecking } = useRequireAuth('/hub/commander/profile');
   useTrainingBus('profile');
 
-  const { data: swrData, isLoading: loading, mutate: refreshProfile } = useSWR('/api/commander/profile', async () => {
+  // Distinct SWR key (profile/achievements/edit/settings used to collide on
+  // '/api/commander/profile' with different shapes) and null until auth ready
+  // so swrLocalStorageProvider never mismatches SSR on repeat visits.
+  const { data: swrData, isLoading: loading, mutate: refreshProfile } = useSWR(authChecking ? null : 'commander:profile:overview', async () => {
     const token = getAccessToken();
     if (!token) return null;
     const h = { Authorization: `Bearer ${token}` };
