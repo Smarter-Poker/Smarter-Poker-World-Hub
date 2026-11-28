@@ -109,7 +109,11 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
   // The entry as the player typed it: a session typed in euros is edited in
   // euros (original_gross_*), never in the US dollars it is stored as.
   const editView = isEditMode ? entryInOwnCurrency(editEntry) : null;
-  const [currencyState, setCurrencyState] = useState(() => initialCurrencyState(editEntry));
+  const live = !editEntry && livePrefill && livePrefill.fields ? livePrefill : null;
+  const liveCurrencySeed = live && isForeignCurrency(live.currency)
+    ? { entry_currency: live.currency, fx_rate_to_usd: live.fxRateToUsd }
+    : null;
+  const [currencyState, setCurrencyState] = useState(() => initialCurrencyState(editEntry || liveCurrencySeed));
   // A preset rate the player has not touched moves to today's ECB rate when
   // it arrives (refreshPreset never replaces a typed or saved rate).
   const fxRates = useFxRates();
@@ -127,9 +131,8 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
   // 'session') would render the generic form and then be refused by the
   // category CHECK on save. Unknown means: let the user choose.
   // An ended live session (src/lib/bankroll/liveSession.mjs) opens this same
-  // form with its times, buy-ins and venue filled in, so it is saved through
-  // exactly the path, checks and rules of any other log.
-  const live = !editEntry && livePrefill && livePrefill.fields ? livePrefill : null;
+  // form with its times, buy-ins, currency and venue filled in, so it is saved
+  // through exactly the path, checks and rules of any other log.
   const knownDefault = live
     ? (CATEGORIES.some((c) => c.id === live.category) ? live.category : null)
     : (CATEGORIES.some((c) => c.id === defaultCategory) ? defaultCategory : null);

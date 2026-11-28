@@ -254,5 +254,39 @@ test('the UI routes every ledger delete through the undo queue', () => {
   assert.match(hook, /pagehide/);
   assert.match(hook, /visibilitychange/);
   assert.match(hook, /deleteLedgerEntry/, 'the queue sends the one shared delete, which releases receipts');
+  assert.match(hook, /deleteTrip/, 'trips use the undo queue');
+  assert.match(hook, /deleteSeries/, 'series use the undo queue');
   assert.match(hook, /recover\(\)/);
+  const tripTracker = read('src/components/bankroll/TripTracker.jsx');
+  assert.doesNotMatch(tripTracker, /await deleteTrip\(/, 'TripTracker routes delete through the undo queue');
+  assert.match(tripTracker, /scheduleDelete\(userId, 'trip'/);
+  const seriesTracker = read('src/components/bankroll/SeriesTracker.jsx');
+  assert.doesNotMatch(seriesTracker, /await deleteSeries\(/, 'SeriesTracker routes delete through the undo queue');
+  assert.match(seriesTracker, /scheduleDelete\(userId, 'series'/);
+});
+
+test('trip and series deletes hide immediately, undo cleanly, and commit when the window closes', async () => {
+  const storage = memoryStorage();
+  const clock = fakeClock();
+  const calls = [];
+  const q = createPendingDeletes({
+    userId: 'alice',
+    storage,
+    now: clock.now,
+    setTimer: clock.setTimer,
+    clearTimer: clock.clearTimer,
+    executors: {
+      trip: { run: async (u, id) => { calls.push(['trip', u, id]); } },
+      series: { run: async (u, id) => { calls.push(['series', u, id]); } },
+    },
+  });
+  q.schedule({ kind: 'trip', id: 't1', label: 'Trip Deleted' });
+  q.schedule({ kind: 'series', id: 's1', label: 'Series Deleted' });
+  assert.equal(q.hiddenKeys().has('trip:t1'), true);
+  assert.equal(q.hiddenKeys().has('series:s1'), true);
+  assert.equal(q.undo('trip:t1'), true, 'undoing a trip restores it with zero writes');
+  assert.equal(q.hiddenKeys().has('trip:t1'), false);
+  clock.advance(UNDO_WINDOW_MS);
+  await tick();
+  assert.deepEqual(calls, [['series', 'alice', 's1']]);
 });

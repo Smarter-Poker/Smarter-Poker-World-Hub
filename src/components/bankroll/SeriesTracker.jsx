@@ -11,7 +11,7 @@ import { GRADIENTS, METAL } from './metalStyles';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useFxRates } from './useFxRates';
 import { motion, AnimatePresence } from 'framer-motion';
-import { usePendingDeletes } from './usePendingDeletes';
+import { isHidden, scheduleDelete, usePendingDeletes } from './usePendingDeletes';
 import { withoutHidden } from '../../lib/bankroll/pendingDeletes.mjs';
 import {
     getActiveSeries,
@@ -19,7 +19,6 @@ import {
     createSeries,
     updateSeries,
     completeSeries,
-    deleteSeries,
     getSeriesReport,
     reopenSeries,
     fetchLedgerEntries,
@@ -44,11 +43,13 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
     // Memoised: subscribe so the one switch from the dated rate to today's ECB
     // rate redraws every euro figure here (useFxRates.js).
     useFxRates();
-    const [activeSeries, setActiveSeries] = useState(null);
-    const [completedSeries, setCompletedSeries] = useState([]);
+    const [loadedActiveSeries, setActiveSeries] = useState(null);
+    const [loadedCompletedSeries, setCompletedSeries] = useState([]);
     const [loadedSeriesEntries, setSeriesEntries] = useState([]);
-    // A deleted entry disappears at once and returns on Undo (usePendingDeletes).
+    // Deleted entries and series disappear at once and return on Undo (usePendingDeletes).
     const { hidden: hiddenDeletes } = usePendingDeletes(userId);
+    const activeSeries = loadedActiveSeries && !isHidden(hiddenDeletes, 'series', loadedActiveSeries.id) ? loadedActiveSeries : null;
+    const completedSeries = useMemo(() => withoutHidden(loadedCompletedSeries, hiddenDeletes, 'series'), [loadedCompletedSeries, hiddenDeletes]);
     const seriesEntries = useMemo(() => withoutHidden(loadedSeriesEntries, hiddenDeletes), [loadedSeriesEntries, hiddenDeletes]);
     const [locations, setLocations] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -199,16 +200,10 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
         }
     };
 
-    const handleDeleteSeries = async () => {
+    const handleDeleteSeries = () => {
         if (!activeSeries) return;
-        try {
-            await deleteSeries(userId, activeSeries.id);
-            toast.success('Series deleted');
-            setConfirmDelete(false);
-            await loadData();
-        } catch (err) {
-            toast.error(err.message || 'Failed to delete series');
-        }
+        scheduleDelete(userId, 'series', activeSeries.id, 'Series Deleted');
+        setConfirmDelete(false);
     };
 
     const startEditing = () => {

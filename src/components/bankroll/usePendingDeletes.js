@@ -7,7 +7,9 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { createPendingDeletes, deleteKey } from '../../lib/bankroll/pendingDeletes.mjs';
 import {
   deleteLedgerEntry,
+  deleteSeries,
   deleteStakingArrangement,
+  deleteTrip,
   releaseDeletedEntryReceipts,
 } from '../../lib/bankroll/bankrollSelectors';
 import { supabase } from '../../lib/supabase';
@@ -33,6 +35,10 @@ const EXECUTORS = {
   goal: { run: (userId, id) => deleteOwnedRow('bankroll_goals', userId, id) },
   player_note: { run: (userId, id) => deleteOwnedRow('player_notes', userId, id) },
   staking_deal: { run: (_userId, id) => deleteStakingArrangement(id) },
+  // Trips and series unlink their rows before marking status='deleted'; both
+  // writes are idempotent, so recovery after a closed tab finishes cleanly.
+  trip: { run: (userId, id) => deleteTrip(userId, id) },
+  series: { run: (userId, id) => deleteSeries(userId, id) },
 };
 
 const FAILED = {
@@ -40,6 +46,8 @@ const FAILED = {
   goal: 'Could Not Remove The Goal. It Has Been Restored.',
   player_note: 'Could Not Delete The Player. They Have Been Restored.',
   staking_deal: 'Could Not Delete The Arrangement. It Has Been Restored.',
+  trip: 'Could Not Delete The Trip. It Has Been Restored.',
+  series: 'Could Not Delete The Series. It Has Been Restored.',
 };
 
 let current = null;

@@ -109,7 +109,7 @@ import BankrollProGate from '../../src/components/bankroll/BankrollProGate';
 import ManageVenuesModal from '../../src/components/bankroll/ManageVenuesModal';
 import { requestPageTutorial, TUTORIAL_WILL_OPEN_EVENT } from '../../src/tutorials';
 import BankrollDock, { UndoDeleteToasts } from '../../src/components/bankroll/BankrollDock';
-import { usePendingDeletes, scheduleLedgerDelete } from '../../src/components/bankroll/usePendingDeletes';
+import { isHidden, usePendingDeletes, scheduleLedgerDelete } from '../../src/components/bankroll/usePendingDeletes';
 import { hiddenRowsIn, withoutHidden, withoutHiddenFromStats } from '../../src/lib/bankroll/pendingDeletes.mjs';
 import { finishLiveSession } from '../../src/lib/bankroll/liveSession.mjs';
 
@@ -138,7 +138,7 @@ import { sendGeofenceNotification } from '../../src/lib/geofencePush';
 import { getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
 import { loadGeofenceVenues } from '../../src/lib/bankroll/geofenceVenues.mjs';
 import { bankrollSectionNeedsPro, LOGGING_NEEDS_PRO } from '../../src/lib/bankroll/bankrollAccess.mjs';
-import { listHeld, releaseHeld, noteAttempt } from '../../src/lib/bankroll/receiptHold.mjs';
+import { listHeld, releaseHeld, noteAttempt, alreadySavedRow } from '../../src/lib/bankroll/receiptHold.mjs';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
@@ -454,8 +454,10 @@ export default function BankrollManagerPage() {
     [loadedStats, loadedEntries, analysisLedger, hiddenDeletes],
   );
   const latestLoad = useRef(0);
-  const [trips, setTrips] = useState([]);
-  const [activeSeries, setActiveSeries] = useState(null);
+  const [loadedTrips, setTrips] = useState([]);
+  const [loadedActiveSeries, setActiveSeries] = useState(null);
+  const trips = useMemo(() => withoutHidden(loadedTrips, hiddenDeletes, 'trip'), [loadedTrips, hiddenDeletes]);
+  const activeSeries = loadedActiveSeries && !isHidden(hiddenDeletes, 'series', loadedActiveSeries.id) ? loadedActiveSeries : null;
   const [locations, setLocations] = useState([]);
   const [showVenueModal, setShowVenueModal] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
@@ -479,6 +481,8 @@ export default function BankrollManagerPage() {
   // The receipt this scan looks like, if the player has photographed it before.
   const [scannerDuplicate, setScannerDuplicate] = useState(null);
   const [recentHashes, setRecentHashes] = useState([]);
+  // Held scans wait for this: they are checked against it before sending.
+  const [recentHashesLoaded, setRecentHashesLoaded] = useState(false);
   const [bulkFiling, setBulkFiling] = useState(false);
   // The receipt a LogEntryModal was opened for, so its save marks the receipt assigned.
   const receiptAwaitingEntryRef = useRef(null);
@@ -819,6 +823,12 @@ export default function BankrollManagerPage() {
   const resumeHeldScan = useCallback(async (record) => {
     if (!record || !record.blob) return;
     if (!requireOnline()) return;
+    if (alreadySavedRow(record, recentHashes)) {
+      await releaseHeld(record.id);
+      refreshHeldScans();
+      toast.show('That Scan Was Already Saved. It Is Under Receipts Waiting Or Already Filed.');
+      return;
+    }
     await noteAttempt(record.id);
     setResumingHeld(record);
     setScannerStep('scan');
@@ -828,7 +838,7 @@ export default function BankrollManagerPage() {
     setScannerRoute(null);
     setScannerReceiptId(null);
     setShowScanner(true);
-  }, [requireOnline]);
+  }, [requireOnline, recentHashes, refreshHeldScans]);
 
   /**
    * A HELD SCAN SENDS ITSELF WHEN THE SIGNAL COMES BACK.
@@ -854,15 +864,24 @@ export default function BankrollManagerPage() {
   useEffect(() => {
     if (!online || !userId) return;
     if (autoFlushing || resumingHeld || showScanner) return;
+    // Not before the stored hashes are known: the check below needs them.
+    if (!recentHashesLoaded) return;
     const next = heldScans.find((h) => h && h.blob && (h.attempts || 0) < 3);
     if (!next) return;
     let cancelled = false;
     (async () => {
+      // Saved last time, then the tab closed before the device copy went:
+      // it already has its row, so release it instead of filing it twice.
+      if (alreadySavedRow(next, recentHashes)) {
+        await releaseHeld(next.id);
+        if (!cancelled) refreshHeldScans();
+        return;
+      }
       await noteAttempt(next.id);
       if (!cancelled) setAutoFlushing(next);
     })();
     return () => { cancelled = true; };
-  }, [online, userId, autoFlushing, resumingHeld, showScanner, heldScans]);
+  }, [online, userId, autoFlushing, resumingHeld, showScanner, heldScans, recentHashesLoaded, recentHashes, refreshHeldScans]);
 
   /**
    * The row exists, so the device copy has done its job.
@@ -942,14 +961,16 @@ export default function BankrollManagerPage() {
 
       // Everything recently scanned, FILED OR NOT, so a receipt photographed
       // again next week is still recognised as one already dealt with.
-      const { data: hashes } = await supabase
+      const { data: hashes, error: hashError } = await supabase
         .from('bankroll_receipts')
         .select('id, summary, status, created_at, image_hash')
         .eq('user_id', userId)
         .not('image_hash', 'is', null)
         .order('created_at', { ascending: false })
         .limit(200);
+      if (hashError) throw hashError;
       setRecentHashes(hashes || []);
+      setRecentHashesLoaded(true);
     } catch (err) {
       console.warn('[bankroll] pending receipts load failed:', err?.message || err);
     }
