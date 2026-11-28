@@ -1352,12 +1352,16 @@ const styles = `
     display: inline-flex;
     align-items: center;
     min-width: 0;
+    min-height: 44px;
     color: var(--tour-dim);
     font: 700 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.08em;
   }
 
   .breadcrumb-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     color: var(--tour-muted);
     text-decoration: none;
   }
@@ -1368,6 +1372,8 @@ const styles = `
   }
 
   .breadcrumb-sep {
+    display: inline-flex;
+    align-items: center;
     margin-left: 6px;
     color: var(--tour-dim);
   }

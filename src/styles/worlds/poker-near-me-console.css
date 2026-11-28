@@ -412,6 +412,7 @@ body.world-poker-near-me .pnc,
 
 .pnc[data-pnm-console='painted-chassis-v1'] .pnc__eyebrow {
   color: #86daff !important;
+  -webkit-text-fill-color: #86daff !important;
   font: 700 13px/1.2 var(--font-inter, Inter), sans-serif !important;
   letter-spacing: 0.02em !important;
   text-transform: none !important;
@@ -429,6 +430,7 @@ body.world-poker-near-me .pnc,
 
 .pnc[data-pnm-console='painted-chassis-v1'] .pnc__subtitle {
   color: #bdd0e2 !important;
+  -webkit-text-fill-color: #bdd0e2 !important;
   font: 500 14px/1.35 var(--font-inter, Inter), sans-serif !important;
   letter-spacing: 0 !important;
 }
@@ -497,8 +499,11 @@ body.world-poker-near-me .pnc,
 }
 
 /* Plate labels read white on chrome and cobalt (the blue ink was meant for
-   painted silver plates and vanished on the cobalt primary). */
-body.world-poker-near-me .pnc[data-pnm-console='painted-chassis-v1'] .pnc-plate .pnc-plate__text[class*='pnc-ink--'] {
+   painted silver plates and vanished on the cobalt primary because
+   -webkit-text-fill-color overrode color in Chromium and WebKit). */
+body.world-poker-near-me .pnc[data-pnm-console='painted-chassis-v1'] .pnc-plate .pnc-plate__text[class*='pnc-ink--'],
+.pnc[data-pnm-console='painted-chassis-v1'] .pnc-plate .pnc-plate__text[class*='pnc-ink--'] {
   color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
   text-shadow: 0 1px 1px #0008 !important;
 }
