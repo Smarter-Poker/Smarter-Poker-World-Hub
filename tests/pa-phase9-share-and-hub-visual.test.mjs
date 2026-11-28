@@ -78,7 +78,7 @@ test('2. PA Home keeps opt-in skeleton motion, accessible live controls, proport
     '.settingsButton:hover',
     '.featureCtaPrimary:hover',
     '.featureCtaSecondary:hover',
-    '.leaksLink:hover',
+    '.debriefChromeBtn:hover',
     '.utilityCard:hover',
   ]) {
     assert.ok(css.includes(selector), `Expected feedback for ${selector}`);

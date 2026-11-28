@@ -97,7 +97,9 @@ test('updates and deletes: only owned ids, under this user', () => {
   assert.equal(judge('DELETE', '/rest/v1/staking_sessions?id=eq.S1'), 'allow');
   assert.equal(judge('PATCH', '/rest/v1/staking_sessions?id=eq.S7', { player_share: 1 }), 'lookup', 'resolved by reading the row');
   assert.equal(judge('DELETE', '/rest/v1/staking_sessions'), 'refuse');
-  assert.equal(judge('DELETE', `/rest/v1/bankroll_trips?id=eq.T1&user_id=eq.${UID}`), 'refuse', 'trips are never hard-deleted');
+  assert.equal(judge('DELETE', `/rest/v1/bankroll_trips?id=eq.T1&user_id=eq.${UID}`), 'allow', 'cleanup removes owned test trips');
+  assert.equal(judge('DELETE', `/rest/v1/bankroll_trips?id=eq.T9&user_id=eq.${UID}`), 'refuse', 'foreign trip cannot be hard-deleted');
+  assert.equal(judge('DELETE', `/rest/v1/bankroll_trips?id=eq.T1&user_id=eq.${OTHER}`), 'refuse', 'another user trip cannot be hard-deleted');
 });
 
 test('reads, the session refresh, shell writes and telemetry are classified like the read-only suite', () => {

@@ -9,7 +9,7 @@ import BankrollHeaderAdd from './BankrollHeaderAdd';
 import { GRADIENTS, METAL } from './metalStyles';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { usePendingDeletes } from './usePendingDeletes';
+import { isHidden, scheduleDelete, usePendingDeletes } from './usePendingDeletes';
 import { withoutHidden } from '../../lib/bankroll/pendingDeletes.mjs';
 import {
     getActiveTrip,
@@ -17,7 +17,6 @@ import {
     createTrip,
     updateTrip,
     completeTrip,
-    deleteTrip,
     getTripReport,
     reopenTrip,
     fetchLedgerEntries,
@@ -40,11 +39,13 @@ const CATEGORY_LABELS = {
 };
 
 export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshTrigger, openTripId, displayEUR = false }) {
-    const [activeTrip, setActiveTrip] = useState(null);
-    const [completedTrips, setCompletedTrips] = useState([]);
+    const [loadedActiveTrip, setActiveTrip] = useState(null);
+    const [loadedCompletedTrips, setCompletedTrips] = useState([]);
     const [loadedTripEntries, setTripEntries] = useState([]);
-    // A deleted entry disappears at once and returns on Undo (usePendingDeletes).
+    // Deleted entries and trips disappear at once and return on Undo (usePendingDeletes).
     const { hidden: hiddenDeletes } = usePendingDeletes(userId);
+    const activeTrip = loadedActiveTrip && !isHidden(hiddenDeletes, 'trip', loadedActiveTrip.id) ? loadedActiveTrip : null;
+    const completedTrips = useMemo(() => withoutHidden(loadedCompletedTrips, hiddenDeletes, 'trip'), [loadedCompletedTrips, hiddenDeletes]);
     const tripEntries = useMemo(() => withoutHidden(loadedTripEntries, hiddenDeletes), [loadedTripEntries, hiddenDeletes]);
     const [locations, setLocations] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -167,16 +168,10 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
         }
     };
 
-    const handleDeleteTrip = async () => {
+    const handleDeleteTrip = () => {
         if (!activeTrip) return;
-        try {
-            await deleteTrip(userId, activeTrip.id);
-            toast.success('Trip deleted');
-            setConfirmDelete(false);
-            await loadData();
-        } catch (err) {
-            toast.error(err.message || 'Failed to delete trip');
-        }
+        scheduleDelete(userId, 'trip', activeTrip.id, 'Trip Deleted');
+        setConfirmDelete(false);
     };
 
     const startEditing = () => {
