@@ -382,7 +382,7 @@ export default function SimpleHandSummary({
                 ...NUM,
               }}
             >
-              {`${draws.outs} Outs · ~${drawHitPct}% ${drawHorizon}`}
+              {`${draws.outs} Outs · ${drawHitPct}% ${drawHorizon}`}
             </span>
           </div>
           {draws.outCards.length > 0 && (

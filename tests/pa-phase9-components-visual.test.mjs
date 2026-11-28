@@ -284,8 +284,43 @@ test('3. [QuickSpotDrill] 4-color combo card parser & pill fallback, GPU timer &
     },
   });
 
-  const { parseDrillHeroHandCards } = drillMod;
+  const {
+    parseDrillHeroHandCards,
+    resolveDrillVisualCards,
+    resolveDrillBoardCards,
+    formatDrillScenarioText,
+  } = drillMod;
   assert.equal(typeof parseDrillHeroHandCards, 'function');
+  assert.equal(typeof resolveDrillVisualCards, 'function');
+  assert.equal(typeof resolveDrillBoardCards, 'function');
+  assert.equal(typeof formatDrillScenarioText, 'function');
+
+  // resolveDrillVisualCards renders real cards for concrete combos, pocket pairs, range notation, and prose hands
+  assert.equal(resolveDrillVisualCards('AhKd')?.map((c) => c.code).join(' '), 'Ah Kd');
+  assert.equal(resolveDrillVisualCards('66')?.map((c) => c.code).join(' '), '6s 6h');
+  assert.equal(resolveDrillVisualCards('AKs')?.map((c) => c.code).join(' '), 'As Ks');
+  assert.equal(resolveDrillVisualCards('QJo')?.map((c) => c.code).join(' '), 'Qs Jh');
+  assert.equal(resolveDrillVisualCards(null, 'CO opens. You Hold AhKd on the BTN.')?.map((c) => c.code).join(' '), 'Ah Kd');
+
+  // resolveDrillBoardCards extracts concrete board cards and excludes hero cards
+  assert.equal(
+    resolveDrillBoardCards('Kh 7c 2d', '', ['Ah', 'Kd']).map((c) => c.code).join(' '),
+    'Kh 7c 2d',
+  );
+  assert.equal(
+    resolveDrillBoardCards(null, 'Flop Is Qs 8h 3d. Villain bets half pot.', ['As', 'Qs']).map((c) => c.code).join(' '),
+    '8h 3d',
+  );
+
+  // formatDrillScenarioText strips redundant "You Hold AhKd." shorthand when visual cards are rendered
+  assert.equal(
+    formatDrillScenarioText('You Hold AhKd. Villain bets 75% pot on the flop.', true),
+    'Villain bets 75% pot on the flop.',
+  );
+  assert.equal(
+    formatDrillScenarioText('You Hold AhKd. Villain bets 75% pot.', false),
+    'You Hold AhKd. Villain bets 75% pot.',
+  );
 
   // Concrete 2-card combos parse to 4-color cards
   const asKd = parseDrillHeroHandCards('As Kd');

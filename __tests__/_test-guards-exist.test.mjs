@@ -1097,6 +1097,8 @@ import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
 import './bankroll-accessibility.law.test.mjs';
 import './bankroll-fx-rates.test.mjs';
+import './no-crisp-edges-image-degradation.law.test.mjs';
+import './no-tilde-in-ui-copy.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
