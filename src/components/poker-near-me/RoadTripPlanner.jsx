@@ -595,7 +595,7 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                         <input
                             type="text"
                             aria-label="Trip origin"
-                            placeholder="Origin, Like Dallas, TX"
+                            placeholder="Origin, Dallas, TX"
                             value={origin}
                             onChange={e => setOrigin(e.target.value)}
                             className="rtp-input"
@@ -628,7 +628,7 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                         <input
                             type="text"
                             aria-label="Trip destination"
-                            placeholder="Destination, Like Las Vegas, NV"
+                            placeholder="Destination, Las Vegas, NV"
                             value={destination}
                             onChange={e => setDestination(e.target.value)}
                             className="rtp-input"

@@ -192,7 +192,7 @@ test('every Poker Near Me popup carries a labeled 44px Close control', () => {
     'src/components/poker-near-me/VenueReviews.jsx': /className="pnm-console-dialog__close"[\s\S]*?>\s*Close\s*</,
     'src/components/poker-near-me/ReportGameModal.jsx': /aria-label="Close report game dialog"[\s\S]*?minWidth: 44, minHeight: 44[\s\S]*?<span>Close<\/span>/,
     'src/components/poker-near-me/SocialLayer.jsx': /className="sl-modal-close" aria-label="Close invite dialog"[\s\S]*?<span>Close<\/span>/,
-    'src/components/poker-near-me/GlobalSearchOverlay.jsx': /className="gso-back sp-icon-btn"[^>]*aria-label="Close"[^>]*'--sp-btn-size': '44px'/,
+    'src/components/poker-near-me/GlobalSearchOverlay.jsx': /className="gso-back sp-icon-btn"[^>]*aria-label="Close"[^>]*'--sp-btn-size': '44px'[\s\S]*?>\s*<span className="gso-back__label">Close<\/span>/,
   };
   for (const [file, pin] of Object.entries(dialogs)) assert.match(read(file), pin, file);
   const css = read('src/styles/worlds/poker-near-me-console-dialogs.css');

@@ -369,7 +369,7 @@ test('the Search plate flows under the well on phones and is a real 44px target'
   const src = read(SEARCH);
   assert.doesNotMatch(css, /bottom:\s*-52px/);
   assert.doesNotMatch(css, /\.gso-console-submit\s*\{[^}]*position:\s*absolute/);
-  assert.match(css, /@media \(max-width: 600px\) \{[\s\S]*?\.gso-console-header \{[\s\S]*?grid-template-columns: 48px minmax\(0, 1fr\);[\s\S]*?\.gso-console-submit \{\s*grid-column: 2;\s*justify-self: end;/);
+  assert.match(css, /@media \(max-width: 600px\) \{[\s\S]*?\.gso-console-header \{[\s\S]*?grid-template-columns: auto minmax\(0, 1fr\);[\s\S]*?\.gso-console-submit \{\s*grid-column: 2;\s*justify-self: end;/);
   assert.match(css, /\.gso-console-submit \{[^}]*height: 44px;[^}]*min-height: 44px;/);
   // Rendered in DOM order after the field; disabled (steel plate) for an empty query.
   assert.match(src, /<\/form>\s*\{\/\*[\s\S]*?\*\/\}\s*<button type="button" className="gso-console-submit" onClick=\{handleSubmit\} disabled=\{!localQuery\.trim\(\) && !savedSearchRef\.current\}>/);
