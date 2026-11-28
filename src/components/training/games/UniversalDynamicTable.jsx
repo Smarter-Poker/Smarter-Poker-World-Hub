@@ -44,7 +44,13 @@ import {
     handNotationFromCards,
 } from '../rangeGridData';
 import { aggregateByHandClass, buildClassificationData } from '../../../lib/training/handClassStrategy';
-import { committedFor, computeDisplayPot } from './potMath';
+import {
+    committedFor,
+    computeDisplayPot,
+    computeTableSeatStacks,
+    isTournamentPotContext,
+    resolveTournamentAnte,
+} from './potMath';
 import { dealSeatAvatars, HERO_DEFAULT_AVATAR } from '../../../lib/tableAvatars';
 import TrainingQuestionReport from '../TrainingQuestionReport';
 import { isVerifiedSolverQuestion } from '../../../lib/training/solverDecisionEvidence';
@@ -2172,49 +2178,6 @@ function TrainingResultPopupModal({
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// EV LOSS TICKER — Running session EV loss counter
-// ═══════════════════════════════════════════════════════════════════════════
-
-function EVLossTicker({ totalEVLoss, measuredEVDecisions = 0, show }) {
-    if (!show) return null;
-
-    const hasMeasuredEV = measuredEVDecisions > 0 && Number.isFinite(totalEVLoss);
-    const evColor = !hasMeasuredEV
-        ? 'var(--sp-fg-muted)'
-        : totalEVLoss <= 0
-        ? 'var(--sp-accent-green)'
-        : totalEVLoss < 5
-        ? 'var(--sp-accent-amber)'
-        : 'var(--sp-accent-red)';
-
-    return (
-        <motion.div
-            key={`${measuredEVDecisions}:${totalEVLoss}`}
-            initial={{ scale: 1.1 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-            style={{
-                position: 'absolute',
-                top: 4,
-                right: 4,
-                fontSize: 12,
-                fontWeight: 700,
-                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                color: evColor,
-                background: 'rgba(0,0,0,0.6)',
-                padding: '2px 6px',
-                borderRadius: 4,
-                border: `1px solid ${evColor}33`,
-                zIndex: 50,
-                letterSpacing: 0.5,
-            }}
-        >
-            {hasMeasuredEV ? `EV: -${totalEVLoss.toFixed(2)} BB` : 'EV: - UNMEASURED'}
-        </motion.div>
-    );
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
 // MAIN COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -2904,8 +2867,23 @@ function UniversalDynamicTable({
     const [continuedPotBonusBb, setContinuedPotBonusBb] = React.useState(0);
     const [continuedLastAction, setContinuedLastAction] = React.useState(null);
     const [activeTableRule, setActiveTableRule] = React.useState('standard');
+    const isTournamentHand = useMemo(() => isTournamentPotContext({
+        gameType,
+        format: activeGameFormat,
+        gameId,
+        scenario,
+        gameTitle,
+    }), [gameType, activeGameFormat, gameId, scenario, gameTitle]);
+    const tournamentAnteBb = useMemo(() => resolveTournamentAnte({
+        isTournament: isTournamentHand,
+        bbAnte: activeTableRule === 'bb_ante' ? 1 : null,
+        scenario,
+    }), [isTournamentHand, activeTableRule, scenario]);
+    const scenarioHasAnteIncluded = Boolean(
+        scenario?.anteIncluded || Number(scenario?.ante) > 0 || Number(scenario?.bbAnte) > 0,
+    );
     const ruleDeadMoneyBb = useMemo(() => {
-        if (activeTableRule === 'bb_ante') return 1;
+        // BB ante is applied once via tournamentAnteBb (preventing double-count in tournaments)
         if (activeTableRule === 'utg_straddle') return 2;
         if (activeTableRule === 'bomb_pot' || activeTableRule === 'double_board_bomb_pot') return 24;
         return 0;
@@ -2917,10 +2895,13 @@ function UniversalDynamicTable({
         setContinuationStreetIndex(0);
     }, [question?.id, question?.scenario?.id, questionNumber]);
 
-    const pot = useMemo(
-        () => Number(((Number(baseScenarioPot) || 0) + (Number(continuedPotBonusBb) || 0) + (Number(ruleDeadMoneyBb) || 0)).toFixed(2)),
-        [baseScenarioPot, continuedPotBonusBb, ruleDeadMoneyBb],
-    );
+    const pot = useMemo(() => {
+        const rawBase = Number(baseScenarioPot) || 0;
+        const anteAdjustment = rawBase > 0 && tournamentAnteBb > 0 && !scenarioHasAnteIncluded
+            ? tournamentAnteBb
+            : 0;
+        return Number((rawBase + anteAdjustment + (Number(continuedPotBonusBb) || 0) + (Number(ruleDeadMoneyBb) || 0)).toFixed(2));
+    }, [baseScenarioPot, tournamentAnteBb, scenarioHasAnteIncluded, continuedPotBonusBb, ruleDeadMoneyBb]);
 
     // Fix: clamp the rendered board to the active street so a scenario whose
     // board string already contains turn/river cards doesn't leak them early.
@@ -4994,30 +4975,10 @@ function UniversalDynamicTable({
     );
 
     // GAP-6: Effective stack — uses the scenario's real villain stack (falls
-    // back to heroStack) instead of fabricating per-seat stacks, so SPR math
-    // matches the stacks actually rendered on the table.
+    // back to heroStack) so SPR math matches the effective stack depth.
     const effectiveStack = useMemo(() => {
         return Math.min(heroStack, villainStack || heroStack);
     }, [heroStack, villainStack]);
-
-    // GAP-2: SPR calculation
-    const spr = useMemo(() => {
-        if (pot <= 0) return null;
-        return (effectiveStack / pot).toFixed(1);
-    }, [effectiveStack, pot]);
-
-    // GAP-2: Pot odds calculation
-    const potOdds = useMemo(() => {
-        if (pot <= 0) return null;
-        // Find if there's a call option
-        const callOpt = options.find(o => /call/i.test(o.text || ''));
-        if (!callOpt) return null;
-        const callMatch = (callOpt.text || '').match(/(\d+\.?\d*)/);
-        if (!callMatch) return null;
-        const callSize = parseFloat(callMatch[1]);
-        if (callSize <= 0) return null;
-        return Math.round((callSize / (pot + callSize)) * 100);
-    }, [pot, options]);
 
     // GAP-1: Parse action history from scenario
     const actionHistory = useMemo(() => {
@@ -5738,26 +5699,84 @@ function UniversalDynamicTable({
     }, [feltBox.h, ui, visibleBoard.length]);
 
     // Pot shown on the felt. Single source of truth with the per-seat chip
-    // stacks below (see potMath.js): the pill and the chips are the same money.
+    // stacks below (see potMath.js): includes the 1 BB Big Blind Ante on 100%
+    // of tournament hands and feeds SPR and pot-odds math directly.
     const displayPot = useMemo(() => computeDisplayPot({
         scenarioPot: pot,
         streetLabel,
         seats,
         actionHistory,
-    }), [pot, streetLabel, seats, actionHistory]);
+        isTournament: isTournamentHand,
+        bbAnte: tournamentAnteBb,
+        anteIncluded: (Number(baseScenarioPot) || 0) > 0 && (scenarioHasAnteIncluded || tournamentAnteBb > 0),
+    }), [pot, streetLabel, seats, actionHistory, isTournamentHand, tournamentAnteBb, baseScenarioPot, scenarioHasAnteIncluded]);
+
+    // GAP-2: SPR calculation — uses ante-inclusive displayPot so tournament
+    // SPR reflects the 1 BB ante (e.g. 6 BB / 2.5 BB = 2.4, never 4.0).
+    const spr = useMemo(() => {
+        if (displayPot <= 0) return null;
+        return (effectiveStack / displayPot).toFixed(1);
+    }, [effectiveStack, displayPot]);
+
+    // GAP-2: Pot odds calculation — uses ante-inclusive displayPot.
+    const potOdds = useMemo(() => {
+        if (displayPot <= 0) return null;
+        const callOpt = options.find(o => /call/i.test(o.text || ''));
+        if (!callOpt) return null;
+        const callMatch = (callOpt.text || '').match(/(\d+\.?\d*)/);
+        if (!callMatch) return null;
+        const callSize = parseFloat(callMatch[1]);
+        if (callSize <= 0) return null;
+        return Math.round((callSize / (displayPot + callSize)) * 100);
+    }, [displayPot, options]);
+
+    // Realistic varied avatar-to-avatar seat stacks while strictly preserving
+    // Hero's stack and the scenario's effective stack / SPR math.
+    const tableSeatStacks = useMemo(() => {
+        const foldedIndices = new Set();
+        seats.forEach((_, idx) => {
+            if (idx === heroSeatIndex) return;
+            const folded = actionHistory.some(
+                (a) => positionSeatIndex(a?.position, playerCount) === idx && /fold/i.test(a.action),
+            );
+            if (folded) foldedIndices.add(idx);
+        });
+        const explicitVillain = Number.isFinite(Number(scenario?.villainStack))
+            && Number(scenario?.villainStack) > 0
+            && Math.round(Number(scenario.villainStack)) !== Math.round(Number(heroStack));
+        return computeTableSeatStacks({
+            seats,
+            heroSeatIndex,
+            villainSeatIndex,
+            heroStack,
+            villainStack,
+            explicitVillainStack: explicitVillain,
+            foldedSeatIndices: foldedIndices,
+            seed: `${gameId || 'gto'}:${question?.id || question?.scenario?.id || questionNumber || 1}`,
+            isTournament: isTournamentHand,
+        });
+    }, [seats, heroSeatIndex, villainSeatIndex, heroStack, villainStack, scenario?.villainStack, actionHistory, playerCount, gameId, question?.id, question?.scenario?.id, questionNumber, isTournamentHand]);
 
     // Build context string (e.g., "BTN vs BB • 3-Bet Pot • Flop")
     const contextString = useMemo(() => {
+        const isUtgHero = String(heroPosition || '').toUpperCase() === 'UTG';
+        const normalizeActionForPosition = (text) => {
+            if (!text) return text;
+            if (isUtgHero && streetLabel === 'PREFLOP' && /folds?\s+to\s+you/i.test(text)) {
+                return text.replace(/(?:action\s+)?folds?\s+to\s+you/i, 'You are first to act');
+            }
+            return text;
+        };
         // If scenario has a rich context (from DeterministicGTOEngine), use it
         const ctx = scenario.context;
         if (ctx && ctx.actionLine) {
             // Show action line like: "EP opens → CO 3bets → EP calls → Flop"
-            return ctx.actionLine;
+            return normalizeActionForPosition(ctx.actionLine);
         }
         const parts = [];
         if (heroPosition) parts.push(heroPosition);
         if (villainPosition && villainPosition !== heroPosition) parts.push(`vs ${villainPosition}`);
-        if (villainAction) parts.push(villainAction);
+        if (villainAction) parts.push(normalizeActionForPosition(villainAction));
         if (streetLabel) parts.push(streetLabel);
         return parts.join(' • ');
     }, [heroPosition, villainPosition, villainAction, streetLabel, scenario.context]);
@@ -6112,14 +6131,9 @@ function UniversalDynamicTable({
             <AnimatePresence>
                 {streakToast && <StreakToast key="streak-toast" message={streakToast} />}
             </AnimatePresence>
-            {/* F15: Running EV Loss Ticker */}
-            <EVLossTicker
-                totalEVLoss={totalSessionEVLoss}
-                measuredEVDecisions={measuredEVDecisions}
-                show={questionNumber > 1}
-            />
             {/* Secondary header removed per #SMARTERDESIGN Arena layout — Global Header
-                owns navigation, while Score & RNG live cleanly in the slim drill bar below. */}
+                owns navigation, while running session EV lives cleanly in the session rail below
+                without overlapping the question prompt. */}
 
             {/* ═══ THE QUESTION ═══════════════════════════════════════════
                 Full-width panel directly under the Global Header: crisp Title Case,
@@ -8200,12 +8214,7 @@ function UniversalDynamicTable({
                     {seats.map((seat, index) => {
                         const isHero = index === heroSeatIndex;
                         const isButton = index === getButtonSeatIndex;
-                        // #17: the named villain shows the scenario's own stack;
-                        // every other seat shows the depth the solve was built at.
-                        // Nothing on this table is invented any more.
-                        const stackSize = isHero
-                            ? heroStack
-                            : (index === villainSeatIndex && villainStack ? villainStack : tableStackDepth);
+                        const stackSize = tableSeatStacks[index] ?? (isHero ? heroStack : tableStackDepth);
                         // Determine if this villain has folded
                         // HERO-RELATIVE ring index for this ABSOLUTE seat index.
                         // Entry 0 is hero, 1 is the seat to his left, clockwise.
@@ -8995,8 +9004,21 @@ function UniversalDynamicTable({
                                 {displayMode === 'chips' ? 'CHIPS' : 'BB'}
                             </span>
                         </span>
-                        {/* SPR + Pot Odds + Street Bet + Tournament ICM Indicator */}
+                        {/* SPR + BB Ante + Pot Odds + Street Bet + Tournament ICM Indicator */}
                         <div data-club-arena-street-pot-pill="true" style={styles.potOverlayRow}>
+                            {tournamentAnteBb > 0 && (
+                                <span
+                                    data-training-bb-ante={tournamentAnteBb}
+                                    style={{
+                                        ...styles.potOverlayBadge,
+                                        color: '#86daff',
+                                        borderColor: 'rgba(56, 189, 248, 0.45)',
+                                        background: 'rgba(56, 189, 248, 0.14)',
+                                    }}
+                                >
+                                    {`${tournamentAnteBb} BB ANTE`}
+                                </span>
+                            )}
                             {spr && <span style={styles.potOverlayBadge}>SPR: {spr}</span>}
                             {potOdds && <span style={styles.potOverlayBadge}>Odds: {potOdds}%</span>}
                             {Number(scenario?.villainBet) > 0 && (

@@ -136,13 +136,17 @@ const TURN_BET_FRACTION = 0.6;   // the turn bet assumed to have gone in
  * @param {number} [stackDepth] - starting stack in bb
  * @returns {{ potSize: number, effectiveStack: number, preflopInvested: number }}
  */
-function potGeometry(matchup, street, stackDepth = 100) {
+function potGeometry(matchup, street, stackDepth = 100, options = {}) {
     const perPlayer = matchup.potType === '3BET' ? THREE_BET_SIZE_BB : OPEN_SIZE_BB;
     const sbIsInHand = matchup.hero === 'SB' || matchup.villain === 'SB';
     const bbIsInHand = matchup.hero === 'BB' || matchup.villain === 'BB';
     const deadBlind = (sbIsInHand ? 0 : 0.5) + (bbIsInHand ? 0 : 1.0);
+    const explicitAnte = Number(options?.bbAnte ?? options?.ante);
+    const ante = Number.isFinite(explicitAnte) && explicitAnte >= 0
+        ? explicitAnte
+        : (options?.isTournament ? 1 : 0);
 
-    let pot = perPlayer * 2 + deadBlind;
+    let pot = perPlayer * 2 + deadBlind + ante;
     let stack = stackDepth - perPlayer;
 
     if (street === 'turn' || street === 'river') {
@@ -161,6 +165,8 @@ function potGeometry(matchup, street, stackDepth = 100) {
         potSize: round2(pot),
         effectiveStack: round2(Math.max(0, stack)),
         preflopInvested: perPlayer,
+        ante,
+        anteIncluded: ante > 0,
     };
 }
 

@@ -983,7 +983,9 @@ export class DeterministicGTOEngine {
                     { solver: 'allin', id: 'allin', label: 'Raise All-In' },
                 ],
                 contextText: `${pos} RFI (${stackDepth}BB)`,
-                questionText: (hand) => `Action folds to you in ${pos} at ${stackDepth} BB effective. You hold ${hand}. What is your best action?`,
+                questionText: (hand) => pos === 'UTG'
+                    ? `You are first to act Under The Gun at ${stackDepth} BB effective. You hold ${hand}. What is your best action?`
+                    : `Action folds to you in ${pos} at ${stackDepth} BB effective. You hold ${hand}. What is your best action?`,
             });
         }
 
@@ -1008,7 +1010,9 @@ export class DeterministicGTOEngine {
                     { solver: 'allin', id: 'allin', label: '3-Bet All-In' },
                 ],
                 contextText: `${pos} 3-Bet vs ${villain}`,
-                questionText: (hand) => `Action folds to ${villain}, who raises to 2.5 BB. You are in ${pos} with ${hand} at ${stackDepth} BB effective. What is your best action?`,
+                questionText: (hand) => String(villain).toUpperCase() === 'UTG'
+                    ? `UTG is first to act and raises to 2.5 BB. You are in ${pos} with ${hand} at ${stackDepth} BB effective. What is your best action?`
+                    : `Action folds to ${villain}, who raises to 2.5 BB. You are in ${pos} with ${hand} at ${stackDepth} BB effective. What is your best action?`,
             });
         }
 
@@ -1301,9 +1305,17 @@ export class DeterministicGTOEngine {
         // ═══ ICMIZER: Push/fold chart questions — the solver pool has no ICM spots ═══
         if (gameConfig.sourceOfTruth === 'ICMIZER') {
             const chartQuestions = [];
-            const seenAccumulated = [];
+            const seenAccumulated = Array.isArray(seenIds) ? [...seenIds] : [];
+            const isTournamentChartGame = /^(mtt|sng|spins?)-/i.test(String(gameConfig.id || gameId || ''))
+                || ['final-table-sim', 'tournament-prep'].includes(String(gameConfig.id || gameId || '').toLowerCase());
             for (let i = 0; i < count; i++) {
-                const q = await this.generateFromCharts(gameConfig, level, seenAccumulated);
+                const preferFold = typeof options?.preferFold === 'boolean'
+                    ? options.preferFold
+                    : (i % 2 === 1);
+                const q = await this.generateFromCharts(gameConfig, level, seenAccumulated, {
+                    preferFold,
+                    isTournament: isTournamentChartGame,
+                });
                 if (!q) break;
                 chartQuestions.push(q);
                 seenAccumulated.push(q.id);
@@ -1979,7 +1991,7 @@ export class DeterministicGTOEngine {
     // CHART ENGINE (Push/Fold)
     // ═══════════════════════════════════════════════════════════════════════
 
-    async generateFromCharts(gameConfig, level, seenIds) {
+    async generateFromCharts(gameConfig, level, seenIds, chartOptions = {}) {
         try {
             const charts = await this.solverPolicyService.readChartRows({
                 minStackDepth: Math.max(1, (gameConfig.pioStackDepth || 15) - 5),
@@ -1989,12 +2001,19 @@ export class DeterministicGTOEngine {
 
             if (!charts || charts.length === 0) return null;
 
+            const isTournamentGame = typeof chartOptions?.isTournament === 'boolean'
+                ? chartOptions.isTournament
+                : /^(mtt|sng|spins?)-/i.test(String(gameConfig?.id || ''));
+
             // Honor seenIds: retry up to 8 times when the built question collides
             const safeSeen = Array.isArray(seenIds) ? seenIds : [];
             let lastQuestion = null;
             for (let attempt = 0; attempt < 8; attempt++) {
                 const chart = charts[Math.floor(Math.random() * charts.length)];
-                const q = this.buildChartQuestion(chart, level);
+                const q = this.buildChartQuestion(chart, level, {
+                    ...chartOptions,
+                    isTournament: isTournamentGame,
+                });
                 if (!q) continue;
                 lastQuestion = q;
                 q.solverPolicy = this.solverPolicyService.consumerEnvelope(
@@ -2024,27 +2043,86 @@ export class DeterministicGTOEngine {
     }
 
     buildChartQuestion(chart, level) {
+        const chartOptions = arguments.length > 2 && arguments[2] && typeof arguments[2] === 'object'
+            ? arguments[2]
+            : {};
         const handMatrix = chart.hand_matrix || {};
-        const hands = Object.keys(handMatrix || {});
-        if (hands.length === 0) return null;
-
-        const heroHand = hands[Math.floor(Math.random() * hands.length)];
-        const handData = handMatrix[heroHand];
+        const explicitHands = Object.keys(handMatrix || {});
+        if (explicitHands.length === 0) return null;
 
         // memory_charts_gold holds TWO node types, distinguishable by matrix
         // keys: open-shove charts store { push|shove, fold } and BB-defence
-        // charts (villain_action 'sb_push') store { call, fold }. The old code
-        // only read push/shove, so every hand in a call-node chart fell through
-        // to `|| 0` and graded as a 100% fold — including AA. It then rendered
-        // the node as "Push or Fold?", which is not even the decision the
-        // chart answers. 2026-03 cache rows generated that way were purged by
-        // migration 20260806*; do not reintroduce the bug.
-        const isCallNode = (handData && handData.call !== undefined)
-            || chart.villain_action === 'sb_push';
-        const yesFreqRaw = isCallNode
-            ? handData?.call
-            : (handData?.push ?? handData?.shove);
-        const yesFreq = Number(yesFreqRaw);
+        // charts (villain_action 'sb_push') store { call, fold }.
+        const isCallNode = chart.villain_action === 'sb_push'
+            || explicitHands.some((h) => handMatrix[h] && handMatrix[h].call !== undefined);
+
+        const readYesFreq = (entry) => {
+            if (!entry || typeof entry !== 'object') return NaN;
+            const raw = isCallNode ? entry.call : (entry.push ?? entry.shove);
+            return Number(raw);
+        };
+
+        // Detect sparse positive-only charts (memory_charts_gold omits pure-fold
+        // hands by design; see SolverPolicyService.chartActions). If the matrix
+        // contains only valid affirmative hands (< 169 total), include the
+        // omitted fold hands from the canonical 169-hand universe so Push/Fold
+        // drills deliver a balanced Push vs Fold mix instead of 100% all-in.
+        let hasUnreadableEntry = false;
+        let hasExplicitFoldEntry = false;
+        for (const h of explicitHands) {
+            const entry = handMatrix[h];
+            const v = readYesFreq(entry);
+            if (!Number.isFinite(v)) {
+                hasUnreadableEntry = true;
+                break;
+            }
+            const foldVal = Number(entry?.fold);
+            if (v < 0.5 || (Number.isFinite(foldVal) && foldVal > 0)) {
+                hasExplicitFoldEntry = true;
+            }
+        }
+
+        let heroHand;
+        let yesFreq;
+
+        if (!hasUnreadableEntry && !hasExplicitFoldEntry && explicitHands.length < 169) {
+            const ranks = 'AKQJT98765432';
+            const omittedFoldHands = [];
+            for (let i = 0; i < ranks.length; i++) {
+                for (let j = 0; j < ranks.length; j++) {
+                    const name = i === j
+                        ? `${ranks[i]}${ranks[j]}`
+                        : i < j
+                            ? `${ranks[i]}${ranks[j]}s`
+                            : `${ranks[j]}${ranks[i]}o`;
+                    if (!Object.prototype.hasOwnProperty.call(handMatrix, name)) {
+                        omittedFoldHands.push(name);
+                    }
+                }
+            }
+            const wantFold = typeof chartOptions.preferFold === 'boolean'
+                ? (chartOptions.preferFold && omittedFoldHands.length > 0)
+                : (omittedFoldHands.length > 0 && Math.random() < 0.5);
+
+            if (wantFold) {
+                heroHand = omittedFoldHands[Math.floor(Math.random() * omittedFoldHands.length)];
+                yesFreq = 0;
+            } else {
+                heroHand = explicitHands[Math.floor(Math.random() * explicitHands.length)];
+                yesFreq = readYesFreq(handMatrix[heroHand]);
+            }
+        } else {
+            let candidatePool = explicitHands;
+            if (!hasUnreadableEntry && typeof chartOptions.preferFold === 'boolean') {
+                const filtered = explicitHands.filter((h) => (
+                    chartOptions.preferFold ? readYesFreq(handMatrix[h]) < 0.5 : readYesFreq(handMatrix[h]) >= 0.5
+                ));
+                if (filtered.length > 0) candidatePool = filtered;
+            }
+            heroHand = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+            yesFreq = readYesFreq(handMatrix[heroHand]);
+        }
+
         // A hand whose frequency this code cannot READ is not a fold — it is
         // an unusable row. Refusing beats fabricating an answer.
         if (!Number.isFinite(yesFreq)) return null;
@@ -2062,12 +2140,20 @@ export class DeterministicGTOEngine {
         // internally consistent before the server strips private answers.
         const correctAction = yesFreq >= 0.5 ? yesId : 'fold';
 
+        const heroPosition = chart.hero_position || chart.position || 'BTN';
+        const isUtgFirstToAct = !isCallNode && String(heroPosition).toUpperCase() === 'UTG';
+        const isTournamentChart = typeof chartOptions.isTournament === 'boolean'
+            ? chartOptions.isTournament
+            : !/cash/i.test(String(chart.game_type || ''));
+        const tournamentAnte = isTournamentChart ? 1 : 0;
+
         const VILLAIN_ACTION_TEXT = {
-            fold_to_hero: 'Action folds to you',
+            fold_to_hero: isUtgFirstToAct ? 'You are first to act' : 'Action folds to you',
             sb_push: 'Action folds to the Small Blind, who raises all-in',
         };
         const villainActionText = VILLAIN_ACTION_TEXT[chart.villain_action]
-            || chart.villain_action || 'Action folds to you';
+            || chart.villain_action
+            || (isUtgFirstToAct ? 'You are first to act' : 'Action folds to you');
 
         const gtoFrequencies = {
             [yesId]: Math.round(yesFreq * 100),
@@ -2085,11 +2171,13 @@ export class DeterministicGTOEngine {
                 board: '',
                 boardCards: [],
                 stackDepth: chart.stack_depth,
-                heroPosition: chart.hero_position || chart.position || 'BTN',
+                heroPosition,
                 heroStack: chart.stack_depth || 15,
                 villainPosition: isCallNode ? 'SB' : 'BB',
                 villainStack: chart.stack_depth || 15,
-                pot: 1.5,
+                pot: isTournamentChart ? 2.5 : 1.5,
+                ante: tournamentAnte,
+                anteIncluded: isTournamentChart,
                 action: villainActionText,
                 heroHand,
                 isMixedStrategy: yesFreq > 0.1 && yesFreq < 0.9,
@@ -2098,7 +2186,9 @@ export class DeterministicGTOEngine {
             boardCards: [],  // Push/fold games are preflop — no board
             question: isCallNode
                 ? `Action folds to the Small Blind, who raises all-in. You are in the Big Blind with ${heroHand} at ${chart.stack_depth} BB effective. Should you call?`
-                : `Action folds to you in ${chart.hero_position || 'BTN'} at ${chart.stack_depth} BB effective. You hold ${heroHand}. Push or Fold?`,
+                : isUtgFirstToAct
+                    ? `You are first to act Under The Gun at ${chart.stack_depth} BB effective. You hold ${heroHand}. Push or Fold?`
+                    : `Action folds to you in ${heroPosition} at ${chart.stack_depth} BB effective. You hold ${heroHand}. Push or Fold?`,
             options: isCallNode
                 ? [
                     { id: yesId, text: 'Yes', frequency: gtoFrequencies[yesId] },
@@ -2364,7 +2454,9 @@ export class DeterministicGTOEngine {
             const potType = context.potType || '';
 
             if (nodeType === 'preflop_open') {
-                return `${prefix}${heroPosition} - Action folds to you. You hold ${heroHand}. What is your best action?`;
+                return String(heroPosition || '').toUpperCase() === 'UTG'
+                    ? `${prefix}${heroPosition} - You are first to act. You hold ${heroHand}. What is your best action?`
+                    : `${prefix}${heroPosition} - Action folds to you. You hold ${heroHand}. What is your best action?`;
             } else if (nodeType === 'preflop_facing_raise') {
                 // Differentiate facing open vs facing 3-bet vs facing 4-bet
                 if (potType === '4-Bet' || potType === '4bet') {
