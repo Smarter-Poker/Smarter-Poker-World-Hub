@@ -1956,28 +1956,8 @@ function NewsHub() {
                                                             index={index}
                                                             priority={index === 0}
                                                             onOpen={isRealArticle(article) ? openArticle : undefined}
-                                                            isBookmarked={bookmarks.includes(article.id)}
-                                                            onBookmark={isRealArticle(article) ? toggleBookmark : undefined}
-                                                            onShare={isRealArticle(article) ? handleShare : undefined}
                                                             isRead={readArticles.includes(article.id)}
                                                         />
-                                                        {/* Read Later affordance. NewsBox owns its bookmark/share
-                                                            pair; this sits alongside them (same chip styling and
-                                                            reveal-on-hover behaviour) without changing NewsBox's
-                                                            props contract. Hidden on empty/placeholder boxes —
-                                                            there is no real article to come back to. */}
-                                                        {isRealArticle(article) && (
-                                                        <button
-                                                            type="button"
-                                                            className={`readlater-overlay-btn ${isSavedForLater(article.id) ? 'saved' : ''}`}
-                                                            onClick={(e) => { e.stopPropagation(); toggleReadLater(article.id, article); }}
-                                                            title={isSavedForLater(article.id) ? 'Remove from Read Later' : 'Add to Read Later'}
-                                                            aria-label={isSavedForLater(article.id) ? 'Remove from Read Later' : 'Add to Read Later'}
-                                                            aria-pressed={isSavedForLater(article.id)}
-                                                        >
-                                                            {isSavedForLater(article.id) ? <CheckCircle size={14} /> : <Clock size={14} />}
-                                                        </button>
-                                                        )}
                                                     </motion.div>
                                                 ))}
                                             </div>
@@ -2329,21 +2309,8 @@ function NewsHub() {
                                                     article={article}
                                                     index={index}
                                                     onOpen={openArticle}
-                                                    isBookmarked={bookmarks.includes(article.id)}
-                                                    onBookmark={toggleBookmark}
-                                                    onShare={handleShare}
                                                     isRead={readArticles.includes(article.id)}
                                                 />
-                                                <button
-                                                    type="button"
-                                                    className={`readlater-overlay-btn ${isSavedForLater(article.id) ? 'saved' : ''}`}
-                                                    onClick={(e) => { e.stopPropagation(); toggleReadLater(article.id, article); }}
-                                                    title={isSavedForLater(article.id) ? 'Remove from Read Later' : 'Add to Read Later'}
-                                                    aria-label={isSavedForLater(article.id) ? 'Remove from Read Later' : 'Add to Read Later'}
-                                                    aria-pressed={isSavedForLater(article.id)}
-                                                >
-                                                    {isSavedForLater(article.id) ? <CheckCircle size={14} /> : <Clock size={14} />}
-                                                </button>
                                             </div>
                                         ))}
                                         {(activeSection === 'bookmarks' ? bookmarkedArticles : readLaterArticles).length === 0 && (
@@ -2956,45 +2923,8 @@ function NewsHub() {
                         color: #5ef5f0;
                     }
 
-                    /* ═══════════════════════════════════════════════ */
-                    /* READ LATER CARD AFFORDANCE                      */
-                    /* Sits beside NewsBox's own bookmark/share chips   */
-                    /* (top:12px right:12px, 28px wide, 6px gap), so    */
-                    /* right: 80px = 12 + 28 + 6 + 28 + 6.              */
-                    /* ═══════════════════════════════════════════════ */
                     .news-card-wrap {
                         position: relative;
-                    }
-                    .readlater-overlay-btn {
-                        position: absolute;
-                        top: 12px;
-                        right: 80px;
-                        width: 28px;
-                        height: 28px;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        background: rgba(0, 0, 0, 0.7);
-                        backdrop-filter: blur(8px);
-                        border: none;
-                        border-radius: 8px;
-                        color: #fff;
-                        cursor: pointer;
-                        /* Above the .news-box chrome frame (::after, z-index 100) */
-                        z-index: 101;
-                        opacity: 0;
-                        transition: opacity 0.2s, background 0.2s;
-                    }
-                    .news-card-wrap:hover .readlater-overlay-btn,
-                    .news-card-wrap:focus-within .readlater-overlay-btn {
-                        opacity: 1;
-                    }
-                    .readlater-overlay-btn:hover,
-                    .readlater-overlay-btn:focus-visible {
-                        background: rgba(0, 212, 255, 0.4);
-                    }
-                    .readlater-overlay-btn.saved {
-                        color: #5ef5f0;
                     }
                     .news-list-item.read {
                         opacity: 0.6;
@@ -4490,7 +4420,7 @@ function NewsHub() {
                         .box-image {
                             height: auto !important;
                             aspect-ratio: 16/9;
-                            border-radius: 12px 12px 0 0 !important;
+                            border-radius: 0 !important;
                             width: 100% !important;
                         }
 
@@ -4499,7 +4429,7 @@ function NewsHub() {
                             width: 100% !important;
                             height: 100% !important;
                             object-fit: cover !important;
-                            border-radius: 12px 12px 0 0 !important;
+                            border-radius: 0 !important;
                         }
 
                         .box-overlay {
