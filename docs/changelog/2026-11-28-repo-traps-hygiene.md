@@ -1,6 +1,6 @@
 # 2026-11-28 - Repo traps hygiene
 
-Six things in the World Hub repo that kept tripping agents and the pre-push
+Seven things in the World Hub repo that kept tripping agents and the pre-push
 gate. Each is fixed where it starts, and `__tests__/repo-traps-stay-fixed.law.test.mjs`
 keeps it fixed.
 
@@ -56,6 +56,13 @@ files replaced that `localStorage` and left a jsdom `document` behind. The
 module then saw "no local session" (LAW 3) and took the DOM prompt path
 (LAW 1). Alone it passed 5/5. In the bundle, LAW 1 and LAW 3 failed.
 
+Its new hooks are inside a `describe()`. In `node:test`, a top-level
+`beforeEach`/`afterEach` runs around every test in the process. In the bundle,
+that would have stripped `document` from other files' tests (the card picker
+suite failed 18 tests when it was tried that way). `auth-network-deadline` and
+`footer-ignores-scroll-anchoring` had top-level hooks of this kind already.
+They are now scoped the same way, and the guard rejects any new ones.
+
 ## 4. "Hook imported but NEVER CALLED" warnings were false
 
 **What:** CHECK 1 in `scripts/hooks/pre-push-js-safety.sh` now also counts a
@@ -85,3 +92,15 @@ page adds another `/api/` call, so either change has to send a token.
 shim a real type (`{ exports: { MessageBubble?: ComponentType<...> } }`).
 
 **Why:** `tsc` reported TS2339 `Property 'MessageBubble' does not exist on type '{}'`.
+
+## 7. Pre-push TypeScript baseline after merging main
+
+**What:** CHECK 10 of the pre-push gate now compares against `PUSH_BASE`, the
+merge-base with `origin/main`. It used to compare against `@{u}` or `HEAD~1`.
+
+**Why:** after `git merge origin/main`, `HEAD~1` is the branch's own previous
+commit, from before main's new commits. A type error that came in on main
+(`src/lib/bankroll/calculations.ts`, `fn_bankroll_totals` missing from the
+generated types) was reported as "NEW ... introduced by this push" and blocked
+a branch that never touched that file. Every other check in the gate already
+used `PUSH_BASE`.

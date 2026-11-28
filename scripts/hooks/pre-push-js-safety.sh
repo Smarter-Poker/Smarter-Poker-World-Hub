@@ -510,7 +510,14 @@ if [ -n "$TS_FILES" ]; then
         # whose only sin is not having been pushed yet. Which is every new branch
         # whose first push failed for any other reason, and every push made
         # without -u. Found 2026-09-01 when it blocked exactly that.
-        REMOTE_HEAD=$(git rev-parse --verify --quiet "@{u}" || git rev-parse --verify --quiet "HEAD~1")
+        #
+        # 2026-11-28: the baseline is now PUSH_BASE, the merge-base with
+        # origin/main that every other check here already measures against.
+        # "@{u} or HEAD~1" was wrong after `git merge origin/main`: HEAD~1 is
+        # the branch's own previous commit, which predates main's new commits,
+        # so a type error that landed on MAIN was reported as "NEW ... introduced
+        # by this push" and blocked a branch that never touched that file.
+        REMOTE_HEAD="$PUSH_BASE"
 
         # Run tsc on the CURRENT state (with our changes)
         CURRENT_ERRORS=$("$TSC_BIN" --noEmit --skipLibCheck 2>&1 | grep '^src/' | sort)

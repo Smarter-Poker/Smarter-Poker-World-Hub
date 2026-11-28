@@ -12,12 +12,16 @@
  *      (macOS postmaster aborts "became multithreaded during startup"
  *      without one). Shared helper: __tests__/helpers/postgres-scratch.mjs.
  *   3. The revoked-session law installs its browser globals per test, not at
- *      module load, so it passes inside the _test-guards-exist bundle.
+ *      module load, so it passes inside the _test-guards-exist bundle; and no
+ *      test file registers a top-level beforeEach/afterEach, which node:test
+ *      would run around every other file's tests in that bundle.
  *   4. The pre-push "hook imported but NEVER CALLED" check counts a hook used
  *      through an alias (useIsomorphicLayoutEffect) as used.
  *   5. The wishlist's only /api/ fetch is the PUBLIC merch catalog; it is
  *      annotated public-api: and the gate's CHECK 7 honours the note.
  *   6. The messenger geometry spec types its CommonJS shim (no TS2339).
+ *   7. The gate's TypeScript baseline is the merge-base with origin/main, so
+ *      merging main in never blames main's own type errors on the push.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -94,11 +98,20 @@ test('2c: the scratch helper falls back past unusable roots and keeps socket pat
   }
 });
 
-test('3: the revoked-session law does not install browser globals at module load', () => {
+test('3a: the revoked-session law does not install browser globals at module load', () => {
   const src = read('__tests__/the-hub-notices-a-revoked-session.law.test.mjs');
   assert.doesNotMatch(src, /^globalThis\.(localStorage|sessionStorage|document)\s*=/m);
-  assert.match(src, /beforeEach\(/);
-  assert.match(src, /afterEach\(/);
+  assert.match(src, /^  beforeEach\(/m);
+  assert.match(src, /^  afterEach\(/m);
+});
+
+test('3b: no test file registers a top-level per-test hook', () => {
+  // In node:test a top-level beforeEach/afterEach wraps EVERY test in the
+  // process, so inside the _test-guards-exist bundle it runs around other
+  // files' tests too. Put per-test hooks inside describe().
+  const offenders = testFiles.filter((name) =>
+    /^(beforeEach|afterEach)\(/m.test(readFileSync(join(TEST_DIR, name), 'utf8')));
+  assert.deepEqual(offenders, []);
 });
 
 const GATE = read('scripts/hooks/pre-push-js-safety.sh');
@@ -135,6 +148,14 @@ test('4: CHECK 1 counts a hook used through an alias as used', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('4b: the TypeScript baseline is the merge-base with origin/main, not HEAD~1', () => {
+  // After merging origin/main, HEAD~1 predates main's commits, so main's own
+  // type errors were blamed on the push.
+  assert.match(GATE, /^\s*REMOTE_HEAD="\$PUSH_BASE"$/m);
+  assert.doesNotMatch(GATE, /REMOTE_HEAD=\$\(git rev-parse[^\n]*HEAD~1/);
+  assert.match(GATE, /^PUSH_BASE=\$\(git merge-base "\$CANDIDATE" refs\/remotes\/origin\/main\)/m);
 });
 
 test('5: the wishlist catalog read is the public route, annotated, and CHECK 7 honours the note', () => {
