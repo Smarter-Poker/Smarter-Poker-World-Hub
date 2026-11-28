@@ -164,7 +164,9 @@ def write_heartbeat(cycle: int, venues_done: int, total_rec: int, batch_id: str,
                     records_attempted: int = 0, records_rejected: int = 0,
                     run_status: str | None = None, status_reason: str | None = None,
                     source_errors: int = 0, venue_exceptions: int = 0,
-                    metrics_insert_failed: bool = False):
+                    metrics_insert_failed: bool = False,
+                    failure_causes: dict | None = None,
+                    probe_outcomes: dict | None = None):
     """Heartbeat for scraper-watchdog-local.sh.
 
     status/consecutive_failures are REQUIRED by the watchdog's health logic — a
@@ -186,10 +188,18 @@ def write_heartbeat(cycle: int, venues_done: int, total_rec: int, batch_id: str,
                        "run_status":run_status,
                        "status_reason":status_reason,
                        "metrics_insert_failed":bool(metrics_insert_failed),
+                       "failure_causes":dict(failure_causes or {}),
+                       "probe_outcomes":dict(probe_outcomes or {}),
                        "last_seen":datetime.now(timezone.utc).isoformat()}, f, indent=2)
     except Exception: pass
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
+def format_cause_counts(counts: dict | None, limit: int = 12) -> str:
+    """``cause:n`` pairs, largest first, for one log line or status_reason."""
+    items = sorted((counts or {}).items(), key=lambda kv: (-int(kv[1]), kv[0]))
+    return ",".join(f"{k}:{int(v)}" for k, v in items[:limit])
+
+
 def sha256h(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
@@ -1608,7 +1618,7 @@ def find_pdfs(html:str, base_url:str) -> list:
 def extract_pdf(pdf_url:str, session=None) -> str:
     """Download and parse a schedule PDF without hiding source failures."""
     if not PDF_OK:
-        note_source_error(session)
+        note_source_error(session, "pdf_parser_unavailable")
         log("      [PDF ERR] pdfplumber is unavailable")
         return ""
     try:
@@ -1617,18 +1627,20 @@ def extract_pdf(pdf_url:str, session=None) -> str:
             "Accept":"application/pdf,*/*"})
         with urllib.request.urlopen(req,timeout=25) as r: raw=r.read()
         if raw[:4]!=b"%PDF":
-            note_source_error(session)
+            note_source_error(session, "pdf_not_a_pdf")
             log("      [PDF ERR] source returned a non-PDF body")
             return ""
         with pdfplumber.open(io.BytesIO(raw)) as pdf:
             text = "\n".join(p.extract_text() or "" for p in pdf.pages)
         if not text.strip():
-            note_source_error(session)
+            # An image-only (scanned) schedule: the PDF is real, it has no
+            # text layer, and no OCR runs here.
+            note_source_error(session, "pdf_image_only_no_text")
             log("      [PDF ERR] parser returned no text")
             return ""
         return text
     except Exception as e:
-        note_source_error(session)
+        note_source_error(session, "pdf_download_or_parse_error")
         log(f"      [PDF ERR] {str(e)[:60]}"); return ""
 
 # ── PokerAtlas structured HTML parser ────────────────────────────────────────
@@ -1738,13 +1750,16 @@ def extract_pa_next_data(html:str, venue_name:str, vid, batch_id:str, url:str, s
 def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:str="") -> list:
     """Fallback HTML parser — used when __NEXT_DATA__ yields nothing."""
     if "tournament-schedule" not in html and "buy-in" not in html.lower(): return []
-    if re.search(r'class=["\']no-tournaments["\']', html): return []  # explicit empty
     h = sha256h(html.encode("utf-8","ignore"))
     results, seen = [], set()
 
-    sched = re.search(r'<section[^>]*class="tournament-schedule"[^>]*>(.*?)</section>', html, re.DOTALL)
-    if not sched: return []
-    section_html = sched.group(1)
+    section_html = pokeratlas_schedule_section(html)
+    if section_html is None: return []
+    # The explicit empty marker counts only inside the schedule section; a
+    # stray ``no-tournaments`` element elsewhere must not hide real rows.
+    if _element_texts_with_class(section_html, "no-tournaments") and not any(
+            "tournament" in tokens for tokens in _class_tokens(section_html)):
+        return []
 
     # Split section into per-tournament blocks by splitting on class="tournament" divs
     # Use positive lookahead so we keep the markers
@@ -1824,18 +1839,87 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
     return results
 
 # ── Global source fetchers ───────────────────────────────────────────────────
-def note_source_error(session) -> None:
+def note_source_error(session, cause: str = "unclassified") -> None:
     """Record a caught parser/source failure on sessions that support metrics."""
     callback = getattr(session, "note_source_error", None)
     if callable(callback):
         callback()
+    record = getattr(session, "record_failure_cause", None)
+    if callable(record):
+        record(cause)
 
 
-def note_source_error_once(session, prior_count: int | None = None) -> None:
+def note_source_error_once(session, prior_count: int | None = None,
+                           cause: str = "unclassified") -> None:
     """Record one source failure unless the fetch layer already recorded it."""
     current = getattr(session, "source_errors", None)
     if prior_count is None or current is None or int(current) <= int(prior_count):
-        note_source_error(session)
+        note_source_error(session, cause)
+
+
+def note_probe_outcome(session, kind: str) -> None:
+    """Record a valid negative answer: the source replied, the page is not ours.
+
+    A guessed PokerAtlas slug that returns 404, or a guessed site path that
+    turns out to be another page, is the probe working. Counting it as a source
+    error made every cycle "degraded" on ~1,800 non-failures and buried the
+    real ones.
+    """
+    callback = getattr(session, "record_probe_outcome", None)
+    if callable(callback):
+        callback(kind)
+
+
+def last_fetch_status(session) -> int:
+    """The HTTP status of the session's last fetch, 0 when unknown."""
+    value = getattr(session, "last_fetch_status", 0)
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+# Bounded, in-request retry for failures that are usually gone seconds later.
+TRANSIENT_FETCH_RETRIES = 1
+TRANSIENT_HTTP_STATUSES = frozenset({0, 429, 500, 502, 503, 504})
+
+
+def is_transient_fetch_exception(message: str) -> bool:
+    msg = str(message or "").lower()
+    return any(token in msg for token in (
+        "timeout", "timed out", "net::err_connection_reset", "net::err_connection_closed",
+        "net::err_timed_out", "net::err_network_changed", "net::err_empty_response",
+        "econnreset", "connection reset",
+    ))
+
+
+def transient_fetch_backoff_seconds(status: int) -> float:
+    return 5.0 if int(status or 0) == 429 else 2.0
+
+
+def http_status_cause(status: int) -> str:
+    code = int(status or 0)
+    if code == 0:
+        return "http_status_0"
+    if code in (401, 403):
+        return f"http_{code}_blocked"
+    if code == 429:
+        return "http_429_rate_limited"
+    if 500 <= code <= 599:
+        return "http_5xx"
+    return f"http_{code}"
+
+
+def fetch_exception_cause(message: str) -> str:
+    msg = str(message or "").lower()
+    if "has been closed" in msg or "target page" in msg:
+        return "browser_closed"
+    if "timeout" in msg or "timed out" in msg:
+        return "timeout"
+    if "net::err_name_not_resolved" in msg or "getaddrinfo" in msg:
+        return "dns_dead_host"
+    if "net::err_cert" in msg or "ssl" in msg:
+        return "tls_error"
+    if "net::err_" in msg or "connection" in msg:
+        return "network_error"
+    return "fetch_exception"
 
 
 def source_confirms_valid_empty(html: str) -> bool:
@@ -1845,6 +1929,220 @@ def source_confirms_valid_empty(html: str) -> bool:
         str(html or ""),
         re.I,
     ))
+
+
+_PA_SCHEDULE_SECTION_OPEN_RE = re.compile(
+    r"<section\b[^>]*\bclass=[\"'](?:[^\"']*\s)?tournament-schedule(?:\s[^\"']*)?[\"'][^>]*>", re.I,
+)
+_SECTION_TAG_RE = re.compile(r"<(/?)section\b[^>]*>", re.I)
+_PA_EMPTY_SENTENCE_RE = re.compile(
+    r"\bwe are told that\s+(?P<room>.+?)\s+does not currently run any poker tournaments\b",
+    re.I | re.S,
+)
+
+
+def pokeratlas_schedule_section(html_text: str) -> str | None:
+    """Inner HTML of PokerAtlas' ``section.tournament-schedule``, or None.
+
+    Matched by balanced ``<section>`` nesting. The old non-greedy
+    ``(.*?)</section>`` stopped at the first nested close, so a schedule that
+    grouped its rows in inner sections was cut after the first group.
+    """
+    page = str(html_text or "")
+    opened = _PA_SCHEDULE_SECTION_OPEN_RE.search(page)
+    if not opened:
+        return None
+    depth = 1
+    for tag in _SECTION_TAG_RE.finditer(page, opened.end()):
+        depth += -1 if tag.group(1) else 1
+        if depth == 0:
+            return page[opened.end():tag.start()]
+    # Unbalanced markup: fall back to the first close, never the whole page.
+    close = re.search(r"</section>", page[opened.end():], re.I)
+    return page[opened.end():opened.end() + close.start()] if close else None
+
+
+def _class_tokens(fragment: str) -> list[set[str]]:
+    return [set(value.split()) for _q, value in re.findall(
+        r"\bclass=([\"'])(.*?)\1", str(fragment or ""), re.I | re.S,
+    )]
+
+
+def _element_texts_with_class(fragment: str, class_name: str) -> list[str]:
+    """Visible text of each element carrying ``class_name`` (one nesting level)."""
+    texts = []
+    for match in re.finditer(
+        r"<(\w+)\b[^>]*\bclass=([\"'])(?:(?!\2).)*\b" + re.escape(class_name)
+        + r"\b(?:(?!\2).)*\2[^>]*>(.*?)</\1\s*>",
+        str(fragment or ""), re.I | re.S,
+    ):
+        text = re.sub(r"<[^>]+>", " ", match.group(3))
+        texts.append(re.sub(r"\s+", " ", html_lib.unescape(text)).strip())
+    return texts
+
+
+def pokeratlas_schedule_shape(html_text: str) -> dict:
+    """Counts describing the schedule section, for per-room evidence."""
+    section = pokeratlas_schedule_section(html_text)
+    if section is None:
+        return {"schedule_section": False, "schedule_blocks": 0, "exception_blocks": 0}
+    blocks = sum(1 for tokens in _class_tokens(section) if "tournament" in tokens)
+    exceptions = sum(1 for tokens in _class_tokens(section) if "exception" in tokens)
+    return {"schedule_section": True, "schedule_blocks": blocks, "exception_blocks": exceptions}
+
+
+def _pa_page_room_names(html_text: str) -> list[str]:
+    page = str(html_text or "")
+    names = _element_texts_with_class(page, "current-name")
+    heading = re.search(r"<h1[^>]*>(.*?)</h1>", page, re.I | re.S)
+    if heading:
+        names.append(re.sub(r"<[^>]+>", " ", heading.group(1)))
+    return names
+
+
+def pokeratlas_schedule_confirms_empty(html_text: str, venue_name: str) -> tuple[bool, str]:
+    """True only for PokerAtlas' own "this room runs no tournaments" statement.
+
+    The old test matched a ``no-tournaments`` class anywhere on the page. The
+    rule now: the marker sits inside the room's ``section.tournament-schedule``,
+    that section holds no tournament rows, and the marker is PokerAtlas'
+    sentence "We are told that <room> does not currently run any poker
+    tournaments" naming this room (a token of the venue or of the page's own
+    room name). Saved evidence (Lodge Austin, venue 1828) has exactly that
+    shape. A block page, a redirect to a generic or different page, or a stray
+    empty widget elsewhere on a populated page never qualifies. The page's
+    slug, final URL, canonical and JSON-LD identity are proven before this is
+    asked (pokeratlas_schedule_response_identity, pokeratlas_room_page_identity).
+    """
+    section = pokeratlas_schedule_section(html_text)
+    if section is None:
+        return False, "schedule_section_missing"
+    if any("tournament" in tokens for tokens in _class_tokens(section)):
+        return False, "schedule_section_has_tournaments"
+    markers = _element_texts_with_class(section, "no-tournaments")
+    if not markers:
+        return False, "empty_marker_missing"
+    expected = _name_tokens(venue_name)
+    for room_name in _pa_page_room_names(html_text):
+        expected |= _name_tokens(room_name)
+    for text in markers:
+        sentence = _PA_EMPTY_SENTENCE_RE.search(text)
+        if not sentence:
+            continue
+        named = _name_tokens(sentence.group("room"))
+        if named and expected and named & expected:
+            return True, "matched"
+        return False, "empty_marker_names_another_room"
+    return False, "empty_marker_text_unrecognized"
+
+
+def page_marker_confirms_empty(html_text: str) -> bool:
+    """A non-PokerAtlas page's own empty marker that says so in words.
+
+    The element must carry a ``no-tournaments`` class and its own text must
+    say there are no tournaments. The class alone (a theme's hidden template,
+    an empty filter result) is not a statement about the room.
+    """
+    for text in _element_texts_with_class(html_text, "no-tournaments"):
+        if re.search(
+            r"\b(?:no|not|n't|zero)\b[^.]{0,80}\btournaments?\b|\btournaments?\b[^.]{0,40}\b(?:none|not)\b",
+            text, re.I,
+        ):
+            return True
+    return False
+
+
+def pokeratlas_room_slug(url: str) -> str:
+    match = re.search(r"/poker-room/([a-z0-9]+(?:-[a-z0-9]+)*)", str(url or ""), re.I)
+    return match.group(1).lower() if match else "unknown"
+
+
+def pokeratlas_candidate_urls(venue: dict) -> list[tuple[str, bool]]:
+    """PokerAtlas schedule URLs to try for a venue, as ``(url, configured)``.
+
+    Configured URLs come first, in order of how they were proven:
+    ``schedule_scrape_url`` and ``scrape_url`` are written by this daemon from
+    the final URL of an identity-checked read; ``pokeratlas_url`` and
+    ``poker_atlas_url`` are catalog links; ``pokeratlas_slug`` is a seeded
+    guess (82 cohort venues carried a slug such as
+    ``foxwoods-resort-casino-mashantucket`` that PokerAtlas does not have,
+    beside a correct ``foxwoods-mashantucket`` URL). Until 2026-11-28 the slug
+    was tried first, so those rooms began every day with a 404 counted as a
+    source error. Generated guesses follow, marked unconfigured.
+    """
+    out: list[tuple[str, bool]] = []
+    seen: set[str] = set()
+
+    def push(slug: str, configured: bool):
+        slug = str(slug or "").strip().strip("/").lower()
+        if not slug or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+            return
+        url = f"https://www.pokeratlas.com/poker-room/{slug}/tournaments"
+        if url in seen:
+            return
+        seen.add(url)
+        out.append((url, configured))
+
+    for field in ("schedule_scrape_url", "scrape_url", "pokeratlas_url", "poker_atlas_url"):
+        value = str(venue.get(field) or "")
+        if "pokeratlas.com/poker-room/" in value:
+            push(value.split("/poker-room/")[-1].split("/")[0].split("?")[0], True)
+    push(venue.get("pokeratlas_slug") or "", True)
+
+    name = venue.get("name", "") or ""
+    city = venue.get("city", "") or ""
+    base = slugify(name)
+    base_city = slugify(name + '-' + city) if city else base
+    # Strip common suffixes that PA often omits
+    strip_suffixes = ["-casino","-resort","-poker-room","-card-club","-card-room",
+                      "-social-club","-poker-club","-poker-house","-card-house",
+                      "-poker","-social","-gaming","-hotel","-spa","-casino-resort",
+                      "-jai-alai-casino","-greyhound-park","-card-parlour"]
+    stripped = base
+    for sfx in sorted(strip_suffixes, key=len, reverse=True):
+        if base.endswith(sfx):
+            stripped = base[:len(base)-len(sfx)]
+            break
+    city_slug = slugify(city) if city else ""
+    for guess in (
+        base_city,                                      # full-name-city
+        base,                                           # full-name
+        f"{stripped}-{city_slug}" if city_slug else "", # stripped-city
+        stripped,                                       # stripped
+        f"{base}-poker-room",                           # name-poker-room
+        f"{stripped}-poker-room",                       # stripped-poker-room
+        f"{stripped}-{city_slug}-poker" if city_slug else "",  # stripped-city-poker
+    ):
+        push(guess, False)
+    return out
+
+
+SNAPSHOT_MAX_BYTES = 2_000_000  # HendonMob serves ~0.8 MB; gzip keeps it near 100 KB
+
+
+def save_html_snapshot(key: str, html_text: str) -> str | None:
+    """Keep the latest page for one source key, gzipped, overwritten in place.
+
+    A page the parser could not read was hashed and thrown away, so a parser
+    that went silent (HendonMob and CardPlayer return 0 rows every day; 76
+    identity-checked PokerAtlas rooms return 0 rows with no empty marker) left
+    no fixture to fix it from. One file per key bounds the disk use.
+    """
+    try:
+        import gzip
+        safe = re.sub(r"[^a-z0-9_-]", "_", str(key or "unknown").lower())[:90]
+        directory = EVIDENCE_DIR / "snapshots"
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / f"{safe}.html.gz"
+        tmp = directory / f".{safe}.{os.getpid()}.tmp"
+        body = str(html_text or "").encode("utf-8", "ignore")[:SNAPSHOT_MAX_BYTES]
+        with gzip.open(tmp, "wb") as handle:
+            handle.write(body)
+        os.replace(tmp, path)
+        return path.name
+    except Exception as exc:
+        log(f"      [SNAPSHOT ERR] {str(exc)[:80]}")
+        return None
 
 
 def _normalized_url_host(url: str) -> str:
@@ -1990,7 +2288,7 @@ def fetch_hendonmob(session) -> dict:
         prior_errors = int(getattr(session, "source_errors", 0) or 0)
         html = session.fetch_page(url, google_search=True, timeout=45000, wait_until="networkidle")
         if not html:
-            note_source_error_once(session, prior_errors)
+            note_source_error_once(session, prior_errors, "hendonmob_fetch_failed")
             status = getattr(session, "last_fetch_status", 0)
             log(f"  [HendonMob] fetch failed - HTTP {status or 'unknown'}, no HTML")
             return {}
@@ -1999,7 +2297,7 @@ def fetch_hendonmob(session) -> dict:
             "hendonmob",
         )
         if not identity_ok:
-            note_source_error_once(session, prior_errors)
+            note_source_error_once(session, prior_errors, "hendonmob_identity_rejected")
             log(f"  [HendonMob] identity/schema reject: {identity_reason}")
             return {}
         h = sha256h(html.encode('utf-8', 'ignore'))
@@ -2061,12 +2359,13 @@ def fetch_hendonmob(session) -> dict:
                     "source_states":sorted(event_source_states(block)),
                 })
         if not result and identity_reason != "explicit_valid_empty":
-            note_source_error_once(session, prior_errors)
+            note_source_error_once(session, prior_errors, "hendonmob_parser_zero_rows")
+            save_html_snapshot("hendonmob_global", html)
             log("  [HendonMob] parser returned zero rows without explicit empty evidence")
         log(f"  [HendonMob] {len(result)} venues, {sum(len(v) for v in result.values())} events")
         return result
     except Exception as e:
-        note_source_error(session)
+        note_source_error(session, "hendonmob_exception")
         log(f"  [HendonMob] ERR: {str(e)[:80]}"); return {}
 
 def fetch_cardplayer(session) -> dict:
@@ -2078,7 +2377,7 @@ def fetch_cardplayer(session) -> dict:
         prior_errors = int(getattr(session, "source_errors", 0) or 0)
         html = session.fetch_page(url, google_search=False, timeout=45000, wait_until="networkidle")
         if not html:
-            note_source_error_once(session, prior_errors)
+            note_source_error_once(session, prior_errors, "cardplayer_fetch_failed")
             status = getattr(session, "last_fetch_status", 0)
             log(f"  [CardPlayer] fetch failed - HTTP {status or 'unknown'}, no HTML")
             return {}
@@ -2087,7 +2386,7 @@ def fetch_cardplayer(session) -> dict:
             "cardplayer",
         )
         if not identity_ok:
-            note_source_error_once(session, prior_errors)
+            note_source_error_once(session, prior_errors, "cardplayer_identity_rejected")
             log(f"  [CardPlayer] identity/schema reject: {identity_reason}")
             return {}
         h = sha256h(html.encode('utf-8', 'ignore'))
@@ -2125,12 +2424,13 @@ def fetch_cardplayer(session) -> dict:
                 "source_states":sorted(event_source_states(text)),
             })
         if not result and identity_reason != "explicit_valid_empty":
-            note_source_error_once(session, prior_errors)
+            note_source_error_once(session, prior_errors, "cardplayer_parser_zero_rows")
+            save_html_snapshot("cardplayer_global", html)
             log("  [CardPlayer] parser returned zero rows without explicit empty evidence")
         log(f"  [CardPlayer] {len(result)} venues, {sum(len(v) for v in result.values())} events")
         return result
     except Exception as e:
-        note_source_error(session)
+        note_source_error(session, "cardplayer_exception")
         log(f"  [CardPlayer] ERR: {str(e)[:80]}"); return {}
 
 MATCH_STOP_WORDS = {"the","and","casino","poker","room","club","card","house",
@@ -2472,52 +2772,22 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             result.update(primary_url=src_url, source=label)
 
     # ── Source 1: PokerAtlas ─────────────────────────────────────────────────
-    pa_urls=[]
-    for fld in ("poker_atlas_url","pokeratlas_url","scrape_url","schedule_scrape_url"):
-        u=venue.get(fld) or ""
-        if "pokeratlas.com/poker-room/" in u:
-            slug=u.split("/poker-room/")[-1].strip("/").split("/")[0]
-            if slug: pa_urls.append(f"https://www.pokeratlas.com/poker-room/{slug}/tournaments")
-    stored_slug=venue.get("pokeratlas_slug") or ""
-    if stored_slug: pa_urls.insert(0,f"https://www.pokeratlas.com/poker-room/{stored_slug}/tournaments")
-
-    # ── Enhanced multi-slug generation (10+ variants) ──
-    base = slugify(name)
-    base_city = slugify(name + '-' + city) if city else base
-    # Strip common suffixes that PA often omits
-    STRIP_SUFFIXES = ["-casino","-resort","-poker-room","-card-club","-card-room",
-                      "-social-club","-poker-club","-poker-house","-card-house",
-                      "-poker","-social","-gaming","-hotel","-spa","-casino-resort",
-                      "-jai-alai-casino","-greyhound-park","-card-parlour"]
-    stripped = base
-    for sfx in sorted(STRIP_SUFFIXES, key=len, reverse=True):
-        if base.endswith(sfx):
-            stripped = base[:len(base)-len(sfx)]
-            break
-    city_slug = slugify(city) if city else ""
-
-    pa_slug_candidates = [
-        base_city,                                     # full-name-city
-        base,                                          # full-name
-        f"{stripped}-{city_slug}" if city_slug else "", # stripped-city
-        stripped,                                       # stripped
-        f"{base}-poker-room",                          # name-poker-room
-        f"{stripped}-poker-room",                      # stripped-poker-room
-        f"{stripped}-{city_slug}-poker" if city_slug else "",  # stripped-city-poker
-    ]
-    # Remove empties and dedup
-    pa_slug_candidates = list(dict.fromkeys(s for s in pa_slug_candidates if s))
-    pa_urls += [f"https://www.pokeratlas.com/poker-room/{s}/tournaments" for s in pa_slug_candidates]
-    seen_pa=set()
-    for pa_url in pa_urls:
-        if pa_url in seen_pa: continue
-        seen_pa.add(pa_url)
-
+    for pa_url, configured in pokeratlas_candidate_urls(venue):
         try:
             prior_errors = int(getattr(session, "source_errors", 0) or 0)
             html = session.fetch_page(pa_url, timeout=25000, wait_until="networkidle")
             if not html:
-                note_source_error_once(session, prior_errors)
+                if last_fetch_status(session) in (404, 410):
+                    # PokerAtlas answered: there is no room at this slug. For
+                    # a guessed slug that is the probe working; for a stored
+                    # one it is a catalog defect worth seeing, not an outage.
+                    if configured:
+                        note_probe_outcome(session, "pa_configured_url_not_found")
+                        log(f"      PA CONFIGURED URL NOT FOUND: {pa_url}")
+                    else:
+                        note_probe_outcome(session, "pa_guessed_slug_not_found")
+                else:
+                    note_source_error_once(session, prior_errors, "pa_fetch_failed")
                 continue
 
             final_url = str(getattr(session, "last_fetch_final_url", "") or "")
@@ -2525,7 +2795,12 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 pa_url, html, final_url,
             )
             if not response_ok:
-                note_source_error_once(session, prior_errors)
+                if configured:
+                    note_source_error_once(
+                        session, prior_errors, f"pa_configured_url_{response_reason}",
+                    )
+                else:
+                    note_probe_outcome(session, f"pa_guessed_slug_{response_reason}")
                 log(
                     f"      PA RESPONSE IDENTITY REJECT [{response_reason}]: "
                     f"{pa_url} -> {final_url or 'unknown'}"
@@ -2536,12 +2811,19 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 html, name, state,
             )
             if not identity_ok:
-                note_source_error_once(session, prior_errors)
+                if configured:
+                    note_source_error_once(
+                        session, prior_errors, f"pa_configured_url_{identity_reason}",
+                    )
+                else:
+                    note_probe_outcome(session, f"pa_guessed_slug_{identity_reason}")
                 log(f"      PA IDENTITY REJECT [{identity_reason}]: {pa_url}")
                 continue
             for origin in external_origins:
                 venue.setdefault("_extra_origins", []).append(origin)
-            recurring_schedule_empty = source_confirms_valid_empty(html)
+            recurring_schedule_empty, empty_reason = pokeratlas_schedule_confirms_empty(
+                html, name,
+            )
             if recurring_schedule_empty:
                 mark_valid_empty("pokeratlas", final_url)
 
@@ -2569,8 +2851,23 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 recs = extract_html(html, name, vid, batch_id, final_url, "pokeratlas", state)
             add(recs, "pokeratlas", final_url)
 
-            # evidence drop
-            save_evidence(name, "pokeratlas", {"url": final_url, "records_found": len(recs), "html_hash": sha256h(html.encode('utf-8','ignore'))})
+            # evidence drop: what the schedule section held, so a zero-row
+            # room can be told apart (empty marker, exceptions only, or markup
+            # the parser does not read) from the evidence alone.
+            shape = pokeratlas_schedule_shape(html)
+            save_evidence(name, "pokeratlas", {
+                "url": final_url, "records_found": len(recs),
+                "html_hash": sha256h(html.encode('utf-8','ignore')),
+                "configured_url": bool(configured),
+                "empty_marker": bool(recurring_schedule_empty),
+                "empty_reason": empty_reason,
+                **shape,
+            })
+            if not recs and not recurring_schedule_empty:
+                # Parser silence on an identity-checked room page is the case
+                # nobody could diagnose (Foxwoods, Aria, Orleans: 0 rows, no
+                # empty marker, every day). Keep the latest page per room.
+                save_html_snapshot(f"pokeratlas_{pokeratlas_room_slug(final_url)}", html)
 
             # PDF discovery on PA page
             for pdf_url in find_pdfs(html, final_url):
@@ -2581,13 +2878,19 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                     for r in precs: r["scrape_html_hash"]=pdf_h
                     add(precs,"pdf_pa",pdf_url)
                     log(f"      [PDF] {pdf_url[:60]}")
-            if recs: break
+            # This page IS the room (requested slug, final URL, canonical,
+            # JSON-LD state and name all agree). Any other slug is either
+            # another room or a 404, so stop. The loop used to keep going
+            # whenever the room listed nothing, which cost every empty room
+            # up to six more 25-second fetches and six counted "errors".
+            break
         except Exception as e:
-            note_source_error(session)
+            note_source_error(session, "pa_page_exception")
             log(f"      [PA] {str(e)[:60]}")
         time.sleep(0.5)
 
     # ── Source 2: Bravo Poker Live ───────────────────────────────────────────
+    city_slug = slugify(city) if city else ""
     bravo_slugs = []
     if venue.get("bravo_slug"):
         bravo_slugs.append(venue["bravo_slug"])
@@ -2607,7 +2910,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             if not identity_ok:
                 log(f"      BRAVO IDENTITY REJECT [{identity_reason}]: {bravo_url}")
                 continue
-            if source_confirms_valid_empty(html):
+            if page_marker_confirms_empty(html):
                 mark_valid_empty("bravo", bravo_url)
             save_evidence(name, "bravo", {"url": bravo_url, "html_hash": sha256h(html.encode("utf-8","ignore"))})
 
@@ -2616,7 +2919,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 add(recs,"bravo",bravo_url)
                 break  # found on this slug — stop trying
         except Exception as e:
-            note_source_error(session)
+            note_source_error(session, "bravo_page_exception")
             log(f"      [Bravo] {str(e)[:60]}")
         time.sleep(0.5)
 
@@ -2714,13 +3017,17 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                         html, name, state, wurl, final_url,
                     )
                     if not identity_ok:
-                        note_source_error_once(session, prior_errors)
+                        # Every Source 5 URL is a guessed path on the room's
+                        # site. A page that is not this room's (a shared
+                        # parent-brand page, a redirect to a new domain) is a
+                        # negative answer, not a failed read.
+                        note_probe_outcome(session, f"website_{identity_reason}")
                         log(
                             f"      WEBSITE IDENTITY REJECT [{identity_reason}]: "
                             f"{wurl} -> {final_url or 'unknown'}"
                         )
                         continue
-                    if source_confirms_valid_empty(html):
+                    if page_marker_confirms_empty(html):
                         mark_valid_empty(f"website{path or '/'}", final_url)
                     if not has_tourn(html): continue
                     recs = extract_html(html, name, vid, batch_id, final_url, "website", state)
@@ -2738,20 +3045,25 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                             log(f"      [PDF] {pdf_url[:60]}")
                 if recs: break  # found data on this origin — move on
             except Exception as e:
-                note_source_error(session)
+                note_source_error(session, "website_page_exception")
                 log(f"      [Web {path}] {str(e)[:60]}")
             time.sleep(0.3)
 
     # Anti-hallucination guard
     if result["records"] and not anti_hallucination_ok(result["records"]):
         log(f"      ⛔ Anti-hallucination FAIL — dropping {name}")
-        note_source_error(session)
+        note_source_error(session, "anti_hallucination_drop")
         result["records"]=[]
         result["found"]=False
         return result
 
     if result["found"]:
         result["valid_empty"] = False
+    result["source_unresolvable"] = (
+        not result["found"] and not result["valid_empty"]
+        and venue_has_no_configured_source(venue)
+    )
+    result["scrape_status"] = venue.get("scrape_status")
 
     # Save evidence (even if no records — documents the attempt)
     ev_name=save_evidence(name,state,{
@@ -2807,6 +3119,7 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
     # Source-confirmed empty schedules are persisted before (and independently
     # of) the row upsert. See persist_confirmed_empty_schedules.
     confirmed_empty = persist_confirmed_empty_schedules(chunk_results, batch_id)
+    persist_unresolvable_sources(chunk_results)
 
     if not all_recs:
         log(f"  [FLUSH] Chunk: 0 records — nothing to upsert"
@@ -2923,12 +3236,51 @@ def persist_confirmed_empty_schedules(chunk_results: list, batch_id: str) -> int
         log(f"  [FLUSH] {stamped} venues stamped as source-confirmed empty")
     return stamped
 
+def venue_has_no_configured_source(venue: dict) -> bool:
+    """True when the catalog gives this venue nothing to read but guesses.
+
+    No PokerAtlas URL or slug, no website, no Bravo link. Such a row (for
+    example a member-submitted room named after a person) is read daily from
+    guessed slugs only, and until 2026-11-28 it stayed ``scrape_status =
+    'pending'`` forever, which reads as "queued" when the truth is "no source".
+    """
+    for field in ("pokeratlas_slug", "pokeratlas_url", "poker_atlas_url",
+                  "scrape_url", "schedule_scrape_url", "website",
+                  "bravo_slug", "bravo_url"):
+        if str(venue.get(field) or "").strip():
+            return False
+    return True
+
+
+def persist_unresolvable_sources(chunk_results: list) -> int:
+    """Label a never-resolved, source-less venue with the existing ``no_url``.
+
+    Only ``scrape_status`` changes, and only from ``pending`` (or unset). No
+    freshness column is stamped: nothing was verified, and the public page
+    keeps saying no schedule is available yet.
+    """
+    labelled = 0
+    for vr in chunk_results or []:
+        vid = vr.get("vid")
+        if not vid or not vr.get("source_unresolvable"):
+            continue
+        if vr.get("found") or vr.get("records") or vr.get("valid_empty"):
+            continue
+        if (vr.get("scrape_status") or "pending") != "pending":
+            continue
+        if sb_patch_venue(vid, {"scrape_status": "no_url"}):
+            labelled += 1
+    if labelled:
+        log(f"  [FLUSH] {labelled} source-less venues labelled no_url")
+    return labelled
+
+
 # ── Load venues ───────────────────────────────────────────────────────────────
 def load_venues(batch_num: int = 0) -> list | None:
     params=(
         "?select=id,name,state,city,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
-        "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed"
+        "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
         "&has_tournaments=eq.true"
@@ -2953,11 +3305,17 @@ def load_venues(batch_num: int = 0) -> list | None:
     retry_params=(
         "?select=id,name,state,city,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
-        "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed"
+        "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
         "&has_tournaments=not.is.true"
-        f"&or=(schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff})"
+        # A room PokerAtlas confirms empty is stamped with a fresh read
+        # (persist_confirmed_empty_schedules) but keeps has_tournaments as it
+        # was. Without the scrape_status clause an unproven room confirmed
+        # empty today would drop out of this cohort for 14 days, and its page
+        # would turn "May Be Out Of Date" after 7 of them.
+        f"&or=(schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},"
+        "scrape_status.eq.no_tournaments)"
         "&order=id.asc&limit=500"
     )
     retry_rows=sb_get_checked("poker_venues",retry_params)
@@ -2985,7 +3343,7 @@ def load_missing_venues(venue_ids: list = None) -> list | None:
     params=(
         "?select=id,name,state,city,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
-        "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed"
+        "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
         "&order=id.asc&limit=2000"
@@ -3093,9 +3451,24 @@ class DaemonSessionManager:
         self.source_errors = 0
         self.last_fetch_status = 0
         self.last_fetch_final_url = ""
+        # Why each source error happened, and which reads were valid negative
+        # answers (a guessed URL that does not exist, a guessed page that is
+        # another room). Until 2026-11-28 the cycle reported one number,
+        # ~2,460 "source errors" a day, with no cause anywhere in the log,
+        # and roughly three quarters of it was not a failure at all.
+        self.failure_causes: dict[str, int] = {}
+        self.probe_outcomes: dict[str, int] = {}
 
     def note_source_error(self):
         self.source_errors += 1
+
+    def record_failure_cause(self, cause: str):
+        key = str(cause or "unclassified")
+        self.failure_causes[key] = self.failure_causes.get(key, 0) + 1
+
+    def record_probe_outcome(self, kind: str):
+        key = str(kind or "unclassified")
+        self.probe_outcomes[key] = self.probe_outcomes.get(key, 0) + 1
 
     # ── Private asyncio loop, its own thread ──
     # AsyncStealthySession uses async Playwright. Driving it from a dedicated loop
@@ -3198,9 +3571,18 @@ class DaemonSessionManager:
             re.I,
         ))
 
-    def _record_fetch_error(self):
+    def _record_fetch_error(self, cause: str = "unclassified"):
         self.consecutive_fetch_failures += 1
         self.note_source_error()
+        self.record_failure_cause(cause)
+
+    def _fetch_once(self, url, kwargs):
+        resp = self._await(self.session.fetch(url, **kwargs), timeout=120)
+        status = int(getattr(resp, 'status', 0) or 0)
+        final_url = str(getattr(resp, 'url', '') or '')
+        self.last_fetch_status = status
+        self.last_fetch_final_url = final_url
+        return resp, status, self._response_html(resp)
 
     def fetch_page(self, url, html_only=True, **kwargs):
         if 'google_search' not in kwargs: kwargs['google_search'] = False
@@ -3210,32 +3592,46 @@ class DaemonSessionManager:
         if not self.session:
             # Never let a dead session masquerade as an empty page.
             self._session_dead = True
-            self._record_fetch_error()
+            self._record_fetch_error("no_session")
             log(f"      [FETCH] No live browser session for {url[:60]}")
             return '' if html_only else None
+        retries_left = TRANSIENT_FETCH_RETRIES
+        while True:
+            try:
+                resp, status, html = self._fetch_once(url, kwargs)
+            except Exception as e:
+                msg = str(e).lower()
+                closed = 'has been closed' in msg or 'target page' in msg
+                if not closed and retries_left > 0 and is_transient_fetch_exception(msg):
+                    # Same request, once more, after a short pause: a page
+                    # that timed out or reset once is usually readable a few
+                    # seconds later, and losing it costs the venue its day.
+                    retries_left -= 1
+                    self.fetch_attempts += 1
+                    time.sleep(transient_fetch_backoff_seconds(0))
+                    continue
+                self._record_fetch_error(fetch_exception_cause(msg))
+                if closed or ('timeout' in msg and self.consecutive_fetch_failures >= 3):
+                    self._session_dead = True
+                return ''
+            if status in TRANSIENT_HTTP_STATUSES and retries_left > 0:
+                retries_left -= 1
+                self.fetch_attempts += 1
+                time.sleep(transient_fetch_backoff_seconds(status))
+                continue
+            break
         try:
-            resp = self._await(self.session.fetch(url, **kwargs), timeout=120)
-            status = int(getattr(resp, 'status', 0) or 0)
-            final_url = str(getattr(resp, 'url', '') or '')
-            self.last_fetch_status = status
-            self.last_fetch_final_url = final_url
-            html = self._response_html(resp)
             challenge = self._is_access_challenge(html)
 
             # Challenge pages are frequently served as HTTP 200. Treat their
             # bodies as failed source reads, then make one fresh-session retry.
             if challenge:
-                self._record_fetch_error()
+                self._record_fetch_error("access_challenge")
                 kwargs['google_search'] = True
                 if not self.connect():
                     return '' if html_only else None
                 self.fetch_attempts += 1
-                resp = self._await(self.session.fetch(url, **kwargs), timeout=120)
-                status = int(getattr(resp, 'status', 0) or 0)
-                final_url = str(getattr(resp, 'url', '') or '')
-                self.last_fetch_status = status
-                self.last_fetch_final_url = final_url
-                html = self._response_html(resp)
+                resp, status, html = self._fetch_once(url, kwargs)
                 challenge = self._is_access_challenge(html)
 
             if status != 200:
@@ -3243,11 +3639,11 @@ class DaemonSessionManager:
                 # valid negative probe, not a degraded source. Access blocks,
                 # rate limits, server failures, and status=0 are failures.
                 if status not in (404, 410):
-                    self._record_fetch_error()
+                    self._record_fetch_error(http_status_cause(status))
                 return '' if html_only else None
             if challenge or not html.strip():
                 # A 200 interstitial or empty body contains no source evidence.
-                self._record_fetch_error()
+                self._record_fetch_error("access_challenge" if challenge else "empty_body")
                 return '' if html_only else None
             self.consecutive_fetch_failures = 0
             if html_only:
@@ -3255,7 +3651,7 @@ class DaemonSessionManager:
             return resp
         except Exception as e:
             msg = str(e).lower()
-            self._record_fetch_error()
+            self._record_fetch_error(fetch_exception_cause(msg))
             if 'has been closed' in msg or 'target page' in msg or ('timeout' in msg and self.consecutive_fetch_failures >= 3):
                 self._session_dead = True
             return ''
@@ -4191,6 +4587,9 @@ def main():
                     f"source_errors={session_mgr.source_errors};"
                     f"venue_exceptions={cycle_venue_exceptions}"
                 )
+                causes = format_cause_counts(session_mgr.failure_causes, limit=8)
+                if causes:
+                    cycle_reason += f";causes={causes}"
             elif WRITE_FAILURES:
                 cycle_reason = f"write_failures={WRITE_FAILURES}"
             else:
@@ -4234,13 +4633,18 @@ def main():
                         venue_exceptions=cycle_venue_exceptions,
                         run_status=outcome["run_status"] if outcome else None,
                         status_reason=outcome["status_reason"] if outcome else None,
-                        metrics_insert_failed=metrics_failed)
+                        metrics_insert_failed=metrics_failed,
+                        failure_causes=session_mgr.failure_causes,
+                        probe_outcomes=session_mgr.probe_outcomes)
 
         log(f"\n{'='*70}")
         log(f"CYCLE {cycle} DONE — {cycle_venues} venues processed, "
             f"{cycle_records} records upserted, {WRITE_FAILURES} write failures "
             f"and {session_mgr.source_errors + cycle_venue_exceptions} source errors "
             f"[{cycle_status}]")
+        log(f"  Source error causes: {format_cause_counts(session_mgr.failure_causes, limit=40) or 'none'}")
+        log(f"  Negative probe answers (not errors): "
+            f"{format_cause_counts(session_mgr.probe_outcomes, limit=40) or 'none'}")
 
         # Escalate: a silent zero-write cycle is exactly how the ~8-week outage
         # hid. Page on every failed cycle and shout louder as the streak grows.

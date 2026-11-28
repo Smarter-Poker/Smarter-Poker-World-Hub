@@ -199,21 +199,6 @@ export default function TaxSummaryModal({ completedGigs = [], onClose, status = 
 
 // ── Styles ───────────────────────────────────────────────────────
 const s = {
-    backdrop: {
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-        zIndex: 3000, cursor: 'pointer',
-    },
-    modal: {
-        position: 'fixed', top: '50%', left: '50%',
-        transform: 'translate(-50%, -50%)',
-        width: 'min(760px, 95vw)',
-        // Never taller than the area between the status bar and the home indicator (mobile phase 0b).
-        maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px)',
-        background: METAL.mid, border: `1px solid ${METAL.elevated}`,
-        borderRadius: 16, overflow: 'hidden',
-        display: 'flex', flexDirection: 'column',
-        zIndex: 3001, boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
-    },
     header: {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '18px 24px', borderBottom: `1px solid ${METAL.elevated}`,

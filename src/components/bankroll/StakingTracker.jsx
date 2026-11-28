@@ -24,6 +24,7 @@ import { buildStakingStatementCsv, normaliseStakingTerms, replayStakingDeal } fr
 import toast from '../../stores/toastStore';
 import { localDay, parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
 import { formatCurrency, formatSplit } from '../../lib/bankroll/currencyUtils';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 const CATEGORY_LABELS = {
     poker_cash: 'Cash',
@@ -1026,7 +1027,7 @@ const styles = {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 1000,
+        zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
         padding: 16,
     },
     modal: {
