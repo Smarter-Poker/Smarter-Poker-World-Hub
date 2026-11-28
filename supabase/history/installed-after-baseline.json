@@ -391,6 +391,12 @@
       "sha256": "cd84e84c8c605f9feda682712dd55e74a1dee7a3e2e385cab54bad258c5dec50",
       "installedVersion": "20261128170420",
       "installedName": "digest_error_spike_counts_people_not_test_browsers"
+    },
+    {
+      "path": "supabase/migrations/20261128170421_pnm_missouri_room_coordinates.sql",
+      "sha256": "e9263695db2cb4abf8f269a8397b6f3682ddb670757c7018a02562f9419981fe",
+      "installedVersion": "20261128170421",
+      "installedName": "pnm_missouri_room_coordinates"
     }
   ]
 }
