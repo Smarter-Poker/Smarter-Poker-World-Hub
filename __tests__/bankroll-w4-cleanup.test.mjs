@@ -43,7 +43,11 @@ test('dead bankroll code is gone and nothing refers to it', () => {
 
 test('help text describes the app as it now works', () => {
   const help = read('src/components/bankroll/BankrollHelp.jsx');
-  assert.match(help, /settings: \['Display EUR shows balances[^']*\. Tax Reports, exports and the entry forms stay in US dollars/);
+  assert.match(help, /settings: \['Display EUR shows balances[\s\S]*?European Central Bank reference rate[\s\S]*?Tax Reports and exports stay in US dollars/);
+  assert.match(help, /entry form or Live Session dock/);
+  assert.match(help, /wallet-paid Bad Beat Jackpot payouts and satellite ticket results/);
+  assert.match(help, /Deleting a trip gives you an 8-second Undo window/);
+  assert.match(help, /Deleting a series gives you an 8-second Undo window/);
   assert.match(help, /badges: \[/, 'Badges has its own guide');
   assert.match(help, /Leak Analysis and Hand Review, opens in its own view with its own address/);
   assert.match(help, /staking: \['[^']*Only poker cash games and tournaments can be linked/);
