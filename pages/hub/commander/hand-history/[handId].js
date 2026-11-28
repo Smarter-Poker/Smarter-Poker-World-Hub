@@ -134,13 +134,12 @@ export default function HandDetailPage() {
   const [analyzing, setAnalyzing] = useState(false);
 
   useEffect(() => {
-
-  if (!router.isReady) return null;
+    if (!router.isReady) return;
 
     if (handId) {
       fetchHand();
     }
-  }, [handId]);
+  }, [router.isReady, handId]);
 
   async function fetchHand(signal) {
     setLoading(true);
@@ -200,10 +199,25 @@ export default function HandDetailPage() {
     }
   }
 
-  if (loading || !hand) {
+  if (loading) {
     return (
       <div className="cmd-page flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />
+      </div>
+    );
+  }
+
+  if (!hand) {
+    return (
+      <div className="cmd-page">
+        <header className="cmd-header-bar">
+          <div className="max-w-lg mx-auto px-4 py-3">
+            <h1 className="text-lg font-bold text-white">Hand History</h1>
+          </div>
+        </header>
+        <main className="max-w-lg mx-auto px-4 py-12 text-center">
+          <p className="text-[#9FB3C8]">Hand Not Found</p>
+        </main>
       </div>
     );
   }

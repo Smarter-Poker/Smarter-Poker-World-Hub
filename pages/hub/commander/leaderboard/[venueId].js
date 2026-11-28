@@ -65,13 +65,15 @@ export default function LeaderboardPage() {
   const setMetric = (v) => setFilter('metric', v);
   const setPeriod = (v) => setFilter('period', v);
   const [selectedLeaderboard, setSelectedLeaderboard] = useState(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
 
   // SWR - parallel fetch, re-fires when metric/period/venueId changes
   // 2026-07-25 audit fix: /api/commander/leaderboards/{id} takes a LEADERBOARD
   // id, not a venue id, and returns {leaderboard, entries, total_entries} with
   // no success flag. List the venue's boards first, pick the first active one,
   // then fetch its entries by leaderboard id.
-  const swrKey = venueId ? `/api/commander/leaderboards?venue_id=${venueId}&metric=${metric}&period=${period}` : null;
+  const swrKey = mounted && venueId ? `/api/commander/leaderboards?venue_id=${venueId}&metric=${metric}&period=${period}` : null;
   const { data: swrData, isLoading: loading, mutate: refreshLeaderboard } = useSWR(swrKey, async () => {
     const safeJson = async (res) => (res && res.ok && typeof res.json === 'function') ? res.json().catch(() => ({})) : {};
     const [listRes, promosRes, venueRes] = await Promise.all([

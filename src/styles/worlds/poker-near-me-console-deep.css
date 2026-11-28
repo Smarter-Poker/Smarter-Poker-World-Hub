@@ -162,6 +162,45 @@ body.world-poker-near-me .pnm-deep-deck__description {
   text-shadow: 0 2px 5px rgb(0 0 0 / 94%);
 }
 
+/* Read More (2026-11-28): a collapsed description shows three lines; the
+   full text is in the DOM either way, so readers, crawlers and find-in-page
+   all still reach it. */
+body.world-poker-near-me .pnm-deep-deck__description[data-collapsed='true'] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+body.world-poker-near-me .pnm-deep-deck__more {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 16px;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
+  color: #86daff;
+  font: 700 14px / 1.2 var(--font-rajdhani, 'Arial Narrow'), sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+body.world-poker-near-me .pnm-deep-deck__more:focus-visible {
+  outline: 2px solid #8fd4ff;
+  outline-offset: 2px;
+}
+
+body.world-poker-near-me .pnm-deep-deck__more:active {
+  color: #f2f7ff;
+}
+
 body.world-poker-near-me .pnm-deep-deck__status {
   min-height: 32px;
   padding: 0 !important;

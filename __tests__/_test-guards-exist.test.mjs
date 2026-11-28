@@ -170,6 +170,7 @@ import './pg17-parallel-and-build-parity.law.test.mjs';
 // them by name with the reason. Both run their own harness and call
 // process.exit() on import, which would truncate this whole run.
 import './api-routes-exist.test.mjs';
+import './bankroll-header-actions-on-the-title-row.test.mjs';
 import './bankroll-export-download.test.mjs';
 import './bankroll-analytics-view.test.mjs';
 import './bankroll-trend-axis.test.mjs';
@@ -1093,6 +1094,8 @@ import './repo-traps-stay-fixed.law.test.mjs';
 import './vercel-build-test-deps-survive-vercelignore.law.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
+import './bankroll-accessibility.law.test.mjs';
+import './bankroll-fx-rates.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

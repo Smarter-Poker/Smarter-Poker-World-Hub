@@ -45,18 +45,20 @@ function StatCard({ title, value, change, suffix, isRisk, isLoading, onClick, tu
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
+      aria-busy={Boolean(isLoading)}
+      aria-label={onClick ? `${title}: ${isLoading ? 'Loading' : value}` : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
       data-tutorial={tutorialId}
     >
       <span style={styles.statTitle}>{title}</span>
       {isLoading ? (
-        <div style={styles.statLoading}>-</div>
+        <div style={styles.statLoading} aria-hidden="true">-</div>
       ) : (
         <div style={styles.statValue}>
           <span style={{ color: isRisk ? getRiskColor(value) : '#fff' }}>
             {value}
           </span>
-          {isRisk && value === 'HIGH' && <span style={styles.riskDot}>●</span>}
+          {isRisk && value === 'HIGH' && <span aria-hidden="true" style={styles.riskDot}>●</span>}
           {change !== undefined && change !== null && !isRisk && (
             <span
               style={{
@@ -65,7 +67,7 @@ function StatCard({ title, value, change, suffix, isRisk, isLoading, onClick, tu
               }}
             >
               {formatCurrencyWithSign(change, displayEUR)}
-              {change < 0 && <span style={styles.downArrow}>▼</span>}
+              {change < 0 && <span aria-hidden="true" style={styles.downArrow}>▼</span>}
             </span>
           )}
           {suffix && <span style={styles.statSuffix}>{suffix}</span>}
@@ -134,7 +136,7 @@ export default function DashboardSection({
       )}
 
       {(heldScans.length > 0 || autoFlushing) && (
-        <div style={styles.receiptsWaiting} data-testid="scans-held-on-device">
+        <div role="status" aria-live="polite" style={styles.receiptsWaiting} data-testid="scans-held-on-device">
           <div style={styles.receiptsWaitingHead}>
             <span>{autoFlushing ? 'Sending A Scan You Took Offline' : online ? 'Scans Waiting To Be Sent' : 'Scans Held On This Device'}</span>
             <span style={styles.receiptsWaitingCount}>{heldScans.length}</span>
@@ -230,13 +232,14 @@ export default function DashboardSection({
         </div>
       )}
 
-      {/* Active Trip Featured Banner */}
+      {/* Active Trip Featured Banner (no nested buttons: summary link and + Add Entry are siblings) */}
       {(() => {
         const activeTrip = trips.find(t => t.status === 'active' && t.trip_type !== 'series');
         if (!activeTrip) return null;
         const dayLabel = tripDayLabel(activeTrip.start_date);
         return (
-          <div
+          <section
+            aria-label={`Active Trip: ${activeTrip.name}`}
             style={{
               background: 'linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(59,130,246,0.08) 100%)',
               border: '2px solid rgba(16,185,129,0.3)',
@@ -246,45 +249,57 @@ export default function DashboardSection({
               display: 'flex',
               alignItems: 'center',
               gap: 14,
-              cursor: 'pointer',
-              touchAction: 'manipulation',
               minHeight: 44,
             }}
-            role="button"
-            tabIndex={0}
-            onClick={() => { haptic('light'); goToSection('trips'); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToSection('trips'); } }}
           >
-            <div style={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              background: '#10b981',
-              boxShadow: '0 0 8px rgba(16,185,129,0.6)',
-              flexShrink: 0,
-              animation: 'metalGlow 2s infinite',
-            }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 2 }}>
-                {activeTrip.name}
-              </div>
-              <div style={{ fontSize: 14, color: '#94a3b8' }}>
-                {activeTrip.location_name && `${activeTrip.location_name} · `}
-                {dayLabel} · {activeTrip.sessionCount || 0} Sessions
-              </div>
-            </div>
-            <div style={{ textAlign: 'right', flexShrink: 0 }}>
-              <div style={{
-                fontSize: 16,
-                fontWeight: 700,
-                color: (activeTrip.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
-              }}>
-                {formatCurrencyWithSign(activeTrip.totalNet || 0, preferences.currencyEUR)}
-              </div>
-            </div>
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); haptic('light'); handleLogClick(); }}
+              onClick={() => { haptic('light'); goToSection('trips'); }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                textAlign: 'left',
+                cursor: 'pointer',
+                touchAction: 'manipulation',
+              }}
+            >
+              <div aria-hidden="true" style={{
+                width: 10,
+                height: 10,
+                borderRadius: '50%',
+                background: '#10b981',
+                boxShadow: '0 0 8px rgba(16,185,129,0.6)',
+                flexShrink: 0,
+                animation: 'metalGlow 2s infinite',
+              }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 2 }}>
+                  {activeTrip.name}
+                </div>
+                <div style={{ fontSize: 14, color: '#94a3b8' }}>
+                  {activeTrip.location_name && `${activeTrip.location_name} · `}
+                  {dayLabel} · {activeTrip.sessionCount || 0} Sessions
+                </div>
+              </div>
+              <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                <div style={{
+                  fontSize: 16,
+                  fontWeight: 700,
+                  color: (activeTrip.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                }}>
+                  {formatCurrencyWithSign(activeTrip.totalNet || 0, preferences.currencyEUR)}
+                </div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => { haptic('light'); handleLogClick(); }}
               style={{
                 background: '#3b82f6',
                 color: '#fff',
@@ -300,15 +315,16 @@ export default function DashboardSection({
             >
               + Add Entry
             </button>
-          </div>
+          </section>
         );
       })()}
 
-      {/* Active Series Featured Banner */}
+      {/* Active Series Featured Banner (no nested buttons) */}
       {activeSeries && (() => {
         const dayLabel = tripDayLabel(activeSeries.start_date);
         return (
-          <div
+          <section
+            aria-label={`Active Series: ${activeSeries.name}`}
             style={{
               background: 'linear-gradient(135deg, rgba(59,130,246,0.12) 0%, rgba(169, 198, 230,0.08) 100%)',
               border: '2px solid rgba(59,130,246,0.3)',
@@ -318,45 +334,57 @@ export default function DashboardSection({
               display: 'flex',
               alignItems: 'center',
               gap: 14,
-              cursor: 'pointer',
-              touchAction: 'manipulation',
               minHeight: 44,
             }}
-            role="button"
-            tabIndex={0}
-            onClick={() => { haptic('light'); goToSection('series'); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToSection('series'); } }}
           >
-            <div style={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              background: '#3b82f6',
-              boxShadow: '0 0 8px rgba(59,130,246,0.6)',
-              flexShrink: 0,
-              animation: 'metalGlow 2s infinite',
-            }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 2 }}>
-                {activeSeries.name}
-              </div>
-              <div style={{ fontSize: 14, color: '#94a3b8' }}>
-                {activeSeries.location_name && `${activeSeries.location_name} · `}
-                {dayLabel} · {activeSeries.sessionCount || 0} Sessions
-              </div>
-            </div>
-            <div style={{ textAlign: 'right', flexShrink: 0 }}>
-              <div style={{
-                fontSize: 16,
-                fontWeight: 700,
-                color: (activeSeries.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
-              }}>
-                {formatCurrencyWithSign(activeSeries.totalNet || 0, preferences.currencyEUR)}
-              </div>
-            </div>
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); haptic('light'); goToSection('series'); }}
+              onClick={() => { haptic('light'); goToSection('series'); }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                textAlign: 'left',
+                cursor: 'pointer',
+                touchAction: 'manipulation',
+              }}
+            >
+              <div aria-hidden="true" style={{
+                width: 10,
+                height: 10,
+                borderRadius: '50%',
+                background: '#3b82f6',
+                boxShadow: '0 0 8px rgba(59,130,246,0.6)',
+                flexShrink: 0,
+                animation: 'metalGlow 2s infinite',
+              }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 2 }}>
+                  {activeSeries.name}
+                </div>
+                <div style={{ fontSize: 14, color: '#94a3b8' }}>
+                  {activeSeries.location_name && `${activeSeries.location_name} · `}
+                  {dayLabel} · {activeSeries.sessionCount || 0} Sessions
+                </div>
+              </div>
+              <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                <div style={{
+                  fontSize: 16,
+                  fontWeight: 700,
+                  color: (activeSeries.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                }}>
+                  {formatCurrencyWithSign(activeSeries.totalNet || 0, preferences.currencyEUR)}
+                </div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => { haptic('light'); goToSection('series'); }}
               style={{
                 background: '#4795f3',
                 color: '#fff',
@@ -372,7 +400,7 @@ export default function DashboardSection({
             >
               View Series
             </button>
-          </div>
+          </section>
         );
       })()}
 
@@ -415,7 +443,7 @@ export default function DashboardSection({
       <div className={`sd-panel ${layout.dashboard}`}>
 
         {/* Stats Cards */}
-        <div className="bankroll-stats-grid" data-tutorial="stats" style={styles.statsGrid}>
+        <div role="region" aria-label="Bankroll Summary" className="bankroll-stats-grid" data-tutorial="stats" style={styles.statsGrid}>
           <StatCard
             title="Bankroll Balance"
             value={stats ? formatCurrency(stats.totalBankroll, preferences.currencyEUR) : '-'}
@@ -444,7 +472,7 @@ export default function DashboardSection({
         {/* Filters Row. Two columns at phone width (bankroll.css),
             so the right column's menus open leftward to stay on
             a 375px screen. */}
-        <div className="bankroll-filters-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 12 }}>
+        <div role="group" aria-label="Dashboard Filters" className="bankroll-filters-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 12 }}>
           <BankrollFilterMenu
             label="Location"
             buttonText={selectedLocationName}
@@ -606,6 +634,7 @@ export default function DashboardSection({
             className="bankroll-modal"
             role="dialog"
             aria-modal="true"
+            aria-labelledby="bankroll-all-entries-title"
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
@@ -629,7 +658,7 @@ export default function DashboardSection({
               borderBottom: '1px solid rgba(255,255,255,0.08)',
               flexShrink: 0,
             }}>
-              <h2 style={{ fontSize: 18, fontWeight: 700, color: '#fff', margin: 0 }}>Recent Activity</h2>
+              <h2 id="bankroll-all-entries-title" style={{ fontSize: 18, fontWeight: 700, color: '#fff', margin: 0 }}>Recent Activity</h2>
               <button
                 type="button"
                 aria-label="Close"

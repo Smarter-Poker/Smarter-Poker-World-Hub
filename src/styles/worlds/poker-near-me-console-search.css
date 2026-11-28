@@ -462,9 +462,9 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-result__place 
   text-overflow: ellipsis;
 }
 
-/* Logo holders: a logo or a short code sits in the painted utility well; a
+/* Logo holders: a logo or a short code sits in a chrome well; a
    missing logo is replaced by one complete painted pictogram, never a holder
-   inside a holder. The utility well's face is centred at 47.5% of its height. */
+   inside a holder. The chrome well face is centred on the holder. */
 body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder {
   position: relative;
   display: grid;
@@ -476,7 +476,10 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder {
 }
 
 body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder:not(.pnc-icon) {
-  background: transparent url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
 }
 
 body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder img {
