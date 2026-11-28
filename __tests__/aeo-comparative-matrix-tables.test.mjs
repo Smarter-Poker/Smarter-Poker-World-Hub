@@ -10,13 +10,14 @@ test('series/[id].js event table uses semantic caption and col scopes', async ()
   assert.ok(content.includes('<th scope="col"'), 'Must have th with col scope');
 });
 
-test('venues/[id].js amenities matrix table uses semantic caption and scopes', async () => {
+test('venues/[id].js carries no amenities matrix that repeats Quick Facts', async () => {
+  // 2026-11-28: the four-row matrix repeated the fact grid's hours, phone and
+  // tournaments and stated claims the record did not support ("Verified"
+  // for any phone, "Daily Or Weekly Tournament Schedule" with nothing
+  // listed). Its one distinct fact, the table count, is a Quick Facts row.
   const content = await fs.readFile('pages/hub/venues/[id].js', 'utf8');
-
-  assert.ok(content.includes('<table className="venue-amenities-table"'), 'Must contain venue amenities table');
-  assert.ok(content.includes('<caption className="sr-only">'), 'Must contain accessible caption for amenities');
-  assert.ok(content.includes('<th scope="col"'), 'Must have column header scope');
-  assert.ok(content.includes('<th scope="row"'), 'Must have row header scope');
+  assert.ok(!content.includes('venue-amenities-table'), 'the duplicated amenities matrix is gone');
+  assert.ok(content.includes('<dt className="info-label">Poker Tables</dt>'), 'the table count lives in Quick Facts');
 });
 
 test('venues/[id].js daily tournaments matrix table uses semantic caption and scopes', async () => {

@@ -34,11 +34,10 @@ export default function TournamentRegisterPage() {
 
   // Fetch tournament
   useEffect(() => {
-
-  if (!router.isReady) return null;
+    if (!router.isReady) return;
 
     if (id) fetchTournament();
-  }, [id]);
+  }, [router.isReady, id]);
   // Realtime listener - live updates for tournament/[id]/register.js
   useEffect(() => {
     if (!id) return;
@@ -204,11 +203,23 @@ export default function TournamentRegisterPage() {
 
   if (!tournament) {
     return (
-      <div className="min-h-screen bg-[#0B1426] flex items-center justify-center p-4">
-        <div className="text-center">
+      <div className="cmd-page">
+        <header className="cmd-header-full text-white">
+          <div className="max-w-lg mx-auto px-4 py-4 sm:py-5">
+            <div className="flex items-center gap-3">
+              <div className="cmd-icon-box w-11 h-11 flex items-center justify-center shrink-0">
+                <Trophy className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h1>Tournament Registration</h1>
+              </div>
+            </div>
+          </div>
+        </header>
+        <main className="max-w-lg mx-auto px-4 py-12 text-center">
           <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-4" />
-          <h1 className="text-xl font-semibold text-white">Tournament Not Found</h1>
-        </div>
+          <h2 className="text-xl font-semibold text-white">Tournament Not Found</h2>
+        </main>
       </div>
     );
   }

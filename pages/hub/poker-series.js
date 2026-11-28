@@ -1493,6 +1493,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     }
                     .tours-search-bar-input {
                         flex: 1;
+                        padding-left: 10px;
                         background: transparent;
                         border: none !important;
                         color: #e2e8f0;

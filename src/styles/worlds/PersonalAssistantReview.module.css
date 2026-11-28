@@ -333,52 +333,56 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.62), 0 1px 2px rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(15, 23, 42, 0.24);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.56), 0 1px 2px rgba(0, 0, 0, 0.42);
   overflow: hidden;
   box-sizing: border-box;
   vertical-align: middle;
 }
 
 .arenaCardXs {
-  width: 28px;
-  height: 39px;
+  width: 30px;
+  height: 42px;
   border-radius: 4px;
 }
 
 .arenaCardSm {
-  width: 34px;
-  height: 47px;
-  border-radius: 4px;
-}
-
-.arenaCardMd {
   width: 40px;
   height: 56px;
   border-radius: 5px;
 }
 
-.arenaCardLg {
-  width: 48px;
-  height: 67px;
+.arenaCardMd {
+  width: 45px;
+  height: 63px;
   border-radius: 6px;
 }
 
+.arenaCardLg {
+  width: 55px;
+  height: 77px;
+  border-radius: 7px;
+}
+
 .arenaCardOverlap {
-  margin-left: -8px;
+  margin-left: -6px;
 }
 
 .arenaCardOverlapTight {
-  margin-left: -13px;
+  margin-left: -10px;
 }
 
 .arenaCardImg {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: #ffffff;
   display: block;
+  image-rendering: auto;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
   pointer-events: none;
   user-select: none;
 }

@@ -77,15 +77,17 @@ body {
     line-height: 1.6;
 }
 
-/* Crisp image rendering for icons and UI elements */
+/* Smooth anti-aliased image rendering globally.
+   NEVER apply `image-rendering: crisp-edges` or `-webkit-optimize-contrast`
+   globally to `img` or `svg`: browsers switch to nearest-neighbor downscaling,
+   shredding high-res playing cards (360x504) and illustrations into jagged pixels.
+   Guarded permanently by __tests__/no-crisp-edges-image-degradation.law.test.mjs. */
 img,
 svg,
 .icon {
-    image-rendering: -webkit-optimize-contrast;
-    image-rendering: crisp-edges;
+    image-rendering: auto;
 }
 
-/* Photo images should use smooth rendering */
 img[data-type="photo"],
 .photo-image {
     image-rendering: auto;

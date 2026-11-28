@@ -369,7 +369,7 @@ test('the Search plate flows under the well on phones and is a real 44px target'
   const src = read(SEARCH);
   assert.doesNotMatch(css, /bottom:\s*-52px/);
   assert.doesNotMatch(css, /\.gso-console-submit\s*\{[^}]*position:\s*absolute/);
-  assert.match(css, /@media \(max-width: 600px\) \{[\s\S]*?\.gso-console-header \{[\s\S]*?grid-template-columns: 48px minmax\(0, 1fr\);[\s\S]*?\.gso-console-submit \{\s*grid-column: 2;\s*justify-self: end;/);
+  assert.match(css, /@media \(max-width: 600px\) \{[\s\S]*?\.gso-console-header \{[\s\S]*?grid-template-columns: auto minmax\(0, 1fr\);[\s\S]*?\.gso-console-submit \{\s*grid-column: 2;\s*justify-self: end;/);
   assert.match(css, /\.gso-console-submit \{[^}]*height: 44px;[^}]*min-height: 44px;/);
   // Rendered in DOM order after the field; disabled (steel plate) for an empty query.
   assert.match(src, /<\/form>\s*\{\/\*[\s\S]*?\*\/\}\s*<button type="button" className="gso-console-submit" onClick=\{handleSubmit\} disabled=\{!localQuery\.trim\(\) && !savedSearchRef\.current\}>/);
@@ -412,9 +412,10 @@ test('search stylesheet is scoped, painted, hover-free and beats the legacy comm
   const css = read(SEARCH_CSS);
   assert.doesNotMatch(css, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
   assert.doesNotMatch(css, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
-  for (const art of ['chrome-row.webp', 'chrome-active-v2.webp', 'utility-well.webp']) {
+  for (const art of ['chrome-row.webp', 'chrome-active-v2.webp']) {
     assert.match(css, new RegExp(art.replace('.', '\\.')));
   }
+  assert.doesNotMatch(css, /utility-well/, 'logo holders are chrome wells, not the retired painted utility well (2026-11-28)');
   // Every rule targets the overlay through its dialog scope (0,3,1 or more).
   const selectors = [...css.matchAll(/^([^@\s/}][^{]*)\{/gm)].map((m) => m[1].trim())
     .filter((s) => !/^(from|to|\d+%)/.test(s));
