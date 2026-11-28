@@ -40,7 +40,8 @@ test('merch keeps its existing catalog layout, photography, and purchase wiring'
   assert.match(MERCH, /onToggleWishlist\(product\)/);
   assert.match(MERCH, /onAddToCart\(product, variant, clampedQty\)/);
   assert.match(MERCH, /onBuyCard\(product, variant, clampedQty\)/);
-  assert.match(MERCH, /onBuyDiamonds\(product, variant, clampedQty\)/);
+  assert.match(MERCH, /Diamonds Cannot Buy Merchandise/);
+  assert.doesNotMatch(MERCH, /onBuyDiamonds\(product, variant, clampedQty\)/);
   assert.match(
     MERCH,
     /href=\{`\/hub\/merch-store\/\$\{encodeURIComponent\(product\.catalogId \|\| product\.key\)\}`\}/
@@ -55,7 +56,7 @@ test('merch replaces floating generic icons with restrained retail controls', ()
     MERCH,
     /className=\{`\$\{merchStyles\.actionControl\} \$\{merchStyles\.actionPrimary\}`\}/
   );
-  assert.match(
+  assert.doesNotMatch(
     MERCH,
     /className=\{`\$\{merchStyles\.actionControl\} \$\{merchStyles\.actionDiamond\}`\}/
   );

@@ -75,6 +75,21 @@ export function cashValueRedemptionKind(row) {
   return '';
 }
 
+/** Physical merchandise is no longer sold for Diamonds. Card checkout is separate. */
+export function diamondMerchPurchasesClosed() {
+  return true;
+}
+
+export function diamondMerchPurchaseRefusal(accountId) {
+  const body = {
+    success: false,
+    code: 'DIAMOND_MERCH_DISABLED',
+    error: 'Diamonds Cannot Buy Physical Merchandise. They Are Play-Money With No Cash Value.',
+  };
+  if (accountId) body.accountId = accountId;
+  return body;
+}
+
 /** API body for a refused redemption. Null when the row is an ordinary in-platform item. */
 export function cashValueRedemptionRefusal(row) {
   const kind = cashValueRedemptionKind(row);

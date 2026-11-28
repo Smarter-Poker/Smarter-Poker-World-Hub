@@ -49,8 +49,9 @@ test('marketplace account pages share same-surface navigation and accessible cas
   assert.match(SHELL_CSS, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
-test('cart merchandise checkout supports card and diamonds with shipping and stable request IDs', () => {
-  assert.match(CART, /Pay With Diamonds/);
+test('cart merchandise checkout is card only, with shipping and stable request IDs', () => {
+  assert.match(CART, /Diamonds Cannot Buy Merchandise/);
+  assert.doesNotMatch(CART, /aria-label="Pay With Diamonds"/);
   assert.match(CART, /<MerchPurchaseDialog/);
   assert.match(CART, /requiresShipping: true/);
   assert.match(CART, /balance=\{diamondBalance\}/);

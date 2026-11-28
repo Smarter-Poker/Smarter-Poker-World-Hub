@@ -9,7 +9,11 @@ import {
   exactJsonValueMatches,
   merchandiseDiamondOfferConfirmation,
 } from '../../../src/lib/store/verifiedCheckoutUrl.mjs';
-import { cashValueRedemptionRefusal } from '../../../src/lib/store/cashValueDiamondRedemption.mjs';
+import {
+  cashValueRedemptionRefusal,
+  diamondMerchPurchaseRefusal,
+  diamondMerchPurchasesClosed,
+} from '../../../src/lib/store/cashValueDiamondRedemption.mjs';
 
 const {
   requireEmailVerified,
@@ -285,6 +289,11 @@ export default async function handler(req, res) {
     const { user, error: authError } = await getServerUserWithFallback(req, supabase);
     if (authError || !user?.id) {
       return res.status(401).json({ success: false, error: 'Invalid session' });
+    }
+    // Closed before any catalog read or wallet RPC. The processing merchandise
+    // order that already exists is not touched by this refusal.
+    if (diamondMerchPurchasesClosed()) {
+      return res.status(403).json(diamondMerchPurchaseRefusal(user.id));
     }
     let emailGate = requireEmailVerified(user);
     if (!emailGate.ok && typeof user.email_confirmed_at === 'undefined') {

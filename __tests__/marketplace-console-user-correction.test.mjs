@@ -531,10 +531,8 @@ test('cart controls keep accessible commerce wiring in restrained readable contr
     cart,
     /const handlePaymentChoiceKeyDown = \(event\) => \{[\s\S]*?ArrowLeft[\s\S]*?ArrowRight[\s\S]*?ArrowUp[\s\S]*?ArrowDown[\s\S]*?Home[\s\S]*?End[\s\S]*?querySelectorAll\('\[role="radio"\]:not\(:disabled\)'\)[\s\S]*?choices\[nextIndex\]\.click\(\)[\s\S]*?choices\[nextIndex\]\.focus\(\)/
   );
-  assert.match(
-    paymentSource,
-    /role="radio"[\s\S]*?aria-checked=\{usingDiamonds\}[\s\S]*?tabIndex=\{usingDiamonds \? 0 : -1\}[\s\S]*?onClick=\{\(\) => setPayWithDiamonds\(true\)\}/
-  );
+  assert.match(paymentSource, /Diamonds Cannot Buy Merchandise\. Pay With Card\./);
+  assert.doesNotMatch(paymentSource, /aria-label="Pay With Diamonds"/);
   assert.match(
     paymentSource,
     /role="radio"[\s\S]*?aria-checked=\{!usingDiamonds\}[\s\S]*?tabIndex=\{!usingDiamonds \? 0 : -1\}[\s\S]*?onClick=\{\(\) => setPayWithDiamonds\(false\)\}/
@@ -565,7 +563,6 @@ test('cart controls keep accessible commerce wiring in restrained readable contr
     'Browse Store',
     'Clear Cart',
     'Payment Method',
-    'Pay With Diamonds',
     'Pay With Card',
     'Continue Shopping',
     'Less',

@@ -441,7 +441,7 @@ function GamingSection() {
             </p>
             <ul style={styles.list}>
                 <li>Have No Cash Value And Cannot Be Exchanged For Cash</li>
-                <li>Cannot Be Redeemed For Retailer Gift Cards, Cash-Out Prizes, Or Tournament Buy-Ins</li>
+                <li>Cannot Be Redeemed For Retailer Gift Cards, Cash-Out Prizes, Tournament Buy-Ins, Or Physical Merchandise</li>
                 <li>Can Be Transferred Between Users. A Transfer Is Not A Sale And Is Not A Purchase For Cash</li>
                 <li>Cannot Be Sold Or Bought Between Users For Money</li>
                 <li>May Be Forfeited Upon Account Termination For Terms Violations</li>

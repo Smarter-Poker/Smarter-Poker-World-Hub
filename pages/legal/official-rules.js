@@ -68,8 +68,8 @@ export default function OfficialRules() {
                             <h2 style={styles.heading}>3. How Diamonds Are Used</h2>
                             <p style={styles.paragraph}>
                                 Diamonds Can Be Earned Through Ordinary Platform Activity And Spent On In-Platform
-                                Features Such As Training, Cosmetics, And Club Shop Items The Platform Actually Offers.
-                                None Of Those Uses Is A Wager, And None Of Them Pays Cash.
+                                Features Such As Training, Cosmetics, Club Shop Items, And VIP. They Cannot Buy
+                                Physical Merchandise. None Of Those Uses Is A Wager, And None Of Them Pays Cash.
                             </p>
                             <p style={styles.paragraph}>
                                 There Is No Mail-In Entry, No Alternative Method Of Entry, And No Prize Drawing.

@@ -222,7 +222,7 @@ export const COMPARE_PAGES = [
             ['pokerbrosAppStore', 'pppokerGooglePlay', 'clubggSite', 'supremaGooglePlay', 'xpokerAppStore']
           ),
           p(
-            'These Listings Do Not Describe How Individual Clubs Run Their Chips, And This Page Makes No Claim About It. Smarter.Poker Is Plain About Its Own Product: There Is No Real-Money Gambling, Club Chips Have No Cash Value, And Diamonds Are A Promotional Rewards Currency.',
+            'These Listings Do Not Describe How Individual Clubs Run Their Chips, And This Page Makes No Claim About It. Smarter.Poker Is Plain About Its Own Product: There Is No Real-Money Gambling, Club Chips Have No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.',
             ['spHome']
           ),
         ],
@@ -303,7 +303,7 @@ export const COMPARE_PAGES = [
         heading: 'Money',
         paragraphs: [
           p('The PokerBros App Store Listing Says Its Chips Have No Monetary Value And Are Non Redeemable, And That Using The App For Real Money Violates Its Terms.', ['pokerbrosAppStore']),
-          p('On Smarter.Poker There Is No Real-Money Gambling. Club Chips Are Play Credits With No Cash Value, And Diamonds Are A Promotional Rewards Currency.', ['spHome']),
+          p('On Smarter.Poker There Is No Real-Money Gambling. Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.', ['spHome']),
         ],
       },
     ],
@@ -355,7 +355,7 @@ export const COMPARE_PAGES = [
         heading: 'Money',
         paragraphs: [
           p('The PPPoker Google Play Listing Says The Game Does Not Offer Real-Money Gambling Or A Chance To Win Real Money.', ['pppokerGooglePlay']),
-          p('On Smarter.Poker There Is No Real-Money Gambling. Club Chips Are Play Credits With No Cash Value, And Diamonds Are A Promotional Rewards Currency.', ['spHome']),
+          p('On Smarter.Poker There Is No Real-Money Gambling. Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.', ['spHome']),
         ],
       },
     ],
@@ -407,7 +407,7 @@ export const COMPARE_PAGES = [
         heading: 'Money',
         paragraphs: [
           p('The ClubGG Site Says Tournament Tickets Have No Monetary Value, And Google Play Rates The App For Simulated Gambling.', ['clubggSite', 'clubggGooglePlay']),
-          p('On Smarter.Poker There Is No Real-Money Gambling. Club Chips Are Play Credits With No Cash Value, And Diamonds Are A Promotional Rewards Currency.', ['spHome']),
+          p('On Smarter.Poker There Is No Real-Money Gambling. Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.', ['spHome']),
         ],
       },
     ],
@@ -459,7 +459,7 @@ export const COMPARE_PAGES = [
         heading: 'Money',
         paragraphs: [
           p('EasyPoker Says It Has No Real Money Play, No Cash Prizes And No Chips To Buy, And Pokerrrr 2 Says It Does Not Offer Real-Money Gambling. PokerNews Reports That PokerStars Home Games Can Be Played For Play Money Or Real Money.', ['easypokerSite', 'pokerrrrAppStore', 'pokernewsHomeGamesGuide']),
-          p('On Smarter.Poker There Is No Real-Money Gambling. Club Chips Are Play Credits With No Cash Value, And Diamonds Are A Promotional Rewards Currency.', ['spHome']),
+          p('On Smarter.Poker There Is No Real-Money Gambling. Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.', ['spHome']),
         ],
       },
     ],
