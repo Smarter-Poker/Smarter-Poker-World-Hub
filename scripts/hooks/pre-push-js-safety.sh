@@ -140,8 +140,16 @@ for file in $JS_FILES; do
         # Check if the hook is actually called (hookName( or hookName< for TypeScript generics)
         CALL_COUNT=$(grep -cE "${hook}\s*[<(]" "$file" 2>/dev/null | tail -1)
         CALL_COUNT=${CALL_COUNT:-0}
+        # A hook passed on as a value is used too: the SSR-safe alias
+        #   const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+        # calls useLayoutEffect through the alias. Count whole-word references on
+        # lines that are neither the import nor a comment (2026-11-28: six store
+        # pages were flagged "NEVER CALLED" for exactly this, and removing the
+        # import would have broken them).
+        REF_COUNT=$(grep -vE '^[[:space:]]*(import[[:space:]]|//|/?\*)' "$file" 2>/dev/null | grep -cw "${hook}" | tail -1)
+        REF_COUNT=${REF_COUNT:-0}
 
-        if [ "$CALL_COUNT" -eq 0 ]; then
+        if [ "$CALL_COUNT" -eq 0 ] && [ "$REF_COUNT" -eq 0 ]; then
             echo -e "${YELLOW}  ⚠ WARNING: ${file}${NC}"
             echo -e "    Hook '${hook}' is imported but NEVER CALLED."
             echo "    This can cause ReferenceErrors during SSG. Please clean up unused imports."
@@ -303,7 +311,14 @@ for file in $JS_FILES; do
     echo "$file" | grep -qE '^pages/api/' && continue
 
     # Check if file has fetch calls to /api/
-    HAS_FETCH=$(grep -c "fetch('/api/\|fetch(\"/api/\|fetch(\`/api/" "$file" 2>/dev/null)
+    # A fetch whose line, or the line just above it, carries a "public-api:"
+    # note calls a route that needs no token on purpose (the note says why);
+    # it is not counted.
+    HAS_FETCH=$(awk '
+        /fetch\(.\/api\// { if (prev !~ /public-api:/ && $0 !~ /public-api:/) n++ }
+        { prev = $0 }
+        END { print n + 0 }' "$file" 2>/dev/null)
+    HAS_FETCH=${HAS_FETCH:-0}
     if [ "$HAS_FETCH" -gt 0 ]; then
         # Check if file imports getAccessToken or authedFetch
         HAS_AUTH=$(grep -c "getAccessToken\|authedFetch\|Authorization.*Bearer" "$file" 2>/dev/null)

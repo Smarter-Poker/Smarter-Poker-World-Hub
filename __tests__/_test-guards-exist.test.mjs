@@ -1070,6 +1070,7 @@ import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
 import './the-build-compiles-in-a-worker.law.test.mjs';
 import './bankroll-chart-ticks-in-display-currency.test.mjs';
+import './repo-traps-stay-fixed.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

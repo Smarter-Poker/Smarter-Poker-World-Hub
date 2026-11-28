@@ -19,7 +19,7 @@
  *
  * Registry: this repo has no docs/LAWS.md (see horses-phase4 law header).
  */
-import { test } from 'node:test';
+import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -40,13 +40,42 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Minimal browser globals: no document (prompt short-circuits to onGo),
 // a localStorage that holds a session, a sessionStorage.
+//
+// They are installed before EACH test and the previous values put back after,
+// never once at module load. In the CI bundle (_test-guards-exist imports
+// every test file) all modules evaluate first and the tests run afterwards,
+// so a load-time assignment here was overwritten by later files' own
+// localStorage, and a jsdom `document` left behind by another file sent the
+// revoked prompt down the DOM/timer path. LAW 1 and LAW 3 then failed only in
+// the bundle (2026-11-28).
 const store = new Map();
-globalThis.localStorage = {
-  getItem: (k) => (store.has(k) ? store.get(k) : null),
-  setItem: (k, v) => store.set(k, String(v)),
-  removeItem: (k) => store.delete(k),
+const BROWSER_GLOBALS = {
+  localStorage: {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  },
+  sessionStorage: { setItem() {}, getItem: () => null },
+  document: undefined,
 };
-globalThis.sessionStorage = { setItem() {}, getItem: () => null };
+let savedGlobals = null;
+beforeEach(() => {
+  savedGlobals = {};
+  for (const [name, value] of Object.entries(BROWSER_GLOBALS)) {
+    savedGlobals[name] = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, writable: true, configurable: true, enumerable: true });
+  }
+  store.clear();
+  _resetForTests();
+});
+afterEach(() => {
+  for (const [name, descriptor] of Object.entries(savedGlobals || {})) {
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+    else delete globalThis[name];
+  }
+  savedGlobals = null;
+  _resetForTests();
+});
 
 function auth({ user, refresh, signOut } = {}) {
   const calls = { signOut: [] };

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { makeScratchDir, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 function reserveFreePort() {
   return new Promise((resolve, reject) => {
@@ -26,18 +26,14 @@ const migration = read('supabase/migrations/20261018134229_signup_auth_uses_cano
 
 test('native signup skips occupied numbers, creates dependent rows, and preserves eligibility under concurrent signups', async () => {
   assert.ok(bindir, 'PostgreSQL binaries are required, never skip this regression');
-  const darwinFallback = existsSync('/Volumes/SmarterWork/agent-work/digest-fixes-01a14f3d')
-    ? '/Volumes/SmarterWork/agent-work/digest-fixes-01a14f3d'
-    : (existsSync('/Volumes/SmarterWork/agent-work') ? '/Volumes/SmarterWork/agent-work' : tmpdir());
-  const base = process.env.AGENT_TEST_ROOT || (process.platform === 'darwin' ? darwinFallback : tmpdir());
-  const scratch = mkdtempSync(join(base, 'signup-pg-'));
+  const scratch = makeScratchDir('signup-pg-', 'AGENT_TEST_ROOT');
   const port = await reserveFreePort();
   const args = ['-X', '-h', '127.0.0.1', '-p', String(port), '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'];
   const sql = input => execFileSync(join(bindir, 'psql'), args, { input, encoding: 'utf8', stdio: ['pipe','pipe','pipe'] }).trim();
   let started = false;
   try {
     execFileSync(join(bindir, 'initdb'), ['-D', join(scratch, 'data'), '-A', 'trust', '-U', process.env.USER || 'runner', '--no-locale'], { stdio:'pipe' });
-    execFileSync(join(bindir, 'pg_ctl'), ['-D', join(scratch, 'data'), '-l', join(scratch, 'server.log'), '-o', `-h 127.0.0.1 -k ${scratch} -p ${port}`, '-w', 'start'], { stdio:'pipe' });
+    execFileSync(join(bindir, 'pg_ctl'), ['-D', join(scratch, 'data'), '-l', join(scratch, 'server.log'), '-o', `-h 127.0.0.1 -k ${scratch} -p ${port}`, '-w', 'start'], { stdio:'pipe', env: postgresEnv() });
     started = true;
     sql(`CREATE SCHEMA auth;
       CREATE TABLE auth.users(id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb DEFAULT '{}');
