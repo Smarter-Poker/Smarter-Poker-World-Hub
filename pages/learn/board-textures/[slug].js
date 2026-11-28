@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   BOARD_TEXTURES,
   BOARD_TEXTURES_AS_OF,
@@ -307,6 +308,12 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
             ))}
           </div>
         </section>
+        <SmarterLearnBridgeCard
+          clusterType="board-textures"
+          slug={texture.slug}
+          label={texture.name || texture.h1}
+          redirectPath={canonicalPath}
+        />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-board-texture-${texture.slug}`}
