@@ -232,25 +232,26 @@ for (const size of WIDTHS) {
         await expectSmarterDesign(page, `${sub} signed out`);
       }
 
-      const games: Array<[RegExp, RegExp]> = [
-        [/^Speed Drill/, /^Start Speed Drill/],
-        [/^Pressure/, /^Start Pressure Cooker/],
-        [/^Pattern/, /^Start Pattern Recognition/],
-        [/^Mixed/, /^Start Mixed Trainer/],
-        [/^Spot Trainer/, /^Start Spot Trainer/],
-        [/^Local VS/, /^Start Local VS Practice/],
+      // Clicking any of the 7 visual mode cards opens that game/trainer directly
+      // without requiring a secondary preview card click on the menu.
+      const games: Array<RegExp> = [
+        /^Range/,
+        /^Speed Drill/,
+        /^Pressure/,
+        /^Pattern/,
+        /^Mixed/,
+        /^Spot Trainer/,
+        /^Local VS/,
       ];
-      for (const [mode, start] of games) {
+      for (const mode of games) {
         await open(page, '/hub/preflop-charts');
-        await page.getByRole('button', { name: mode }).first().click();
-        const launch = page.getByRole('button', { name: start }).first();
-        await expect(launch, `${mode} offers its start control`).toBeVisible();
-        await launch.click();
-        // The game screen replaces the menu: its launch control is gone and
-        // the screen offers its own first control.
-        await expect(page.getByRole('button', { name: start })).toHaveCount(0, { timeout: 15000 });
+        const card = page.getByRole('button', { name: mode }).first();
+        await expect(card, `${mode} card is visible on the menu`).toBeVisible();
+        await card.click();
+        // The game or trainer screen replaces the menu immediately in one click.
+        await expect(page.getByRole('button', { name: /^Speed Drill/ })).toHaveCount(0, { timeout: 15000 });
         await expect(page.getByRole('button').first()).toBeVisible();
-        await expectSmarterDesign(page, `${mode} intro`);
+        await expectSmarterDesign(page, `${mode} direct launch`);
       }
     });
 

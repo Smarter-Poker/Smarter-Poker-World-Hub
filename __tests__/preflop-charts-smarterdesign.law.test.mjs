@@ -206,8 +206,9 @@ test('visual and UX overhaul: bespoke mode art, centered Jarvis emblem, no rotat
     );
   }
   assert.doesNotMatch(PAGE, /<m\.Icon\s+size=\{23\}/, 'mode cards use bespoke artwork instead of wireframe icons');
-  assert.doesNotMatch(PAGE, /<launchCard\.Icon\b/, 'launch card uses bespoke hero artwork instead of a wireframe icon');
-  assert.match(PAGE, /className="preflop-launch-hero"/, 'launch card renders full-bleed hero media');
+  assert.doesNotMatch(PAGE, /<launchCard\.Icon\b/, 'no generic launch card wireframe icon');
+  assert.doesNotMatch(PAGE, /className="preflop-launch-card"/, 'clicking any of the 7 mode cards launches directly with no secondary preview card');
+  assert.match(PAGE, /onClick=\{\(\) => openTrainingMode\(m\.key\)\}/, 'each mode image card invokes direct launch handler');
   assert.match(LAYER, /\.preflop-mode-card\.is-featured\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/, 'featured Range card spans full width to avoid an orphan card');
   assert.match(LAYER, /\.preflop-jarvis-medallion img\s*\{[^}]*object-fit:\s*cover/, 'Jarvis emblem fills its circular chrome frame cleanly');
   assert.doesNotMatch(LAYER, /translate\(-16%,\s*-18%\)/, 'broken Jarvis offset transform stays retired');

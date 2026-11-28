@@ -84,7 +84,7 @@ test('every remaining network mutation is guarded and every mode pick has a hapt
     /(?:recordSession|checkAndUnlock|updateLeaderboard|completeChallenge|processGameResult)\s*\(/,
     'locally graded results cannot reach retired persistence services',
   );
-  assert.match(src, /haptic\('light'\);\s*setGameType\(m\.key\);/, 'mode card haptic');
+  assert.match(src, /const openTrainingMode = \(modeKey\) => \{\s*haptic\('medium'\);/, 'mode card haptic');
   assert.match(src, /const handleStrokeStart = useCallback[\s\S]*?haptic\('light'\);/, 'one haptic per stroke');
   assert.match(src, /haptic\('success'\)/, 'pass haptic');
 });
