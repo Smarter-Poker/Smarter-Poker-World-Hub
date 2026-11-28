@@ -11,9 +11,15 @@
 // `performed_by`; the reads here ask for the player's own wallet legs only:
 //   cash:        player_wallet -> table_stack      (buyin, addon, rebuy)
 //                table_stack   -> player_wallet    (table_cashout, refund,
-//                                                   player_funding, cashout)
+//                                                   player_funding, cashout,
+//                                                   bbj_payout for departed seats)
+//                bbj_pool      -> player_wallet    (bbj_payout direct to wallet)
 //   tournaments: player_wallet -> prize_liability  (tournament_buyin, rebuy, addon)
+//                escrow        -> prize_liability  (ticket_redeem via performed_by)
 //                prize_liability -> player_wallet  (tournament_prize, bounty, refund)
+//   satellite tickets: tournament_tickets where holder_id = user and
+//                source_satellite_id is set (credits the satellite prize value
+//                so satellite win + ticket entry conserve chips to the cent).
 // `session_history` exists too, but the Club Arena browser writes it, fire and
 // forget, only for sittings with a played hand, so it is the weaker witness.
 //
@@ -69,8 +75,12 @@ export const ID_BATCH = 100;
 
 export const CASH_IN = Object.freeze({ from: 'player_wallet', to: 'table_stack' });
 export const CASH_OUT = Object.freeze({ from: 'table_stack', to: 'player_wallet' });
+export const BBJ_OUT = Object.freeze({ from: 'bbj_pool', to: 'player_wallet' });
 export const MTT_IN = Object.freeze({ from: 'player_wallet', to: 'prize_liability' });
+export const MTT_TICKET_IN = Object.freeze({ from: 'escrow', to: 'prize_liability' });
 export const MTT_OUT = Object.freeze({ from: 'prize_liability', to: 'player_wallet' });
+/** Attach a departed-seat wallet BBJ payout to the sitting on that same game if it lands within 30 minutes. */
+export const JACKPOT_ATTACH_WINDOW_MS = 30 * 60 * 1000;
 
 export function cashMarker(key) { return `${MARKER_PREFIX}cash:${key}]`; }
 export function mttMarker(tournamentId) { return `${MARKER_PREFIX}mtt:${tournamentId}]`; }
@@ -119,8 +129,11 @@ export function idBatches(ids, size = ID_BATCH) {
 const byTime = (a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
 
 /**
- * Group a player's cash legs into sittings.
- * @param {Array} legs chip_ledger rows (id, created_at, from_type, to_type, amount, club_id, table_id)
+ * Group a player's cash legs into sittings, including wallet-paid Bad Beat
+ * Jackpot payouts (either attached to the sitting on the same game within
+ * JACKPOT_ATTACH_WINDOW_MS, or emitted as a standalone jackpot result when
+ * the player departed earlier / before the read window).
+ * @param {Array} legs chip_ledger rows (id, created_at, category, from_type, from_entity_id, to_type, amount, club_id, table_id)
  * @param {Map|object} gameOf table_id -> game key (cluster id); a missing table is its own game
  * @returns {{ finished: Array, open: number, orphanReturns: number }}
  */
@@ -132,11 +145,50 @@ export function groupCashSittings(legs, gameOf = new Map()) {
   const close = (sitting) => { if (sitting && sitting.returns > 0) finished.push(sitting); };
 
   for (const leg of [...(legs || [])].sort(byTime)) {
-    if (!leg || !leg.table_id) continue;
+    if (!leg) continue;
+    const isJackpot = leg.category === 'bbj_payout'
+      && leg.to_type === 'player_wallet'
+      && (leg.from_type === 'table_stack' || leg.from_type === 'bbj_pool');
+    const tableId = leg.table_id || (leg.from_type === 'table_stack' ? leg.from_entity_id : null);
+    if (isJackpot) {
+      const cents = toCents(leg.amount);
+      if (cents <= 0) continue;
+      const game = tableId ? lookup(tableId) : null;
+      const sitting = game ? current.get(game) : null;
+      const legAt = Date.parse(leg.created_at);
+      const canAttach = Boolean(
+        sitting && (
+          sitting.returns === 0
+          || (Number.isFinite(legAt) && Number.isFinite(Date.parse(sitting.stoodUpAt))
+            && legAt - Date.parse(sitting.stoodUpAt) <= JACKPOT_ATTACH_WINDOW_MS)
+        ),
+      );
+      if (canAttach) {
+        sitting.cashOutCents += cents;
+        sitting.jackpotCents += cents;
+        // Only extend stoodUpAt when attaching to an already-closed sitting.
+        // An open sitting (returns === 0) must stay open until the player's
+        // table stack actually returns so rebuys do not split the session and
+        // the live table stack is never omitted.
+        if (sitting.returns > 0 && (!sitting.stoodUpAt || leg.created_at > sitting.stoodUpAt)) {
+          sitting.stoodUpAt = leg.created_at;
+        }
+        if (!sitting.clubId && leg.club_id) sitting.clubId = leg.club_id;
+        if (tableId && !sitting.tableIds.includes(tableId)) sitting.tableIds.push(tableId);
+      } else {
+        finished.push({
+          kind: 'cash', key: `bbj-${leg.id}`, game: game || `bbj-${leg.id}`, clubId: leg.club_id || null,
+          tableIds: tableId ? [tableId] : [], satDownAt: leg.created_at, stoodUpAt: leg.created_at,
+          buyInCents: 0, cashOutCents: cents, jackpotCents: cents, isJackpot: true, fundings: 0, returns: 1,
+        });
+      }
+      continue;
+    }
+    if (!tableId) continue;
     const isIn = leg.from_type === CASH_IN.from && leg.to_type === CASH_IN.to;
     const isOut = leg.from_type === CASH_OUT.from && leg.to_type === CASH_OUT.to;
     if (!isIn && !isOut) continue;
-    const game = lookup(leg.table_id);
+    const game = lookup(tableId);
     let sitting = current.get(game);
     if (isIn) {
       if (!sitting || sitting.returns > 0) {
@@ -144,7 +196,7 @@ export function groupCashSittings(legs, gameOf = new Map()) {
         sitting = {
           kind: 'cash', key: String(leg.id), game, clubId: leg.club_id || null,
           tableIds: [], satDownAt: leg.created_at, stoodUpAt: null,
-          buyInCents: 0, cashOutCents: 0, fundings: 0, returns: 0,
+          buyInCents: 0, cashOutCents: 0, jackpotCents: 0, isJackpot: false, fundings: 0, returns: 0,
         };
         current.set(game, sitting);
       }
@@ -157,7 +209,7 @@ export function groupCashSittings(legs, gameOf = new Map()) {
       sitting.stoodUpAt = leg.created_at;
     }
     if (!sitting.clubId && leg.club_id) sitting.clubId = leg.club_id;
-    if (!sitting.tableIds.includes(leg.table_id)) sitting.tableIds.push(leg.table_id);
+    if (!sitting.tableIds.includes(tableId)) sitting.tableIds.push(tableId);
   }
   let open = 0;
   for (const sitting of current.values()) {
@@ -167,28 +219,43 @@ export function groupCashSittings(legs, gameOf = new Map()) {
   return { finished, open, orphanReturns };
 }
 
-/** Group a player's tournament legs by tournament. */
-export function groupTournamentEntries(legs) {
+/** Group a player's tournament legs (cash buy-ins, ticket redemptions, prizes) and satellite ticket awards by tournament. */
+export function groupTournamentEntries(legs, { ticketAwards = [] } = {}) {
   const byTournament = new Map();
+  const ensure = (tournamentId, at, clubId) => {
+    let t = byTournament.get(tournamentId);
+    if (!t) {
+      t = {
+        kind: 'mtt', key: String(tournamentId), clubId: clubId || null,
+        firstLegAt: at, lastLegAt: at,
+        entries: 0, entryCents: 0, firstEntryCents: 0, rebuys: 0, addons: 0, addonCents: 0,
+        ticketEntries: 0, ticketInCents: 0, ticketAwardCents: 0,
+        debitCents: 0, prizeCents: 0, bountyCents: 0, refundCents: 0,
+      };
+      byTournament.set(tournamentId, t);
+    } else {
+      if (at && (!t.firstLegAt || at < t.firstLegAt)) t.firstLegAt = at;
+      if (at && (!t.lastLegAt || at > t.lastLegAt)) t.lastLegAt = at;
+      if (!t.clubId && clubId) t.clubId = clubId;
+    }
+    return t;
+  };
   for (const leg of [...(legs || [])].sort(byTime)) {
     if (!leg || !leg.tournament_id) continue;
     const isIn = leg.from_type === MTT_IN.from && leg.to_type === MTT_IN.to;
+    const isTicketIn = leg.from_type === MTT_TICKET_IN.from && leg.to_type === MTT_TICKET_IN.to && leg.category === 'ticket_redeem';
     const isOut = leg.from_type === MTT_OUT.from && leg.to_type === MTT_OUT.to;
-    if (!isIn && !isOut) continue;
-    let t = byTournament.get(leg.tournament_id);
-    if (!t) {
-      t = {
-        kind: 'mtt', key: String(leg.tournament_id), clubId: leg.club_id || null,
-        firstLegAt: leg.created_at, lastLegAt: leg.created_at,
-        entries: 0, entryCents: 0, firstEntryCents: 0, rebuys: 0, addons: 0, addonCents: 0,
-        debitCents: 0, prizeCents: 0, bountyCents: 0, refundCents: 0,
-      };
-      byTournament.set(leg.tournament_id, t);
-    }
+    if (!isIn && !isTicketIn && !isOut) continue;
+    const t = ensure(leg.tournament_id, leg.created_at, leg.club_id);
     const cents = toCents(leg.amount);
-    t.lastLegAt = leg.created_at;
-    if (!t.clubId && leg.club_id) t.clubId = leg.club_id;
-    if (isIn) {
+    if (isTicketIn) {
+      t.debitCents += cents;
+      if (t.entries === 0) t.firstEntryCents = cents;
+      t.entries += 1;
+      t.entryCents += cents;
+      t.ticketEntries += 1;
+      t.ticketInCents += cents;
+    } else if (isIn) {
       t.debitCents += cents;
       if (leg.category === 'tournament_buyin') {
         if (t.entries === 0) t.firstEntryCents = cents;
@@ -199,6 +266,14 @@ export function groupTournamentEntries(legs) {
     } else if (leg.category === 'bounty') t.bountyCents += cents;
     else if (leg.category === 'refund') t.refundCents += cents;
     else t.prizeCents += cents;
+  }
+  for (const award of ticketAwards || []) {
+    if (!award || !award.source_satellite_id || award.status === 'cancelled') continue;
+    const cents = toCents(award.value);
+    if (cents <= 0) continue;
+    const t = ensure(award.source_satellite_id, award.created_at || null, award.club_id);
+    t.ticketAwardCents += cents;
+    t.prizeCents += cents;
   }
   return [...byTournament.values()];
 }
@@ -305,11 +380,13 @@ export function buildClubArenaSessions({
     const table = get(tables, s.tableIds[s.tableIds.length - 1]) || get(tables, s.tableIds[0]);
     const row = {
       kind: 'cash', key: s.key, clubId: s.clubId, clubName: club?.name || null,
-      title: table?.name || 'Cash Game', stakes: stakesText(table),
+      title: s.isJackpot ? (table?.name ? `${table.name} - Jackpot` : 'Bad Beat Jackpot') : (table?.name || 'Cash Game'),
+      stakes: stakesText(table),
       gameType: ledgerGameType(table?.game_variant), gameName: variantName(table?.game_variant),
       startAt: s.satDownAt, endAt: s.stoodUpAt,
       minutes: durationMinutes(s.satDownAt, s.stoodUpAt),
       inCents: s.buyInCents, outCents: s.cashOutCents, netCents: s.cashOutCents - s.buyInCents,
+      jackpotCents: s.jackpotCents || 0, isJackpot: Boolean(s.isJackpot),
       topUps: Math.max(0, s.fundings - 1),
     };
     row.marker = markerOf(row);
@@ -343,6 +420,7 @@ export function buildClubArenaSessions({
       startAt, endAt, minutes: durationMinutes(startAt, endAt),
       inCents: stakeCents, outCents, netCents: outCents - stakeCents,
       entries: t.entries, firstEntryCents: t.firstEntryCents, rebuys: t.rebuys + Math.max(0, t.entries - 1),
+      ticketEntries: t.ticketEntries || 0, ticketInCents: t.ticketInCents || 0, ticketAwardCents: t.ticketAwardCents || 0,
       addonCents: t.addonCents, bountyCents: t.bountyCents,
       position: Number.isInteger(placing?.position) && placing.position > 0 ? placing.position : null,
     };
@@ -367,6 +445,9 @@ export function ledgerEntryFor(session, { locationId = null } = {}) {
   const grossOut = cents2(chipCentsToUsdCents(session.outCents));
   const lines = [`Imported from Club Arena${session.clubName ? ` (${session.clubName})` : ''}: ${session.title}.`];
   lines.push(`Chips: in ${formatChipCents(session.inCents)}, out ${formatChipCents(session.outCents)}, logged at 1 chip = $1.00.`);
+  if (session.jackpotCents > 0) lines.push(`Bad Beat Jackpot payout: ${formatChipCents(session.jackpotCents)}.`);
+  if (session.ticketInCents > 0) lines.push(`Entered via satellite/tournament ticket (${formatChipCents(session.ticketInCents)}).`);
+  if (session.ticketAwardCents > 0) lines.push(`Satellite ticket prize awarded (${formatChipCents(session.ticketAwardCents)}).`);
   lines.push(markerOf(session));
   const entry = {
     category: session.kind === 'cash' ? 'poker_cash' : 'poker_mtt',
@@ -495,19 +576,21 @@ async function readByIds(supabase, table, columns, column, ids, what, extra) {
   return out;
 }
 
-const LEG_COLUMNS = 'id, created_at, category, from_type, to_type, amount, club_id, table_id, tournament_id';
+const LEG_COLUMNS = 'id, created_at, category, from_type, from_entity_id, to_type, amount, club_id, table_id, tournament_id';
 
-function legQuery(supabase, side, userId, fromType, toType, sinceIso) {
-  return () => supabase
-    .from('chip_ledger')
-    .select(LEG_COLUMNS)
-    .eq(side, userId)
-    .eq('from_type', fromType)
-    .eq('to_type', toType)
-    .eq('status', 'posted')
-    .gte('created_at', sinceIso)
-    .order('created_at', { ascending: true })
-    .order('id', { ascending: true });
+function legQuery(supabase, side, userId, fromType, toType, sinceIso, category = null) {
+  return () => {
+    let q = supabase
+      .from('chip_ledger')
+      .select(LEG_COLUMNS)
+      .eq(side, userId)
+      .eq('from_type', fromType)
+      .eq('to_type', toType)
+      .eq('status', 'posted')
+      .gte('created_at', sinceIso);
+    if (category) q = q.eq('category', category);
+    return q.order('created_at', { ascending: true }).order('id', { ascending: true });
+  };
 }
 
 /** ISO instant LOOKBACK_DAYS before the local start of `sinceDay` (YYYY-MM-DD). */
@@ -563,21 +646,31 @@ export function bestPlacings(rows) {
 /** Everything the panel shows, read under the player's own session. */
 export async function fetchClubArenaSessions(supabase, userId, sinceDay) {
   const { sinceIso, readFrom } = readWindow(sinceDay);
-  const [cashIn, cashOut, mttIn, mttOut, logged] = await Promise.all([
+  const [cashIn, cashOut, bbjOut, mttIn, mttTicketIn, mttOut, ticketRows, logged] = await Promise.all([
     readAllPages(legQuery(supabase, 'from_entity_id', userId, CASH_IN.from, CASH_IN.to, readFrom), 'Your Club Arena Buy-Ins'),
     readAllPages(legQuery(supabase, 'to_entity_id', userId, CASH_OUT.from, CASH_OUT.to, readFrom), 'Your Club Arena Cash-Outs'),
+    readAllPages(legQuery(supabase, 'to_entity_id', userId, BBJ_OUT.from, BBJ_OUT.to, readFrom, 'bbj_payout'), 'Your Club Arena Jackpot Payouts'),
     readAllPages(legQuery(supabase, 'from_entity_id', userId, MTT_IN.from, MTT_IN.to, readFrom), 'Your Club Arena Tournament Entries'),
+    readAllPages(legQuery(supabase, 'performed_by', userId, MTT_TICKET_IN.from, MTT_TICKET_IN.to, readFrom, 'ticket_redeem'), 'Your Club Arena Ticket Entries'),
     readAllPages(legQuery(supabase, 'to_entity_id', userId, MTT_OUT.from, MTT_OUT.to, readFrom), 'Your Club Arena Tournament Prizes'),
+    readAllPages(() => supabase
+      .from('tournament_tickets')
+      .select('id, club_id, holder_id, value, status, source_satellite_id, created_at')
+      .eq('holder_id', userId)
+      .gte('created_at', readFrom)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true }), 'Your Club Arena Satellite Tickets'),
     fetchLoggedMarkers(supabase, userId),
   ]);
 
-  const cashLegs = [...cashIn, ...cashOut];
-  const tableIds = cashLegs.map((l) => l.table_id);
+  const cashLegs = [...cashIn, ...cashOut, ...bbjOut];
+  const tableIds = cashLegs.map((l) => l.table_id || (l.from_type === 'table_stack' ? l.from_entity_id : null));
   const tableRows = await readByIds(supabase, 'tables', 'id, name, club_id, cluster_id, game_variant, stakes, small_blind, big_blind', 'id', tableIds, 'Club Arena Tables');
   const tables = new Map(tableRows.map((t) => [t.id, t]));
   const gameOf = new Map(tableRows.map((t) => [t.id, t.cluster_id || t.id]));
   const { finished, open } = groupCashSittings(cashLegs, gameOf);
-  const tournaments = groupTournamentEntries([...mttIn, ...mttOut]);
+  const ticketAwards = ticketRows.filter((tk) => tk && tk.source_satellite_id && tk.status !== 'cancelled' && toCents(tk.value) > 0);
+  const tournaments = groupTournamentEntries([...mttIn, ...mttTicketIn, ...mttOut], { ticketAwards });
 
   const tournamentIds = tournaments.map((t) => t.key);
   const [tournamentList, placingList] = await Promise.all([

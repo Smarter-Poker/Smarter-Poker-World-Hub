@@ -1740,8 +1740,15 @@
     color: var(--vl-ink);
 }
 
+/* The watch page player is never a scroll anchor (2026-11-28). Mini-Player
+   switches this stage from the page flow to position: fixed. When WebKit had
+   picked the playing iframe as the scroll anchor it kept "correcting" for
+   the anchor's move on every frame (+458px, +458px, ...) until the page hit
+   the bottom, and a tap on Close Player during that run was lost. Content
+   below the player still anchors normally. */
 .vl-watch-page-player {
     max-height: none;
+    overflow-anchor: none;
 }
 
 .vl-play-facade {

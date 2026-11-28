@@ -235,7 +235,7 @@ export default function GTOScenarioDisplay({
             {showDetails && (
                 <div className={styles.sectionsContainer}>
                     {explanation && (
-                        <CollapsibleSection title="Explanation">
+                        <CollapsibleSection title="Explanation" defaultOpen={true}>
                             <p className={styles.explanationText}>
                                 <TriviaCardText
                                     text={explanation}
@@ -246,20 +246,8 @@ export default function GTOScenarioDisplay({
                         </CollapsibleSection>
                     )}
 
-                    {gtoApproach && (
-                        <CollapsibleSection title="GTO Approach">
-                            <p className={styles.explanationText}>
-                                <TriviaCardText
-                                    text={gtoApproach}
-                                    formatText={(s) => formatPokerText(toTitleCase(s))}
-                                    cardStyle="mini"
-                                />
-                            </p>
-                        </CollapsibleSection>
-                    )}
-
                     {hasEvSection && (
-                        <CollapsibleSection title="EV Analysis">
+                        <CollapsibleSection title="EV Analysis" defaultOpen={true}>
                             {hasEvValue && (
                                 <p className={`${styles.evValue} tc-ink--${evValueNumber >= 0 ? 'green' : 'red'}`}>
                                     {evDisplay}
@@ -277,8 +265,20 @@ export default function GTOScenarioDisplay({
                         </CollapsibleSection>
                     )}
 
+                    {gtoApproach && (
+                        <CollapsibleSection title="GTO Approach" defaultOpen={false}>
+                            <p className={styles.explanationText}>
+                                <TriviaCardText
+                                    text={gtoApproach}
+                                    formatText={(s) => formatPokerText(toTitleCase(s))}
+                                    cardStyle="mini"
+                                />
+                            </p>
+                        </CollapsibleSection>
+                    )}
+
                     {mixRows.length > 0 && (
-                        <CollapsibleSection title="Range And Frequency Mix" defaultOpen={true}>
+                        <CollapsibleSection title="Range And Frequency Mix" defaultOpen={false}>
                             {rangeSummary && (
                                 <p className={styles.rangeSummary}>
                                     <TriviaCardText
@@ -309,7 +309,7 @@ export default function GTOScenarioDisplay({
                     {lines.length > 0 && (
                         <CollapsibleSection
                             title={`${lines.length} Alternate ${lines.length === 1 ? 'Line' : 'Lines'}`}
-                            defaultOpen={true}
+                            defaultOpen={false}
                         >
                             <ul className="tc-rows">
                                 {lines.map((line, idx) => {

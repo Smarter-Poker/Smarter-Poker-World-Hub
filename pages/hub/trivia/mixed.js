@@ -33,6 +33,8 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { getDailyDiamondsEarned } from '../../../src/lib/trivia/diamondCap';
 import { calculateDiamonds, DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
+import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
@@ -151,6 +153,7 @@ export default function MixedModePage() {
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
     const answerOperationRef = useRef(null);
+    const streakRef = useRef(0);
     const reduceMotion = usePhase9ReducedMotion();
 
     useEffect(() => {
@@ -178,6 +181,7 @@ export default function MixedModePage() {
             savePhaseRef.current = 0;
             serverResultRef.current = null;
             answersRef.current = [];
+            streakRef.current = 0;
             setQuestions([]);
             setCurrentQuestionIndex(0);
             setVerdict(null);
@@ -300,6 +304,10 @@ export default function MixedModePage() {
         answerOperationRef.current = answerOperation;
         setAnswerError(null);
         trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
+        if (displayIndex >= 0) {
+            triviaAudio.finalAnswerLock();
+            triggerTriviaHaptic('lock');
+        }
         try {
             const v = await serverRun.answer({ questionId: q.id, displayIndex });
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
@@ -346,10 +354,21 @@ export default function MixedModePage() {
         }));
         answersRef.current[currentQuestionIndex] = { questionId: q.id, displayIndex, wasCorrect };
         if (wasCorrect) {
+            streakRef.current += 1;
             setTotalCorrect(prev => prev + 1);
             setDiamondsEarned(prev => prev + 1);
+            if (streakRef.current > 0 && streakRef.current % 5 === 0) {
+                triviaAudio.milestoneFanfare();
+                triggerTriviaHaptic('streak');
+            } else {
+                triviaAudio.dramaticRevealCorrect(streakRef.current);
+                triggerTriviaHaptic(streakRef.current >= 3 ? 'streak' : 'correct');
+            }
             busEmit.decisionCorrect(totalCorrect + 1);
         } else {
+            streakRef.current = 0;
+            triviaAudio.dramaticRevealWrong();
+            triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(totalCorrect);
             if (!reduceMotion) busEmit.screenShake('light');
         }
@@ -361,6 +380,8 @@ export default function MixedModePage() {
             if (currentQuestionIndex + 1 >= questions.length) {
                 finishGame();
             } else {
+                triviaAudio.questionSpotlightDeal();
+                triggerTriviaHaptic('deal');
                 setCurrentQuestionIndex(prev => prev + 1);
                 setVerdict(null);
                 trivia.reset();
@@ -420,6 +441,7 @@ export default function MixedModePage() {
 
             setQuestions(resumedQuestions);
             answersRef.current = restoredAnswers;
+            streakRef.current = 0;
             setCategoryStats(restoredStats);
             setTotalCorrect(projection.correctCount);
             setDiamondsEarned(projection.correctCount);
@@ -522,6 +544,7 @@ export default function MixedModePage() {
         serverResultRef.current = null;
         savePhaseRef.current = 0;
         answersRef.current = [];
+        streakRef.current = 0;
         setCategoryStats(emptyCategoryStats());
         timer.resetTimer();
         setGameState('playing');
@@ -926,7 +949,7 @@ export default function MixedModePage() {
                                     {showResult && verdict?.explanation && (
                                         <section className="trivia-challenge-explanation" aria-labelledby="mixed-explanation-title">
                                             <h3 id="mixed-explanation-title">Why This Is Correct</h3>
-                                            <p>{verdict.explanation}</p>
+                                            <p><TriviaCardText text={verdict.explanation} formatText={toTitleCase} cardStyle="mini" /></p>
                                         </section>
                                     )}
                                     {showResult && (

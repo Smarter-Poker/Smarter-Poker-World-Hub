@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync,writeFileSync,unlinkSync} from 'node:fs';
+import {accessSync,constants,readFileSync,statSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 
@@ -128,7 +128,13 @@ export function createAtomicManagementTransport({workdir,scratchDirectory,expect
   assert.match(expectedProjectRef,/^[a-z0-9]{20}$/);
   assert.equal(readFileSync(resolve(workdir,'supabase/.temp/project-ref'),'utf8').trim(),expectedProjectRef,
     'Management CLI linked project differs from expected project');
-  if (process.platform === 'darwin') assert.ok(resolve(scratchDirectory).startsWith('/Volumes/SmarterWork/agent-work/'), 'atomic SQL scratch must be on owned SSD');
+  // The scratch must be a real, writable directory the caller owns. It used to
+  // be pinned to /Volumes/SmarterWork/agent-work on macOS; that volume is now a
+  // read-only root-owned mount point, so the pin refused every Mac run
+  // (2026-11-28). Fail closed on an unusable directory instead of a path.
+  assert.ok(typeof scratchDirectory === 'string' && scratchDirectory.length > 0, 'atomic SQL scratch directory is required');
+  assert.ok(statSync(resolve(scratchDirectory)).isDirectory(), 'atomic SQL scratch must be a directory');
+  accessSync(resolve(scratchDirectory), constants.W_OK);
   let active=null;
   const execute=(sql,keys)=>{
     const file=resolve(scratchDirectory,`phase6-atomic-${randomUUID()}.sql`);

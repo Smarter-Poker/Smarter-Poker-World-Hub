@@ -267,3 +267,61 @@ test('user-facing strings on the player pages are Title Case (toasts, empty stat
   }
   assert.deepEqual(offenders, []);
 });
+
+test('no useEffect in /hub/commander returns null (prevents React destroy crash)', () => {
+  const offenders = [];
+  for (const file of walk(PAGES_DIR).filter((f) => f.endsWith('.js'))) {
+    const src = maskComments(read(file));
+    for (const m of src.matchAll(/\buseEffect\s*\(\s*\(\s*\)\s*=>\s*\{([\s\S]{0,300}?)\}/g)) {
+      if (/\breturn\s+null\s*;/.test(m[1])) {
+        const line = src.slice(0, m.index).split('\n').length;
+        offenders.push(`${file}:${line}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test('every useSWR in /hub/commander is hydration-gated and profile pages use distinct cache keys', () => {
+  const ungated = [];
+  const profileKeys = new Map();
+  for (const file of walk(PAGES_DIR).filter((f) => f.endsWith('.js'))) {
+    const src = maskComments(read(file));
+    for (const m of src.matchAll(/\buseSWR\s*\(\s*([^,\n]+)/g)) {
+      const keyExpr = m[1].trim();
+      const line = src.slice(0, m.index).split('\n').length;
+      const isGated = /\?/.test(keyExpr)
+        || (keyExpr === 'swrKey' && /const swrKey = [^\n]*\bmounted\b[^\n]*\?/.test(src));
+      if (!isGated) ungated.push(`${file}:${line} (${keyExpr})`);
+      if (file.startsWith('pages/hub/commander/profile/')) {
+        const keyLit = keyExpr.match(/['"]([^'"]+)['"]/);
+        if (keyLit) {
+          const prev = profileKeys.get(keyLit[1]);
+          if (prev && prev !== file) {
+            ungated.push(`${file}:${line} shares SWR key "${keyLit[1]}" with ${prev}`);
+          }
+          profileKeys.set(keyLit[1], file);
+        }
+      }
+    }
+  }
+  assert.deepEqual(ungated, []);
+});
+
+test('not-seated / not-found / checked-in screens still render their #SmarterDesign image header', () => {
+  const cases = [
+    ['pages/hub/commander/services/index.js', 'if (!session) {', 'cmd-header-full'],
+    ['pages/hub/commander/check-in/[venueId].js', 'if (!venue) {', 'cmd-header-full'],
+    ['pages/hub/commander/check-in/[venueId].js', 'if (checkedIn) {', 'cmd-header-full'],
+    ['pages/hub/commander/hand-history/[handId].js', 'if (!hand) {', 'cmd-header-bar'],
+    ['pages/hub/commander/tournament/[id]/register.js', 'if (!tournament) {', 'cmd-header-full'],
+    ['pages/hub/commander/leagues/[id].js', 'if (!league) {', 'cmd-header-bar'],
+  ];
+  for (const [file, marker, headerClass] of cases) {
+    const src = read(file);
+    const at = src.indexOf(marker);
+    assert.notEqual(at, -1, `${file} contains ${marker}`);
+    const block = src.slice(at, at + 900);
+    assert.ok(block.includes(`<header className="${headerClass}`), `${file} ${marker} must render <header className="${headerClass}">`);
+  }
+});

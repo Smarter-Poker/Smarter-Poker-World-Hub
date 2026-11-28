@@ -8,6 +8,7 @@
  * gold hexes), Title Case, zero em dashes, zero en dashes.
  */
 
+import { useState } from 'react';
 import Link from 'next/link';
 import SEOHead, { schemas } from '../../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
@@ -16,6 +17,8 @@ import SmarterCalculatorSaveBar from '../../../src/components/seo/SmarterCalcula
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterHandPasteTeaser from '../../../src/components/seo/SmarterHandPasteTeaser';
 import { resolveMatchupLinkMesh } from '../../../src/lib/seo/internalLinkMesh.mjs';
+import { buildCanonicalShareUrl, readStoredReferralCode, shareOrCopyCard } from '../../../src/lib/seo/shareResultCard.mjs';
+import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import styles from '../../../src/components/seo/SmarterSeoKit.module.css';
 import {
@@ -63,9 +66,34 @@ export async function getStaticProps({ params }) {
 }
 
 export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = null }) {
+  const [shareCopied, setShareCopied] = useState(false);
   const canonicalPath = toolMatchupPath(matchup.slug);
   const resolvedLinkMesh = linkMesh || resolveMatchupLinkMesh(matchup, TOOL_HAND_MATCHUPS);
+  const matchupOgImage = `/api/og/tool-card?tool=matchup&handA=${encodeURIComponent(matchup.handA)}&handB=${encodeURIComponent(matchup.handB)}&eqA=${matchup.equityA.toFixed(1)}&eqB=${matchup.equityB.toFixed(1)}&game=${encodeURIComponent(matchup.gameLabel || matchup.game || 'NLHE')}`;
   const faqs = matchup.faqs;
+
+  const handleShareMatchupCard = async () => {
+    const refCode = readStoredReferralCode();
+    const shareUrl = buildCanonicalShareUrl(canonicalPath, {}, refCode);
+    await shareOrCopyCard({
+      url: shareUrl,
+      title: `${matchup.handA} (${matchup.equityA.toFixed(1)}%) Vs ${matchup.handB} (${matchup.equityB.toFixed(1)}%) - Smarter.Poker`,
+      text: `${matchup.handA} Has ${matchup.equityA.toFixed(2)}% Equity Against ${matchup.handB} (${matchup.equityB.toFixed(2)}%) In ${matchup.gameLabel}.`,
+    });
+    trackSeoFunnelEvent('seo_calculator_share_click', {
+      tool: 'matchup-card',
+      slug: matchup.slug,
+      has_ref: Boolean(refCode),
+    });
+    if (refCode) {
+      trackSeoFunnelEvent('seo_member_referral_link_copied', {
+        source: 'matchup-card',
+        slug: matchup.slug,
+      });
+    }
+    setShareCopied(true);
+    setTimeout(() => setShareCopied(false), 2600);
+  };
   const schemaNodes = hubProductSchema({
     path: canonicalPath,
     name: matchup.h1,
@@ -91,6 +119,7 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
         title={matchup.title}
         description={matchup.description}
         canonical={canonicalPath}
+        ogImage={matchupOgImage}
         jsonLd={[schemas.organization, ...schemaNodes]}
       />
 
@@ -198,6 +227,29 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
               >
                 Open Live In Odds Calculator
               </Link>
+              <button
+                type="button"
+                data-testid="matchup-share-card-btn"
+                onClick={handleShareMatchupCard}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: 40,
+                  padding: '8px 14px',
+                  background: shareCopied ? '#0f2e1f' : '#0b1120',
+                  border: shareCopied ? '1px solid #22c55e' : '1px solid #38bdf8',
+                  borderRadius: 0,
+                  color: shareCopied ? '#4ade80' : '#38bdf8',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  letterSpacing: '0.03em',
+                  textTransform: 'uppercase',
+                  cursor: 'pointer',
+                }}
+              >
+                {shareCopied ? 'Matchup Card Link Copied' : 'Share Matchup Card'}
+              </button>
             </div>
 
             <div

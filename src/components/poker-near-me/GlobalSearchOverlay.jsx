@@ -1247,7 +1247,7 @@ export default function GlobalSearchOverlay({
             first suggestion. */}
         <div className="gso-console-header" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}>
           <button type="button" className="gso-back sp-icon-btn" onClick={onClose} aria-label="Close" style={{ '--sp-btn-size': '44px' }}>
-            <PokerNearMeConsoleIcon name="back" />
+            <span className="gso-back__label">Close</span>
           </button>
 
           <form className="gso-console-form" onSubmit={handleSubmit}>
@@ -1255,7 +1255,7 @@ export default function GlobalSearchOverlay({
               <PokerNearMeConsoleIcon name="search" className="gso-console-search-icon" />
               <input
                 ref={inputRef} type="text" value={localQuery} onChange={handleInputChange} onKeyDown={handleKeyDown}
-                placeholder="Search City, Venue, Tour, Series, Tournament..."
+                placeholder="Search Venues, Tours, Series"
                 autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                 role="combobox" aria-expanded={phase === 'input'} aria-autocomplete="list"
                 aria-controls="gso-suggestions" aria-activedescendant={activeDescendantId}

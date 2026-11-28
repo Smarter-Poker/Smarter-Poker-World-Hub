@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const DIFFICULTIES = [
   { id: 'quick', label: 'Quick', timer: 15, questions: 10, color: '#22c55e' },
@@ -164,7 +165,7 @@ export default function QuizModeEngine() {
               transition: 'all 0.2s',
             }}>
               <div style={{ color: d.color, fontSize: 18, fontWeight: 800, marginBottom: 4 }}>{d.label}</div>
-              <div style={{ color: '#94a3b8', fontSize: 12 }}>{d.questions} Questions</div>
+              <div style={{ color: '#94a3b8', fontSize: 12 }}>{countLabel(d.questions, 'Question')}</div>
               <div style={{ color: '#64748b', fontSize: 12 }}>{d.timer > 0 ? `${d.timer}s per question` : 'No time limit'}</div>
             </div>
           ))}

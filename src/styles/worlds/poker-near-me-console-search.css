@@ -48,7 +48,7 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-search-surface
 body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-console-header {
   display: grid;
   flex: none;
-  grid-template-columns: 52px minmax(0, 460px) auto;
+  grid-template-columns: auto minmax(0, 460px) auto;
   justify-content: center;
   align-items: center;
   gap: 8px 12px;
@@ -57,7 +57,29 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-console-header
   background: #020508;
 }
 
-body.world-poker-near-me .gso-console-overlay[role='dialog'] :is(.gso-back, .gso-clear, .gso-painted-icon-button) {
+body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-back {
+  display: grid !important;
+  box-sizing: border-box;
+  width: auto !important;
+  height: 44px !important;
+  min-width: 72px !important;
+  min-height: 44px !important;
+  margin: 0;
+  padding: 4px 12px !important;
+  place-items: center;
+  border: 3px solid transparent !important;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+  border-radius: 0 !important;
+  background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box !important;
+  box-shadow: none !important;
+  color: #f2f7ff !important;
+  font: 700 15px/1 var(--font-rajdhani), Rajdhani, Inter, system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.world-poker-near-me .gso-console-overlay[role='dialog'] :is(.gso-clear, .gso-painted-icon-button) {
   display: grid !important;
   width: 52px !important;
   height: 52px !important;
@@ -76,7 +98,7 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] :is(.gso-back, .gso
   -webkit-tap-highlight-color: transparent;
 }
 
-body.world-poker-near-me .gso-console-overlay[role='dialog'] :is(.gso-back, .gso-painted-icon-button) .pnc-icon {
+body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-painted-icon-button .pnc-icon {
   width: 52px;
   height: 52px;
   flex-basis: 52px;
@@ -103,8 +125,8 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-console-form {
   box-shadow: none !important;
 }
 
-/* The well keeps the art's own ratio; the padding is the painted face, so
-   everything printed inside is centred on the glass, not on the chrome. */
+/* The chrome well frames the input cleanly with compact horizontal padding so
+   placeholders stay readable at 393px phone widths. */
 body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-console-search-well {
   position: relative;
   display: flex;
@@ -113,8 +135,8 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-console-search
   min-height: 0;
   box-sizing: border-box;
   align-items: center;
-  gap: 1.6cqw;
-  padding: 2.41cqw 6.73cqw 4.98cqw 6.78cqw;
+  gap: 6px;
+  padding: 2px 10px;
   border: 3px solid transparent !important;
   border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
   background: #06111d padding-box !important;
@@ -440,9 +462,9 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-result__place 
   text-overflow: ellipsis;
 }
 
-/* Logo holders: a logo or a short code sits in the painted utility well; a
+/* Logo holders: a logo or a short code sits in a chrome well; a
    missing logo is replaced by one complete painted pictogram, never a holder
-   inside a holder. The utility well's face is centred at 47.5% of its height. */
+   inside a holder. The chrome well face is centred on the holder. */
 body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder {
   position: relative;
   display: grid;
@@ -454,7 +476,10 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder {
 }
 
 body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder:not(.pnc-icon) {
-  background: transparent url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
 }
 
 body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-holder img {
@@ -755,7 +780,7 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-lit-action:foc
   /* The Search plate takes its own row under the well, in flow and in DOM
      order after the field, so it can never cover a result. */
   body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-console-header {
-    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     justify-content: stretch;
     gap: 6px 8px;
     padding-inline: 8px;
@@ -766,14 +791,14 @@ body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-lit-action:foc
     justify-self: end;
   }
 
-  body.world-poker-near-me .gso-console-overlay[role='dialog'] :is(.gso-back, .gso-painted-icon-button) {
+  body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-painted-icon-button {
     width: 48px !important;
     height: 48px !important;
     min-width: 48px !important;
     min-height: 48px !important;
   }
 
-  body.world-poker-near-me .gso-console-overlay[role='dialog'] :is(.gso-back, .gso-painted-icon-button) .pnc-icon {
+  body.world-poker-near-me .gso-console-overlay[role='dialog'] .gso-painted-icon-button .pnc-icon {
     width: 48px;
     height: 48px;
     flex-basis: 48px;

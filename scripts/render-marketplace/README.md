@@ -121,3 +121,20 @@ Add an entry to `STATES` in `states.mjs` (`name`, `path`, `ready` selector,
 optional `act`, `role`, `auth: false`, `viewport: true` for dialogs). If it
 needs new data, add it to `fixtures.mjs`, mock it in `prep()`, and add an
 assertion to `validateFixtures()` when a repo normalizer exists for it.
+
+## Fonts on machines that cannot reach fonts.gstatic.com
+
+`next/font` downloads the site fonts while compiling. Where gstatic is blocked
+(some cloud sandboxes) it falls back to system fonts and every shot shows the
+wrong typeface. `run.sh` now FAILS such a group ("FONTS FELL BACK").
+
+1. Where gstatic is reachable: `node scripts/render-marketplace/fonts.mjs build ~/render-fonts`
+2. Copy `~/render-fonts` to the render machine, then `node scripts/render-marketplace/fonts.mjs relink <dir>`
+3. Render with `RENDER_FONT_CACHE=<dir> scripts/render-marketplace/run.sh ...`
+
+`fonts-urls.json` lists the stylesheets next/font asks for; `fonts.mjs` explains
+how to re-record it with `fonts-recorder.cjs` if the site's fonts change.
+
+Full-page shots hide bars pinned to the bottom of the viewport (they would
+otherwise land mid-sheet). `wallet-cap-hit` drives the wallet send flow into
+the daily-cap refusal to show `CapHitPopup`.

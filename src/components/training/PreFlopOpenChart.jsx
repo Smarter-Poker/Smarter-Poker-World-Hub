@@ -5,6 +5,7 @@
  * Interactive 13x13 grid with color-coded actions.
  */
 import React, { useState, useMemo } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const RANKS = ['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
 
@@ -50,7 +51,7 @@ function PreFlopOpenChart() {
 
         <div style={{ textAlign: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 14, fontWeight: 800, color: posColors[position] }}>{position}</span>
-          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}> - {count} Hands ({pct}%)</span>
+          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}> - {countLabel(count, 'Hand')} ({pct}%)</span>
         </div>
 
         {/* 13x13 Grid */}
