@@ -67,7 +67,7 @@ test('painted conversion preserves each tool data and interaction contract', () 
   const social = sources['SocialLayer.jsx'];
   assert.match(social, /getFreshAccessToken\(\)/);
   assert.match(social, /fetch\('\/api\/friends\?action=list'/);
-  assert.match(social, /fetch\(`\/api\/poker\/checkins\?user_id=/);
+  assert.match(social, /fetch\(`\/api\/poker\/checkins\?friend_ids=/, "one batched friends read (2026-11-28)");
   assert.match(social, /useModalHistory\(!!inviteModal, closeInvite\)/);
   assert.match(social, /useScrimDismiss\(closeInvite\)/);
   assert.match(social, /role="dialog"/);
