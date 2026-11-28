@@ -37,7 +37,9 @@ import {
   Award,
   Layers
 } from 'lucide-react';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const COMPARE_FAQS = [
   {
@@ -54,7 +56,8 @@ const COMPARE_FAQS = [
   },
   {
     question: 'How Does Smarter.Poker Live Poker Room Directory Compare To PokerAtlas?',
-    answer: `Smarter.Poker features an extensive directory of ${VENUE_COUNT_LABEL} poker venues and 800+ weekly tournament records, integrated directly with free venue management software (Club Commander) for real-time waitlists, tournament clocks, and SMS seat notifications.`,
+    // Read at render time: the page renders these FAQs inside its room-count read.
+    get answer() { return `Smarter.Poker features an extensive directory of ${currentRoomLabel()} poker venues and 800+ weekly tournament records, integrated directly with free venue management software (Club Commander) for real-time waitlists, tournament clocks, and SMS seat notifications.`; },
   },
   {
     question: 'How Does Smarter.Poker Bankroll Manager Compare To Pokerbase And Poker Bankroll Tracker?',
@@ -70,7 +73,11 @@ const COMPARE_FAQS = [
   },
 ];
 
-export default function CompareHubPage() {
+function CompareHubPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const withPageStats = useWithVenueStats();
+  const compareFaqs = withPageStats(() => COMPARE_FAQS.map((faq) => ({ ...faq })));
   const [activeTab, setActiveTab] = useState('freerolls');
 
   useEffect(() => {
@@ -104,7 +111,7 @@ export default function CompareHubPage() {
     breadcrumbSchema([
       ['Compare', '/compare'],
     ]),
-    faqSchema(COMPARE_FAQS, '/compare'),
+    faqSchema(compareFaqs, '/compare'),
   ];
 
   return (
@@ -113,7 +120,7 @@ export default function CompareHubPage() {
         title="Poker Room And Software Comparisons"
         description="Honest Comparisons Of Live Poker Rooms, Club Apps, Room Management Software, GTO Trainers And Bankroll Trackers, With Every Fact Sourced And Dated."
         canonical={COMPARE_BASE}
-        jsonLd={[schemas.organization, ...compareIndexJsonLd(), faqSchema(COMPARE_FAQS, '/compare')]}
+        jsonLd={[schemas.organization, ...compareIndexJsonLd(), faqSchema(compareFaqs, '/compare')]}
         ogImage="https://smarter.poker/api/og/tool-card?tool=compare"
       />
 
@@ -195,7 +202,7 @@ export default function CompareHubPage() {
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Live Directory</div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: '#38bdf8' }}>{VENUE_COUNT_LABEL} Venues + Free Waitlist System</div>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: '#38bdf8' }}>{roomLabel} Venues + Free Waitlist System</div>
             </div>
           </div>
         </aside>
@@ -204,7 +211,7 @@ export default function CompareHubPage() {
           <SmarterConversionCta
             eyebrow="Zero Subscription Poker Platform"
             title="Try Smarter.Poker Free Against Legacy Paid Tools"
-            description={`Unlock 107 Free GTO Training Games, Browser-Native Equity & ICM Solvers, And ${VENUE_COUNT_LABEL} Live Poker Rooms With Zero Credit Card Required.`}
+            description={`Unlock 107 Free GTO Training Games, Browser-Native Equity & ICM Solvers, And ${roomLabel} Live Poker Rooms With Zero Credit Card Required.`}
             primaryLabel="Create Free Account"
             primaryHref="/auth/signup?redirect=/hub/training&src=compare-index"
             secondaryLabel="Open Free Poker Tools"
@@ -1029,7 +1036,7 @@ export default function CompareHubPage() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {COMPARE_FAQS.map((faq, index) => (
+            {compareFaqs.map((faq, index) => (
               <details
                 key={index}
                 style={{
@@ -1076,7 +1083,7 @@ export default function CompareHubPage() {
 
         <GeoCitationCapsule
           title="Smarter.Poker Software & Live Platform Benchmark Capsule"
-          claim={`Smarter.Poker Replaces $1,200+ In Annual Third-Party Poker Software Subscriptions (ICMIZER, GTO Solvers, Desktop Odds Calculators, And Paid Bankroll Trackers) With 52 Free Browser-Native Calculators, 107 GTO Scenario Trainers, And ${VENUE_COUNT_LABEL} Live Cardroom Listings.`}
+          claim={`Smarter.Poker Replaces $1,200+ In Annual Third-Party Poker Software Subscriptions (ICMIZER, GTO Solvers, Desktop Odds Calculators, And Paid Bankroll Trackers) With 52 Free Browser-Native Calculators, 107 GTO Scenario Trainers, And ${roomLabel} Live Cardroom Listings.`}
           metricLabel="Verified Comparisons"
           metricValue="30 Side-By-Side Reports + 20-Scenario Decision Matrix"
           formulaText="Annual Software Savings = $0 Smarter.Poker Suite vs $600-$1,800 Legacy Desktop/Subscription Stack"
@@ -1123,7 +1130,7 @@ export default function CompareHubPage() {
           badgeType="research"
           badgeLabel="Verified Comparison Matrix"
           badgeValue="Smarter.Poker Benchmarks"
-          summary={`Side-by-side verified comparison of Smarter.Poker free browser solvers, five free daily tournaments, and ${VENUE_COUNT_LABEL} live room tools against legacy paid poker software.`}
+          summary={`Side-by-side verified comparison of Smarter.Poker free browser solvers, five free daily tournaments, and ${roomLabel} live room tools against legacy paid poker software.`}
           publishedYear="2026"
           slug="smarter-poker-comparison-index"
         />
@@ -1168,6 +1175,8 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
 
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(CompareHubPage);

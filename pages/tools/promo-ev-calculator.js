@@ -25,7 +25,8 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderPromoEvCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const QUALIFIER_TIERS = [
   { id: 'ACES_FULL_TENS', label: 'Aces Full Of Tens+ Beaten', oneInHands: 11500 },
@@ -83,7 +84,7 @@ const PROMO_EV_FAQS = [
   },
 ];
 
-export default function PromoEvCalculatorPage({
+function PromoEvCalculatorPage({
   initialJackpotPool = 250000,
   initialQualifier = 'QUAD_8S',
   initialLoserPct = 45,
@@ -95,6 +96,8 @@ export default function PromoEvCalculatorPage({
   initialHighHandPrize = 500,
   initialActiveTables = 12,
 }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const router = useRouter();
   const [jackpotPool, setJackpotPool] = useState(initialJackpotPool);
   const [qualifier, setQualifier] = useState(initialQualifier);
@@ -600,7 +603,7 @@ export default function PromoEvCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save High-Hand & Jackpot EV Spots & Find Best Rooms Free"
-              description={`Compare Bad Beat Jackpot And High-Hand Value Across ${VENUE_COUNT_LABEL} Live Poker Rooms And Track Sessions Free.`}
+              description={`Compare Bad Beat Jackpot And High-Hand Value Across ${roomLabel} Live Poker Rooms And Track Sessions Free.`}
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/promo-ev-calculator&src=promo-ev"
               secondaryLabel="Sign In"
@@ -656,5 +659,8 @@ export async function getServerSideProps({ req, res, query }) {
     }
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PromoEvCalculatorPage);

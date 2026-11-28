@@ -7,7 +7,9 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const FEATURES_FAQS = [
   {
@@ -131,8 +133,9 @@ export const ALL_FEATURES = [
   {
     slug: 'poker-near-me',
     title: 'Live Poker Near Me & Cardroom Directory',
-    badge: `${VENUE_COUNT_LABEL} Poker Rooms`,
-    description: `Explore ${VENUE_COUNT_LABEL} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`,
+    // Read at render time: the page renders ALL_FEATURES inside its room-count read.
+    get badge() { return `${currentRoomLabel()} Poker Rooms`; },
+    get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
     href: '/features/poker-near-me',
     appHref: '/hub/poker-near-me/lobby',
     mdHref: '/features/poker-near-me.md',
@@ -231,7 +234,11 @@ export const WORLD_HUB_TOOLS_DIRECTORY = [
   { name: 'Editorial & Solver Standards', href: '/editorial-standards', category: 'Platform Utilities' },
 ];
 
-export default function FeaturesIndexPage() {
+function FeaturesIndexPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const withPageStats = useWithVenueStats();
+  const features = withPageStats(() => ALL_FEATURES.map((feat) => ({ ...feat })));
   const collectionSchema = {
     '@type': 'CollectionPage',
     '@id': 'https://smarter.poker/features#page',
@@ -254,7 +261,7 @@ export default function FeaturesIndexPage() {
     },
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: ALL_FEATURES.map((feat, index) => ({
+      itemListElement: features.map((feat, index) => ({
         '@type': 'ListItem',
         position: index + 1,
         url: `https://smarter.poker${feat.href}`,
@@ -312,10 +319,10 @@ export default function FeaturesIndexPage() {
             title="Smarter.Poker Platform Features"
             lead="15 Professional Poker Verticals Built For Players, Dealers, Cardroom Managers & Coaches - Zero Paywalls."
             stats={[
-              { label: 'Core Verticals', value: `${ALL_FEATURES.length} Modules` },
+              { label: 'Core Verticals', value: `${features.length} Modules` },
               { label: 'Free Tools', value: '52 Calcs' },
               { label: 'GTO Drills', value: '107 Games' },
-              { label: 'Poker Rooms', value: `${VENUE_COUNT_LABEL} Venues` },
+              { label: 'Poker Rooms', value: `${roomLabel} Venues` },
             ]}
             redirectPath="/features"
             unlockKey="masthead-features"
@@ -326,7 +333,7 @@ export default function FeaturesIndexPage() {
         </div>
 
         <main style={styles.grid}>
-          {ALL_FEATURES.map((feat) => (
+          {features.map((feat) => (
             <article key={feat.slug} style={styles.card}>
               <div style={styles.cardTop}>
                 <span style={styles.cardBadge}>{feat.badge}</span>
@@ -424,7 +431,7 @@ export default function FeaturesIndexPage() {
             primaryHref="/auth/signup?redirect=/hub&src=features-index"
             secondaryLabel="Sign In"
             secondaryHref="/auth/login?redirect=/hub"
-            highlights={['100% Free Forever', '107 GTO Drills', `${VENUE_COUNT_LABEL} Poker Rooms`]}
+            highlights={['100% Free Forever', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
           />
         </div>
       </div>
@@ -454,7 +461,7 @@ export async function getServerSideProps({ req, res, query }) {
 
   setPublicSeoHtmlCache(res);
   return {
-    props: {},
+    props: { venueStats: await getVenueStatsProps() },
   };
 }
 
@@ -650,3 +657,6 @@ const styles = {
     textDecoration: 'none',
   },
 };
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(FeaturesIndexPage);

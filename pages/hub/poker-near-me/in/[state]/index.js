@@ -4,7 +4,8 @@ import SmarterConversionCta from '../../../../../src/components/seo/SmarterConve
 import { aggregateVenueCities, fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
-import { VENUE_COUNT_LABEL } from '../../../../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../../../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../../../../src/lib/server/venueStats.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
 // longest live combination, "Poker Rooms in Multiple Locations, North
 // Carolina", rendered at 65 characters once SEOHead appends the brand, so
@@ -47,14 +48,16 @@ export async function getServerSideProps({ params, req, res, query }) {
       return { props: {} };
     }
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
-    return { props: { ...result, state, cities } };
+    return { props: { ...result, state, cities, venueStats: await getVenueStatsProps() } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');
-    return { props: { venues: [], state, cities: [], degraded: true, dataSource: 'unavailable', dataRevision: null, snapshot: null, fetchedAt: null } };
+    return { props: { venueStats: await getVenueStatsProps(), venues: [], state, cities: [], degraded: true, dataSource: 'unavailable', dataRevision: null, snapshot: null, fetchedAt: null } };
   }
 }
-export default function PokerStatePage({ state, ...props }) {
+function PokerStatePage({ state, venueStats: _venueStats, ...props }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const statePath = `/hub/poker-near-me/in/${state.slug}`;
   return (
     <PokerNearMeLocationPage
@@ -83,10 +86,13 @@ export default function PokerStatePage({ state, ...props }) {
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(statePath)}&src=pnm-state`}
             secondaryLabel="Sign In"
             secondaryHref={`/auth/login?redirect=${encodeURIComponent(statePath)}`}
-            highlights={['100% Free Account', `${VENUE_COUNT_LABEL} Poker Rooms`, 'Bankroll Tracker']}
+            highlights={['100% Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
       )}
     />
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerStatePage);

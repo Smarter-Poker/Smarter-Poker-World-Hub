@@ -11,7 +11,7 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 55,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 430,
+    "dependencyFiles": 432,
     "componentFiles": 74,
     "hookFiles": 16,
     "ctas": 502,
@@ -20,7 +20,7 @@
     "realtimeFiles": 7,
     "tests": 219,
     "markerCandidates": 408,
-    "possibleUnwiredFunctions": 524,
+    "possibleUnwiredFunctions": 531,
     "routeStateCells": 752,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -5174,7 +5174,9 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/handHistoryReviewAuthority.mjs",
         "src/lib/training/practiceSession.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "redirectDestination": "/hub/training/hand-history-upload",
       "states": {
@@ -5981,7 +5983,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/services/avatar-service.js",
         "src/stores/toastStore.js",
@@ -6593,7 +6597,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/SolverPolicyService.js",
         "src/services/avatar-service.js",
@@ -7074,7 +7080,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -7439,7 +7447,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -8118,7 +8128,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -8678,7 +8690,9 @@
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
         "src/lib/training/trainingPresets.mjs",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -8870,7 +8884,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -9030,7 +9046,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -9220,7 +9238,9 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -9481,7 +9501,9 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/cacheTruthContract.mjs",
         "src/lib/training/solverPolicyContract.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -9877,7 +9899,9 @@
         "src/lib/training/customTrainerConfigContract.mjs",
         "src/lib/training/customTrainingLaunchContract.mjs",
         "src/lib/training/trainingPresets.mjs",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -10534,7 +10558,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -10811,7 +10837,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -11089,7 +11117,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/SolverPolicyService.js",
         "src/services/avatar-service.js",
@@ -11522,7 +11552,9 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -11737,7 +11769,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -11977,7 +12011,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -12428,7 +12464,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -12603,7 +12641,9 @@
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/offlineQuestionCache.js",
         "src/lib/training/questionContract.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/utils/actionGrouper.js"
       ],
       "states": {
@@ -13154,7 +13194,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -13431,7 +13473,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -13583,7 +13627,9 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/handHistoryReviewAuthority.mjs",
         "src/lib/training/practiceSession.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -13853,7 +13899,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -14554,7 +14602,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -14878,7 +14928,9 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -15146,7 +15198,9 @@
         "src/lib/training/customTrainerConfigContract.mjs",
         "src/lib/training/customTrainingLaunchContract.mjs",
         "src/lib/training/weaknessAnalysis.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -15482,7 +15536,9 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/leaderboardQualification.mjs",
         "src/lib/training/publicLeaderboardSeed.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -16438,7 +16494,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -16805,7 +16863,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -17220,7 +17280,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -17497,7 +17559,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -17855,7 +17919,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -19130,7 +19196,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -19429,7 +19497,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -19683,7 +19753,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -20048,7 +20120,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -20353,7 +20427,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/avatar-service.js",
         "src/utils/pokerHandEvaluator.js"
       ],
@@ -21281,7 +21357,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -21534,7 +21612,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -21868,7 +21948,9 @@
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -22489,7 +22571,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -22720,7 +22804,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -23002,7 +23088,9 @@
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/practiceSession.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -23206,7 +23294,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/avatar-service.js",
         "src/utils/pokerHandEvaluator.js"
       ],
@@ -23762,7 +23852,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -23915,7 +24007,9 @@
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/practiceSession.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -24362,7 +24456,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -24512,7 +24608,9 @@
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/practiceSession.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -24675,7 +24773,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -24870,7 +24970,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/utils/pokerHandEvaluator.js"
       ],
       "states": {
@@ -25133,7 +25235,9 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/cacheTruthContract.mjs",
         "src/lib/training/solverPolicyContract.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -25452,7 +25556,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -26370,7 +26476,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -27036,7 +27144,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -27318,7 +27428,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -27528,7 +27640,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -28219,7 +28333,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -28731,7 +28847,9 @@
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/sessionEvidence.mjs",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -29001,7 +29119,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -29288,7 +29408,9 @@
         "src/lib/training/customTrainerConfigContract.mjs",
         "src/lib/training/customTrainingLaunchContract.mjs",
         "src/lib/training/weaknessAnalysis.mjs",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
@@ -48686,7 +48808,8 @@
       "imports": [
         "src/components/seo/SmarterConversionCta.jsx",
         "src/lib/seo/summarySchema.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "links": [
         "/hub/training",
@@ -48735,7 +48858,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1658,
+          "line": 1667,
           "handler": null,
           "destination": "link.href",
           "type": null,
@@ -48745,7 +48868,7 @@
         {
           "element": "link",
           "name": "Terms",
-          "line": 1669,
+          "line": 1678,
           "handler": null,
           "destination": "/terms",
           "type": null,
@@ -48755,7 +48878,7 @@
         {
           "element": "link",
           "name": "Privacy",
-          "line": 1672,
+          "line": 1681,
           "handler": null,
           "destination": "/privacy",
           "type": null,
@@ -48795,7 +48918,7 @@
       "functions": [
         {
           "name": "usesConsoleDress",
-          "line": 1559,
+          "line": 1561,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -48803,7 +48926,7 @@
         },
         {
           "name": "usesSmarterDesignDress",
-          "line": 1567,
+          "line": 1569,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -48811,7 +48934,7 @@
         },
         {
           "name": "lookupHubSummaryEntry",
-          "line": 1572,
+          "line": 1574,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -48819,7 +48942,7 @@
         },
         {
           "name": "HubPageSummarySchema",
-          "line": 1598,
+          "line": 1600,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -48827,7 +48950,7 @@
         },
         {
           "name": "HubPageSummary",
-          "line": 1615,
+          "line": 1620,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -48841,7 +48964,7 @@
       "markers": [
         {
           "kind": "SIMULATE",
-          "line": 118,
+          "line": 119,
           "excerpt": "{ name: 'Risk Of Ruin Analyzer', href: '/hub/training/risk-analyzer', text: 'Simulate Monte Carlo Bankroll Trajectories And Downswings.' },",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -48849,7 +48972,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 1259,
+          "line": 1260,
           "excerpt": "{ name: 'Multiway Poker Odds Calculator', href: '/tools/poker-odds-calculator', text: 'Simulate Exact 3-Way And 4-Way Holdem And PLO Equities.' },",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -48857,7 +48980,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 1464,
+          "line": 1466,
           "excerpt": "{ label: 'Solver Benchmark Corpus', value: '10,000,000+ CFR Simulated Hands' },",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -49078,7 +49201,7 @@
       "file": "src/components/seo/SmarterConversionCta.jsx",
       "imports": [
         "src/components/seo/SmarterQuickSignupSheet.jsx",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueStatsContext.mjs"
       ],
       "links": [],
       "apiReferences": [],
@@ -49087,7 +49210,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 123,
+          "line": 127,
           "handler": "handlePrimaryClick",
           "destination": "resolvedPrimaryHref",
           "type": null,
@@ -49097,7 +49220,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 132,
+          "line": 136,
           "handler": null,
           "destination": "resolvedSecondaryHref",
           "type": null,
@@ -49153,7 +49276,7 @@
         },
         {
           "name": "syncAuth",
-          "line": 53,
+          "line": 57,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -49161,7 +49284,7 @@
         },
         {
           "name": "handlePrimaryClick",
-          "line": 83,
+          "line": 87,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -82790,6 +82913,119 @@
       "markers": []
     },
     {
+      "file": "src/lib/venueClaims.mjs",
+      "imports": [
+        "src/lib/venueCount.mjs"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "isVenueStats",
+          "line": 33,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "withVenueStats",
+          "line": 49,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "venueStatsOr",
+          "line": 68,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "currentVenueStats",
+          "line": 73,
+          "references": 7,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "currentRoomLabel",
+          "line": 78,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "currentStateCount",
+          "line": 83,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "currentStateRoomLabel",
+          "line": 88,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "currentFloorByGameSlug",
+          "line": 93,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "venueStatsOr",
+        "currentRoomLabel",
+        "currentStateCount",
+        "currentStateRoomLabel",
+        "currentFloorByGameSlug"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/lib/venueCount.mjs",
       "imports": [],
       "links": [],
@@ -82899,6 +83135,101 @@
           "rationale": "Runtime resilience path certified for visibility, determinism, observability, and silent-downgrade testing."
         }
       ]
+    },
+    {
+      "file": "src/lib/venueStatsContext.mjs",
+      "imports": [
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "VenueStatsProvider",
+          "line": 26,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "useVenueStats",
+          "line": 31,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "useRoomLabel",
+          "line": 36,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "useWithVenueStats",
+          "line": 44,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "withPageVenueStats",
+          "line": 53,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "PageWithVenueStats",
+          "line": 54,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "useRoomLabel",
+        "useWithVenueStats"
+      ],
+      "markers": []
     },
     {
       "file": "src/lib/world-menu/navigationState.mjs",
@@ -88526,7 +88857,11 @@
     },
     {
       "from": "src/components/seo/HubPageSummary.js",
-      "to": "src/lib/venueCount.mjs"
+      "to": "src/lib/venueClaims.mjs"
+    },
+    {
+      "from": "src/components/seo/HubPageSummary.js",
+      "to": "src/lib/venueStatsContext.mjs"
     },
     {
       "from": "src/components/seo/SEOHead.js",
@@ -88546,7 +88881,7 @@
     },
     {
       "from": "src/components/seo/SmarterConversionCta.jsx",
-      "to": "src/lib/venueCount.mjs"
+      "to": "src/lib/venueStatsContext.mjs"
     },
     {
       "from": "src/components/seo/SmarterQuickSignupSheet.jsx",
@@ -90011,6 +90346,18 @@
     {
       "from": "src/lib/training/trainingPresets.mjs",
       "to": "src/data/TRAINING_LIBRARY.js"
+    },
+    {
+      "from": "src/lib/venueClaims.mjs",
+      "to": "src/lib/venueCount.mjs"
+    },
+    {
+      "from": "src/lib/venueStatsContext.mjs",
+      "to": "src/lib/venueClaims.mjs"
+    },
+    {
+      "from": "src/lib/venueStatsContext.mjs",
+      "to": "src/lib/venueCount.mjs"
     },
     {
       "from": "src/services/avatar-service.js",
@@ -94651,11 +94998,11 @@
       "effectRef": "src/components/seo/Day0IntentRouter.jsx"
     },
     {
-      "id": "src/components/seo/HubPageSummary.js:1658:1",
+      "id": "src/components/seo/HubPageSummary.js:1667:1",
       "file": "src/components/seo/HubPageSummary.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1658,
+      "line": 1667,
       "handler": null,
       "destination": "link.href",
       "type": null,
@@ -94664,11 +95011,11 @@
       "effectRef": "src/components/seo/HubPageSummary.js"
     },
     {
-      "id": "src/components/seo/HubPageSummary.js:1669:2",
+      "id": "src/components/seo/HubPageSummary.js:1678:2",
       "file": "src/components/seo/HubPageSummary.js",
       "element": "link",
       "name": "Terms",
-      "line": 1669,
+      "line": 1678,
       "handler": null,
       "destination": "/terms",
       "type": null,
@@ -94677,11 +95024,11 @@
       "effectRef": "src/components/seo/HubPageSummary.js"
     },
     {
-      "id": "src/components/seo/HubPageSummary.js:1672:3",
+      "id": "src/components/seo/HubPageSummary.js:1681:3",
       "file": "src/components/seo/HubPageSummary.js",
       "element": "link",
       "name": "Privacy",
-      "line": 1672,
+      "line": 1681,
       "handler": null,
       "destination": "/privacy",
       "type": null,
@@ -94729,11 +95076,11 @@
       "effectRef": "src/components/seo/SmarterAccountUnlockGate.jsx"
     },
     {
-      "id": "src/components/seo/SmarterConversionCta.jsx:123:1",
+      "id": "src/components/seo/SmarterConversionCta.jsx:127:1",
       "file": "src/components/seo/SmarterConversionCta.jsx",
       "element": "a",
       "name": "<dynamic>",
-      "line": 123,
+      "line": 127,
       "handler": "handlePrimaryClick",
       "destination": "resolvedPrimaryHref",
       "type": null,
@@ -94742,11 +95089,11 @@
       "effectRef": "src/components/seo/SmarterConversionCta.jsx"
     },
     {
-      "id": "src/components/seo/SmarterConversionCta.jsx:132:2",
+      "id": "src/components/seo/SmarterConversionCta.jsx:136:2",
       "file": "src/components/seo/SmarterConversionCta.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 132,
+      "line": 136,
       "handler": null,
       "destination": "resolvedSecondaryHref",
       "type": null,
@@ -103036,7 +103383,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/services/avatar-service.js",
         "src/stores/toastStore.js",
@@ -103488,7 +103837,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -103833,7 +104184,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -103903,7 +104256,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -104445,7 +104800,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -105136,7 +105493,9 @@
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
         "src/lib/training/trainingPresets.mjs",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -105244,7 +105603,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -105343,7 +105704,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -105449,7 +105812,9 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -105671,7 +106036,9 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/cacheTruthContract.mjs",
         "src/lib/training/solverPolicyContract.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -105859,7 +106226,9 @@
         "src/lib/training/customTrainerConfigContract.mjs",
         "src/lib/training/customTrainingLaunchContract.mjs",
         "src/lib/training/trainingPresets.mjs",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -106178,7 +106547,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -106251,7 +106622,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -106366,7 +106739,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -106745,7 +107120,9 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -106960,7 +107337,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -107068,7 +107447,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -107216,7 +107597,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/news/articles",
@@ -107336,7 +107719,9 @@
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/offlineQuestionCache.js",
         "src/lib/training/questionContract.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/utils/actionGrouper.js"
       ],
       "apiReferences": [
@@ -107530,7 +107915,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -107603,7 +107990,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -107685,7 +108074,9 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/handHistoryReviewAuthority.mjs",
         "src/lib/training/practiceSession.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -107848,7 +108239,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -108259,7 +108652,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -108363,7 +108758,9 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -108614,7 +109011,9 @@
         "src/lib/training/customTrainerConfigContract.mjs",
         "src/lib/training/customTrainingLaunchContract.mjs",
         "src/lib/training/weaknessAnalysis.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -109017,7 +109416,9 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/leaderboardQualification.mjs",
         "src/lib/training/publicLeaderboardSeed.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -109842,7 +110243,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -110005,7 +110408,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -110333,7 +110738,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -110406,7 +110813,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -110543,7 +110952,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -111032,7 +111443,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -111109,7 +111522,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -111207,7 +111622,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -111277,7 +111694,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -111378,7 +111797,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/avatar-service.js",
         "src/utils/pokerHandEvaluator.js"
       ],
@@ -112275,7 +112696,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -112443,7 +112866,9 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -112793,7 +113218,9 @@
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -113035,7 +113462,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -113108,7 +113537,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -113186,7 +113617,9 @@
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/practiceSession.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -113445,7 +113878,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -113526,7 +113961,9 @@
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/practiceSession.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -113775,7 +114212,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -113892,7 +114331,9 @@
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/practiceSession.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -114011,7 +114452,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -114121,7 +114564,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/utils/pokerHandEvaluator.js"
       ],
       "apiReferences": [
@@ -114257,7 +114702,9 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/cacheTruthContract.mjs",
         "src/lib/training/solverPolicyContract.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -114360,7 +114807,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -114788,7 +115237,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -115633,7 +116084,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -115711,7 +116164,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -115855,7 +116310,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -116603,7 +117060,9 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -117036,7 +117495,9 @@
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/sessionEvidence.mjs",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -117136,7 +117597,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -117219,7 +117682,9 @@
         "src/lib/training/customTrainerConfigContract.mjs",
         "src/lib/training/customTrainingLaunchContract.mjs",
         "src/lib/training/weaknessAnalysis.mjs",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -117615,7 +118080,9 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -117758,7 +118225,9 @@
         "src/lib/seo/seoExperiment.js",
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -119265,7 +119734,9 @@
         "src/lib/seo/seoFunnelTelemetry.js",
         "src/lib/seo/shareImageMetadata.mjs",
         "src/lib/supabase.js",
-        "src/lib/venueCount.mjs"
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
@@ -125987,6 +126458,17 @@
       "tests": []
     },
     {
+      "file": "src/lib/venueClaims.mjs",
+      "reachableFiles": [
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
       "file": "src/lib/venueCount.mjs",
       "reachableFiles": [
         "src/lib/venueCount.mjs"
@@ -125997,6 +126479,18 @@
       "tests": [
         "__tests__/phases-35-50-aeo.test.mjs"
       ]
+    },
+    {
+      "file": "src/lib/venueStatsContext.mjs",
+      "reachableFiles": [
+        "src/lib/venueClaims.mjs",
+        "src/lib/venueCount.mjs",
+        "src/lib/venueStatsContext.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
     },
     {
       "file": "src/lib/world-menu/navigationState.mjs",
@@ -127240,7 +127734,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "kind": "SIMULATE",
-        "line": 118,
+        "line": 119,
         "excerpt": "{ name: 'Risk Of Ruin Analyzer', href: '/hub/training/risk-analyzer', text: 'Simulate Monte Carlo Bankroll Trajectories And Downswings.' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -127249,7 +127743,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "kind": "SIMULATE",
-        "line": 1259,
+        "line": 1260,
         "excerpt": "{ name: 'Multiway Poker Odds Calculator', href: '/tools/poker-odds-calculator', text: 'Simulate Exact 3-Way And 4-Way Holdem And PLO Equities.' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -127258,7 +127752,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "kind": "SIMULATED",
-        "line": 1464,
+        "line": 1466,
         "excerpt": "{ label: 'Solver Benchmark Corpus', value: '10,000,000+ CFR Simulated Hands' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -132196,7 +132690,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "name": "HubPageSummarySchema",
-        "line": 1598,
+        "line": 1600,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -132218,7 +132712,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "name": "HubPageSummary",
-        "line": 1615,
+        "line": 1620,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -138530,6 +139024,114 @@
         ]
       },
       {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "venueStatsOr",
+        "line": 68,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "__tests__/the-pages-state-the-live-room-count.law.test.mjs",
+          "src/lib/mcp/mcpServer.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "currentRoomLabel",
+        "line": 78,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "pages/about.js",
+          "pages/api/ai/knowledge-graph.js",
+          "pages/api/datasets/citation.js",
+          "pages/api/feeds/research.js",
+          "pages/api/hub-tool-markdown.js",
+          "pages/api/seo/badge.js",
+          "pages/compare/index.js",
+          "pages/features/index.js",
+          "pages/feed.xml.js",
+          "pages/hub/tournaments/this-weekend.js",
+          "pages/research/annual-state-of-poker-2026.js",
+          "pages/tools/embeds.js",
+          "src/components/seo/HubPageSummary.js",
+          "src/content/authors.js",
+          "src/lib/seo/backlinkCatalog.mjs",
+          "src/lib/seo/datasetCatalog.mjs",
+          "src/lib/seo/hubPageSummariesData.js",
+          "src/lib/seo/markdownIngestion.mjs",
+          "src/lib/seo/outreachEngine.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "currentStateCount",
+        "line": 83,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "pages/research/annual-state-of-poker-2026.js",
+          "src/lib/seo/markdownIngestion.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "currentStateRoomLabel",
+        "line": 88,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "src/content/guides/corridors.js",
+          "src/content/guides/markets.js",
+          "src/content/guides/states.js",
+          "src/lib/seo/markdownIngestion.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "currentFloorByGameSlug",
+        "line": 93,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "src/lib/seo/markdownIngestion.mjs"
+        ]
+      },
+      {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
         "line": 136,
@@ -138587,6 +139189,72 @@
           "__tests__/the-room-counts-maintain-themselves.law.test.mjs",
           "scripts/check-venue-count-snapshot.mjs",
           "scripts/refresh-venue-claims.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueStatsContext.mjs",
+        "name": "useRoomLabel",
+        "line": 36,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "__tests__/the-pages-state-the-live-room-count.law.test.mjs",
+          "pages/about.js",
+          "pages/authors/index.js",
+          "pages/compare/[slug].js",
+          "pages/compare/index.js",
+          "pages/features/index.js",
+          "pages/hub/article.js",
+          "pages/hub/poker-near-me/in/[state]/index.js",
+          "pages/hub/poker-near-me/in/index.js",
+          "pages/hub/tournaments/this-weekend.js",
+          "pages/poker-rooms/guides/[city].js",
+          "pages/research/[slug].js",
+          "pages/research/annual-state-of-poker-2026.js",
+          "pages/research/index.js",
+          "pages/rules/[slug].js",
+          "pages/tools/embeds.js",
+          "pages/tools/format-quiz.js",
+          "pages/tools/index.js",
+          "pages/tools/poker-trip-planner.js",
+          "pages/tools/promo-ev-calculator.js",
+          "pages/tools/rake-calculator.js",
+          "pages/tools/straddle-calculator.js",
+          "pages/tools/table-selection-calculator.js",
+          "pages/tools/who-wins-calculator.js",
+          "src/components/features/FeatureLanderLayout.js",
+          "src/components/seo/SmarterConversionCta.jsx"
+        ]
+      },
+      {
+        "file": "src/lib/venueStatsContext.mjs",
+        "name": "useWithVenueStats",
+        "line": 44,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "pages/about.js",
+          "pages/authors/index.js",
+          "pages/compare/index.js",
+          "pages/features/index.js",
+          "pages/hub/tournaments/this-weekend.js",
+          "pages/research/annual-state-of-poker-2026.js",
+          "pages/tools/embeds.js",
+          "src/components/seo/HubPageSummary.js"
         ]
       },
       {
@@ -139874,7 +140542,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "kind": "SIMULATE",
-        "line": 118,
+        "line": 119,
         "excerpt": "{ name: 'Risk Of Ruin Analyzer', href: '/hub/training/risk-analyzer', text: 'Simulate Monte Carlo Bankroll Trajectories And Downswings.' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -139883,7 +140551,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "kind": "SIMULATE",
-        "line": 1259,
+        "line": 1260,
         "excerpt": "{ name: 'Multiway Poker Odds Calculator', href: '/tools/poker-odds-calculator', text: 'Simulate Exact 3-Way And 4-Way Holdem And PLO Equities.' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -139892,7 +140560,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "kind": "SIMULATED",
-        "line": 1464,
+        "line": 1466,
         "excerpt": "{ label: 'Solver Benchmark Corpus', value: '10,000,000+ CFR Simulated Hands' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -144830,7 +145498,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "name": "HubPageSummarySchema",
-        "line": 1598,
+        "line": 1600,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -144852,7 +145520,7 @@
       {
         "file": "src/components/seo/HubPageSummary.js",
         "name": "HubPageSummary",
-        "line": 1615,
+        "line": 1620,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -151164,6 +151832,114 @@
         ]
       },
       {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "venueStatsOr",
+        "line": 68,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "__tests__/the-pages-state-the-live-room-count.law.test.mjs",
+          "src/lib/mcp/mcpServer.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "currentRoomLabel",
+        "line": 78,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "pages/about.js",
+          "pages/api/ai/knowledge-graph.js",
+          "pages/api/datasets/citation.js",
+          "pages/api/feeds/research.js",
+          "pages/api/hub-tool-markdown.js",
+          "pages/api/seo/badge.js",
+          "pages/compare/index.js",
+          "pages/features/index.js",
+          "pages/feed.xml.js",
+          "pages/hub/tournaments/this-weekend.js",
+          "pages/research/annual-state-of-poker-2026.js",
+          "pages/tools/embeds.js",
+          "src/components/seo/HubPageSummary.js",
+          "src/content/authors.js",
+          "src/lib/seo/backlinkCatalog.mjs",
+          "src/lib/seo/datasetCatalog.mjs",
+          "src/lib/seo/hubPageSummariesData.js",
+          "src/lib/seo/markdownIngestion.mjs",
+          "src/lib/seo/outreachEngine.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "currentStateCount",
+        "line": 83,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "pages/research/annual-state-of-poker-2026.js",
+          "src/lib/seo/markdownIngestion.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "currentStateRoomLabel",
+        "line": 88,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "src/content/guides/corridors.js",
+          "src/content/guides/markets.js",
+          "src/content/guides/states.js",
+          "src/lib/seo/markdownIngestion.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueClaims.mjs",
+        "name": "currentFloorByGameSlug",
+        "line": 93,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "src/lib/seo/markdownIngestion.mjs"
+        ]
+      },
+      {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
         "line": 136,
@@ -151221,6 +151997,72 @@
           "__tests__/the-room-counts-maintain-themselves.law.test.mjs",
           "scripts/check-venue-count-snapshot.mjs",
           "scripts/refresh-venue-claims.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/venueStatsContext.mjs",
+        "name": "useRoomLabel",
+        "line": 36,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "__tests__/the-pages-state-the-live-room-count.law.test.mjs",
+          "pages/about.js",
+          "pages/authors/index.js",
+          "pages/compare/[slug].js",
+          "pages/compare/index.js",
+          "pages/features/index.js",
+          "pages/hub/article.js",
+          "pages/hub/poker-near-me/in/[state]/index.js",
+          "pages/hub/poker-near-me/in/index.js",
+          "pages/hub/tournaments/this-weekend.js",
+          "pages/poker-rooms/guides/[city].js",
+          "pages/research/[slug].js",
+          "pages/research/annual-state-of-poker-2026.js",
+          "pages/research/index.js",
+          "pages/rules/[slug].js",
+          "pages/tools/embeds.js",
+          "pages/tools/format-quiz.js",
+          "pages/tools/index.js",
+          "pages/tools/poker-trip-planner.js",
+          "pages/tools/promo-ev-calculator.js",
+          "pages/tools/rake-calculator.js",
+          "pages/tools/straddle-calculator.js",
+          "pages/tools/table-selection-calculator.js",
+          "pages/tools/who-wins-calculator.js",
+          "src/components/features/FeatureLanderLayout.js",
+          "src/components/seo/SmarterConversionCta.jsx"
+        ]
+      },
+      {
+        "file": "src/lib/venueStatsContext.mjs",
+        "name": "useWithVenueStats",
+        "line": 44,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs",
+          "__tests__/structured-data-matches-the-page.law.test.mjs",
+          "pages/about.js",
+          "pages/authors/index.js",
+          "pages/compare/index.js",
+          "pages/features/index.js",
+          "pages/hub/tournaments/this-weekend.js",
+          "pages/research/annual-state-of-poker-2026.js",
+          "pages/tools/embeds.js",
+          "src/components/seo/HubPageSummary.js"
         ]
       },
       {

@@ -209,3 +209,12 @@ export async function getStateRooms(stateCode, { client, fallbackVenues = [], li
 export function venueStatsProps(stats) {
   return JSON.parse(JSON.stringify(stats));
 }
+
+/**
+ * The `venueStats` page prop: the live read (or the snapshot), as plain JSON.
+ * pages/_app.js hands it to VenueStatsProvider (src/lib/venueStatsContext.mjs),
+ * so the server HTML and the hydrated page state the same read.
+ */
+export async function getVenueStatsProps(opts) {
+  return venueStatsProps(await getVenueStats(opts));
+}
