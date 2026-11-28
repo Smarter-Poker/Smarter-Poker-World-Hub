@@ -63,6 +63,7 @@ export default function PreflopRangeMatrixHub({
   canonicalPath = '/tools/preflop-ranges',
   markdownPath = '/tools/preflop-ranges.md',
   unlockGateSlot = null,
+  ogImageOverride = null,
 }) {
   const [activePos, setActivePos] = useState(initialPosition);
   const [selectedHand, setSelectedHand] = useState(null);
@@ -181,7 +182,7 @@ export default function PreflopRangeMatrixHub({
         description={pageDesc}
         canonical={canonicalUrl}
         jsonLd={schema}
-        ogImage={`/api/og/tool-card?tool=ranges&title=${encodeURIComponent(pageTitle)}&subtitle=${encodeURIComponent(`100BB 6-Max Opening Matrix (${stats.percent}% Open Frequency)`)}&statLabel=OPENING+FREQUENCY&statValue=${encodeURIComponent(`${stats.percent}%`)}`}
+        ogImage={ogImageOverride || `/api/og/tool-card?tool=ranges&title=${encodeURIComponent(pageTitle)}&subtitle=${encodeURIComponent(`100BB 6-Max Opening Matrix (${stats.percent}% Open Frequency)`)}&statLabel=OPENING+FREQUENCY&statValue=${encodeURIComponent(`${stats.percent}%`)}`}
         markdownUrl={`https://smarter.poker${markdownPath}`}
       />
       <Head>

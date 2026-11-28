@@ -51,6 +51,7 @@ const SEO_UNLOCK_PREFIXES = [
     '/rules/',
     '/compare/',
     '/freerolls',
+    '/games/',
 ];
 
 export function appendSeoUnlockedParam(rawPath) {
@@ -130,6 +131,9 @@ export function describePendingDestination(nextPath) {
     }
     if (pathname === '/rules' || pathname.startsWith('/rules/')) {
         return 'Your Poker Floor Rule & Table Tools';
+    }
+    if (pathname === '/games' || pathname.startsWith('/games/')) {
+        return 'Your Poker Variant Strategy & GTO Drills';
     }
     if (pathname.startsWith('/hub/video-library/watch')) {
         return 'Your Bookmarked Strategy Video & GTO Drills';
