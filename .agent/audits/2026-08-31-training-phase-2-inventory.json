@@ -64533,7 +64533,7 @@
       "functions": [
         {
           "name": "hostMatches",
-          "line": 81,
+          "line": 84,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -64541,7 +64541,7 @@
         },
         {
           "name": "classifyReferrer",
-          "line": 85,
+          "line": 88,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64549,7 +64549,7 @@
         },
         {
           "name": "isSafeSegment",
-          "line": 121,
+          "line": 124,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64557,7 +64557,7 @@
         },
         {
           "name": "isPublicLandingPath",
-          "line": 125,
+          "line": 128,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64565,7 +64565,7 @@
         },
         {
           "name": "sanitizeLandingPath",
-          "line": 137,
+          "line": 140,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -64573,15 +64573,47 @@
         },
         {
           "name": "cleanTag",
-          "line": 155,
-          "references": 13,
+          "line": 158,
+          "references": 15,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "cleanClickId",
+          "line": 165,
+          "references": 5,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "readCampaignFields",
+          "line": 171,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "readClickIds",
+          "line": 180,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "hasTouchSignal",
+          "line": 189,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "parseFirstTouch",
-          "line": 162,
+          "line": 202,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -64589,7 +64621,7 @@
         },
         {
           "name": "readStored",
-          "line": 192,
+          "line": 232,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64597,7 +64629,7 @@
         },
         {
           "name": "readStoredLanding",
-          "line": 205,
+          "line": 245,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64605,7 +64637,7 @@
         },
         {
           "name": "recordUnlockIntent",
-          "line": 221,
+          "line": 261,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -64613,7 +64645,7 @@
         },
         {
           "name": "readUnlockIntent",
-          "line": 247,
+          "line": 287,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -64621,7 +64653,7 @@
         },
         {
           "name": "recordFirstTouch",
-          "line": 277,
+          "line": 317,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -64629,7 +64661,7 @@
         },
         {
           "name": "firstTouchMetadata",
-          "line": 302,
+          "line": 342,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -64637,7 +64669,7 @@
         },
         {
           "name": "hasAttributionPayload",
-          "line": 345,
+          "line": 392,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -64645,7 +64677,7 @@
         },
         {
           "name": "newNonce",
-          "line": 354,
+          "line": 401,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64653,7 +64685,7 @@
         },
         {
           "name": "beginOAuthAttribution",
-          "line": 369,
+          "line": 416,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -64661,7 +64693,7 @@
         },
         {
           "name": "withAttributionNonce",
-          "line": 383,
+          "line": 430,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -64669,7 +64701,7 @@
         },
         {
           "name": "consumeIntent",
-          "line": 388,
+          "line": 435,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64677,7 +64709,7 @@
         },
         {
           "name": "attributionForNewAccount",
-          "line": 414,
+          "line": 461,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -136849,7 +136881,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "recordUnlockIntent",
-        "line": 221,
+        "line": 261,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -136867,7 +136899,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "recordFirstTouch",
-        "line": 277,
+        "line": 317,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -136887,7 +136919,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "beginOAuthAttribution",
-        "line": 369,
+        "line": 416,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -136907,7 +136939,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "withAttributionNonce",
-        "line": 383,
+        "line": 430,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -136925,7 +136957,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "attributionForNewAccount",
-        "line": 414,
+        "line": 461,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -149876,7 +149908,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "recordUnlockIntent",
-        "line": 221,
+        "line": 261,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -149894,7 +149926,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "recordFirstTouch",
-        "line": 277,
+        "line": 317,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -149914,7 +149946,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "beginOAuthAttribution",
-        "line": 369,
+        "line": 416,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -149934,7 +149966,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "withAttributionNonce",
-        "line": 383,
+        "line": 430,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -149952,7 +149984,7 @@
       {
         "file": "src/lib/acquisition/firstTouch.mjs",
         "name": "attributionForNewAccount",
-        "line": 414,
+        "line": 461,
         "references": 1,
         "exported": true,
         "defaultExport": false,
