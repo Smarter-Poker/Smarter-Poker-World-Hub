@@ -361,20 +361,135 @@ test('the full read uses only the player\'s own legs, joins a cluster move, and 
   ]);
   assert.equal(sessions[1].stakes, '1/2 PLO');
   const ledgerReads = seen.filter((q) => q.table === 'chip_ledger');
-  assert.equal(ledgerReads.length, 4);
+  assert.equal(ledgerReads.length, 6);
   for (const q of ledgerReads) {
-    const side = q.filters.find(([op, col]) => op === 'eq' && (col === 'from_entity_id' || col === 'to_entity_id'));
+    const side = q.filters.find(([op, col]) => op === 'eq' && (col === 'from_entity_id' || col === 'to_entity_id' || col === 'performed_by'));
     assert.equal(side[2], ME, 'every journal read is scoped to the player');
   }
+  assert.ok(seen.filter((q) => q.table === 'tournament_tickets').every((q) => q.filters.some(([op, c, v]) => op === 'eq' && c === 'holder_id' && v === ME)));
   assert.ok(seen.filter((q) => q.table === 'bankroll_ledger').every((q) => q.filters.some(([op, c, v]) => op === 'eq' && c === 'user_id' && v === ME)));
   assert.ok(seen.filter((q) => q.table === 'tournament_players').every((q) => q.filters.some(([op, c, v]) => op === 'eq' && c === 'user_id' && v === ME)));
 });
 
 test('a failed lookup read fails the whole load; it is never shown as no sessions', async () => {
-  for (const failTable of ['chip_ledger', 'tables', 'tournaments', 'clubs', 'bankroll_ledger']) {
+  for (const failTable of ['chip_ledger', 'tournament_tickets', 'tables', 'tournaments', 'clubs', 'bankroll_ledger']) {
     const { client } = fakeSupabase(world, { failTable });
     await assert.rejects(() => fetchClubArenaSessions(client, ME, '2026-11-15'), /Could Not Read/, failTable);
   }
+});
+
+test('wallet-paid BBJ payouts attach to a recent sitting or stand alone (never dropped)', async () => {
+  const BBJ_POOL = { from_type: 'bbj_pool', to_type: 'player_wallet' };
+  const legs = [
+    // Player buys in, cashes out, and receives a departed-seat BBJ payout 5 min later with table_id null (from_entity_id = table)
+    leg('s1', '2026-11-20T10:00:00Z', IN, 200, { category: 'buyin', table_id: 't1' }),
+    leg('s2', '2026-11-20T11:00:00Z', OUT, 150, { category: 'table_cashout', table_id: 't1' }),
+    leg('j1', '2026-11-20T11:05:00Z', OUT, 450, { category: 'bbj_payout', table_id: null, from_entity_id: 't1' }),
+    // Standalone BBJ payout directly from bbj_pool with no sitting in the window
+    leg('j2', '2026-11-22T15:00:00Z', BBJ_POOL, 1200, { category: 'bbj_payout', table_id: 't1' }),
+  ];
+  const { finished, orphanReturns } = groupCashSittings(legs);
+  assert.equal(orphanReturns, 0);
+  assert.equal(finished.length, 2);
+  assert.equal(finished[0].key, 's1');
+  assert.equal(finished[0].buyInCents, 20000);
+  assert.equal(finished[0].cashOutCents, 60000, '150 cash-out + 450 BBJ share');
+  assert.equal(finished[0].jackpotCents, 45000);
+  assert.equal(finished[0].isJackpot, false);
+  assert.equal(finished[1].key, 'bbj-j2');
+  assert.equal(finished[1].buyInCents, 0);
+  assert.equal(finished[1].cashOutCents, 120000);
+  assert.equal(finished[1].jackpotCents, 120000);
+  assert.equal(finished[1].isJackpot, true);
+
+  const { sessions } = buildClubArenaSessions({
+    sittings: finished,
+    tables: new Map([['t1', { id: 't1', name: 'NLH 1/2 Main', game_variant: 'nlh', small_blind: 1, big_blind: 2 }]]),
+    clubs,
+    sinceIso: '2026-11-15T00:00:00Z',
+  });
+  const standalone = sessions.find((s) => s.key === 'bbj-j2');
+  assert.equal(standalone.title, 'NLH 1/2 Main - Jackpot');
+  assert.equal(standalone.netCents, 120000);
+  const entry = ledgerEntryFor(standalone);
+  assert.equal(entry.gross_in, 0);
+  assert.equal(entry.gross_out, 1200);
+  assert.match(entry.notes, /Bad Beat Jackpot payout: 1,200 Chips/);
+  assert.equal(entry.external_ref, 'club-arena:cash:bbj-j2');
+});
+
+test('BBJ payout during an open sitting keeps the sitting open across rebuys until stand-up', () => {
+  const BBJ_POOL = { from_type: 'bbj_pool', to_type: 'player_wallet' };
+  const openLegs = [
+    leg('o1', '2026-11-23T10:00:00Z', IN, 200, { category: 'buyin', table_id: 't1' }),
+    leg('oj', '2026-11-23T10:30:00Z', BBJ_POOL, 500, { category: 'bbj_payout', table_id: 't1' }),
+    leg('o2', '2026-11-23T10:45:00Z', IN, 100, { category: 'topup', table_id: 't1' }),
+  ];
+  const whileOpen = groupCashSittings(openLegs);
+  assert.equal(whileOpen.finished.length, 0, 'still seated; must not emit prematurely without table stack');
+  assert.equal(whileOpen.open, 1);
+
+  const afterStand = groupCashSittings([
+    ...openLegs,
+    leg('o3', '2026-11-23T11:30:00Z', OUT, 350, { category: 'table_cashout', table_id: 't1' }),
+  ]);
+  assert.equal(afterStand.open, 0);
+  assert.equal(afterStand.finished.length, 1, 'rebuy stayed in the same sitting');
+  assert.equal(afterStand.finished[0].buyInCents, 30000);
+  assert.equal(afterStand.finished[0].cashOutCents, 85000, '500 BBJ + 350 stack return');
+  assert.equal(afterStand.finished[0].jackpotCents, 50000);
+  assert.equal(afterStand.finished[0].stoodUpAt, '2026-11-23T11:30:00Z');
+});
+
+test('satellite ticket awards and ticket redemptions conserve chips instead of $0 buy-in', async () => {
+  const worldWithTicket = {
+    chip_ledger: [
+      // $20 satellite buy-in (wins a $200 ticket, no cash payout)
+      { id: 'sat-in', created_at: '2026-11-21T16:00:00Z', category: 'tournament_buyin', from_type: 'player_wallet', from_entity_id: ME, to_type: 'prize_liability', to_entity_id: 'sat-1', amount: 20, club_id: 'club-1', tournament_id: 'sat-1', status: 'posted' },
+      // Redeems the $200 ticket into the $200 Main Event (escrow -> prize_liability, performed_by = ME)
+      { id: 'tk-in', created_at: '2026-11-21T18:00:00Z', category: 'ticket_redeem', performed_by: ME, from_type: 'escrow', from_entity_id: 'tk-1', to_type: 'prize_liability', to_entity_id: 'main-1', amount: 200, club_id: 'club-1', tournament_id: 'main-1', status: 'posted' },
+      // Cashes the Main Event for 500 chips
+      { id: 'main-out', created_at: '2026-11-21T22:00:00Z', category: 'tournament_prize', from_type: 'prize_liability', from_entity_id: 'main-1', to_type: 'player_wallet', to_entity_id: ME, amount: 500, club_id: 'club-1', tournament_id: 'main-1', status: 'posted' },
+      // Another player's ticket redemption must never leak in
+      { id: 'tk-other', created_at: '2026-11-21T18:00:00Z', category: 'ticket_redeem', performed_by: OTHER, from_type: 'escrow', from_entity_id: 'tk-2', to_type: 'prize_liability', to_entity_id: 'main-1', amount: 200, club_id: 'club-1', tournament_id: 'main-1', status: 'posted' },
+    ],
+    tournament_tickets: [
+      { id: 'tk-1', club_id: 'club-1', holder_id: ME, value: 200, status: 'redeemed', source_satellite_id: 'sat-1', created_at: '2026-11-21T17:30:00Z' },
+      // Cancelled ticket is excluded (refunded separately)
+      { id: 'tk-c', club_id: 'club-1', holder_id: ME, value: 999, status: 'cancelled', source_satellite_id: 'sat-1', created_at: '2026-11-21T17:35:00Z' },
+    ],
+    tables: [],
+    tournaments: [
+      { id: 'sat-1', name: 'Main Event Satellite', status: 'COMPLETED', game_type: 'NLH', variant: 'satellite', started_at: '2026-11-21T16:00:00Z', ended_at: '2026-11-21T17:30:00Z' },
+      { id: 'main-1', name: 'Sunday Main 200', status: 'COMPLETED', game_type: 'NLH', variant: 'freezeout', started_at: '2026-11-21T18:00:00Z', ended_at: '2026-11-21T22:00:00Z' },
+    ],
+    tournament_players: [
+      { tournament_id: 'sat-1', user_id: ME, position: 1 },
+      { tournament_id: 'main-1', user_id: ME, position: 3 },
+    ],
+    clubs: [{ id: 'club-1', name: 'Kings Club', asset: 'chips' }],
+    bankroll_ledger: [],
+  };
+  const { client } = fakeSupabase(worldWithTicket);
+  const { sessions } = await fetchClubArenaSessions(client, ME, '2026-11-15');
+  const sat = sessions.find((s) => s.key === 'sat-1');
+  const main = sessions.find((s) => s.key === 'main-1');
+  assert.ok(sat && main, 'both satellite and target tournament are offered');
+  assert.equal(sat.inCents, 2000);
+  assert.equal(sat.outCents, 20000);
+  assert.equal(sat.netCents, 18000);
+  assert.equal(sat.ticketAwardCents, 20000);
+  assert.equal(main.inCents, 20000, 'target tournament carries the real 200 ticket buy-in, not 0');
+  assert.equal(main.outCents, 50000);
+  assert.equal(main.netCents, 30000);
+  assert.equal(main.ticketEntries, 1);
+  assert.equal(sat.netCents + main.netCents, 48000, 'total net across satellite + target = 500 prize - 20 satellite buy-in');
+  const mainEntry = ledgerEntryFor(main);
+  assert.equal(mainEntry.gross_in, 200);
+  assert.equal(mainEntry.buy_in_amount, 200);
+  assert.match(mainEntry.notes, /Entered via satellite\/tournament ticket \(200 Chips\)/);
+  const satEntry = ledgerEntryFor(sat);
+  assert.match(satEntry.notes, /Satellite ticket prize awarded \(200 Chips\)/);
 });
 
 test('the panel is wired: Log sheet and dashboard mount it, and it logs through createLedgerEntry', async () => {
