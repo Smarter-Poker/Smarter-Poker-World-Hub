@@ -122,6 +122,13 @@ function ringGradientStops(tone) {
     return { start: '#f2f7ff', mid: '#bdd0e2', end: '#445e77' };
 }
 
+function formatDurationLabel(seconds) {
+    const safeSec = Math.max(0, Math.round(Number(seconds) || 0));
+    const mins = Math.floor(safeSec / 60);
+    const secs = safeSec % 60;
+    return mins > 0 ? `${mins} Min ${secs} Sec` : `${secs} Sec`;
+}
+
 /**
  * Club Arena-grade High-Def 3D Metallic Summary Card for all Trivia modes.
  * Displays clean player performance telemetry (beveled brushed-chrome chassis,
@@ -142,6 +149,16 @@ export default function TriviaResultSummaryCard({
     verifiedLabel = 'Verified',
     sessionId = null,
     resultHash = null,
+    timeSpent = null,
+    personalBest = null,
+    beatPersonalBest = false,
+    opponentScore = null,
+    opponentName = null,
+    skippedCount = 0,
+    streakMultiplier = 1,
+    subtitleNote = null,
+    flawless = false,
+    cashedOut = false,
     children = null,
 }) {
     const gradientId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -156,8 +173,21 @@ export default function TriviaResultSummaryCard({
     const ringCircumference = 2 * Math.PI * ringRadius;
     const ringOffset = ringCircumference * (1 - pct);
 
-    const totalDiamonds = Math.max(0, Number(diamondsAwarded) || 0) + Math.max(0, Number(dailyBonusDiamonds) || 0);
+    const safeDailyBonus = Math.max(0, Number(dailyBonusDiamonds) || 0);
+    const totalDiamonds = Math.max(0, Number(diamondsAwarded) || 0) + safeDailyBonus;
+    const streakNum = streak !== null && streak !== undefined && Number.isFinite(Number(streak))
+        ? Math.max(0, Math.floor(Number(streak)))
+        : 0;
+    const hasStreak = streakNum > 0;
+    const hasPersonalBest = personalBest !== null && personalBest !== undefined && Number.isFinite(Number(personalBest));
+    const personalBestNum = hasPersonalBest ? Number(personalBest) : 0;
+    const hasTime = timeSpent !== null && timeSpent !== undefined && Number.isFinite(Number(timeSpent)) && Number(timeSpent) > 0;
+    const hasOpponent = opponentScore !== null && opponentScore !== undefined && Number.isFinite(Number(opponentScore));
+    const safeSkipped = Math.max(0, Number(skippedCount) || 0);
+    const safeVoided = Math.max(0, Number(voidedCount) || 0);
+    const hasMultiplier = Number.isFinite(Number(streakMultiplier)) && Number(streakMultiplier) > 1;
 
+    const shownInTiles = new Set();
     const statTiles = [
         {
             label: 'Accuracy',
@@ -165,7 +195,7 @@ export default function TriviaResultSummaryCard({
             tone: pct >= 0.75 ? 'green' : pct >= 0.5 ? 'cyan' : 'silver',
         },
         {
-            label: 'Diamonds Won',
+            label: cashedOut ? 'Cashed Out' : 'Diamonds Won',
             value: settlementPending
                 ? 'Syncing'
                 : totalDiamonds > 0
@@ -181,18 +211,35 @@ export default function TriviaResultSummaryCard({
             value: formatTriviaDisplayNumber(userDiamonds),
             tone: 'cyan',
         });
-    } else if (dailyBonusDiamonds > 0) {
+        shownInTiles.add('userDiamonds');
+    } else if (safeDailyBonus > 0) {
         statTiles.push({
             label: 'Daily Bonus',
-            value: `+${formatTriviaDisplayNumber(dailyBonusDiamonds)}`,
+            value: `+${formatTriviaDisplayNumber(safeDailyBonus)}`,
             tone: 'platinum',
         });
-    } else if (streak !== null && streak !== undefined && Number(streak) > 0) {
+        shownInTiles.add('dailyBonus');
+    } else if (hasStreak) {
         statTiles.push({
             label: 'Streak',
-            value: `${formatTriviaDisplayNumber(streak)} ${Number(streak) === 1 ? 'Day' : 'Days'}`,
+            value: `${formatTriviaDisplayNumber(streakNum)} ${streakNum === 1 ? 'Day' : 'Days'}`,
             tone: 'platinum',
         });
+        shownInTiles.add('streak');
+    } else if (hasPersonalBest && !settlementPending) {
+        statTiles.push({
+            label: beatPersonalBest ? 'New Best' : 'Personal Best',
+            value: formatTriviaDisplayNumber(personalBestNum),
+            tone: beatPersonalBest ? 'green' : 'platinum',
+        });
+        shownInTiles.add('personalBest');
+    } else if (hasTime && !settlementPending) {
+        statTiles.push({
+            label: 'Time',
+            value: formatDurationLabel(timeSpent),
+            tone: 'silver',
+        });
+        shownInTiles.add('time');
     } else {
         statTiles.push({
             label: 'Questions',
@@ -209,13 +256,71 @@ export default function TriviaResultSummaryCard({
             value: nextEntryLabel,
             tone: 'silver',
         });
+        shownInTiles.add('nextEntry');
+    } else if (hasTime && !shownInTiles.has('time') && !settlementPending) {
+        statTiles.push({
+            label: 'Time',
+            value: formatDurationLabel(timeSpent),
+            tone: 'silver',
+        });
+        shownInTiles.add('time');
     } else {
         statTiles.push({
             label: 'Status',
             value: settlementPending ? 'Pending' : verifiedLabel,
             tone: settlementPending ? 'cyan' : 'green',
         });
+        shownInTiles.add('status');
     }
+
+    const metaChips = [];
+    if (!settlementPending) {
+        if (safeDailyBonus > 0 && !shownInTiles.has('dailyBonus')) {
+            metaChips.push({
+                key: 'dailyBonus',
+                label: 'Daily Bonus',
+                value: `+${formatTriviaDisplayNumber(safeDailyBonus)} Diamonds`,
+                tone: 'platinum',
+            });
+        }
+        if (hasStreak && !shownInTiles.has('streak')) {
+            metaChips.push({
+                key: 'streak',
+                label: 'Streak',
+                value: `${formatTriviaDisplayNumber(streakNum)} ${streakNum === 1 ? 'Day' : 'Days'}`,
+                tone: 'cyan',
+            });
+        }
+        if (hasMultiplier) {
+            metaChips.push({
+                key: 'multiplier',
+                label: 'Streak Bonus',
+                value: `${streakMultiplier}X`,
+                tone: 'cyan',
+            });
+        }
+        if (hasPersonalBest && !shownInTiles.has('personalBest')) {
+            metaChips.push({
+                key: 'best',
+                label: beatPersonalBest ? 'New Best' : 'Personal Best',
+                value: formatTriviaDisplayNumber(personalBestNum),
+                tone: beatPersonalBest ? 'green' : 'silver',
+            });
+        }
+        if (hasOpponent) {
+            const oppScore = Number(opponentScore) || 0;
+            const outcome = safeCorrect > oppScore ? 'Win' : safeCorrect === oppScore ? 'Tie' : 'Loss';
+            const outcomeTone = outcome === 'Win' ? 'green' : outcome === 'Loss' ? 'red' : 'silver';
+            metaChips.push({
+                key: 'opponent',
+                label: 'Head To Head',
+                value: `${outcome} ${formatTriviaDisplayNumber(safeCorrect)} To ${formatTriviaDisplayNumber(oppScore)} Vs ${opponentName || 'Opponent'}`,
+                tone: outcomeTone,
+            });
+        }
+    }
+
+    const showVerifiedPill = !settlementPending && Boolean(verifiedLabel) && !shownInTiles.has('status');
 
     return (
         <section
@@ -239,6 +344,15 @@ export default function TriviaResultSummaryCard({
                         <span className={`${styles.tierBadge} ${styles[`tierBadge_${tierInfo.tone}`] || ''}`}>
                             {tierInfo.tier}
                         </span>
+                        {showVerifiedPill ? (
+                            <span className={styles.verifiedBadge}>{verifiedLabel}</span>
+                        ) : null}
+                        {!settlementPending && flawless ? (
+                            <span className={styles.flawlessBadge} role="status">Flawless Victory</span>
+                        ) : null}
+                        {!settlementPending && beatPersonalBest ? (
+                            <span className={styles.bestBadge}>New Personal Best</span>
+                        ) : null}
                     </div>
                     <h2 className={styles.headline}>{tierInfo.headline}</h2>
                 </div>
@@ -301,11 +415,36 @@ export default function TriviaResultSummaryCard({
                 </div>
             </div>
 
-            {voidedCount > 0 && (
+            {metaChips.length > 0 ? (
+                <div className={styles.metaStrip}>
+                    {metaChips.map((chip) => (
+                        <span key={chip.key} className={styles.metaChip}>
+                            <span className={styles.metaChipLabel}>{chip.label}</span>
+                            <span className={`${styles.metaChipValue} ${styles[`statTone_${chip.tone}`] || ''}`}>
+                                {chip.value}
+                            </span>
+                        </span>
+                    ))}
+                </div>
+            ) : null}
+
+            {subtitleNote ? (
+                <p className={styles.subtitleNote}>{subtitleNote}</p>
+            ) : null}
+
+            {safeSkipped > 0 && (
                 <p className={styles.voidedNote}>
-                    {voidedCount === 1
+                    {safeSkipped === 1
+                        ? '1 Skipped Question Was Scored Neutral And Excluded From Your Accuracy.'
+                        : `${formatTriviaDisplayNumber(safeSkipped)} Skipped Questions Were Scored Neutral And Excluded From Your Accuracy.`}
+                </p>
+            )}
+
+            {safeVoided > 0 && (
+                <p className={styles.voidedNote}>
+                    {safeVoided === 1
                         ? '1 Voided Question Was Excluded From Your Score.'
-                        : `${formatTriviaDisplayNumber(voidedCount)} Voided Questions Were Excluded From Your Score.`}
+                        : `${formatTriviaDisplayNumber(safeVoided)} Voided Questions Were Excluded From Your Score.`}
                 </p>
             )}
 
