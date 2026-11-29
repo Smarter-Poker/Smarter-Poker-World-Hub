@@ -2701,6 +2701,22 @@ def scrape_series(series: dict, session, batch_id: str,
         reconcile_evidence="",
     )
 
+    # PokerAtlas lists this series without any events yet. Its page has
+    # nothing to read, but CardPlayer sometimes publishes a schedule first.
+    if str(series.get("schedule_status") or "") == "pending":
+        cp_events = _try_cardplayer(series_uid, series_name, batch_id, session, series_state,
+                                    series=series)
+        if not cp_events:
+            log("      [Schedule] Not published yet on PokerAtlas or CardPlayer")
+            result["skipped"] = True
+            result["flags"].append("schedule_not_published")
+            return result
+        result["events"] = cp_events
+        result["found"] = True
+        result["source"] = "cardplayer"
+        result["resolved_url"] = source_url_from_records(cp_events)
+        pa_url = ""
+
     # ── SOURCE 1: PokerAtlas series page (Scrapling StealthySession) ────────
     if pa_url:
         log(f"      [Src 1: PokerAtlas] {pa_url}")
@@ -3122,21 +3138,13 @@ def load_missing_series(filter_state: str = "", filter_slug: str = "",
         if not s.get("source_url"):
             s["source_url"] = db_row.get("source_url") or db_row.get("scrape_url") or ""
 
-    # A series PokerAtlas lists without any published events has nothing to
-    # scrape yet. Fetching it every six hours produced "No events found", a
-    # PATCH against a catalog row that does not exist, and a permanently
-    # degraded run. It is retried automatically once its card shows events.
-    if not filter_slug:
-        before_pending = len(all_series)
-        all_series = [
-            series for series in all_series
-            if series.get("schedule_status") != "pending"
-        ]
-        if before_pending != len(all_series):
-            log(
-                f"  Waiting on {before_pending - len(all_series)} series that "
-                "have not published a schedule yet"
-            )
+    # A series PokerAtlas lists without any published events used to be fetched
+    # every six hours, report "No events found", PATCH a catalog row that does
+    # not exist and fail the run. scrape_series() now checks only CardPlayer
+    # for these and waits quietly when neither source has a schedule.
+    pending = sum(1 for series in all_series if series.get("schedule_status") == "pending")
+    if pending:
+        log(f"  {pending} series have not published a schedule on PokerAtlas yet")
 
     # Filter explicit targets only after applying the authoritative suppression
     # map.  The former early return let ``--series`` bypass quarantine rows.
@@ -3507,7 +3515,10 @@ def main():
                 elif sr.get("skipped"):
                     # Explicitly skipped series (no fetchable URL) shouldn't trip breaker
                     consecutive_fails = 0
-                    log(f"      ⏭  Skipped — no source URL")
+                    if "schedule_not_published" in sr.get("flags", []):
+                        log("      ⏳ Waiting for a published schedule")
+                    else:
+                        log(f"      ⏭  Skipped — no source URL")
                 else:
                     # A fetched/attempted series that produced no identity-bound
                     # events is unresolved, not a successful no-op.

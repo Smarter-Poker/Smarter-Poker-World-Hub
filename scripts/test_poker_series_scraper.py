@@ -837,19 +837,42 @@ class LiveListingAndCardPlayerCoverage(unittest.TestCase):
         main_src = Path(scraper.__file__).read_text()
         self.assertIn("pa_series_listing_page_url(listing_page)", main_src)
 
-    def test_unpublished_series_are_waited_on_not_failed(self):
-        master = {"master_list": [{"id": "pa_old-master-series-2026", "name": "Old Master Series"}]}
-        discovered = extract_pa_series_listing(self.PA_CARDS)
+    def test_unpublished_series_check_cardplayer_only_then_wait(self):
+        pending = next(row for row in extract_pa_series_listing(self.PA_CARDS)
+                       if row["schedule_status"] == "pending")
         with (
-            mock.patch.object(scraper, "MASTER_LIST") as master_path,
-            mock.patch("builtins.open", mock.mock_open(read_data=json.dumps(master))),
-            mock.patch.object(scraper, "sb_get_paged", return_value=[]),
+            mock.patch.object(scraper, "fetch_with_retry") as fetch,
+            mock.patch.object(scraper, "_try_cardplayer", return_value=[]) as cardplayer,
+            mock.patch.object(scraper, "_try_bravo_venue") as bravo,
         ):
-            master_path.exists.return_value = True
-            series = scraper.load_missing_series(discovered_series=discovered)
-        ids = {row["id"] for row in series}
-        self.assertNotIn("pa_tampa-december-2026-mega-stack-hard-rock-tampa-2026", ids)
-        self.assertIn("pa_deepstack-extravaganza-iv-2026-venetian-las-vegas-2026", ids)
+            result = scraper.scrape_series(pending, object(), "00000000-0000-0000-0000-000000000001")
+        self.assertEqual(1, cardplayer.call_count)
+        fetch.assert_not_called()
+        bravo.assert_not_called()
+        self.assertTrue(result["skipped"])
+        self.assertFalse(result["found"])
+        self.assertIn("schedule_not_published", result["flags"])
+        self.assertFalse(scraper.record_unresolved_series_attempt(result))
+
+    def test_unpublished_series_use_a_cardplayer_schedule_when_one_exists(self):
+        pending = next(row for row in extract_pa_series_listing(self.PA_CARDS)
+                       if row["schedule_status"] == "pending")
+        events = scraper.extract_cardplayer_series_events(
+            self.CP_SERIES_PAGE.replace("Nov 29, '26 - Dec 20, '26", "Dec 3, '26 - Dec 6, '26")
+                               .replace("Nov 29", "Dec 3").replace("Dec 18", "Dec 5"),
+            pending["id"], pending["name"], "b",
+            "https://www.cardplayer.com/poker-tournaments/1-2026-tampa-december-mega-stack", "e" * 64, "FL",
+        )
+        self.assertTrue(events)
+        with (
+            mock.patch.object(scraper, "fetch_with_retry") as fetch,
+            mock.patch.object(scraper, "_try_cardplayer", return_value=events),
+            mock.patch.object(scraper, "save_evidence", return_value="evidence.json"),
+        ):
+            result = scraper.scrape_series(pending, object(), "00000000-0000-0000-0000-000000000001")
+        fetch.assert_not_called()
+        self.assertTrue(result["found"])
+        self.assertEqual("cardplayer", result["source"])
 
     def test_status_note_for_a_series_without_a_catalog_row_is_not_a_failure(self):
         response = mock.MagicMock()
