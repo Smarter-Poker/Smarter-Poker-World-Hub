@@ -517,6 +517,12 @@
       "sha256": "00c2d10d94208804bbb4f5d5a09d009eabaa108bae7529e6646e0d9d7a4bfaa5",
       "installedVersion": "20261129211833",
       "installedName": "trivia_nightly_recycle_and_round_live_triggers"
+    },
+    {
+      "path": "supabase/migrations/20261129212432_trivia_quarantine_unverified_action_decisions.sql",
+      "sha256": "8b5f2e197d270410443df9d073fd5fd76ed2e7b60c32672991e5bf97feec07c5",
+      "installedVersion": "20261129212432",
+      "installedName": "trivia_quarantine_unverified_action_decisions"
     }
   ]
 }
