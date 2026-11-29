@@ -18,7 +18,7 @@
     "dialogs": 28,
     "persistenceFiles": 102,
     "realtimeFiles": 7,
-    "tests": 227,
+    "tests": 228,
     "markerCandidates": 410,
     "possibleUnwiredFunctions": 547,
     "routeStateCells": 752,
@@ -92063,6 +92063,7 @@
     "__tests__/training-server-authority-migration.test.mjs",
     "__tests__/training-session-attempt-contract.test.mjs",
     "__tests__/training-session-config-contract.test.mjs",
+    "__tests__/training-shelf-arrows-keep-their-tap-target.law.test.mjs",
     "__tests__/training-simplification-mtt-design.test.mjs",
     "__tests__/training-single-question-recovery-contract.test.mjs",
     "__tests__/training-skill-tree-zero-xp-authority.test.mjs",
@@ -122097,7 +122098,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/training-shelf-arrows-keep-their-tap-target.law.test.mjs"
+      ]
     },
     {
       "file": "src/components/training/lobby/TrainingLeaderboardProgress.jsx",
