@@ -1838,6 +1838,448 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
                 results.append(rec)
     return results
 
+# ── PokerAtlas tournament calendar (2026-11-29) ──────────────────────────────
+# The weekly schedule section is only half of a PokerAtlas room page.
+#
+# 1. Every weekly block at Foxwoods, Aria, MGM National Harbor, The Orleans,
+#    Harrah's Cherokee, Palm Beach Kennel Club and dozens more carries
+#    PokerAtlas' "with an exception" marker (some days excluded). parse_pa_html
+#    rightly refuses to project those blocks onto dates it cannot know, so the
+#    rooms produced zero rows every day.
+# 2. Rooms whose schedule section says they run no recurring tournaments
+#    (Wynn, The Venetian, Encore Boston Harbor, Thunder Valley, The Bicycle
+#    Casino) still list every series event they host. The collector stamped
+#    them "no tournaments" while Wynn was running the WPT World Championship.
+#
+# Both are published, dated, on the same page in section.tournament-calendar:
+# one cell per day, the day in an <h2> ("Monday Nov 30, 2026"), one link per
+# event with the start time in <b> and the buy-in and game code after it
+# ("$600NL"). The page carries the current month only. Next month comes from
+# the room's own calendar endpoint, which answers PokerAtlas' XHR with a
+# jQuery call; PA_NEXT_MONTH_CALENDAR_JS fetches it inside the already-open,
+# already-verified room page and appends the markup in a hidden
+# section.pnm-next-month-calendar, so the page HTML the collector reads holds
+# both months. Measured 2026-11-29 in a real browser: Wynn 62 + 152 links,
+# The Venetian 66 + 87, Foxwoods 30 + 22.
+PA_CALENDAR_HORIZON_DAYS = 45
+PA_NEXT_MONTH_SECTION_CLASS = "pnm-next-month-calendar"
+
+PA_NEXT_MONTH_CALENDAR_JS = r"""async () => {
+  const marker = 'pnm-next-month-calendar';
+  if (document.querySelector('section.' + marker)) return 'present';
+  const cal = document.querySelector('section.tournament-calendar');
+  const next = cal && cal.querySelector('a.next-month-control[href]');
+  if (!next) return 'no_calendar';
+  const href = next.getAttribute('href') || '';
+  if (!/^\/poker-room\/[^/?#]+\/tournaments_calendar\?start_date=\d{4}-\d{2}-\d{2}$/.test(href)) return 'unexpected_href';
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15000);
+  let js;
+  try {
+    const r = await fetch(href, {credentials: 'same-origin', signal: ctl.signal,
+      headers: {'Accept': 'text/javascript, application/javascript', 'X-Requested-With': 'XMLHttpRequest'}});
+    if (!r.ok) return 'http_' + r.status;
+    js = await r.text();
+  } catch (e) { return 'fetch_failed'; } finally { clearTimeout(timer); }
+  const open = js.indexOf(".html('");
+  if (open < 0) return 'unexpected_body';
+  let out = '';
+  let closed = false;
+  for (let i = open + 7; i < js.length; i++) {
+    const c = js[i];
+    if (c === '\\') { const n = js[++i]; out += n === 'n' ? '\n' : n === 'r' ? '\r' : n === 't' ? '\t' : n; continue; }
+    if (c === "'") { closed = true; break; }
+    out += c;
+  }
+  if (!closed || out.indexOf('simple-calendar') < 0) return 'unexpected_body';
+  const tpl = document.createElement('template');
+  tpl.innerHTML = out;
+  const holder = document.createElement('section');
+  holder.className = marker;
+  holder.hidden = true;
+  holder.setAttribute('data-source', href);
+  holder.appendChild(tpl.content);
+  document.body.appendChild(holder);
+  return 'appended';
+}"""
+
+
+async def pa_calendar_page_action(page):
+    """Scrapling page_action: add next month's calendar to the room page.
+
+    Best effort. Any failure leaves the page exactly as loaded, so the current
+    month and the weekly schedule are read as before. Returns the page because
+    older Scrapling releases assign the action's return value back to it.
+    """
+    try:
+        await page.evaluate(PA_NEXT_MONTH_CALENDAR_JS)
+    except Exception:
+        pass
+    return page
+
+
+_PA_CALENDAR_SECTION_OPEN_RE = re.compile(
+    r"<section\b[^>]*\bclass=[\"'](?:[^\"']*\s)?(?:tournament-calendar|"
+    + PA_NEXT_MONTH_SECTION_CLASS + r")(?:\s[^\"']*)?[\"'][^>]*>",
+    re.I,
+)
+_PA_CAL_DATE_RE = re.compile(
+    r"<h2\b[^>]*>\s*(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\s+"
+    r"(?P<mon>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+"
+    r"(?P<day>\d{1,2}),\s*(?P<year>\d{4})\s*</h2\s*>",
+    re.I,
+)
+_PA_CAL_ANCHOR_RE = re.compile(r"<a\b(?P<attrs>[^>]*)>(?P<body>.*?)</a\s*>", re.I | re.S)
+_PA_CAL_BODY_RE = re.compile(
+    r"<b\b[^>]*>\s*(?P<time>[^<]{1,12}?)\s*</b>\s*\$?\s*(?P<amount>[\d,]+)\s*(?P<code>[A-Za-z]{0,3})",
+    re.I,
+)
+_PA_MONTHS = {m: i for i, m in enumerate(
+    ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+_PA_LIMIT_CODES = {"nl", "pl", "fl", "ml", "sl"}
+# PokerAtlas' own game codes, as they appear after the limit code in an event
+# URL ("nl-holdem", "fl-torse", "pl-5card", "ml-ha").
+_PA_GAME_WORDS = {"holdem", "omaha", "omaha8", "m", "mixed", "stud", "stud8", "razz",
+                  "badugi", "draw", "torse", "horse", "beast", "heros", "drawhi",
+                  "drawmaha", "5card", "ha", "db"}
+_PA_ACRONYMS = {"nlh", "plo", "plo8", "nl", "pl", "fl", "ml", "gtd", "wpt", "wsop", "wsopc",
+                "pko", "ko", "hr", "mspt", "rgps", "horse", "torse", "ft", "usa", "dsc",
+                "bpo", "tch", "nhl", "ppc", "ept", "wpo", "rrpo", "gpi", "hor", "pgt", "dse",
+                "am", "pm", "rgp", "msp", "lips", "napt", "wsope", "nlhe", "plo5", "ii",
+                "iii", "iv", "vi", "vii", "viii", "ix", "xi", "xii", "xiii", "xiv", "xv"}
+_PA_WORD_FORMS = {"betmgm": "BetMGM", "1day": "1-Day", "2day": "2-Day", "deepstack": "DeepStack",
+                  "pokerstars": "PokerStars", "rungood": "RunGood"}
+_PA_MONTH_WORDS = {"january", "february", "march", "april", "may", "june", "july", "august",
+                   "september", "october", "oktober", "november", "december"}
+_PA_UUID_TAIL_RE = re.compile(r"-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+_PA_TIME_TOKEN_RE = re.compile(r"^\d{3,4}(?:am|pm)$", re.I)
+_PA_MONEY_TOKEN_RE = re.compile(r"^\d+(?:\.\d+)?[km]$", re.I)
+
+
+def _pa_calendar_sections(html_text: str) -> list[str]:
+    """Inner HTML of every PokerAtlas calendar section, balanced by nesting."""
+    page = str(html_text or "")
+    sections = []
+    for opened in _PA_CALENDAR_SECTION_OPEN_RE.finditer(page):
+        depth = 1
+        for tag in _SECTION_TAG_RE.finditer(page, opened.end()):
+            depth += -1 if tag.group(1) else 1
+            if depth == 0:
+                sections.append(page[opened.end():tag.start()])
+                break
+    return sections
+
+
+def _pa_attr(attrs: str, name: str) -> str:
+    match = re.search(r"\b" + name + r"\s*=\s*([\"'])(.*?)\1", attrs or "", re.I | re.S)
+    return html_lib.unescape(match.group(2)) if match else ""
+
+
+def _pa_take_amount(tokens: list[str], start: int) -> tuple[int | None, int]:
+    """Read '1-100' / '25-000' / '600' at ``start``; return (value, tokens used)."""
+    if start >= len(tokens) or not re.fullmatch(r"\d{1,6}", tokens[start]):
+        return None, 0
+    digits, used = tokens[start], 1
+    while start + used < len(tokens) and re.fullmatch(r"\d{3}", tokens[start + used]) \
+            and len(digits) <= 3:
+        digits += tokens[start + used]
+        used += 1
+    return int(digits), used
+
+
+def _pa_money_value(token: str) -> int | None:
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)([km])", token or "", re.I)
+    if not match:
+        return None
+    return int(float(match.group(1)) * (1000 if match.group(2).lower() == "k" else 1_000_000))
+
+
+def _pa_humanize(tokens: list[str]) -> tuple[str, int | None]:
+    """Readable title from slug tokens, plus a money guarantee when it names one."""
+    words: list[str] = []
+    guaranteed = None
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        low = tok.lower()
+        amount, used = _pa_take_amount(tokens, i)
+        if used and (used > 1 or amount >= 20):
+            following = tokens[i + used].lower() if i + used < len(tokens) else ""
+            previous = tokens[i - 1].lower() if i else ""
+            if following == "gtd" and amount >= 1000:
+                guaranteed = guaranteed or amount
+            if used == 1 and 1990 <= amount <= 2099 and following != "gtd":
+                words.append(str(amount))  # a year inside a series title
+            elif previous in _PA_MONTH_WORDS and amount <= 31:
+                words.append(str(amount))  # "November 26 Monster"
+            elif amount in (50, 55, 60, 65) and any(
+                    w.lower() in ("seniors", "senior", "older") for w in tokens[:i]):
+                words.append(f"{amount}+")
+            elif following in ("max", "card", "seats", "prizes", "handed"):
+                words.append(str(amount))
+            else:
+                words.append(f"${amount:,}")
+            i += used
+            continue
+        money = _pa_money_value(low)
+        if money:
+            following = tokens[i + 1].lower() if i + 1 < len(tokens) else ""
+            if following == "gtd":
+                guaranteed = guaranteed or money
+            words.append("$" + low[:-1].upper() + low[-1].upper())
+            i += 1
+            continue
+        if low == "re" and i + 1 < len(tokens) and tokens[i + 1].lower() in ("entry", "entries"):
+            words.append("Re-" + tokens[i + 1].capitalize())
+            i += 2
+            continue
+        if low == "w":
+            words.append("w/")
+            i += 1
+            continue
+        if len(low) == 1 and i + 1 < len(tokens) and len(tokens[i + 1]) == 1 \
+                and (low.isdigit() or tokens[i + 1].isdigit()):
+            words.append(f"{low.upper()}-{tokens[i + 1].upper()}")
+            i += 2
+            continue
+        if low.isdigit() and i + 1 < len(tokens) and tokens[i + 1].lower() in ("max", "card"):
+            words.append(f"{low}-{tokens[i + 1].capitalize()}")
+            i += 2
+            continue
+        # A game code spelled out letter by letter ("t-o-r-s-e") is an acronym.
+        run = 0
+        while i + run < len(tokens) and re.fullmatch(r"[a-z]", tokens[i + run].lower()):
+            run += 1
+        if run >= 3:
+            words.append("".join(t.upper() for t in tokens[i:i + run]))
+            i += run
+            continue
+        if low in _PA_WORD_FORMS:
+            words.append(_PA_WORD_FORMS[low])
+        elif low in _PA_ACRONYMS or re.fullmatch(r"\d+[a-h]", low):
+            words.append(low.upper())
+        else:
+            words.append(low.capitalize())
+        i += 1
+    title = " ".join(words).replace("w/ ", "w/")
+    return title, guaranteed
+
+
+def _pa_split_descriptor(tokens: list[str]) -> tuple[list[str], list[str]]:
+    """Split PokerAtlas' game descriptor ('nl-holdem', 'fl-m', 'horse') off the front."""
+    if len(tokens) >= 3 and tokens[0].lower() in _PA_LIMIT_CODES \
+            and [t.lower() for t in tokens[1:3]] == ["big", "o"]:
+        return tokens[:3], tokens[3:]
+    if len(tokens) >= 2 and tokens[0].lower() in _PA_LIMIT_CODES \
+            and tokens[1].lower() in _PA_GAME_WORDS:
+        return tokens[:2], tokens[2:]
+    if tokens and tokens[0].lower() in ("horse", "mixed", "torse"):
+        return tokens[:1], tokens[1:]
+    return [], tokens
+
+
+def pa_calendar_event_details(href: str, room_slug: str, buy_in: int | None) -> dict:
+    """Name, series context, guarantee and test flag from a calendar event link.
+
+    PokerAtlas builds every event URL from the event's own fields:
+      recurring: <room-slug>-<buyin>-<time>-<game>-<title>-poker-tournament[-id]
+      series:    <year>-<year>-<series>-event-<n>-<buyin>-<game>-<title>-<venue>
+    """
+    path = urllib.parse.urlsplit(str(href or "")).path
+    slug = path.rsplit("/poker-tournament/", 1)[-1].strip("/").lower()
+    slug = _PA_UUID_TAIL_RE.sub("", slug)
+    tokens = [t for t in slug.split("-") if t]
+    details = {"name": None, "series_name": None, "event_number": None,
+               "guaranteed": None, "is_test": "test" in tokens, "descriptor": "",
+               "is_series": False}
+    room_tokens = [t for t in str(room_slug or "").lower().split("-") if t]
+    tail = re.search(r"-poker-tournament(?:-\d+)?$", slug)
+    if room_tokens and tokens[:len(room_tokens)] == room_tokens and tail:
+        body = slug[len("-".join(room_tokens)) + 1:tail.start()].split("-")
+        body = [t for t in body if t]
+        if body and re.fullmatch(r"\d{1,6}", body[0]):
+            body = body[1:]
+        if body and _PA_TIME_TOKEN_RE.fullmatch(body[0]):
+            body = body[1:]
+        descriptor, rest = _pa_split_descriptor(body)
+        details["descriptor"] = " ".join(descriptor)
+        details["name"], details["guaranteed"] = _pa_humanize(rest)
+        return details
+
+    # Leading season ("2026-2026", "2026-27") and trailing venue name plus
+    # PokerAtlas' numeric id ("...-harrahs-cherokee-301271").
+    stripped_year = False
+    while tokens and re.fullmatch(r"\d{4}", tokens[0]):
+        tokens = tokens[1:]
+        stripped_year = True
+    if stripped_year and tokens and re.fullmatch(r"\d{2}", tokens[0]):
+        tokens = tokens[1:]
+    while tokens and ((room_tokens and tokens[-1] in room_tokens)
+                      or re.fullmatch(r"\d{4,}", tokens[-1])):
+        tokens = tokens[:-1]
+    details["is_series"] = True
+    if "event" in tokens:
+        at = tokens.index("event")
+        prefix, rest = tokens[:at], tokens[at + 1:]
+        if rest and re.fullmatch(r"\d{1,3}", rest[0]):
+            details["event_number"] = str(int(rest[0]))
+            rest = rest[1:]
+    else:
+        # The series title ends where the event's own buy-in begins; a number
+        # inside the title ("November 26 Monster") is not a buy-in.
+        at = next((k for k, t in enumerate(tokens)
+                   if buy_in and re.fullmatch(r"\d{2,6}", t) and int(t) == int(buy_in)), None)
+        if at is None:
+            at = next((k for k, t in enumerate(tokens) if re.fullmatch(r"\d{2,6}", t)), len(tokens))
+        prefix, rest = tokens[:at], tokens[at:]
+    if rest and re.fullmatch(r"\d{1,6}", rest[0]):
+        rest = rest[1:]
+    descriptor, rest = _pa_split_descriptor(rest)
+    details["descriptor"] = " ".join(descriptor)
+    # Titles often restate the series code and number ("wpt-fall-04-...",
+    # "dse-iv-2026-01-..."): drop through that repeat of the event number.
+    if details["event_number"]:
+        repeat = next((k for k, t in enumerate(rest[:4])
+                       if k >= 1 and re.fullmatch(r"\d{1,3}", t)
+                       and int(t) == int(details["event_number"]) and k + 1 < len(rest)
+                       and all(re.fullmatch(r"[a-z]+|\d{4}", w) for w in rest[:k])), None)
+        if repeat is not None:
+            rest = rest[repeat + 1:]
+    series_title, _ = _pa_humanize(prefix)
+    event_title, details["guaranteed"] = _pa_humanize(rest)
+    details["series_name"] = series_title or None
+    label = series_title
+    if details["event_number"]:
+        label = f"{label} Event #{details['event_number']}".strip()
+    if label and event_title and event_title.lower() != label.lower():
+        details["name"] = f"{label}: {event_title}"
+    else:
+        details["name"] = label or event_title or None
+    return details
+
+
+def _pa_calendar_game(code: str, descriptor: str, name: str) -> str:
+    """Map a calendar event onto the published game vocabulary.
+
+    The public readers know NLH, PLO, Big-O and Mixed. Fixed-limit and
+    mixed-limit events (Limit Omaha 8, TORSE, Triple Draw) are the mixed-game
+    bucket on every tournament schedule, so they read as Mixed rather than
+    being forced into a no-limit or pot-limit label.
+    """
+    text = f"{descriptor} {name}"
+    code = (code or "").upper()
+    if re.search(r"\bbig[ -]?o\b", text, re.I):
+        return "Big-O"
+    if code in ("FL", "ML", "SL"):
+        return "Mixed"
+    if not code and re.search(r"\b(?:m|mixed|horse|torse|draw|badugi|stud|razz)\b", text, re.I):
+        return "Mixed"
+    return game_from(text)
+
+
+def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
+                      state: str = "", recurring: list | None = None,
+                      today: date | None = None) -> list:
+    """Dated rows from PokerAtlas' tournament calendar (current and next month).
+
+    Rows covered by an exception-free weekly block are left to that block's
+    own projection, so nothing is listed twice. Everything else on the
+    calendar (exception blocks, one-off events, series events) becomes one
+    dated row per occurrence inside PA_CALENDAR_HORIZON_DAYS.
+    """
+    sections = _pa_calendar_sections(html)
+    if not sections:
+        return []
+    h = sha256h(str(html).encode("utf-8", "ignore"))
+    tz = STATE_TZ.get((state or "").upper())
+    today = today or local_today(tz)
+    horizon = today + timedelta(days=PA_CALENDAR_HORIZON_DAYS)
+    room_slug = pokeratlas_room_slug(url)
+
+    # Weekly blocks: href path -> (has exception, raw name).
+    # Each weekly block is one <a href="/poker-tournament/..."> wrapping its
+    # name, days and the exception marker, so split on those links (the day
+    # list inside a block has <li> of its own).
+    blocks = {}
+    schedule = pokeratlas_schedule_section(html) or ""
+    for block in re.split(r'(?=<a\b[^>]*\bhref=["\']/poker-tournament/)', schedule):
+        link = re.search(r'<a\b[^>]*\bhref=(["\'])(?P<h>/poker-tournament/[^"\']+)\1', block, re.I)
+        if not link:
+            continue
+        name_m = re.search(r'class="name"[^>]*>\s*<span>([^<]{2,80})', block)
+        blocks[urllib.parse.urlsplit(html_lib.unescape(link.group("h"))).path] = (
+            bool(re.search(r'class=["\'][^"\']*\bexception\b', block, re.I)),
+            name_m.group(1).strip() if name_m else "",
+        )
+    covered = {
+        (str(r.get("day_of_week") or ""), r.get("start_time"), r.get("buy_in"), r.get("game_type"))
+        for r in (recurring or [])
+    }
+
+    chosen: dict = {}
+    for section in sections:
+        for cell in re.split(r"(?=<td\b)", section):
+            dm = _PA_CAL_DATE_RE.search(cell)
+            if not dm:
+                continue
+            try:
+                ev_date = date(int(dm.group("year")), _PA_MONTHS[dm.group("mon").lower()[:3]],
+                               int(dm.group("day")))
+            except ValueError:
+                continue
+            if not today <= ev_date <= horizon:
+                continue
+            for am in _PA_CAL_ANCHOR_RE.finditer(cell):
+                attrs = am.group("attrs")
+                if not re.search(r"\btournament-link\b", _pa_attr(attrs, "class")):
+                    continue
+                href = _pa_attr(attrs, "href")
+                if not href.startswith("/poker-tournament/"):
+                    continue
+                bm = _PA_CAL_BODY_RE.search(am.group("body"))
+                if not bm:
+                    continue
+                st = normalize_time(bm.group("time"))
+                try:
+                    buyin = int(bm.group("amount").replace(",", ""))
+                except ValueError:
+                    continue
+                if not st or buyin in KNOWN_CORRUPT_AMOUNTS or not BUYIN_MIN <= buyin <= BUYIN_MAX:
+                    continue
+                path = urllib.parse.urlsplit(href).path
+                block = blocks.get(path)
+                if block and not block[0]:
+                    continue  # the exception-free weekly block projects this one
+                info = pa_calendar_event_details(href, room_slug, buyin)
+                if info["is_test"]:
+                    continue
+                raw_name = (block[1] if block and block[1] else "") or info["name"] or ""
+                tname = sanitize_tournament_name(raw_name) if raw_name else None
+                game = _pa_calendar_game(bm.group("code"), info["descriptor"], raw_name)
+                weekday = weekday_label(ev_date)
+                if (weekday, st, buyin, game) in covered:
+                    continue
+                fmt = fmt_from(raw_name)
+                rec = make_rec(venue_name, vid, batch_id, weekday, ev_date.isoformat(), st, buyin,
+                               game, fmt, info["guaranteed"], tname, url, "pokeratlas", h,
+                               state=state, quality="scraped_verified", buyin_labelled=True)
+                if not rec:
+                    continue
+                rec["flags"] = list(rec.get("flags") or []) + ["pa_calendar"]
+                if info["is_series"]:
+                    rec["is_special_event"] = True
+                    rec["series_name"] = info["series_name"]
+                    rec["series_event_number"] = info["event_number"]
+                key = upsert_key(rec)
+                held = chosen.get(key)
+                # Two events can share date, time, buy-in and game (a Day 2 and
+                # a satellite at 2:00 PM); the table keys on those, so keep one
+                # and prefer the event over its satellite.
+                if held and not re.search(r"satellite", held.get("tournament_name") or "", re.I):
+                    continue
+                chosen[key] = rec
+    return list(chosen.values())
+
 # ── Global source fetchers ───────────────────────────────────────────────────
 def note_source_error(session, cause: str = "unclassified") -> None:
     """Record a caught parser/source failure on sessions that support metrics."""
@@ -2775,7 +3217,8 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
     for pa_url, configured in pokeratlas_candidate_urls(venue):
         try:
             prior_errors = int(getattr(session, "source_errors", 0) or 0)
-            html = session.fetch_page(pa_url, timeout=25000, wait_until="networkidle")
+            html = session.fetch_page(pa_url, timeout=25000, wait_until="networkidle",
+                                      page_action=pa_calendar_page_action)
             if not html:
                 if last_fetch_status(session) in (404, 410):
                     # PokerAtlas answered: there is no room at this slug. For
@@ -2838,6 +3281,13 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             recs = parse_pa_html(html, name, vid, batch_id, final_url, state)
             if recs:
                 log(f"      [PA:SCHEDULE] {len(recs)} recurring records")
+            # The calendar carries what the weekly list cannot: occurrences of
+            # exception blocks, one-off events and series events, each dated.
+            cal_recs = parse_pa_calendar(html, name, vid, batch_id, final_url, state,
+                                         recurring=recs)
+            if cal_recs:
+                log(f"      [PA:CALENDAR] {len(cal_recs)} dated records")
+                recs = recs + cal_recs
             if not recs:
                 recs = extract_pa_next_data(html, name, vid, batch_id, final_url, state)
                 if recs:
@@ -2857,6 +3307,8 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             shape = pokeratlas_schedule_shape(html)
             save_evidence(name, "pokeratlas", {
                 "url": final_url, "records_found": len(recs),
+                "calendar_records": len(cal_recs),
+                "next_month_calendar": PA_NEXT_MONTH_SECTION_CLASS in html,
                 "html_hash": sha256h(html.encode('utf-8','ignore')),
                 "configured_url": bool(configured),
                 "empty_marker": bool(recurring_schedule_empty),
