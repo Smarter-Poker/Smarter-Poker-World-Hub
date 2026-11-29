@@ -39,7 +39,7 @@ const SAMPLED_PAGES = [
   { path: '/tools/preflop-ranges/btn', schema: 'SoftwareApplication' },
   { path: '/tools/embeds', schema: 'ItemList' },
   { path: '/hub/tournaments/this-weekend', schema: 'Event' },
-  { path: '/freerolls', schema: 'Event' },
+  { path: '/freerolls', schema: 'SportsEvent' },
   { path: '/hub/poker-near-me/in/texas/austin', schema: 'ItemList' },
   { path: '/compare/smarter-poker-vs-pokercode', schema: 'FAQPage' },
   { path: '/tools/odds/ak-vs-qq-short-deck', schema: 'FAQPage' },

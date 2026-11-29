@@ -1013,6 +1013,7 @@ import './seo-aeo-geo-forensic-hardening-20261126.law.test.mjs';
 import './seo-aeo-geo-phase6-20261126.law.test.mjs';
 import './seo-aeo-geo-phase7-20261126.law.test.mjs';
 import './gsc-breadcrumbs-datasets-fix-20261127.law.test.mjs';
+import './gsc-events-structured-data-zero-warnings-20261129.law.test.mjs';
 import './smarterdesign-organic-cro-20261127.law.test.mjs';
 import './all-105-clicked-pages-hardening-20261127.law.test.mjs';
 import './smarterdesign-seo-kit-foundation.law.test.mjs';

@@ -130,17 +130,29 @@ test('a tournament row without a real date or venue publishes no SportsEvent at 
     item: {
       '@type': 'SportsEvent',
       name: 'Daily Deepstack',
+      description: 'Daily Deepstack ($150 Buy-In) At Room In Austin, TX. Live Tournament Start Time, Buy-In, And Venue Details On Smarter.Poker.',
+      image: 'https://smarter.poker/images/og-default.png',
       url: 'https://smarter.poker/hub/venues/1',
       startDate: '2026-11-14T19:00:00',
+      endDate: '2026-11-14T23:00:00',
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       eventStatus: 'https://schema.org/EventScheduled',
       sport: 'Poker',
+      organizer: { '@type': 'Organization', name: 'Room', url: 'https://smarter.poker/hub/venues/1' },
+      performer: { '@type': 'Organization', name: 'Room', url: 'https://smarter.poker/hub/venues/1' },
       location: {
         '@type': 'SportsActivityLocation',
         name: 'Room',
         address: { '@type': 'PostalAddress', addressLocality: 'Austin', addressRegion: 'TX', addressCountry: 'US' },
       },
-      offers: { '@type': 'Offer', price: 150, priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: 'https://smarter.poker/hub/venues/1' },
+      offers: {
+        '@type': 'Offer',
+        price: 150,
+        priceCurrency: 'USD',
+        availability: 'https://schema.org/InStock',
+        validFrom: '2026-11-14T00:00:00',
+        url: 'https://smarter.poker/hub/venues/1',
+      },
     },
   });
 });
@@ -176,6 +188,7 @@ const siteSeo = compiled('src/components/seo/SEOHead.js', (name) => {
   if (name === 'react') return React;
   if (name.endsWith('productOgImage')) return { productOgImage: () => undefined, PRODUCT_OG_IMAGES: [] };
   if (name.endsWith('shareImageMetadata.mjs')) return { shareImageMetadata: () => ({}) };
+  if (name.endsWith('eventSchemaHelpers.mjs')) return { normalizeEventStructuredData: (n) => n };
   return require(name);
 });
 const { normalizeJsonLdGraph } = siteSeo;
