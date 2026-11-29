@@ -411,6 +411,7 @@ import './training-hub-media-audit.test.mjs';
 import './training-immersive-gameplay.test.mjs';
 import './training-ev-ante-stacks-utg-balance.law.test.mjs';
 import './training-shelf-arrows-keep-their-tap-target.law.test.mjs';
+import './training-has-no-sizing-bar.law.test.mjs';
 import './squad-create-survives-real-friend-rows.law.test.mjs';
 import './training-phase-3-closeout.test.mjs';
 import './training-phase6-release-harness.test.mjs';
