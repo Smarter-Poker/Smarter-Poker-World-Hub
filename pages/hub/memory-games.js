@@ -235,7 +235,6 @@ import {
   Redo2,
   Trash2,
   RefreshCw,
-  Medal,
 } from 'lucide-react';
 
 const ALL_RANGE_LAB_SCENARIOS = [
@@ -629,7 +628,6 @@ export default function MemoryGamesPage() {
   const userId = user?.id;
   const containerRef = useRef(null);
   const labRef = useRef(null);
-  const launchCardRef = useRef(null);
   const haptic = useHaptics();
   const online = useOnlineStatus();
 
@@ -1814,22 +1812,35 @@ export default function MemoryGamesPage() {
       ? normalizeRangeAction(currentScenario.solution[lastTouchedHand])
       : null;
 
-  const launchCard = MODE_CARDS[gameType] || null;
   // The three browser-only speed/pattern games consume a preflop range key.
   // Never pass a level 8-10 postflop object into their preflop hand picker.
   const preflopPracticeLevel = Math.min(7, Math.max(1, Number(currentLevel) || 1));
-  let personalBest = null;
-  if (launchCard && hasLoadedOnce) {
-    try {
-      const stored =
-        typeof window !== 'undefined'
-          ? JSON.parse(localStorage.getItem(`pb_${launchCard.mode}`) || 'null')
-          : null;
-      if (stored && stored.score) personalBest = stored;
-    } catch (e) {
-      console.warn('[App] Handled exception:', e);
+
+  // Clicking any of the 7 visual mode cards launches that game or trainer
+  // immediately instead of making the player scroll to a secondary preview card.
+  const openTrainingMode = (modeKey) => {
+    haptic('medium');
+    if (modeKey === 'range') {
+      setGameType('range');
+      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
+      startGame(currentLevel);
+      return;
     }
-  }
+    const card = MODE_CARDS[modeKey];
+    if (!card) {
+      setGameType(modeKey);
+      return;
+    }
+    if (PREFLOP_ONLY_LOCAL_MODES.has(card.mode) && Number(currentLevel) > 7) {
+      toast.info(
+        'This Local Mode Uses The Level 7 Preflop Range Catalog. Postflop Levels Continue In Verified Spot Trainer.',
+        5000
+      );
+    }
+    setGameType('range');
+    setMode(card.mode);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
+  };
 
   const visibleSuggestions = lobbySuggestions.filter(
     (suggestion) => !(dailyChallenge && suggestion.actionType === 'daily_challenge')
@@ -1942,10 +1953,9 @@ export default function MemoryGamesPage() {
                     tutorialTarget="subnav"
                   />
 
-                  {/* Game Mode Selector (tutorial target: mode-grid). Bespoke visual
-                      mode deck first so players can pick a drill immediately without
-                      scrolling past walls of text. Range spans full width above a
-                      balanced 2x3 (phone) / 3x2 (desktop) grid. */}
+                  {/* Game Mode Selector (tutorial target: mode-grid). Clicking any of
+                      the 7 visual mode cards launches directly into that game or trainer
+                      with zero redundant scroll-and-click preview step. */}
                   <div
                     className="preflop-mode-rail"
                     aria-label="Training modes"
@@ -1957,21 +1967,9 @@ export default function MemoryGamesPage() {
                         <button
                           key={m.key}
                           type="button"
-                          onClick={() => {
-                            haptic('light');
-                            setGameType(m.key);
-                            if (m.key !== 'range' && typeof window !== 'undefined') {
-                              window.requestAnimationFrame(() => {
-                                launchCardRef.current?.scrollIntoView({
-                                  behavior: 'smooth',
-                                  block: 'nearest',
-                                });
-                              });
-                            }
-                          }}
+                          onClick={() => openTrainingMode(m.key)}
                           className={`preflop-mode-card${m.featured ? ' is-featured' : ''}${active ? ' is-active' : ''}`}
                           style={{ '--mode-accent': m.color }}
-                          aria-pressed={active}
                         >
                           <span className="preflop-mode-media" aria-hidden="true">
                             <img
@@ -2003,6 +2001,10 @@ export default function MemoryGamesPage() {
                           type="button"
                           onClick={() => {
                             haptic('light');
+                            if (active) {
+                              setGameType('range');
+                              return;
+                            }
                             setGameType(m.key);
                             if (m.key === 'leaderboard') loadLeaderboard();
                             if (m.key === 'daily') loadDailyChallenge();
@@ -2017,101 +2019,6 @@ export default function MemoryGamesPage() {
                       );
                     })}
                   </div>
-
-                  {/* Mode Launch Card (CSS enter animation keyed by mode) */}
-                  {launchCard && (
-                    <div
-                      key={gameType}
-                      ref={launchCardRef}
-                      className="preflop-launch-card"
-                      style={{
-                        '--launch-color': launchCard.color,
-                        '--launch-from': launchCard.gradient[0],
-                        '--launch-to': launchCard.gradient[1],
-                      }}
-                    >
-                      <div className="preflop-launch-hero">
-                        <img
-                          src={launchCard.art}
-                          alt=""
-                          width={640}
-                          height={360}
-                          decoding="async"
-                        />
-                        <div className="preflop-launch-hero-scrim" aria-hidden="true" />
-                        <div className="preflop-launch-difficulty">
-                          {launchCard.difficulty}
-                        </div>
-                      </div>
-
-                      <div className="preflop-launch-body">
-                        <h2 className="preflop-launch-title">{launchCard.title}</h2>
-                        <p className="preflop-launch-desc">{launchCard.desc}</p>
-
-                        <div className="preflop-launch-stats">
-                          {launchCard.stats.map((s, i) => (
-                            <div key={i}>
-                              <span>{s.label}</span>
-                              <strong>{s.value}</strong>
-                            </div>
-                          ))}
-                        </div>
-
-                        {personalBest && (
-                          <div className="preflop-launch-best">
-                            <Medal size={16} aria-hidden />
-                            <span>Local Best</span>
-                            <strong>{personalBest.score}</strong>
-                            {personalBest.grade && (
-                              <em
-                                style={{
-                                  background:
-                                    {
-                                      S: '#86daff22',
-                                      A: '#22C55E22',
-                                      B: '#3B82F622',
-                                      C: '#bdd0e222',
-                                      D: '#EF444422',
-                                    }[personalBest.grade] || '#fff1',
-                                  color:
-                                    {
-                                      S: '#86daff',
-                                      A: '#22C55E',
-                                      B: '#3B82F6',
-                                      C: '#bdd0e2',
-                                      D: '#EF4444',
-                                    }[personalBest.grade] || '#fff',
-                                }}
-                              >
-                                {personalBest.grade}
-                              </em>
-                            )}
-                            {personalBest.plays && <span>{personalBest.plays} Plays</span>}
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          className="preflop-launch-button"
-                          onClick={() => {
-                            haptic('medium');
-                            if (
-                              PREFLOP_ONLY_LOCAL_MODES.has(launchCard.mode) &&
-                              Number(currentLevel) > 7
-                            ) {
-                              toast.info(
-                                'This Local Mode Uses The Level 7 Preflop Range Catalog. Postflop Levels Continue In Verified Spot Trainer.',
-                                5000
-                              );
-                            }
-                            setMode(launchCard.mode);
-                          }}
-                        >
-                          {launchCard.btn}
-                        </button>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Leaderboard Section */}
                   {gameType === 'leaderboard' && (
