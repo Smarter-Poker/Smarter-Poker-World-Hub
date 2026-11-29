@@ -499,18 +499,20 @@ test('Train This Hand resolves strictly from server storage, enforces participan
 
   // 8. Phase 3 Upgrades: 1:1 Club Arena Table Play Clone Parity + Multi-Table Variants + Specialty Brain Panels + Study Tools Server Sync
   const universalTable = read('src/components/training/games/UniversalDynamicTable.jsx');
-  assert.match(universalTable, /data-club-arena-action-bar="true"/);
-  assert.match(universalTable, /data-club-arena-raise-panel="true"/);
-  assert.match(universalTable, /data-club-arena-raise-slider="true"/);
-  assert.match(universalTable, /data-club-arena-preset=/);
-  assert.match(universalTable, /data-club-arena-raise-confirm="true"/);
+  // Owner instruction 2026-11-29: the sizing preset row (2X / 2.5X / 3X / POT /
+  // ALL-IN), its slider and its confirm button are removed from every training
+  // game. Answers are only the fixed option buttons.
+  assert.doesNotMatch(universalTable, /data-club-arena-raise-panel/);
+  assert.doesNotMatch(universalTable, /data-club-arena-raise-slider/);
+  assert.doesNotMatch(universalTable, /data-club-arena-preset=/);
+  assert.doesNotMatch(universalTable, /data-club-arena-raise-confirm/);
   assert.match(universalTable, /data-pot-display-mode-toggle="true"/);
   assert.match(universalTable, /data-display-toggle-source="toolbar"/);
   assert.match(universalTable, /data-display-toggle-source="pot-pill"/);
   assert.match(universalTable, /data-display-toggle-source="seat-stack"/);
   assert.match(universalTable, /data-display-toggle-source="settings"/);
   assert.match(universalTable, /data-training-stakes-badge="true"/);
-  assert.match(universalTable, /data-custom-sizing-disclosure="true"/);
+  assert.doesNotMatch(universalTable, /data-custom-sizing-disclosure/);
   assert.match(universalTable, /data-club-arena-pot-pill="true"/);
   assert.match(universalTable, /data-club-arena-street-pot-pill="true"/);
   assert.match(universalTable, /data-seat-stack-display="true"/);
