@@ -254,6 +254,64 @@ change inference, relax quality gates, or authorize promotion.
    the passing dataset in `candidate`. Review the receipts, then use the same
    command with `--promote`. The database independently rechecks every gate.
 
+## Serving context (2026-11-29, opt-in, database side not installed)
+
+A v4 source row proves a solve but cannot be served on its own: it names its
+ranges only by `range_bundle_checksum`, has no preflop line, no achieved
+exploitability, and for ICM only a model id and snapshot checksum. A manifest
+that declares
+
+```json
+"policy_export_schema": "smarter-poker.pio-policy.v4",
+"serving_context_schema": "smarter-poker.pio-serving-context.v1"
+```
+
+makes every accepted artifact carry one extra top-level key, `serving_context`,
+beside (never inside) the certified v4 node:
+
+- `preflop`: the authored line. Every harvest scenario must then declare
+  `preflop_line` (`schema`, `small_blind_bb`, `dead_ante_bb`, and `actions`, each
+  `{position, action: fold|check|call|raise, to_bb}` with `to_bb` the total a
+  raise goes TO in big blinds). `contract.validate_preflop_line` replays it in
+  seat order and refuses it unless it ends with exactly the scenario's two
+  seats, matched money, the declared `pot_type` and preflop aggressor, and a pot
+  equal to `pot_chips / chips_per_bb`. A line cannot be attached to a tree that
+  was solved for a different pot.
+- `root_ranges`: both approved input ranges in canonical combo order with their
+  path, file checksum and seat. These are the ranges handed to the solver; the
+  node's `solver_ranges` are reach ranges at the decision.
+- `solve_quality`: the accuracy target and the exploitability read from
+  `calc_results` on the tree the node was harvested from (once per scenario and
+  process). Cash and chip EV are chips. ICM is payout-normalized chips, and only
+  the solver's own stop proves its target.
+- `icm`: payouts, every field stack (chips behind at the solve root), both seat
+  indexes, root pot and payout per chip, from the byte-pinned snapshot.
+
+Omitting the declaration keeps the exact existing artifact bytes; `preflop_line`
+without it is refused. The signed provenance is unchanged: the manifest
+checksum binds the declaration. A checkpoint is reused only when its context is
+this manifest's and holds a real measurement.
+
+The gateway (`ingestSourceArtifact`) checks the context against the node it
+travels with, records it through `fn_gto_v31_record_serving_context`, then sends
+the exact v4 artifact to the unchanged `fn_gto_v31_ingest_source_artifact`. That
+function and its tables are in
+`serving-context/20261129_gto_v31_serving_context.draft.sql`, **which is not
+installed**: until it is, a serving-context artifact is refused before any source
+row is written. Existing v4 datasets are unaffected.
+
+`worker.py`, `contract.py` and `pio_upi.py` are pinned pipeline files, so this
+change gives the directory a new `pipeline_bundle_checksum`. No approval was
+weakened: a manifest approved for an earlier commit still refuses to load from
+this one, exactly as before. A serving-context round needs what every round
+needs: this commit on `origin/main`, a manifest prepared by `prepare_bundle.py`
+that pins it, and a fresh `ca_gto_v31_approve_input_bundle` approval.
+
+`backfill_serving_context.py` rebuilds the context of rows ingested before this
+existed from their manifest and approved input directory, without solving. It
+cannot recover achieved exploitability (never recorded) and takes preflop lines
+only from a reviewed file.
+
 ## Public215 feature contracts (v1, v2 and v3)
 
 A public215 dataset declares exactly one `feature_contract_version`; nothing is

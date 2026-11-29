@@ -1091,6 +1091,17 @@ def solve_scenario(
             scenario, oop_range, ip_range, icm_model=icm_model
         ):
             pio(command)
+    return convergence_summary(pio, scenario)
+
+
+def convergence_summary(pio: Callable[[str], str], scenario: dict[str, Any]) -> dict[str, float]:
+    """Measure the tree that is loaded and solved right now.
+
+    `solve_scenario` ends with it, and the worker calls it again for a tree it
+    did not just solve (the self-test scenario of a legacy manifest), so the
+    achieved exploitability an artifact records is always read from the solver
+    and never copied from the target.
+    """
     summary = parse_calc_results(pio("calc_results"))
     exploitability_fraction = summary["exploitability_chips"] / scenario["pot_chips"]
     # In chip/cash EV the named calc_results unit is chips, so independently

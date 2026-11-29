@@ -118,7 +118,7 @@ def require_feature_and_cell_contracts_agree(feature_version: Any, cell_contract
 
 
 def manifest_keys(value: Any) -> set[str]:
-    return ROOT_KEYS | {key for key in ("feature_contract_version", "policy_export_schema", *PUBLIC215_MANIFEST_FIELDS) if isinstance(value, dict) and key in value}
+    return ROOT_KEYS | {key for key in ("feature_contract_version", "policy_export_schema", "serving_context_schema", *PUBLIC215_MANIFEST_FIELDS) if isinstance(value, dict) and key in value}
 
 
 def policy_export_schema(value: dict[str, Any]) -> str:
@@ -127,6 +127,36 @@ def policy_export_schema(value: dict[str, Any]) -> str:
     if value["policy_export_schema"] != "smarter-poker.pio-policy.v4":
         raise ContractError("unknown policy_export_schema")
     return value["policy_export_schema"]
+
+
+SERVING_CONTEXT_SCHEMA = "smarter-poker.pio-serving-context.v1"
+PREFLOP_LINE_SCHEMA = "smarter-poker.preflop-line.v1"
+ROOT_RANGES_SCHEMA = "smarter-poker.pio-root-ranges.v1"
+SOLVE_QUALITY_SCHEMA = "smarter-poker.pio-solve-quality.v1"
+# Preflop seats in the order they act; a table keeps the seats it has.
+PREFLOP_ACTION_ORDER = ("UTG", "UTG1", "UTG2", "UTG3", "MP", "HJ", "CO", "BTN", "SB", "BB")
+PREFLOP_LINE_KEYS = {"schema", "small_blind_bb", "dead_ante_bb", "actions"}
+PREFLOP_ACTION_KEYS = {"position", "action", "to_bb"}
+PREFLOP_ACTIONS = ("fold", "check", "call", "raise")
+
+
+def serving_context_schema(value: dict[str, Any]) -> str | None:
+    """Omission keeps the exact existing artifact bytes; nothing is inferred.
+
+    A manifest that declares it makes every accepted artifact carry one
+    `serving_context` beside (never inside) the certified v4 node: the authored
+    preflop line, both root ranges, the achieved solve quality and, for ICM,
+    the payout structure and every stack.
+    """
+    if "serving_context_schema" not in value:
+        return None
+    if value["serving_context_schema"] != SERVING_CONTEXT_SCHEMA:
+        raise ContractError("unknown serving_context_schema")
+    if policy_export_schema(value) != "smarter-poker.pio-policy.v4":
+        raise ContractError("serving_context_schema requires policy export schema v4")
+    return value["serving_context_schema"]
+
+
 FILE_KEYS = {"path", "checksum"}
 SCENARIO_KEYS = {
     "scenario_id",
@@ -774,6 +804,10 @@ def _icm_models(input_root: Path, manifest: dict[str, Any]) -> dict[str, dict[st
             "root_pot_chips": pot,
             "payout_per_chip": payout_per_chip,
             "source_snapshot_checksum": source_checksum,
+            # The reviewed tournament inputs themselves, for the serving context.
+            "source_snapshot": {"utility_unit": "payout", "field_stacks_chips": stacks,
+                                "payouts": payouts, "oop_index": oop_index,
+                                "ip_index": ip_index, "root_pot_chips": pot},
             "points": tuple(
                 (player, stack, utility)
                 for player in ("OOP", "IP")
@@ -893,7 +927,7 @@ def _validate_scenario(
     icm_models: dict[str, dict[str, Any]],
     verify_inputs: bool,
 ) -> dict[str, Any]:
-    keys = SCENARIO_KEYS | ({"purpose", "conditional_root_action", "conditional_history", "range_construction", "subgame_inputs", "cell_contract"} & set(raw) if isinstance(raw, dict) else set())
+    keys = SCENARIO_KEYS | ({"purpose", "conditional_root_action", "conditional_history", "range_construction", "subgame_inputs", "cell_contract", "preflop_line"} & set(raw) if isinstance(raw, dict) else set())
     scenario = _exact_keys(raw, keys, f"scenarios[{index}]")
     if scenario.get("purpose", "harvest") not in ("harvest", "self_test"):
         raise ContractError(f"scenarios[{index}].purpose must be harvest or self_test")
@@ -1043,6 +1077,97 @@ def _validate_scenario(
 # conditional_history / conditional_root_action model: earlier actions are
 # fixed and both players keep their full input ranges. It stays loadable for
 # explicitly labelled research and can never be registered as a round.
+def validate_preflop_line(scenario: dict[str, Any]) -> dict[str, Any]:
+    """Replay the authored preflop line and bind it to the solved flop root.
+
+    The line is explicit: every action names its seat, and a raise names the
+    total it raises TO in big blinds. It is accepted only when replaying it
+    leaves exactly the scenario's two seats, with matched money, the declared
+    pot type and preflop aggressor, and a pot equal to the solved root pot.
+    A line that merely looks plausible therefore cannot be attached to a tree
+    that was solved for a different pot.
+    """
+    label = f"scenario {scenario.get('scenario_id')} preflop_line"
+    line = _exact_keys(scenario.get("preflop_line"), PREFLOP_LINE_KEYS, label)
+    if line["schema"] != PREFLOP_LINE_SCHEMA:
+        raise ContractError(f"{label} schema is unknown")
+    small_blind = _finite_number(line["small_blind_bb"], f"{label} small blind", 0)
+    dead_ante = _finite_number(line["dead_ante_bb"], f"{label} dead ante", 0)
+    if isinstance(line["small_blind_bb"], bool) or isinstance(line["dead_ante_bb"], bool) or small_blind > 1:
+        raise ContractError(f"{label} blinds are invalid")
+    seats = [seat for seat in PREFLOP_ACTION_ORDER if seat in POSITIONS_BY_TABLE[scenario["table_size"]]]
+    contributed = {seat: 0.0 for seat in seats}
+    contributed["SB"], contributed["BB"] = small_blind, 1.0
+    live, pending = list(seats), list(seats)
+    bet, raises, aggressor = 1.0, 0, None
+    cap = scenario["depth_bucket"] + max(contributed.values())
+    actions = line["actions"]
+    if not isinstance(actions, list) or not 1 <= len(actions) <= 64:
+        raise ContractError(f"{label} needs 1..64 actions")
+    normalized: list[dict[str, Any]] = []
+    for index, raw in enumerate(actions):
+        action = _exact_keys(raw, PREFLOP_ACTION_KEYS, f"{label} actions[{index}]")
+        seat, kind, target = action["position"], action["action"], action["to_bb"]
+        if not pending:
+            raise ContractError(f"{label} continues after the betting closed")
+        if seat != pending[0]:
+            raise ContractError(f"{label} actions[{index}] is out of turn: {pending[0]} acts next")
+        if kind not in PREFLOP_ACTIONS:
+            raise ContractError(f"{label} actions[{index}].action is unknown")
+        if (kind == "raise") != (target is not None):
+            raise ContractError(f"{label} actions[{index}].to_bb is required for a raise and only for a raise")
+        pending.pop(0)
+        if kind == "fold":
+            live.remove(seat)
+        elif kind == "check":
+            if contributed[seat] != bet:
+                raise ContractError(f"{label} actions[{index}] checks while facing a bet")
+        elif kind == "call":
+            if contributed[seat] >= bet:
+                raise ContractError(f"{label} actions[{index}] calls with nothing to call")
+            contributed[seat] = bet
+        else:
+            if isinstance(target, bool):
+                raise ContractError(f"{label} actions[{index}].to_bb must be a number")
+            target = _finite_number(target, f"{label} actions[{index}].to_bb", 0)
+            if target <= bet or target > cap + 1e-9:
+                raise ContractError(f"{label} actions[{index}] raises to an impossible total")
+            bet, raises, aggressor = target, raises + 1, seat
+            contributed[seat] = target
+            position = seats.index(seat)
+            pending = [other for other in seats[position + 1:] + seats[:position] if other in live]
+        normalized.append({"position": seat, "action": kind, "to_bb": target if kind == "raise" else None})
+    if pending:
+        raise ContractError(f"{label} stops before the betting closed: {pending[0]} still acts")
+    if set(live) != {scenario["oop_position"], scenario["ip_position"]}:
+        raise ContractError(f"{label} does not leave exactly the scenario's two seats")
+    if any(contributed[seat] != bet for seat in live):
+        raise ContractError(f"{label} leaves unmatched money")
+    pot_type = {0: "limped", 1: "srp", 2: "3bet"}.get(raises, "4bet_plus")
+    if pot_type != scenario["pot_type"]:
+        raise ContractError(f"{label} is a {pot_type} pot but the scenario declares {scenario['pot_type']}")
+    expected_aggressor = None if aggressor is None else (0 if aggressor == scenario["oop_position"] else 1)
+    if expected_aggressor != scenario["preflop_aggressor_solver_player"]:
+        raise ContractError(f"{label} last raiser contradicts preflop_aggressor_solver_player")
+    pot_bb = sum(contributed.values()) + dead_ante
+    solved_pot_bb = scenario["pot_chips"] / scenario["chips_per_bb"]
+    if abs(pot_bb - solved_pot_bb) > 1e-9:
+        raise ContractError(f"{label} builds a {pot_bb:g} bb pot but the tree was solved for {solved_pot_bb:g} bb")
+    return {
+        "schema": PREFLOP_LINE_SCHEMA,
+        "table_size": scenario["table_size"],
+        "pot_type": scenario["pot_type"],
+        "seats_in_action_order": seats,
+        "small_blind_bb": small_blind,
+        "big_blind_bb": 1,
+        "dead_ante_bb": dead_ante,
+        "actions": normalized,
+        "aggressor_position": aggressor,
+        "flop_pot_bb": solved_pot_bb,
+        "flop_players": {"OOP": scenario["oop_position"], "IP": scenario["ip_position"]},
+    }
+
+
 RANGE_CONSTRUCTIONS = ("root", "natural", "subgame", "forced")
 REGISTRABLE_RANGE_CONSTRUCTIONS = ("root", "natural", "subgame")
 
@@ -1249,6 +1374,7 @@ def load_manifest(
         manifest.get("feature_contract_version"),
         [s.get("cell_contract") if isinstance(s, dict) else None for s in raw_scenarios] if isinstance(raw_scenarios, list) else [])
     policy_export_schema(manifest)
+    serving = serving_context_schema(manifest) is not None
     executable_files = required_pipeline_files(manifest)
     if manifest["contract"] != MANIFEST_CONTRACT:
         raise ContractError("manifest contract is invalid")
@@ -1310,6 +1436,13 @@ def load_manifest(
             raise ContractError(f"duplicate scenario_id: {scenario['scenario_id']}")
         scenario_ids.add(scenario["scenario_id"])
         scenario_by_id[scenario["scenario_id"]] = scenario
+        harvested = scenario.get("purpose", "harvest") == "harvest"
+        if "preflop_line" in scenario:
+            if not serving or not harvested:
+                raise ContractError("preflop_line belongs only to a harvest scenario of a serving-context manifest")
+            validate_preflop_line(scenario)
+        elif serving and harvested:
+            raise ContractError(f"serving context requires preflop_line on scenario {scenario['scenario_id']}")
         for target in scenario["targets"]:
             if target["target_id"] in all_target_ids:
                 raise ContractError(f"duplicate target_id: {target['target_id']}")

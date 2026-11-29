@@ -12,6 +12,8 @@ import {
   v31IsPublic215FeatureContract,
   v31PolicyExportSchema,
   v31Public215BuildEnvelopeIsValid,
+  v31ServingContextIsValid,
+  v31SplitServingArtifact,
   v31Public215FreezeEnvelopeIsValid,
   v31Public215PhysicsPayloadIsValid,
   v31Public215ApprovedPhysicsPreparation,
@@ -44,6 +46,40 @@ function getSupabase() {
 function firstHeader(req, name) {
   const value = req.headers?.[name];
   return Array.isArray(value) ? value[0] : String(value || '');
+}
+
+// One artifact, one certified v4 ingest. A serving context (preflop line, root
+// ranges, achieved exploitability, ICM payouts and stacks) travels beside the
+// node, is checked against that node, and is split off BEFORE the existing
+// ingest call, so the v4 artifact the database validates is byte-for-byte what
+// it always was. The context is recorded FIRST, keyed by the artifact's
+// deterministic row id: a database that cannot record it (the migration is not
+// installed) therefore refuses before any source row is written, and a row is
+// never left in the warehouse without the context its manifest promised.
+// Both calls are idempotent, so a worker retry is safe. A context whose
+// artifact the ingest then refuses stays an unreferenced row that no reader
+// joins to. An artifact without the key takes exactly the old path.
+async function ingestSourceArtifact(supabase, principal, payload, provenance) {
+  const { artifact, servingContext } = v31SplitServingArtifact(payload.artifact);
+  if (servingContext !== null) {
+    if (!v31ServingContextIsValid(servingContext, artifact, provenance)) {
+      throw new GatewayError('Artifact serving context is invalid', 409);
+    }
+    const recorded = await rpc(supabase, 'fn_gto_v31_record_serving_context', {
+      p_dataset_id: payload.dataset_id,
+      p_machine_id: principal,
+      p_source_row_id: artifact.id,
+      p_serving_context: servingContext,
+    });
+    if (recorded?.source_row_id !== artifact.id) {
+      throw new GatewayError('Serving context was not recorded for this artifact', 502);
+    }
+  }
+  return rpc(supabase, 'fn_gto_v31_ingest_source_artifact', {
+    p_dataset_id: payload.dataset_id,
+    p_machine_id: principal,
+    p_artifact: artifact,
+  });
 }
 
 class GatewayError extends Error {
@@ -326,11 +362,7 @@ async function dispatchV3(supabase, envelope) {
       : Object.prototype.hasOwnProperty.call(payload.artifact || {}, 'selection_seed')) {
       throw new GatewayError('Artifact selection authority is invalid', 409);
     }
-    return rpc(supabase, 'fn_gto_v31_ingest_source_artifact', {
-      p_dataset_id: payload.dataset_id,
-      p_machine_id: principal,
-      p_artifact: payload.artifact,
-    });
+    return ingestSourceArtifact(supabase, principal, payload, provenance);
   }
   if (principal !== 'COMPACTOR') throw new GatewayError('Compactor authority required', 403);
   if (operation === 'freeze_model' && has('physics_board')) {
@@ -531,11 +563,7 @@ async function dispatch(supabase, envelope) {
       : Object.prototype.hasOwnProperty.call(payload.artifact || {}, 'selection_seed')) {
       throw new GatewayError('Artifact selection authority is invalid', 409);
     }
-    return rpc(supabase, 'fn_gto_v31_ingest_source_artifact', {
-      p_dataset_id: payload.dataset_id,
-      p_machine_id: principal,
-      p_artifact: payload.artifact,
-    });
+    return ingestSourceArtifact(supabase, principal, payload, provenance);
   }
   if (principal !== 'COMPACTOR') throw new GatewayError('Compactor authority required', 403);
   if (operation === 'freeze_model' && Object.prototype.hasOwnProperty.call(payload, 'physics_board')) {

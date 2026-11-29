@@ -20,10 +20,16 @@ from contract import (
     ApprovedManifest,
     ContractError,
     _json_bytes,
+    COMBO_ORDER,
+    ROOT_RANGES_SCHEMA,
+    SERVING_CONTEXT_SCHEMA,
+    SOLVE_QUALITY_SCHEMA,
     load_manifest,
     load_range_vector,
     policy_export_schema,
+    serving_context_schema,
     sha256_file,
+    validate_preflop_line,
 )
 from gateway import MAX_BODY_BYTES, GatewayClient, GatewayError, canonical_json
 from pio_upi import (
@@ -32,6 +38,7 @@ from pio_upi import (
     PioSetupSession,
     harvest_node,
     complete_node_state,
+    convergence_summary,
     COMBO_CARDS,
     run_self_test,
     run_icm_activation_self_test,
@@ -252,6 +259,136 @@ def complete_checkpoint_matches(node: dict[str, Any], scenario: dict[str, Any], 
         return False
 
 
+SOLVE_QUALITY_MEASURED = ("exploitability", "ev_oop", "ev_ip", "oop_mes", "ip_mes")
+SOLVE_QUALITY_KEYS = {
+    "schema", "accuracy_target_fraction_of_root_pot", "accuracy_command", "unit",
+    "target_enforced_at_solve", "exploitability_fraction_of_root_pot", "exploitability_bb",
+    *SOLVE_QUALITY_MEASURED,
+}
+
+
+def solve_quality(scenario: dict[str, Any], convergence: dict[str, float]) -> dict[str, Any]:
+    """The accuracy that was asked for and the accuracy the solver reached.
+
+    Chip and cash EV report chips. An ICM tree replaces chip utility with
+    payout utility scaled by conserved chips / prize pool, so its figures are
+    payout-normalized chips: comparable in size, not chip exploitability, and
+    the solver's own stop is the only proof the target was met.
+    """
+    icm = scenario["objective"] == "icm"
+    measured = {
+        "exploitability": convergence["exploitability_chips"],
+        "ev_oop": convergence["ev_oop_chips"],
+        "ev_ip": convergence["ev_ip_chips"],
+        "oop_mes": convergence["oop_mes_chips"],
+        "ip_mes": convergence["ip_mes_chips"],
+    }
+    if any(type(value) not in (int, float) or not math.isfinite(value) for value in measured.values()) or measured["exploitability"] < 0:
+        raise ContractError("solver returned no finite achieved exploitability")
+    return {
+        "schema": SOLVE_QUALITY_SCHEMA,
+        "accuracy_target_fraction_of_root_pot": scenario["solve_accuracy"],
+        "accuracy_command": "set_accuracy <fraction> fraction",
+        "unit": "icm_payout_normalized_chips" if icm else "chips",
+        "target_enforced_at_solve": not icm,
+        "exploitability_fraction_of_root_pot": measured["exploitability"] / scenario["pot_chips"],
+        "exploitability_bb": measured["exploitability"] / scenario["chips_per_bb"],
+        **measured,
+    }
+
+
+def solve_quality_is_valid(value: Any, scenario: dict[str, Any]) -> bool:
+    if not isinstance(value, dict) or set(value) != SOLVE_QUALITY_KEYS:
+        return False
+    numbers = [value[key] for key in (*SOLVE_QUALITY_MEASURED, "exploitability_fraction_of_root_pot", "exploitability_bb")]
+    if any(type(number) not in (int, float) or not math.isfinite(number) for number in numbers):
+        return False
+    icm = scenario["objective"] == "icm"
+    return (
+        value["schema"] == SOLVE_QUALITY_SCHEMA
+        and value["accuracy_target_fraction_of_root_pot"] == scenario["solve_accuracy"]
+        and value["accuracy_command"] == "set_accuracy <fraction> fraction"
+        and value["unit"] == ("icm_payout_normalized_chips" if icm else "chips")
+        and value["target_enforced_at_solve"] is (not icm)
+        and value["exploitability"] >= 0
+        and value["exploitability_fraction_of_root_pot"] == value["exploitability"] / scenario["pot_chips"]
+        and value["exploitability_bb"] == value["exploitability"] / scenario["chips_per_bb"]
+        and (icm or value["exploitability_fraction_of_root_pot"] <= scenario["solve_accuracy"] + 1e-9)
+    )
+
+
+def serving_context(
+    manifest: ApprovedManifest,
+    scenario: dict[str, Any],
+    target: dict[str, Any],
+    quality: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Everything a consumer needs to place this solve, beside the v4 node.
+
+    Root ranges are the approved input files in canonical combo order, exactly
+    as they were handed to the solver (the node's `solver_ranges` are reach
+    ranges at the decision, a different thing). `quality` is None only for
+    rows solved before the achieved figure was recorded (the backfill).
+    """
+    model_id = scenario.get("icm_model_id")
+    model = manifest.icm_models.get(model_id) if isinstance(model_id, str) else None
+    if (scenario["objective"] == "icm") != (model is not None):
+        raise ContractError("serving context needs the approved ICM model of an ICM scenario, and only then")
+    icm = None
+    if model is not None:
+        snapshot = model["source_snapshot"]
+        icm = {
+            "model_id": model["model_id"],
+            "source_snapshot_checksum": model["source_snapshot_checksum"],
+            "utility_unit": snapshot["utility_unit"],
+            "payouts": list(snapshot["payouts"]),
+            "field_stacks_chips": list(snapshot["field_stacks_chips"]),
+            "field_stack_semantics": "chips-behind-at-the-solve-root",
+            "oop_index": snapshot["oop_index"],
+            "ip_index": snapshot["ip_index"],
+            "root_pot_chips": snapshot["root_pot_chips"],
+            "chips_per_bb": scenario["chips_per_bb"],
+            "payout_per_chip": model["payout_per_chip"],
+        }
+    return {
+        "schema": SERVING_CONTEXT_SCHEMA,
+        "manifest_checksum": manifest.checksum,
+        "scenario_id": scenario["scenario_id"],
+        "target_id": target["target_id"],
+        "preflop": validate_preflop_line(scenario) if "preflop_line" in scenario else None,
+        "root_ranges": {
+            "schema": ROOT_RANGES_SCHEMA,
+            "combo_order": COMBO_ORDER,
+            "range_bundle_checksum": manifest.raw["range_bundle_checksum"],
+            **{
+                side: {
+                    "path": scenario[f"{side.lower()}_range_path"],
+                    "file_checksum": scenario[f"{side.lower()}_range_checksum"],
+                    "position": scenario[f"{side.lower()}_position"],
+                    "weights": load_range_vector(
+                        manifest.input_root / scenario[f"{side.lower()}_range_path"]
+                    ),
+                }
+                for side in ("OOP", "IP")
+            },
+        },
+        "solve_quality": quality,
+        "icm": icm,
+    }
+
+
+def serving_context_matches(
+    value: Any, manifest: ApprovedManifest, scenario: dict[str, Any], target: dict[str, Any]
+) -> bool:
+    """A checkpoint's context must be this manifest's, with a real measurement."""
+    try:
+        if not isinstance(value, dict) or not solve_quality_is_valid(value.get("solve_quality"), scenario):
+            return False
+        return value == serving_context(manifest, scenario, target, value["solve_quality"])
+    except (ContractError, KeyError, TypeError, ValueError):
+        return False
+
+
 def artifact_matches(
     artifact: dict[str, Any],
     manifest: ApprovedManifest,
@@ -266,6 +403,7 @@ def artifact_matches(
     matrix = artifact.get("strategy_matrix_v2")
     nodes = matrix.get("nodes") if isinstance(matrix, dict) else None
     node = nodes[0] if isinstance(nodes, list) and len(nodes) == 1 else None
+    serving = serving_context_schema(manifest.raw) is not None
     return (
         set(artifact) == {
             "id",
@@ -275,7 +413,8 @@ def artifact_matches(
             "street",
             "solved_at",
             "strategy_matrix_v2",
-        }
+        } | ({"serving_context"} if serving else set())
+        and (not serving or serving_context_matches(artifact["serving_context"], manifest, scenario, target))
         and artifact.get("id") == expected_id
         and artifact.get("scenario_hash")
         == scenario_hash(manifest, scenario["scenario_id"], target["target_id"])
@@ -309,11 +448,16 @@ def make_artifact(
     scenario: dict[str, Any],
     target: dict[str, Any],
     node: dict[str, Any],
+    quality: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     street = {6: "flop", 8: "turn", 10: "river"}.get(len(target["board"]))
     if street is None:
         raise ContractError("target board does not map to a postflop street")
+    serving = serving_context_schema(manifest.raw) is not None
+    if serving and quality is None:
+        raise ContractError("a serving-context artifact needs the achieved solve quality")
     return {
+        **({"serving_context": serving_context(manifest, scenario, target, quality)} if serving else {}),
         "id": artifact_id(manifest, machine, target["target_id"]),
         "scenario_hash": scenario_hash(
             manifest, scenario["scenario_id"], target["target_id"]
@@ -398,6 +542,7 @@ def harvest_artifact(
     scenario: dict[str, Any],
     target: dict[str, Any],
     *, selection_receipt: dict[str, Any] | None = None,
+    quality_cache: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Harvest one target of the loaded tree into its checkpoint artifact.
 
@@ -416,7 +561,15 @@ def harvest_artifact(
         icm_model_checksum=manifest.raw["icm_model_checksum"],
         conditional_input_ranges={side: load_range_vector(manifest.input_root / scenario[side.lower() + "_range_path"]) for side in ("OOP", "IP")} if "conditional_history" in scenario else None,
     )
-    artifact = make_artifact(manifest, machine, scenario, target, node)
+    quality = None
+    if serving_context_schema(manifest.raw) is not None:
+        # Measured on the tree this node was just read from; one calc_results
+        # per scenario and process, whichever caller solved it.
+        cache = quality_cache if quality_cache is not None else {}
+        if scenario["scenario_id"] not in cache:
+            cache[scenario["scenario_id"]] = solve_quality(scenario, convergence_summary(pio, scenario))
+        quality = cache[scenario["scenario_id"]]
+    artifact = make_artifact(manifest, machine, scenario, target, node, quality)
     if selection_receipt is not None:
         from public_hist215 import digest as selection_digest
         artifact["strategy_matrix_v2"]["selection_receipt"] = selection_receipt
@@ -483,6 +636,7 @@ def presolve(
         self_scenario, receipt = solver_self_test(pio, manifest)
         loaded_scenario = self_scenario["scenario_id"]
         print_self_test(receipt)
+        quality_cache: dict[str, dict[str, Any]] = {}
         for scenario, targets in plan:
             pending = []
             for target in targets:
@@ -501,7 +655,8 @@ def presolve(
                 solve_scenario(pio, scenario, manifest)
                 loaded_scenario = scenario["scenario_id"]
             for target in pending:
-                artifact = harvest_artifact(pio, manifest, machine, scenario, target)
+                artifact = harvest_artifact(pio, manifest, machine, scenario, target,
+                                            quality_cache=quality_cache)
                 if not artifact_matches(artifact, manifest, machine, scenario, target):
                     raise ContractError(
                         f"presolved artifact for {target['target_id']} failed its contract check"
@@ -619,6 +774,7 @@ def run(args: argparse.Namespace) -> None:
     work_directory = Path(args.work_directory).resolve()
     work_directory.mkdir(parents=True, exist_ok=True)
     loaded_scenario: str | None = None
+    quality_cache: dict[str, dict[str, Any]] = {}
 
     try:
         with PioProcess(
@@ -675,6 +831,7 @@ def run(args: argparse.Namespace) -> None:
                                 artifact = harvest_artifact(
                                     pio, manifest, args.machine, scenario, target,
                                     selection_receipt=selection_receipt,
+                                    quality_cache=quality_cache,
                                 )
                         except (ContractError, PioError):
                             mark_invalid(heartbeat)

@@ -673,3 +673,187 @@ export function v31RegistrationCellContract(reply, datasetKey) {
       || !['v2', 'v3'].includes(reply.cell_contract)) return null;
   return reply.cell_contract;
 }
+
+// ---------------------------------------------------------------------------
+// Serving context (2026-11-29). A manifest that declares
+// `serving_context_schema` makes each artifact carry ONE extra top-level key,
+// `serving_context`, beside the certified v4 node: the authored preflop line,
+// both root ranges, the achieved solve quality and, for ICM, the payouts and
+// every stack. The node, its checksum and every v4 database check are
+// untouched: the route splits the context off, sends the exact v4 artifact to
+// the existing ingest call, then records the context against the acknowledged
+// row. An artifact without the key is ingested exactly as before.
+// ---------------------------------------------------------------------------
+export const V31_SERVING_CONTEXT_SCHEMA = 'smarter-poker.pio-serving-context.v1';
+const V31_PREFLOP_LINE_SCHEMA = 'smarter-poker.preflop-line.v1';
+const V31_ROOT_RANGES_SCHEMA = 'smarter-poker.pio-root-ranges.v1';
+const V31_SOLVE_QUALITY_SCHEMA = 'smarter-poker.pio-solve-quality.v1';
+const V31_COMBO_ORDER = 'card=rank*4+suit; combo=b*(b-1)/2+a; 2c2d=0..AhAs=1325';
+const V31_PREFLOP_ACTION_ORDER = ['UTG', 'UTG1', 'UTG2', 'UTG3', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+const V31_SEATS_BY_TABLE = {
+  2: ['SB', 'BB'], 3: ['SB', 'BB', 'BTN'], 4: ['SB', 'BB', 'CO', 'BTN'], 5: ['SB', 'BB', 'HJ', 'CO', 'BTN'],
+  6: ['SB', 'BB', 'UTG', 'HJ', 'CO', 'BTN'], 7: ['SB', 'BB', 'UTG', 'MP', 'HJ', 'CO', 'BTN'],
+  8: ['SB', 'BB', 'UTG', 'UTG1', 'MP', 'HJ', 'CO', 'BTN'],
+  9: ['SB', 'BB', 'UTG', 'UTG1', 'UTG2', 'MP', 'HJ', 'CO', 'BTN'],
+  10: ['SB', 'BB', 'UTG', 'UTG1', 'UTG2', 'UTG3', 'MP', 'HJ', 'CO', 'BTN'],
+};
+const finite = (value) => typeof value === 'number' && Number.isFinite(value);
+const close = (a, b) => finite(a) && finite(b) && Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+const nonzeroHex = (value) => typeof value === 'string' && HEX_64.test(value) && value !== '0'.repeat(64);
+
+/** Split the optional serving context off an artifact without mutating it. */
+export function v31SplitServingArtifact(artifact) {
+  if (!artifact || typeof artifact !== 'object' || Array.isArray(artifact)
+      || !Object.prototype.hasOwnProperty.call(artifact, 'serving_context')) {
+    return { artifact, servingContext: null };
+  }
+  const { serving_context: servingContext, ...rest } = artifact;
+  return { artifact: rest, servingContext };
+}
+
+// Replays the authored line the way contract.validate_preflop_line does: in
+// turn, to a closed pot of exactly the two solved seats, the declared pot type
+// and aggressor, and the pot the tree was solved for.
+function preflopLineIsValid(line, state, context, proof) {
+  if (!exactKeys(line, ['schema', 'table_size', 'pot_type', 'seats_in_action_order', 'small_blind_bb',
+    'big_blind_bb', 'dead_ante_bb', 'actions', 'aggressor_position', 'flop_pot_bb', 'flop_players'])
+      || line.schema !== V31_PREFLOP_LINE_SCHEMA || line.big_blind_bb !== 1
+      || line.table_size !== context.table_size || line.pot_type !== context.pot_type
+      || !finite(line.small_blind_bb) || line.small_blind_bb < 0 || line.small_blind_bb > 1
+      || !finite(line.dead_ante_bb) || line.dead_ante_bb < 0
+      || !exactKeys(line.flop_players, ['OOP', 'IP'])
+      || line.flop_players.OOP !== state.positions[0] || line.flop_players.IP !== state.positions[1]
+      || !Array.isArray(line.actions) || line.actions.length < 1 || line.actions.length > 64) return false;
+  const table = V31_SEATS_BY_TABLE[line.table_size];
+  if (!table) return false;
+  const seats = V31_PREFLOP_ACTION_ORDER.filter((seat) => table.includes(seat));
+  if (!Array.isArray(line.seats_in_action_order) || line.seats_in_action_order.join('\0') !== seats.join('\0')) return false;
+  const paid = Object.fromEntries(seats.map((seat) => [seat, 0]));
+  paid.SB = line.small_blind_bb; paid.BB = 1;
+  let live = [...seats]; let pending = [...seats]; let bet = 1; let raises = 0; let aggressor = null;
+  for (const action of line.actions) {
+    if (!exactKeys(action, ['position', 'action', 'to_bb']) || pending[0] !== action.position
+        || !['fold', 'check', 'call', 'raise'].includes(action.action)
+        || (action.action === 'raise') !== (action.to_bb !== null)) return false;
+    pending.shift();
+    if (action.action === 'fold') live = live.filter((seat) => seat !== action.position);
+    else if (action.action === 'check') { if (paid[action.position] !== bet) return false; }
+    else if (action.action === 'call') { if (paid[action.position] >= bet) return false; paid[action.position] = bet; }
+    else {
+      if (!finite(action.to_bb) || action.to_bb <= bet) return false;
+      bet = action.to_bb; raises += 1; aggressor = action.position; paid[action.position] = bet;
+      const at = seats.indexOf(action.position);
+      pending = [...seats.slice(at + 1), ...seats.slice(0, at)].filter((seat) => live.includes(seat));
+    }
+  }
+  const potType = raises === 0 ? 'limped' : raises === 1 ? 'srp' : raises === 2 ? '3bet' : '4bet_plus';
+  const aggressorPlayer = aggressor === null ? null : (aggressor === state.positions[0] ? 0 : 1);
+  const pot = Object.values(paid).reduce((sum, value) => sum + value, 0) + line.dead_ante_bb;
+  return pending.length === 0 && live.length === 2
+    && live.includes(state.positions[0]) && live.includes(state.positions[1])
+    && live.every((seat) => paid[seat] === bet)
+    && potType === line.pot_type && line.aggressor_position === aggressor
+    && aggressorPlayer === proof.preflop_aggressor_solver_player
+    && close(pot, proof.root_pot_chips / proof.chips_per_bb) && close(line.flop_pot_bb, pot);
+}
+
+function rootRangesAreValid(ranges, node, provenance) {
+  if (!exactKeys(ranges, ['schema', 'combo_order', 'range_bundle_checksum', 'OOP', 'IP'])
+      || ranges.schema !== V31_ROOT_RANGES_SCHEMA || ranges.combo_order !== V31_COMBO_ORDER
+      || ranges.range_bundle_checksum !== provenance.range_bundle_checksum
+      || ranges.range_bundle_checksum !== node.range_bundle_checksum) return false;
+  return ['OOP', 'IP'].every((side, player) => {
+    const range = ranges[side];
+    const reach = node.solver_ranges?.[side];
+    if (!exactKeys(range, ['path', 'file_checksum', 'position', 'weights'])
+        || typeof range.path !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._/-]{1,255}$/.test(range.path)
+        || !nonzeroHex(range.file_checksum)
+        || range.position !== node.complete_public_state.positions[player]
+        || !Array.isArray(range.weights) || range.weights.length !== 1326
+        || !Array.isArray(reach) || reach.length !== 1326) return false;
+    let positive = false;
+    for (let index = 0; index < 1326; index += 1) {
+      const weight = range.weights[index];
+      if (!finite(weight) || weight < 0 || weight > 1) return false;
+      if (weight > 0) positive = true;
+      // A hand the solver still holds at this node was in the range it was given.
+      else if (reach[index] > 0) return false;
+    }
+    return positive;
+  });
+}
+
+function solveQualityIsValid(quality, context, proof) {
+  const icm = context.objective === 'icm';
+  return exactKeys(quality, ['schema', 'accuracy_target_fraction_of_root_pot', 'accuracy_command', 'unit',
+    'target_enforced_at_solve', 'exploitability_fraction_of_root_pot', 'exploitability_bb',
+    'exploitability', 'ev_oop', 'ev_ip', 'oop_mes', 'ip_mes'])
+    && quality.schema === V31_SOLVE_QUALITY_SCHEMA
+    && quality.accuracy_command === 'set_accuracy <fraction> fraction'
+    && quality.unit === (icm ? 'icm_payout_normalized_chips' : 'chips')
+    && quality.target_enforced_at_solve === !icm
+    && finite(quality.accuracy_target_fraction_of_root_pot)
+    && quality.accuracy_target_fraction_of_root_pot > 0 && quality.accuracy_target_fraction_of_root_pot <= 1
+    && ['exploitability', 'ev_oop', 'ev_ip', 'oop_mes', 'ip_mes'].every((key) => finite(quality[key]))
+    && quality.exploitability >= 0
+    && close(quality.exploitability_fraction_of_root_pot, quality.exploitability / proof.root_pot_chips)
+    && close(quality.exploitability_bb, quality.exploitability / proof.chips_per_bb)
+    && (icm || quality.exploitability_fraction_of_root_pot <= quality.accuracy_target_fraction_of_root_pot + 1e-9);
+}
+
+function icmContextIsValid(icm, context, state, proof) {
+  const model = state.utility?.icm_model;
+  if (context.objective !== 'icm') return icm === null && (model === null || model === undefined);
+  if (!model || !exactKeys(icm, ['model_id', 'source_snapshot_checksum', 'utility_unit', 'payouts',
+    'field_stacks_chips', 'field_stack_semantics', 'oop_index', 'ip_index', 'root_pot_chips',
+    'chips_per_bb', 'payout_per_chip'])
+      || icm.model_id !== model.model_id || icm.source_snapshot_checksum !== model.source_snapshot_checksum
+      || icm.utility_unit !== 'payout' || icm.field_stack_semantics !== 'chips-behind-at-the-solve-root'
+      || icm.root_pot_chips !== model.root_pot_chips || icm.chips_per_bb !== proof.chips_per_bb
+      || !Array.isArray(icm.field_stacks_chips) || icm.field_stacks_chips.length < 2 || icm.field_stacks_chips.length > 10
+      || icm.field_stacks_chips.some((stack) => !Number.isSafeInteger(stack) || stack <= 0)
+      || !Array.isArray(icm.payouts) || icm.payouts.length < 1 || icm.payouts.length > icm.field_stacks_chips.length
+      || icm.payouts.some((payout, index) => !finite(payout) || payout < 0 || (index > 0 && payout > icm.payouts[index - 1]))
+      || !Number.isSafeInteger(icm.oop_index) || !Number.isSafeInteger(icm.ip_index)
+      || icm.oop_index === icm.ip_index || icm.oop_index < 0 || icm.ip_index < 0
+      || Math.max(icm.oop_index, icm.ip_index) >= icm.field_stacks_chips.length
+      || icm.field_stacks_chips[icm.oop_index] !== model.oop_stack_chips
+      || icm.field_stacks_chips[icm.ip_index] !== model.ip_stack_chips) return false;
+  const pool = icm.payouts.reduce((sum, payout) => sum + payout, 0);
+  const chips = icm.field_stacks_chips.reduce((sum, stack) => sum + stack, 0) + icm.root_pot_chips;
+  return pool > 0 && close(icm.payout_per_chip, pool / chips) && close(icm.payout_per_chip, model.payout_per_chip);
+}
+
+/**
+ * Transport admission for a serving context: it must describe the one v4 node
+ * of the artifact it travels with, under the signed provenance. This is not a
+ * quality verdict; the database stores the context and owns its checksums.
+ */
+export function v31ServingContextIsValid(servingContext, artifact, provenance) {
+  try {
+    const node = artifact?.strategy_matrix_v2?.nodes?.length === 1 ? artifact.strategy_matrix_v2.nodes[0] : null;
+    const state = node?.complete_public_state;
+    const context = node?.node_context;
+    const proof = node?.line_proof;
+    if (!node || node.schema !== 'smarter-poker.pio-policy.v4' || !state || !context || !proof
+        || !Array.isArray(state.positions) || state.positions.length !== 2
+        || !Number.isSafeInteger(proof.root_pot_chips) || proof.root_pot_chips <= 0
+        || !Number.isSafeInteger(proof.chips_per_bb) || proof.chips_per_bb <= 0
+        || v31PolicyExportSchema(provenance) !== 'smarter-poker.pio-policy.v4'
+        || !exactKeys(servingContext, ['schema', 'manifest_checksum', 'scenario_id', 'target_id',
+          'preflop', 'root_ranges', 'solve_quality', 'icm'])
+        || servingContext.schema !== V31_SERVING_CONTEXT_SCHEMA
+        || servingContext.manifest_checksum !== provenance.manifest_checksum
+        || servingContext.manifest_checksum !== proof.manifest_checksum
+        || typeof servingContext.scenario_id !== 'string' || typeof servingContext.target_id !== 'string'
+        || artifact.scenario_hash !== `v31:${provenance.dataset_key}:${servingContext.scenario_id}:${servingContext.target_id}:${provenance.manifest_checksum.slice(0, 16)}`) {
+      return false;
+    }
+    return preflopLineIsValid(servingContext.preflop, state, context, proof)
+      && rootRangesAreValid(servingContext.root_ranges, node, provenance)
+      && solveQualityIsValid(servingContext.solve_quality, context, proof)
+      && icmContextIsValid(servingContext.icm, context, state, proof);
+  } catch {
+    return false;
+  }
+}
