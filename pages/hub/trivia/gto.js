@@ -13,8 +13,8 @@ export default function GTOPage() {
     return (
         <TriviaErrorBoundary pageName="Trivia - GTO Master">
             <SEOHead
-                title="GTO Trivia - Solver-Based Scenarios"
-                description="Test Your GTO Knowledge With Solver-Based Strategy Scenarios On Smarter.Poker."
+                title="GTO Trivia - Game Theory Scenarios"
+                description="Test Your GTO Knowledge With Game Theory Strategy Scenarios On Smarter.Poker."
                 canonical="/hub/trivia/gto"
                 noindex={true}
             />

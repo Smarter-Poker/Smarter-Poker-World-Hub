@@ -138,8 +138,8 @@ const STRATEGY_MODES = {
     },
     gto: {
         title: 'GTO Master',
-        subtitle: 'Solver-Based Spots',
-        station: 'Solver Analysis Booth',
+        subtitle: 'Game Theory Spots',
+        station: 'Game Theory Booth',
         description: 'Lock Your Decision First, Then Read The Server-Released Frequency Mix, Range Distribution And EV Without Invented Solver Numbers.'
     }
 };
