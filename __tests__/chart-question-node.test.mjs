@@ -246,3 +246,24 @@ test('a drill never asks a hand the equilibrium mixes, and reads the chart solve
     assert.doesNotMatch(src, /readChartRows\(\{\s*minStackDepth[^}]*limit: 20,/,
         'the chart read must not go back to the first 20 rows of any chart');
 });
+
+test('nine-handed first-in charts are a valid chart artifact and are read beside blind versus blind', () => {
+    const b = loadChartBuilder();
+    const chart = {
+        chart_id: 'c_9max', game_type: 'Tournament_9max_bba', created_at: '2026-11-29T00:00:00.000Z',
+        hero_position: 'UTG+1', stack_depth: 10, villain_action: 'fold_to_hero',
+        hand_matrix: {
+            AA: { push: 1.0, fold: 0.0 },
+            A3s: { push: 0.89, fold: 0.11 },
+            KJo: { push: 0.0, fold: 1.0 },
+        },
+    };
+    assert.doesNotThrow(() => new SolverPolicyService().answerFromChart(chart, { holding: ['Ah', 'Ad'] }));
+    for (let i = 0; i < 40; i += 1) {
+        const q = b(chart, 1, { pureOnly: true, isTournament: true, tableSize: 9 });
+        assert.notEqual(q.heroHand, 'A3s', 'a hand flagged mixed or unstable is stored below 0.9 and never asked');
+        assert.match(q.question, /UTG\+1 at 10 BB/);
+    }
+    const src = fs.readFileSync(ENGINE, 'utf8');
+    assert.match(src, /TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE\[tableSize\]/);
+});

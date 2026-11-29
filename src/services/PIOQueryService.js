@@ -86,7 +86,7 @@ export class PIOQueryService {
             // MTT GAMES (25) - Use mtt_6max_icm/mtt_9max_icm/mtt_6max_chipev for tournament training
             // FIXED: Now using actual database game_types (was river_mtt_icm/turn_mtt_icm with only 100-200 records)
             // ═══════════════════════════════════════════════════════════════
-            'mtt-001': { id: 'mtt-001', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 8, chartMaxStack: 15 }, // Push/Fold (CHART)
+            'mtt-001': { id: 'mtt-001', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 8, chartMaxStack: 13 }, // Push/Fold (CHART)
             'mtt-002': { id: 'mtt-002', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 20 }, // ICM Pressure
             'mtt-003': { id: 'mtt-003', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 40 }, // Bubble Play
             'mtt-004': { id: 'mtt-004', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 }, // Final Table

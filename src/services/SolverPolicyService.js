@@ -236,15 +236,26 @@ const SUITS = 'cdhs';
 const CHART_DEPTHS = new Set([
   2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25,
 ]);
-const CHART_OPEN_POSITIONS = new Set(['UTG', 'MP', 'CO', 'BTN', 'SB']);
+const CHART_OPEN_POSITIONS = new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB']);
 // 'Cash' and 'Tournament' are the original 6-max, no-ante solve under a
 // single-overcall model. 'Tournament_bba' is the blind-versus-blind node
 // solved with the 1 BB big-blind ante in the pot
 // (scripts/nash-pushfold/solver_v2.py). Only two players remain at that node,
 // so it is exact and the same at every table size. The new name keeps every
 // reader that asks for plain 'Tournament' on the rows it always read.
-export const CHART_GAME_TYPES = Object.freeze(['Cash', 'Tournament', 'Tournament_bba']);
+export const CHART_GAME_TYPES = Object.freeze([
+  'Cash',
+  'Tournament',
+  'Tournament_bba',
+  'Tournament_9max_bba',
+]);
 export const TOURNAMENT_ANTE_CHART_GAME_TYPE = 'Tournament_bba';
+// First-in jams for seats with several players still to act, solved with
+// overcalls and three-way equity (scripts/nash-pushfold/solver_multiway.py).
+// Only table sizes listed here have been solved and installed.
+export const TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE = Object.freeze({
+  9: 'Tournament_9max_bba',
+});
 const CHART_HAND_CLASSES = new Set(getAllHands());
 
 const finite = (value) => {

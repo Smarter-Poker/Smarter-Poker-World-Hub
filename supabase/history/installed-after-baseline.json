@@ -523,6 +523,12 @@
       "sha256": "8b5f2e197d270410443df9d073fd5fd76ed2e7b60c32672991e5bf97feec07c5",
       "installedVersion": "20261129212432",
       "installedName": "trivia_quarantine_unverified_action_decisions"
+    },
+    {
+      "path": "supabase/migrations/20261129220507_training_nash_charts_9max_first_in_bb_ante.sql",
+      "sha256": "69edfdd403275b1ccdfe1e9cb1efe7ea8b4d16de3c38a2c85eba37439682dfb8",
+      "installedVersion": "20261129220507",
+      "installedName": "training_nash_charts_9max_first_in_bb_ante"
     }
   ]
 }
