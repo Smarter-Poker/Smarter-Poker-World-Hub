@@ -547,6 +547,12 @@
       "sha256": "2281d968c14033fa276cf2dc66268997372cc40d2fcf9337f363659c4cd3f9f6",
       "installedVersion": "20261129233234",
       "installedName": "trivia_chart_verified_pushfold_questions"
+    },
+    {
+      "path": "supabase/migrations/20261129231312_pnm_series_december_january_windows.sql",
+      "sha256": "eb3d5b3a5d92442977c6d27fe2371098ada4b792180f82ec1002341ccc93e76a",
+      "installedVersion": "20261129231312",
+      "installedName": "pnm_series_december_january_windows"
     }
   ]
 }

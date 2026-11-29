@@ -330,6 +330,8 @@ import './preflop-mobile-upgrades.test.mjs';
 // the retired swipe navigation, the sheets, the 12px floor and the tutorial.
 import './pnm-mobile-upgrades.test.mjs';
 import './poker-near-me-sitemap-parity.test.mjs';
+// 2026-11-29: the Series tab hid every series already under way.
+import './poker-near-me-series-upcoming-includes-running.test.mjs';
 import './poker-tours-hydration.test.mjs';
 import './pre-push-typescript-baseline-safety.test.mjs';
 // 21 of 26 advertised rewards had never paid a diamond. This pins the triggers

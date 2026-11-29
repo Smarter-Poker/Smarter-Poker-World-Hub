@@ -757,6 +757,56 @@ def parse_date_series(text: str, series_year: int = 0) -> Optional[str]:
             except: pass
     return None
 
+def series_event_date(month: str, day: str, series_year: int,
+                      window: tuple = (None, None),
+                      previous: Optional[str] = None) -> Optional[str]:
+    """Date a PokerAtlas event row that prints only "Dec" and "30".
+
+    PokerAtlas prints no year on event rows. Stamping every row with one year
+    turned December-into-January series into January-to-December ones: on
+    2026-11-29 six series (The Gardens Winter Series, Kelowna Cup, the Venetian
+    New Year's Extravaganza and three more) were listed as running all year
+    because their January 2027 events were stored as January 2026.
+
+    With the series' own window (from the PokerAtlas listing card) the year is
+    the one that puts the date inside it, and a date that fits no year in the
+    window is dropped rather than guessed. Without a window, rows are read in
+    the page's chronological order and a date more than 60 days before the
+    previous row rolls into the next year.
+    """
+    base = parse_date_series(f"{month} {day} {series_year}", series_year)
+    if not base:
+        return None
+    event_day = date_cls.fromisoformat(base)
+    start, end = window or (None, None)
+    if start and end:
+        try:
+            window_start = date_cls.fromisoformat(str(start)[:10])
+            window_end = date_cls.fromisoformat(str(end)[:10])
+        except ValueError:
+            window_start = window_end = None
+        if window_start and window_end:
+            for year in sorted({window_start.year, window_end.year}):
+                try:
+                    candidate = event_day.replace(year=year)
+                except ValueError:
+                    continue
+                if window_start - timedelta(days=1) <= candidate <= window_end + timedelta(days=1):
+                    return candidate.isoformat()
+            return None
+    if previous:
+        try:
+            prior = date_cls.fromisoformat(previous)
+        except ValueError:
+            prior = None
+        while prior and (prior - event_day).days > 60:
+            try:
+                event_day = event_day.replace(year=event_day.year + 1)
+            except ValueError:
+                return None
+    return event_day.isoformat()
+
+
 def extract_series_year(series_uid: str) -> int:
     """Extract year from a series uid like 'pa_2026-spring-classic' -> 2026."""
     m = re.search(r"\b(202[3-9])\b", series_uid)
@@ -2063,7 +2113,8 @@ BUY_RE  = re.compile(r"\$(\d{1,3}(?:,\d{3})*)")
 
 def extract_pokeratlas_html_events(html: str, series_uid: str, series_name: str,
                                    batch_id: str, source_url: str,
-                                   html_hash: str, series_state: str = "") -> Optional[list]:
+                                   html_hash: str, series_state: str = "",
+                                   window: tuple = (None, None)) -> Optional[list]:
     """Parse PokerAtlas' canonical series-event containers.
 
     ``None`` means the page did not expose this contract and the generic HTML
@@ -2081,6 +2132,7 @@ def extract_pokeratlas_html_events(html: str, series_uid: str, series_name: str,
     results: list[dict] = []
     seen: set[str] = set()
     series_year = extract_series_year(series_uid) or datetime.now(timezone.utc).year
+    previous_date: Optional[str] = None
 
     def class_text(block: str, class_name: str) -> str:
         match = re.search(
@@ -2106,9 +2158,10 @@ def extract_pokeratlas_html_events(html: str, series_uid: str, series_name: str,
         buyin = int(buyin_match.group(1).replace(",", ""))
         if not 10 <= buyin <= 250000:
             continue
-        start_date = parse_date_series(f"{month} {day} {series_year}", series_year)
+        start_date = series_event_date(month, day, series_year, window, previous_date)
         if not start_date:
             continue
+        previous_date = start_date
         start_time = normalize_time_to_24h(normalize_time(hour)) if hour else None
 
         flight_name = class_text(block, "starting-time-name").strip(" -:|")
@@ -2771,6 +2824,7 @@ def scrape_series(series: dict, session, batch_id: str,
             contract_events = extract_pokeratlas_html_events(
                 html, series_uid, series_name, batch_id, pa_url, html_hash,
                 series_state,
+                window=(series.get("start_date"), series.get("end_date")),
             )
             if contract_events is None:
                 events = extract_html_events(

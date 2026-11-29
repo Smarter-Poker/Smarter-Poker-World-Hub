@@ -9,6 +9,7 @@ import seriesJson from '../../../data/poker-tour-series-2026.json';
 import seriesSourceRegistry from '../../../data/series_source_registry.json';
 import allVenuesData from '../../../data/all-venues.json';
 import { buildVenueIndex, cleanScrapedCity } from '../../../src/lib/poker-near-me/cityFromScrape';
+import { currentOrUpcomingSeriesFilter } from '../../../src/lib/poker-near-me/seriesWindow.mjs';
 import wsopEvents from '../../../data/wsop-2026-events.json';
 import wptEvents from '../../../data/wpt-2026-events.json';
 import wsopCEvents from '../../../data/wsopc-2026-events.json';
@@ -559,7 +560,7 @@ async function handler(req, res) {
 
         if (upcoming === 'true') {
           const today = getTodayCST(); // Phase 77 — CST anchor: "upcoming" filter doesn't drop today's series at 6pm CST
-          query = query.gte('start_date', today);
+          query = query.or(currentOrUpcomingSeriesFilter(today));
         }
 
         if (type) {
@@ -611,7 +612,7 @@ async function handler(req, res) {
         // remaining series into the merged result set, overriding search/tour/upcoming filters.
         if (upcoming === 'true') {
           const today = getTodayCST(); // Phase 77 — CST anchor: "upcoming" filter doesn't drop today's series at 6pm CST
-          psQuery = psQuery.gte('start_date', today);
+          psQuery = psQuery.or(currentOrUpcomingSeriesFilter(today));
         }
         if (type) {
           const tierMap = { major: 'A', circuit: 'B', regional: 'C', 'mid-major': 'C', weekly: 'C' };
@@ -839,6 +840,7 @@ async function handler(req, res) {
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
   }
 }
+
 
 export default async function routeHandler(req, res) {
     try {
