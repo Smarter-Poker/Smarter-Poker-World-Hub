@@ -16,8 +16,8 @@ Architecture mirrors bravo-live-daemon.py exactly:
 5 Sources (per venue, in priority order):
   1. PokerAtlas  — /poker-room/{slug}/tournaments (structured HTML parser)
   2. Bravo       — bravopokerlive.com/poker-rooms/{slug}/
-  3. HendonMob   — pokerdb.thehendonmob.com TODAY+10 weeks USA (global once/cycle)
-  4. CardPlayer  — cardplayer.com/poker-tournaments sorted by day (global once/cycle)
+  3. HendonMob   — retired 2026-11-29 (bot challenge; zero rows every cycle)
+  4. CardPlayer  — retired 2026-11-29 (lists series; read by poker_series_scraper.py)
   5. Venue site  — website + /tournaments /events /poker + PDF extraction
 
 PDF: pdfplumber auto-discovers and downloads all schedule PDFs per page.
@@ -4805,10 +4805,14 @@ def main():
             run_status="progress",
         )
 
-        # Global fetches once per cycle
-        hm_map=fetch_hendonmob(session_mgr)
-        cp_map=fetch_cardplayer(session_mgr)
-        time.sleep(3)
+        # HendonMob and CardPlayer were retired as daily-tournament sources on
+        # 2026-11-29. Both returned zero rows on every cycle and each miss was
+        # counted as a source error, so every cycle reported itself degraded.
+        # HendonMob sits behind an interactive bot challenge. CardPlayer lists
+        # tournament SERIES, not daily tournaments; the series collector
+        # (poker_series_scraper.py) now reads those schedules properly.
+        hm_map: dict = {}
+        cp_map: dict = {}
 
         if args.missing or args.venue_ids:
             vid_list = [int(x) for x in args.venue_ids.split(',') if x.strip()] if args.venue_ids else None

@@ -2005,5 +2005,14 @@ class PokerAtlasCalendarTests(unittest.TestCase):
         self.assertIn(DAEMON.PA_NEXT_MONTH_SECTION_CLASS, DAEMON.PA_NEXT_MONTH_CALENDAR_JS)
 
 
+class RetiredGlobalSourcesTests(unittest.TestCase):
+    def test_cycle_no_longer_fetches_hendonmob_or_cardplayer(self):
+        source = Path(DAEMON.__file__).read_text()
+        cycle = source[source.index("def main("):]
+        self.assertNotIn("fetch_hendonmob(session_mgr)", cycle)
+        self.assertNotIn("fetch_cardplayer(session_mgr)", cycle)
+        self.assertIn("hm_map: dict = {}", cycle)
+
+
 if __name__ == "__main__":
     unittest.main()
