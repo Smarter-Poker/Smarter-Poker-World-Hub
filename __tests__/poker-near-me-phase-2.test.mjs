@@ -121,6 +121,9 @@ test('discovery status rail distinguishes live, modeled, and offline data', () =
   // feed reads Pending or Unavailable there, never a zero.
   assert.match(rail, /liveDataMode == null\s*\? 'Pending'\s*: liveDataMode === 'none'\s*\? 'Unavailable'/);
   assert.doesNotMatch(page, /liveDataMode === 'none'\s*\? '0'/);
+  // A catalog feed lists games without counts: never "Connecting", never 0.
+  assert.match(rail, /if \(mode === 'catalog'\) return \{ label: 'Games Listed', tone: 'neutral' \};/);
+  assert.match(rail, /liveDataMode === 'catalog'\s*\? 'Not Reported'/);
 });
 
 test('location recovery dialog is keyboard-addressable and casino themed', () => {

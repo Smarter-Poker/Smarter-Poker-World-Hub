@@ -261,13 +261,18 @@ export default function DailyTournaments() {
     const scheduleMeta = swrData?.meta || null;
     const scheduleState = error ? 'error' : scheduleMeta?.degraded ? 'degraded' : isValidating ? 'syncing' : 'live';
     const scheduleStatusLabel = scheduleState === 'error'
-        ? 'Schedule connection unavailable'
+        ? 'Schedules Unavailable'
         : scheduleState === 'degraded'
-            ? 'Partial schedule coverage · supplemental sources remain available'
+            ? 'Some Schedules Unavailable'
             : scheduleState === 'syncing'
-                ? 'Refreshing schedules'
-                : 'Schedule feed synchronized';
+                ? 'Refreshing'
+                : 'Up To Date';
     const scheduleFreshness = sourceVerificationTime(swrData?.lastUpdated);
+    // Schedules only arrive after mount (SWR, no server fallback), so the
+    // reader's own clock and time zone are safe to use here.
+    const scheduleUpdatedLabel = scheduleFreshness
+        ? new Date(scheduleFreshness).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : '';
 
     // ── GPS / Distance Filter ─────────────────────────────────────────────
     // [P1-B FIX] Moved above clearFilters — useState setters must be declared before
@@ -474,10 +479,9 @@ export default function DailyTournaments() {
                             <span>{scheduleStatusLabel}</span>
                             {scheduleFreshness && (
                                 <time dateTime={scheduleFreshness}>
-                                    Latest Source Verification: {scheduleFreshness.slice(0, 10)} {scheduleFreshness.slice(11, 16)} UTC
+                                    Updated {scheduleUpdatedLabel}
                                 </time>
                             )}
-                            {!scheduleFreshness && <span>Source Verification Time Unavailable</span>}
                         </div>
                     </div>
                     <div className="dt-header-right">

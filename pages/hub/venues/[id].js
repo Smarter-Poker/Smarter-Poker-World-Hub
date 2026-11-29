@@ -30,6 +30,7 @@ import PokerNearMeRecentRail from '../../../src/components/poker-near-me/PokerNe
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import PokerIdentityMark from '../../../src/components/poker-near-me/PokerIdentityMark';
 import { getVenueLogoUrl } from '../../../src/components/poker-near-me/pnm-utils';
+import { venuePlateUrl, venuePlateTone } from '../../../src/components/poker-near-me/venuePlates';
 import MapSurfaceFrame from '../../../src/components/poker-near-me/MapSurfaceFrame';
 import {
   createPokerVenueIcon,
@@ -1049,6 +1050,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Related tours/series state
   const [relatedSeries, setRelatedSeries] = useState([]);
+  const [venuePlateFailed, setVenuePlateFailed] = useState(false);
 
   // Bravo Live Tables state (scraped real-time data)
   const [bravoLiveTables, setBravoLiveTables] = useState(null);
@@ -1476,11 +1478,21 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       .then(function (json) {
         if (json.success) {
           var allSeries = json.series || json.data || [];
-          var venueLower = venue.name.toLowerCase();
-          var matched = allSeries.filter(function (s) {
-            var seriesVenue = (s.venue || s.venue_name || '').toLowerCase();
-            // Match if venue name appears in series venue or vice versa
-            return seriesVenue.indexOf(venueLower) !== -1 || venueLower.indexOf(seriesVenue) !== -1;
+          // A series belongs here only when it names this venue. The old test
+          // ("venue name contains the series venue") was true for every series
+          // with a blank venue, since every string contains '', so 22 unrelated
+          // series (RGPS Iowa, WSOPC France) were listed on every room page.
+          var venueKey = normalizeVenueName(venue.name);
+          var venueState = String(venue.state || '').trim().toUpperCase();
+          var matched = venueKey.length < 4 ? [] : allSeries.filter(function (s) {
+            var seriesKey = normalizeVenueName(s.venue || s.venue_name || '');
+            if (seriesKey.length < 4) return false;
+            var seriesState = String(s.state || '').trim().toUpperCase();
+            if (venueState && seriesState && venueState !== seriesState) return false;
+            if (!(seriesKey === venueKey || seriesKey.indexOf(venueKey) !== -1 || venueKey.indexOf(seriesKey) !== -1)) return false;
+            // Finished series are history, not something to plan around.
+            var last = String(s.end_date || s.start_date || '').slice(0, 10);
+            return !last || last >= new Date().toISOString().slice(0, 10);
           });
           setRelatedSeries(matched.slice(0, 5));
         }
@@ -2294,10 +2306,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       action: { label: 'Check In', onClick: function () { setShowCheckinForm(true); openQuietSection('checkins-section'); } },
     },
     quietWidgets.bestTime === true && {
-      key: 'bestTime', label: 'Best Time To Go', note: 'Needs Verified Observed Activity',
+      key: 'bestTime', label: 'Best Time To Go', note: 'Not Enough Check-Ins Yet',
     },
     popularTimesQuiet && {
-      key: 'popularTimes', label: 'Popular Times', note: 'Needs More Observed History',
+      key: 'popularTimes', label: 'Popular Times', note: 'Not Enough Check-Ins Yet',
     },
     reviewsQuiet && {
       key: 'reviews', anchor: 'reviews-section', label: 'Player Reviews', note: 'No Reviews Yet',
@@ -2478,26 +2490,21 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               ]}
               status={bravoLiveTables?.data_mode === 'live'
                 ? ((bravoLiveTables?.games || []).some(function (game) { return (game.tables_running || 0) > 0; })
-                  ? 'Live tables observed'
-                  : 'Live feed current, no tables reported')
+                  ? 'Live Tables Reported'
+                  : 'No Live Tables Reported Right Now')
                 : bravoLiveTables?.data_mode === 'mixed'
-                  ? 'Observed and modeled activity available'
+                  ? 'Live And Estimated Activity'
                   : bravoLiveTables?.data_mode === 'estimated'
-                    ? 'Modeled activity available'
+                    ? 'Estimated Activity'
                     : bravoLiveTables?.data_mode === 'catalog'
-                      ? 'Catalog games listed, live count unknown'
-                      : 'Venue profile available'}
+                      ? 'Cash Games Offered'
+                      : 'Poker Room Profile'}
               statusTone={bravoLiveTables?.data_mode === 'live'
                 ? 'live'
                 : ['mixed', 'estimated'].includes(bravoLiveTables?.data_mode) ? 'modeled' : 'neutral'}
               freshness={bravoLiveTables?.last_updated
-                ? {
-                  label: bravoLiveTables?.data_mode === 'catalog'
-                    ? 'Catalog timestamp available'
-                    : 'Live feed timestamp available',
-                  dateTime: bravoLiveTables.last_updated,
-                }
-                : { label: 'Venue Profile Record' }}
+                ? { label: 'Updated', dateTime: bravoLiveTables.last_updated }
+                : null}
               metrics={[
                 { label: 'Location', value: [venue.city, venue.state].filter(Boolean).join(', ') || 'See venue details' },
                 { label: 'Room Type', value: String(venue.venue_type || 'Poker room').replace(/_/g, ' ') },
@@ -2538,10 +2545,26 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
             {/* Header Section */}
             <PokerNearMePanelShell as="header" className="venue-header" bodyClassName="venue-header__body">
+              {/* The venue's logo plate leads the header at full size
+                  (scripts/build_venue_logo_plates.py). Without one, the
+                  compact identity mark below carries the mirrored logo. */}
+              {venuePlateUrl(venue.id) && !venuePlateFailed && (
+                <div className="venue-logo-plate" data-plate-tone={venuePlateTone(venue.id)}>
+                  <img
+                    src={venuePlateUrl(venue.id)}
+                    alt={venue.name + ' Logo'}
+                    width={640}
+                    height={400}
+                    fetchPriority="high"
+                    decoding="async"
+                    onError={function () { setVenuePlateFailed(true); }}
+                  />
+                </div>
+              )}
               <div className="venue-header-top">
                 <div className="venue-name-group" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   {/* Venue Logo */}
-                  <PokerIdentityMark
+                  {!(venuePlateUrl(venue.id) && !venuePlateFailed) && <PokerIdentityMark
                     /* getVenueLogoUrl prefers the mirrored venue-logos bucket copy.
                        Reading profile_photo_url first, as this did, hotlinked the
                        casino's own server even for venues we had already mirrored. */
@@ -2549,7 +2572,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     name={venue.name}
                     size={56}
                     className="venue-profile-identity"
-                  />
+                  />}
                   <div>
                   <h2 className="venue-name">{venue.name}</h2>
                   <div className="venue-meta">
@@ -2807,7 +2830,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <div className="bravo-live-title-row">
                     {anyObserved && !mixedCounts && <span className="bravo-live-pulse" />}
                     <h2 className="bravo-live-title">{catalogOnly
-                      ? 'Cash Games Listed'
+                      ? 'Cash Games Offered'
                       : allCountsSimulated
                         ? 'Estimated Cash-Game Activity'
                         : mixedCounts
@@ -2815,7 +2838,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           : 'Live Games Right Now'}</h2>
                     <span className="bravo-live-count">
                       {catalogOnly
-                        ? 'Live Count Unknown'
+                        ? displayedGames.length + ' ' + (displayedGames.length === 1 ? 'Game' : 'Games')
                         : totalTablesRunning + ' ' + (totalTablesRunning === 1 ? 'Table' : 'Tables') + (allCountsSimulated
                           ? ' Estimated'
                           : mixedCounts
@@ -2847,14 +2870,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     return (
                       <div key={idx} className="bravo-live-game-card">
                         <div className="bravo-game-name">{g.game}</div>
+                        {/* A listed game says what the room spreads. Only an
+                            observed or estimated count prints a table figure;
+                            a catalog row prints nothing rather than repeating
+                            "live count unknown" under every game. */}
                         <div className="bravo-game-stats">
+                          {!catalogOnly && (
                           <span className="bravo-game-tables">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={catalogOnly ? '#d8e4ec' : (allCountsSimulated || mixedCounts ? '#38bdf8' : '#4ade80')} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={allCountsSimulated || mixedCounts ? '#38bdf8' : '#4ade80'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <rect x="2" y="7" width="20" height="15" rx="2" ry="2" />
                               <path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" />
                             </svg>
-                            {catalogOnly ? 'Live count unknown' : totalTables + ' ' + (totalTables === 1 ? 'Table' : 'Tables')}
+                            {totalTables + ' ' + (totalTables === 1 ? 'Table' : 'Tables')}
                           </span>
+                          )}
                           {waiting > 0 && (
                             <span className="bravo-game-waiting">
                               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2893,8 +2922,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </div>
                 )}
                 <div className="bravo-live-footer">
-                  <span className="bravo-live-source">Data From {catalogOnly
-                    ? 'PokerAtlas Catalog'
+                  <span className="bravo-live-source">Source: {catalogOnly
+                    ? 'PokerAtlas'
                     : mixedCounts
                       ? 'Bravo Poker Live + Smarter.Poker Estimates'
                       : anyObserved
@@ -4029,8 +4058,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             <span className="related-series-dates">{formatDateRange(s.start_date, s.end_date)}</span>
                           </div>
                           <div className="related-series-meta">
-                            {s.total_events && <span className="related-series-events">{s.total_events} Events</span>}
-                            {s.main_event_buyin && <span className="related-series-buyin">ME: {formatMoney(s.main_event_buyin)}</span>}
+                            {Number(s.total_events) > 0 && <span className="related-series-events">{s.total_events} Events</span>}
+                            {Number(s.main_event_buyin) > 0 && <span className="related-series-buyin">ME: {formatMoney(s.main_event_buyin)}</span>}
                           </div>
                           <svg className="related-series-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="9 18 15 12 9 6" />
@@ -4382,6 +4411,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
            gutters and frame: see the venue and tour head rules in
            src/styles/worlds/poker-near-me-command-surfaces.css. Only the
            copy inside it is styled here. */
+        .venue-logo-plate {
+          width: min(100%, 360px);
+          margin: 0 0 16px;
+        }
+        .venue-logo-plate img {
+          display: block;
+          width: 100%;
+          height: auto;
+          aspect-ratio: 16 / 10;
+          object-fit: cover;
+          border: 0.5px solid rgba(203, 213, 225, 0.55);
+          border-radius: 10px;
+          background: #0b1018;
+        }
         .venue-header-top {
           display: flex;
           align-items: flex-start;

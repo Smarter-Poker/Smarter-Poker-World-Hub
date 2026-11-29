@@ -192,6 +192,26 @@
   background: transparent;
 }
 
+/* VENUE LOGO PLATES (owner direction, 2026-11-29: "increase the sizes and
+   quality of the images for the venues"). A plate is the venue's own logo
+   built at 640x400 by scripts/build_venue_logo_plates.py on the background
+   that keeps it legible, so it is drawn large, at one ratio, inside one
+   hairline frame. It is never enlarged past its own pixels: 640px wide
+   against at most 156 CSS px is sharp at three device pixels per pixel. */
+:is(.pnm-console-card).pnm-console-card[data-pnm-console] img.vc3-logo-plate {
+  display: block;
+  width: min(156px, 44cqw);
+  height: auto;
+  max-width: none;
+  aspect-ratio: 16 / 10;
+  margin: 0;
+  padding: 0;
+  object-fit: cover;
+  border: 0.5px solid rgb(203 213 225 / 55%);
+  border-radius: 8px;
+  background: #0b1018;
+}
+
 .pnm-console-card__logo-frame,
 .pnm-console-card .vc3-logo {
   all: unset;

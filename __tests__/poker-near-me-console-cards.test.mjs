@@ -134,7 +134,7 @@ test('venue card layout: status leaves the header, the name owns the full glass 
   const card = read(`${DIR}/VenueCard.js`);
   assert.doesNotMatch(card, /vc3-right-stack/);
   assert.match(card, /<div className="pnm-console-card__status-line">[\s\S]*?className="vc3-distance"[\s\S]*?vc3-open-pill[\s\S]*?vc3-hours-compact/);
-  assert.match(card, /data-media-state=\{logoUrl && !logoError \? 'image' : 'fallback'\}/);
+  assert.match(card, /data-media-state=\{plateUrl \? 'plate' : \(logoUrl && !logoError \? 'image' : 'fallback'\)\}/);
   assert.match(card, /<span className="vc3-game-name" title=\{displayName\}>\{displayName\}<\/span>/, 'names wrap instead of being cut at 25 characters');
   // The empty cash column no longer repeats the open/closed state the status line prints.
   assert.match(card, /if \(!os \|\| os\.unknown\) return 'No Live Data';[\s\S]{0,420}?return 'No Cash Games Listed';/);
@@ -209,6 +209,9 @@ test('card stylesheet: rails stay clear, plates keep their ratio, artwork is nev
   assert.equal(pngSize('public/images/pnm-console/painted-controls-v1/utility-well.png').join('x'), '1105x1133');
   assert.equal(pngSize('public/images/pnm-console/painted-controls-v1/search-well.png').join('x'), '1829x313');
   assert.match(css, /img:is\(\.pnm-console-card__logo, \.tour-logo-img, \.vc3-logo-img\) \{[^}]*max-width: 96px;[^}]*object-fit: scale-down;/);
+  // A venue logo plate is built at 640x400, so it is drawn large without ever
+  // being enlarged past its own pixels (owner direction, 2026-11-29).
+  assert.match(css, /img\.vc3-logo-plate \{[^}]*width: min\(156px, 44cqw\);[^}]*aspect-ratio: 16 \/ 10;[^}]*border: 0\.5px solid/);
   assert.match(css, /aspect-ratio: 1105 \/ 1133;/);
   assert.doesNotMatch(css, /utility-well/, 'initials, rating choices and identity halos are chrome wells (2026-11-28)');
   assert.match(css, /--pnm-command-inset: 0 0 transparent;/);
@@ -279,4 +282,22 @@ test('PokerIdentityMark prints artwork bare and initials in the painted well', (
   const css = read(CSS_PATH);
   assert.match(css, /chrome-(?:row|active-v2|readout|stat)\.webp/, 'the painted control is a #SMARTERDESIGN chrome rim (2026-11-27)');
   assert.match(css, /\.pnm-identity-mark\[data-media-state\] img \{[^}]*object-fit: scale-down;/);
+});
+
+test('venue logo plates: the card prefers the built plate, and every listed plate exists', () => {
+  const card = read(`${DIR}/VenueCard.js`);
+  assert.match(card, /import \{ venuePlateUrl, venuePlateTone \} from '\.\/venuePlates';/);
+  assert.match(card, /venue\.venue_type === 'home_game' \|\| venue\.is_home_game\s*\? '' : venuePlateUrl\(venue\.id\)/, 'a home game never borrows a venue plate');
+  assert.match(card, /onError=\{\(\) => setPlateError\(true\)\}/, 'a missing plate falls back to the mirrored logo');
+  const manifest = read(`${DIR}/venuePlates.js`);
+  const ids = [...manifest.matchAll(/'(\d+)': '(light|dark|own|art)'/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 400, `expected the full plate set, found ${ids.length}`);
+  for (const id of ids) {
+    const bytes = fs.readFileSync(path.join(ROOT, `public/images/venues/plates/${id}.webp`));
+    assert.equal(bytes.subarray(0, 4).toString('latin1'), 'RIFF', `${id}.webp is a WebP`);
+    assert.equal(bytes.subarray(8, 12).toString('latin1'), 'WEBP', `${id}.webp is a WebP`);
+  }
+  for (const wrong of ['1930', '2286', '2746', '2722', '2873', '3091']) {
+    assert.ok(!ids.includes(wrong), `${wrong} carried a logo that is not the venue's own`);
+  }
 });

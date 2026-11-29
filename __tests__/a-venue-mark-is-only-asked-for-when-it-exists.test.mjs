@@ -62,6 +62,8 @@ test('the card asks the manifest and never builds the path itself', () => {
         'the card must read the manifest');
     assert.match(src, /useState\(venueMarkUrl\(venue\.id\)\)/,
         'the mark must start from the manifest');
+    assert.match(src, /useState\(venuePlateUrl\(venue\.id\)\)/,
+        'the logo plate must start from its own manifest too');
     assert.ok(!/`\/images\/venues\/\$\{[^}]+\}\.png`/.test(src),
         'the card must not build a mark path itself: that is the 404 this guard exists to stop');
 });
