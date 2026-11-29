@@ -114,7 +114,7 @@ export default function NightlyReminderButton({
             const nextState = Boolean(payload.optedIn);
             setOptedIn(nextState);
             setStatusNote(nextState
-                ? '7:45 PM CT Alert Scheduled For Tonight.'
+                ? 'Push Alert Set For 7:57 PM CT, 3 Minutes Before The Start.'
                 : 'Nightly Alert Turned Off.');
         } catch {
             setStatusNote('Could Not Update Nightly Alert Right Now.');
@@ -151,12 +151,12 @@ export default function NightlyReminderButton({
     };
 
     const label = !signedIn
-        ? 'Sign In For 7:45 PM CT Alert'
+        ? 'Sign In For The 7:57 PM CT Alert'
         : pending
             ? 'Updating Alert'
             : optedIn
-                ? '7:45 PM CT Reminder On'
-                : 'Remind Me At 7:45 PM CT';
+                ? '7:57 PM CT Reminder On'
+                : 'Remind Me At 7:57 PM CT';
 
     const showDevicePushCta = signedIn
         && optedIn
