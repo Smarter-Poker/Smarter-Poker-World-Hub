@@ -86,7 +86,7 @@ export class PIOQueryService {
             // MTT GAMES (25) - Use mtt_6max_icm/mtt_9max_icm/mtt_6max_chipev for tournament training
             // FIXED: Now using actual database game_types (was river_mtt_icm/turn_mtt_icm with only 100-200 records)
             // ═══════════════════════════════════════════════════════════════
-            'mtt-001': { id: 'mtt-001', sourceOfTruth: 'ICMIZER', pioStackDepth: 10 }, // Push/Fold (CHART)
+            'mtt-001': { id: 'mtt-001', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 8, chartMaxStack: 15 }, // Push/Fold (CHART)
             'mtt-002': { id: 'mtt-002', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 20 }, // ICM Pressure
             'mtt-003': { id: 'mtt-003', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 40 }, // Bubble Play
             'mtt-004': { id: 'mtt-004', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 }, // Final Table
@@ -101,7 +101,7 @@ export class PIOQueryService {
             'mtt-013': { id: 'mtt-013', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 40 }, // Chipleader
             'mtt-014': { id: 'mtt-014', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_3max_chipev', pioStackDepth: 20 }, // 3-Max Blitz
             'mtt-015': { id: 'mtt-015', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_hu_chipev', pioStackDepth: 40 }, // Heads Up Duel
-            'mtt-016': { id: 'mtt-016', sourceOfTruth: 'ICMIZER', pioStackDepth: 10 }, // Chip & Chair (CHART)
+            'mtt-016': { id: 'mtt-016', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 2, chartMaxStack: 6 }, // Chip & Chair (CHART)
             'mtt-017': { id: 'mtt-017', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 20 }, // BB Defense
             'mtt-018': { id: 'mtt-018', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_chipev', pioStackDepth: 40 }, // BTN Warfare
             'mtt-019': { id: 'mtt-019', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 }, // Middle Stack

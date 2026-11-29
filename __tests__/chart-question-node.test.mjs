@@ -218,3 +218,31 @@ test('an exact 50/50 Call/Fold chart mix remains tied through builder, alignment
         assert.equal(grade.selectedFrequency, 50);
     }
 });
+
+test('a drill never asks a hand the equilibrium mixes, and reads the chart solved for its table', () => {
+    const b = loadChartBuilder();
+    const chart = {
+        chart_id: 'c_dense', game_type: 'Tournament_bba', created_at: '2026-11-29T00:00:00.000Z',
+        hero_position: 'SB', stack_depth: 10, villain_action: 'fold_to_hero',
+        hand_matrix: {
+            AA: { push: 1.0, fold: 0.0 },
+            K7o: { push: 0.55, fold: 0.45 },
+            Q8o: { push: 0.0, fold: 1.0 },
+        },
+    };
+    for (let i = 0; i < 60; i += 1) {
+        const q = b(chart, 1, { pureOnly: true, isTournament: true, tableSize: 9 });
+        assert.notEqual(q.heroHand, 'K7o', 'a mixed hand has two equally good plays and is never graded');
+        assert.equal(q.scenario.tableSize, 9);
+        assert.equal(q.scenario.pot, 2.5);
+    }
+    assert.equal(b(chart, 1, { pureOnly: true, preferFold: true }).heroHand, 'Q8o',
+        'the fold asked is the near-threshold fold the chart records, not random trash');
+    assert.doesNotThrow(() => new SolverPolicyService().answerFromChart(chart, { holding: ['Ah', 'Ad'] }));
+
+    const src = fs.readFileSync(ENGINE, 'utf8');
+    assert.match(src, /isTournamentGame \? TOURNAMENT_ANTE_CHART_GAME_TYPE : 'Cash'/,
+        'a tournament game reads the charts solved with the ante in the pot');
+    assert.doesNotMatch(src, /readChartRows\(\{\s*minStackDepth[^}]*limit: 20,/,
+        'the chart read must not go back to the first 20 rows of any chart');
+});
