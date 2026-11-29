@@ -19,7 +19,7 @@ export const TRIVIA_LOBBY_MODE_IDS = Object.freeze([
 const CAPTIONS = Object.freeze({
   pvp: 'Head-To-Head Trivia',
   tournaments: 'Nightly Trivia Competition',
-  gto: 'Solver-Based Decisions',
+  gto: 'Game Theory Decisions',
   mtt: 'Tournament Decisions',
   cash: 'Deep Stack Decisions',
   icm: 'Chips Vs. Payout Equity',
