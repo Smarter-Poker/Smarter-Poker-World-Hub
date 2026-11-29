@@ -267,3 +267,22 @@ test('nine-handed first-in charts are a valid chart artifact and are read beside
     const src = fs.readFileSync(ENGINE, 'utf8');
     assert.match(src, /TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE\[tableSize\]/);
 });
+
+test('short-stack all-in games deal computed charts for their own table size', async () => {
+    const { pioQueryService } = await import('../src/services/PIOQueryService.js');
+    const { TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE, CHART_GAME_TYPES } = await import('../src/services/SolverPolicyService.js');
+    for (const id of ['mtt-001', 'mtt-008', 'mtt-016', 'spins-004', 'spins-007']) {
+        const cfg = pioQueryService.getGameConfig(id);
+        assert.equal(cfg.sourceOfTruth, 'ICMIZER', `${id} must read the push/fold charts`);
+        assert.ok(cfg.chartMaxStack <= 13, `${id}: jam-or-fold is only a fair stand-in for real play at short stacks`);
+    }
+    for (const size of [3, 6, 9]) {
+        assert.ok(CHART_GAME_TYPES.includes(TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE[size]));
+    }
+    const sixMax = {
+        chart_id: 'c_6max', game_type: 'Tournament_6max_bba', created_at: '2026-11-29T00:00:00.000Z',
+        hero_position: 'UTG', stack_depth: 10, villain_action: 'fold_to_hero',
+        hand_matrix: { AA: { push: 1.0, fold: 0.0 }, KTo: { push: 0.0, fold: 1.0 } },
+    };
+    assert.doesNotThrow(() => new SolverPolicyService().answerFromChart(sixMax, { holding: ['Ah', 'Ad'] }));
+});
