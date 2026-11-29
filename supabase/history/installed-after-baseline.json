@@ -505,6 +505,12 @@
       "sha256": "31cbeaf2b3c57ba4bbe2984219a12613f875ba8f69af71c421cfd0836170689b",
       "installedVersion": "20261129204630",
       "installedName": "training_nash_charts_blind_vs_blind_bb_ante"
+    },
+    {
+      "path": "supabase/migrations/20261129220522_pnm_venue_websites_names_and_closures.sql",
+      "sha256": "d16ab1ef8035cc4ef4a41d0e00a1e3def422a6dfeac49b92d61d0ba13ba3f5e0",
+      "installedVersion": "20261129220522",
+      "installedName": "pnm_venue_websites_names_and_closures"
     }
   ]
 }
