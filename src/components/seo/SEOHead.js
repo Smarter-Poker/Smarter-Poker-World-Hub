@@ -191,15 +191,15 @@ export function normalizeJsonLdGraph(jsonLd) {
       '@graph': normalizeJsonLdGraph(jsonLd['@graph']),
     };
   }
-  if (!Array.isArray(jsonLd)) return jsonLd;
+  if (!Array.isArray(jsonLd)) return normalizeEventStructuredData(jsonLd);
   const cleaned = jsonLd
     .filter(Boolean)
     .map((node) => {
       if (node && typeof node === 'object' && !Array.isArray(node) && '@context' in node) {
         const { '@context': _removedContext, ...rest } = node;
-        return rest;
+        return normalizeEventStructuredData(rest);
       }
-      return node;
+      return normalizeEventStructuredData(node);
     });
   const serialized = JSON.stringify(cleaned);
   const hasOrgNode = cleaned.some((n) => n && n['@id'] === 'https://smarter.poker/#organization');
@@ -229,6 +229,7 @@ function usePathname() {
 
 import Head from 'next/head';
 import { absoluteShareImage, shareImageMetadata } from '../../lib/seo/shareImageMetadata.mjs';
+import { normalizeEventStructuredData } from '../../lib/seo/eventSchemaHelpers.mjs';
 
 export default function SEOHead(props) {
   const pathname = usePathname();

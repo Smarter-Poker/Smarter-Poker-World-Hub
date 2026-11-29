@@ -799,7 +799,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                             "@type": "ListItem",
                             "position": i + 1,
                             "item": {
-                                "@type": "EventSeries",
+                                "@type": "SportsOrganization",
                                 "name": t.tour_name,
                                 "url": "https://smarter.poker" + t.detail_path
                             }

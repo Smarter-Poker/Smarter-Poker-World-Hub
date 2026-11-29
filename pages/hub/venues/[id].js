@@ -10,6 +10,11 @@ import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccount
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
+import {
+  DEFAULT_EVENT_IMAGE,
+  deriveEventEndDate,
+  deriveOfferValidFrom,
+} from '../../../src/lib/seo/eventSchemaHelpers.mjs';
 import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -343,14 +348,30 @@ export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
         } else {
           eventStart = `${dateStr}T12:00:00`;
         }
+        const buyInPhrase = !isNaN(buyInVal) && buyInVal > 0 ? ` ($${buyInVal.toLocaleString('en-US')} Buy-In)` : '';
+        const venueImageUrl = (venueNode.image && typeof venueNode.image === 'object' ? venueNode.image.url : venueNode.image) || DEFAULT_EVENT_IMAGE;
+        const venueCityState = [venue.city, venue.state].filter(Boolean).join(', ');
         eventNodes.push({
           '@type': 'SportsEvent',
           name: item.tournament_name,
+          description: `${item.tournament_name}${buyInPhrase} Daily Poker Tournament At ${venue.name}${venueCityState ? ` In ${venueCityState}` : ''}.`,
+          image: venueImageUrl,
           url: canonical,
           startDate: eventStart,
+          endDate: deriveEventEndDate(eventStart),
           eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
           eventStatus: 'https://schema.org/EventScheduled',
           sport: 'Poker',
+          organizer: {
+            '@type': 'Organization',
+            name: venue.name,
+            url: canonical,
+          },
+          performer: {
+            '@type': 'Organization',
+            name: venue.name,
+            url: canonical,
+          },
           location: {
             '@type': isCasino ? 'Casino' : (isCardRoomOrClub ? 'SportsActivityLocation' : 'LocalBusiness'),
             name: venue.name,
@@ -361,6 +382,7 @@ export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
             price: buyInVal,
             priceCurrency: 'USD',
             availability: 'https://schema.org/InStock',
+            validFrom: deriveOfferValidFrom(eventStart),
             url: canonical,
           } : undefined,
         });

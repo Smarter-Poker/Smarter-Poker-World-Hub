@@ -18,6 +18,7 @@
  * This is the pattern already proven on /hub/commander/venues/[id].
  */
 import { firstThatFits } from '../seo/titleFit.js';
+import { deriveEventEndDate, deriveOfferValidFrom } from '../seo/eventSchemaHelpers.mjs';
 import {
   buildSeriesFaqJsonLd,
   buildSeriesSpeakableJsonLd,
@@ -448,9 +449,15 @@ export function seriesSchema(v) {
       name: name || undefined,
       url,
       startDate: v.startDate,
+      endDate: deriveEventEndDate(v.startDate, v.endDate),
       eventStatus: 'https://schema.org/EventScheduled',
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       organizer,
+      performer: {
+        '@type': 'Organization',
+        name: place || name || 'Smarter.Poker',
+        url,
+      },
       location: {
         '@type': 'Place',
         name: place,
@@ -469,7 +476,6 @@ export function seriesSchema(v) {
     if (wikidataLinks.length > 0) {
       event.sameAs = wikidataLinks;
     }
-    if (v.endDate) event.endDate = v.endDate;
     event.image = v.logoUrl || `${site}/images/og-default.png`;
     if (v.mainEventBuyin) {
       event.offers = {
@@ -479,6 +485,7 @@ export function seriesSchema(v) {
         priceCurrency: 'USD',
         url,
         availability: 'https://schema.org/InStock',
+        validFrom: deriveOfferValidFrom(v.startDate),
       };
     }
     // EVERY EVENT WITH A DATE (capped at 25 via buildSeriesSubEventSchema for rich SERP JSON-LD).

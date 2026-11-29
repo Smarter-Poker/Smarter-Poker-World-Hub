@@ -32,6 +32,11 @@ import FaqSection from '../../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
+import {
+  DEFAULT_EVENT_IMAGE,
+  deriveEventEndDate,
+  deriveOfferValidFrom,
+} from '../../../src/lib/seo/eventSchemaHelpers.mjs';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../../src/lib/venueStatsContext.mjs';
 import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
@@ -194,14 +199,32 @@ export function buildWeekendEventSchemaNodes(
     const numericBuyIn = Number(t.buy_in);
     const offerPrice = Number.isFinite(numericBuyIn) && numericBuyIn >= 0 ? numericBuyIn : 0;
 
+    const cityState = [city, state].filter(Boolean).join(', ');
+    const buyInClause = offerPrice > 0 ? ` ($${offerPrice.toLocaleString('en-US')} Buy-In)` : '';
+    const endDate = deriveEventEndDate(startDate);
+    const description = `${eventName}${buyInClause} At ${venueName}${cityState ? ` In ${cityState}` : ''}. View Live Start Time, Structure, And Buy-In Info On Smarter.Poker.`;
+
     nodes.push({
       '@type': 'Event',
       '@id': `${canonical}#event-${nodes.length + 1}`,
       name: eventName,
+      description,
+      image: DEFAULT_EVENT_IMAGE,
       startDate,
+      ...(endDate ? { endDate } : {}),
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       eventStatus: 'https://schema.org/EventScheduled',
       url: eventUrl,
+      organizer: {
+        '@type': 'Organization',
+        name: venueName,
+        url: eventUrl,
+      },
+      performer: {
+        '@type': 'Organization',
+        name: venueName,
+        url: eventUrl,
+      },
       location: {
         '@type': 'Place',
         name: venueName,
@@ -221,6 +244,7 @@ export function buildWeekendEventSchemaNodes(
         price: offerPrice,
         priceCurrency: 'USD',
         availability: 'https://schema.org/InStock',
+        validFrom: deriveOfferValidFrom(startDate),
         url: eventUrl,
       },
     });
