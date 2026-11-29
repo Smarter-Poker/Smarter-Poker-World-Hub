@@ -168,7 +168,7 @@ export function CardCustomizerPanel({ isOpen, onClose, unlockedSpecialIds = [] }
                                 <div style={{
                                     ...s.cardThumb,
                                     background: orb.imageUrl
-                                        ? `url('${orb.imageUrl}') center/cover`
+                                        ? `url('${orb.imageUrl}') center/contain no-repeat`
                                         : `linear-gradient(135deg, ${orb.gradient[0]}, ${orb.gradient[1]})`,
                                     opacity: isHidden ? 0.35 : 1,
                                 }} />
@@ -291,7 +291,7 @@ const s: Record<string, React.CSSProperties> = {
         border: '1px solid rgba(255,255,255,0.05)',
     },
     cardThumb: {
-        width: 36, height: 54, borderRadius: 6,
+        width: 36, height: 54, borderRadius: 0,
         flexShrink: 0,
         boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
         transition: 'opacity 0.2s',
