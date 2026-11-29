@@ -11,16 +11,16 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 56,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 441,
+    "dependencyFiles": 442,
     "componentFiles": 76,
     "hookFiles": 16,
-    "ctas": 501,
+    "ctas": 499,
     "dialogs": 28,
     "persistenceFiles": 102,
     "realtimeFiles": 7,
-    "tests": 228,
+    "tests": 229,
     "markerCandidates": 415,
-    "possibleUnwiredFunctions": 547,
+    "possibleUnwiredFunctions": 548,
     "routeStateCells": 752,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -54102,7 +54102,7 @@
         {
           "element": "button",
           "name": "Result",
-          "line": 1560,
+          "line": 1558,
           "handler": "() => onTogglePeekTable?.(false)",
           "destination": null,
           "type": "button",
@@ -54112,7 +54112,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1582,
+          "line": 1580,
           "handler": "onNextHand",
           "destination": null,
           "type": "button",
@@ -54122,7 +54122,7 @@
         {
           "element": "button",
           "name": "Table",
-          "line": 1700,
+          "line": 1698,
           "handler": "() => onTogglePeekTable?.(true)",
           "destination": null,
           "type": "button",
@@ -54132,7 +54132,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1748,
+          "line": 1746,
           "handler": "() => onChangeTab?.(tab.id)",
           "destination": null,
           "type": "button",
@@ -54142,7 +54142,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1933,
+          "line": 1929,
           "handler": "onToggleFullRange",
           "destination": null,
           "type": "button",
@@ -54152,7 +54152,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 2112,
+          "line": 2108,
           "handler": "onPracticeAgain",
           "destination": null,
           "type": "button",
@@ -54162,7 +54162,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2140,
+          "line": 2136,
           "handler": "onNextHand",
           "destination": null,
           "type": "button",
@@ -54172,7 +54172,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6307,
+          "line": 6295,
           "handler": "() => setCustomizeOpen((prev) => !prev)",
           "destination": null,
           "type": "button",
@@ -54182,7 +54182,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6355,
+          "line": 6343,
           "handler": "() => handleSelectVariant(v.id)",
           "destination": null,
           "type": "button",
@@ -54192,7 +54192,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6394,
+          "line": 6382,
           "handler": "() => handleSelectBettingStructure(bs.id)",
           "destination": null,
           "type": "button",
@@ -54202,7 +54202,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6456,
+          "line": 6444,
           "handler": "() => handleSelectGameFormat(fmt.id)",
           "destination": null,
           "type": "button",
@@ -54212,7 +54212,7 @@
         {
           "element": "button",
           "name": "Toggle Display Units Toolbar",
-          "line": 6497,
+          "line": 6485,
           "handler": "handleToggleDisplayUnit",
           "destination": null,
           "type": "button",
@@ -54222,7 +54222,7 @@
         {
           "element": "button",
           "name": "!rngAvailable ? 'RNG Requires A Signed Solver Hand' : (rngMode ? 'RNG On' : 'RNG Off')",
-          "line": 6521,
+          "line": 6509,
           "handler": "() => {\n                                    if (solverFrequencyVerified) setRngMode((v) => !v);\n                                }",
           "destination": null,
           "type": "button",
@@ -54232,7 +54232,7 @@
         {
           "element": "button",
           "name": "Toggle Display Units Settings",
-          "line": 6591,
+          "line": 6579,
           "handler": "handleToggleDisplayUnit",
           "destination": null,
           "type": "button",
@@ -54242,7 +54242,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6621,
+          "line": 6609,
           "handler": "handleToggleAudioMute",
           "destination": null,
           "type": "button",
@@ -54252,7 +54252,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6639,
+          "line": 6627,
           "handler": "handleCycleAudioPack",
           "destination": null,
           "type": "button",
@@ -54262,7 +54262,7 @@
         {
           "element": "button",
           "name": "Restart Scenario",
-          "line": 6656,
+          "line": 6644,
           "handler": "handleRestartScenario",
           "destination": null,
           "type": "button",
@@ -54272,7 +54272,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6673,
+          "line": 6661,
           "handler": "handleToggleVoiceCoach",
           "destination": null,
           "type": "button",
@@ -54282,7 +54282,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6732,
+          "line": 6720,
           "handler": "handleToggleIcmPkoPreview",
           "destination": null,
           "type": "button",
@@ -54292,7 +54292,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6752,
+          "line": 6740,
           "handler": "handleToggleShotClock",
           "destination": null,
           "type": "button",
@@ -54302,7 +54302,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6790,
+          "line": 6778,
           "handler": "() => handleSelectTableRule(rl.id)",
           "destination": null,
           "type": "button",
@@ -54312,7 +54312,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6815,
+          "line": 6803,
           "handler": "handleToggleContinuousSession",
           "destination": null,
           "type": "button",
@@ -54322,7 +54322,7 @@
         {
           "element": "button",
           "name": "Rotate Dealer Button",
-          "line": 6835,
+          "line": 6823,
           "handler": "handleRotateDealerButton",
           "destination": null,
           "type": "button",
@@ -54332,7 +54332,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6852,
+          "line": 6840,
           "handler": "handleToggleHandHistoryDrawer",
           "destination": null,
           "type": "button",
@@ -54342,7 +54342,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6880,
+          "line": 6868,
           "handler": "toggleFourColorDeck",
           "destination": null,
           "type": "button",
@@ -54352,7 +54352,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6898,
+          "line": 6886,
           "handler": "cycleFeltTheme",
           "destination": null,
           "type": "button",
@@ -54362,7 +54362,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7089,
+          "line": 7077,
           "handler": "() => handleSelectVillainProfile(prof.key)",
           "destination": null,
           "type": "button",
@@ -54372,7 +54372,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7220,
+          "line": 7208,
           "handler": "() => handleContinuationFeltAction(act.key, act.label, act.addBb)",
           "destination": null,
           "type": "button",
@@ -54382,7 +54382,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7268,
+          "line": 7256,
           "handler": "() => setChoreographyFastForward((p) => !p)",
           "destination": null,
           "type": "button",
@@ -54392,7 +54392,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7289,
+          "line": 7277,
           "handler": "handleToggleCoachingTiming",
           "destination": null,
           "type": "button",
@@ -54402,7 +54402,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7327,
+          "line": 7315,
           "handler": "() => setActiveHudSeatPosition((prev) => (prev ? null : (villainPosition || 'BB')))",
           "destination": null,
           "type": "button",
@@ -54412,7 +54412,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7346,
+          "line": 7334,
           "handler": "() => {\n                                    setRabbitHuntRevealed((prev) => !prev);\n                                    soundManager?.play('deal');\n                                }",
           "destination": null,
           "type": "button",
@@ -54422,7 +54422,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7390,
+          "line": 7378,
           "handler": "() => {\n                                    const modes = ['standard', 'dramatic_peel', 'corner_squeeze'];\n                                    setCardPresentationMode((prev) => modes[(modes.indexOf(prev) + 1) % modes.length]);\n                                    setRiverCardSqueezed((prev) => !prev);\n                                    soundManager?.play('deal');\n                                }",
           "destination": null,
           "type": "button",
@@ -54432,7 +54432,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7416,
+          "line": 7404,
           "handler": "handleCycleKillPotMode",
           "destination": null,
           "type": "button",
@@ -54442,7 +54442,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7444,
+          "line": 7432,
           "handler": "handleUseTimebankChip",
           "destination": null,
           "type": "button",
@@ -54452,7 +54452,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7465,
+          "line": 7453,
           "handler": "handleCycleCardBackStyle",
           "destination": null,
           "type": "button",
@@ -54462,7 +54462,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7504,
+          "line": 7492,
           "handler": "handleCycleRealismHudMode",
           "destination": null,
           "type": "button",
@@ -54472,7 +54472,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7524,
+          "line": 7512,
           "handler": "handleCycleMultiwayCount",
           "destination": null,
           "type": "button",
@@ -54482,7 +54482,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7546,
+          "line": 7534,
           "handler": "() => setFoldProtectionEnabled((p) => !p)",
           "destination": null,
           "type": "button",
@@ -54492,7 +54492,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7568,
+          "line": 7556,
           "handler": "handleLightningNextHand",
           "destination": null,
           "type": "button",
@@ -54502,7 +54502,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7588,
+          "line": 7576,
           "handler": "() => setAutoTopUpEnabled((p) => !p)",
           "destination": null,
           "type": "button",
@@ -54512,7 +54512,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7611,
+          "line": 7599,
           "handler": "() => setBbjPlateVisible((p) => !p)",
           "destination": null,
           "type": "button",
@@ -54522,7 +54522,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7659,
+          "line": 7647,
           "handler": "() => setVillainColorTag(tagColor)",
           "destination": null,
           "type": "button",
@@ -54532,7 +54532,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7712,
+          "line": 7700,
           "handler": "() => setArmedPreAction((prev) => (prev === pa.id ? null : pa.id))",
           "destination": null,
           "type": "button",
@@ -54542,7 +54542,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7760,
+          "line": 7748,
           "handler": "() => setRangePainterRevealed((p) => !p)",
           "destination": null,
           "type": "button",
@@ -54552,7 +54552,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7785,
+          "line": 7773,
           "handler": "() => handleTogglePaintedRangeCell(cell)",
           "destination": null,
           "type": "button",
@@ -54562,7 +54562,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7845,
+          "line": 7833,
           "handler": "() => setCoopBroadcastVote(vOpt.id)",
           "destination": null,
           "type": "button",
@@ -54572,7 +54572,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7865,
+          "line": 7853,
           "handler": "() => setCoopVerdictRevealed((p) => !p)",
           "destination": null,
           "type": "button",
@@ -54582,7 +54582,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7882,
+          "line": 7870,
           "handler": "handleCopyCoopRoomPermalink",
           "destination": null,
           "type": "button",
@@ -54592,7 +54592,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7950,
+          "line": 7938,
           "handler": "() => setAdaptiveVillainEnabled((p) => !p)",
           "destination": null,
           "type": "button",
@@ -54602,7 +54602,7 @@
         {
           "element": "button",
           "name": "trainerConfig ? `Custom: ${trainerConfig.label || 'Custom'}` : 'Configure Trainer'",
-          "line": 8090,
+          "line": 8078,
           "handler": "onConfigClick",
           "destination": null,
           "type": null,
@@ -54611,28 +54611,8 @@
         },
         {
           "element": "button",
-          "name": "<dynamic>",
-          "line": 9366,
-          "handler": "() => {\n                                            if (!isRaiseReopened) return;\n                                            setSliderSizingBb(p.bb);\n                                        }",
-          "destination": null,
-          "type": "button",
-          "disabled": "!isRaiseReopened",
-          "wiring": "handler"
-        },
-        {
-          "element": "button",
-          "name": "<dynamic>",
-          "line": 9421,
-          "handler": "() => {\n                                    if (!isRaiseReopened) return;\n                                    const customEval = evaluateCustomRaiseSizing({\n                                        chosenSizingBb: effectiveSliderBb,\n                                        gradedOption: {\n                                            id: matchedAggressiveOpt.id,\n                                            label: matchedAggressiveOpt.label,\n                                            sizingBb: matchedAggressiveOpt.bb,\n                                        },\n                                        minRaiseToBb: minRaiseBb,\n                                        maxRaiseToBb: maxRaiseBb,\n                                        potBb: basePotBb,\n                                        callBb,\n                                        variant: currentVariant,\n                                        street: streetLabel.toLowerCase(),\n                                        stakes: scenario?.stakes || trainerConfig?.stakes,\n                                        brainEvaluation: scenario?.brainEvaluation,\n                                    });\n                                    setChosenRaiseInfo(customEval);\n                                    handleAnswerWithGrouping(matchedAggressiveOpt.id);\n                                }",
-          "destination": null,
-          "type": "button",
-          "disabled": "!isRaiseReopened",
-          "wiring": "handler"
-        },
-        {
-          "element": "button",
           "name": "!showFeedback && (mode.id === 'range' || mode.id === 'strategy') ? 'Available After You Answer' : undefined",
-          "line": 9711,
+          "line": 9484,
           "handler": "() => {\n                            if (!showFeedback && (mode.id === 'range' || mode.id === 'strategy')) return;\n                            setActiveMode(mode.id);\n                        }",
           "destination": null,
           "type": "button",
@@ -54642,7 +54622,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9811,
+          "line": 9556,
           "handler": "() => {\n                                                handleSelectVillainProfile(prof.key);\n                                                answerSubmittedRef.current = false;\n                                                setRetryActive(true);\n                                                setSelectedAnswer(null);\n                                                setFeedbackCollapsed(false);\n                                                if (onNextHand) {\n                                                    onNextHand({\n                                                        retry: true,\n                                                        retryQuestion: lastQuestionRef.current || question,\n                                                        archetype: prof.key,\n                                                    });\n                                                }\n                                            }",
           "destination": null,
           "type": "button",
@@ -54652,7 +54632,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9849,
+          "line": 9594,
           "handler": "toggleBookmark",
           "destination": null,
           "type": "button",
@@ -54662,7 +54642,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9868,
+          "line": 9613,
           "handler": "handleShareTrainingSpot",
           "destination": null,
           "type": "button",
@@ -54672,7 +54652,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9887,
+          "line": 9632,
           "handler": "handleChallengeSpotDuel",
           "destination": null,
           "type": "button",
@@ -54682,7 +54662,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9906,
+          "line": 9651,
           "handler": "handleExportHandHistory",
           "destination": null,
           "type": "button",
@@ -54692,7 +54672,7 @@
         {
           "element": "button",
           "name": "Drill Similar Spot →",
-          "line": 9925,
+          "line": 9670,
           "handler": "() => {\n                                    if (typeof window !== 'undefined') {\n                                        window.location.assign(drillSimilarSpotHref);\n                                    }\n                                }",
           "destination": null,
           "type": "button",
@@ -54702,7 +54682,7 @@
         {
           "element": "button",
           "name": "Fix Session Mistakes",
-          "line": 9948,
+          "line": 9693,
           "handler": "() => {\n                                    if (typeof window !== 'undefined') {\n                                        window.location.assign(sessionMistakeTarget.href);\n                                    }\n                                }",
           "destination": null,
           "type": "button",
@@ -54712,7 +54692,7 @@
         {
           "element": "button",
           "name": "·",
-          "line": 10105,
+          "line": 9850,
           "handler": "() => setSelectedRunoutCard(candidate.card)",
           "destination": null,
           "type": "button",
@@ -54722,7 +54702,7 @@
         {
           "element": "button",
           "name": "Play Out Next Street On Felt",
-          "line": 10134,
+          "line": 9879,
           "handler": "handlePlayNextStreetOnFelt",
           "destination": null,
           "type": "button",
@@ -54732,7 +54712,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10184,
+          "line": 9929,
           "handler": "() => handleSelectVillainBucket(bucket.key)",
           "destination": null,
           "type": "button",
@@ -54742,7 +54722,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10243,
+          "line": 9988,
           "handler": "handleToggleRunItTwice",
           "destination": null,
           "type": "button",
@@ -54752,7 +54732,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10328,
+          "line": 10073,
           "handler": "() => setInsuranceDecisionChoice(choice)",
           "destination": null,
           "type": "button",
@@ -54762,7 +54742,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10380,
+          "line": 10125,
           "handler": "() => setRewoundStreetTarget(stEval.street)",
           "destination": null,
           "type": "button",
@@ -54772,7 +54752,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10406,
+          "line": 10151,
           "handler": "() => setActiveLineBranch(br.branchId)",
           "destination": null,
           "type": "button",
@@ -54782,7 +54762,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10429,
+          "line": 10174,
           "handler": "() => handlePlayRewoundBranchOnFelt()",
           "destination": null,
           "type": "button",
@@ -54792,7 +54772,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10527,
+          "line": 10272,
           "handler": "handleShareTrainingSpot",
           "destination": null,
           "type": "button",
@@ -54802,7 +54782,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10546,
+          "line": 10291,
           "handler": "handleChallengeSpotDuel",
           "destination": null,
           "type": "button",
@@ -54812,7 +54792,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10565,
+          "line": 10310,
           "handler": "handleExportHandHistory",
           "destination": null,
           "type": "button",
@@ -54822,7 +54802,7 @@
         {
           "element": "button",
           "name": "Drill Similar Spot (10 Hands) →",
-          "line": 10584,
+          "line": 10329,
           "handler": "() => {\n                                        if (typeof window !== 'undefined') {\n                                            window.location.assign(drillSimilarSpotHref);\n                                        }\n                                    }",
           "destination": null,
           "type": "button",
@@ -54832,7 +54812,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10606,
+          "line": 10351,
           "handler": "() => {\n                                        if (typeof window !== 'undefined') {\n                                            window.location.assign(sessionMistakeTarget.href);\n                                        }\n                                    }",
           "destination": null,
           "type": "button",
@@ -54842,7 +54822,7 @@
         {
           "element": "button",
           "name": "Prev",
-          "line": 10732,
+          "line": 10476,
           "handler": "() => setMistakeReviewIndex(i => Math.max(0, i - 1))",
           "destination": null,
           "type": null,
@@ -54852,7 +54832,7 @@
         {
           "element": "button",
           "name": "Next",
-          "line": 10739,
+          "line": 10483,
           "handler": "() => setMistakeReviewIndex(i => Math.min(mistakes.length - 1, i + 1))",
           "destination": null,
           "type": null,
@@ -54862,7 +54842,7 @@
         {
           "element": "button",
           "name": "Close",
-          "line": 10746,
+          "line": 10490,
           "handler": "() => setShowMistakeReview(false)",
           "destination": null,
           "type": null,
@@ -54904,7 +54884,7 @@
       "functions": [
         {
           "name": "ClassificationSVGIcon",
-          "line": 120,
+          "line": 119,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -54912,7 +54892,7 @@
         },
         {
           "name": "classifyBoardTexture",
-          "line": 142,
+          "line": 141,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -54920,7 +54900,7 @@
         },
         {
           "name": "explanationMatchesScenario",
-          "line": 411,
+          "line": 410,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -54928,7 +54908,7 @@
         },
         {
           "name": "rangeActionMetadata",
-          "line": 473,
+          "line": 472,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -54936,7 +54916,7 @@
         },
         {
           "name": "RangeMatrixViewer",
-          "line": 477,
+          "line": 476,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -54944,7 +54924,7 @@
         },
         {
           "name": "formatSolverActionLabel",
-          "line": 637,
+          "line": 636,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -54952,7 +54932,7 @@
         },
         {
           "name": "StreakToast",
-          "line": 657,
+          "line": 656,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -54960,7 +54940,7 @@
         },
         {
           "name": "SeatAvatar",
-          "line": 742,
+          "line": 741,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -54968,7 +54948,7 @@
         },
         {
           "name": "getTablePortraitSrc",
-          "line": 786,
+          "line": 785,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -54976,7 +54956,7 @@
         },
         {
           "name": "getCardPath",
-          "line": 793,
+          "line": 792,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -54984,7 +54964,7 @@
         },
         {
           "name": "formatShortClubAction",
-          "line": 816,
+          "line": 815,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -54992,7 +54972,7 @@
         },
         {
           "name": "evaluateHandStrength",
-          "line": 850,
+          "line": 849,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55000,7 +54980,7 @@
         },
         {
           "name": "buildCandidateRunoutCards",
-          "line": 888,
+          "line": 887,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -55008,7 +54988,7 @@
         },
         {
           "name": "getHeroSeatIndex",
-          "line": 995,
+          "line": 994,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -55016,7 +54996,7 @@
         },
         {
           "name": "positionSeatIndex",
-          "line": 1053,
+          "line": 1052,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -55024,7 +55004,7 @@
         },
         {
           "name": "CountdownTimer",
-          "line": 1079,
+          "line": 1078,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55032,15 +55012,15 @@
         },
         {
           "name": "detectActionType",
-          "line": 1223,
-          "references": 6,
+          "line": 1222,
+          "references": 5,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "getClubArenaChipStyle",
-          "line": 1239,
+          "line": 1238,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -55048,7 +55028,7 @@
         },
         {
           "name": "LoadingSkeleton",
-          "line": 1309,
+          "line": 1308,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55056,7 +55036,7 @@
         },
         {
           "name": "FrequencyBar",
-          "line": 1413,
+          "line": 1412,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55064,7 +55044,7 @@
         },
         {
           "name": "TrainingResultPopupModal",
-          "line": 1457,
+          "line": 1456,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55072,7 +55052,7 @@
         },
         {
           "name": "UniversalDynamicTable",
-          "line": 2184,
+          "line": 2180,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55080,7 +55060,7 @@
         },
         {
           "name": "normalizeToken",
-          "line": 889,
+          "line": 888,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -55088,7 +55068,7 @@
         },
         {
           "name": "isAvailable",
-          "line": 902,
+          "line": 901,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55096,7 +55076,7 @@
         },
         {
           "name": "pickFirst",
-          "line": 930,
+          "line": 929,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -55104,7 +55084,7 @@
         },
         {
           "name": "getFeedbackQuestion",
-          "line": 2396,
+          "line": 2392,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -55112,7 +55092,7 @@
         },
         {
           "name": "check",
-          "line": 2426,
+          "line": 2422,
           "references": 38,
           "exported": false,
           "defaultExport": false,
@@ -55120,7 +55100,7 @@
         },
         {
           "name": "onKeyDown",
-          "line": 2665,
+          "line": 2657,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -55128,7 +55108,7 @@
         },
         {
           "name": "rng",
-          "line": 2832,
+          "line": 2824,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55136,7 +55116,7 @@
         },
         {
           "name": "pickFromPool",
-          "line": 4330,
+          "line": 4320,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -55144,7 +55124,7 @@
         },
         {
           "name": "handleModeKey",
-          "line": 4856,
+          "line": 4846,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55152,7 +55132,7 @@
         },
         {
           "name": "dealerButtonSeatIndex",
-          "line": 4942,
+          "line": 4932,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55160,7 +55140,7 @@
         },
         {
           "name": "isBinary",
-          "line": 5222,
+          "line": 5212,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55168,7 +55148,7 @@
         },
         {
           "name": "handleKeyDown",
-          "line": 5411,
+          "line": 5401,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55176,7 +55156,7 @@
         },
         {
           "name": "getActionButtonStyle",
-          "line": 5596,
+          "line": 5584,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55184,7 +55164,7 @@
         },
         {
           "name": "normalizeActionForPosition",
-          "line": 5763,
+          "line": 5751,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55192,7 +55172,7 @@
         },
         {
           "name": "isFiniteMetric",
-          "line": 6225,
+          "line": 6213,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -55200,7 +55180,7 @@
         },
         {
           "name": "handleSelectVariant",
-          "line": 6243,
+          "line": 6231,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55208,7 +55188,7 @@
         },
         {
           "name": "entryMatchesSeat",
-          "line": 8228,
+          "line": 8216,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55216,7 +55196,7 @@
         },
         {
           "name": "isFiniteSeatMetric",
-          "line": 8440,
+          "line": 8428,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -55224,7 +55204,7 @@
         },
         {
           "name": "pick",
-          "line": 9138,
+          "line": 9126,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -55232,7 +55212,7 @@
         },
         {
           "name": "getRank",
-          "line": 857,
+          "line": 856,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55240,7 +55220,7 @@
         },
         {
           "name": "getSuit",
-          "line": 858,
+          "line": 857,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55251,7 +55231,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 1038,
+          "line": 1037,
           "excerpt": "* getHeroSeatIndex's `?? 0` fallback is right for hero -- hero must sit",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -55260,7 +55240,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2345,
+          "line": 2341,
           "excerpt": "// Fallback: standard Supabase key pattern",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -55269,7 +55249,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2353,
+          "line": 2349,
           "excerpt": "} catch { /* silent fallback */ }",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -55278,7 +55258,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 3156,
+          "line": 3148,
           "excerpt": "// When preflop (0 board cards), seed a deterministic 3-card flop disjoint from heroCards for simulation",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -55286,7 +55266,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 5041,
+          "line": 5031,
           "excerpt": "// not fabricate one from a fallback answer: it both hints the result",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -55295,7 +55275,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 8899,
+          "line": 8887,
           "excerpt": "The denominator counts the dealing placeholder too --",
           "disposition": "poker-normalization-or-ui-state",
           "review": "accepted",
@@ -55303,7 +55283,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 8915,
+          "line": 8903,
           "excerpt": "{/* PREFLOP: Deck placeholder when no board cards */}",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -55311,7 +55291,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 10095,
+          "line": 9840,
           "excerpt": "Next-Street Runout What-If Explorer ({nextStreet.toUpperCase()} Simulation)",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -60424,6 +60404,57 @@
       "markers": []
     },
     {
+      "file": "src/data/PLAYER_COUNT_MAP.js",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "getPlayerCount",
+          "line": 120,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "getPlayerCount"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/data/TRAINING_ART.js",
       "imports": [],
       "links": [],
@@ -61198,6 +61229,7 @@
       "file": "src/engines/DeterministicGTOEngine.js",
       "imports": [
         "src/config/solverRanges.js",
+        "src/data/PLAYER_COUNT_MAP.js",
         "src/data/psychologyQuestionBank.js",
         "src/engines/EVCalculator.js",
         "src/engines/PostflopScenarioGenerator.js",
@@ -61244,7 +61276,7 @@
       "functions": [
         {
           "name": "selectExactContinuationBetSourceAction",
-          "line": 117,
+          "line": 119,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -61252,7 +61284,7 @@
         },
         {
           "name": "parseHandToCards",
-          "line": 178,
+          "line": 180,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -61260,7 +61292,7 @@
         },
         {
           "name": "parseBoardFromHash",
-          "line": 222,
+          "line": 224,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61268,7 +61300,7 @@
         },
         {
           "name": "getMaxFrequency",
-          "line": 255,
+          "line": 257,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -61276,7 +61308,7 @@
         },
         {
           "name": "extractPositionFromHash",
-          "line": 296,
+          "line": 298,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61284,7 +61316,7 @@
         },
         {
           "name": "extractScenarioContext",
-          "line": 319,
+          "line": 321,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -61292,7 +61324,7 @@
         },
         {
           "name": "hashSeed",
-          "line": 417,
+          "line": 419,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61300,7 +61332,7 @@
         },
         {
           "name": "matchesHandClass",
-          "line": 429,
+          "line": 431,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61308,7 +61340,7 @@
         },
         {
           "name": "cardAvailable",
-          "line": 188,
+          "line": 190,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -61316,7 +61348,7 @@
         },
         {
           "name": "commitTo",
-          "line": 833,
+          "line": 835,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -61324,7 +61356,7 @@
         },
         {
           "name": "idx",
-          "line": 926,
+          "line": 928,
           "references": 26,
           "exported": false,
           "defaultExport": false,
@@ -61332,7 +61364,7 @@
         },
         {
           "name": "curatedFallback",
-          "line": 1234,
+          "line": 1236,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -61340,7 +61372,7 @@
         },
         {
           "name": "shouldStretch",
-          "line": 1379,
+          "line": 1381,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61348,15 +61380,15 @@
         },
         {
           "name": "readYesFreq",
-          "line": 2059,
-          "references": 6,
+          "line": 2084,
+          "references": 7,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "getActionSortKey",
-          "line": 2916,
+          "line": 2956,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61364,7 +61396,7 @@
         },
         {
           "name": "describeKey",
-          "line": 6981,
+          "line": 7021,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61372,7 +61404,7 @@
         },
         {
           "name": "calcAcc",
-          "line": 13869,
+          "line": 13909,
           "references": 15,
           "exported": false,
           "defaultExport": false,
@@ -61380,7 +61412,7 @@
         },
         {
           "name": "calcDeviation",
-          "line": 15164,
+          "line": 15204,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61388,7 +61420,7 @@
         },
         {
           "name": "getProfile",
-          "line": 16266,
+          "line": 16306,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61396,7 +61428,7 @@
         },
         {
           "name": "bucketOf",
-          "line": 16981,
+          "line": 17021,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61404,7 +61436,7 @@
         },
         {
           "name": "bad",
-          "line": 17036,
+          "line": 17076,
           "references": 11,
           "exported": false,
           "defaultExport": false,
@@ -61412,7 +61444,7 @@
         },
         {
           "name": "acc",
-          "line": 17122,
+          "line": 17162,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -61420,7 +61452,7 @@
         },
         {
           "name": "rankVal",
-          "line": 3901,
+          "line": 3941,
           "references": 25,
           "exported": false,
           "defaultExport": false,
@@ -61428,7 +61460,7 @@
         },
         {
           "name": "isAggressive",
-          "line": 13624,
+          "line": 13664,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -61439,7 +61471,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 281,
+          "line": 283,
           "excerpt": "// Flat frequencies fallback (action → freq, no per-hand data)",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61447,7 +61479,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 513,
+          "line": 515,
           "excerpt": "// preflop spots, FIRST, not as a fallback ═══",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61455,7 +61487,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 518,
+          "line": 520,
           "excerpt": "// unreachable: the only call site was the fallback below, gated on",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61463,7 +61495,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 526,
+          "line": 528,
           "excerpt": "// hu_cash has plenty of postflop rows, so the fallback could never",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61471,7 +61503,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 535,
+          "line": 537,
           "excerpt": "// old `!question && pioStreet === 'preflop'` fallback here could",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61479,7 +61511,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 541,
+          "line": 543,
           "excerpt": "// SCENARIO games (psychology) — handled by solver data pool, no AI fallback",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61487,7 +61519,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 547,
+          "line": 549,
           "excerpt": "* Used as fallback when PIO database has no preflop spots for this config.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61495,7 +61527,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 751,
+          "line": 753,
           "excerpt": "// and let the caller's fallback surface it instead.",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -61504,7 +61536,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 892,
+          "line": 894,
           "excerpt": "console.warn('[DeterministicEngine] Local solver ranges fallback error:', err.message);",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -61512,7 +61544,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1231,
+          "line": 1233,
           "excerpt": "// The authored concept bank is the honest fallback for a solver family",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -61521,7 +61553,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1292,
+          "line": 1294,
           "excerpt": "// spots pass it, the game takes the same authored-concept fallback",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -61530,7 +61562,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2029,
+          "line": 2054,
           "excerpt": "// service. Its chart-id fallback and scenario hash are the",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -61539,7 +61571,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2283,
+          "line": 2323,
           "excerpt": "// Fallback: infer from presence of check vs fold",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -61548,7 +61580,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 5037,
+          "line": 5077,
           "excerpt": "// Fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -61557,7 +61589,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 6238,
+          "line": 6278,
           "excerpt": "// Fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -61566,7 +61598,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 10159,
+          "line": 10199,
           "excerpt": "// Fallback to frequency-based",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -61575,7 +61607,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 11771,
+          "line": 11811,
           "excerpt": "// PHASE 229: BOARD RUNOUT SIMULATION",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -61583,7 +61615,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 11775,
+          "line": 11815,
           "excerpt": "* Phase 229: Simulate possible runouts and their strategic implications.",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -61591,7 +61623,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 13862,
+          "line": 13902,
           "excerpt": "// Simulate time via hand index proximity (we don't track real time)",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -61599,7 +61631,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 14240,
+          "line": 14280,
           "excerpt": "// Simulate binomial variance for given accuracy rate",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -61607,7 +61639,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 14255,
+          "line": 14295,
           "excerpt": "// Simulate 5 \"runs\" of n hands",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -61615,7 +61647,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 15657,
+          "line": 15697,
           "excerpt": "else frequencyScore = accuracyScore; // Fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -83060,7 +83092,7 @@
         {
           "name": "eligibility",
           "line": 61,
-          "references": 16,
+          "references": 17,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -83171,7 +83203,7 @@
         },
         {
           "name": "isTrainingQuestionCampaignEligible",
-          "line": 370,
+          "line": 379,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83179,7 +83211,7 @@
         },
         {
           "name": "trainingAttemptConfigHash",
-          "line": 374,
+          "line": 383,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83187,7 +83219,7 @@
         },
         {
           "name": "buildTrainingQuestionSnapshot",
-          "line": 378,
+          "line": 387,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -83195,7 +83227,7 @@
         },
         {
           "name": "trainingQuestionSnapshotMatchesIdentity",
-          "line": 410,
+          "line": 419,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -83203,7 +83235,7 @@
         },
         {
           "name": "unwrapRpcData",
-          "line": 429,
+          "line": 438,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -83211,7 +83243,7 @@
         },
         {
           "name": "trainingAttemptDecisionServeKey",
-          "line": 435,
+          "line": 444,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83219,7 +83251,7 @@
         },
         {
           "name": "authorizeTrainingAttemptDecisionAnswer",
-          "line": 439,
+          "line": 448,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83227,7 +83259,7 @@
         },
         {
           "name": "promoteLegacySignedTrainingAttemptDecision",
-          "line": 471,
+          "line": 480,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83235,7 +83267,7 @@
         },
         {
           "name": "normalizedAttemptIdentity",
-          "line": 502,
+          "line": 511,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -83243,7 +83275,7 @@
         },
         {
           "name": "startTrainingAttempt",
-          "line": 529,
+          "line": 538,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -83251,7 +83283,7 @@
         },
         {
           "name": "assertManifestSnapshots",
-          "line": 562,
+          "line": 571,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -83259,7 +83291,7 @@
         },
         {
           "name": "deliverManifestSnapshots",
-          "line": 590,
+          "line": 599,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -83267,7 +83299,7 @@
         },
         {
           "name": "recordTrainingQuestionsServedForAttempt",
-          "line": 636,
+          "line": 645,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83275,7 +83307,7 @@
         },
         {
           "name": "readTrainingAttemptContinuation",
-          "line": 719,
+          "line": 728,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83283,7 +83315,7 @@
         },
         {
           "name": "registerTrainingAttemptContinuation",
-          "line": 756,
+          "line": 765,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83291,7 +83323,7 @@
         },
         {
           "name": "recoverTrainingAttemptHand",
-          "line": 813,
+          "line": 822,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83299,7 +83331,7 @@
         },
         {
           "name": "prepareTrainingAttemptDelivery",
-          "line": 905,
+          "line": 914,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83307,7 +83339,7 @@
         },
         {
           "name": "isTrainingAttemptContractError",
-          "line": 1046,
+          "line": 1055,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -84902,7 +84934,7 @@
       "functions": [
         {
           "name": "assertValidChartPolicyRow",
-          "line": 262,
+          "line": 281,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -84910,7 +84942,7 @@
         },
         {
           "name": "inferVariant",
-          "line": 322,
+          "line": 341,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84918,7 +84950,7 @@
         },
         {
           "name": "inferTableSize",
-          "line": 333,
+          "line": 352,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84926,7 +84958,7 @@
         },
         {
           "name": "inferTournamentMode",
-          "line": 342,
+          "line": 361,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84934,7 +84966,7 @@
         },
         {
           "name": "cardIndex",
-          "line": 349,
+          "line": 368,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84942,7 +84974,7 @@
         },
         {
           "name": "comboIndex",
-          "line": 357,
+          "line": 376,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -84950,7 +84982,7 @@
         },
         {
           "name": "holdingClass",
-          "line": 365,
+          "line": 384,
           "references": 16,
           "exported": true,
           "defaultExport": false,
@@ -84958,7 +84990,7 @@
         },
         {
           "name": "boardStringVariants",
-          "line": 384,
+          "line": 403,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -84966,7 +84998,7 @@
         },
         {
           "name": "canonicalBoardStringVariants",
-          "line": 396,
+          "line": 415,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84974,7 +85006,7 @@
         },
         {
           "name": "exactScenarioHashesForKey",
-          "line": 404,
+          "line": 423,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84982,7 +85014,7 @@
         },
         {
           "name": "solverIdentityFromHash",
-          "line": 419,
+          "line": 438,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -84990,7 +85022,7 @@
         },
         {
           "name": "solverBoardFromHash",
-          "line": 424,
+          "line": 443,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -84998,7 +85030,7 @@
         },
         {
           "name": "boardMatchesRecord",
-          "line": 428,
+          "line": 447,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85006,7 +85038,7 @@
         },
         {
           "name": "flopMatchesRecord",
-          "line": 434,
+          "line": 453,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85014,7 +85046,7 @@
         },
         {
           "name": "sourceActionEntries",
-          "line": 440,
+          "line": 459,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85022,7 +85054,7 @@
         },
         {
           "name": "inferNodeSemantics",
-          "line": 454,
+          "line": 473,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85030,7 +85062,7 @@
         },
         {
           "name": "v2ActionTarget",
-          "line": 476,
+          "line": 495,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -85038,7 +85070,7 @@
         },
         {
           "name": "actionFamily",
-          "line": 529,
+          "line": 548,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -85046,7 +85078,7 @@
         },
         {
           "name": "actionSize",
-          "line": 550,
+          "line": 569,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85054,7 +85086,7 @@
         },
         {
           "name": "actionId",
-          "line": 598,
+          "line": 617,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85062,7 +85094,7 @@
         },
         {
           "name": "actionLabel",
-          "line": 608,
+          "line": 627,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85070,7 +85102,7 @@
         },
         {
           "name": "completeProvenance",
-          "line": 622,
+          "line": 641,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85078,7 +85110,7 @@
         },
         {
           "name": "sourceArtifact",
-          "line": 626,
+          "line": 645,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -85086,7 +85118,7 @@
         },
         {
           "name": "actionFrequencyFromV2",
-          "line": 645,
+          "line": 664,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85094,7 +85126,7 @@
         },
         {
           "name": "actionFrequencyFromClass",
-          "line": 652,
+          "line": 671,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -85102,7 +85134,7 @@
         },
         {
           "name": "classEv",
-          "line": 657,
+          "line": 676,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85110,7 +85142,7 @@
         },
         {
           "name": "comboEv",
-          "line": 661,
+          "line": 680,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85118,7 +85150,7 @@
         },
         {
           "name": "actionsForHolding",
-          "line": 666,
+          "line": 685,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85126,7 +85158,7 @@
         },
         {
           "name": "keyFromRow",
-          "line": 756,
+          "line": 775,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85134,7 +85166,7 @@
         },
         {
           "name": "normalizeSolvedPolicyRecord",
-          "line": 795,
+          "line": 814,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -85142,7 +85174,7 @@
         },
         {
           "name": "chartKey",
-          "line": 823,
+          "line": 842,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85150,7 +85182,7 @@
         },
         {
           "name": "chartScenarioHash",
-          "line": 856,
+          "line": 875,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85158,7 +85190,7 @@
         },
         {
           "name": "chartVillainActionForKey",
-          "line": 866,
+          "line": 885,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85166,7 +85198,7 @@
         },
         {
           "name": "chartDepthForKey",
-          "line": 900,
+          "line": 919,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85174,7 +85206,7 @@
         },
         {
           "name": "chartActions",
-          "line": 916,
+          "line": 935,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85182,7 +85214,7 @@
         },
         {
           "name": "normalizeFilters",
-          "line": 970,
+          "line": 989,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85190,7 +85222,7 @@
         },
         {
           "name": "sqlLikePattern",
-          "line": 989,
+          "line": 1008,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85198,7 +85230,7 @@
         },
         {
           "name": "catalogFamilyStacks",
-          "line": 994,
+          "line": 1013,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85206,7 +85238,7 @@
         },
         {
           "name": "catalogRowMatchesRead",
-          "line": 1034,
+          "line": 1053,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85214,7 +85246,7 @@
         },
         {
           "name": "catalogRowMatchesLocalFilters",
-          "line": 1047,
+          "line": 1066,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85222,7 +85254,7 @@
         },
         {
           "name": "solverMetadataRow",
-          "line": 1062,
+          "line": 1081,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85238,7 +85270,7 @@
         },
         {
           "name": "finite",
-          "line": 242,
+          "line": 261,
           "references": 44,
           "exported": false,
           "defaultExport": false,
@@ -85246,7 +85278,7 @@
         },
         {
           "name": "clean",
-          "line": 248,
+          "line": 267,
           "references": 37,
           "exported": false,
           "defaultExport": false,
@@ -85254,7 +85286,7 @@
         },
         {
           "name": "lower",
-          "line": 249,
+          "line": 268,
           "references": 28,
           "exported": false,
           "defaultExport": false,
@@ -85262,7 +85294,7 @@
         },
         {
           "name": "upper",
-          "line": 250,
+          "line": 269,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -85270,7 +85302,7 @@
         },
         {
           "name": "plainRecord",
-          "line": 251,
+          "line": 270,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -85281,7 +85313,7 @@
       "markers": [
         {
           "kind": "SIMULATED",
-          "line": 1418,
+          "line": 1437,
           "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -91270,6 +91302,10 @@
     },
     {
       "from": "src/engines/DeterministicGTOEngine.js",
+      "to": "src/data/PLAYER_COUNT_MAP.js"
+    },
+    {
+      "from": "src/engines/DeterministicGTOEngine.js",
       "to": "src/data/psychologyQuestionBank.js"
     },
     {
@@ -92279,6 +92315,7 @@
     "__tests__/training-generated-scenario-provenance.test.mjs",
     "__tests__/training-global-smarterdesign-click-cards.test.mjs",
     "__tests__/training-grading-receipt.test.mjs",
+    "__tests__/training-has-no-sizing-bar.law.test.mjs",
     "__tests__/training-header-seals-are-emblems.test.mjs",
     "__tests__/training-history-outage-honesty.test.mjs",
     "__tests__/training-hub-media-audit.test.mjs",
@@ -98002,11 +98039,11 @@
       "effectRef": "src/components/training/console/TrainingConsoleStates.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1560:1",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1558:1",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Result",
-      "line": 1560,
+      "line": 1558,
       "handler": "() => onTogglePeekTable?.(false)",
       "destination": null,
       "type": "button",
@@ -98015,11 +98052,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1582:2",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1580:2",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1582,
+      "line": 1580,
       "handler": "onNextHand",
       "destination": null,
       "type": "button",
@@ -98028,11 +98065,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1700:3",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1698:3",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Table",
-      "line": 1700,
+      "line": 1698,
       "handler": "() => onTogglePeekTable?.(true)",
       "destination": null,
       "type": "button",
@@ -98041,11 +98078,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1748:4",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1746:4",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1748,
+      "line": 1746,
       "handler": "() => onChangeTab?.(tab.id)",
       "destination": null,
       "type": "button",
@@ -98054,11 +98091,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1933:5",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1929:5",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1933,
+      "line": 1929,
       "handler": "onToggleFullRange",
       "destination": null,
       "type": "button",
@@ -98067,11 +98104,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:2112:6",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:2108:6",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Retry",
-      "line": 2112,
+      "line": 2108,
       "handler": "onPracticeAgain",
       "destination": null,
       "type": "button",
@@ -98080,11 +98117,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:2140:7",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:2136:7",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2140,
+      "line": 2136,
       "handler": "onNextHand",
       "destination": null,
       "type": "button",
@@ -98093,11 +98130,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6307:8",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6295:8",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6307,
+      "line": 6295,
       "handler": "() => setCustomizeOpen((prev) => !prev)",
       "destination": null,
       "type": "button",
@@ -98106,11 +98143,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6355:9",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6343:9",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6355,
+      "line": 6343,
       "handler": "() => handleSelectVariant(v.id)",
       "destination": null,
       "type": "button",
@@ -98119,11 +98156,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6394:10",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6382:10",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6394,
+      "line": 6382,
       "handler": "() => handleSelectBettingStructure(bs.id)",
       "destination": null,
       "type": "button",
@@ -98132,11 +98169,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6456:11",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6444:11",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6456,
+      "line": 6444,
       "handler": "() => handleSelectGameFormat(fmt.id)",
       "destination": null,
       "type": "button",
@@ -98145,11 +98182,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6497:12",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6485:12",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Toggle Display Units Toolbar",
-      "line": 6497,
+      "line": 6485,
       "handler": "handleToggleDisplayUnit",
       "destination": null,
       "type": "button",
@@ -98158,11 +98195,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6521:13",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6509:13",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "!rngAvailable ? 'RNG Requires A Signed Solver Hand' : (rngMode ? 'RNG On' : 'RNG Off')",
-      "line": 6521,
+      "line": 6509,
       "handler": "() => {\n                                    if (solverFrequencyVerified) setRngMode((v) => !v);\n                                }",
       "destination": null,
       "type": "button",
@@ -98171,11 +98208,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6591:14",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6579:14",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Toggle Display Units Settings",
-      "line": 6591,
+      "line": 6579,
       "handler": "handleToggleDisplayUnit",
       "destination": null,
       "type": "button",
@@ -98184,11 +98221,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6621:15",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6609:15",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6621,
+      "line": 6609,
       "handler": "handleToggleAudioMute",
       "destination": null,
       "type": "button",
@@ -98197,11 +98234,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6639:16",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6627:16",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6639,
+      "line": 6627,
       "handler": "handleCycleAudioPack",
       "destination": null,
       "type": "button",
@@ -98210,11 +98247,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6656:17",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6644:17",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Restart Scenario",
-      "line": 6656,
+      "line": 6644,
       "handler": "handleRestartScenario",
       "destination": null,
       "type": "button",
@@ -98223,11 +98260,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6673:18",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6661:18",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6673,
+      "line": 6661,
       "handler": "handleToggleVoiceCoach",
       "destination": null,
       "type": "button",
@@ -98236,11 +98273,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6732:19",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6720:19",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6732,
+      "line": 6720,
       "handler": "handleToggleIcmPkoPreview",
       "destination": null,
       "type": "button",
@@ -98249,11 +98286,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6752:20",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6740:20",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6752,
+      "line": 6740,
       "handler": "handleToggleShotClock",
       "destination": null,
       "type": "button",
@@ -98262,11 +98299,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6790:21",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6778:21",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6790,
+      "line": 6778,
       "handler": "() => handleSelectTableRule(rl.id)",
       "destination": null,
       "type": "button",
@@ -98275,11 +98312,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6815:22",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6803:22",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6815,
+      "line": 6803,
       "handler": "handleToggleContinuousSession",
       "destination": null,
       "type": "button",
@@ -98288,11 +98325,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6835:23",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6823:23",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Rotate Dealer Button",
-      "line": 6835,
+      "line": 6823,
       "handler": "handleRotateDealerButton",
       "destination": null,
       "type": "button",
@@ -98301,11 +98338,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6852:24",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6840:24",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6852,
+      "line": 6840,
       "handler": "handleToggleHandHistoryDrawer",
       "destination": null,
       "type": "button",
@@ -98314,11 +98351,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6880:25",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6868:25",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6880,
+      "line": 6868,
       "handler": "toggleFourColorDeck",
       "destination": null,
       "type": "button",
@@ -98327,11 +98364,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6898:26",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6886:26",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6898,
+      "line": 6886,
       "handler": "cycleFeltTheme",
       "destination": null,
       "type": "button",
@@ -98340,11 +98377,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7089:27",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7077:27",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7089,
+      "line": 7077,
       "handler": "() => handleSelectVillainProfile(prof.key)",
       "destination": null,
       "type": "button",
@@ -98353,11 +98390,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7220:28",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7208:28",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7220,
+      "line": 7208,
       "handler": "() => handleContinuationFeltAction(act.key, act.label, act.addBb)",
       "destination": null,
       "type": "button",
@@ -98366,11 +98403,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7268:29",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7256:29",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7268,
+      "line": 7256,
       "handler": "() => setChoreographyFastForward((p) => !p)",
       "destination": null,
       "type": "button",
@@ -98379,11 +98416,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7289:30",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7277:30",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7289,
+      "line": 7277,
       "handler": "handleToggleCoachingTiming",
       "destination": null,
       "type": "button",
@@ -98392,11 +98429,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7327:31",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7315:31",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7327,
+      "line": 7315,
       "handler": "() => setActiveHudSeatPosition((prev) => (prev ? null : (villainPosition || 'BB')))",
       "destination": null,
       "type": "button",
@@ -98405,11 +98442,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7346:32",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7334:32",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7346,
+      "line": 7334,
       "handler": "() => {\n                                    setRabbitHuntRevealed((prev) => !prev);\n                                    soundManager?.play('deal');\n                                }",
       "destination": null,
       "type": "button",
@@ -98418,11 +98455,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7390:33",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7378:33",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7390,
+      "line": 7378,
       "handler": "() => {\n                                    const modes = ['standard', 'dramatic_peel', 'corner_squeeze'];\n                                    setCardPresentationMode((prev) => modes[(modes.indexOf(prev) + 1) % modes.length]);\n                                    setRiverCardSqueezed((prev) => !prev);\n                                    soundManager?.play('deal');\n                                }",
       "destination": null,
       "type": "button",
@@ -98431,11 +98468,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7416:34",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7404:34",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7416,
+      "line": 7404,
       "handler": "handleCycleKillPotMode",
       "destination": null,
       "type": "button",
@@ -98444,11 +98481,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7444:35",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7432:35",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7444,
+      "line": 7432,
       "handler": "handleUseTimebankChip",
       "destination": null,
       "type": "button",
@@ -98457,11 +98494,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7465:36",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7453:36",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7465,
+      "line": 7453,
       "handler": "handleCycleCardBackStyle",
       "destination": null,
       "type": "button",
@@ -98470,11 +98507,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7504:37",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7492:37",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7504,
+      "line": 7492,
       "handler": "handleCycleRealismHudMode",
       "destination": null,
       "type": "button",
@@ -98483,11 +98520,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7524:38",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7512:38",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7524,
+      "line": 7512,
       "handler": "handleCycleMultiwayCount",
       "destination": null,
       "type": "button",
@@ -98496,11 +98533,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7546:39",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7534:39",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7546,
+      "line": 7534,
       "handler": "() => setFoldProtectionEnabled((p) => !p)",
       "destination": null,
       "type": "button",
@@ -98509,11 +98546,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7568:40",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7556:40",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7568,
+      "line": 7556,
       "handler": "handleLightningNextHand",
       "destination": null,
       "type": "button",
@@ -98522,11 +98559,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7588:41",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7576:41",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7588,
+      "line": 7576,
       "handler": "() => setAutoTopUpEnabled((p) => !p)",
       "destination": null,
       "type": "button",
@@ -98535,11 +98572,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7611:42",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7599:42",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7611,
+      "line": 7599,
       "handler": "() => setBbjPlateVisible((p) => !p)",
       "destination": null,
       "type": "button",
@@ -98548,11 +98585,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7659:43",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7647:43",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7659,
+      "line": 7647,
       "handler": "() => setVillainColorTag(tagColor)",
       "destination": null,
       "type": "button",
@@ -98561,11 +98598,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7712:44",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7700:44",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7712,
+      "line": 7700,
       "handler": "() => setArmedPreAction((prev) => (prev === pa.id ? null : pa.id))",
       "destination": null,
       "type": "button",
@@ -98574,11 +98611,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7760:45",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7748:45",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7760,
+      "line": 7748,
       "handler": "() => setRangePainterRevealed((p) => !p)",
       "destination": null,
       "type": "button",
@@ -98587,11 +98624,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7785:46",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7773:46",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7785,
+      "line": 7773,
       "handler": "() => handleTogglePaintedRangeCell(cell)",
       "destination": null,
       "type": "button",
@@ -98600,11 +98637,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7845:47",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7833:47",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7845,
+      "line": 7833,
       "handler": "() => setCoopBroadcastVote(vOpt.id)",
       "destination": null,
       "type": "button",
@@ -98613,11 +98650,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7865:48",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7853:48",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7865,
+      "line": 7853,
       "handler": "() => setCoopVerdictRevealed((p) => !p)",
       "destination": null,
       "type": "button",
@@ -98626,11 +98663,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7882:49",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7870:49",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7882,
+      "line": 7870,
       "handler": "handleCopyCoopRoomPermalink",
       "destination": null,
       "type": "button",
@@ -98639,11 +98676,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7950:50",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7938:50",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7950,
+      "line": 7938,
       "handler": "() => setAdaptiveVillainEnabled((p) => !p)",
       "destination": null,
       "type": "button",
@@ -98652,11 +98689,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:8090:51",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:8078:51",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "trainerConfig ? `Custom: ${trainerConfig.label || 'Custom'}` : 'Configure Trainer'",
-      "line": 8090,
+      "line": 8078,
       "handler": "onConfigClick",
       "destination": null,
       "type": null,
@@ -98665,37 +98702,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9366:52",
-      "file": "src/components/training/games/UniversalDynamicTable.jsx",
-      "element": "button",
-      "name": "<dynamic>",
-      "line": 9366,
-      "handler": "() => {\n                                            if (!isRaiseReopened) return;\n                                            setSliderSizingBb(p.bb);\n                                        }",
-      "destination": null,
-      "type": "button",
-      "disabled": "!isRaiseReopened",
-      "wiring": "handler",
-      "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
-    },
-    {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9421:53",
-      "file": "src/components/training/games/UniversalDynamicTable.jsx",
-      "element": "button",
-      "name": "<dynamic>",
-      "line": 9421,
-      "handler": "() => {\n                                    if (!isRaiseReopened) return;\n                                    const customEval = evaluateCustomRaiseSizing({\n                                        chosenSizingBb: effectiveSliderBb,\n                                        gradedOption: {\n                                            id: matchedAggressiveOpt.id,\n                                            label: matchedAggressiveOpt.label,\n                                            sizingBb: matchedAggressiveOpt.bb,\n                                        },\n                                        minRaiseToBb: minRaiseBb,\n                                        maxRaiseToBb: maxRaiseBb,\n                                        potBb: basePotBb,\n                                        callBb,\n                                        variant: currentVariant,\n                                        street: streetLabel.toLowerCase(),\n                                        stakes: scenario?.stakes || trainerConfig?.stakes,\n                                        brainEvaluation: scenario?.brainEvaluation,\n                                    });\n                                    setChosenRaiseInfo(customEval);\n                                    handleAnswerWithGrouping(matchedAggressiveOpt.id);\n                                }",
-      "destination": null,
-      "type": "button",
-      "disabled": "!isRaiseReopened",
-      "wiring": "handler",
-      "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
-    },
-    {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9711:54",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9484:52",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "!showFeedback && (mode.id === 'range' || mode.id === 'strategy') ? 'Available After You Answer' : undefined",
-      "line": 9711,
+      "line": 9484,
       "handler": "() => {\n                            if (!showFeedback && (mode.id === 'range' || mode.id === 'strategy')) return;\n                            setActiveMode(mode.id);\n                        }",
       "destination": null,
       "type": "button",
@@ -98704,11 +98715,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9811:55",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9556:53",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9811,
+      "line": 9556,
       "handler": "() => {\n                                                handleSelectVillainProfile(prof.key);\n                                                answerSubmittedRef.current = false;\n                                                setRetryActive(true);\n                                                setSelectedAnswer(null);\n                                                setFeedbackCollapsed(false);\n                                                if (onNextHand) {\n                                                    onNextHand({\n                                                        retry: true,\n                                                        retryQuestion: lastQuestionRef.current || question,\n                                                        archetype: prof.key,\n                                                    });\n                                                }\n                                            }",
       "destination": null,
       "type": "button",
@@ -98717,11 +98728,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9849:56",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9594:54",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9849,
+      "line": 9594,
       "handler": "toggleBookmark",
       "destination": null,
       "type": "button",
@@ -98730,11 +98741,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9868:57",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9613:55",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9868,
+      "line": 9613,
       "handler": "handleShareTrainingSpot",
       "destination": null,
       "type": "button",
@@ -98743,11 +98754,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9887:58",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9632:56",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9887,
+      "line": 9632,
       "handler": "handleChallengeSpotDuel",
       "destination": null,
       "type": "button",
@@ -98756,11 +98767,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9906:59",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9651:57",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9906,
+      "line": 9651,
       "handler": "handleExportHandHistory",
       "destination": null,
       "type": "button",
@@ -98769,11 +98780,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9925:60",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9670:58",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Drill Similar Spot →",
-      "line": 9925,
+      "line": 9670,
       "handler": "() => {\n                                    if (typeof window !== 'undefined') {\n                                        window.location.assign(drillSimilarSpotHref);\n                                    }\n                                }",
       "destination": null,
       "type": "button",
@@ -98782,11 +98793,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9948:61",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9693:59",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Fix Session Mistakes",
-      "line": 9948,
+      "line": 9693,
       "handler": "() => {\n                                    if (typeof window !== 'undefined') {\n                                        window.location.assign(sessionMistakeTarget.href);\n                                    }\n                                }",
       "destination": null,
       "type": "button",
@@ -98795,11 +98806,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10105:62",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9850:60",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "·",
-      "line": 10105,
+      "line": 9850,
       "handler": "() => setSelectedRunoutCard(candidate.card)",
       "destination": null,
       "type": "button",
@@ -98808,11 +98819,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10134:63",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9879:61",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Play Out Next Street On Felt",
-      "line": 10134,
+      "line": 9879,
       "handler": "handlePlayNextStreetOnFelt",
       "destination": null,
       "type": "button",
@@ -98821,11 +98832,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10184:64",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9929:62",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10184,
+      "line": 9929,
       "handler": "() => handleSelectVillainBucket(bucket.key)",
       "destination": null,
       "type": "button",
@@ -98834,11 +98845,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10243:65",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9988:63",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10243,
+      "line": 9988,
       "handler": "handleToggleRunItTwice",
       "destination": null,
       "type": "button",
@@ -98847,11 +98858,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10328:66",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10073:64",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10328,
+      "line": 10073,
       "handler": "() => setInsuranceDecisionChoice(choice)",
       "destination": null,
       "type": "button",
@@ -98860,11 +98871,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10380:67",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10125:65",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10380,
+      "line": 10125,
       "handler": "() => setRewoundStreetTarget(stEval.street)",
       "destination": null,
       "type": "button",
@@ -98873,11 +98884,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10406:68",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10151:66",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10406,
+      "line": 10151,
       "handler": "() => setActiveLineBranch(br.branchId)",
       "destination": null,
       "type": "button",
@@ -98886,11 +98897,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10429:69",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10174:67",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10429,
+      "line": 10174,
       "handler": "() => handlePlayRewoundBranchOnFelt()",
       "destination": null,
       "type": "button",
@@ -98899,11 +98910,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10527:70",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10272:68",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10527,
+      "line": 10272,
       "handler": "handleShareTrainingSpot",
       "destination": null,
       "type": "button",
@@ -98912,11 +98923,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10546:71",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10291:69",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10546,
+      "line": 10291,
       "handler": "handleChallengeSpotDuel",
       "destination": null,
       "type": "button",
@@ -98925,11 +98936,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10565:72",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10310:70",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10565,
+      "line": 10310,
       "handler": "handleExportHandHistory",
       "destination": null,
       "type": "button",
@@ -98938,11 +98949,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10584:73",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10329:71",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Drill Similar Spot (10 Hands) →",
-      "line": 10584,
+      "line": 10329,
       "handler": "() => {\n                                        if (typeof window !== 'undefined') {\n                                            window.location.assign(drillSimilarSpotHref);\n                                        }\n                                    }",
       "destination": null,
       "type": "button",
@@ -98951,11 +98962,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10606:74",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10351:72",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10606,
+      "line": 10351,
       "handler": "() => {\n                                        if (typeof window !== 'undefined') {\n                                            window.location.assign(sessionMistakeTarget.href);\n                                        }\n                                    }",
       "destination": null,
       "type": "button",
@@ -98964,11 +98975,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10732:75",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10476:73",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Prev",
-      "line": 10732,
+      "line": 10476,
       "handler": "() => setMistakeReviewIndex(i => Math.max(0, i - 1))",
       "destination": null,
       "type": null,
@@ -98977,11 +98988,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10739:76",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10483:74",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Next",
-      "line": 10739,
+      "line": 10483,
       "handler": "() => setMistakeReviewIndex(i => Math.min(mistakes.length - 1, i + 1))",
       "destination": null,
       "type": null,
@@ -98990,11 +99001,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10746:77",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10490:75",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Close",
-      "line": 10746,
+      "line": 10490,
       "handler": "() => setShowMistakeReview(false)",
       "destination": null,
       "type": null,
@@ -100618,6 +100629,7 @@
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
         "src/config/solverRanges.js",
+        "src/data/PLAYER_COUNT_MAP.js",
         "src/data/TRAINING_LIBRARY.js",
         "src/data/psychologyQuestionBank.js",
         "src/engines/BoardTextureEngine.js",
@@ -101113,6 +101125,7 @@
         "pages/api/training/custom-train.js",
         "src/config/postflopSolverData.js",
         "src/config/solverRanges.js",
+        "src/data/PLAYER_COUNT_MAP.js",
         "src/data/TRAINING_LIBRARY.js",
         "src/data/psychologyQuestionBank.js",
         "src/engines/BoardTextureEngine.js",
@@ -101733,6 +101746,7 @@
         "src/config/postflopSolverData.js",
         "src/config/solverRanges.js",
         "src/config/trainingConfig.js",
+        "src/data/PLAYER_COUNT_MAP.js",
         "src/data/TRAINING_LIBRARY.js",
         "src/data/psychologyQuestionBank.js",
         "src/engines/BoardTextureEngine.js",
@@ -102462,6 +102476,7 @@
         "pages/api/training/next-street.js",
         "src/config/postflopSolverData.js",
         "src/config/solverRanges.js",
+        "src/data/PLAYER_COUNT_MAP.js",
         "src/data/TRAINING_LIBRARY.js",
         "src/data/psychologyQuestionBank.js",
         "src/engines/BoardTextureEngine.js",
@@ -103541,6 +103556,7 @@
         "pages/api/training/spot-drill.js",
         "src/config/postflopSolverData.js",
         "src/config/solverRanges.js",
+        "src/data/PLAYER_COUNT_MAP.js",
         "src/data/TRAINING_LIBRARY.js",
         "src/data/psychologyQuestionBank.js",
         "src/engines/BoardTextureEngine.js",
@@ -120951,6 +120967,7 @@
       "realtime": [],
       "tests": [
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+        "__tests__/training-has-no-sizing-bar.law.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs",
@@ -122307,6 +122324,7 @@
         "__tests__/training-components-smarterdesign-palette.law.test.mjs",
         "__tests__/training-ev-ante-stacks-utg-balance.law.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+        "__tests__/training-has-no-sizing-bar.law.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",
         "__tests__/training-immersive-gameplay.test.mjs",
         "__tests__/training-phase-3-adversarial.test.mjs",
@@ -123842,6 +123860,16 @@
       ]
     },
     {
+      "file": "src/data/PLAYER_COUNT_MAP.js",
+      "reachableFiles": [
+        "src/data/PLAYER_COUNT_MAP.js"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
       "file": "src/data/TRAINING_ART.js",
       "reachableFiles": [
         "src/data/TRAINING_ART.js"
@@ -123969,6 +123997,7 @@
       "reachableFiles": [
         "src/config/postflopSolverData.js",
         "src/config/solverRanges.js",
+        "src/data/PLAYER_COUNT_MAP.js",
         "src/data/TRAINING_LIBRARY.js",
         "src/data/psychologyQuestionBank.js",
         "src/engines/BoardTextureEngine.js",
@@ -130285,7 +130314,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 1038,
+        "line": 1037,
         "excerpt": "* getHeroSeatIndex's `?? 0` fallback is right for hero -- hero must sit",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -130295,7 +130324,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 2345,
+        "line": 2341,
         "excerpt": "// Fallback: standard Supabase key pattern",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -130305,7 +130334,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 2353,
+        "line": 2349,
         "excerpt": "} catch { /* silent fallback */ }",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -130315,7 +130344,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "SIMULATION",
-        "line": 3156,
+        "line": 3148,
         "excerpt": "// When preflop (0 board cards), seed a deterministic 3-card flop disjoint from heroCards for simulation",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -130324,7 +130353,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 5041,
+        "line": 5031,
         "excerpt": "// not fabricate one from a fallback answer: it both hints the result",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -130334,7 +130363,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "PLACEHOLDER",
-        "line": 8899,
+        "line": 8887,
         "excerpt": "The denominator counts the dealing placeholder too --",
         "disposition": "poker-normalization-or-ui-state",
         "review": "accepted",
@@ -130343,7 +130372,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "PLACEHOLDER",
-        "line": 8915,
+        "line": 8903,
         "excerpt": "{/* PREFLOP: Deck placeholder when no board cards */}",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130352,7 +130381,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "SIMULATION",
-        "line": 10095,
+        "line": 9840,
         "excerpt": "Next-Street Runout What-If Explorer ({nextStreet.toUpperCase()} Simulation)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -130974,7 +131003,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 281,
+        "line": 283,
         "excerpt": "// Flat frequencies fallback (action → freq, no per-hand data)",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130983,7 +131012,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 513,
+        "line": 515,
         "excerpt": "// preflop spots, FIRST, not as a fallback ═══",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130992,7 +131021,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 518,
+        "line": 520,
         "excerpt": "// unreachable: the only call site was the fallback below, gated on",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131001,7 +131030,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 526,
+        "line": 528,
         "excerpt": "// hu_cash has plenty of postflop rows, so the fallback could never",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131010,7 +131039,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 535,
+        "line": 537,
         "excerpt": "// old `!question && pioStreet === 'preflop'` fallback here could",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131019,7 +131048,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 541,
+        "line": 543,
         "excerpt": "// SCENARIO games (psychology) — handled by solver data pool, no AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131028,7 +131057,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 547,
+        "line": 549,
         "excerpt": "* Used as fallback when PIO database has no preflop spots for this config.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131037,7 +131066,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 751,
+        "line": 753,
         "excerpt": "// and let the caller's fallback surface it instead.",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -131047,7 +131076,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 892,
+        "line": 894,
         "excerpt": "console.warn('[DeterministicEngine] Local solver ranges fallback error:', err.message);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -131056,7 +131085,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1231,
+        "line": 1233,
         "excerpt": "// The authored concept bank is the honest fallback for a solver family",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -131066,7 +131095,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1292,
+        "line": 1294,
         "excerpt": "// spots pass it, the game takes the same authored-concept fallback",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -131076,7 +131105,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2029,
+        "line": 2054,
         "excerpt": "// service. Its chart-id fallback and scenario hash are the",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -131086,7 +131115,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2283,
+        "line": 2323,
         "excerpt": "// Fallback: infer from presence of check vs fold",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -131096,7 +131125,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 5037,
+        "line": 5077,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -131106,7 +131135,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 6238,
+        "line": 6278,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -131116,7 +131145,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 10159,
+        "line": 10199,
         "excerpt": "// Fallback to frequency-based",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -131126,7 +131155,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATION",
-        "line": 11771,
+        "line": 11811,
         "excerpt": "// PHASE 229: BOARD RUNOUT SIMULATION",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -131135,7 +131164,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 11775,
+        "line": 11815,
         "excerpt": "* Phase 229: Simulate possible runouts and their strategic implications.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -131144,7 +131173,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 13862,
+        "line": 13902,
         "excerpt": "// Simulate time via hand index proximity (we don't track real time)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -131153,7 +131182,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14240,
+        "line": 14280,
         "excerpt": "// Simulate binomial variance for given accuracy rate",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -131162,7 +131191,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14255,
+        "line": 14295,
         "excerpt": "// Simulate 5 \"runs\" of n hands",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -131171,7 +131200,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 15657,
+        "line": 15697,
         "excerpt": "else frequencyScore = accuracyScore; // Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -132983,7 +133012,7 @@
       {
         "file": "src/services/SolverPolicyService.js",
         "kind": "SIMULATED",
-        "line": 1418,
+        "line": 1437,
         "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -137095,6 +137124,21 @@
         ]
       },
       {
+        "file": "src/data/PLAYER_COUNT_MAP.js",
+        "name": "getPlayerCount",
+        "line": 120,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/engines/DeterministicGTOEngine.js"
+        ]
+      },
+      {
         "file": "src/data/TRAINING_ART.js",
         "name": "getTrainingArenaCardSrc",
         "line": 135,
@@ -139579,12 +139623,11 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
+        "disposition": "test-or-audit-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
-          "__tests__/training-reconciled-workflows.test.mjs",
-          "src/components/training/games/UniversalDynamicTable.jsx"
+          "__tests__/training-reconciled-workflows.test.mjs"
         ]
       },
       {
@@ -140919,7 +140962,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "isTrainingQuestionCampaignEligible",
-        "line": 370,
+        "line": 379,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -140937,7 +140980,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "authorizeTrainingAttemptDecisionAnswer",
-        "line": 439,
+        "line": 448,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -140952,7 +140995,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "promoteLegacySignedTrainingAttemptDecision",
-        "line": 471,
+        "line": 480,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -140967,7 +141010,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "recordTrainingQuestionsServedForAttempt",
-        "line": 636,
+        "line": 645,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -140988,7 +141031,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "registerTrainingAttemptContinuation",
-        "line": 756,
+        "line": 765,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -141004,7 +141047,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "recoverTrainingAttemptHand",
-        "line": 813,
+        "line": 822,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -141021,7 +141064,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "prepareTrainingAttemptDelivery",
-        "line": 905,
+        "line": 914,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -141041,7 +141084,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "isTrainingAttemptContractError",
-        "line": 1046,
+        "line": 1055,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -143425,7 +143468,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 1038,
+        "line": 1037,
         "excerpt": "* getHeroSeatIndex's `?? 0` fallback is right for hero -- hero must sit",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -143435,7 +143478,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 2345,
+        "line": 2341,
         "excerpt": "// Fallback: standard Supabase key pattern",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -143445,7 +143488,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 2353,
+        "line": 2349,
         "excerpt": "} catch { /* silent fallback */ }",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -143455,7 +143498,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "SIMULATION",
-        "line": 3156,
+        "line": 3148,
         "excerpt": "// When preflop (0 board cards), seed a deterministic 3-card flop disjoint from heroCards for simulation",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -143464,7 +143507,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 5041,
+        "line": 5031,
         "excerpt": "// not fabricate one from a fallback answer: it both hints the result",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -143474,7 +143517,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "PLACEHOLDER",
-        "line": 8899,
+        "line": 8887,
         "excerpt": "The denominator counts the dealing placeholder too --",
         "disposition": "poker-normalization-or-ui-state",
         "review": "accepted",
@@ -143483,7 +143526,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "PLACEHOLDER",
-        "line": 8915,
+        "line": 8903,
         "excerpt": "{/* PREFLOP: Deck placeholder when no board cards */}",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -143492,7 +143535,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "SIMULATION",
-        "line": 10095,
+        "line": 9840,
         "excerpt": "Next-Street Runout What-If Explorer ({nextStreet.toUpperCase()} Simulation)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -144114,7 +144157,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 281,
+        "line": 283,
         "excerpt": "// Flat frequencies fallback (action → freq, no per-hand data)",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144123,7 +144166,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 513,
+        "line": 515,
         "excerpt": "// preflop spots, FIRST, not as a fallback ═══",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144132,7 +144175,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 518,
+        "line": 520,
         "excerpt": "// unreachable: the only call site was the fallback below, gated on",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144141,7 +144184,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 526,
+        "line": 528,
         "excerpt": "// hu_cash has plenty of postflop rows, so the fallback could never",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144150,7 +144193,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 535,
+        "line": 537,
         "excerpt": "// old `!question && pioStreet === 'preflop'` fallback here could",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144159,7 +144202,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 541,
+        "line": 543,
         "excerpt": "// SCENARIO games (psychology) — handled by solver data pool, no AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144168,7 +144211,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 547,
+        "line": 549,
         "excerpt": "* Used as fallback when PIO database has no preflop spots for this config.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144177,7 +144220,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 751,
+        "line": 753,
         "excerpt": "// and let the caller's fallback surface it instead.",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -144187,7 +144230,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 892,
+        "line": 894,
         "excerpt": "console.warn('[DeterministicEngine] Local solver ranges fallback error:', err.message);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -144196,7 +144239,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1231,
+        "line": 1233,
         "excerpt": "// The authored concept bank is the honest fallback for a solver family",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -144206,7 +144249,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1292,
+        "line": 1294,
         "excerpt": "// spots pass it, the game takes the same authored-concept fallback",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -144216,7 +144259,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2029,
+        "line": 2054,
         "excerpt": "// service. Its chart-id fallback and scenario hash are the",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -144226,7 +144269,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2283,
+        "line": 2323,
         "excerpt": "// Fallback: infer from presence of check vs fold",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -144236,7 +144279,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 5037,
+        "line": 5077,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -144246,7 +144289,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 6238,
+        "line": 6278,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -144256,7 +144299,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 10159,
+        "line": 10199,
         "excerpt": "// Fallback to frequency-based",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -144266,7 +144309,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATION",
-        "line": 11771,
+        "line": 11811,
         "excerpt": "// PHASE 229: BOARD RUNOUT SIMULATION",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -144275,7 +144318,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 11775,
+        "line": 11815,
         "excerpt": "* Phase 229: Simulate possible runouts and their strategic implications.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -144284,7 +144327,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 13862,
+        "line": 13902,
         "excerpt": "// Simulate time via hand index proximity (we don't track real time)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -144293,7 +144336,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14240,
+        "line": 14280,
         "excerpt": "// Simulate binomial variance for given accuracy rate",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -144302,7 +144345,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14255,
+        "line": 14295,
         "excerpt": "// Simulate 5 \"runs\" of n hands",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -144311,7 +144354,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 15657,
+        "line": 15697,
         "excerpt": "else frequencyScore = accuracyScore; // Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -146123,7 +146166,7 @@
       {
         "file": "src/services/SolverPolicyService.js",
         "kind": "SIMULATED",
-        "line": 1418,
+        "line": 1437,
         "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -150235,6 +150278,21 @@
         ]
       },
       {
+        "file": "src/data/PLAYER_COUNT_MAP.js",
+        "name": "getPlayerCount",
+        "line": 120,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/engines/DeterministicGTOEngine.js"
+        ]
+      },
+      {
         "file": "src/data/TRAINING_ART.js",
         "name": "getTrainingArenaCardSrc",
         "line": 135,
@@ -152719,12 +152777,11 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
+        "disposition": "test-or-audit-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
-          "__tests__/training-reconciled-workflows.test.mjs",
-          "src/components/training/games/UniversalDynamicTable.jsx"
+          "__tests__/training-reconciled-workflows.test.mjs"
         ]
       },
       {
@@ -154059,7 +154116,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "isTrainingQuestionCampaignEligible",
-        "line": 370,
+        "line": 379,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154077,7 +154134,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "authorizeTrainingAttemptDecisionAnswer",
-        "line": 439,
+        "line": 448,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154092,7 +154149,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "promoteLegacySignedTrainingAttemptDecision",
-        "line": 471,
+        "line": 480,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154107,7 +154164,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "recordTrainingQuestionsServedForAttempt",
-        "line": 636,
+        "line": 645,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154128,7 +154185,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "registerTrainingAttemptContinuation",
-        "line": 756,
+        "line": 765,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154144,7 +154201,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "recoverTrainingAttemptHand",
-        "line": 813,
+        "line": 822,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154161,7 +154218,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "prepareTrainingAttemptDelivery",
-        "line": 905,
+        "line": 914,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154181,7 +154238,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "isTrainingAttemptContractError",
-        "line": 1046,
+        "line": 1055,
         "references": 1,
         "exported": true,
         "defaultExport": false,
