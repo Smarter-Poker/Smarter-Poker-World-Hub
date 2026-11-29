@@ -53,6 +53,8 @@ test('the universal table is one of the training game surfaces this law reads', 
   assert.match(read('src/components/training/GameUIRouter.jsx'), /UniversalDynamicTable/);
 });
 
+assert.ok(SURFACES.length > 3, `Expected the training game surfaces, found ${SURFACES.length}`);
+
 for (const rel of SURFACES) {
   test(`${rel} renders no bet-sizing preset row or slider`, () => {
     const source = read(rel);
