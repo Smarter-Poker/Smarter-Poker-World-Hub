@@ -1755,5 +1755,255 @@ class RetryCohortTests(unittest.TestCase):
         self.assertIn("scrape_status", calls[0])
 
 
+# Trimmed from real PokerAtlas room pages read in a browser on 2026-11-29.
+# Wynn: no recurring schedule, series events on the calendar, PokerAtlas test
+# entries ("test-1a" at $10,400 and a $0 test), aggregated busy days, and the
+# next month appended by PA_NEXT_MONTH_CALENDAR_JS.
+WYNN_CALENDAR_PAGE = '''<html><head><title>Wynn Las Vegas, NV Poker Tournaments - PokerAtlas</title>
+<link rel="canonical" href="https://www.pokeratlas.com/poker-room/wynn-las-vegas/tournaments"></head><body>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Casino","name":"Wynn Las Vegas","address":{"@type":"PostalAddress","addressLocality":"Las Vegas","addressRegion":"NV"}}</script>
+<h1><span class="current-name">Wynn Las Vegas</span></h1>
+<section class="tournament-schedule"><h2>Tournament Schedule</h2><p class="no-tournaments"> Although Wynn does not have a daily (recurring) tournament schedule, it does host some tournaments. See the "Upcoming Tournaments" list on this page. </p></section>
+<section class="tournament-calendar"><h2>Tournament Calendar</h2><div class="simple-calendar"><div class="calendar-heading"><a class="prev-month-control" data-remote="true" href="/poker-room/wynn-las-vegas/tournaments_calendar?start_date=2026-10-01"></a><span class="calendar-title">November 2026</span><a class="next-month-control" data-remote="true" href="/poker-room/wynn-las-vegas/tournaments_calendar?start_date=2026-12-06"></a></div><table class="table table-striped"><tbody><tr>
+<td class="day wday-6 past current-month has-events"> 07 <div class="calendar-date" style=""><h2 style="display: none;">Saturday Nov 07, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/wynn-las-vegas-10400-1153am-nl-holdem-test-1a-poker-tournament?topid=310677-2026-11-07"><b>11:53am</b> $10,400NL
+</a><a class="tournament-link live" href="/poker-tournament/wynn-las-vegas-200-1200pm-nl-holdem-25-000-gtd-200-nlh-poker-tournament-293527?topid=293527-2026-11-07"><b>12:00pm</b> $200NL
+</a></div></div></td>
+<td class="day wday-6 past current-month has-events"> 28 <div class="date-aggregate live">4<div class="calendar-date popover-content past" style="display: none"><h2>Saturday Nov 28, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-1-600-nl-holdem-600-nlh-1c-400k-gtd-wynn?topid=300256"><b>11:00am</b> $600NL
+</a></div></div></div></td>
+<td class="day wday-0 today start-date current-month has-events"> 29 <div class="calendar-date" style=""><h2 style="display: none;">Sunday Nov 29, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-1-600-nl-holdem-600-nlh-1e-400k-gtd-wynn?topid=300255"><b>11:00am</b> $600NL
+</a><a class="tournament-link live" href="/poker-tournament/wynn-las-vegas-709pm-nl-holdem-test-poker-tournament?topid=313224-2026-11-29"><b>7:09pm</b> $0NL
+</a></div></div></td>
+<td class="day wday-1 future current-month has-events"> 30 <div class="date-aggregate live">4<div class="calendar-date popover-content" style="display: none"><h2>Monday Nov 30, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-5-800-nl-holdem-800-nlh-1a-1m-gtd-wynn?topid=300264"><b>11:00am</b> $800NL
+</a><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-6-600-fl-m-600-limit-omaha-8-wynn?topid=300271"><b>12:00pm</b> $600FL
+</a><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-1-600-nl-holdem-nlh-day-2-400k-gtd-wynn?topid=300262"><b>1:00pm</b> $600NL
+</a></div></div></div></td>
+</tr></tbody></table></div></section>
+<section class="pnm-next-month-calendar" hidden="" data-source="/poker-room/wynn-las-vegas/tournaments_calendar?start_date=2026-12-06"><div class="simple-calendar"><div class="calendar-heading"><span class="calendar-title">December 2026</span></div><table class="table table-striped"><tbody><tr>
+<td class="day wday-1 future prev-month"> 30
+</td>
+<td class="day wday-2 future current-month has-events"> 01 <div class="calendar-date" style="display: none"><h2>Tuesday Dec 01, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-8-1100-pl-omaha-1-100-plo-wynn?topid=300274"><b>1:00pm</b> $1,100PL
+</a></div></div></td>
+<td class="day wday-1 future current-month has-events"> 07 <div class="calendar-date" style="display: none"><h2>Monday Dec 07, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-15-1100-horse-1-100-horse-wynn?topid=300541"><b>11:00am</b> $1,100
+</a></div></div></td>
+<td class="day wday-6 future current-month has-events"> 12 <div class="calendar-date" style="display: none"><h2>Saturday Dec 12, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-1100-nl-holdem-1-100-milestone-satellite-to-wpt-world-championship-1a-b-75-prizes-gtd-wynn?topid=301810"><b>2:00pm</b> $1,100NL
+</a><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-11-1100-nl-holdem-prime-championship-final-table-5m-gtd-wynn?topid=300452"><b>2:00pm</b> $1,100NL
+</a></div></div></td>
+<td class="day wday-2 future current-month has-events"> 22 <div class="calendar-date" style="display: none"><h2>Tuesday Dec 22, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/wynn-las-vegas-160-600pm-nl-holdem-10k-gtd-160-nightly-poker-tournament-3fcb5311-5d9c-4e6c-92b4-bd75347f6926?topid=303813-2026-12-22"><b>6:00pm</b> $160NL
+</a></div></div></td>
+</tr></tbody></table></div></section></body></html>'''
+
+# Foxwoods: every weekly block carries "with an exception". One block here is
+# made exception-free to prove its own calendar occurrences are not listed
+# twice (the weekly projection owns them).
+FOXWOODS_CALENDAR_PAGE = '''<html><head><title>Foxwoods Mashantucket, CT Poker Tournaments - PokerAtlas</title></head><body>
+<h1><span class="current-name">Foxwoods Casino</span></h1>
+<section class="tournament-schedule"><h2>Tournament Schedule</h2><ol>
+<li class=""><a href="/poker-tournament/foxwoods-mashantucket-135-1010am-nl-holdem-nlh-w-re-entries-poker-tournament"><div class="tournament"><h2><span class="name"><span>NLH w/Re-Entries</span></span></h2><div class="details"><div class="time"><span class="hour">10:10am</span><div class="week-days"><div class="days"><ul><li class=""> M </li><li class="active"> T </li><li class=""> W </li><li class=""> T </li><li class=""> F </li><li class=""> S </li><li class=""> S </li><li class="exception" title="Some days excluded."> with an exception </li></ul></div></div></div><div class="game"><span class="buy-in">$135</span><span class="type">NL Holdem</span></div></div></div></a></li>
+<li class=""><a href="/poker-tournament/foxwoods-mashantucket-195-510pm-nl-holdem-nlh-poker-tournament"><div class="tournament"><h2><span class="name"><span>NLH</span></span></h2><div class="details"><div class="time"><span class="hour">5:10pm</span><div class="week-days"><div class="days"><ul><li class=""> M </li><li class=""> T </li><li class=""> W </li><li class="active"> T </li><li class=""> F </li><li class=""> S </li><li class=""> S </li><li class="exception" title="Some days excluded."> with an exception </li></ul></div></div></div><div class="game"><span class="buy-in">$195</span><span class="type">NL Holdem</span></div></div></div></a></li>
+<li class=""><a href="/poker-tournament/foxwoods-mashantucket-155-1110am-nl-holdem-nlh-monday-deepstack-poker-tournament"><div class="tournament"><h2><span class="name"><span>Monday Deepstack</span></span></h2><div class="details"><div class="time"><span class="hour">11:10am</span><div class="week-days"><div class="days"><ul><li class="active"> M </li><li class=""> T </li><li class=""> W </li><li class=""> T </li><li class=""> F </li><li class=""> S </li><li class=""> S </li></ul></div></div></div><div class="game"><span class="buy-in">$155</span><span class="type">NL Holdem</span></div></div></div></a></li>
+</ol></section>
+<section class="tournament-calendar"><h2>Tournament Calendar</h2><div class="simple-calendar"><table class="table table-striped"><tbody><tr>
+<td class="day wday-1 future current-month has-events"> 30 <div class="calendar-date" style=""><h2 style="display: none;">Monday Nov 30, 2026</h2><div class="tournaments-in-date"><a class="tournament-link " href="/poker-tournament/foxwoods-mashantucket-155-1110am-nl-holdem-nlh-monday-deepstack-poker-tournament?topid=299523-2026-11-30"><b>11:10am</b> $155NL
+</a><a class="tournament-link " href="/poker-tournament/2026-2026-holiday-stack-490-nl-holdem-holiday-stack-foxwoods?topid=309465-37674"><b>10:10am</b> $490NL
+</a></div></div></td>
+</tr></tbody></table></div></section>
+<section class="pnm-next-month-calendar" hidden=""><div class="simple-calendar"><table class="table table-striped"><tbody><tr>
+<td class="day wday-2 future current-month has-events"> 08 <div class="calendar-date" style="display: none"><h2>Tuesday Dec 08, 2026</h2><div class="tournaments-in-date"><a class="tournament-link " href="/poker-tournament/foxwoods-mashantucket-135-1010am-nl-holdem-nlh-w-re-entries-poker-tournament?topid=191155-2026-12-08"><b>10:10am</b> $135NL
+</a></div></div></td>
+<td class="day wday-4 future current-month has-events"> 10 <div class="calendar-date" style="display: none"><h2>Thursday Dec 10, 2026</h2><div class="tournaments-in-date"><a class="tournament-link " href="/poker-tournament/foxwoods-mashantucket-195-510pm-nl-holdem-nlh-poker-tournament?topid=280045-2026-12-10"><b>5:10pm</b> $195NL
+</a></div></div></td>
+</tr></tbody></table></div></section></body></html>'''
+
+WYNN_URL = "https://www.pokeratlas.com/poker-room/wynn-las-vegas/tournaments"
+FOXWOODS_URL = "https://www.pokeratlas.com/poker-room/foxwoods-mashantucket/tournaments"
+CALENDAR_TODAY = DAEMON.date(2026, 11, 29)
+
+
+class PokerAtlasCalendarTests(unittest.TestCase):
+    def _rows(self, page, url, name, state):
+        return DAEMON.parse_pa_calendar(
+            page, name, 42, "00000000-0000-4000-8000-000000000000", url, state,
+            today=CALENDAR_TODAY,
+        )
+
+    def test_series_room_with_no_weekly_schedule_lists_its_dated_events(self):
+        rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
+        by_key = {(r["event_date"], r["start_time"], r["buy_in"]): r for r in rows}
+        self.assertEqual(len(rows), 8)
+        first = by_key[("2026-11-29", "11:00AM", 600)]
+        self.assertEqual(
+            first["tournament_name"],
+            "WPT World Championship Event #1: $600 NLH 1E $400K GTD",
+        )
+        self.assertEqual(first["guaranteed"], 400000)
+        self.assertEqual(first["game_type"], "NLH")
+        self.assertEqual(first["day_of_week"], "Sunday")
+        self.assertEqual(first["data_quality"], "scraped_verified")
+        self.assertFalse(first["is_recurring"])
+        self.assertTrue(first["is_special_event"])
+        self.assertEqual(first["series_name"], "WPT World Championship")
+        self.assertEqual(first["series_event_number"], "1")
+        self.assertIn("pa_calendar", first["flags"])
+        self.assertEqual(first["source_url"], WYNN_URL)
+        self.assertEqual(by_key[("2026-11-30", "11:00AM", 800)]["guaranteed"], 1000000)
+        self.assertEqual(
+            by_key[("2026-11-30", "1:00PM", 600)]["tournament_name"],
+            "WPT World Championship Event #1: NLH Day 2 $400K GTD",
+        )
+
+    def test_past_days_and_pokeratlas_test_entries_are_never_rows(self):
+        rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
+        dates = {r["event_date"] for r in rows}
+        self.assertNotIn("2026-11-07", dates)
+        self.assertNotIn("2026-11-28", dates)
+        self.assertFalse(any(r["buy_in"] in (0, 10400) for r in rows))
+        self.assertFalse(any("Test" in (r["tournament_name"] or "") for r in rows))
+
+    def test_next_month_section_and_game_mapping(self):
+        rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
+        by_key = {(r["event_date"], r["start_time"], r["buy_in"]): r for r in rows}
+        plo = by_key[("2026-12-01", "1:00PM", 1100)]
+        self.assertEqual(plo["game_type"], "PLO")
+        self.assertEqual(plo["tournament_name"], "WPT World Championship Event #8: $1,100 PLO")
+        self.assertEqual(by_key[("2026-12-07", "11:00AM", 1100)]["game_type"], "Mixed")
+        self.assertEqual(by_key[("2026-11-30", "12:00PM", 600)]["game_type"], "Mixed")
+        nightly = by_key[("2026-12-22", "6:00PM", 160)]
+        self.assertEqual(nightly["tournament_name"], "$10K GTD $160 Nightly")
+        self.assertEqual(nightly["guaranteed"], 10000)
+        self.assertFalse(nightly["is_special_event"])
+
+    def test_shared_slot_keeps_the_event_over_its_satellite(self):
+        rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
+        slot = [r for r in rows if r["event_date"] == "2026-12-12"]
+        self.assertEqual(len(slot), 1)
+        self.assertEqual(
+            slot[0]["tournament_name"],
+            "WPT World Championship Event #11: Prime Championship Final Table $5M GTD",
+        )
+        self.assertEqual(slot[0]["guaranteed"], 5000000)
+        keys = [DAEMON.upsert_key(r) for r in rows]
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_exception_blocks_become_their_listed_dates_only(self):
+        weekly = DAEMON.parse_pa_html(
+            FOXWOODS_CALENDAR_PAGE, "Foxwoods Resort Casino", 1835, "batch",
+            FOXWOODS_URL, "CT",
+        )
+        self.assertEqual([(r["day_of_week"], r["buy_in"]) for r in weekly], [("Monday", 155)])
+        rows = DAEMON.parse_pa_calendar(
+            FOXWOODS_CALENDAR_PAGE, "Foxwoods Resort Casino", 1835,
+            "00000000-0000-4000-8000-000000000000", FOXWOODS_URL, "CT",
+            recurring=weekly, today=CALENDAR_TODAY,
+        )
+        by_date = {r["event_date"]: r for r in rows}
+        self.assertEqual(sorted(by_date), ["2026-11-30", "2026-12-08", "2026-12-10"])
+        self.assertEqual(by_date["2026-11-30"]["buy_in"], 490)
+        self.assertEqual(by_date["2026-11-30"]["tournament_name"], "Holiday Stack")
+        self.assertEqual(by_date["2026-12-08"]["tournament_name"], "NLH w/Re-Entries")
+        self.assertEqual(by_date["2026-12-08"]["start_time"], "10:10AM")
+        self.assertEqual(
+            by_date["2026-12-10"]["tournament_name"], "No Limit Hold'em 5:10PM $195 Buy In",
+        )
+        self.assertFalse(any(r["buy_in"] == 155 for r in rows))
+
+    def test_horizon_bounds_the_rows(self):
+        rows = DAEMON.parse_pa_calendar(
+            WYNN_CALENDAR_PAGE, "Wynn Las Vegas", 42, "batch", WYNN_URL, "NV",
+            today=DAEMON.date(2026, 12, 2),
+        )
+        self.assertEqual(
+            sorted({r["event_date"] for r in rows}), ["2026-12-07", "2026-12-12", "2026-12-22"],
+        )
+        far = DAEMON.parse_pa_calendar(
+            WYNN_CALENDAR_PAGE, "Wynn Las Vegas", 42, "batch", WYNN_URL, "NV",
+            today=DAEMON.date(2026, 8, 1),
+        )
+        self.assertEqual(far, [])
+
+    def test_page_without_calendar_is_unchanged(self):
+        page = WYNN_CALENDAR_PAGE.split('<section class="tournament-calendar">')[0] + "</body></html>"
+        self.assertEqual(self._rows(page, WYNN_URL, "Wynn Las Vegas", "NV"), [])
+
+    def test_scrape_venue_reads_the_calendar_and_asks_for_next_month(self):
+        seen_kwargs = []
+
+        class Session:
+            source_errors = 0
+            last_fetch_status = 200
+            last_fetch_final_url = ""
+
+            def note_source_error(self):
+                self.source_errors += 1
+
+            def fetch_page(self, url, **kwargs):
+                if url == WYNN_URL:
+                    seen_kwargs.append(kwargs)
+                    self.last_fetch_final_url = url
+                    return WYNN_CALENDAR_PAGE
+                self.last_fetch_final_url = url
+                return ""
+
+        venue = {"id": 3361, "name": "Wynn Las Vegas", "city": "Las Vegas", "state": "NV",
+                 "pokeratlas_url": WYNN_URL, "scrape_url": WYNN_URL}
+        with mock.patch.object(DAEMON.time, "sleep"), mock.patch.object(
+            DAEMON, "save_evidence", return_value="offline.json",
+        ), mock.patch.object(DAEMON, "local_today", return_value=CALENDAR_TODAY):
+            result = DAEMON.scrape_venue(venue, Session(), "00000000-0000-4000-8000-000000000000", {}, {})
+        self.assertTrue(result["found"])
+        self.assertEqual(result["source"], "pokeratlas")
+        self.assertEqual(len(result["records"]), 8)
+        self.assertIs(seen_kwargs[0].get("page_action"), DAEMON.pa_calendar_page_action)
+
+    def test_event_details_from_slug_shapes(self):
+        details = DAEMON.pa_calendar_event_details(
+            "/poker-tournament/2026-2026-wpt-world-championship-event-27-10400-nl-holdem-10-400-wpt-1a-wynn?topid=300455",
+            "wynn-las-vegas", 10400,
+        )
+        self.assertEqual(details["name"], "WPT World Championship Event #27: $10,400 WPT 1A")
+        self.assertEqual(details["event_number"], "27")
+        mixed = DAEMON.pa_calendar_event_details(
+            "/poker-tournament/2026-2026-wpt-world-championship-event-4-600-fl-m-600-mixed-triple-draw-a-5-2-7-badugi-wynn?topid=300261",
+            "wynn-las-vegas", 600,
+        )
+        self.assertEqual(
+            mixed["name"], "WPT World Championship Event #4: $600 Mixed Triple Draw A-5 2-7 Badugi",
+        )
+        six_max = DAEMON.pa_calendar_event_details(
+            "/poker-tournament/2026-2026-wpt-world-championship-event-48-10100-nl-holdem-10-500-nlh-6-max-wynn?topid=301584",
+            "wynn-las-vegas", 10100,
+        )
+        self.assertEqual(six_max["name"], "WPT World Championship Event #48: $10,500 NLH 6-Max")
+        seats = DAEMON.pa_calendar_event_details(
+            "/poker-tournament/2026-2026-wpt-world-championship-200-nl-holdem-200-milestone-satellite-to-prime-championship-50-seats-gtd-wynn?topid=301795",
+            "wynn-las-vegas", 200,
+        )
+        self.assertIsNone(seats["guaranteed"])
+        self.assertEqual(
+            seats["name"],
+            "WPT World Championship: $200 Milestone Satellite To Prime Championship 50 Seats GTD",
+        )
+
+    def test_page_action_returns_the_page_and_swallows_failures(self):
+        import asyncio
+
+        class Page:
+            def __init__(self, fail):
+                self.fail = fail
+                self.scripts = []
+
+            async def evaluate(self, script):
+                self.scripts.append(script)
+                if self.fail:
+                    raise RuntimeError("navigation lost")
+                return "appended"
+
+        for fail in (False, True):
+            page = Page(fail)
+            self.assertIs(asyncio.run(DAEMON.pa_calendar_page_action(page)), page)
+            self.assertEqual(page.scripts, [DAEMON.PA_NEXT_MONTH_CALENDAR_JS])
+        self.assertIn("tournaments_calendar", DAEMON.PA_NEXT_MONTH_CALENDAR_JS)
+        self.assertIn(DAEMON.PA_NEXT_MONTH_SECTION_CLASS, DAEMON.PA_NEXT_MONTH_CALENDAR_JS)
+
+
 if __name__ == "__main__":
     unittest.main()
