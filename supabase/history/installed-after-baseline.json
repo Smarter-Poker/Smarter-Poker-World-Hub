@@ -523,6 +523,12 @@
       "sha256": "8b5f2e197d270410443df9d073fd5fd76ed2e7b60c32672991e5bf97feec07c5",
       "installedVersion": "20261129212432",
       "installedName": "trivia_quarantine_unverified_action_decisions"
+    },
+    {
+      "path": "supabase/migrations/20261129220522_pnm_venue_websites_names_and_closures.sql",
+      "sha256": "d16ab1ef8035cc4ef4a41d0e00a1e3def422a6dfeac49b92d61d0ba13ba3f5e0",
+      "installedVersion": "20261129220522",
+      "installedName": "pnm_venue_websites_names_and_closures"
     }
   ]
 }

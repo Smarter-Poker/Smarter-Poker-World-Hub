@@ -16,8 +16,8 @@ Architecture mirrors bravo-live-daemon.py exactly:
 5 Sources (per venue, in priority order):
   1. PokerAtlas  — /poker-room/{slug}/tournaments (structured HTML parser)
   2. Bravo       — bravopokerlive.com/poker-rooms/{slug}/
-  3. HendonMob   — pokerdb.thehendonmob.com TODAY+10 weeks USA (global once/cycle)
-  4. CardPlayer  — cardplayer.com/poker-tournaments sorted by day (global once/cycle)
+  3. HendonMob   — retired 2026-11-29 (bot challenge; zero rows every cycle)
+  4. CardPlayer  — retired 2026-11-29 (lists series; read by poker_series_scraper.py)
   5. Venue site  — website + /tournaments /events /poker + PDF extraction
 
 PDF: pdfplumber auto-discovers and downloads all schedule PDFs per page.
@@ -1601,6 +1601,24 @@ def extract_html(html:str, venue_name:str, vid, batch_id:str, source_url:str, sr
     return results
 
 # ── PDF helpers ──────────────────────────────────────────────────────────────
+# A poker page links many PDFs that are not schedules. On 2026-11-29 every
+# "image-only schedule" the daily cycle counted as an error was one of these:
+# house rules, payout charts, a cafe menu, wire-transfer instructions, an ID
+# requirements sheet and a points-race leaderboard. Only the file name is
+# judged: link context on a poker page always says "poker".
+NON_SCHEDULE_PDF_RE = re.compile(
+    r"(?<![a-z])(?:rules?|menu|payouts?|payout-structure|wiring|instructions?|"
+    r"application|donation|forms?[-_ ]of[-_ ]id|points[-_ ]race|leaderboard|"
+    r"w-?9|employment|privacy|terms)(?![a-z])",
+    re.I,
+)
+
+
+def pdf_is_not_a_schedule(pdf_url: str) -> bool:
+    name = urllib.parse.unquote(urllib.parse.urlsplit(str(pdf_url or "")).path.rsplit("/", 1)[-1])
+    return bool(NON_SCHEDULE_PDF_RE.search(name))
+
+
 def find_pdfs(html:str, base_url:str) -> list:
     KW=re.compile(r"tournament|schedule|poker|event|calendar|weekly|nightly|buy.?in",re.I)
     found,seen=[],set()
@@ -1611,6 +1629,7 @@ def find_pdfs(html:str, base_url:str) -> list:
         elif not href.startswith("http"): href=base_url.rstrip("/")+"/"+href
         if href in seen: continue
         seen.add(href)
+        if pdf_is_not_a_schedule(href): continue
         ctx=html[max(0,m.start()-150):m.end()+150]
         if KW.search(ctx) or KW.search(href): found.append(href)
     return found[:5]
@@ -4805,10 +4824,14 @@ def main():
             run_status="progress",
         )
 
-        # Global fetches once per cycle
-        hm_map=fetch_hendonmob(session_mgr)
-        cp_map=fetch_cardplayer(session_mgr)
-        time.sleep(3)
+        # HendonMob and CardPlayer were retired as daily-tournament sources on
+        # 2026-11-29. Both returned zero rows on every cycle and each miss was
+        # counted as a source error, so every cycle reported itself degraded.
+        # HendonMob sits behind an interactive bot challenge. CardPlayer lists
+        # tournament SERIES, not daily tournaments; the series collector
+        # (poker_series_scraper.py) now reads those schedules properly.
+        hm_map: dict = {}
+        cp_map: dict = {}
 
         if args.missing or args.venue_ids:
             vid_list = [int(x) for x in args.venue_ids.split(',') if x.strip()] if args.venue_ids else None
