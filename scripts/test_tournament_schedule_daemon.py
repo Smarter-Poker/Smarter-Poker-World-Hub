@@ -2005,5 +2005,37 @@ class PokerAtlasCalendarTests(unittest.TestCase):
         self.assertIn(DAEMON.PA_NEXT_MONTH_SECTION_CLASS, DAEMON.PA_NEXT_MONTH_CALENDAR_JS)
 
 
+class RetiredGlobalSourcesTests(unittest.TestCase):
+    def test_cycle_no_longer_fetches_hendonmob_or_cardplayer(self):
+        source = Path(DAEMON.__file__).read_text()
+        cycle = source[source.index("def main("):]
+        self.assertNotIn("fetch_hendonmob(session_mgr)", cycle)
+        self.assertNotIn("fetch_cardplayer(session_mgr)", cycle)
+        self.assertIn("hm_map: dict = {}", cycle)
+
+
+class NonSchedulePdfTests(unittest.TestCase):
+    def test_rules_menus_payouts_and_forms_are_not_schedules(self):
+        page = """
+        <a href="/uploads/2016/04/poker-payout-structure-2016.pdf">Payouts</a>
+        <a href="/uploads/2019/04/poker-rules-04-2019.pdf">Rules</a>
+        <a href="https://x.com/wp-content/uploads/2019/01/Domestic-International-Wiring-Instructions.pdf">Wire</a>
+        <a href="https://x.com/wp-content/uploads/2019/07/19-SHRH-5755_Poker-forms_of_ID_scroll-1080x1920.pdf">ID</a>
+        <a href="https://x.com/wp-content/uploads/2025/05/Poker-Cafe-Bol-Menu-5-7-25.pdf">Menu</a>
+        <a href="https://x.com/wp-content/uploads/2021/07/21-SHRH-04277-Tournament-Poker-Rules_8.5x11.pdf">Rules</a>
+        <a href="https://x.com/wp-content/uploads/2026/10/wsop-points-race-2.pdf">Race</a>
+        <a href="https://x.com/wp-content/uploads/2026/09/2026-RRPO-Event34-3500-MSPT-Championship-Event-2M-GTD.pdf">Event 34</a>
+        <a href="https://x.com/wp-content/uploads/2026/11/dec-poker-promos.pdf">December</a>
+        <a href="https://x.com/schedules/weekly-tournament-schedule.pdf">Weekly Tournament Schedule</a>
+        """
+        found = DAEMON.find_pdfs(page, "https://x.com/poker/")
+        self.assertEqual([
+            "https://x.com/wp-content/uploads/2026/09/2026-RRPO-Event34-3500-MSPT-Championship-Event-2M-GTD.pdf",
+            "https://x.com/wp-content/uploads/2026/11/dec-poker-promos.pdf",
+            "https://x.com/schedules/weekly-tournament-schedule.pdf",
+        ], found)
+        self.assertFalse(DAEMON.pdf_is_not_a_schedule("https://x.com/tournaments.pdf"))
+
+
 if __name__ == "__main__":
     unittest.main()

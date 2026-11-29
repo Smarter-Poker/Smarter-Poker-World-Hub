@@ -525,6 +525,12 @@
       "installedName": "trivia_quarantine_unverified_action_decisions"
     },
     {
+      "path": "supabase/migrations/20261129220522_pnm_venue_websites_names_and_closures.sql",
+      "sha256": "d16ab1ef8035cc4ef4a41d0e00a1e3def422a6dfeac49b92d61d0ba13ba3f5e0",
+      "installedVersion": "20261129220522",
+      "installedName": "pnm_venue_websites_names_and_closures"
+    },
+    {
       "path": "supabase/migrations/20261129220507_training_nash_charts_9max_first_in_bb_ante.sql",
       "sha256": "69edfdd403275b1ccdfe1e9cb1efe7ea8b4d16de3c38a2c85eba37439682dfb8",
       "installedVersion": "20261129220507",
