@@ -568,7 +568,6 @@ class PokerSeriesDiscoveryTests(unittest.TestCase):
                 return_value=(wrong_page, 200, wrong_page.encode(), "b" * 64),
             ) as fetch,
             mock.patch.object(scraper, "_try_cardplayer", return_value=[]),
-            mock.patch.object(scraper, "_try_hendonmob", return_value=[]),
             mock.patch.object(scraper, "_try_bravo_venue", return_value=[]),
             mock.patch.object(scraper, "save_evidence", return_value="evidence.json"),
         ):
@@ -758,6 +757,174 @@ class PokerSeriesDiscoveryTests(unittest.TestCase):
             self.assertNotIn(field, patch)
         self.assertTrue(patch["events_scraped"])
         self.assertEqual(patch["events_count"], 1)
+
+
+class LiveListingAndCardPlayerCoverage(unittest.TestCase):
+    """2026-11-29: the series collector read only page 1 of the PokerAtlas
+    listing, stored whole cards as series names, failed every run on series
+    with no published schedule, and its CardPlayer reader used a disallowed
+    search URL and looked for buy-ins on series rows."""
+
+    PA_CARDS = """
+    <a href="/poker-tournament-series/tampa-december-2026-mega-stack-hard-rock-tampa-2026">
+      <div class="series"><div class="logo"><img alt="Tampa"></div></div>
+      <div class="series-meta"><h2><span class="location"> Tampa, FL </span></h2>
+      <div class="details"><div class="event"><span class="title"> Tampa December 2026 Mega Stack </span>
+      <span class="venue"> Seminole Hard Rock Tampa </span></div>
+      <div class="other"><span class="date">Dec 3 - 6, 2026</span></div></div></div>
+    </a>
+    <a href="/poker-tournament-series/deepstack-extravaganza-iv-2026-venetian-las-vegas-2026">
+      <div class="series-meta"><h2><span class="location"> Las Vegas, NV </span></h2>
+      <div class="details"><div class="event"><span class="title"> DeepStack Extravaganza IV 2026 </span>
+      <span class="venue"> Venetian Las Vegas </span></div>
+      <div class="other"><span class="date">Nov 16 - Dec 23, 2026</span><span class="count">64 Events</span></div></div></div>
+    </a>
+    <a href="/poker-tournament-series/kelowna-cup-chances-casino-kelowna-2026">
+      <div class="series-meta"><h2><span class="location"> Kelowna, BC </span></h2>
+      <div class="details"><div class="event"><span class="title"> Kelowna Cup </span>
+      <span class="venue"> Chances Casino Kelowna </span></div>
+      <div class="other"><span class="date">Oct 30 - Feb 26, 2027</span><span class="count">16 Events</span></div></div></div>
+    </a>
+    """
+
+    CP_LISTING = """
+    <table class="w-100 cp-poker-table"><thead><tr><th>Dates</th><th>Series</th><th>Casino</th></tr></thead><tbody>
+    <tr data-seriesid="1776883"> <td>Nov 29, &#039;26 - Dec 20, &#039;26</td>
+      <td> <a class="brown-color" data-series_id="1776883" href="https://www.cardplayer.com/poker-tournaments/1776883-2026-aria-poker-open"> 2026 Aria Poker Open </a> </td>
+      <td> <a class="brown-color" href="https://www.cardplayer.com/poker-tournaments?search%5Bquery%5D=Aria">Aria Resort &#8211; Casino</a> <span class="d-block">Las Vegas</span> </td>
+      <td></td><td></td><td></td></tr>
+    <tr data-seriesid="1500001"> <td>Nov 30, &#039;25 - Dec 21, &#039;25</td>
+      <td> <a href="https://www.cardplayer.com/poker-tournaments/1500001-2025-aria-poker-open"> 2025 Aria Poker Open </a> </td>
+      <td> <a href="#">Aria Resort &#8211; Casino</a> <span class="d-block">Las Vegas</span> </td></tr>
+    </tbody></table>
+    """
+
+    CP_SERIES_PAGE = """
+    <html><head><title>2026 Aria Poker Open Schedule (Nov 29, '26 - Dec 20, '26) - Poker Tournaments</title></head>
+    <body><h1>2026 Aria Poker Open</h1>
+    <table class="w-100 cp-poker-table"><tr><th>Event</th><th>Starts</th><th>Days</th><th>Buy-In</th><th>POY</th><th>Coverage</th></tr>
+    <tr><td> <a href="https://www.cardplayer.com/poker-tournaments/1776883-2026-aria-poker-open/1776995"> $600 Pot-Limit Omaha $30K GTD </a> </td><td> Nov 29 </td><td> 1 </td><td> $600 </td><td></td><td></td></tr>
+    <tr><td> <a href="#"> $250 No-Limit Hold'em $10K GTD </a> </td><td> Nov 29 </td><td> 1 </td><td> $250 </td><td></td><td></td></tr>
+    <tr><td> <a href="#"> $10,100 No-Limit Hold'em Main Event* </a> </td><td> Dec 18 </td><td> 3 </td><td> $10,100 </td><td></td><td></td></tr>
+    <tr><td> <a href="#"> Outside The Window </a> </td><td> Mar 2 </td><td> 1 </td><td> $100 </td><td></td><td></td></tr>
+    <tr><td colspan="6">* Indicates multiple starting days</td></tr>
+    </table></body></html>
+    """
+
+    def test_listing_reads_title_venue_location_dates_and_count(self):
+        rows = {row["id"]: row for row in extract_pa_series_listing(self.PA_CARDS)}
+        tampa = rows["pa_tampa-december-2026-mega-stack-hard-rock-tampa-2026"]
+        self.assertEqual("Tampa December 2026 Mega Stack", tampa["name"])
+        self.assertEqual("Seminole Hard Rock Tampa", tampa["venue_name"])
+        self.assertEqual(("Tampa", "FL"), (tampa["city"], tampa["state"]))
+        self.assertEqual(("2026-12-03", "2026-12-06"), (tampa["start_date"], tampa["end_date"]))
+        self.assertEqual("pending", tampa["schedule_status"])
+        deepstack = rows["pa_deepstack-extravaganza-iv-2026-venetian-las-vegas-2026"]
+        self.assertEqual(("2026-11-16", "2026-12-23"), (deepstack["start_date"], deepstack["end_date"]))
+        self.assertEqual(64, deepstack["listed_event_count"])
+        self.assertEqual("published", deepstack["schedule_status"])
+        kelowna = rows["pa_kelowna-cup-chances-casino-kelowna-2026"]
+        self.assertEqual(("2026-10-30", "2027-02-26"), (kelowna["start_date"], kelowna["end_date"]))
+
+    def test_listing_dates_never_guess(self):
+        self.assertEqual((None, None), scraper.parse_pa_listing_dates("Coming Soon"))
+        self.assertEqual((None, None), scraper.parse_pa_listing_dates("Feb 30 - 31, 2026"))
+        self.assertEqual(("2026-12-05", "2026-12-05"), scraper.parse_pa_listing_dates("Dec 5, 2026"))
+
+    def test_listing_pages_after_the_first(self):
+        self.assertEqual(scraper.PA_SERIES_LISTING_URL, scraper.pa_series_listing_page_url(1))
+        self.assertTrue(scraper.pa_series_listing_page_url(2).endswith("?page=2"))
+        main_src = Path(scraper.__file__).read_text()
+        self.assertIn("pa_series_listing_page_url(listing_page)", main_src)
+
+    def test_unpublished_series_are_waited_on_not_failed(self):
+        master = {"master_list": [{"id": "pa_old-master-series-2026", "name": "Old Master Series"}]}
+        discovered = extract_pa_series_listing(self.PA_CARDS)
+        with (
+            mock.patch.object(scraper, "MASTER_LIST") as master_path,
+            mock.patch("builtins.open", mock.mock_open(read_data=json.dumps(master))),
+            mock.patch.object(scraper, "sb_get_paged", return_value=[]),
+        ):
+            master_path.exists.return_value = True
+            series = scraper.load_missing_series(discovered_series=discovered)
+        ids = {row["id"] for row in series}
+        self.assertNotIn("pa_tampa-december-2026-mega-stack-hard-rock-tampa-2026", ids)
+        self.assertIn("pa_deepstack-extravaganza-iv-2026-venetian-las-vegas-2026", ids)
+
+    def test_status_note_for_a_series_without_a_catalog_row_is_not_a_failure(self):
+        response = mock.MagicMock()
+        response.status = 200
+        response.read.return_value = b"[]"
+        response.__enter__.return_value = response
+        before = scraper.RUN_ERRORS["patch_failed"]
+        with mock.patch.object(scraper.urllib.request, "urlopen", return_value=response):
+            self.assertIsNone(scraper.sb_patch_series("pa_x", {"scrape_status": "failed"}, missing_ok=True))
+            self.assertFalse(scraper.sb_patch_series("pa_x", {"scrape_status": "failed"}))
+        self.assertEqual(before + 1, scraper.RUN_ERRORS["patch_failed"])
+        scraper.RUN_ERRORS["patch_failed"] = before
+
+    def test_cardplayer_listing_rows_are_series_with_dates_and_venue(self):
+        rows = scraper.extract_cardplayer_listing(self.CP_LISTING)
+        self.assertEqual(2, len(rows))
+        self.assertEqual("2026 Aria Poker Open", rows[0]["name"])
+        self.assertEqual(("2026-11-29", "2026-12-20"), (rows[0]["start_date"], rows[0]["end_date"]))
+        self.assertEqual("Las Vegas", rows[0]["city"])
+        self.assertIn("Aria Resort", rows[0]["venue"])
+
+    def test_cardplayer_match_needs_identity_and_an_overlapping_window(self):
+        rows = scraper.extract_cardplayer_listing(self.CP_LISTING)
+        hit = scraper.match_cardplayer_series(
+            "Aria Poker Open", rows, "2026-11-29", "2026-12-20", "Aria Resort & Casino")
+        self.assertEqual("1776883", hit["series_id"])
+        self.assertIsNone(scraper.match_cardplayer_series(
+            "Aria Poker Open", rows, "2027-11-28", "2027-12-19"))
+        self.assertIsNone(scraper.match_cardplayer_series(
+            "Venetian DeepStack Extravaganza", rows, "2026-11-29", "2026-12-20"))
+
+    def test_cardplayer_never_requests_its_disallowed_search(self):
+        source = Path(scraper.__file__).read_text()
+        start = source.index("def cardplayer_listing")
+        end = source.index("def _try_cardplayer")
+        self.assertNotIn("?search", source[start:end].replace("``*?search``", ""))
+        try_cp = source[end:source.index("\n\ndef ", end + 10)]
+        self.assertNotIn("?search", try_cp)
+
+    def test_cardplayer_schedule_rows_become_dated_events(self):
+        events = scraper.extract_cardplayer_series_events(
+            self.CP_SERIES_PAGE, "pa_aria-poker-open-2026", "Aria Poker Open",
+            "00000000-0000-0000-0000-000000000001",
+            "https://www.cardplayer.com/poker-tournaments/1776883-2026-aria-poker-open",
+            "c" * 64, "NV", venue_name="Aria Resort & Casino", city="Las Vegas",
+        )
+        by_name = {event["event_name"]: event for event in events}
+        self.assertEqual(3, len(events))
+        plo = by_name["$600 Pot-Limit Omaha $30K GTD"]
+        self.assertEqual(("2026-11-29", 600, 30000, "PLO"),
+                         (plo["start_date"], plo["buy_in"], plo["guarantee"], plo["game_type"]))
+        nlh = by_name["$250 No-Limit Hold'em $10K GTD"]
+        self.assertEqual("NL Holdem", nlh["game_type"])
+        main = by_name["$10,100 No-Limit Hold'em Main Event"]
+        self.assertEqual(("2026-12-18", 10100), (main["start_date"], main["buy_in"]))
+        self.assertIsNone(main["start_time"])
+        self.assertEqual("cardplayer", main["source"])
+        self.assertNotIn("Outside The Window", by_name)
+
+    def test_cardplayer_page_without_a_window_yields_nothing(self):
+        page = self.CP_SERIES_PAGE.replace("(Nov 29, '26 - Dec 20, '26)", "")
+        self.assertEqual([], scraper.extract_cardplayer_series_events(
+            page, "x", "Aria Poker Open", "b", "u", "d" * 64))
+
+    def test_hyphenated_no_limit_is_not_limit_holdem(self):
+        self.assertEqual("NL Holdem", scraper.game_from_pa("No-Limit Hold'em"))
+        self.assertEqual("Limit Holdem", scraper.game_from_pa("Limit Hold'em"))
+        self.assertEqual("Omaha Hi-Lo", scraper.game_from_pa("Omaha Hi-Lo"))
+        self.assertEqual("Mixed", scraper.game_from_pa("8-Game Mix"))
+        self.assertEqual("Mixed", scraper.game_from("8-Game"))
+
+    def test_hendonmob_is_no_longer_a_source(self):
+        self.assertFalse(hasattr(scraper, "_try_hendonmob"))
+        source = Path(scraper.__file__).read_text()
+        self.assertNotIn("thehendonmob.com/event.php", source)
 
 
 class AuthoritativeEventReconciliationTests(unittest.TestCase):
