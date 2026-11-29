@@ -216,7 +216,7 @@ let _faviconImg = null;
 // The site's tab icon (pages/_app.js). There is no /favicon.ico on this site,
 // so the badge used to draw on its blank fallback and clearing it pointed the
 // tab at a 404 (pre-merge internal link check, 2026-11-28).
-const SITE_FAVICON = '/icons/smarter-king-192.png';
+const SITE_FAVICON = '/icons/smarter-crest-192.png';
 function updateFaviconBadge(count) {
     if (typeof document === 'undefined') return;
     try {
