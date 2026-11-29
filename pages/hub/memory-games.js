@@ -1837,14 +1837,9 @@ export default function MemoryGamesPage() {
         5000
       );
     }
-    setGameType(modeKey);
+    setGameType('range');
     setMode(card.mode);
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
-  };
-
-  const returnToMenu = () => {
-    setMode('menu');
-    setGameType('range');
   };
 
   const visibleSuggestions = lobbySuggestions.filter(
@@ -2731,7 +2726,7 @@ export default function MemoryGamesPage() {
             {mode === 'speed-drill' && (
               <SpeedDrillGame
                 level={preflopPracticeLevel}
-                onExit={returnToMenu}
+                onExit={() => setMode('menu')}
                 onScoreUpdate={(newBalance) => setDiamondBalance(newBalance)}
                 DiamondEngine={economyReady ? DiamondEngine : null}
                 userId={userId}
@@ -2742,7 +2737,7 @@ export default function MemoryGamesPage() {
             {mode === 'pressure-cooker' && (
               <PressureCookerGame
                 level={preflopPracticeLevel}
-                onExit={returnToMenu}
+                onExit={() => setMode('menu')}
                 onScoreUpdate={(newBalance) => setDiamondBalance(newBalance)}
                 DiamondEngine={economyReady ? DiamondEngine : null}
                 userId={userId}
@@ -2753,7 +2748,7 @@ export default function MemoryGamesPage() {
             {mode === 'pattern-recognition' && (
               <PatternRecognitionGame
                 level={preflopPracticeLevel}
-                onExit={returnToMenu}
+                onExit={() => setMode('menu')}
                 onScoreUpdate={(newBalance) => setDiamondBalance(newBalance)}
                 DiamondEngine={economyReady ? DiamondEngine : null}
                 userId={userId}
@@ -2764,7 +2759,7 @@ export default function MemoryGamesPage() {
             {mode === 'mixed-strategy' && (
               <MixedStrategyGame
                 level={currentLevel}
-                onExit={returnToMenu}
+                onExit={() => setMode('menu')}
                 onScoreUpdate={(newBalance) => setDiamondBalance(newBalance)}
                 DiamondEngine={economyReady ? DiamondEngine : null}
                 userId={userId}
@@ -2775,7 +2770,7 @@ export default function MemoryGamesPage() {
             {mode === 'spot-trainer' && (
               <SpotTrainerGame
                 level={currentLevel}
-                onExit={returnToMenu}
+                onExit={() => setMode('menu')}
                 onScoreUpdate={(newBalance) => setDiamondBalance(newBalance)}
                 DiamondEngine={economyReady ? DiamondEngine : null}
                 userId={userId}
@@ -2786,7 +2781,7 @@ export default function MemoryGamesPage() {
             {mode === 'tournament' && (
               <TournamentModeGame
                 level={currentLevel}
-                onExit={returnToMenu}
+                onExit={() => setMode('menu')}
                 onScoreUpdate={(newBalance) => setDiamondBalance(newBalance)}
                 DiamondEngine={economyReady ? DiamondEngine : null}
                 diamondBalance={Number.isFinite(diamondBalance) ? diamondBalance : 0}
