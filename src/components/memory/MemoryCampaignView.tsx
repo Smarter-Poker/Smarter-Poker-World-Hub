@@ -55,7 +55,10 @@ export default function MemoryCampaignView() {
         // Fetch all charts
         const { data: charts, error: chartsError } = await supabase
             .from('memory_charts_gold')
-            .select('*');
+            .select('*')
+            // The campaign is built on the original 6-max charts. The
+            // table-size charts added for Training are not campaign levels.
+            .in('game_type', ['Cash', 'Tournament']);
 
         if (chartsError) {
             console.warn('Failed to load charts:', chartsError);

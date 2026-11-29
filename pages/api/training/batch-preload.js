@@ -843,6 +843,15 @@ export default async function handler(req, res) {
                       if (targetVariantFilter === 'plo8' && !q.scenario?.hiLo && q.scenario?.variant !== 'plo8') return false;
                       if (targetVariantFilter === 'plo4' && (q.scenario?.hiLo || q.scenario?.variant === 'plo8')) return false;
                   }
+                  // A tournament push/fold game serves only charts solved
+                  // with the big-blind ante it displays. Rows cached from the
+                  // older no-ante charts stay in the table but are not dealt.
+                  if (declaredCfg?.sourceOfTruth === 'ICMIZER'
+                      && /^(mtt|sng|spins?)-/i.test(String(gameId))
+                      && String(q.type || '').toUpperCase() === 'CHART'
+                      && !String(q.scenario?.chartScenarioHash || '').startsWith('chart|Tournament_bba|')) {
+                      return false;
+                  }
                   if (requiresPkoScenarioTelemetry && (!Number.isFinite(Number(q.scenario?.bountyBb)) || !q.scenario?.brainEvaluation?.engineModule)) {
                       return false;
                   }
