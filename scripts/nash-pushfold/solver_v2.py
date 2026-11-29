@@ -1,19 +1,25 @@
-"""Jam/fold Nash equilibrium, version 2 (2026-11-29 training answer audit).
+"""Jam/fold Nash equilibrium for the blind-versus-blind node with a big-blind
+ante (2026-11-29 training answer audit).
 
-Version 1 (solver.py) solved one table: 6-max, no ante. Training then served
-those charts under 9-max, 3-max and heads-up tournament tables that display a
-1 BB big-blind ante, so the chart no longer matched the hand on screen.
+Version 1 (solver.py) solved 6-max with no ante under a single-overcall model:
+the first caller closes the action. Training then served those charts under
+tournament tables that display a 1 BB big-blind ante.
 
-Version 2 solves the table the player is actually shown:
-  * table sizes 2, 3, 6 and 9
-  * a big-blind ante (dead money, posted by the BB before the blind)
-  * the same chip-EV, single-overcall model as version 1 (the first caller
-    closes the action), fictitious play over the 169x169 all-in equity matrix
-  * every chart records the hands closest to the threshold on the fold side,
-    so a drill can ask real decisions instead of 72o
+What this file publishes is the part of the game that is exact: action folds
+to the small blind, who jams or folds, and the big blind calls or folds. Only
+two players are left, so there is no overcall to approximate, and the ante is
+in the pot. It is the same at every table size.
+
+What it does NOT publish: seats with two or more players still to act. The
+single-overcall model was measured against itself here and fails with an
+ante in the pot: at 10 BB nine-handed, 17% of early-position jams would be
+called in two places under the model's own calling ranges (12% on the button,
+36% and more below 6 BB). Those seats need a solver that models overcalls and
+three-way equity. `solve()` still accepts them so the measurement can be
+repeated; `main()` does not write them.
 
 Stacks are quoted before blinds and ante are posted. The BB posts the ante
-first, so a pot contested with the BB is played for min(S, S - ante).
+first, so the pot is played for min(S, S - ante).
 
 Usage:
   python3 eqmatrix.py                      # writes eq169.npy, w169.npy, classes.json
@@ -129,31 +135,23 @@ def main():
     solver = Solver(matrix_dir)
     charts = []
     worst_gap = 0.0
-    for table in (2, 3, 6, 9):
-        for ante in (0.0, 1.0):
-            for S in DEPTHS:
-                line = []
-                for pusher in OPENERS[table]:
-                    J, C, jm, cm, behind, gap = solver.solve(table, pusher, S, ante)
-                    worst_gap = max(worst_gap, gap)
-                    charts.append({
-                        'table_size': table, 'ante_bb': ante, 'stack_depth': S,
-                        'hero_position': pusher, 'villain_action': 'fold_to_hero',
-                        'pct': round(solver.pct(J), 1), 'gap_bb': round(gap, 5),
-                        'hand_matrix': solver.matrix(J, jm, 'push'),
-                    })
-                    line.append(f'{pusher} {charts[-1]["pct"]}%')
-                    if pusher == 'SB':
-                        bb = C[behind.index('BB')]
-                        charts.append({
-                            'table_size': table, 'ante_bb': ante, 'stack_depth': S,
-                            'hero_position': 'BB', 'villain_action': 'sb_push',
-                            'pct': round(solver.pct(bb), 1), 'gap_bb': round(gap, 5),
-                            'hand_matrix': solver.matrix(bb, cm[behind.index('BB')], 'call'),
-                        })
-                        line.append(f'BB call {charts[-1]["pct"]}%')
-                print(f'{table}-max ante={ante} S={S}: ' + ', '.join(line), flush=True)
-    json.dump({'model': 'jam_fold_nash_chip_ev_single_overcall_v2',
+    for S in DEPTHS:
+        J, C, jm, cm, behind, gap = solver.solve(2, 'SB', S, 1.0)
+        worst_gap = max(worst_gap, gap)
+        charts.append({
+            'ante_bb': 1.0, 'stack_depth': S,
+            'hero_position': 'SB', 'villain_action': 'fold_to_hero',
+            'pct': round(solver.pct(J), 1), 'gap_bb': round(gap, 5),
+            'hand_matrix': solver.matrix(J, jm, 'push'),
+        })
+        charts.append({
+            'ante_bb': 1.0, 'stack_depth': S,
+            'hero_position': 'BB', 'villain_action': 'sb_push',
+            'pct': round(solver.pct(C[0]), 1), 'gap_bb': round(gap, 5),
+            'hand_matrix': solver.matrix(C[0], cm[0], 'call'),
+        })
+        print(f'S={S}: SB jam {charts[-2]["pct"]}%, BB call {charts[-1]["pct"]}%', flush=True)
+    json.dump({'model': 'jam_fold_nash_chip_ev_blind_vs_blind_bb_ante_v2',
                'worst_gap_bb': round(worst_gap, 5), 'charts': charts},
               open(out_path, 'w'), separators=(',', ':'))
     print(f'saved {len(charts)} charts, worst gap {worst_gap:.5f} bb')

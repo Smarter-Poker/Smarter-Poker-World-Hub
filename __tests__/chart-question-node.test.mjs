@@ -222,8 +222,8 @@ test('an exact 50/50 Call/Fold chart mix remains tied through builder, alignment
 test('a drill never asks a hand the equilibrium mixes, and reads the chart solved for its table', () => {
     const b = loadChartBuilder();
     const chart = {
-        chart_id: 'c_dense', game_type: 'Tournament_9max_bba', created_at: '2026-11-29T00:00:00.000Z',
-        hero_position: 'CO', stack_depth: 10, villain_action: 'fold_to_hero',
+        chart_id: 'c_dense', game_type: 'Tournament_bba', created_at: '2026-11-29T00:00:00.000Z',
+        hero_position: 'SB', stack_depth: 10, villain_action: 'fold_to_hero',
         hand_matrix: {
             AA: { push: 1.0, fold: 0.0 },
             K7o: { push: 0.55, fold: 0.45 },
@@ -241,8 +241,8 @@ test('a drill never asks a hand the equilibrium mixes, and reads the chart solve
     assert.doesNotThrow(() => new SolverPolicyService().answerFromChart(chart, { holding: ['Ah', 'Ad'] }));
 
     const src = fs.readFileSync(ENGINE, 'utf8');
-    assert.match(src, /TOURNAMENT_ANTE_CHART_BY_TABLE_SIZE\[tableSize\]/,
-        'a tournament game reads the chart solved for its own table size with the ante');
+    assert.match(src, /isTournamentGame \? TOURNAMENT_ANTE_CHART_GAME_TYPE : 'Cash'/,
+        'a tournament game reads the charts solved with the ante in the pot');
     assert.doesNotMatch(src, /readChartRows\(\{\s*minStackDepth[^}]*limit: 20,/,
         'the chart read must not go back to the first 20 rows of any chart');
 });

@@ -39,7 +39,7 @@ import { generateCuratedPokerConceptBatch } from '../lib/training/curatedPokerCo
 import { selectTrustedSolverMatrix } from '../lib/training/solverMatrixTrust';
 import { selectUniqueTrainingContinuationCandidate } from '../lib/training/continuationSizingContract.mjs';
 import { SolverPolicyService } from '../services/SolverPolicyService';
-import { TOURNAMENT_ANTE_CHART_BY_TABLE_SIZE } from '../services/SolverPolicyService';
+import { TOURNAMENT_ANTE_CHART_GAME_TYPE } from '../services/SolverPolicyService';
 import { getPlayerCount } from '../data/PLAYER_COUNT_MAP';
 
 // ═══ SCENARIO/PSYCHOLOGY ENGINE (psy-001..psy-020, cash-020) ═══
@@ -1999,19 +1999,18 @@ export class DeterministicGTOEngine {
                 ? chartOptions.isTournament
                 : /^(mtt|sng|spins?)-/i.test(String(gameConfig?.id || ''));
 
-            // The chart must be the one solved for the table on screen. This
-            // read used to take the first 20 rows of ANY chart within 5 BB:
-            // 6-max, no-ante charts served under a 9-max table that displays
-            // a big-blind ante. A tournament game now reads the chart solved
-            // for its own table size with the ante in the pot, and every
-            // matching depth and seat is in the draw rather than whichever 20
-            // rows the database returned first.
+            // The chart must be solved for the pot on screen. This read used
+            // to take the first 20 rows of ANY chart within 5 BB: 6-max,
+            // no-ante charts served under a tournament table that displays a
+            // big-blind ante. A tournament game now reads the charts solved
+            // with the ante in the pot. Those cover the blind-versus-blind
+            // node, which is exact; seats with several players still to act
+            // are not served until a solver that models overcalls has solved
+            // them (see scripts/nash-pushfold/solver_v2.py).
             const tableSize = [2, 3, 6, 9].includes(Number(getPlayerCount(gameConfig?.id)))
                 ? Number(getPlayerCount(gameConfig?.id))
                 : 6;
-            const chartGameType = isTournamentGame
-                ? TOURNAMENT_ANTE_CHART_BY_TABLE_SIZE[tableSize]
-                : 'Cash';
+            const chartGameType = isTournamentGame ? TOURNAMENT_ANTE_CHART_GAME_TYPE : 'Cash';
             const centre = Number(gameConfig.pioStackDepth) || 15;
             const minStackDepth = Number.isFinite(Number(gameConfig.chartMinStack))
                 ? Number(gameConfig.chartMinStack)
