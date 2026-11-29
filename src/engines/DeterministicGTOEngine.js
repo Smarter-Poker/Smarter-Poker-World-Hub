@@ -39,6 +39,8 @@ import { generateCuratedPokerConceptBatch } from '../lib/training/curatedPokerCo
 import { selectTrustedSolverMatrix } from '../lib/training/solverMatrixTrust';
 import { selectUniqueTrainingContinuationCandidate } from '../lib/training/continuationSizingContract.mjs';
 import { SolverPolicyService } from '../services/SolverPolicyService';
+import { TOURNAMENT_ANTE_CHART_BY_TABLE_SIZE } from '../services/SolverPolicyService';
+import { getPlayerCount } from '../data/PLAYER_COUNT_MAP';
 
 // ═══ SCENARIO/PSYCHOLOGY ENGINE (psy-001..psy-020, cash-020) ═══
 import { getPsychologyQuestions } from '../data/psychologyQuestionBank';
@@ -1993,17 +1995,38 @@ export class DeterministicGTOEngine {
 
     async generateFromCharts(gameConfig, level, seenIds, chartOptions = {}) {
         try {
-            const charts = await this.solverPolicyService.readChartRows({
-                minStackDepth: Math.max(1, (gameConfig.pioStackDepth || 15) - 5),
-                maxStackDepth: (gameConfig.pioStackDepth || 15) + 5,
-                limit: 20,
-            });
-
-            if (!charts || charts.length === 0) return null;
-
             const isTournamentGame = typeof chartOptions?.isTournament === 'boolean'
                 ? chartOptions.isTournament
                 : /^(mtt|sng|spins?)-/i.test(String(gameConfig?.id || ''));
+
+            // The chart must be the one solved for the table on screen. This
+            // read used to take the first 20 rows of ANY chart within 5 BB:
+            // 6-max, no-ante charts served under a 9-max table that displays
+            // a big-blind ante. A tournament game now reads the chart solved
+            // for its own table size with the ante in the pot, and every
+            // matching depth and seat is in the draw rather than whichever 20
+            // rows the database returned first.
+            const tableSize = [2, 3, 6, 9].includes(Number(getPlayerCount(gameConfig?.id)))
+                ? Number(getPlayerCount(gameConfig?.id))
+                : 6;
+            const chartGameType = isTournamentGame
+                ? TOURNAMENT_ANTE_CHART_BY_TABLE_SIZE[tableSize]
+                : 'Cash';
+            const centre = Number(gameConfig.pioStackDepth) || 15;
+            const minStackDepth = Number.isFinite(Number(gameConfig.chartMinStack))
+                ? Number(gameConfig.chartMinStack)
+                : Math.max(2, centre - 5);
+            const maxStackDepth = Number.isFinite(Number(gameConfig.chartMaxStack))
+                ? Number(gameConfig.chartMaxStack)
+                : centre + 5;
+            const charts = await this.solverPolicyService.readChartRows({
+                gameType: chartGameType,
+                minStackDepth,
+                maxStackDepth,
+                limit: 500,
+            });
+
+            if (!charts || charts.length === 0) return null;
 
             // Honor seenIds: retry up to 8 times when the built question collides
             const safeSeen = Array.isArray(seenIds) ? seenIds : [];
@@ -2013,6 +2036,8 @@ export class DeterministicGTOEngine {
                 const q = this.buildChartQuestion(chart, level, {
                     ...chartOptions,
                     isTournament: isTournamentGame,
+                    tableSize,
+                    pureOnly: true,
                 });
                 if (!q) continue;
                 lastQuestion = q;
@@ -2112,9 +2137,20 @@ export class DeterministicGTOEngine {
                 yesFreq = readYesFreq(handMatrix[heroHand]);
             }
         } else {
+            // A hand the equilibrium mixes is one where both plays earn the
+            // same, so marking either of them wrong teaches nothing true. A
+            // drill (pureOnly) asks only hands the chart plays one way at
+            // least 90% of the time.
             let candidatePool = explicitHands;
+            if (!hasUnreadableEntry && chartOptions.pureOnly === true) {
+                const pure = explicitHands.filter((h) => {
+                    const f = readYesFreq(handMatrix[h]);
+                    return f >= 0.9 || f <= 0.1;
+                });
+                if (pure.length > 0) candidatePool = pure;
+            }
             if (!hasUnreadableEntry && typeof chartOptions.preferFold === 'boolean') {
-                const filtered = explicitHands.filter((h) => (
+                const filtered = candidatePool.filter((h) => (
                     chartOptions.preferFold ? readYesFreq(handMatrix[h]) < 0.5 : readYesFreq(handMatrix[h]) >= 0.5
                 ));
                 if (filtered.length > 0) candidatePool = filtered;
@@ -2142,6 +2178,8 @@ export class DeterministicGTOEngine {
 
         const heroPosition = chart.hero_position || chart.position || 'BTN';
         const isUtgFirstToAct = !isCallNode && String(heroPosition).toUpperCase() === 'UTG';
+        // generateFromCharts reads the chart solved with the ante for a
+        // tournament game, so the pot shown is the pot that was solved.
         const isTournamentChart = typeof chartOptions.isTournament === 'boolean'
             ? chartOptions.isTournament
             : !/cash/i.test(String(chart.game_type || ''));
@@ -2171,6 +2209,8 @@ export class DeterministicGTOEngine {
                 board: '',
                 boardCards: [],
                 stackDepth: chart.stack_depth,
+                tableSize: Number(chartOptions.tableSize) || 6,
+                chartGameType: chart.game_type,
                 heroPosition,
                 heroStack: chart.stack_depth || 15,
                 villainPosition: isCallNode ? 'SB' : 'BB',
@@ -2204,7 +2244,7 @@ export class DeterministicGTOEngine {
                 : (correctAction === 'fold' ? 'Fold' : yesText),
             frequencies: { [yesId]: yesFreq, fold: 1 - yesFreq },
             gtoFrequencies,
-            evidenceDisclosure: 'Audited local push/fold chart frequencies; no per-action EV is claimed.',
+            evidenceDisclosure: 'Computed push/fold Nash equilibrium (chip EV) for this table size and ante; no per-action EV is claimed.',
             explanation: this.buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode),
             difficulty: level,
             heroHand,

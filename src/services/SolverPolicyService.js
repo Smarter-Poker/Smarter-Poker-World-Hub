@@ -236,7 +236,26 @@ const SUITS = 'cdhs';
 const CHART_DEPTHS = new Set([
   2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25,
 ]);
-const CHART_OPEN_POSITIONS = new Set(['UTG', 'MP', 'CO', 'BTN', 'SB']);
+// 9-max charts add the three seats a 6-max table does not have.
+const CHART_OPEN_POSITIONS = new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB']);
+// 'Cash' and 'Tournament' are the original 6-max, no-ante solve. The
+// table-size and big-blind-ante solves (scripts/nash-pushfold/solver_v2.py)
+// carry their table in the name, so a reader that asks for plain
+// 'Tournament' never receives a chart solved for a different table.
+export const CHART_GAME_TYPES = Object.freeze([
+  'Cash',
+  'Tournament',
+  'Tournament_HU_bba',
+  'Tournament_3max_bba',
+  'Tournament_6max_bba',
+  'Tournament_9max_bba',
+]);
+export const TOURNAMENT_ANTE_CHART_BY_TABLE_SIZE = Object.freeze({
+  2: 'Tournament_HU_bba',
+  3: 'Tournament_3max_bba',
+  6: 'Tournament_6max_bba',
+  9: 'Tournament_9max_bba',
+});
 const CHART_HAND_CLASSES = new Set(getAllHands());
 
 const finite = (value) => {
@@ -262,7 +281,7 @@ const plainRecord = (value) =>
 export function assertValidChartPolicyRow(chart) {
   if (
     !plainRecord(chart) ||
-    !['Cash', 'Tournament'].includes(chart.game_type) ||
+    !CHART_GAME_TYPES.includes(chart.game_type) ||
     !CHART_DEPTHS.has(chart.stack_depth) ||
     !['fold_to_hero', 'sb_push'].includes(chart.villain_action) ||
     (chart.chart_id !== null &&
