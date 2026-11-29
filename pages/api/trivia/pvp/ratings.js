@@ -79,7 +79,7 @@ export default async function handler(req, res) {
             for (let offset = 0; offset < userIds.length; offset += 50) {
                 const { data: profiles } = await sb
                     .from('profiles')
-                    .select('id, display_name, username, is_horse')
+                    .select('id, display_name, username, is_horse, status')
                     .in('id', userIds.slice(offset, offset + 50));
                 for (const profile of Array.isArray(profiles) ? profiles : []) {
                     profileMap.set(profile.id, profile);
@@ -87,8 +87,14 @@ export default async function handler(req, res) {
             }
         }
 
+        // Deleted and test accounts never appear on a public board (Dan,
+        // 2026-10-25: "REMOVE ALL OF THE DELETED AND TEST ACCOUNT COMPLETLY").
+        // A rating row whose profile is missing is treated the same way.
         const filtered = safeRows.filter((row) => {
             const profile = profileMap.get(row.user_id);
+            if (!profile) return false;
+            if (String(profile.status || '').toLowerCase() === 'deleted') return false;
+            if (/^deleted-/i.test(String(profile.username || ''))) return false;
             if (!includeHorses && profile?.is_horse === true) return false;
             return true;
         });

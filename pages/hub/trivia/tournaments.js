@@ -44,7 +44,9 @@ import {
     createTournamentRequestAuthority,
     firstOpenQuestion,
     mergeOpenedQuestion,
+    msUntilRoundOpens,
     nextLockedPosition,
+    shouldAutoOpenRound,
     pendingAfterTournamentContextSupersession,
     isTournamentActionCurrent,
     secondsUntil,
@@ -847,50 +849,120 @@ function TournamentPageExperience({ user, authLoading }) {
         return true;
     }, [canAdoptTournamentAction, loadCore]);
 
-    const openOrResume = useCallback(async action => {
-        if (!tournamentId || pending) return;
+    // Returns 'opened' | 'finished' | 'retry' | 'stop'. The server 'open' action
+    // is idempotent: it starts the seat's questions the first time and returns
+    // the same server session on every later call, so it is also the resume
+    // path. (2026-11-28: auto-calling 'view' for a seat that had never opened
+    // answered no_session, the page showed a dead-end retry and the only human
+    // in the field was eliminated as a no-show without seeing a question.)
+    const openOrResume = useCallback(async (action, { auto = false } = {}) => {
+        if (!tournamentId || pending) return 'retry';
         const actionLease = beginTournamentAction();
         setPending(action === 'view' ? 'resume' : 'play');
-        setPlayError('');
+        if (!auto) setPlayError('');
         try {
             journeyTrackerRef.current.track('nightly_tournament', 'intent', {
                 source: 'nightly_tournament',
                 action: action === 'view' ? 'resume_play' : 'open_play',
                 state: action === 'view' ? 'resume' : 'ready',
             });
-            const payload = await nightlyRequest('play', {
-                method: 'POST',
-                body: { tournamentId: actionLease.tournamentId, action },
-            });
-            if (!canAdoptTournamentAction(actionLease)) return;
+            let payload;
+            try {
+                payload = await nightlyRequest('play', {
+                    method: 'POST',
+                    body: { tournamentId: actionLease.tournamentId, action },
+                });
+            } catch (error) {
+                // An unopened seat has no session to view: open it instead.
+                if (action !== 'view' || error?.code !== 'no_session') throw error;
+                payload = await nightlyRequest('play', {
+                    method: 'POST',
+                    body: { tournamentId: actionLease.tournamentId, action: 'open' },
+                });
+            }
+            if (!canAdoptTournamentAction(actionLease)) return 'stop';
+            setPlayError('');
             if (payload.seat_finished) {
                 setSession(null);
                 setActiveQuestion(null);
                 await loadCore(actionLease.tournamentId, { quiet: true });
-                return;
+                return 'finished';
             }
             const adopted = await hydrateSession(payload.session || payload, actionLease);
             if (adopted && canAdoptTournamentAction(actionLease)) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
+            return adopted ? 'opened' : 'stop';
         } catch (error) {
-            if (!canAdoptTournamentAction(actionLease)) return;
-            const message = displayError(error);
-            if (action === 'view' && error?.code === 'no_session') setPlayError('No Open Session Was Found. Open The Round To Begin.');
-            else if (error?.code === 'round_not_open' && error?.body?.opensAt) {
-                setPlayError(`The Server Round Opens In ${Math.max(0, secondsUntil(error.body.opensAt, nowMs) || 0)} Seconds.`);
-            } else setPlayError(message);
+            if (!canAdoptTournamentAction(actionLease)) return 'stop';
+            const code = error?.code;
+            if (code === 'round_not_open') {
+                // The countdown wake-up below retries at the server's opensAt.
+                return 'retry';
+            }
+            if (['round_deadline_passed', 'no_live_seat', 'not_entered'].includes(code)) {
+                setPlayError(code === 'round_deadline_passed'
+                    ? 'This Round Has Closed. The Server Is Deciding The Match.'
+                    : '');
+                await loadCore(actionLease.tournamentId, { quiet: true });
+                return 'stop';
+            }
+            setPlayError(displayError(error));
+            return 'retry';
         } finally {
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
-    }, [beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, nowMs, pending, tournamentId]);
+    }, [beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, pending, tournamentId]);
 
+    // Track whether the player is looking at the page. Questions are never
+    // started in a hidden tab; coming back to the page (for example from the
+    // round-live push) refreshes the run at once so play starts immediately.
+    const [pageVisible, setPageVisible] = useState(true);
+    const wasHiddenRef = useRef(false);
     useEffect(() => {
-        const matchupId = myRun?.current?.matchupId;
-        if (!matchupId || myRun.current.phase !== 'playing' || session || autoResumeRef.current.has(matchupId)) return;
+        if (typeof document === 'undefined') return undefined;
+        const update = () => {
+            const visible = document.visibilityState !== 'hidden';
+            if (!visible) wasHiddenRef.current = true;
+            setPageVisible(visible);
+        };
+        update();
+        document.addEventListener('visibilitychange', update);
+        return () => document.removeEventListener('visibilitychange', update);
+    }, []);
+    useEffect(() => {
+        if (!pageVisible || !wasHiddenRef.current || !tournamentId || pageState !== 'ready') return;
+        wasHiddenRef.current = false;
+        void loadCore(tournamentId, { quiet: true });
+    }, [loadCore, pageState, pageVisible, tournamentId]);
+
+    // Round live: start the player's questions automatically.
+    useEffect(() => {
+        const current = myRun?.current;
+        const matchupId = current?.matchupId;
+        if (!shouldAutoOpenRound({ current, session, pending, pageVisible })) return;
+        if (autoResumeRef.current.has(matchupId)) return;
         autoResumeRef.current.add(matchupId);
-        void openOrResume('view');
-    }, [myRun, openOrResume, session]);
+        void openOrResume('open', { auto: true }).then(outcome => {
+            // Transient failures may try again on the next run refresh.
+            if (outcome === 'retry') autoResumeRef.current.delete(matchupId);
+        });
+    }, [myRun, openOrResume, pageVisible, pending, session]);
+
+    // Countdown: wake exactly when the server opens the round instead of
+    // waiting for the next poll.
+    const countdownOpensAt = myRun?.current?.phase === 'countdown' ? myRun.current.opensAt : null;
+    useEffect(() => {
+        if (!countdownOpensAt || !tournamentId) return undefined;
+        const waitMs = msUntilRoundOpens(countdownOpensAt, nowMs);
+        if (waitMs === null) return undefined;
+        const timer = window.setTimeout(() => {
+            void loadCore(tournamentId, { quiet: true });
+        }, waitMs);
+        return () => window.clearTimeout(timer);
+        // nowMs is read once per opensAt; re-arming every tick would never fire.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [countdownOpensAt, loadCore, tournamentId]);
 
     const enterTournament = useCallback(async () => {
         if (!tournamentId || pending) return;
@@ -1234,7 +1306,17 @@ function TournamentPageExperience({ user, authLoading }) {
                                 />
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Displayed Tournament Data May Be Stale. Reconnect Before Entering Or Playing." tone="red" role="alert" /> : null}
                                 {errors.core ? <TournamentStateBanner title="Run Refresh Delayed" message={errors.core} tone="red" role="alert" action={{ label: 'Retry Run', onClick: () => loadCore(tournamentId, { quiet: true }) }} /> : null}
-                                {playError ? <TournamentStateBanner title="Round Not Opened" message={playError} tone="red" role="alert" action={{ label: 'Retry From Server', onClick: refreshSession }} /> : null}
+                                {playError ? (
+                                    <TournamentStateBanner
+                                        title="Round Not Opened Yet"
+                                        message={playError}
+                                        tone="red"
+                                        role="alert"
+                                        action={myRun?.current?.phase === 'playing'
+                                            ? { label: pending === 'play' ? 'Opening Your Questions' : 'Play Round Now', onClick: () => { void openOrResume('open'); } }
+                                            : { label: 'Refresh From Server', onClick: () => loadCore(tournamentId, { quiet: true }) }}
+                                    />
+                                ) : null}
                                 <div className="tt-console-grid" data-active-tab={activeTab}>
                                     <TournamentEventLedger
                                         tournament={tournament}
@@ -1261,8 +1343,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                         pending={pending}
                                         onEnter={enterTournament}
                                         onSignIn={signIn}
-                                        onPlay={() => openOrResume('open')}
-                                        onResume={() => openOrResume('view')}
+                                        onPlay={() => { void openOrResume('open'); }}
                                     />
                                 </div>
                                 {signedIn && (canShareResult || reviewableHistoryRounds.length > 0) ? (
