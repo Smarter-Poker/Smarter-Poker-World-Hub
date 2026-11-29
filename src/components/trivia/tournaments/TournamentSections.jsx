@@ -193,7 +193,7 @@ function RunHistory({ history }) {
     );
 }
 
-export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowMs, signedIn, pending, onEnter, onSignIn, onPlay, onResume }) {
+export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowMs, signedIn, pending, onEnter, onSignIn, onPlay }) {
     const viewState = tournamentViewState({ tournament, myRun, receipt, nowMs });
     const action = registrationAction(tournament, myRun, nowMs);
     const entered = Boolean(myRun?.entered || tournament?.viewer?.entered);
@@ -243,10 +243,24 @@ export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowM
                         ]}
                     />
                     {canPlay ? (
-                        <div className="tt-actions">
-                            <TriviaGlassAction label={pending === 'resume' ? 'Resuming' : 'Resume Open Round'} disabled={Boolean(pending)} onClick={onResume} />
-                            <TriviaGlassAction label={pending === 'play' ? 'Opening' : 'Open Round'} disabled={Boolean(pending)} onClick={onPlay} />
-                        </div>
+                        <>
+                            <p className="tt-run__notice tc-ink--green" role="status">
+                                {`Round ${exactDiamonds(current.roundNumber)} Is Live. Your Questions Open Automatically - Tap Below If They Do Not.`}
+                            </p>
+                            <div className="tt-actions">
+                                <TriviaGlassAction
+                                    label={pending === 'play' || pending === 'resume' ? 'Opening Your Questions' : `Play Round ${exactDiamonds(current.roundNumber)} Now`}
+                                    ink="green"
+                                    disabled={Boolean(pending)}
+                                    onClick={onPlay}
+                                />
+                            </div>
+                        </>
+                    ) : null}
+                    {current?.phase === 'countdown' ? (
+                        <p className="tt-run__notice tc-ink--blue" role="status">
+                            {`Round ${exactDiamonds(current.roundNumber)} Starts ${opens !== null && opens > 0 ? `In ${formatCountdown(opens)}` : 'Now'}. Stay On This Page And Your Questions Open Automatically.`}
+                        </p>
                     ) : null}
                     {viewState === 'advance' ? <p className="tt-run__notice tc-ink--green">Your Next Round Will Open From The Server Schedule.</p> : null}
                     {viewState === 'waiting' ? <p className="tt-run__notice tc-ink--blue">Your Seat Is Recorded. The Server Is Waiting For The Opponent Or Round Decision.</p> : null}

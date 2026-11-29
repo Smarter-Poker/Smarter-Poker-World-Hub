@@ -286,6 +286,14 @@ const EVENT_ALIASES = {
     // user_notification_preferences.tournament_reminders while piercing quiet
     // hours and daily caps as a time-critical pre-start warning.
     trivia_nightly_reminder: 'tournament_starting',
+
+    // ── TRIVIA ROUND LIVE (added 2026-11-29) ───────────────────────────────
+    //
+    // Emitted by trivia_tournament_round_live_push_v1 when a Nightly Trivia
+    // round opens for a human seat that has not started its questions. The
+    // player has five minutes before the server records a no-show, so this is
+    // as time-critical as the pre-start reminder and maps to the same key.
+    trivia_round_open: 'tournament_starting',
 };
 
 // Test pushes are never gated by per-type preferences -- if a user clicks
