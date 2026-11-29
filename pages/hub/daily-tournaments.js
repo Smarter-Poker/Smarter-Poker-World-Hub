@@ -14,6 +14,7 @@ import {
 import { useRouter } from 'next/router';
 import useSWR from 'swr';
 import { sourceVerificationTime } from '../../src/lib/poker-near-me/scheduleTemporal.mjs';
+
 import useVenueRealtime from '../../src/hooks/useVenueRealtime';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
@@ -28,6 +29,8 @@ import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hu
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+
+const SCHEDULE_OVERDUE_MS = 36 * 60 * 60 * 1000;
 
 const DAILY_TOURNAMENTS_FAQS = [
     {
@@ -259,15 +262,24 @@ export default function DailyTournaments() {
     const tournaments = swrData?.tournaments || [];
     const stats = swrData?.stats || {};
     const scheduleMeta = swrData?.meta || null;
-    const scheduleState = error ? 'error' : scheduleMeta?.degraded ? 'degraded' : isValidating ? 'syncing' : 'live';
+    const scheduleFreshness = sourceVerificationTime(swrData?.lastUpdated);
+    // The collectors refresh once a day. A schedule older than a day and a
+    // half means a run was missed, and the page must not call that current.
+    const scheduleOverdue = Boolean(scheduleFreshness)
+        && Date.now() - Date.parse(scheduleFreshness) > SCHEDULE_OVERDUE_MS;
+    const scheduleState = error ? 'error'
+        : scheduleMeta?.degraded ? 'degraded'
+            : isValidating ? 'syncing'
+                : scheduleOverdue ? 'overdue' : 'live';
     const scheduleStatusLabel = scheduleState === 'error'
         ? 'Schedules Unavailable'
         : scheduleState === 'degraded'
             ? 'Some Schedules Unavailable'
             : scheduleState === 'syncing'
                 ? 'Refreshing'
-                : 'Up To Date';
-    const scheduleFreshness = sourceVerificationTime(swrData?.lastUpdated);
+                : scheduleState === 'overdue'
+                    ? 'Update Overdue'
+                    : 'Up To Date';
     // Schedules only arrive after mount (SWR, no server fallback), so the
     // reader's own clock and time zone are safe to use here.
     const scheduleUpdatedLabel = scheduleFreshness
@@ -923,6 +935,7 @@ export default function DailyTournaments() {
                         box-shadow: 0 0 10px rgba(96, 165, 250, 0.65);
                     }
                     .dt-source-state--degraded .dt-source-state__signal,
+                    .dt-source-state--overdue .dt-source-state__signal,
                     .dt-source-state--error .dt-source-state__signal {
                         background: #46b7f0;
                         box-shadow: 0 0 10px rgba(70, 183, 240, 0.62);
