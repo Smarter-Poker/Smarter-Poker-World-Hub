@@ -334,6 +334,9 @@ jobs:
       - name: Refused WebSocket Never Crashes The App
         run: node --test __tests__/a-refused-websocket-never-crashes-the-app.law.test.mjs
 
+      - name: Squad Builder Survives Real Friend Rows
+        run: node --test __tests__/squad-create-survives-real-friend-rows.law.test.mjs
+
       - name: Messenger Live Probe Safety
         run: node scripts/ci/messenger-live-check.mjs --self-test
 

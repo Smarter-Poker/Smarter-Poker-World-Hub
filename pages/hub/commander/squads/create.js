@@ -20,6 +20,7 @@ import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import { normalizeFriends, filterFriends } from '../../../../src/lib/commander/friendSearch';
 
 const GAME_TYPES = [
   { value: 'nlhe', label: 'No Limit Hold\'em' },
@@ -81,7 +82,7 @@ export default function CreateSquadPage() {
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
       if (data.success) {
-        setFriends(data.data?.friends || []);
+        setFriends(normalizeFriends(data.data?.friends));
       }
     } catch (err) {
       console.warn('Failed to fetch friends:', err);
@@ -159,10 +160,7 @@ export default function CreateSquadPage() {
   }
 
   const selectedVenue = venues.find(v => v.id === formData.venue_id);
-  const filteredFriends = friends.filter(f =>
-    f.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    f.username.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredFriends = filterFriends(friends, searchQuery);
 
   return (
     <CommanderPageShell>
