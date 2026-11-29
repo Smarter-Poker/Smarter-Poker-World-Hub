@@ -71,7 +71,6 @@ import PokerSoundManager from '../../poker/PokerSoundManager';
 import {
     parseStakesToBlinds,
     computeClubArenaParityState,
-    evaluateCustomRaiseSizing,
     computeLegalBettingBounds,
     normalizeBettingStructure,
     normalizeGameFormat,
@@ -1488,7 +1487,6 @@ function TrainingResultPopupModal({
     onNextHand,
     onPracticeAgain,
     canPracticeAgain = false,
-    customSizingNode = null,
     studyToolsNode = null,
     postSessionNode = null,
 }) {
@@ -1865,8 +1863,6 @@ function TrainingResultPopupModal({
                                     </>
                                 )}
                             </div>
-
-                            {customSizingNode}
 
                             {/* TRAIN-FB-COPY-1: Concise plain-English GTO takeaway inside centered Result Popup */}
                             <div
@@ -2562,8 +2558,6 @@ function UniversalDynamicTable({
         }
     });
     const [displayMode, setDisplayMode] = React.useState('bb'); // 'bb' | 'chips' (honors hand stakes or 100/BB)
-    const [sliderSizingBb, setSliderSizingBb] = React.useState(null);
-    const [chosenRaiseInfo, setChosenRaiseInfo] = React.useState(null);
     const [heroActionFlight, setHeroActionFlight] = React.useState(null);
     const displayInChips = displayMode === 'chips';
     const activeStakesInfo = useMemo(
@@ -2654,8 +2648,6 @@ function UniversalDynamicTable({
             setActiveMode('trainer');
             setResultPopupTab('result');
             setResultModalPeekTable(false);
-            setSliderSizingBb(null);
-            setChosenRaiseInfo(null);
         }
     }, [questionNumber, question?.gameId]);
 
@@ -3454,8 +3446,6 @@ function UniversalDynamicTable({
         setContinuedPotBonusBb(0);
         setContinuedLastAction(null);
         setActiveBranchReplay(null);
-        setSliderSizingBb(null);
-        setChosenRaiseInfo(null);
         setHeroActionFlight(null);
         setVillainNodeLockProfile('gto');
         setShotClockRemaining(15);
@@ -5551,8 +5541,6 @@ function UniversalDynamicTable({
         answerSubmittedRef.current = false;
         setTimeExpired(null);
         setHeroActionFlight(null);
-        setSliderSizingBb(null);
-        setChosenRaiseInfo(null);
     }, [decisionKey]);
 
     // ARENA_HAND_LOADED is a per-HAND event, so it stays keyed on the hand.
@@ -9252,221 +9240,6 @@ function UniversalDynamicTable({
                 )}
             </AnimatePresence>
 
-            {/* CLUB ARENA 1:1 INTERACTIVE RAISE SIZING BAR & PRESETS */}
-            {!showFeedback && (() => {
-                const currentVariant = activeNormalizedVariant;
-                const isPotLimit = activeBettingStructure === 'pot_limit';
-                const callBb = Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall) || 0);
-                const basePotBb = Math.max(1.5, Number(displayPot) || 1.5);
-                const parityState = computeClubArenaParityState({
-                    variant: currentVariant,
-                    bettingStructure: activeBettingStructure,
-                    format: activeGameFormat,
-                    street: streetLabel.toLowerCase(),
-                    potBb: basePotBb,
-                    heroPosition: heroPosition || 'BTN',
-                    heroStackBb: Number(heroStack) || 100,
-                    heroCommittedBb: Number(scenario?.heroCommittedBb || 0),
-                    facingBetBb: callBb,
-                    previousBetBb: Number(scenario?.previousBetBb || 0),
-                    lastFullRaiseIncrementBb: scenario?.lastFullRaiseIncrementBb ?? null,
-                    heroAlreadyActedOnStreet: Boolean(scenario?.heroAlreadyActedOnStreet),
-                    seats: scenario?.seats || null,
-                    stakes: scenario?.stakes || trainerConfig?.stakes,
-                });
-                const potLimitMaxBb = Number((basePotBb + 2 * callBb).toFixed(1));
-                const maxRaiseBb = Number(parityState.maxRaiseToBb) || (isPotLimit
-                    ? Math.min(Number(heroStack) || 100, potLimitMaxBb)
-                    : (Number(heroStack) || 100));
-                const minRaiseBb = Math.max(1, Math.min(maxRaiseBb, Number(parityState.minRaiseToBb) || 2));
-                const isRaiseReopened = Boolean(parityState.reopensAction);
-
-                const aggressiveOptions = (displayOptions || []).slice(0, 9).map((opt, idx) => {
-                    const id = opt?.id || String.fromCharCode(97 + idx);
-                    const text = typeof opt === 'string' ? opt : (opt?.text || opt?.label || '');
-                    const kind = detectActionType(text);
-                    if (!['betsmall', 'betlarge', 'betpot', 'overbet', 'raise', 'allin'].includes(kind)) return null;
-                    const bbMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:bb|x)/i);
-                    const pctMatch = text.match(/(\d+(?:\.\d+)?)\s*%/i);
-                    let estBb = minRaiseBb;
-                    if (bbMatch) {
-                        estBb = parseFloat(bbMatch[1]);
-                    } else if (pctMatch) {
-                        estBb = Number((basePotBb * (parseFloat(pctMatch[1]) / 100)).toFixed(1));
-                    } else if (/all[- ]?in|shove|jam|push/i.test(text)) {
-                        estBb = maxRaiseBb;
-                    } else if (/pot/i.test(text)) {
-                        estBb = potLimitMaxBb;
-                    } else {
-                        estBb = Number((basePotBb * 0.67).toFixed(1));
-                    }
-                    return { id, label: text, bb: Math.max(minRaiseBb, Math.min(maxRaiseBb, estBb)) };
-                }).filter(Boolean);
-
-                const nonAllInAggressive = aggressiveOptions.filter(
-                    (opt) => !/\b(?:all[- ]?in|shove|jam|push)\b/i.test(String(opt.label || '').trim())
-                );
-                const isDiscreteBinaryOrMultiChoice = (displayOptions || []).length <= 2 || nonAllInAggressive.length === 0;
-                if (aggressiveOptions.length === 0 || isDiscreteBinaryOrMultiChoice) return null;
-
-                const isPreflop = streetLabel === 'PREFLOP';
-                const presets = isPreflop
-                    ? [
-                        { id: '2x', label: '2X', bb: Math.min(maxRaiseBb, 2) },
-                        { id: '2.5x', label: '2.5X', bb: Math.min(maxRaiseBb, 2.5) },
-                        { id: '3x', label: '3X', bb: Math.min(maxRaiseBb, 3) },
-                        { id: 'pot', label: 'POT', bb: Math.min(maxRaiseBb, potLimitMaxBb) },
-                        { id: 'allin', label: isPotLimit ? 'MAX POT' : 'ALL-IN', bb: maxRaiseBb },
-                    ]
-                    : [
-                        { id: '33pct', label: '33%', bb: Math.min(maxRaiseBb, Number((basePotBb * 0.33).toFixed(1))) },
-                        { id: '50pct', label: '50%', bb: Math.min(maxRaiseBb, Number((basePotBb * 0.50).toFixed(1))) },
-                        { id: '67pct', label: '67%', bb: Math.min(maxRaiseBb, Number((basePotBb * 0.67).toFixed(1))) },
-                        { id: '75pct', label: '75%', bb: Math.min(maxRaiseBb, Number((basePotBb * 0.75).toFixed(1))) },
-                        { id: 'pot', label: 'POT', bb: Math.min(maxRaiseBb, potLimitMaxBb) },
-                        { id: 'allin', label: isPotLimit ? 'MAX POT' : 'ALL-IN', bb: maxRaiseBb },
-                    ];
-
-                const effectiveSliderBb = sliderSizingBb !== null
-                    ? Math.min(maxRaiseBb, Math.max(minRaiseBb, Number(sliderSizingBb)))
-                    : aggressiveOptions[0].bb;
-
-                const matchedAggressiveOpt = aggressiveOptions.reduce((best, cand) => {
-                    return Math.abs(cand.bb - effectiveSliderBb) < Math.abs(best.bb - effectiveSliderBb) ? cand : best;
-                }, aggressiveOptions[0]);
-
-                return (
-                    <div
-                        data-club-arena-action-bar="true"
-                        data-club-arena-raise-panel="true"
-                        data-pot-limit-enforced={isPotLimit ? 'true' : 'false'}
-                        data-pot-limit-max-bb={isPotLimit ? String(potLimitMaxBb) : ''}
-                        data-parity-reopens-action={parityState.reopensAction ? 'true' : 'false'}
-                        data-parity-min-raise-bb={String(minRaiseBb)}
-                        data-parity-max-raise-bb={String(maxRaiseBb)}
-                        data-parity-min-raise-chips={String(parityState.minRaiseToChips)}
-                        data-parity-max-raise-chips={String(parityState.maxRaiseToChips)}
-                        data-parity-main-pot-bb={String(parityState.mainPotBb)}
-                        data-parity-side-pot-count={String(parityState.sidePots.length)}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            flexWrap: 'wrap',
-                            gap: 6,
-                            padding: '3px 10px',
-                            background: 'linear-gradient(180deg, rgba(15,23,42,0.95) 0%, rgba(7,11,22,0.98) 100%)',
-                            borderTop: '1px solid rgba(86, 216, 255,0.28)',
-                        }}
-                    >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-                            {presets.map((p) => {
-                                const isPresetActive = Math.abs(effectiveSliderBb - p.bb) < 0.25;
-                                return (
-                                    <button
-                                        key={p.id}
-                                        type="button"
-                                        data-allow-small="true"
-                                        data-club-arena-preset={p.id}
-                                        disabled={!isRaiseReopened}
-                                        onClick={() => {
-                                            if (!isRaiseReopened) return;
-                                            setSliderSizingBb(p.bb);
-                                        }}
-                                        style={{
-                                            padding: '2px 7px',
-                                            borderRadius: 5,
-                                            fontSize: 12,
-                                            fontWeight: 800,
-                                            cursor: isRaiseReopened ? 'pointer' : 'not-allowed',
-                                            opacity: isRaiseReopened ? 1 : 0.45,
-                                            border: isPresetActive ? '1px solid #56d8ff' : '1px solid rgba(255,255,255,0.14)',
-                                            background: isPresetActive ? 'rgba(8, 124, 250, 0.25)' : 'rgba(255,255,255,0.05)',
-                                            color: isPresetActive ? '#86daff' : '#cbd5e1',
-                                        }}
-                                    >
-                                        {p.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 200px', justifyContent: 'flex-end' }}>
-                            <input
-                                type="range"
-                                data-club-arena-raise-slider="true"
-                                aria-label="Club Arena Bet and Raise Sizing Slider"
-                                disabled={!isRaiseReopened}
-                                min={minRaiseBb}
-                                max={Math.max(minRaiseBb + 0.5, maxRaiseBb)}
-                                step="0.5"
-                                value={effectiveSliderBb}
-                                onChange={(e) => {
-                                    if (!isRaiseReopened) return;
-                                    setSliderSizingBb(parseFloat(e.target.value));
-                                }}
-                                onWheel={(e) => {
-                                    if (!isRaiseReopened) return;
-                                    e.preventDefault();
-                                    const dir = e.deltaY < 0 ? 0.5 : -0.5;
-                                    const nextVal = Math.min(maxRaiseBb, Math.max(minRaiseBb, Number((effectiveSliderBb + dir).toFixed(1))));
-                                    setSliderSizingBb(nextVal);
-                                }}
-                                style={{
-                                    width: isMobile ? 90 : 120,
-                                    accentColor: '#00d4ff',
-                                    cursor: isRaiseReopened ? 'pointer' : 'not-allowed',
-                                    opacity: isRaiseReopened ? 1 : 0.45,
-                                }}
-                            />
-                            <button
-                                type="button"
-                                data-allow-small="true"
-                                data-club-arena-raise-confirm="true"
-                                data-matched-action-id={matchedAggressiveOpt.id}
-                                data-chosen-sizing-bb={String(effectiveSliderBb)}
-                                data-graded-sizing-bb={String(matchedAggressiveOpt.bb)}
-                                disabled={!isRaiseReopened}
-                                onClick={() => {
-                                    if (!isRaiseReopened) return;
-                                    const customEval = evaluateCustomRaiseSizing({
-                                        chosenSizingBb: effectiveSliderBb,
-                                        gradedOption: {
-                                            id: matchedAggressiveOpt.id,
-                                            label: matchedAggressiveOpt.label,
-                                            sizingBb: matchedAggressiveOpt.bb,
-                                        },
-                                        minRaiseToBb: minRaiseBb,
-                                        maxRaiseToBb: maxRaiseBb,
-                                        potBb: basePotBb,
-                                        callBb,
-                                        variant: currentVariant,
-                                        street: streetLabel.toLowerCase(),
-                                        stakes: scenario?.stakes || trainerConfig?.stakes,
-                                        brainEvaluation: scenario?.brainEvaluation,
-                                    });
-                                    setChosenRaiseInfo(customEval);
-                                    handleAnswerWithGrouping(matchedAggressiveOpt.id);
-                                }}
-                                style={{
-                                    padding: '3px 10px',
-                                    borderRadius: 6,
-                                    fontSize: 12,
-                                    fontWeight: 900,
-                                    cursor: isRaiseReopened ? 'pointer' : 'not-allowed',
-                                    opacity: isRaiseReopened ? 1 : 0.45,
-                                    border: '1px solid #56d8ff',
-                                    background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
-                                    color: '#f2f7ff',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
-                                {`${matchedAggressiveOpt.label.toUpperCase()} (${formatTableAmount(effectiveSliderBb)})`}
-                            </button>
-                        </div>
-                    </div>
-                );
-            })()}
-
             {/* ACTION BUTTONS — GTO Wizard-style poker action bar (F2: Dynamic sizing + F9: Keyboard hints) */}
             <div
                 className="sp-club-gto-actions"
@@ -9746,34 +9519,6 @@ function UniversalDynamicTable({
                     : '';
                 const coachingText = safeCoachingText || `The best play in this spot is ${correctText}.`;
                 const activeHeroHandNotation = fq?.scenario?.brainEvaluation?.primaryTwoCardSubset || handNotationFromCards(fq?.heroCards || heroCards) || '';
-
-                const customSizingNode = chosenRaiseInfo ? (
-                    <div
-                        data-custom-sizing-disclosure="true"
-                        data-chosen-raise-bb={String(chosenRaiseInfo.chosenSizingBb)}
-                        data-chosen-raise-chips={String(chosenRaiseInfo.chosenSizingChips)}
-                        data-graded-raise-bb={String(chosenRaiseInfo.gradedSizingBb)}
-                        data-graded-raise-chips={String(chosenRaiseInfo.gradedSizingChips)}
-                        data-graded-option-label={chosenRaiseInfo.gradedOptionLabel}
-                        data-exact-size-ev-bb={String(chosenRaiseInfo.exactSizeEvEstimateBb)}
-                        style={{
-                            width: '100%',
-                            padding: '8px 10px',
-                            borderRadius: 9,
-                            background: 'rgba(134, 218, 255, 0.08)',
-                            border: '1px solid rgba(134, 218, 255, 0.35)',
-                            fontSize: 12,
-                            color: '#86daff',
-                            lineHeight: 1.45,
-                        }}
-                    >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontWeight: 700 }}>
-                            <span>Chosen: {formatTableAmount(chosenRaiseInfo.chosenSizingBb)} ({chosenRaiseInfo.potFractionPct}% Pot)</span>
-                            <span>Reference: {chosenRaiseInfo.gradedOptionLabel} ({formatTableAmount(chosenRaiseInfo.gradedSizingBb)})</span>
-                        </div>
-                        <div style={{ marginTop: 3, color: '#e2e8f0', fontWeight: 500 }}>{chosenRaiseInfo.exactSizeVerdict}</div>
-                    </div>
-                ) : null;
 
                 const studyToolsNode = (
                     <>
@@ -10673,7 +10418,6 @@ function UniversalDynamicTable({
                             setFeedbackCollapsed(false);
                             if (onNextHand) onNextHand({ retry: true, retryQuestion: lastQuestionRef.current || question });
                         }}
-                        customSizingNode={customSizingNode}
                         studyToolsNode={studyToolsNode}
                         postSessionNode={postSessionNode}
                     />

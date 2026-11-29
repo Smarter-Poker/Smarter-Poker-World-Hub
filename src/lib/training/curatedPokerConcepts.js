@@ -382,11 +382,13 @@ export function generateCuratedPokerConceptBatch({
       villainArchetype: exploitProfile,
     });
 
-    const useBrainActionChoices = (isPloVariant || hasExplicitVariant)
-      && !isFixedLimit
-      && brainEval?.ok
-      && Array.isArray(brainEval.options)
-      && brainEval.options.length === 4;
+    // The horse brain plays hands; it does not know the solved answer to
+    // one. It used to supply the answer key here whenever a session named
+    // its variant, which is how a 20 BB button raise with AJo was marked
+    // wrong against an all-in (2026-11-29). A graded action decision needs a
+    // solver row or a computed chart. Without one, this bank asks the concept
+    // question, whose answer is a definition and is true.
+    const useBrainActionChoices = false;
     const fallbackAnswer = fact[field];
     const fallbackChoices = rotateOptions(
       [fallbackAnswer, ...alternatives(topic, field, variant)], fallbackAnswer, index + level,
@@ -424,7 +426,7 @@ export function generateCuratedPokerConceptBatch({
       evidenceDisclosure: 'Expert-authored poker concept; no solver-exact frequency or EV is claimed.',
       question: useBrainActionChoices
         ? trainingActionPrompt({ variant: effectiveVariant, bettingStructure: resolvedBettingStructure, street, heroPosition })
-        : (isFixedLimit ? `[${variantTitle}] ` : '') + buildPrompt(fact, style, variant),
+        : ((isFixedLimit || isPloVariant) ? `[${variantTitle}] ` : '') + buildPrompt(fact, style, variant),
       scenario: {
         isConceptQuestion: true,
         isActionDrill: Boolean(useBrainActionChoices),

@@ -857,10 +857,10 @@ test('anti-regression Phase 8: crisp brushed-steel frames & 16:9 cards, Game Wiz
   const dailyChallenge = read('pages/hub/training/daily-challenge.js');
   assert.match(dailyChallenge, /formatTrainingQuestionPrompt\(/, 'daily-challenge.js must apply formatTrainingQuestionPrompt to scenario prompts');
 
-  // 6. No redundant secondary topBar header, both SB & BB (and HU BTN/SB) preflop blind chips visible, slider hidden on Push/Fold binary choices
+  // 6. No redundant secondary topBar header, both SB & BB (and HU BTN/SB) preflop blind chips visible, no bet-sizing slider or preset row at all
   assert.doesNotMatch(udt, /style=\{styles\.topBar\}/, 'UniversalDynamicTable must not render redundant secondary topBar header beneath Global Header');
   assert.match(udt, /isPreflopBlindSeat\s*=\s*isPreflopStreet\s*&&\s*\(seat\.name === 'SB' \|\| seat\.name === 'BB' \|\| seat\.name === 'BTN\/SB'\)/, 'Preflop tables must always show BOTH Small Blind and Big Blind chips');
-  assert.match(udt, /isDiscreteBinaryOrMultiChoice\s*=\s*\(displayOptions \|\| \[\]\)\.length <= 2 \|\| nonAllInAggressive\.length === 0/, 'Bet-sizing preset bar and slider must hide on discrete/binary questions like Push Or Fold');
+  assert.doesNotMatch(udt, /type=["']range["']|data-club-arena-raise-slider|data-club-arena-preset=/, 'Bet-sizing preset bar and slider are removed from every training game (owner instruction 2026-11-29)');
 
   // 7. Centered #SMARTERDESIGN Result Popup Modal over full-size table with Result | Range | Strategy tabs and ZERO Settings tab
   assert.match(udt, /function TrainingResultPopupModal\(/, 'UniversalDynamicTable must render post-answer results inside TrainingResultPopupModal');
