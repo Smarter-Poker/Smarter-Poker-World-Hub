@@ -535,6 +535,12 @@
       "sha256": "69edfdd403275b1ccdfe1e9cb1efe7ea8b4d16de3c38a2c85eba37439682dfb8",
       "installedVersion": "20261129220507",
       "installedName": "training_nash_charts_9max_first_in_bb_ante"
+    },
+    {
+      "path": "supabase/migrations/20261129231426_training_nash_charts_6max_3max_first_in_bb_ante.sql",
+      "sha256": "e0712d63f8b5c53c52b28756ae8cb3837866de013913201075d131b13d39b164",
+      "installedVersion": "20261129231426",
+      "installedName": "training_nash_charts_6max_3max_first_in_bb_ante"
     }
   ]
 }
