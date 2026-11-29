@@ -93,7 +93,7 @@ export class PIOQueryService {
             'mtt-005': { id: 'mtt-005', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 40 }, // PKO Game
             'mtt-006': { id: 'mtt-006', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 20 }, // Satellite
             'mtt-007': { id: 'mtt-007', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 100 }, // Deep Stack MTT
-            'mtt-008': { id: 'mtt-008', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_chipev', pioStackDepth: 10 }, // Short Stack
+            'mtt-008': { id: 'mtt-008', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 8, chartMaxStack: 13 }, // Short Stack
             'mtt-009': { id: 'mtt-009', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_chipev', pioStackDepth: 20 }, // Resteal
             'mtt-010': { id: 'mtt-010', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 40 }, // Ante Play
             'mtt-011': { id: 'mtt-011', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 }, // Pay Jump
@@ -116,13 +116,17 @@ export class PIOQueryService {
             // SPINS (10) - Use spin_3max_chipev/spin_3max_icm/spin_hu_chipev for Spin & Go training
             // FIXED: Now using actual database game_types (was turn_spin with only 52 records)
             // ═══════════════════════════════════════════════════════════════
+            // spins-004, spins-007 and mtt-008 are short-stack all-in games. No
+            // solver rows exist for them, so they deal the computed push/fold
+            // charts for their table size (big-blind ante in the pot) rather
+            // than concept questions.
             'spins-001': { id: 'spins-001', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_3max_chipev', pioStackDepth: 20 }, // Standard Play
             'spins-002': { id: 'spins-002', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_3max_icm', pioStackDepth: 20 }, // Jackpot Tactics
             'spins-003': { id: 'spins-003', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_3max_chipev', pioStackDepth: 20 }, // Button Limp
-            'spins-004': { id: 'spins-004', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_hu_chipev', pioStackDepth: 10 }, // SNG Endgame
+            'spins-004': { id: 'spins-004', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 6, chartMaxStack: 12 }, // SNG Endgame
             'spins-005': { id: 'spins-005', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_3max_chipev', pioStackDepth: 25 }, // Phase Shifting
             'spins-006': { id: 'spins-006', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_3max_icm', pioStackDepth: 20 }, // Limp Trap
-            'spins-007': { id: 'spins-007', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_hu_icm', pioStackDepth: 10 }, // All-In Spots
+            'spins-007': { id: 'spins-007', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 6, chartMaxStack: 12 }, // All-In Spots
             'spins-008': { id: 'spins-008', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_hu_chipev', pioStackDepth: 20 }, // Stop & Go
             'spins-009': { id: 'spins-009', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_3max_icm', pioStackDepth: 25 }, // Multiplier Hunt
             'spins-010': { id: 'spins-010', sourceOfTruth: 'PioSOLVER', pioGameType: 'spin_3max_chipev', pioStackDepth: 25 }, // Spin Master

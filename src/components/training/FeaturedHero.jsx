@@ -111,7 +111,7 @@ const styles = {
     backgroundImage: {
         position: 'absolute',
         inset: 0,
-        backgroundImage: 'url("/cards/training.webp")',
+        backgroundImage: 'url("/cards/training.webp?v=approved-v4-20261129")',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         opacity: 0.4,

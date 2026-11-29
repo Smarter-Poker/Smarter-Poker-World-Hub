@@ -248,6 +248,8 @@ export const CHART_GAME_TYPES = Object.freeze([
   'Tournament',
   'Tournament_bba',
   'Tournament_9max_bba',
+  'Tournament_6max_bba',
+  'Tournament_3max_bba',
 ]);
 export const TOURNAMENT_ANTE_CHART_GAME_TYPE = 'Tournament_bba';
 // First-in jams for seats with several players still to act, solved with
@@ -255,6 +257,8 @@ export const TOURNAMENT_ANTE_CHART_GAME_TYPE = 'Tournament_bba';
 // Only table sizes listed here have been solved and installed.
 export const TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE = Object.freeze({
   9: 'Tournament_9max_bba',
+  6: 'Tournament_6max_bba',
+  3: 'Tournament_3max_bba',
 });
 const CHART_HAND_CLASSES = new Set(getAllHands());
 

@@ -537,6 +537,18 @@
       "installedName": "training_nash_charts_9max_first_in_bb_ante"
     },
     {
+      "path": "supabase/migrations/20261129231426_training_nash_charts_6max_3max_first_in_bb_ante.sql",
+      "sha256": "e0712d63f8b5c53c52b28756ae8cb3837866de013913201075d131b13d39b164",
+      "installedVersion": "20261129231426",
+      "installedName": "training_nash_charts_6max_3max_first_in_bb_ante"
+    },
+    {
+      "path": "supabase/migrations/20261129233234_trivia_chart_verified_pushfold_questions.sql",
+      "sha256": "2281d968c14033fa276cf2dc66268997372cc40d2fcf9337f363659c4cd3f9f6",
+      "installedVersion": "20261129233234",
+      "installedName": "trivia_chart_verified_pushfold_questions"
+    },
+    {
       "path": "supabase/migrations/20261129231312_pnm_series_december_january_windows.sql",
       "sha256": "eb3d5b3a5d92442977c6d27fe2371098ada4b792180f82ec1002341ccc93e76a",
       "installedVersion": "20261129231312",

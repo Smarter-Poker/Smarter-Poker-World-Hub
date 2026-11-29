@@ -84934,7 +84934,7 @@
       "functions": [
         {
           "name": "assertValidChartPolicyRow",
-          "line": 281,
+          "line": 285,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -84942,7 +84942,7 @@
         },
         {
           "name": "inferVariant",
-          "line": 341,
+          "line": 345,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84950,7 +84950,7 @@
         },
         {
           "name": "inferTableSize",
-          "line": 352,
+          "line": 356,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84958,7 +84958,7 @@
         },
         {
           "name": "inferTournamentMode",
-          "line": 361,
+          "line": 365,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84966,7 +84966,7 @@
         },
         {
           "name": "cardIndex",
-          "line": 368,
+          "line": 372,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84974,7 +84974,7 @@
         },
         {
           "name": "comboIndex",
-          "line": 376,
+          "line": 380,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -84982,7 +84982,7 @@
         },
         {
           "name": "holdingClass",
-          "line": 384,
+          "line": 388,
           "references": 16,
           "exported": true,
           "defaultExport": false,
@@ -84990,7 +84990,7 @@
         },
         {
           "name": "boardStringVariants",
-          "line": 403,
+          "line": 407,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -84998,7 +84998,7 @@
         },
         {
           "name": "canonicalBoardStringVariants",
-          "line": 415,
+          "line": 419,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85006,7 +85006,7 @@
         },
         {
           "name": "exactScenarioHashesForKey",
-          "line": 423,
+          "line": 427,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85014,7 +85014,7 @@
         },
         {
           "name": "solverIdentityFromHash",
-          "line": 438,
+          "line": 442,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85022,7 +85022,7 @@
         },
         {
           "name": "solverBoardFromHash",
-          "line": 443,
+          "line": 447,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85030,7 +85030,7 @@
         },
         {
           "name": "boardMatchesRecord",
-          "line": 447,
+          "line": 451,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85038,7 +85038,7 @@
         },
         {
           "name": "flopMatchesRecord",
-          "line": 453,
+          "line": 457,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85046,7 +85046,7 @@
         },
         {
           "name": "sourceActionEntries",
-          "line": 459,
+          "line": 463,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85054,7 +85054,7 @@
         },
         {
           "name": "inferNodeSemantics",
-          "line": 473,
+          "line": 477,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85062,7 +85062,7 @@
         },
         {
           "name": "v2ActionTarget",
-          "line": 495,
+          "line": 499,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -85070,7 +85070,7 @@
         },
         {
           "name": "actionFamily",
-          "line": 548,
+          "line": 552,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -85078,7 +85078,7 @@
         },
         {
           "name": "actionSize",
-          "line": 569,
+          "line": 573,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85086,7 +85086,7 @@
         },
         {
           "name": "actionId",
-          "line": 617,
+          "line": 621,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85094,7 +85094,7 @@
         },
         {
           "name": "actionLabel",
-          "line": 627,
+          "line": 631,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85102,7 +85102,7 @@
         },
         {
           "name": "completeProvenance",
-          "line": 641,
+          "line": 645,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85110,7 +85110,7 @@
         },
         {
           "name": "sourceArtifact",
-          "line": 645,
+          "line": 649,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -85118,7 +85118,7 @@
         },
         {
           "name": "actionFrequencyFromV2",
-          "line": 664,
+          "line": 668,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85126,7 +85126,7 @@
         },
         {
           "name": "actionFrequencyFromClass",
-          "line": 671,
+          "line": 675,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -85134,14 +85134,6 @@
         },
         {
           "name": "classEv",
-          "line": 676,
-          "references": 2,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "comboEv",
           "line": 680,
           "references": 2,
           "exported": false,
@@ -85149,8 +85141,16 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "comboEv",
+          "line": 684,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "actionsForHolding",
-          "line": 685,
+          "line": 689,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85158,7 +85158,7 @@
         },
         {
           "name": "keyFromRow",
-          "line": 775,
+          "line": 779,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85166,7 +85166,7 @@
         },
         {
           "name": "normalizeSolvedPolicyRecord",
-          "line": 814,
+          "line": 818,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -85174,7 +85174,7 @@
         },
         {
           "name": "chartKey",
-          "line": 842,
+          "line": 846,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85182,7 +85182,7 @@
         },
         {
           "name": "chartScenarioHash",
-          "line": 875,
+          "line": 879,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85190,7 +85190,7 @@
         },
         {
           "name": "chartVillainActionForKey",
-          "line": 885,
+          "line": 889,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85198,7 +85198,7 @@
         },
         {
           "name": "chartDepthForKey",
-          "line": 919,
+          "line": 923,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85206,7 +85206,7 @@
         },
         {
           "name": "chartActions",
-          "line": 935,
+          "line": 939,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85214,7 +85214,7 @@
         },
         {
           "name": "normalizeFilters",
-          "line": 989,
+          "line": 993,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85222,7 +85222,7 @@
         },
         {
           "name": "sqlLikePattern",
-          "line": 1008,
+          "line": 1012,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -85230,7 +85230,7 @@
         },
         {
           "name": "catalogFamilyStacks",
-          "line": 1013,
+          "line": 1017,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85238,7 +85238,7 @@
         },
         {
           "name": "catalogRowMatchesRead",
-          "line": 1053,
+          "line": 1057,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85246,7 +85246,7 @@
         },
         {
           "name": "catalogRowMatchesLocalFilters",
-          "line": 1066,
+          "line": 1070,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85254,7 +85254,7 @@
         },
         {
           "name": "solverMetadataRow",
-          "line": 1081,
+          "line": 1085,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -85270,7 +85270,7 @@
         },
         {
           "name": "finite",
-          "line": 261,
+          "line": 265,
           "references": 44,
           "exported": false,
           "defaultExport": false,
@@ -85278,7 +85278,7 @@
         },
         {
           "name": "clean",
-          "line": 267,
+          "line": 271,
           "references": 37,
           "exported": false,
           "defaultExport": false,
@@ -85286,7 +85286,7 @@
         },
         {
           "name": "lower",
-          "line": 268,
+          "line": 272,
           "references": 28,
           "exported": false,
           "defaultExport": false,
@@ -85294,7 +85294,7 @@
         },
         {
           "name": "upper",
-          "line": 269,
+          "line": 273,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -85302,7 +85302,7 @@
         },
         {
           "name": "plainRecord",
-          "line": 270,
+          "line": 274,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -85313,7 +85313,7 @@
       "markers": [
         {
           "kind": "SIMULATED",
-          "line": 1437,
+          "line": 1441,
           "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -133012,7 +133012,7 @@
       {
         "file": "src/services/SolverPolicyService.js",
         "kind": "SIMULATED",
-        "line": 1437,
+        "line": 1441,
         "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -146166,7 +146166,7 @@
       {
         "file": "src/services/SolverPolicyService.js",
         "kind": "SIMULATED",
-        "line": 1437,
+        "line": 1441,
         "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
         "disposition": "domain-simulation",
         "review": "accepted",
