@@ -112,12 +112,11 @@ test('PLO selector normalizes Holdem, PLO4, PLO5, and PLO6 and deals exact hole 
       const allDealt = [...q.heroCards, ...(q.boardCards || [])].map((c) => c.toUpperCase());
       assert.equal(new Set(allDealt).size, allDealt.length, `Duplicate card dealt in ${key}`);
 
-      if (expectedStructure === 'pot_limit') {
-        assert.ok(
-          q.options.some((opt) => /Pot/i.test(opt.text)),
-          `Expected Pot-Limit legal action sizing in ${key}`,
-        );
-      }
+      // The curated bank asks concept questions only. It used to take an
+      // action answer key (with pot-limit sizing options) from the horse
+      // brain, which is a playing heuristic and not a solved answer.
+      assert.equal(q.scenario.isActionDrill, false, `Curated ${key} question must not be a heuristic-keyed action drill`);
+      assert.equal(q.structuredExplanation, undefined);
     }
   }
 });
@@ -406,10 +405,13 @@ test('Train This Hand resolves strictly from server storage, enforces participan
   assert.deepEqual(ownerResult.questions[0].boardCards, ['Qs', '7d', '2c']);
   assert.equal(ownerResult.questions[0].scenario.syncedHandId, 'hand-server-auth-901');
   assert.equal(ownerResult.questions[0].solverPolicy?.kind, 'curated');
+  // The synced-hand drill takes its answer key from the horse brain. Until a
+  // synced hand is graded from a solver row or a computed chart, the serving
+  // gate refuses it rather than grade the player against a heuristic.
   assert.equal(
     isTrainingQuestionCampaignEligible(ownerResult.questions[0]),
-    true,
-    'Synced hand primary question must pass campaign eligibility check',
+    ownerResult.questions[0].scenario?.isActionDrill !== true,
+    'A heuristic-keyed synced hand question must not pass campaign eligibility',
   );
   assert.equal(ownerResult.syncedHand.participantVerified, true);
   assert.equal(ownerResult.syncedHand.optimalAction, undefined, 'Pre-answer syncedHand metadata must not leak optimalAction');

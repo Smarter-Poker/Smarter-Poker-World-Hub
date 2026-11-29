@@ -314,6 +314,15 @@ export function trainingQuestionCampaignEligibility(question) {
   }
 
   if (scenario.isConceptQuestion === true) {
+    // An authored concept question asks for a definition. One flagged as an
+    // action drill asks "what do you do with this hand" and took its answer
+    // key from the horse brain, which is a playing heuristic and not a
+    // solved answer (2026-11-29: it graded a 20 BB button raise with AJo as
+    // wrong against an all-in). Rows like that are already in the question
+    // cache, so the refusal lives here, where every serving route asks.
+    if (scenario.isActionDrill === true) {
+      return eligibility(false, 'heuristic_answer_key');
+    }
     return source === 'CURATED_SCENARIO'
       && normalizeAuthorityValue(question.dataQuality) === 'CURATED'
       && sourceClassification === 'CURATED'
