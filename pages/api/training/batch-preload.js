@@ -849,7 +849,7 @@ export default async function handler(req, res) {
                   if (declaredCfg?.sourceOfTruth === 'ICMIZER'
                       && /^(mtt|sng|spins?)-/i.test(String(gameId))
                       && String(q.type || '').toUpperCase() === 'CHART'
-                      && !String(q.scenario?.chartScenarioHash || '').startsWith('chart|Tournament_bba|')) {
+                      && !/^chart\|Tournament_(?:\d+max_)?bba\|/.test(String(q.scenario?.chartScenarioHash || ''))) {
                       return false;
                   }
                   if (requiresPkoScenarioTelemetry && (!Number.isFinite(Number(q.scenario?.bountyBb)) || !q.scenario?.brainEvaluation?.engineModule)) {

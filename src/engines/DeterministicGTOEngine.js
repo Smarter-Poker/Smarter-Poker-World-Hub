@@ -39,7 +39,10 @@ import { generateCuratedPokerConceptBatch } from '../lib/training/curatedPokerCo
 import { selectTrustedSolverMatrix } from '../lib/training/solverMatrixTrust';
 import { selectUniqueTrainingContinuationCandidate } from '../lib/training/continuationSizingContract.mjs';
 import { SolverPolicyService } from '../services/SolverPolicyService';
-import { TOURNAMENT_ANTE_CHART_GAME_TYPE } from '../services/SolverPolicyService';
+import {
+    TOURNAMENT_ANTE_CHART_GAME_TYPE,
+    TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE,
+} from '../services/SolverPolicyService';
 import { getPlayerCount } from '../data/PLAYER_COUNT_MAP';
 
 // ═══ SCENARIO/PSYCHOLOGY ENGINE (psy-001..psy-020, cash-020) ═══
@@ -2024,6 +2027,20 @@ export class DeterministicGTOEngine {
                 maxStackDepth,
                 limit: 500,
             });
+            // Seats with several players still to act: first-in jams solved
+            // with overcalls for this table size, where that solve exists.
+            const firstInGameType = isTournamentGame
+                ? TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE[tableSize]
+                : null;
+            if (firstInGameType) {
+                const firstIn = await this.solverPolicyService.readChartRows({
+                    gameType: firstInGameType,
+                    minStackDepth,
+                    maxStackDepth,
+                    limit: 500,
+                });
+                charts.push(...(firstIn || []));
+            }
 
             if (!charts || charts.length === 0) return null;
 
