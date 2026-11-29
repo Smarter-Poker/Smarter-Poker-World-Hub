@@ -331,6 +331,12 @@ jobs:
       - name: Fabricated Test Sessions Stay Off Live Realtime
         run: node --test __tests__/a-fabricated-session-never-reaches-live-realtime.law.test.mjs
 
+      - name: Squad Builder Survives Real Friend Rows
+        run: node --test __tests__/squad-create-survives-real-friend-rows.law.test.mjs
+
+      - name: Training Shelf Arrows Keep Their Tap Target
+        run: node --test __tests__/training-shelf-arrows-keep-their-tap-target.law.test.mjs
+
       - name: Refused WebSocket Never Crashes The App
         run: node --test __tests__/a-refused-websocket-never-crashes-the-app.law.test.mjs
 

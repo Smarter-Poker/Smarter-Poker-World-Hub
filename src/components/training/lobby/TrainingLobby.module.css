@@ -173,11 +173,20 @@
 .viewAllButton { flex: 0 0 auto; min-height: 44px; padding: 7px 12px; border-radius: 24px; font-size: 17px; }
 .shelfTrack { display: grid; grid-auto-flow: column; grid-auto-columns: calc(92% - 8px); align-items: stretch; gap: 14px; width: 100%; max-width: 100%; margin: 0; padding: 3px 3px 12px; overflow-x: auto; overflow-y: hidden; list-style: none; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: #43859f #07141b; }
 .shelfSlot { min-width: 0; padding: 0; list-style: none; }
-.shelfNavigation { display: flex; align-items: center; justify-content: center; min-height: 44px; gap: 10px; margin-top: -4px; }
+/* A SHELF'S PAGE ARROWS NEVER SHRINK BELOW THE 44PX TARGET (2026-11-29).
+   .chromeButton sets min-width: 0, so inside this flex row the two arrows
+   were the only shrinkable items: once a shelf measured six or seven pages,
+   its six or seven 44px dots (264-308px) left the arrows 35.5px at 375px and
+   43px at 390px, failing the required mobile budget (e2e/mobile-budget.spec.ts,
+   "tap targets under 44px"). The arrows are now fixed at 44px and the dots
+   wrap onto a second row instead, so every control keeps its 44px target and
+   the row never scrolls sideways, at any page count and width.
+   Pinned by __tests__/training-shelf-arrows-keep-their-tap-target.law.test.mjs. */
+.shelfNavigation { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; gap: 10px; margin-top: -4px; }
 .shell.shell.shell .shelfArrow,
-.shelfArrow { min-height: 44px; width: 44px; padding: 4px; border-width: 1px; border-radius: 18px; }
-.shelfDots { display: flex; align-items: center; justify-content: center; }
-.shelfDots button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
+.shelfArrow { flex: 0 0 44px; min-width: 44px; min-height: 44px; width: 44px; padding: 4px; border-width: 1px; border-radius: 18px; }
+.shelfDots { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: center; min-width: 0; }
+.shelfDots button { display: flex; flex: 0 0 44px; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
 .shelfDots span { width: 7px; height: 7px; border: 1px solid #bdd4e2; border-radius: 50%; background: #39566b; }
 .shelfDots button[aria-current='true'] span { background: #c4f9ff; border-color: #6adeff; box-shadow: 0 0 8px 3px #009ae3; }
 .shelfPage { min-width: 60px; color: #c0d6e7; font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; }
