@@ -233,7 +233,7 @@ function buildJsonLd(data) {
         '@type': 'Event',
         name: g.title || `${GAME_TYPE_LABELS[g.game_type] || g.game_type || 'Poker'} ${g.stakes || ''}`.trim(),
         description: g.description || `${page.name} - ${formatStakesLine(group)}`,
-        image: ogImage || DEFAULT_EVENT_IMAGE,
+        image: page.cover_url || page.avatar_url || DEFAULT_EVENT_IMAGE,
         url: canonicalUrl,
         startDate: startIso,
         endDate: deriveEventEndDate(startIso),
