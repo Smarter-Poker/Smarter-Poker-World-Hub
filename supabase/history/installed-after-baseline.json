@@ -535,6 +535,12 @@
       "sha256": "69edfdd403275b1ccdfe1e9cb1efe7ea8b4d16de3c38a2c85eba37439682dfb8",
       "installedVersion": "20261129220507",
       "installedName": "training_nash_charts_9max_first_in_bb_ante"
+    },
+    {
+      "path": "supabase/migrations/20261129231312_pnm_series_december_january_windows.sql",
+      "sha256": "eb3d5b3a5d92442977c6d27fe2371098ada4b792180f82ec1002341ccc93e76a",
+      "installedVersion": "20261129231312",
+      "installedName": "pnm_series_december_january_windows"
     }
   ]
 }

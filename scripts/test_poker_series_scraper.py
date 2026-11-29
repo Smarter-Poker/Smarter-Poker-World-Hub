@@ -950,6 +950,66 @@ class LiveListingAndCardPlayerCoverage(unittest.TestCase):
         self.assertNotIn("thehendonmob.com/event.php", source)
 
 
+class SeriesEventYearTests(unittest.TestCase):
+    """2026-11-29: six December-into-January series were stored as running all
+    year, because January 2027 rows were stamped January 2026."""
+
+    PAGE = """
+    <ol>
+      <li class="panel tournament-item one-time"><span class="month">Dec</span><span class="day">30</span>
+        <span class="hour">11:00am</span><span class="detail name">NLH Winter Kickoff</span>
+        <div class="buy-in">$250</div><div class="type">NL Holdem</div></li>
+      <li class="panel tournament-item one-time"><span class="month">Dec</span><span class="day">31</span>
+        <span class="hour">11:00am</span><span class="detail name">NLH New Year's Eve Deepstack</span>
+        <div class="buy-in">$400</div><div class="type">NL Holdem</div></li>
+      <li class="panel tournament-item one-time"><span class="month">Jan</span><span class="day">2</span>
+        <span class="hour">12:00pm</span><span class="detail name">NLH Main Event Day 1A</span>
+        <div class="buy-in">$1,100</div><div class="type">NL Holdem</div></li>
+      <li class="panel tournament-item one-time"><span class="month">Jan</span><span class="day">4</span>
+        <span class="hour">12:00pm</span><span class="detail name">NLH Main Event Final Day</span>
+        <div class="buy-in">$1,100</div><div class="type">NL Holdem</div></li>
+    </ol>
+    """
+
+    def _rows(self, uid, window=(None, None)):
+        return extract_pokeratlas_html_events(
+            self.PAGE, uid, "The Gardens Winter Series",
+            "00000000-0000-0000-0000-000000000001", "https://example.test/series",
+            "a" * 64, "CA", window=window,
+        )
+
+    def test_january_rows_roll_into_the_next_year_in_page_order(self):
+        rows = self._rows("pa_the-gardens-winter-series-the-gardens-hawaiian-gardens-2026")
+        self.assertEqual(
+            ["2026-12-30", "2026-12-31", "2027-01-02", "2027-01-04"],
+            [row["start_date"] for row in rows],
+        )
+
+    def test_the_listing_window_decides_the_year_even_for_a_reused_old_slug(self):
+        # PokerAtlas reuses the Venetian's 2017 slug for the current edition.
+        rows = self._rows(
+            "pa_new-years-extravaganza-venetian-las-vegas-2017",
+            window=("2026-12-30", "2027-01-04"),
+        )
+        self.assertEqual(
+            ["2026-12-30", "2026-12-31", "2027-01-02", "2027-01-04"],
+            [row["start_date"] for row in rows],
+        )
+
+    def test_a_row_that_fits_no_year_in_the_window_is_dropped_not_guessed(self):
+        rows = self._rows(
+            "pa_the-gardens-winter-series-the-gardens-hawaiian-gardens-2026",
+            window=("2026-12-29", "2026-12-31"),
+        )
+        self.assertEqual(["2026-12-30", "2026-12-31"], [row["start_date"] for row in rows])
+
+    def test_series_event_date_rules(self):
+        self.assertEqual("2027-01-02", scraper.series_event_date("Jan", "2", 2026, (None, None), "2026-12-31"))
+        self.assertEqual("2026-03-25", scraper.series_event_date("Mar", "25", 2026))
+        self.assertEqual("2026-11-30", scraper.series_event_date("Nov", "30", 2026, (None, None), "2026-11-29"))
+        self.assertIsNone(scraper.series_event_date("Feb", "30", 2026))
+
+
 class AuthoritativeEventReconciliationTests(unittest.TestCase):
     SOURCE_URL = (
         "https://www.pokeratlas.com/poker-tournament-series/"

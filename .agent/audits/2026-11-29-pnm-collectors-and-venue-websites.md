@@ -74,3 +74,23 @@ official site.
 
 Post-apply readback: all 77 touched rows match the migration file exactly
 (md5 per row compared against the file's own statements).
+
+## Follow-up, same evening
+
+- **Series tab hid running series.** `/api/poker/series?upcoming=true` meant
+  `start_date >= today`, so the Poker Near Me Series tab never showed a series
+  already under way (22 on 2026-11-29, including DeepStack Extravaganza IV and
+  the Rock 'n' Roll Poker Open). "Upcoming" is now "has not ended"
+  (`src/lib/poker-near-me/seriesWindow.mjs`).
+- **December-into-January series dated all year.** PokerAtlas event rows carry
+  no year and every row got the slug's year. `series_event_date` takes the year
+  from the listing window when there is one (dropping a row that fits no year
+  in it) and otherwise rolls into the next year in page order. Six series'
+  parent windows were corrected from their own events (migration
+  `20261129231312`); their events are re-dated by the next collector run.
+- **Wynn** was confirmed with the installed calendar reader against the live
+  room page, without a database write: 157 dated rows, Nov 29 - Dec 31.
+- **Low-confidence venues** (Krazy Kopz, Pokerhub, Ace High Social, 7 Cedars):
+  nothing verifiable contradicts the stored links, so they are unchanged. Crazy
+  Moose Pasco: the owner announced on 2026-10-05 that he is buying back all eight
+  Maverick casinos to keep them open, so it stays listed.
