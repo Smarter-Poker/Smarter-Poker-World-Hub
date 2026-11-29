@@ -1332,6 +1332,23 @@ body.world-poker-near-me .pnm-location-card__media img.pnm-location-card__mark {
   }
 }
 
+/* THE PLATE BEFORE THE SEAL (2026-11-29). A 640x400 venue logo plate sits
+   centred on the painted band as one framed tile, large enough to read. */
+body.world-poker-near-me .pnm-location-card__media img.pnm-location-card__plate {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(62%, 240px);
+  height: auto;
+  aspect-ratio: 16 / 10;
+  transform: translate(-50%, -50%);
+  object-fit: cover;
+  border: 0.5px solid rgb(203 213 225 / 55%);
+  border-radius: 8px;
+  background: #0b1018;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+
 /* ---------------------------------------------------------------------------
    THE HERO WEARS ONE FRAME (2026-09-30).
 

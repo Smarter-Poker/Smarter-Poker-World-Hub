@@ -73,6 +73,17 @@ export function DeepRouteNotice({
 // About three lines of the deck's prose at 393px; shorter text never folds.
 export const DESCRIPTION_COLLAPSE_CHARS = 180;
 
+// One fixed zone, so the server render and the browser print the same day.
+const UPDATED_FORMAT = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York',
+});
+
+function formatUpdatedDate(value) {
+  if (!value) return '';
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? '' : UPDATED_FORMAT.format(at);
+}
+
 export default function DeepRouteSignalDeck({
   kind = 'venue',
   eyebrow = 'Poker Near Me Network',
@@ -113,6 +124,7 @@ export default function DeepRouteSignalDeck({
   // through to the approved painted plate below rather than being requested.
   const stageHeading = Boolean(headTitle && String(headTitle).trim() && headTitle !== title);
   const safeImage = safeImageUrl(image) || '';
+  const freshnessDate = formatUpdatedDate(freshness?.dateTime);
   const [visual, setVisual] = useState(safeImage || fallback);
   const safeMetrics = useMemo(() => normalizeMetrics(metrics), [metrics]);
   const descriptionCollapsible = Boolean(collapseDescription && description
@@ -199,11 +211,14 @@ export default function DeepRouteSignalDeck({
           <span aria-hidden="true" />
           {status}
         </div>
-        {freshness?.label && (
+        {/* PLAYERS SEE A DATE, NOT A PIPELINE (2026-11-29). This line used to
+            print "Data Signal:" before internal labels such as "Venue Profile
+            Record", "Protected Live Workspace" or "Catalog Timestamp
+            Available". Owner rule: no methodology text on any page. It now
+            prints only a real update date, and nothing when there is none. */}
+        {freshnessDate && (
           <p className="pnm-deep-deck__freshness">
-            Data Signal: {freshness.dateTime
-              ? <time dateTime={freshness.dateTime}>{freshness.label}</time>
-              : freshness.label}
+            Updated <time dateTime={freshness.dateTime}>{freshnessDate}</time>
           </p>
         )}
 

@@ -24,6 +24,7 @@ import PokerNearMeConsole, { PokerNearMeConsoleIcon, PokerNearMePanelShell } fro
 import { PnmPlateLabel } from './TourCard';
 import { acquireScrollLock } from '../../lib/scrollLock';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import { venuePlateUrl, venuePlateTone } from './venuePlates';
 
 const formatMoney = (amount) => {
     if (!amount) return '$0';
@@ -199,6 +200,7 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
     const [mounted, setMounted] = useState(false);
     const [logoError, setLogoError] = useState(false);
     const [logoFallbackTried, setLogoFallbackTried] = useState(false);
+    const [plateError, setPlateError] = useState(false);
     const [checkinModal, setCheckinModal] = useState(false);
     const [checkinMsg, setCheckinMsg] = useState('');
     const [checkinBusy, setCheckinBusy] = useState(false);
@@ -345,6 +347,12 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
     const typeTone = VENUE_TYPE_TONES[venue.venue_type] || 'silver';
     const openStatus = getOpenStatus(venue);
     const logoUrl = getVenueLogoUrl(venue);
+    // The 640x400 logo plate (scripts/build_venue_logo_plates.py) is the
+    // card's picture whenever one exists: the venue's own logo, trimmed and
+    // set on a background it stays legible on. The bare mirrored logo and the
+    // monogram remain the fallbacks.
+    const plateUrl = plateError || venue.venue_type === 'home_game' || venue.is_home_game
+        ? '' : venuePlateUrl(venue.id);
 
     const handleCheckinOpen = (e) => {
         e.stopPropagation();
@@ -464,9 +472,21 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
             <div className="vc3-header">
                 {/* Left: Logo + Name */}
                 <div className="vc3-header-left">
-                    {/* Venue Logo — 1.5x size */}
-                    <div className="vc3-logo" data-media-state={logoUrl && !logoError ? 'image' : 'fallback'}>
-                        {logoUrl && !logoError ? (
+                    {/* Venue logo plate, then the mirrored logo, then the monogram */}
+                    <div className="vc3-logo" data-media-state={plateUrl ? 'plate' : (logoUrl && !logoError ? 'image' : 'fallback')}>
+                        {plateUrl ? (
+                            <img
+                                src={plateUrl}
+                                alt=""
+                                className="vc3-logo-plate"
+                                data-plate-tone={venuePlateTone(venue.id)}
+                                width={640}
+                                height={400}
+                                loading={index < 3 ? 'eager' : 'lazy'}
+                                decoding="async"
+                                onError={() => setPlateError(true)}
+                            />
+                        ) : logoUrl && !logoError ? (
                             <img
                                 src={logoUrl}
                                 alt=""

@@ -221,12 +221,11 @@ export default function VenueContributions({ venue, onAccessChange }) {
 
   return <PokerNearMePanelShell as="section" id="venue-contributions" className={styles.surface} bodyClassName={styles.body}>
     <h2 className={styles.title}>Keep This Venue Accurate</h2>
-    <p className={styles.copy}>Share A Sourced Correction Or Request Venue-Management Access. Changes Stay Pending Until Reviewed. A Schedule Is A Published Plan, Not Proof Of Games Running Now.</p>
+    <p className={styles.copy}>Spot Something Wrong? Suggest A Correction Or Claim This Venue.</p>
     <dl className={styles.essentials}>
-      <dt>Website</dt><dd>{safeSource(venue.website) ? <a className={styles.link} href={safeSource(venue.website)} target="_blank" rel="noopener noreferrer">Venue Website</a> : 'Not Confirmed'}</dd>
-      <dt>Phone</dt><dd>{venue.phone || 'Not Confirmed'}</dd>
-      <dt>Directory Review</dt><dd>{venue.location_integrity_verified_at || venue.last_verified_at ? <time>{venue.location_integrity_verified_at || venue.last_verified_at}</time> : 'Verification Date Unavailable'}</dd>
-      <dt>Management</dt><dd>{access?.is_claimed ? 'Venue Management Claim Approved' : 'Management Verification Not Confirmed'}</dd>
+      <dt>Website</dt><dd>{safeSource(venue.website) ? <a className={styles.link} href={safeSource(venue.website)} target="_blank" rel="noopener noreferrer">Venue Website</a> : 'Not Listed'}</dd>
+      <dt>Phone</dt><dd>{venue.phone || 'Not Listed'}</dd>
+      <dt>Managed By Venue</dt><dd>{access?.is_claimed ? 'Yes' : 'Not Yet Claimed'}</dd>
     </dl>
     {loading && <p role="status" className={styles.notice}>Reading Your Venue Permissions...</p>}
     {readError && <><p role="alert" className={`${styles.notice} ${styles.error}`}>{readError}</p><ContributionButton onClick={load}>Retry Permissions</ContributionButton></>}
