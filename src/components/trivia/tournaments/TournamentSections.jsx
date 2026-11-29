@@ -262,7 +262,8 @@ export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowM
                             {`Round ${exactDiamonds(current.roundNumber)} Starts ${opens !== null && opens > 0 ? `In ${formatCountdown(opens)}` : 'Now'}. Stay On This Page And Your Questions Open Automatically.`}
                         </p>
                     ) : null}
-                    {viewState === 'advance' ? <p className="tt-run__notice tc-ink--green">Your Next Round Will Open From The Server Schedule.</p> : null}
+                    {viewState === 'entered' ? <p className="tt-run__notice tc-ink--green">You Are In. We Send You A Push At 7:57 PM CT, And Round 1 Starts Automatically On This Page At 8:00 PM CT.</p> : null}
+                    {viewState === 'advance' ? <p className="tt-run__notice tc-ink--green">You Advanced. Your Next Round Starts Automatically On This Page, And We Push You When It Is Live.</p> : null}
                     {viewState === 'waiting' ? <p className="tt-run__notice tc-ink--blue">Your Seat Is Recorded. The Server Is Waiting For The Opponent Or Round Decision.</p> : null}
                     {viewState === 'settling' ? <p className="tt-run__notice tc-ink--blue">The Result Is Locked While The Settlement Receipt Is Prepared.</p> : null}
                     {viewState === 'refund' ? <p className="tt-run__notice tc-ink--red">This Event Was Cancelled. Every Stored Entry Is Refunded Through The Original Tournament Ledger.</p> : null}

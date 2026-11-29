@@ -505,6 +505,18 @@
       "sha256": "31cbeaf2b3c57ba4bbe2984219a12613f875ba8f69af71c421cfd0836170689b",
       "installedVersion": "20261129204630",
       "installedName": "training_nash_charts_blind_vs_blind_bb_ante"
+    },
+    {
+      "path": "supabase/migrations/20261129211629_trivia_nightly_100_entry_mint_and_3_minute_push.sql",
+      "sha256": "38d7ba900e279a8df1f9159173f1da653334892f09f42245718e9a179b3987b9",
+      "installedVersion": "20261129211629",
+      "installedName": "trivia_nightly_100_entry_mint_and_3_minute_push"
+    },
+    {
+      "path": "supabase/migrations/20261129211833_trivia_nightly_recycle_and_round_live_triggers.sql",
+      "sha256": "00c2d10d94208804bbb4f5d5a09d009eabaa108bae7529e6646e0d9d7a4bfaa5",
+      "installedVersion": "20261129211833",
+      "installedName": "trivia_nightly_recycle_and_round_live_triggers"
     }
   ]
 }
