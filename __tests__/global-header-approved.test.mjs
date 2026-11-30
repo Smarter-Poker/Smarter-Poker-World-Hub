@@ -18,7 +18,7 @@ const portraitResolver = readFileSync(join(root, 'src/lib/headerPortrait.js'), '
 const surface = readFileSync(join(root, 'src/components/ui/ApprovedHeaderSurface.jsx'), 'utf8');
 const skinSource = readFileSync(join(root, 'src/components/ui/approvedHeaderSkin.js'), 'utf8');
 const skin = await import(`data:text/javascript;base64,${Buffer.from(skinSource).toString('base64')}`);
-const { approvedHeaderCss } = skin;
+const { approvedHeaderCss, approvedHeaderSurfaceHeight } = skin;
 
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
@@ -118,8 +118,9 @@ test('World Hub keeps the opaque fixed slot, clearance and real profile selectio
   assert.doesNotMatch(header, /\{renderHeader\(/);
   assert.match(header, /approved-global-header__clearance" aria-hidden="true"/);
   assert.match(header, /ref=\{publishHeaderHeight\}/);
-  assert.match(header, /--approved-header-surface-height: clamp\(76px, 10\.2vw, 168px\)/);
-  assert.match(header, /@media \(max-width: 840px\)[\s\S]*?--approved-header-surface-height: 110px/);
+  assert.equal(approvedHeaderSurfaceHeight, 'clamp(58px, 10.2vw, 168px)');
+  assert.match(header, /--approved-header-surface-height:\s*\$\{approvedHeaderSurfaceHeight\}/);
+  assert.doesNotMatch(header, /--approved-header-surface-height:\s*110px/);
   assert.match(header, /padding-inline: env\(safe-area-inset-left, 0px\) env\(safe-area-inset-right, 0px\)/);
   assert.match(header, /resolveHeaderPortrait\([\s\S]*?user\?\.useAvatarAsProfilePic === true/);
   assert.doesNotMatch(header, /contextAvatar\?\.imageUrl \|\| user\?\.avatar/);
@@ -149,11 +150,14 @@ test('Commander consumes the same surface, live portrait, entitlement and existi
   }
 });
 
-test('one native frame preserves circular portraits independently of touch targets', () => {
-  assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*display: grid;[^}]*height: clamp\(76px, 10\.2vw, 168px\)/);
+test('one native row preserves circular portraits independently of touch targets at every width', () => {
+  assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*--sp-header-surface-height: clamp\(58px, 10\.2vw, 168px\)/);
+  assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*display: grid;[^}]*height: var\(--sp-header-surface-height\)/);
   assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-avatar-slot\s*\{[^}]*height: auto;[^}]*aspect-ratio: 1;[^}]*border: 1px solid #c6cbd0;[^}]*border-radius: 50%;/);
   assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-avatar\s*\{[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover;/);
-  assert.match(approvedHeaderCss, /@media \(max-width: 840px\)[\s\S]*?height: 110px;[\s\S]*?grid-template-rows: 48px 48px/);
+  // November 30: the owner rejected the separate mobile actions row. The
+  // rendered browser matrix checks actual geometry as well as these contracts.
+  assert.doesNotMatch(approvedHeaderCss, /grid-template-rows:\s*48px\s+48px|grid-row:\s*2\b|height:\s*110px/);
   assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-button\s*\{[^}]*min-height: 44px/);
   const globalCss = readFileSync(join(root, 'src/index.css'), 'utf8');
   assert.match(globalCss, /button:not\(\.sp-icon-btn\):not\(\.approved-global-header__button\)/);
@@ -177,7 +181,7 @@ test('VIP occupies a fifth real slot only for members, with no shimmer or select
 test('mobile unread badges remain readable and separately placed above the icons', () => {
   assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-badge\s*\{[^}]*position: absolute;[^}]*min-width: 18px;[^}]*min-height: 18px;/);
   assert.match(approvedHeaderCss, /font: 800 11px\/1 system-ui, sans-serif/);
-  assert.match(approvedHeaderCss, /@media \(max-width: 840px\)[\s\S]*?\.sp-header-frame \.sp-header-badge\s*\{\s*top: 0;\s*right: 3px;/);
+  assert.match(approvedHeaderCss, /@media \(max-width: 599px\)[\s\S]*?\.sp-header-frame \.sp-header-badge\s*\{\s*top: 0;\s*right: 3px;/);
   assert.match(surface, /aria-live="polite" aria-atomic="true"/);
 });
 

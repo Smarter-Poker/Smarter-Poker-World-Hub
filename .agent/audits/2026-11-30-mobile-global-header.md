@@ -1,0 +1,98 @@
+# Mobile global header: one row and larger action artwork
+
+## Ownership and acceptance
+
+Daniel requested correction of the global header shown in his November 30
+screenshots: keep every control and the wordmark on one horizontal row on
+phones, and enlarge the right-side artwork on wider screens. This is a World
+Hub CSS delivery through protected main and the existing `hub-vanguard`
+Vercel Git integration. No engine or database change is required.
+
+The owning agent is the current ChatGPT task. The linked worktree is
+`header-worktree`, branch `fix/mobile-header-single-row-20261130`, based on
+`b150a21b87e361efa06c9ab7a485125975801233`. The five implementation/test files
+are the shared header skin, UniversalHeader, their two source regression
+files, and the existing mobile browser suite. The original assets, handlers,
+identity resolution, membership logic, safe-area ownership and 1px circular
+avatar rim remain intact. The shared presenter also supplies the vendored
+Commander header and Diamond Store loading shell. The separate Club Arena
+application is outside this change.
+
+Acceptance: one row from 320px through desktop, four or five action slots
+according to membership, larger original action artwork, no overlap or
+horizontal overflow, matching fixed-header clearance, and functioning action
+callbacks. Required hosted checks and production identity/behavior proof are
+separate from local verification.
+
+## Cause and correction
+
+The previous `max-width: 840px` rule explicitly created two 48px grid rows
+inside a 110px frame, putting actions on row 2. UniversalHeader independently
+reserved the same 110px. The desktop action atlas also rendered substantial
+transparent padding around its four icons.
+
+All three groups now explicitly occupy row 1. Responsive tracks allocate
+more space to the right actions. A shared `clamp(58px, 10.2vw, 168px)` value
+drives both the painted frame and server-rendered clearance. Phone targets
+retain 44px height and at least 24px width; from 600px targets retain 44px in
+both dimensions. The 600px five-action boundary was measured and its gap
+corrected before release.
+
+The original 512px atlas uses verified 192px windows wholly within its 256px
+cells: wallet (42,32), VIP (282,31), messages (33,290), notifications (282,288).
+The tighter windows enlarge the visible artwork by one third at the same
+element size, with additional space supplied by the right-group allocation.
+The live avatar scales with those icons and keeps its single 1px rim.
+
+## Verification
+
+- Reproduced the previous stacked layout with the base revision's actual
+  React presenter and skin, beside the changed actual presenter.
+- Focused header, portrait, visibility, safe-area, single-slot, SSR shell,
+  hamburger and command-menu source checks: 45 applicable tests passed across
+  the initial run and the corrected obsolete mobile-width assertion rerun.
+- Final affected source test rerun: `node --test
+  __tests__/global-header-approved.test.mjs
+  __tests__/world-command-menu-law.test.mjs`, 17 passed, zero failures/skips.
+- Browser geometry: 28 cases, four/five actions at 320, 360, 375, 390, 430,
+  498, 599, 600, 768, 840, 841, 896, 1280 and 1440px; zero failed cases.
+  Checked one center line, target/art containment, brand separation,
+  independent avatar circle, minimum hit sizes, exact clearance and overflow.
+- Browser clicks exercised all eight real presenter callbacks. Toggling
+  membership removed only the VIP slot and left four actions. These were
+  local fixture callbacks, not production account mutations.
+- Inspected unread badges and before/after renderings at phone and wide
+  dimensions. Evidence is in
+  `../evidence/2026-11-30-mobile-global-header/`.
+- Independent source review approved the five-file candidate with no
+  additional changes. `git diff --check` passed.
+- The legacy article-reader script could not run because its Puppeteer
+  browser executable is absent in this environment. No article-reader,
+  messaging backend or social-feed source changed. The required hosted
+  browser suite remains mandatory and pending at this checkpoint.
+
+The expanded cases are in the existing `e2e/mobile-budget.spec.ts` workflow,
+including its real React fixture and live-route row/overlap assertions.
+The live-route cases now explicitly select their documented 375px viewport;
+the inherited iPhone 13 preset supplies 390px and previously disagreed with
+the existing 375px right-edge assertion. This setup mismatch was corrected
+before submission. No budget or geometry assertion was weakened.
+
+## Reference receipt and release state
+
+Freshly read root AGENTS, CLAUDE, AGENT-PLAYBOOK, PUBLISHING, the four portable
+policies, `.agent/CLAUDE_AGENT_RULES.md`, the global profile-frame law and the
+applicable social protection references. Policy reader emitted November 30,
+2026 at 17:41:20 UTC, version 2.9; manifest SHA-256
+`e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
+
+Implementation and scoped verification are complete. Normal commit and full
+pre-push hooks passed for the first candidate; the final viewport-only test
+correction retains a fresh full pre-push requirement. The shell Git transport
+reported missing authentication, so the connected GitHub account is used to
+submit the same verified tree only after hooks pass. Exact-head required
+hosted checks, protected squash merge, Vercel
+production READY and live `/api/health` plus affected behavior proof are
+pending. The owning PR will retain exact hook, run, commit and deployment
+identities as these stages complete. No alternate publisher or recurring
+release mechanism is authorized or used.
