@@ -2837,11 +2837,18 @@ function UniversalDynamicTable({
         : activeGameFormat === 'spins'
             ? (['BTN', 'SB', 'BB'].includes(rawScenarioHeroPos) ? rawScenarioHeroPos : 'BTN')
             : (scenario.heroPosition || scenario.position || 'BTN');
+    // A push/fold chart question is solved at one exact stack depth and its
+    // prompt names it ("at 8 BB effective"). The 3-max format used to paint
+    // 20 BB on every plate regardless, so SNG Endgame and 50/50 Survival
+    // showed stacks the answer was not computed for.
+    const chartStackBb = scenario.chartGameType && Number(scenario.heroStack || scenario.stackDepth) > 0
+        ? Number(scenario.heroStack || scenario.stackDepth)
+        : null;
     const heroStack = activeGameFormat === 'spins'
-        ? 20
+        ? (chartStackBb ?? 20)
         : (scenario.heroStack || scenario.stackDepth || 100);
     const villainStack = activeGameFormat === 'spins'
-        ? 20
+        ? (chartStackBb ?? 20)
         : (scenario.villainStack || heroStack);
     const baseScenarioPot = scenario.pot || 0;
     const villainPosition = activeGameFormat === 'hu'
