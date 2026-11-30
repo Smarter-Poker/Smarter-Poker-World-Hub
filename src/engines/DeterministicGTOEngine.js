@@ -2317,7 +2317,10 @@ export class DeterministicGTOEngine {
         // seen before: skipped while the chart has anything else to ask.
         const excludedHands = new Set(Array.isArray(chartOptions.excludeHands) ? chartOptions.excludeHands : []);
         const avoidedHands = new Set(Array.isArray(chartOptions.avoidHands) ? chartOptions.avoidHands : []);
-        const isPureFrequency = (f) => f >= 0.9 || f <= 0.1;
+        // A graded two-answer drill asks a hand only when the chart plays it
+        // one way every time. The exact blind-versus-blind solve stores real
+        // mixes (a hand jammed 93% or 8% of the time); those are not pure.
+        const isPureFrequency = (f) => f >= 0.999 || f <= 0.001;
         const withoutAvoided = (hands) => {
             const kept = hands.filter((h) => !avoidedHands.has(h));
             return kept.length > 0 ? kept : hands;
