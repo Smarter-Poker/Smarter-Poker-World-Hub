@@ -206,7 +206,7 @@ test('shared Poker Near Me world supports WebKit masks and user contrast prefere
 
 test('mobile command controls use continuous contained frames', async () => {
   const [header, menu, navigation, world, app, menuCss, wellPng, platePng] = await Promise.all([
-    source('src/components/ui/UniversalHeader.js'),
+    source('src/components/ui/approvedHeaderSkin.js'),
     source('src/components/ui/HamburgerMenu.jsx'),
     source('src/config/worldMenuNavigation.js'),
     source('src/styles/worlds/poker-near-me.css'),
@@ -218,18 +218,18 @@ test('mobile command controls use continuous contained frames', async () => {
 
   // The approved chrome deliberately replaced the old rectangular cyan
   // pseudo-element with a soft, edge-free glow. Preserve keyboard visibility
-  // without reintroducing a box over the baked header artwork.
+  // without reintroducing a box over the approved header icons.
   assert.match(
     header,
-    /\.approved-global-header__button:focus,\s*\.approved-global-header__button:focus-visible\s*\{[\s\S]*?outline:\s*none;[\s\S]*?box-shadow:\s*none;/
+    /\.sp-header-frame \.sp-header-button:focus,\s*\.sp-header-frame \.sp-header-button:focus-visible\s*\{[\s\S]*?outline:\s*none;[\s\S]*?box-shadow:\s*none;/
   );
   assert.match(
     header,
-    /\.approved-global-header__button:focus-visible\s*\{[\s\S]*?background:\s*radial-gradient\(/
+    /\.sp-header-frame \.sp-header-button:focus-visible\s*\{[\s\S]*?background:\s*radial-gradient\(/
   );
   assert.doesNotMatch(
     header,
-    /\.approved-global-header__button:focus-visible::(?:before|after)\s*\{[\s\S]*?border:/
+    /\.sp-header-frame \.sp-header-button:focus-visible::(?:before|after)\s*\{[\s\S]*?border:/
   );
   assert.match(world, /:where\(:not\([\s\S]*?\.approved-global-header__button[\s\S]*?\.sp-grid-tile/);
   assert.match(navigation, /'poker-near-me':[\s\S]*?scheme:\s*'casino-realism'[\s\S]*?accent:\s*'#38bdf8'/);
@@ -413,37 +413,24 @@ test('Poker Near Me drawer rows are one glyph, one arrow and clear to assistive 
   assert.match(menu, /setQuery\(''\);\s*if \(isPokerNearMeMenu\) searchInputRef\.current\?\.focus\(\);/);
 });
 
-test('Poker Near Me header buttons get 44px touch targets without painting anything', async () => {
-  const [menuCss, header] = await Promise.all([
+test('Poker Near Me uses the shared real 44px header targets without invisible overlapping extensions', async () => {
+  const [menuCss, header, surface, skin] = await Promise.all([
     source('src/styles/worlds/poker-near-me-console-menu.css'),
     source('src/components/ui/UniversalHeader.js'),
+    source('src/components/ui/ApprovedHeaderSurface.jsx'),
+    source('src/components/ui/approvedHeaderSkin.js'),
   ]);
   const css = menuCss.replace(/\/\*[\s\S]*?\*\//g, '');
-
-  // The geometry this relies on is the header's own: buttons 13% down, 74% tall.
-  assert.match(header, /\.approved-global-header__button \{[^}]*top: 13%;[^}]*height: 74%;/);
-
-  const extension = css.match(/body\.world-poker-near-me \.approved-global-header :is\(([^)]*)\)::before \{([^}]*)\}/);
-  assert.ok(extension, 'the Poker Near Me header hit-area extension is missing');
-  const buttons = extension[1].split(',').map((name) => name.trim());
-  assert.deepEqual(buttons, [
-    '.approved-global-header__menu',
-    '.approved-global-header__back',
-    '.approved-global-header__hub',
-    '.approved-global-header__wallet',
-    '.approved-global-header__messenger',
-    '.approved-global-header__notifications',
-  ]);
-  const body = extension[2];
-  assert.match(body, /content: '';/);
-  assert.match(body, /top: calc\(-13% \/ 0\.74\);/);
-  assert.match(body, /height: max\(44px, calc\(100% \/ 0\.74\)\);/);
-  // Transparent: it paints nothing over the approved artwork.
-  assert.doesNotMatch(body, /background|border|outline|box-shadow|filter|opacity/);
-  // Profile and VIP clip their own content, so they are never extended here.
-  assert.doesNotMatch(css, /approved-global-header__(?:profile|vip)[^{]*::(?:before|after)/);
-  assert.match(css, /body\.world-poker-near-me \.approved-global-header \{\s*overflow: visible;\s*\}/);
-  // Scoped to Poker Near Me: no rule touches the header anywhere else.
+  assert.match(header, /<ApprovedHeaderSurface\b/);
+  assert.match(surface, /\$\{prefix\}__button \$\{prefix\}__\$\{name\} sp-header-button/);
+  assert.match(skin, /\.sp-header-frame \.sp-header-button\s*\{[^}]*min-height: 44px;[^}]*border: 0;[^}]*background: transparent;/);
+  assert.match(skin, /@media \(max-width: 840px\)[\s\S]*?\.sp-header-frame \.sp-header-button\s*\{\s*min-width: 44px;\s*min-height: 44px;/);
+  // The old whole-picture percentage hit areas would overlap the native
+  // two-row controls. The world must not reintroduce them or paint over icons.
+  assert.doesNotMatch(css, /approved-global-header[^{}]*::(?:before|after)/);
+  assert.doesNotMatch(css, /approved-global-header[^{}]*\{[^}]*overflow:\s*visible/);
+  assert.doesNotMatch(css, /approved-global-header[^{}]*\{[^}]*(?:background|border|outline|box-shadow|filter|opacity)\s*:/);
+  // Any future local header rule stays confined to Poker Near Me.
   for (const [prelude] of css.matchAll(/[^{}]*approved-global-header[^{}]*(?=\{)/g)) {
     assert.match(prelude.trim(), /^body\.world-poker-near-me /);
   }

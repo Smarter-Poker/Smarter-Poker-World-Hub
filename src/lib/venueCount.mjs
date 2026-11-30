@@ -51,6 +51,16 @@
  * It is now 467: 20261129220522 retired 2488 (ID, live poker barred by
  * federal courts), 1973 (MI, host bar closed) and 2457 (TX, no such club)
  * (.agent/audits/2026-11-29-pnm-collectors-and-venue-websites.md).
+ * Re-read 2026-11-30 (UTC): 465 listed rooms, independently matched to the
+ * live public directory projection. The checked-in directory pair and all
+ * per-state/per-game constants were refreshed from that same public read.
+ * It is now 454 (2026-11-30): 20261130040950 and 20261130043940 merged the
+ * duplicate Atlantis (1992), Mardi Gras (2478) and G's Charity (1967) rows
+ * into their canonical rooms and retired eight casinos with no live poker
+ * room (2303 Harrah's Philadelphia, 2329, 2470, 2481, 2165, 2178, 2489,
+ * 2317) and one closed room (2241 Ocala); 1982 moved from MI to OH. The
+ * count also leaves out self-registered rooms not yet verified (one, IL),
+ * which the directory no longer lists publicly.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -62,10 +72,10 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 467;
+export const VERIFIED_LISTED_VENUES = 454;
 
 /** Date (UTC) the snapshot was read. */
-export const VENUE_COUNT_VERIFIED_AT = '2026-11-29';
+export const VENUE_COUNT_VERIFIED_AT = '2026-11-30';
 
 /**
  * The public floor rule: a claim rounds DOWN, so it can never exceed the data.
@@ -112,10 +122,10 @@ export const VERIFIED_VENUE_COUNT = 69;
  * Every listed row has country = 'US'.
  */
 export const LISTED_VENUES_BY_STATE = Object.freeze({
-  AR: 1, AZ: 7, CA: 62, CO: 4, CT: 1, DE: 3, FL: 31, GA: 1, IA: 2, IL: 13,
-  IN: 7, KS: 1, KY: 1, LA: 9, MA: 2, MD: 4, ME: 1, MI: 30, MN: 7, MO: 2,
-  MS: 6, MT: 12, NC: 5, ND: 2, NH: 11, NJ: 4, NM: 4, NV: 33, NY: 7, OH: 13,
-  OK: 9, OR: 21, PA: 11, RI: 1, SD: 4, TX: 87, VA: 5, WA: 35, WI: 4, WV: 4,
+  AR: 1, AZ: 7, CA: 62, CO: 4, CT: 1, DE: 3, FL: 30, GA: 1, IA: 2, IL: 11,
+  IN: 7, KS: 1, KY: 1, LA: 9, MA: 2, MD: 4, ME: 1, MI: 27, MN: 7, MO: 2,
+  MS: 6, MT: 11, NC: 5, ND: 2, NH: 11, NJ: 4, NM: 4, NV: 30, NY: 6, OH: 14,
+  OK: 9, OR: 21, PA: 10, RI: 1, SD: 3, TX: 87, VA: 5, WA: 35, WI: 4, WV: 3,
 });
 
 /** Listed rows whose state is not a US state code. */
@@ -155,13 +165,16 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
  *          count(*) FILTER (WHERE 'Mixed' = ANY(games_offered)) AS mixed  -- 23
  *   FROM l;
  *
+ * Re-read with the complete listed set on 2026-11-30 (UTC): NLH 383, PLO 157,
+ * limit or mixed 52, and mixed 25.
+ *
  * Big O, Stud and bomb pots are too thin or absent to state a count, and no
  * venue column records bad beat jackpots, so none of those carries a number.
  */
-export const VENUES_SPREADING_NLH = 379;
-export const VENUES_SPREADING_PLO = 154;
-export const VENUES_SPREADING_LIMIT_OR_MIXED = 47;
-export const VENUES_SPREADING_MIXED = 23;
+export const VENUES_SPREADING_NLH = 373;
+export const VENUES_SPREADING_PLO = 153;
+export const VENUES_SPREADING_LIMIT_OR_MIXED = 52;
+export const VENUES_SPREADING_MIXED = 25;
 
 /** The games_offered tags each per-game count matches (shared with venueStats). */
 export const GAME_COUNT_TAGS = Object.freeze({

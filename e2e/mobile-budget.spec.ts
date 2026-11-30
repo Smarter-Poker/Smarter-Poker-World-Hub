@@ -25,8 +25,36 @@
  */
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import React from 'react';
+import type { ComponentType } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import * as approvedHeaderSkin from '../src/components/ui/approvedHeaderSkin';
 import { assertPnmMobileBudget } from '../scripts/ci/lib/pnmMobileBudget.mjs';
+
+// Playwright rewrites directly imported JSX into its component-test objects,
+// which React's server renderer cannot render. Compile the actual presenter
+// with the React runtime, as the Messenger geometry spec does; no UI is mocked.
+const headerRequire = createRequire(path.join(process.cwd(), 'package.json'));
+const ts = headerRequire('typescript');
+const compiledHeader = ts.transpileModule(
+  fs.readFileSync(path.join(process.cwd(), 'src/components/ui/ApprovedHeaderSurface.jsx'), 'utf8'),
+  {
+    fileName: 'ApprovedHeaderSurface.jsx',
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022, esModuleInterop: true,
+    },
+  },
+).outputText;
+const headerModule: { exports: { default?: ComponentType<Record<string, unknown>> } } = { exports: {} };
+new Function('require', 'module', 'exports', compiledHeader)((name: string) => {
+  if (name === './approvedHeaderSkin') return approvedHeaderSkin;
+  if (name === 'react' || name === 'react/jsx-runtime') return headerRequire(name);
+  throw new Error(`Unexpected presenter dependency: ${name}`);
+}, headerModule, headerModule.exports);
+const ApprovedHeaderSurface = headerModule.exports.default!;
 
 type Budget = { jsKb: number; lcpMs: number; converted: boolean };
 const budgets: Record<string, Budget> = JSON.parse(
@@ -179,7 +207,11 @@ for (const route of ROUTES) {
       const lcpElement = (w as unknown as { __mobileBudgetLcpWho?: string }).__mobileBudgetLcpWho || '';
       const headerRemovals = (w as unknown as { __mobileBudgetHeaderRemovals?: { removed: number } }).__mobileBudgetHeaderRemovals?.removed ?? -1;
       const headers = document.querySelectorAll('header.approved-global-header').length;
-      return { lcp, lcpSupported, overflow, smallText, tinyTargets, smallTextNodes, lcpElement, headerRemovals, headers };
+      const headerTargets = Array.from(document.querySelectorAll('header.approved-global-header .sp-header-button')).map((el) => {
+        const rect = el.getBoundingClientRect();
+        return { name: el.getAttribute('aria-label'), width: rect.width, height: rect.height, left: rect.left, right: rect.right };
+      });
+      return { lcp, lcpSupported, overflow, smallText, tinyTargets, smallTextNodes, lcpElement, headerRemovals, headers, headerTargets };
     });
 
     await Promise.all(scriptMeasurements);
@@ -203,6 +235,12 @@ for (const route of ROUTES) {
 
     expect(headerPngRequests, `${route} downloaded the desktop header PNG fallback`).toEqual([]);
     expect(metrics.headerRemovals, `${route} removed and rebuilt the global header after it was parsed`).toBe(0);
+    for (const target of metrics.headerTargets) {
+      expect(target.width, `${route} header ${target.name} width`).toBeGreaterThanOrEqual(44);
+      expect(target.height, `${route} header ${target.name} height`).toBeGreaterThanOrEqual(44);
+      expect(target.left, `${route} header ${target.name} left edge`).toBeGreaterThanOrEqual(0);
+      expect(target.right, `${route} header ${target.name} right edge`).toBeLessThanOrEqual(375);
+    }
 
     expect(metrics.overflow, `${route} scrolls sideways by ${metrics.overflow}px`).toBeLessThanOrEqual(0);
     // A miss names the heaviest scripts, so the log says what to cut.
@@ -218,3 +256,50 @@ for (const route of ROUTES) {
     }
   });
 }
+
+// The approved presentation is shared by two live header owners. Exercise its
+// actual React markup in both membership states without a synthetic login.
+test('approved header has readable caption-free controls at phone and desktop widths', async ({ page, baseURL }) => {
+  const noop = () => undefined;
+  for (const width of [375, 889, 1280]) {
+    await page.setViewportSize({ width, height: 500 });
+    for (const isVip of [false, true]) {
+      const markup = renderToStaticMarkup(React.createElement(ApprovedHeaderSurface, {
+        menuProps: { 'aria-label': 'Open Menu' },
+        onBack: noop, onHub: noop, onProfile: noop, onWallet: noop,
+        onVip: noop, onMessages: noop, onNotifications: noop,
+        avatarSrc: '/images/global-header/header-default-avatar-192.62d36efb33.png',
+        isVip, unreadCount: 0, notificationCount: 0,
+      }));
+      await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${baseURL || process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000'}"><style>body{margin:0;background:#000}</style></head><body>${markup}</body></html>`, { waitUntil: 'networkidle' });
+      const actions = page.locator('.sp-header-actions');
+      await expect(actions.locator('button')).toHaveCount(isVip ? 5 : 4);
+      await expect(actions).toHaveText('');
+      const geometry = await page.locator('.sp-header-frame').evaluate((frame) => {
+        const rect = frame.getBoundingClientRect();
+        const brand = frame.querySelector('.sp-header-brand')!.getBoundingClientRect();
+        const avatar = frame.querySelector('.sp-header-avatar-slot')!;
+        const photo = avatar.getBoundingClientRect();
+        const buttons = Array.from(frame.querySelectorAll('button')).map((button) => {
+          const b = button.getBoundingClientRect();
+          return { width: b.width, height: b.height, left: b.left, right: b.right, bottom: b.bottom };
+        });
+        return { width: rect.width, height: rect.height, brandCenter: brand.x + brand.width / 2, avatarBorder: getComputedStyle(avatar).borderTopWidth, photoWidth: photo.width, photoHeight: photo.height, buttons };
+      });
+      expect(geometry.width).toBe(width);
+      expect(geometry.avatarBorder).toBe('1px');
+      expect(Math.abs(geometry.photoWidth - geometry.photoHeight)).toBeLessThan(0.5);
+      if (width > 840) expect(Math.abs(geometry.brandCenter - width / 2)).toBeLessThan(1);
+      for (const button of geometry.buttons) {
+        expect(button.width).toBeGreaterThanOrEqual(44);
+        expect(button.height).toBeGreaterThanOrEqual(44);
+        expect(button.left).toBeGreaterThanOrEqual(0);
+        expect(button.right).toBeLessThanOrEqual(width);
+        expect(button.bottom).toBeLessThanOrEqual(geometry.height);
+      }
+      await test.info().attach(`approved-header-${width}-${isVip ? 'vip' : 'standard'}`, {
+        body: await page.locator('.sp-header-frame').screenshot(), contentType: 'image/png',
+      });
+    }
+  }
+});
