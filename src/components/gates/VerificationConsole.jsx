@@ -35,6 +35,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             <img className={styles.art} src="/images/verification/phone-welcome-v2.webp" alt="" aria-hidden="true" draggable={false} />
             <h1 id="verification-title" className={styles.srOnly}>{complete ? 'Phone Verified' : 'Welcome To Smarter.Poker'}</h1>
             <p className={styles.srOnly}>Verify Your Phone Number To Unlock Your Welcome Package: 1 Month Free VIP And 500 Diamonds.</p>
+            {isCode && <p className={styles.codeHeadline}><strong>Enter The Code To Claim 1 Month Free VIP And 500 Diamonds</strong></p>}
             <button type="button" className={`${styles.hitbox} ${styles.close}`} onClick={complete ? goHub : skip}
                 disabled={busy || checking} aria-label="Close Verification" />
             {complete && !alreadyVerified && <div className={styles.rewardStatus} role="status">
@@ -60,16 +61,21 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                     <span className={isCode || complete || checking || busy || cooldown > 0 ? styles.liveAction : styles.srOnly}>{actionLabel}</span>
                 </button>
             </form>
-            {isCode && <div className={styles.stateFooter}><div className={styles.codeActions}>
-                <strong>Enter The Code To Claim 1 Month Free VIP And 500 Diamonds</strong>
-                <span>Code Sent To +1 {formatPhone(phone)}</span>
-                <button type="button" onClick={changePhone} disabled={busy}>Change Number</button>
-                <button type="button" onClick={sendCode} disabled={busy || cooldown > 0}>{cooldown > 0 ? `Resend In ${cooldown}s` : 'Resend Code'}</button>
-            </div><button type="button" onClick={skip} disabled={busy}>Skip For Now</button></div>}
-            {complete && <div className={styles.stateFooter}><div className={styles.codeActions}>{bonusDiamonds > 0 ? `Plus ${bonusDiamonds} Bonus Diamonds For Verifying Your Phone.` : 'Your Account Status Is Up To Date.'}</div></div>}
-            {!isCode && <button type="button" className={`${styles.hitbox} ${styles.skip}`} disabled={busy || checking} onClick={complete ? goHub : skip} aria-label={complete ? doneShort : 'Skip For Now'}>
-                {complete && <span className={styles.liveSkip}>{doneShort}</span>}
-            </button>}
+            {/* Everything below the submit plate lives in ONE panel laid out as fixed rows sized
+                to the artwork, so nothing can spill up over the submit or onto another control. */}
+            {isCode && <div className={styles.stateFooter}>
+                <span className={styles.footerNote}>Code Sent To +1 {formatPhone(phone)}</span>
+                <div className={styles.footerActions}>
+                    <button type="button" onClick={changePhone} disabled={busy}>Change Number</button>
+                    <button type="button" onClick={sendCode} disabled={busy || cooldown > 0}>{cooldown > 0 ? `Resend In ${cooldown}s` : 'Resend Code'}</button>
+                </div>
+                <button type="button" className={styles.footerSkip} onClick={skip} disabled={busy}>Skip For Now</button>
+            </div>}
+            {complete && <div className={styles.stateFooter}>
+                <span className={styles.footerNote}>{bonusDiamonds > 0 ? `Plus ${bonusDiamonds} Bonus Diamonds For Verifying Your Phone.` : 'Your Account Status Is Up To Date.'}</span>
+                <button type="button" className={styles.footerSkip} onClick={goHub} disabled={busy || checking}>{doneShort}</button>
+            </div>}
+            {!isCode && !complete && <button type="button" className={`${styles.hitbox} ${styles.skip}`} disabled={busy || checking} onClick={skip} aria-label="Skip For Now" />}
             <Link href="/hub" className={`${styles.hitbox} ${styles.hub}`} onClick={(event) => { event.preventDefault(); if (!busy && !checking) (complete ? goHub : skip)(); }} aria-label="Hub" />
             <Link href="/hub/help" className={`${styles.hitbox} ${styles.help}`} aria-label="Help" />
         </section>
