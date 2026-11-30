@@ -157,7 +157,7 @@ test('a call question at these depths says who jammed, from where, and the stack
   for (const question of batch) {
     const text = JSON.stringify(question);
     assert.match(text, /the Cutoff, who moves all-in/);
-    assert.match(text, /9-handed table, 1 BB big-blind ante, every stack started the hand at 4 BB/);
+    assert.match(text, /9-handed, 1 BB ante, 4 BB stacks/);
   }
   DeterministicGTOEngine.clearChartRowCache();
 });
