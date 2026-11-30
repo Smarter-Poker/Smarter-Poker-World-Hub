@@ -494,19 +494,48 @@ export function runMonteCarloRegime(
     };
 }
 
-export function computeAnalyticalBreakEven() {
-    const meanHorseTarget = 105;
+/**
+ * Closed-form break-even points for the CURRENT rules (or the rules passed in).
+ *
+ * Tournament: F is the entry fee, D the rake one settled entry pays
+ * (tournamentEntryRake), P = F - D what each entry adds to the prize pool.
+ * H horses (treasury-funded seats) and U humans enter; humans are alpha times
+ * as likely as a horse to cash, so the horses' share of the pool is
+ * H / (H + alpha U). Treasury draw = F H - P (H + U) H / (H + alpha U);
+ * platform net = rake D (H + U) - draw.
+ *   treasury break-even: U >= D H / (P - F alpha)      (when P > F alpha)
+ *   platform break-even: U >= (P alpha - F) H / (D alpha) (0 when P alpha <= F)
+ * PvP: W = winner payout / stake (pvpMoney). Against a horse the treasury
+ * gains W - 1 when the horse wins and loses 1 when the human wins.
+ *   treasury delta = W - 1 - W w; platform delta = 1 - W w (adds the rake 2 - W).
+ *
+ * The first version fixed F = 10, P = 9 and W = 1.8 by hand. The break-even
+ * head-counts are scale-free, so they stayed right when the Nightly entry
+ * became 100 Diamonds (nightly@2), but every Diamond amount was a tenth of
+ * the real one. Everything now comes from the rules registry.
+ */
+export function computeAnalyticalBreakEven({
+    tournamentRules = currentRules('tournament.nightly'),
+    pvpRules = currentRules('pvp.standard'),
+    meanHorseTarget = 105,
+} = {}) {
+    const F = tournamentRules.rules.entry.fee;
+    const D = tournamentEntryRake(tournamentRules.rules, F);
+    const P = F - D;
+    const H = meanHorseTarget;
+    const stake = Math.max(...pvpRules.rules.stakes);
+    const W = pvpMoney(pvpRules.rules, stake).winnerPayout / stake;
+
     const tournament = [0.75, 1.0, 1.25, 1.5, 2.0].map((alpha) => {
         const platformBreakEvenHumans =
-            9 * alpha <= 10 ? 0 : Math.ceil(((9 * alpha - 10) / alpha) * meanHorseTarget);
+            P * alpha <= F ? 0 : Math.ceil(((P * alpha - F) / (D * alpha)) * H);
         const treasuryOnlyBreakEvenHumans =
-            9 - 10 * alpha > 0 ? Math.ceil(meanHorseTarget / (9 - 10 * alpha)) : null;
-        const drawAt = (U) =>
-            round2(10 * meanHorseTarget - (9 * (meanHorseTarget + U) * meanHorseTarget) / (meanHorseTarget + alpha * U));
-        const platAt = (U) => round2(-drawAt(U) + (meanHorseTarget + U));
+            P - F * alpha > 0 ? Math.ceil((D * H) / (P - F * alpha)) : null;
+        const drawAt = (U) => round2(F * H - (P * (H + U) * H) / (H + alpha * U));
+        const platAt = (U) => round2(-drawAt(U) + D * (H + U));
         return {
             humanSkillRatioAlpha: alpha,
-            meanHorseTarget,
+            meanHorseTarget: H,
             treasuryOnlyBreakEvenHumans,
             platformConsolidatedBreakEvenHumans: platformBreakEvenHumans,
             expectedDailyTreasuryDrawAt20Humans: drawAt(20),
@@ -518,19 +547,27 @@ export function computeAnalyticalBreakEven() {
 
     const pvp = [0.4, 0.4444, 0.5, 0.5556, 0.6, 0.65, 0.7].map((humanWinRate) => ({
         humanWinRate,
-        treasuryDeltaPer100Stake: round2((0.8 - 1.8 * humanWinRate) * 100),
-        platformDeltaPer100Stake: round2((1.0 - 1.8 * humanWinRate) * 100),
+        treasuryDeltaPer100Stake: round2((W - 1 - W * humanWinRate) * 100),
+        platformDeltaPer100Stake: round2((1 - W * humanWinRate) * 100),
         requiredHumanVsHumanShareForPlatformBreakEven:
-            humanWinRate <= 5 / 9
+            humanWinRate <= 1 / W
                 ? 0
-                : round2(((1.8 * humanWinRate - 1.0) / (1.8 * humanWinRate - 0.8)) * 100),
+                : round2(((W * humanWinRate - 1) / (W * humanWinRate - (W - 1))) * 100),
     }));
 
     return {
+        basis: {
+            tournamentRules: tournamentRules.id,
+            entryFee: F,
+            rakePerEntry: D,
+            poolPerEntry: P,
+            pvpRules: pvpRules.id,
+            pvpWinnerPayoutPerStake: W,
+        },
         tournament,
         pvp,
-        pvpTreasuryBreakEvenHumanWinRate: round2((4 / 9) * 100),
-        pvpPlatformBreakEvenHumanWinRate: round2((5 / 9) * 100),
+        pvpTreasuryBreakEvenHumanWinRate: round2(((W - 1) / W) * 100),
+        pvpPlatformBreakEvenHumanWinRate: round2((1 / W) * 100),
     };
 }
 

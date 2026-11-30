@@ -8,6 +8,7 @@ import {
     computeAnalyticalBreakEven,
     runFullEconomySimulation,
 } from '../src/lib/trivia/economySimulationMonteCarlo.mjs';
+import { currentRules, getRulesVersion, tournamentEntryRake } from '../src/lib/trivia/rules/index.mjs';
 
 const ROOT = process.cwd();
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -140,5 +141,24 @@ test('30/90-day live-config economy simulator conserves every trajectory and com
     assert.equal(be.pvpPlatformBreakEvenHumanWinRate, 55.56);
     const equalSkillTourn = be.tournament.find((row) => row.humanSkillRatioAlpha === 1.0);
     assert.equal(equalSkillTourn.platformConsolidatedBreakEvenHumans, 0);
-    assert.equal(equalSkillTourn.expectedDailyTreasuryDrawAt20Humans, 105);
+    // Equal skill: the treasury's draw is exactly the horses' rake, H x D, from the live rules.
+    const nightly = currentRules('tournament.nightly');
+    assert.equal(be.basis.tournamentRules, nightly.id);
+    assert.equal(be.basis.entryFee, nightly.rules.entry.fee);
+    assert.equal(be.basis.rakePerEntry, tournamentEntryRake(nightly.rules, nightly.rules.entry.fee));
+    assert.equal(equalSkillTourn.expectedDailyTreasuryDrawAt20Humans, 105 * be.basis.rakePerEntry);
+    // Under the 10-Diamond nightly@1 rules the closed form reproduces the first, hand-fixed model.
+    const v1 = computeAnalyticalBreakEven({ tournamentRules: getRulesVersion('tournament.nightly@1') });
+    assert.equal(v1.basis.entryFee, 10);
+    assert.equal(v1.tournament.find((row) => row.humanSkillRatioAlpha === 1.0).expectedDailyTreasuryDrawAt20Humans, 105);
+    assert.equal(v1.tournament.find((row) => row.humanSkillRatioAlpha === 1.5).platformConsolidatedBreakEvenHumans, 246);
+});
+
+test('the analytical break-even reads its money from the rules registry, never a hand-fixed fee', () => {
+    const src = read('src/lib/trivia/economySimulationMonteCarlo.mjs');
+    const body = src.slice(src.indexOf('export function computeAnalyticalBreakEven('), src.indexOf('export function runFullEconomySimulation('));
+    assert.match(body, /currentRules\('tournament\.nightly'\)/);
+    assert.match(body, /tournamentEntryRake\(/);
+    assert.match(body, /pvpMoney\(/);
+    assert.doesNotMatch(body, /\b(9|10) \* alpha|\b1\.8 \* humanWinRate|10 \* meanHorseTarget/, 'no hand-fixed fee, pool or payout');
 });
