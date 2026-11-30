@@ -115,7 +115,10 @@ test('mtt-016 deals every one of its new rows, and every answer is the chart\'s'
   const engine = engineOver(ROWS);
   const asked = new Map();
   const answers = { call: 0, all_in: 0, fold: 0 };
-  for (let round = 0; round < 12; round += 1) {
+  // The draw is random and a row with no fold left to ask is passed over when
+  // a fold is wanted, so keep dealing until every row has come up (bounded).
+  const wanted = CHIP_CHAIR_ROWS.length;
+  for (let round = 0; round < 400 && (round < 12 || asked.size < wanted); round += 1) {
     const batch = await quietly(() => engine.generateBatch({
       gameId: 'mtt-016', level: 1, count: 23, gameConfig: CONFIG, difficulty: 'standard', seenIds: [],
     }));
