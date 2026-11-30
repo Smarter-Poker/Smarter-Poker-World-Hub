@@ -334,10 +334,21 @@ def install(repository, revision, root, state, inputs, python,
     for name, blob in blobs.items():
         compile(blob, name, 'exec')
     # Validate all inputs before publishing code or changing a live pointer.
+    # CATALOG INPUTS COME FROM THE RELEASE (2026-11-29). They are repository
+    # data (data/<name> at this revision), read but never written by the
+    # collectors. The state copy used to win whenever it existed and was only
+    # ever written when missing, so the first install froze it: on 2026-11-29
+    # the PokerAtlas runtime was still reading the 2026-09-13 all-venues.json,
+    # which carried operator contact fields that main had removed on 11-11.
+    # The revision's own copy now wins, then the --inputs copy, and a state
+    # copy only when neither exists (an input the repository no longer has).
     static = {}
     for name in input_names:
-        source = state / name if (state / name).exists() else inputs / name
-        data = source.read_bytes()
+        try:
+            data = git('show', revision + ':data/' + name)
+        except subprocess.CalledProcessError:
+            source = inputs / name if (inputs / name).exists() else state / name
+            data = source.read_bytes()
         if not isinstance(json.loads(data), (dict, list)) or not json.loads(data):
             raise RuntimeFault('catalog_input_empty')
         static[name] = data
@@ -350,7 +361,7 @@ def install(repository, revision, root, state, inputs, python,
         atomic_write(root / 'credential-store.json', json_bytes({'root': str(store)}))
     state.mkdir(parents=True, exist_ok=True)
     for name, blob in static.items():
-        if not (state / name).exists():
+        if not (state / name).exists() or (state / name).read_bytes() != blob:
             atomic_write(state / name, blob)
     releases = root / 'releases'
     releases.mkdir(exist_ok=True)
