@@ -583,6 +583,12 @@
       "sha256": "68f3d006445690dcc6c7b7f54ccd974f2ead128c13db1ef84d96db617c5b3b98",
       "installedVersion": "20261130003701",
       "installedName": "trivia_question_bank_sourced_verified"
+    },
+    {
+      "path": "supabase/migrations/20261129214340_trivia_nightly_nov28_noshow_make_whole.sql",
+      "sha256": "31201c88e14a44027aa8a5bee3e4cf73d6e51ea980f12f2af85d596478586588",
+      "installedVersion": "20261129214340",
+      "installedName": "trivia_nightly_nov28_noshow_make_whole"
     }
   ]
 }
