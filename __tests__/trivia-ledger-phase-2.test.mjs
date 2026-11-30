@@ -84,7 +84,11 @@ test('the rules registry has one current version per rules key and canonical, in
     assert.equal(canonicalJson({ b: 1, a: [true, null, 'x'] }), '{"a":[true,null,"x"],"b":1}');
     assert.throws(() => canonicalJson({ rate: 0.1 }), /integers only/);
     assert.equal(currentRules('pvp.standard').provisional, false);
-    assert.equal(currentRules('tournament.nightly').provisional, true, 'nightly tournament economics stay provisional until approved');
+    // Owner direction 2026-11-29 approved the Nightly economics as
+    // tournament.nightly@2 (100-Diamond entry, provisional false); @1 stays for history.
+    assert.equal(CURRENT_RULES['tournament.nightly'], 'tournament.nightly@2');
+    assert.equal(currentRules('tournament.nightly').provisional, false, 'the owner approved tournament.nightly@2');
+    assert.equal(currentRules('tournament.nightly').rules.entry.fee, 100);
 });
 
 test('the migration seed is exactly the output of the rules generator', () => {
@@ -146,10 +150,13 @@ test('PvP v1 follows the competitive contract and a settled pot conserves every 
     assert.equal(pvpMoney(rules, 11), null, 'an unlisted stake has no price');
 });
 
-test('nightly tournament v1 (provisional) splits any pool without creating or losing a diamond', () => {
+test('nightly tournament (@1 history, @2 current) splits any pool without creating or losing a diamond', () => {
+    const v1 = TRIVIA_RULE_VERSIONS.find(v => v.id === 'tournament.nightly@1').rules;
+    assert.equal(v1.entry.fee, 10);
+    assert.equal(tournamentEntryRake(v1, v1.entry.fee), 1);
     const rules = currentRules('tournament.nightly').rules;
-    assert.equal(rules.entry.fee, 10);
-    assert.equal(tournamentEntryRake(rules, rules.entry.fee), 1);
+    assert.equal(rules.entry.fee, 100);
+    assert.equal(tournamentEntryRake(rules, rules.entry.fee), 10, '10% of a 100-Diamond entry');
     assert.equal(tournamentEntryRake(rules, 0), 0);
     const bp = rules.prizes.tiers.reduce((sum, t) => sum + t.bp, 0);
     assert.equal(bp, 10000, 'prize tiers pay out the whole final prize pool');

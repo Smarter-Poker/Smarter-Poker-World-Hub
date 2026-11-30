@@ -20,6 +20,15 @@
  *   dedicated categories and explicit shares for multi-category modes.
  *   Survival draws 200/run from the WHOLE pool => 200 x 60 = 12,000 usable.
  *   Headroom multiplier covers audit attrition (rows demoted below qs 6).
+ *   "usable" is the SERVABLE pool (trivia_eligible_question_pool_v1, the view
+ *   the v3 engine selects from), not raw trivia_questions rows.
+ *
+ * DAILY ROSTER
+ *   The v3 Daily is a roster snapshot trivia_start_solo_session_v3 builds on
+ *   the first start of each Chicago day (trivia_build_roster_v1 scope 'daily',
+ *   profile solo.daily/roster@1). Nothing reads trivia_questions.daily_date.
+ *   The check is therefore: today's snapshot exists with its full count, or the
+ *   servable pool for the daily mode can still build it.
  *
  * GET /api/cron/trivia-pool-guard        (admin/cron secret required)
  * ═══════════════════════════════════════════════════════════════════════════
@@ -32,6 +41,7 @@ import {
     getPoolDepthReport,
     NO_REPEAT_WINDOW_DAYS,
     DEFAULT_QUALITY_FLOOR,
+    SERVABLE_POOL_SOURCE,
 } from '../../../src/lib/triviaQuestionLoader';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
@@ -145,18 +155,43 @@ const SURVIVAL_QUESTIONS_PER_RUN = 200;
 /** Audit attrition headroom — the audit demotes a slice of every category. */
 const DEPTH_HEADROOM = 1.25;
 
+/** The v3 Daily roster profile (trivia_start_solo_session_v3: 'solo.' || mode || '/roster@1'). */
+export const DAILY_ROSTER_PROFILE_ID = 'solo.daily/roster@1';
+
 /**
- * Daily roster TAGGING size per category, written by /api/cron/generate-trivia.
- * FIX(roster-cut): was 20 (the per-player consumption number). generate-trivia
- * now tags only ROSTER_TAG_PER_CATEGORY = 3 rows/category/day (1 served slot
- * — the daily endpoint serves slice(0, 10) across 10 categories — plus 2
- * demotion-headroom slots). Left at 20, this watchdog's rosterComplete check
- * could never pass and the guard would report unhealthy forever. The 20/day
- * per-player DEMAND model is untouched: it lives in CATEGORY_DAILY_DEMAND
- * above and still drives the depth math. Keep in sync with
- * ROSTER_TAG_PER_CATEGORY in pages/api/cron/generate-trivia.js.
+ * Can today's v3 Daily be served? Reads today's roster snapshot; if the first
+ * player has not started it yet, checks that the servable pool for the daily
+ * mode holds at least one full roster (the Daily snapshot has no player
+ * history, so the 60-day exclusion does not shrink it).
  */
-const ROSTER_TAG_PER_CATEGORY = 3;
+export async function checkV3DailyRoster(supabase, today) {
+    const out = { profileId: DAILY_ROSTER_PROFILE_ID, questionCount: null, snapshotToday: false,
+        snapshotQuestionCount: null, servableForDaily: null, servable: false, error: null };
+    try {
+        const [{ data: profile, error: profileErr }, { data: snap, error: snapErr }, { count, error: countErr }] = await Promise.all([
+            supabase.from('trivia_roster_profiles').select('question_count')
+                .eq('profile_id', DAILY_ROSTER_PROFILE_ID).maybeSingle(),
+            supabase.from('trivia_roster_snapshots').select('question_count')
+                .eq('scope_kind', 'daily').eq('scope_id', today).eq('profile_id', DAILY_ROSTER_PROFILE_ID)
+                .order('created_at', { ascending: false }).limit(1).maybeSingle(),
+            supabase.from(SERVABLE_POOL_SOURCE).select('question_id', { count: 'exact', head: true })
+                .contains('modes', ['daily']),
+        ]);
+        const err = profileErr || snapErr || countErr;
+        if (err) throw new Error(err.message || 'daily roster check failed');
+        if (!profile) throw new Error(`roster profile ${DAILY_ROSTER_PROFILE_ID} missing`);
+        out.questionCount = Number(profile.question_count) || 0;
+        out.snapshotToday = Boolean(snap);
+        out.snapshotQuestionCount = snap ? Number(snap.question_count) || 0 : null;
+        out.servableForDaily = count || 0;
+        out.servable = out.questionCount > 0 && (out.snapshotToday
+            ? out.snapshotQuestionCount >= out.questionCount
+            : out.servableForDaily >= out.questionCount);
+    } catch (e) {
+        out.error = String(e?.message || e).slice(0, 200);
+    }
+    return out;
+}
 
 function getSupabase() {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -178,38 +213,27 @@ async function handler(req, res) {
 
         const rows = await Promise.all(ids.map(async (id) => {
             const perDay = CATEGORY_DAILY_DEMAND[id];
-            const [report, rosterCount] = await Promise.all([
-                getPoolDepthReport(supabase, {
-                    category: id,
-                    minQuality: DEFAULT_QUALITY_FLOOR,
-                    questionsPerDay: perDay,
-                    windowDays: NO_REPEAT_WINDOW_DAYS,
-                }),
-                supabase
-                    .from('trivia_questions')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('category', id)
-                    .eq('daily_date', today)
-                    .gte('quality_score', DEFAULT_QUALITY_FLOOR)
-                    .then(({ count }) => count || 0),
-            ]);
+            const report = await getPoolDepthReport(supabase, {
+                category: id,
+                minQuality: DEFAULT_QUALITY_FLOOR,
+                questionsPerDay: perDay,
+                windowDays: NO_REPEAT_WINDOW_DAYS,
+            });
             const recommended = Math.ceil(report.required * DEPTH_HEADROOM);
             return [id, {
                 name: CATEGORY_NAMES[id] || id,
                 questionsPerDay: perDay,
                 total: report.total,
                 usable: report.usable,
-                belowFloor: report.total - report.usable,
+                // Raw rows that are not servable (unverified, quarantined, below floor).
+                belowFloor: Math.max(0, report.total - report.usable),
                 required: report.required,
                 recommendedWithHeadroom: recommended,
                 shortfall: report.shortfall,
                 shortfallWithHeadroom: Math.max(0, recommended - report.usable),
                 daysOfCoverage: report.daysOfCoverage,
                 meetsGuarantee: report.meetsGuarantee,
-                rosterToday: rosterCount,
-                // FIX(roster-cut): compare against the tagging size (3), not
-                // the per-player demand model (20).
-                rosterComplete: rosterCount >= ROSTER_TAG_PER_CATEGORY,
+                ...(report.error ? { error: report.error } : {}),
             }];
         }));
 
@@ -221,17 +245,20 @@ async function handler(req, res) {
             windowDays: NO_REPEAT_WINDOW_DAYS,
         });
 
+        const daily = await checkV3DailyRoster(supabase, today);
+
         const below = Object.entries(categories).filter(([, c]) => !c.meetsGuarantee);
-        const rosterGaps = Object.entries(categories).filter(([, c]) => !c.rosterComplete);
         const totalShortfall = Object.values(categories).reduce((s, c) => s + c.shortfall, 0);
         const totalShortfallWithHeadroom = Object.values(categories)
             .reduce((s, c) => s + c.shortfallWithHeadroom, 0);
 
         const actions = [];
+        // Only verified, curated questions become servable, so the only fix is
+        // the verified generator. Unverified seed scripts cannot close a gap.
         for (const [id, c] of below) {
             actions.push(
-                `node scripts/trivia-grok-seed.js --live --category=${id} --target=${c.recommendedWithHeadroom} ` +
-                `(short ${c.shortfall} usable of ${c.required})`
+                `${id}: short ${c.shortfall} servable of ${c.required} (target ${c.recommendedWithHeadroom} with headroom) - ` +
+                'the verified generator (/api/cron/generate-trivia) must add servable questions'
             );
         }
         if (!survivalReport.meetsGuarantee) {
@@ -240,14 +267,14 @@ async function handler(req, res) {
                 `(short ${survivalReport.shortfall}).`
             );
         }
-        if (rosterGaps.length > 0) {
-            actions.push(
-                `Daily roster incomplete for ${today} in: ${rosterGaps.map(([id]) => id).join(', ')} - ` +
-                'invoke /api/cron/generate-trivia?rosterOnly=1'
-            );
+        if (!daily.servable) {
+            actions.push(daily.error
+                ? `Daily roster check failed for ${today}: ${daily.error}`
+                : `The v3 Daily for ${today} cannot be built: ${daily.servableForDaily} servable daily questions ` +
+                  `for a ${daily.questionCount}-question roster.`);
         }
 
-        const healthy = below.length === 0 && survivalReport.meetsGuarantee && rosterGaps.length === 0;
+        const healthy = below.length === 0 && survivalReport.meetsGuarantee && daily.servable;
 
         if (!healthy) {
             console.warn(
@@ -267,6 +294,7 @@ async function handler(req, res) {
             qualityFloor: DEFAULT_QUALITY_FLOOR,
             headroomMultiplier: DEPTH_HEADROOM,
             categories,
+            daily,
             survival: {
                 questionsPerRun: SURVIVAL_QUESTIONS_PER_RUN,
                 required: survivalReport.required,

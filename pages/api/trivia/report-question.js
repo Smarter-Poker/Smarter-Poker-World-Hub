@@ -91,6 +91,11 @@ export default async function handler(req, res) {
     if (!result || result.success !== true) {
       const code = result?.error || 'report_rejected';
       if (code === 'question_not_found') return res.status(404).json({ error: 'Question not found' });
+      // trivia_submit_question_report_v2 refuses a supplied session that
+      // belongs to someone else, or that does not exist. Those are an
+      // authorization refusal and a missing resource, not a malformed body.
+      if (code === 'not_your_session') return res.status(403).json({ error: code, code });
+      if (code === 'session_not_found') return res.status(404).json({ error: code, code });
       if (code === 'daily_report_limit' || code === 'open_report_limit') {
         return res.status(429).json({ error: `Report limit reached (${code}). Try again tomorrow.`, code });
       }

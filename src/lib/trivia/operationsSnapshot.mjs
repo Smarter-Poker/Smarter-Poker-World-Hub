@@ -8,7 +8,6 @@
  */
 
 import {
-    isFreeLegacyFallbackEnabled,
     isShadowSelectorEnabled,
     isSoloEngineV3Enabled,
 } from './phase3Engine.mjs';
@@ -213,7 +212,6 @@ export function parseSupportLookupRequest(query) {
 export function triviaOperationsControls(env = {}) {
     return {
         solo_engine_v3: isSoloEngineV3Enabled(env),
-        free_legacy_fallback: isFreeLegacyFallbackEnabled(env),
         shadow_selector: isShadowSelectorEnabled(env),
         pvp_routes_and_engine: isTriviaPvpReleased(env),
         pvp_horses: areTriviaPvpHorsesReleased(env),

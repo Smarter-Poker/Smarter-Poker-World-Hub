@@ -84,9 +84,6 @@ import {
 } from '../../../src/lib/trivia/awardResponsePolicy.mjs';
 import {
     ELIGIBLE_SERVING_SOURCE,
-    FREE_FALLBACK_SOURCE,
-    FREE_MODES,
-    isFreeLegacyFallbackEnabled,
     isShadowSelectorEnabled,
     isSoloEngineV3Enabled,
     toSoloStartResponse,
@@ -1082,26 +1079,9 @@ export default async function handler(req, res) {
                 source: ELIGIBLE_SERVING_SOURCE,
                 mode,
             });
-            // Paid modes never fall back: an insufficient verified pool fails closed
-            // below (503). Only free modes may top up from the relaxed pool, and only
-            // behind TRIVIA_FREE_LEGACY_FALLBACK_ENABLED.
-            if (FREE_MODES.has(mode) && isFreeLegacyFallbackEnabled(process.env)) {
-                const eligibleIds = new Set(pool.map(q => q && q.id));
-                const relaxed = await fetchRandomQuestionPool(sb, {
-                    category: categories,
-                    difficulty: diff,
-                    pageSize: Math.max(200, wanted * 5),
-                    minQuality: DEFAULT_QUALITY_FLOOR,
-                    excludeIds,
-                    want: wanted,
-                    attempts: 2,
-                    withoutAnswers: true,
-                    source: FREE_FALLBACK_SOURCE,
-                    mode,
-                });
-                for (const q of relaxed) if (q && !eligibleIds.has(q.id)) pool.push(q);
-            }
-
+            // Every mode, free or paid, draws only from the verified serving
+            // source. An insufficient pool fails closed below (503); there is
+            // no relaxed top-up pool any more.
             const ordered = filterAndShuffle(pool, excludeIds, wanted, {
                 minQualityScore: DEFAULT_QUALITY_FLOOR,
             });
@@ -1144,9 +1124,10 @@ export default async function handler(req, res) {
         if (insertErr || created?.success === false) {
             console.warn('[trivia session-start] atomic session create failed:', insertErr?.message || created?.error || insertErr);
             const error = created?.error || 'session_create_failed';
-            const status = error === 'insufficient_diamonds' ? 402
-                : error.startsWith('invalid_survival') || error === 'survival_continuation_used' ? 409
-                : 500;
+            // Same statuses as the v3 path: survival_complete,
+            // survival_level_not_passed and session_id_conflict are 409
+            // refusals of a valid request, not server faults.
+            const status = error.startsWith('invalid_survival') ? 409 : v3ErrorStatus(error);
             return res.status(status).json({ success: false, error });
         }
         const sessionReceipt = validateTriviaSessionCreationReceipt(created, { mode });
