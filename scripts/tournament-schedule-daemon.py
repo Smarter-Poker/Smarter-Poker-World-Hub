@@ -2942,8 +2942,25 @@ def _name_tokens(name:str) -> set:
     # Numeric venue names such as Casino 99 carry their distinguishing identity
     # in a short number. Keep that complete token without accepting generic
     # words, substrings, one-character noise, or dropping the state/URL checks.
-    return {w for w in re.sub(r"[^a-z0-9 ]"," ",(name or "").lower()).split()
+    # Apostrophes are removed, not turned into spaces: "Binion's" must read as
+    # "binions", the way the catalog spells it, not "binion" plus a dropped
+    # "s" (Binion's and Cadillac Jack's failed identity every day until
+    # 2026-11-29).
+    text = re.sub(r"['\u2018\u2019`]", "", (name or "").lower())
+    return {w for w in re.sub(r"[^a-z0-9 ]"," ",text).split()
             if len(w) >= 3 or (w.isdigit() and len(w) >= 2)} - MATCH_STOP_WORDS
+
+
+def _place_tokens(place: str) -> set:
+    """Words of a city name, for comparing a room's city with a page's."""
+    text = re.sub(r"['\u2018\u2019`.]", "", (place or "").lower())
+    return {w for w in re.sub(r"[^a-z0-9 ]", " ", text).split() if w}
+
+
+def same_city(expected: str, candidate: str) -> bool:
+    """True when one city's words contain the other's ("Dania" / "Dania Beach")."""
+    mine, theirs = _place_tokens(expected), _place_tokens(candidate)
+    return bool(mine and theirs and (mine <= theirs or theirs <= mine))
 
 
 def normalized_venue_key(name: str) -> str:
@@ -2979,7 +2996,8 @@ def event_source_states(text: str) -> set[str]:
     return found
 
 
-def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str) -> tuple:
+def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str,
+                                  city: str = "", configured: bool = False) -> tuple:
     """Return ``(matches, external_origins, reason)`` for a PA room page.
 
     A matching state and one generic word are not enough.  That legacy rule
@@ -2987,16 +3005,26 @@ def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str) -
     real schedules to the wrong room.  PokerAtlas JSON-LD must carry the
     expected state, and a candidate-local room name/title must cover at least
     75% of the venue's significant identity tokens (two tokens when available).
+
+    ``configured`` marks the room's own stored PokerAtlas URL rather than a
+    guessed slug. Such a page may also prove itself by place: its JSON-LD
+    address is in the room's state AND city. Seven rooms whose names are only
+    common words (The Casino, Poker 1, The D, Mr. B's Poker Room ...) and
+    rooms PokerAtlas lists under a shorter name (Peppermill Resort Spa Casino
+    as "Peppermill Casino") were refused on their own stored page every day
+    and served no tournaments. A guessed slug never gets this route, and a
+    stored page in another city is still refused.
     """
 
     expected_state = normalize_state(state)
     expected_tokens = _name_tokens(venue_name)
     if not expected_state:
         return False, [], "venue_state_unverified"
-    if not expected_tokens:
+    if not expected_tokens and not (configured and city):
         return False, [], "venue_name_has_no_identity_tokens"
 
     matching_state_names = []
+    matching_state_cities = []
     external_origins = []
 
     def walk(value):
@@ -3033,9 +3061,27 @@ def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str) -
             candidate_name = str(entity.get("name") or "").strip()
             if candidate_name:
                 matching_state_names.append(candidate_name)
+            locality = str(address.get("addressLocality") or "").strip()
+            if locality:
+                matching_state_cities.append(locality)
 
     if not matching_state_names:
         return False, list(dict.fromkeys(external_origins)), "json_ld_state_or_name_missing"
+
+    if configured and city and any(same_city(city, locality) for locality in matching_state_cities):
+        # Place alone cannot tell two rooms in one city apart (Rivers and
+        # Harrah's, Philadelphia), so the names must not contradict: either
+        # the room's name has no distinctive word at all, or one of its words
+        # other than the city appears in the page's room name.
+        city_words = _place_tokens(city)
+        distinctive = expected_tokens - city_words
+        if not distinctive or any(
+            distinctive & (_name_tokens(candidate) - city_words)
+            for candidate in matching_state_names
+        ):
+            return True, list(dict.fromkeys(external_origins)), "matched_configured_place"
+    if not expected_tokens:
+        return False, list(dict.fromkeys(external_origins)), "venue_name_has_no_identity_tokens"
 
     title_match = re.search(r"<title[^>]*>(.*?)</title>", html_text, re.I | re.DOTALL)
     if title_match:
@@ -3282,7 +3328,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 continue
 
             identity_ok, external_origins, identity_reason = pokeratlas_room_page_identity(
-                html, name, state,
+                html, name, state, city=str(venue.get("city") or ""), configured=configured,
             )
             if not identity_ok:
                 if configured:

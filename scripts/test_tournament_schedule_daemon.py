@@ -156,6 +156,49 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         self.assertFalse(matched)
         self.assertEqual(reason, "room_name_identity_mismatch")
 
+    @staticmethod
+    def _pa_place_page(name: str, state: str, city: str) -> str:
+        entity = {"@type": "Casino", "name": name,
+                  "address": {"addressRegion": state, "addressLocality": city}}
+        return (f"<html><head><title>{name} {city}, {state} Poker Tournaments</title></head>"
+                f"<body><h1>{name}</h1><script type=\"application/ld+json\">{json.dumps(entity)}"
+                "</script></body></html>")
+
+    def test_apostrophes_do_not_split_a_room_name(self):
+        # Binion's and Cadillac Jack's failed identity every day until 2026-11-29.
+        self.assertEqual(DAEMON._name_tokens("Binion’s"), DAEMON._name_tokens("Binions"))
+        matched, _o, _r = DAEMON.pokeratlas_room_page_identity(
+            self._pa_place_page("Cadillac Jack's", "SD", "Deadwood"), "Cadillac Jacks", "SD")
+        self.assertTrue(matched)
+
+    def test_a_stored_page_can_prove_itself_by_place(self):
+        page = self._pa_place_page("Peppermill Casino", "NV", "Reno")
+        self.assertEqual(
+            (True, "matched_configured_place"),
+            DAEMON.pokeratlas_room_page_identity(page, "Peppermill Resort Spa Casino", "NV",
+                                                 city="Reno", configured=True)[::2])
+        # The same page is not enough for a guessed slug.
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            page, "Peppermill Resort Spa Casino", "NV", city="Reno")[0])
+
+    def test_a_room_named_only_in_common_words_proves_itself_by_place(self):
+        page = self._pa_place_page("The Casino at Dania Beach", "FL", "Dania Beach")
+        self.assertTrue(DAEMON.pokeratlas_room_page_identity(
+            page, "The Casino", "FL", city="Dania", configured=True)[0])
+        self.assertEqual(
+            "venue_name_has_no_identity_tokens",
+            DAEMON.pokeratlas_room_page_identity(page, "The Casino", "FL", city="Dania")[2])
+
+    def test_place_never_admits_another_city_or_a_contradicting_name(self):
+        # Gray Wolf Peak Casino's stored URL points at a room in Eureka.
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            self._pa_place_page("93 Casino & Liquor", "MT", "Eureka"),
+            "Gray Wolf Peak Casino", "MT", city="Missoula", configured=True)[0])
+        # Two rooms in one city: the shared city word is not identity.
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            self._pa_place_page("Rivers Casino Philadelphia", "PA", "Philadelphia"),
+            "Harrahs Philadelphia", "PA", city="Philadelphia", configured=True)[0])
+
     def test_pokeratlas_identity_rejects_cross_state_room(self):
         matched, _origins, reason = DAEMON.pokeratlas_room_page_identity(
             self._pa_page("Bellagio", "NV"), "Del Lago Resort", "NY",
