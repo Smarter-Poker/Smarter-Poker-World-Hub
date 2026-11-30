@@ -62,10 +62,10 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 467;
+export const VERIFIED_LISTED_VENUES = 465;
 
 /** Date (UTC) the snapshot was read. */
-export const VENUE_COUNT_VERIFIED_AT = '2026-11-29';
+export const VENUE_COUNT_VERIFIED_AT = '2026-11-30';
 
 /**
  * The public floor rule: a claim rounds DOWN, so it can never exceed the data.
@@ -113,9 +113,9 @@ export const VERIFIED_VENUE_COUNT = 69;
  */
 export const LISTED_VENUES_BY_STATE = Object.freeze({
   AR: 1, AZ: 7, CA: 62, CO: 4, CT: 1, DE: 3, FL: 31, GA: 1, IA: 2, IL: 13,
-  IN: 7, KS: 1, KY: 1, LA: 9, MA: 2, MD: 4, ME: 1, MI: 30, MN: 7, MO: 2,
-  MS: 6, MT: 12, NC: 5, ND: 2, NH: 11, NJ: 4, NM: 4, NV: 33, NY: 7, OH: 13,
-  OK: 9, OR: 21, PA: 11, RI: 1, SD: 4, TX: 87, VA: 5, WA: 35, WI: 4, WV: 4,
+  IN: 7, KS: 1, KY: 1, LA: 9, MA: 2, MD: 4, ME: 1, MI: 29, MN: 7, MO: 2,
+  MS: 6, MT: 12, NC: 5, ND: 2, NH: 11, NJ: 4, NM: 4, NV: 32, NY: 7, OH: 14,
+  OK: 9, OR: 21, PA: 11, RI: 1, SD: 4, TX: 87, VA: 5, WA: 35, WI: 4, WV: 3,
 });
 
 /** Listed rows whose state is not a US state code. */
