@@ -649,6 +649,12 @@
       "sha256": "ec42d66b46bd787781c72fca6785c51ac5c62774c0af2550ecb71c5d1ac22e69",
       "installedVersion": "20261130041730",
       "installedName": "trivia_nightly_reminder_lead_is_three_minutes"
+    },
+    {
+      "path": "supabase/migrations/20261130042056_trivia_eligibility_view_explicit_access.sql",
+      "sha256": "aa666ab1c122916f0f1f917bcf1846d25f24a6ab4d62745f5baf1a0cfef76b9c",
+      "installedVersion": "20261130042056",
+      "installedName": "trivia_eligibility_view_explicit_access"
     }
   ]
 }
