@@ -1190,6 +1190,7 @@ async function recordRefillReviews(supabase, rows, deadline) {
         const { data, error } = await supabase
             .from('trivia_question_curation')
             .select('question_id, current_revision_id')
+            // in-list: bounded to 100 ids per call (rows.slice(i, i + 100) above)
             .in('question_id', ids);
         if (error) {
             console.warn('[GenerateTrivia] refill curation read failed:', error.message);
