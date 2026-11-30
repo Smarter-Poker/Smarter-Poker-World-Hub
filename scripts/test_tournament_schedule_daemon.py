@@ -2507,6 +2507,11 @@ class CollectorRootCauseTests(unittest.TestCase):
         self.assertFalse(DAEMON.pokeratlas_read_is_complete(page, **kwargs))
         self.assertFalse(DAEMON.pokeratlas_read_is_complete(
             full, schedule_rows=0, calendar_rows=0, fallback_rows=4, confirmed_empty=False))
+        # Parser silence, or weekly blocks the parser did not read, is never complete.
+        self.assertFalse(DAEMON.pokeratlas_read_is_complete(
+            full, schedule_rows=0, calendar_rows=0, fallback_rows=0, confirmed_empty=False))
+        self.assertFalse(DAEMON.pokeratlas_read_is_complete(
+            full, schedule_rows=0, calendar_rows=3, fallback_rows=0, confirmed_empty=False))
 
     # ── (a) one venue is one schedule whatever it is called ────────────────
     def test_renamed_venue_rows_collapse_on_venue_id(self):

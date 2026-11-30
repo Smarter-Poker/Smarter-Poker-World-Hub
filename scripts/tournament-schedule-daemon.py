@@ -2790,9 +2790,11 @@ def pokeratlas_read_is_complete(html_text: str, *, schedule_rows: int, calendar_
     """
     if confirmed_empty and not (schedule_rows or calendar_rows or fallback_rows):
         return True
-    if fallback_rows:
-        return False
+    if fallback_rows or not (schedule_rows or calendar_rows):
+        return False   # a fallback guess, or parser silence, proves nothing
     page = str(html_text or "")
+    if pokeratlas_schedule_shape(page).get("schedule_blocks") and not schedule_rows:
+        return False   # the weekly blocks are there but were not read
     return (
         pokeratlas_schedule_section(page) is not None
         and bool(_pa_calendar_sections(page))
