@@ -430,16 +430,8 @@ test('(9) the shared shape check accepts a live non-v4 question id and still ref
 // isUuidShape. Two of them check QUESTION ids and still refuse the non-v4
 // rows: awardResponsePolicy.mjs (validateTriviaSessionRoster) and
 // operationsSnapshot.mjs ('question' operator targets).
-const STRICT_PATTERN_NOT_YET_MIGRATED = new Set([
-    'src/lib/trivia/awardResponsePolicy.mjs',
-    'src/lib/trivia/highScoreProjectionPolicy.mjs',
-    'src/lib/trivia/integrityAndElo.mjs',
-    'src/lib/trivia/operationsSnapshot.mjs',
-    'src/lib/trivia/paidSkipPolicy.mjs',
-    'src/lib/trivia/pvpSettlementPolicy.mjs',
-    'src/lib/trivia/settlementReceiptPolicy.mjs',
-    'src/lib/trivia/solverEvPolicy.mjs',
-]);
+// Empty since all eight policy modules moved to the shared shape (2026-11-30).
+const STRICT_PATTERN_NOT_YET_MIGRATED = new Set([]);
 
 test('(9) the strict RFC-4122 pattern never returns to the trivia tree', () => {
     const STRICT = /\[1-5\]\[0-9a-f\]\{3\}-\[89ab\]/i;
