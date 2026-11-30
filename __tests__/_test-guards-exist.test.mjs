@@ -1064,6 +1064,7 @@ import './trivia-nightly-autoplay.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
 import './trivia-verified-math-questions.test.mjs';
 import './trivia-no-repeat-policy.test.mjs';
+import './trivia-integrity-guards-2026-11-30.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
 import './store-header-art-manifest.test.mjs';
