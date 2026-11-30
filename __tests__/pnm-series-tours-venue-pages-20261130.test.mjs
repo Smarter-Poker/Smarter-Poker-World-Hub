@@ -428,6 +428,8 @@ test('tour pages show database stops first with the year, past ones marked; the 
   assert.doesNotMatch(page, /registryEntry\.stops_2026\.slice\(0, 40\)\.map/, 'the undated, unfiltered bundle is no longer the schedule');
   assert.doesNotMatch(page, /new Date\(\)\.getFullYear\(\)\} Tour Stops/);
   assert.match(read('src/components/seo/TourPageSummary.js'), /stop\.timing === 'past' \? ' \(Past\)'/);
+  assert.match(read('src/components/seo/TourPageSummary.js'), /tourFaqs\(\{ code, name, stops: stopList\.filter\(\(stop\) => stop\.timing !== 'past'\) \}\)/,
+    'the visible FAQ counts upcoming stops, as the FAQPage graph does');
 });
 
 test('the bundled registry dates every stop it can, LIPS is not a charity, and no year is hard-wired', () => {
