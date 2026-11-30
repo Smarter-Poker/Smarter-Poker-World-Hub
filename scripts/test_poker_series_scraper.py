@@ -986,7 +986,7 @@ class SeriesEventYearTests(unittest.TestCase):
         )
 
     def test_the_listing_window_decides_the_year_even_for_a_reused_old_slug(self):
-        # PokerAtlas reuses the Venetian's 2017 slug for the current edition.
+        # The year in a slug says nothing about the edition; the window does.
         rows = self._rows(
             "pa_new-years-extravaganza-venetian-las-vegas-2017",
             window=("2026-12-30", "2027-01-04"),
@@ -1008,6 +1008,132 @@ class SeriesEventYearTests(unittest.TestCase):
         self.assertEqual("2026-03-25", scraper.series_event_date("Mar", "25", 2026))
         self.assertEqual("2026-11-30", scraper.series_event_date("Nov", "30", 2026, (None, None), "2026-11-29"))
         self.assertIsNone(scraper.series_event_date("Feb", "30", 2026))
+
+
+class SeriesPageHeaderTests(unittest.TestCase):
+    """2026-11-29: the Venetian's New Year's Extravaganza 2027 was stored as
+    running 2027-01-01 to 2027-12-31, its December events a year late, and the
+    run that should have fixed it read its year window from that same wrong
+    row. Every PokerAtlas-collected series was also stored without its room,
+    city or state. The series page's own header carries all four."""
+
+    UID = "pa_new-years-extravaganza-2027-venetian-las-vegas-2026"
+    SLUG = UID[3:]
+
+    def _page(self, header_dates="Dec 24 - Jan 10, 2027", location="Las Vegas, NV"):
+        return f"""
+        <html><head>
+          <link rel="canonical" href="https://www.pokeratlas.com/poker-tournament-series/{self.SLUG}">
+          <title>New Year's Extravaganza 2027 Tournament Schedule and Information - PokerAtlas</title>
+        </head><body><header>
+          <h1>New Year's Extravaganza 2027</h1>
+          <div class="date">{header_dates}</div>
+
+          <div class="address">
+            <span class="name"><a href="/poker-room/venetian-las-vegas">Venetian Las Vegas</a></span>
+            <span class="location">{location}</span>
+          </div>
+        </header>
+        <ol>
+          <li class="panel tournament-item one-time"><span class="month">Dec</span><span class="day">24</span>
+            <span class="hour">11:00am</span><span class="detail name">NYE 2027 #01 $400 NLH (1Day)</span>
+            <div class="buy-in">$400</div><div class="type">NL Holdem</div></li>
+          <li class="panel tournament-item one-time"><span class="month">Dec</span><span class="day">31</span>
+            <span class="hour">11:00am</span><span class="detail name">NYE 2027 #12 $600 NLH Deepstack</span>
+            <div class="buy-in">$600</div><div class="type">NL Holdem</div></li>
+          <li class="panel tournament-item one-time"><span class="month">Jan</span><span class="day">10</span>
+            <span class="hour">12:00pm</span><span class="detail name">NYE 2027 #32 $200 NLH Bounty (1Day)</span>
+            <div class="buy-in">$200</div><div class="type">NL Holdem</div></li>
+        </ol></body></html>
+        """
+
+    def test_header_gives_the_dated_window_and_the_room(self):
+        self.assertEqual(
+            {
+                "start_date": "2026-12-24", "end_date": "2027-01-10",
+                "venue_name": "Venetian Las Vegas", "city": "Las Vegas", "state": "NV",
+            },
+            scraper.parse_pa_series_page_header(self._page()),
+        )
+
+    def test_header_reads_a_canadian_province_and_an_unreadable_range(self):
+        header = scraper.parse_pa_series_page_header(
+            self._page(header_dates="Sometime soon", location="Kelowna, BC"),
+        )
+        self.assertEqual({"venue_name": "Venetian Las Vegas", "city": "Kelowna", "state": "BC"}, header)
+        self.assertEqual({}, scraper.parse_pa_series_page_header("<div class='date'>Dec 1</div>"))
+
+    def test_window_choice(self):
+        page = {"start_date": "2026-12-24", "end_date": "2027-01-10"}
+        choose = scraper.pa_page_window_for_series
+        self.assertEqual(
+            ("2026-12-24", "2027-01-10", "page_window"),
+            choose({"start_date": "2027-01-01", "end_date": "2027-12-31"}, page),
+        )
+        self.assertEqual(("2026-12-24", "2027-01-10", "page_window"), choose({}, page))
+        self.assertEqual(
+            ("2026-03-01", "2026-03-09", "page_window_disjoint"),
+            choose({"start_date": "2026-03-01", "end_date": "2026-03-09"}, page),
+        )
+        self.assertEqual(
+            ("2026-12-26", "2027-01-10", "no_page_window"),
+            choose({"start_date": "2026-12-26", "end_date": "2027-01-10"}, {}),
+        )
+
+    def _scrape(self, stored):
+        page = self._page()
+        with (
+            mock.patch.object(scraper, "fetch_with_retry",
+                              return_value=(page, 200, page.encode(), "c" * 64)),
+            mock.patch.object(scraper, "_try_cardplayer", return_value=[]),
+            mock.patch.object(scraper, "_try_bravo_venue", return_value=[]),
+            mock.patch.object(scraper, "save_evidence", return_value="evidence.json"),
+            mock.patch.object(scraper, "log"),
+        ):
+            return scraper.scrape_series(
+                {"id": self.UID, "name": "New Year's Extravaganza 2027", **stored},
+                object(), "00000000-0000-0000-0000-000000000001",
+            )
+
+    def test_a_wrong_stored_window_is_corrected_from_the_page_not_kept(self):
+        result = self._scrape({"start_date": "2027-01-01", "end_date": "2027-12-31"})
+        self.assertTrue(result["found"], result["flags"])
+        self.assertEqual(
+            ["2026-12-24", "2026-12-31", "2027-01-10"],
+            sorted(row["start_date"] for row in result["events"]),
+        )
+        parent = build_series_parent_record(result, "00000000-0000-0000-0000-000000000001")
+        self.assertEqual(("2026-12-24", "2027-01-10"), (parent["start_date"], parent["end_date"]))
+        self.assertEqual(
+            ("Venetian Las Vegas", "Las Vegas", "NV"),
+            (parent["venue_name"], parent["city"], parent["state"]),
+        )
+
+    def test_a_page_answering_for_another_edition_is_refused_not_redated(self):
+        # Dec 24 and Jan 10 fit last season's window too; without the header
+        # check these rows would be stored as last season's events.
+        result = self._scrape({"start_date": "2025-12-24", "end_date": "2026-01-10"})
+        self.assertFalse(result["found"])
+        self.assertEqual([], result["events"])
+        self.assertIn("page_edition_mismatch", result["flags"])
+        self.assertNotIn("venue_name", result)
+
+    def test_a_parent_without_an_address_does_not_blank_a_stored_venue(self):
+        parent = build_series_parent_record(
+            {
+                "series_uid": self.UID, "series_name": "New Year's Extravaganza 2027",
+                "resolved_url": "https://example.test/series", "source": "pokeratlas_html",
+                "found": True,
+                "events": [{"start_date": "2026-12-24", "buy_in": 400,
+                            "scrape_html_hash": "d" * 64,
+                            "scrape_timestamp": "2026-11-30T00:00:00+00:00",
+                            "source": "pokeratlas_html"}],
+            },
+            "00000000-0000-0000-0000-000000000001",
+        )
+        self.assertIsNotNone(parent)
+        for key in ("venue_name", "city", "state"):
+            self.assertNotIn(key, parent)
 
 
 class AuthoritativeEventReconciliationTests(unittest.TestCase):

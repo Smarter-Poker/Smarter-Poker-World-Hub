@@ -426,6 +426,65 @@ def parse_pa_listing_dates(value: str) -> tuple[Optional[str], Optional[str]]:
     return start.isoformat(), end.isoformat()
 
 
+def parse_pa_series_page_header(page_html: str) -> dict:
+    """Read a PokerAtlas series page's own dates and room from its header.
+
+    The header prints the range once ("Dec 24 - Jan 10, 2027") directly above
+    the address block (room name, then "City, ST"). Event rows on the same
+    page print only "Dec" and "24", so this range is the only place on the
+    page that carries the year. Returns only the fields it could read.
+    """
+    match = re.search(
+        r'<div\b[^>]*class=["\']date["\'][^>]*>\s*([^<]{4,60}?)\s*</div>\s*'
+        r'<div\b[^>]*class=["\']address["\'][^>]*>(.*?)</div>',
+        page_html or "",
+        re.I | re.S,
+    )
+    if not match:
+        return {}
+    header: dict = {}
+    start, end = parse_pa_listing_dates(_visible_text(match.group(1)))
+    if start and end:
+        header["start_date"], header["end_date"] = start, end
+    address = match.group(2)
+    venue = _pa_card_field(address, "name")
+    if venue:
+        header["venue_name"] = venue[:120]
+    location = re.fullmatch(r"(.+?),\s*([A-Z]{2})", _pa_card_field(address, "location"))
+    if location:
+        header["city"], header["state"] = location.group(1).strip()[:80], location.group(2)
+    return header
+
+
+def pa_page_window_for_series(series: dict, header: dict) -> tuple[Optional[str], Optional[str], str]:
+    """Choose the date window used to year-date and check a page's events.
+
+    The stored window is rewritten after every run from the first and last
+    event dates, so one event dated a year late (a December row read as next
+    December) kept the wrong window and the wrong year forever: on 2026-11-29
+    the Venetian's New Year's Extravaganza 2027 was stored as running all of
+    2027. The page's own header is the source the events come from, so it
+    wins whenever it overlaps the stored window or there is no stored window.
+    A header that does not overlap at all means the page is answering for
+    another edition; the stored window is returned with "page_window_disjoint"
+    and scrape_series() refuses the page rather than dating its events into
+    the stored edition.
+    """
+    stored_start = str(series.get("start_date") or "")[:10]
+    stored_end = str(series.get("end_date") or "")[:10]
+    page_start, page_end = header.get("start_date"), header.get("end_date")
+    if not page_start or not page_end:
+        return (stored_start or None), (stored_end or None), "no_page_window"
+    try:
+        stored = (date_cls.fromisoformat(stored_start), date_cls.fromisoformat(stored_end))
+    except ValueError:
+        return page_start, page_end, "page_window"
+    page = (date_cls.fromisoformat(page_start), date_cls.fromisoformat(page_end))
+    if page[0] <= stored[1] and stored[0] <= page[1]:
+        return page_start, page_end, "page_window"
+    return stored_start, stored_end, "page_window_disjoint"
+
+
 def extract_pa_series_listing(page_html: str) -> list[dict]:
     """Return canonical series entries from the live PokerAtlas listing.
 
@@ -1086,6 +1145,14 @@ def build_series_parent_record(series_result: dict, batch_id: str) -> Optional[d
         "buy_in_min": min(buyins) if buyins else None,
         "buy_in_max": max(buyins) if buyins else None,
     }
+    # The room and "City, ST" printed on the same page as the events. Every
+    # PokerAtlas-collected series was stored without them, so its Series card
+    # could not say where it was. Only present values are written: a run whose
+    # page lacked the address block must not blank a stored venue.
+    for key in ("venue_name", "city", "state"):
+        value = str(series_result.get(key) or "").strip()
+        if value:
+            record[key] = value
     if not record["series_uid"]:
         return None
     return record
@@ -2789,6 +2856,36 @@ def scrape_series(series: dict, session, batch_id: str,
 
     if status == 200 and html:
         result["canonical_series_name"] = extract_pa_series_page_name(html, series_name)
+        page_header = parse_pa_series_page_header(html)
+        window_start, window_end, window_reason = pa_page_window_for_series(series, page_header)
+        if window_reason == "page_window" and (
+            window_start != str(series.get("start_date") or "")[:10]
+            or window_end != str(series.get("end_date") or "")[:10]
+        ):
+            log(
+                f"        [PA:HEADER] dates {window_start} to {window_end} "
+                f"(stored {series.get('start_date') or '-'} to {series.get('end_date') or '-'})"
+            )
+        # A local copy: the extractors and the parent-window guard below read
+        # the window from `series`, and the caller's catalog entry is untouched.
+        series = {**series, "start_date": window_start, "end_date": window_end}
+        if window_reason == "page_window_disjoint":
+            # Event rows print only month and day, so they would fit the stored
+            # edition's window just as well and be stored a year off. The page
+            # is answering for a different edition: refuse it like any other
+            # page that does not match the requested series.
+            log(
+                f"        IDENTITY MISMATCH - page dates {page_header.get('start_date')} to "
+                f"{page_header.get('end_date')} are another edition than the stored "
+                f"{series.get('start_date')} to {series.get('end_date')}; quarantining {pa_url}"
+            )
+            result["scrape_fail_count"] += 1
+            result["flags"].append("page_edition_mismatch")
+            html = ""
+        else:
+            for key in ("venue_name", "city", "state"):
+                if page_header.get(key):
+                    result[key] = page_header[key]
 
     if status == 200 and html:
         byte_count = len(raw_body)
