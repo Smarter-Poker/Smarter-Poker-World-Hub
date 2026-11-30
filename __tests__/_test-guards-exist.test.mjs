@@ -1139,6 +1139,7 @@ import './training-solver-spot-types.test.mjs';
 import './trivia-validators-accept-two-to-six-options.test.mjs';
 import './trivia-two-option-questions.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
+import './training-chip-chair-short-stack-charts.test.mjs';
 import './verification-console-layout.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
