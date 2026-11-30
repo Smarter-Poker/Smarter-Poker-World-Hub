@@ -85374,7 +85374,7 @@
       "functions": [
         {
           "name": "venueFloor",
-          "line": 74,
+          "line": 77,
           "references": 5,
           "exported": true,
           "defaultExport": false,
@@ -85382,7 +85382,7 @@
         },
         {
           "name": "venueFloorLabel",
-          "line": 80,
+          "line": 83,
           "references": 10,
           "exported": true,
           "defaultExport": false,
@@ -85390,7 +85390,7 @@
         },
         {
           "name": "listedVenueCount",
-          "line": 135,
+          "line": 138,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -85398,7 +85398,7 @@
         },
         {
           "name": "listedVenueLabel",
-          "line": 140,
+          "line": 143,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -85406,7 +85406,7 @@
         },
         {
           "name": "buildVenueStats",
-          "line": 191,
+          "line": 197,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -85414,7 +85414,7 @@
         },
         {
           "name": "snapshotOverClaims",
-          "line": 243,
+          "line": 249,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -85422,7 +85422,7 @@
         },
         {
           "name": "snapshotBehind",
-          "line": 261,
+          "line": 267,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -137541,7 +137541,6 @@
         "review": "accepted",
         "rationale": "Default export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "e2e/mobile-budget.spec.ts",
           "pages/hub/diamond-store.js",
           "src/components/ui/UniversalHeader.js"
         ]
@@ -143152,7 +143151,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
-        "line": 140,
+        "line": 143,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -143174,7 +143173,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotOverClaims",
-        "line": 243,
+        "line": 249,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -143193,7 +143192,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotBehind",
-        "line": 261,
+        "line": 267,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -150849,7 +150848,6 @@
         "review": "accepted",
         "rationale": "Default export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "e2e/mobile-budget.spec.ts",
           "pages/hub/diamond-store.js",
           "src/components/ui/UniversalHeader.js"
         ]
@@ -156460,7 +156458,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "listedVenueLabel",
-        "line": 140,
+        "line": 143,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156482,7 +156480,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotOverClaims",
-        "line": 243,
+        "line": 249,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156501,7 +156499,7 @@
       {
         "file": "src/lib/venueCount.mjs",
         "name": "snapshotBehind",
-        "line": 261,
+        "line": 267,
         "references": 1,
         "exported": true,
         "defaultExport": false,

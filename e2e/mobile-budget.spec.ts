@@ -25,11 +25,36 @@
  */
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import React from 'react';
+import type { ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import ApprovedHeaderSurface from '../src/components/ui/ApprovedHeaderSurface';
+import * as approvedHeaderSkin from '../src/components/ui/approvedHeaderSkin';
 import { assertPnmMobileBudget } from '../scripts/ci/lib/pnmMobileBudget.mjs';
+
+// Playwright rewrites directly imported JSX into its component-test objects,
+// which React's server renderer cannot render. Compile the actual presenter
+// with the React runtime, as the Messenger geometry spec does; no UI is mocked.
+const headerRequire = createRequire(path.join(process.cwd(), 'package.json'));
+const ts = headerRequire('typescript');
+const compiledHeader = ts.transpileModule(
+  fs.readFileSync(path.join(process.cwd(), 'src/components/ui/ApprovedHeaderSurface.jsx'), 'utf8'),
+  {
+    fileName: 'ApprovedHeaderSurface.jsx',
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022, esModuleInterop: true,
+    },
+  },
+).outputText;
+const headerModule: { exports: { default?: ComponentType<Record<string, unknown>> } } = { exports: {} };
+new Function('require', 'module', 'exports', compiledHeader)((name: string) => {
+  if (name === './approvedHeaderSkin') return approvedHeaderSkin;
+  if (name === 'react' || name === 'react/jsx-runtime') return headerRequire(name);
+  throw new Error(`Unexpected presenter dependency: ${name}`);
+}, headerModule, headerModule.exports);
+const ApprovedHeaderSurface = headerModule.exports.default!;
 
 type Budget = { jsKb: number; lcpMs: number; converted: boolean };
 const budgets: Record<string, Budget> = JSON.parse(
@@ -246,7 +271,7 @@ test('approved header has readable caption-free controls at phone and desktop wi
         avatarSrc: '/images/global-header/header-default-avatar-192.62d36efb33.png',
         isVip, unreadCount: 0, notificationCount: 0,
       }));
-      await page.setContent(`<html><head><base href="${baseURL || process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000'}"><style>body{margin:0;background:#000}</style></head><body>${markup}</body></html>`, { waitUntil: 'networkidle' });
+      await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${baseURL || process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000'}"><style>body{margin:0;background:#000}</style></head><body>${markup}</body></html>`, { waitUntil: 'networkidle' });
       const actions = page.locator('.sp-header-actions');
       await expect(actions.locator('button')).toHaveCount(isVip ? 5 : 4);
       await expect(actions).toHaveText('');
