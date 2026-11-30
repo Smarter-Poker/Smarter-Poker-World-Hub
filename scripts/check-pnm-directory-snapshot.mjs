@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { buildSnapshotVenueDirectory } from '../src/lib/poker-near-me/venueDirectoryServer.js';
 import { fetchCompleteDirectory, materialSha, sha } from './lib/pnm-directory-snapshot.mjs';
@@ -51,7 +51,32 @@ async function loadSnapshot(relativePath) {
   return { relativePath, source, directory, manifest, ageDays, materialSha256 };
 }
 
+
+// A SNAPSHOT NEVER PREDATES THE DIRECTORY DATA IT MIRRORS (2026-11-30,
+// reliability incident 997045a4). PR #3455 shipped a snapshot generated at
+// 04:22 UTC with Poker Near Me migrations applied at 04:37 and 04:39 UTC that
+// unlisted 10 venues; the published fallback kept them and pnm-directory-health
+// paged on 10 ids of drift. A pnm_ migration's version is its apply time (UTC),
+// so the committed snapshot must be generated after the newest one.
+export function newestPnmMigrationAt(names) {
+  let newest = null;
+  for (const name of names) {
+    const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_pnm_[a-z0-9_]+\.sql$/.exec(name);
+    if (!match) continue;
+    const at = Date.UTC(+match[1], +match[2] - 1, +match[3], +match[4], +match[5], +match[6]);
+    if (newest === null || at > newest.at) newest = { at, name };
+  }
+  return newest;
+}
+
 const snapshots = await Promise.all(SNAPSHOTS.map(loadSnapshot));
+const newestPnm = newestPnmMigrationAt(await readdir(resolve(process.cwd(), 'supabase/migrations')).catch(() => []));
+for (const snapshot of snapshots) {
+  const generatedAt = Date.parse(String(snapshot.manifest.generated_at || ''));
+  if (newestPnm && !(generatedAt >= newestPnm.at)) {
+    throw new Error(`${snapshot.relativePath} was generated at ${snapshot.manifest.generated_at}, before ${newestPnm.name} changed the directory; apply the migration, then run npm run pnm:snapshot:refresh and commit both`);
+  }
+}
 const [serverSnapshot, publicSnapshot] = snapshots;
 if (serverSnapshot.manifest.projected_sha256 !== publicSnapshot.manifest.projected_sha256) {
   throw new Error('Server and public directory snapshots do not have the same projected hash');
