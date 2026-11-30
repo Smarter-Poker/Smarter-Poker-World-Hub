@@ -447,7 +447,10 @@ test('tour, series and tournament directory graphs are valid before and after th
     const faq = doc['@graph'].find((n) => n['@type'] === 'FAQPage');
     assert.deepEqual(faq.mainEntity.map((q) => q.name), tourFaqs({ code: 'WSOP', name: 'World Series of Poker', stops: s }).map((q) => q.question));
   }
-  assert.match(read('src/components/seo/TourPageSummary.js'), /<FaqSection faqs=\{tourFaqs\(\{ code, name, stops: stopList \}\)\}/, 'the tour summary renders the same questions');
+  // The visible FAQ counts the upcoming stops, the same list the page hands
+  // tourSchema (2026-11-30: past stops are listed but marked, not counted).
+  assert.match(read('src/components/seo/TourPageSummary.js'), /<FaqSection faqs=\{tourFaqs\(\{ code, name, stops: stopList[^}]*\}\)\}/, 'the tour summary renders the same questions');
+  assert.match(read('pages/hub/tours/[code].js'), /const schemaStops = stops\.filter\(\(stop\) => stop\.timing !== 'past'\)/, 'and the graph is built from the same upcoming stops');
 
   const { buildDailyTournamentSchema, serializePokerJsonLd } = await import('../src/lib/poker-near-me/structuredData.js');
   const { datasetSchema, faqSchema } = await import('../src/lib/seo/hubPageSchema.js');

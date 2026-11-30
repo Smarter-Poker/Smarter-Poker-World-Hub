@@ -161,3 +161,43 @@ and run once more; nothing was retried blindly.
 | 20261130041730 | trivia_nightly_reminder_lead_is_three_minutes |
 | 20261130042056 | trivia_eligibility_view_explicit_access |
 | 20261130042451 | trivia_quarantine_icm_half_dollar_answers |
+
+
+## Source-record recovery
+
+This authorized follow-up reconciles the migration source records previously
+proposed in PRs #3449, #3451, #3462 and #3463 through the existing #3451 branch.
+The earlier public audit above is preserved byte-for-byte. The owned working
+branch is `fix/trivia-integrity-db-2026-11-30`; the recovery operator is the
+current `header-shine` agent.
+
+The source files match the installed-reader bodies, including terminal
+newlines, and the baseline is the union with current main. No migration is
+executed or replayed. The question-bank files reuse the original public blobs
+from #3462. The chart payload matches the already-public proposal data; its
+record now uses the installed SQL form. The other proposals and their runtime
+or generator follow-ups remain open.
+
+The publication delta was checked against the existing public branches. It
+adds source-record provenance and verification status; the detailed recovery
+analysis remains in the private handoff. No production evidence export is
+included as a new audit appendix.
+
+Local verification completed for the source tree: exact body and baseline
+checks passed, the lineage admission checker passed against pinned schema
+history, all existing Trivia integrity guards passed, and the full registered
+guard suite passed its non-native cases. The PostgreSQL cases supported by
+this host passed. The unchanged native checks that require Unix-domain
+sockets cannot start on this host and remain required in hosted CI. The
+Training inventory was regenerated and reproduces current main exactly.
+Ordinary commit and complete pre-push hooks passed before submission; the
+final reduced audit requires its own fresh complete hook result.
+
+Acceptance remains protected checks, squash integration and canonical
+publication with live revision verification. The PR records the tested tree,
+submitted revision and remaining provider results as each stage completes.
+No engine or schema activation is required by this source-only recovery.
+
+Full current root, publishing, path and checkpoint references were read on
+resumption at 2026-11-30T23:05:49.884Z. Policy version 2.9; manifest SHA-256
+`e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.

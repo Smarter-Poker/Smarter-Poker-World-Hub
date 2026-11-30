@@ -621,20 +621,56 @@
       "installedName": "training_nash_charts_chip_and_chair_short_stacks"
     },
     {
+      "path": "supabase/migrations/20261130040950_pnm_borrowed_addresses_stale_series_and_dead_tournament_rows.sql",
+      "sha256": "54f38e726ded7596356a1d0ea464de7871fceb1e90824e800ac30025eecdef5a",
+      "installedVersion": "20261130040950",
+      "installedName": "pnm_borrowed_addresses_stale_series_and_dead_tournament_rows"
+    },
+    {
+      "path": "supabase/migrations/20261130043705_pnm_unlisted_venues_cannot_list_tournaments.sql",
+      "sha256": "999b543de9f2256e48a08754c6c4131fa5e84b449b3f817ef1d535878c57726a",
+      "installedVersion": "20261130043705",
+      "installedName": "pnm_unlisted_venues_cannot_list_tournaments"
+    },
+    {
+      "path": "supabase/migrations/20261130043940_pnm_verified_venue_addresses_and_rooms_without_poker.sql",
+      "sha256": "447a44f51a763dda0110cedca9f8bd0e4a0a5ed41d3fdbeffd1beb54617ae66a",
+      "installedVersion": "20261130043940",
+      "installedName": "pnm_verified_venue_addresses_and_rooms_without_poker"
+    },
+    {
+      "path": "supabase/migrations/20261130134010_training_cache_quarantine_moves_in_bounded_batches.sql",
+      "sha256": "4e47706afa9f4cf1e8cfa96be3e5bd2f0a529056207995a79be5dbe223bf225f",
+      "installedVersion": "20261130134010",
+      "installedName": "training_cache_quarantine_moves_in_bounded_batches"
+    },
+    {
       "path": "supabase/migrations/20261130040706_trivia_eligibility_requires_full_review.sql",
-      "sha256": "3b2f19cc9b58f36b8b722100132def498fceae7be027029d9fafa3901cfb3b21",
+      "sha256": "a2c21471526bc5f798a884f2a65c2292dfbccf9d2751c9c13948ee0d4db07bcf",
       "installedVersion": "20261130040706",
       "installedName": "trivia_eligibility_requires_full_review"
     },
     {
+      "path": "supabase/migrations/20261130040718_training_nash_charts_folded_cards_guard.sql",
+      "sha256": "8f4c3b683448b397c6600d1dc987ed6403896a05ccd54b071342e9a56889e489",
+      "installedVersion": "20261130040718",
+      "installedName": "training_nash_charts_folded_cards_guard"
+    },
+    {
+      "path": "supabase/migrations/20261130040805_trivia_quarantine_chart_questions_inside_folded_cards_margin.sql",
+      "sha256": "c48c52e33685a8eb076f146bfe722df9bafb4ad174dc06d4acb8a646b54f000e",
+      "installedVersion": "20261130040805",
+      "installedName": "trivia_quarantine_chart_questions_inside_folded_cards_margin"
+    },
+    {
       "path": "supabase/migrations/20261130040904_trivia_daily_no_repeat_and_horse_parity.sql",
-      "sha256": "3ead5b41a8a6393ba357e54c712fbc78e09dc54359a3d562c868d56aa4aabae9",
+      "sha256": "24462900502443bc4e1afde95addb7fe0a776624d418fd5c4b74f4a4835a56ef",
       "installedVersion": "20261130040904",
       "installedName": "trivia_daily_no_repeat_and_horse_parity"
     },
     {
       "path": "supabase/migrations/20261130041232_trivia_health_sees_supply_and_repeats.sql",
-      "sha256": "5ea8c3d71cdd837393b39f7e737d5089eff4a3c1b7a7cd905fdeb7b0a153027f",
+      "sha256": "b4ea93a25f4ee5301a17c4223d9e5fc2dd556e389d3ae4b9da7053419e991028",
       "installedVersion": "20261130041232",
       "installedName": "trivia_health_sees_supply_and_repeats"
     },
@@ -661,6 +697,24 @@
       "sha256": "aa0b5f0abc0775cffb911d69301ee76c1c569551d878e04eeb092385b69e42c2",
       "installedVersion": "20261130042451",
       "installedName": "trivia_quarantine_icm_half_dollar_answers"
+    },
+    {
+      "path": "supabase/migrations/20261130050334_trivia_icm_easy_medium_verified_backfill.sql",
+      "sha256": "3021a7b4c1e1bdaa124f2ccab4356eae4acead855a7ac2591debba7bb44e15ac",
+      "installedVersion": "20261130050334",
+      "installedName": "trivia_icm_easy_medium_verified_backfill"
+    },
+    {
+      "path": "supabase/migrations/20261130051253_trivia_thin_cells_verified_backfill.sql",
+      "sha256": "cbd96d49c90d17ab2e580d97ae760872a89b486aae7985c3295c1d404cfe68b3",
+      "installedVersion": "20261130051253",
+      "installedName": "trivia_thin_cells_verified_backfill"
+    },
+    {
+      "path": "supabase/migrations/20261130052617_trivia_operator_approval_is_a_full_review.sql",
+      "sha256": "10b8e8ed168812f67ecfe8d165104aceb6ecc4c0615d894342e21dcec6ef0daa",
+      "installedVersion": "20261130052617",
+      "installedName": "trivia_operator_approval_is_a_full_review"
     }
   ]
 }
