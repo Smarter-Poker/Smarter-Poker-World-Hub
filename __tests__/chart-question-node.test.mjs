@@ -286,3 +286,261 @@ test('short-stack all-in games deal computed charts for their own table size', a
     };
     assert.doesNotThrow(() => new SolverPolicyService().answerFromChart(sixMax, { holding: ['Ah', 'Ad'] }));
 });
+
+// ── A blind facing a first-in jam from an earlier seat ('<seat>_push') ────
+const UUID = '5b1f0c1e-7a44-4e0b-9d53-0a7c7f1d2e90';
+const JAM_CHART = {
+    chart_id: UUID, game_type: 'Tournament_9max_bba', created_at: '2026-11-30T00:00:00.000Z',
+    hero_position: 'BB', stack_depth: 10, villain_action: 'utg_push',
+    hand_matrix: {
+        AA: { call: 1.0, fold: 0.0 },
+        A9o: { call: 0.771, fold: 0.229 },
+        A6s: { call: 0.0, fold: 1.0 },
+    },
+};
+
+/** What generateFromCharts attaches to a built chart question. */
+function asDealt(question, chart) {
+    const service = new SolverPolicyService();
+    const solverPolicy = service.consumerEnvelope(
+        service.answerFromChart(chart, { holding: question.heroCards }), 'get-question');
+    const source = solverPolicy.sourceArtifact;
+    return {
+        ...question,
+        solverPolicy,
+        scenario: {
+            ...question.scenario,
+            chartArtifactId: source.artifactId,
+            chartScenarioHash: source.scenarioHash,
+            chartSourceNode: solverPolicy.node.sourceNode,
+        },
+    };
+}
+
+test('the chart contract accepts a blind facing a first-in jam and rejects a malformed one', async () => {
+    const { chartFacingJamNode, chartJamOpenerSeat } = await import('../src/services/SolverPolicyService.js');
+    assert.deepEqual(
+        ['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB'].map(chartFacingJamNode),
+        ['utg_push', 'utgp1_push', 'mp_push', 'mpp1_push', 'hj_push', 'co_push', 'btn_push', 'sb_push']);
+    assert.equal(chartJamOpenerSeat('utgp1_push'), 'UTG+1');
+    assert.equal(chartJamOpenerSeat('mpp1_push'), 'MP+1');
+    assert.equal(chartJamOpenerSeat('sb_push'), 'SB');
+    for (const notANode of ['fold_to_hero', 'bb_push', 'UTG_push', 'utg+1_push', 'push', '', null, undefined]) {
+        assert.equal(chartJamOpenerSeat(notANode), null, `${notANode} is not a call-or-fold node`);
+    }
+
+    const service = new SolverPolicyService();
+    const answer = service.answerFromChart(JAM_CHART, { holding: ['Ah', 'Ad'] });
+    assert.equal(answer.qualitySeal, 'CHART_AUDITED');
+    assert.equal(answer.node.sourceNode, 'utg_push');
+    assert.equal(answer.node.actor, 'BB');
+    assert.equal(answer.sourceArtifact.system, 'memory_charts_gold');
+    assert.equal(answer.sourceArtifact.artifactId, UUID);
+    assert.equal(answer.sourceArtifact.scenarioHash, 'chart|Tournament_9max_bba|utg_push|BB|10');
+    assert.deepEqual(answer.actions.map((a) => a.id), ['call', 'fold']);
+    assert.equal(answer.key.tableSize, 9);
+    assert.deepEqual(answer.key.positions.villains, ['UTG']);
+    assert.deepEqual(answer.key.legalActions.map((a) => a.action ?? a.id ?? a).sort(), ['call', 'fold']);
+    // A hand the sparse chart omits is a fold, exactly as in the other nodes.
+    const trash = service.answerFromChart(JAM_CHART, { holding: ['7h', '2d'] });
+    assert.equal(trash.actions.find((a) => a.id === 'fold').frequency, 1);
+
+    const valid = [
+        { ...JAM_CHART, hero_position: 'SB' },
+        { ...JAM_CHART, villain_action: 'utgp1_push' },
+        { ...JAM_CHART, villain_action: 'btn_push', game_type: 'Tournament_3max_bba' },
+        { ...JAM_CHART, villain_action: 'co_push', game_type: 'Tournament_6max_bba', hero_position: 'SB' },
+    ];
+    for (const chart of valid) {
+        assert.doesNotThrow(() => service.answerFromChart(chart, { holding: ['Ah', 'Ad'] }),
+            `${chart.game_type} ${chart.villain_action} ${chart.hero_position}`);
+    }
+    const malformed = [
+        [{ ...JAM_CHART, villain_action: 'bb_push' }, 'the big blind cannot be the opener'],
+        [{ ...JAM_CHART, villain_action: 'UTG_push' }, 'the seat is lower case'],
+        [{ ...JAM_CHART, villain_action: 'utg+1_push' }, "'+' is written 'p'"],
+        [{ ...JAM_CHART, hero_position: 'BTN' }, 'only the blinds have these charts'],
+        [{ ...JAM_CHART, hero_position: 'UTG' }, 'the opener cannot face his own jam'],
+        [{ ...JAM_CHART, game_type: 'Tournament_3max_bba' }, 'a three-handed table has no UTG'],
+        [{ ...JAM_CHART, villain_action: 'hj_push', game_type: 'Tournament_6max_bba' }, 'a six-handed table has no hijack'],
+        [{ ...JAM_CHART, game_type: 'Tournament' }, 'the solve belongs to one table size'],
+        [{ ...JAM_CHART, game_type: 'Tournament_bba' }, 'blind versus blind holds no earlier seat'],
+        [{ ...JAM_CHART, hand_matrix: { AA: { push: 1.0, fold: 0.0 } } }, 'a call node stores call, not push'],
+        [{ ...JAM_CHART, villain_action: 'sb_push', hero_position: 'SB' }, 'sb_push is still the big blind only'],
+    ];
+    for (const [chart, why] of malformed) {
+        assert.throws(() => service.answerFromChart(chart, { holding: ['Ah', 'Ad'] }), /invalid_chart_policy/, why);
+    }
+});
+
+test('a blind facing a first-in jam is asked as a complete call decision', () => {
+    const b = loadChartBuilder();
+    const opts = { pureOnly: true, isTournament: true, tableSize: 9 };
+
+    const bb = b(JAM_CHART, 1, { ...opts, preferFold: false });
+    assert.equal(bb.heroHand, 'AA');
+    assert.equal(bb.question,
+        '9-handed table, 1 BB big-blind ante, every stack started the hand at 10 BB. '
+        + 'Under The Gun is first to act and moves all-in. Everyone else folds, including the Small Blind. '
+        + 'You are in the Big Blind and your decision closes the action. You hold AA. Should you call?');
+    assert.deepEqual(bb.options.map((o) => o.id), ['call', 'fold']);
+    assert.deepEqual(bb.options.map((o) => o.text), ['Yes', 'No'], 'options exactly as the blind-versus-blind call node');
+    assert.equal(bb.correctAnswer, 'call');
+    assert.equal(bb.correctAnswerText, 'Yes');
+    assert.equal(bb.scenario.villainPosition, 'UTG');
+    assert.equal(bb.scenario.heroPosition, 'BB');
+    assert.equal(bb.scenario.tableSize, 9);
+    assert.equal(bb.scenario.ante, 1);
+    assert.equal(bb.scenario.chartGameType, 'Tournament_9max_bba');
+    assert.match(bb.scenario.action, /^9-handed table, 1 BB big-blind ante.*closes the action$/);
+    assert.ok(!/_push|utg_|sb_push/.test(bb.question + bb.scenario.action), 'no raw node code reaches the player');
+    assert.match(bb.explanation, /^Computed all-in or fold equilibrium for a 9-handed table with a 1 BB big-blind ante, 10 BB stacks, BB facing a first-in all-in from UTG: AA is called 100% of the time/);
+    assert.match(bb.explanation, /players behind may overcall and three-way all-ins use three-way equity/);
+    assert.match(bb.explanation, /A possible third caller is ignored, which affects under 1% of these all-ins/);
+    assert.match(bb.explanation, /No per-action EV or payout model is included/);
+
+    const fold = b(JAM_CHART, 1, { ...opts, preferFold: true });
+    assert.equal(fold.heroHand, 'A6s', 'the fold asked is the near-threshold fold the chart records');
+    assert.equal(fold.correctAnswer, 'fold');
+    assert.equal(fold.correctAnswerText, 'No');
+    assert.match(fold.explanation, /A6s is called only 0% of the time, so Fold is the chart's primary action/);
+    for (let i = 0; i < 60; i += 1) {
+        assert.notEqual(b(JAM_CHART, 1, opts).heroHand, 'A9o', 'a mixed or unstable hand is never asked');
+    }
+
+    const sb = b({ ...JAM_CHART, hero_position: 'SB', villain_action: 'mpp1_push' }, 1, { ...opts, preferFold: false });
+    assert.match(sb.question, /Action folds to MP\+1, who moves all-in\. Everyone between folds\. You are in the Small Blind, with the Big Blind still to act behind you\. You hold AA\. Should you call\?$/);
+    assert.equal(sb.scenario.villainPosition, 'MP+1');
+    assert.match(sb.explanation, /SB facing a first-in all-in from MP\+1/);
+
+    const sbVsButton = b({ ...JAM_CHART, hero_position: 'SB', villain_action: 'btn_push' }, 1, { ...opts, preferFold: false });
+    assert.match(sbVsButton.question, /Action folds to the Button, who moves all-in\. You are in the Small Blind/);
+    assert.doesNotMatch(sbVsButton.question, /between/, 'nobody sits between the button and the small blind');
+    const bbVsButton = b({ ...JAM_CHART, villain_action: 'btn_push' }, 1, { ...opts, preferFold: false });
+    assert.match(bbVsButton.question, /who moves all-in\. The Small Blind folds\. You are in the Big Blind/);
+
+    const three = b({ ...JAM_CHART, game_type: 'Tournament_3max_bba', villain_action: 'btn_push', hero_position: 'SB', stack_depth: 8 },
+        1, { ...opts, tableSize: 3, preferFold: false });
+    assert.match(three.question, /^3-handed table, 1 BB big-blind ante, every stack started the hand at 8 BB\. The Button is first to act and moves all-in\. You are in the Small Blind, with the Big Blind still to act behind you\./);
+    assert.match(three.explanation, /the player behind may overcall/);
+    assert.doesNotMatch(three.explanation, /third caller/, 'three-handed there is no third caller to ignore');
+
+    // A row this code cannot name is refused, never described as another spot.
+    assert.equal(b({ ...JAM_CHART, villain_action: 'bb_push' }, 1, opts), null);
+    assert.equal(b({ ...JAM_CHART, hero_position: 'CO' }, 1, opts), null);
+    assert.equal(b({ ...JAM_CHART, game_type: 'Tournament' }, 1, opts), null);
+});
+
+test('a facing-a-jam question grades from its chart and can count toward progress', async () => {
+    const { trainingQuestionCampaignEligibility } = await import('../src/lib/training/trainingAttemptDelivery.mjs');
+    const { normalizeAuditedChartQuestion } = await import('../src/lib/training/solverDecisionEvidence.js');
+    const { enforceTrainingQuestionContract } = await import('../src/lib/training/questionContract.mjs');
+    const b = loadChartBuilder();
+    const opts = { pureOnly: true, isTournament: true, tableSize: 9 };
+    // The serving route's own steps, in its order of labelling then contract.
+    const served = (chart, preferFold) => enforceTrainingQuestionContract(
+        normalizeAuditedChartQuestion(asDealt(b(chart, 1, { ...opts, preferFold }), chart)));
+    // Same steps on a first-in chart that is live today: the yardstick.
+    const firstIn = { ...JAM_CHART, hero_position: 'CO', villain_action: 'fold_to_hero',
+        hand_matrix: { AA: { push: 1.0, fold: 0.0 }, K9o: { push: 0.0, fold: 1.0 } } };
+    assert.deepEqual(trainingQuestionCampaignEligibility(alignQuestionToCanonicalPolicy(served(firstIn, false))),
+        { eligible: true, reason: 'audited_poker_decision' });
+    for (const [preferFold, best, worst] of [[false, 'call', 'fold'], [true, 'fold', 'call']]) {
+        for (const chart of [JAM_CHART, { ...JAM_CHART, hero_position: 'SB', villain_action: 'co_push' }]) {
+            const dealt = served(chart, preferFold);
+            assert.match(dealt.question, /^9-handed table, 1 BB big-blind ante, every stack started the hand at 10 BB\. .*moves all-in\..* You hold \w+\. Should you call\?$/,
+                'the delivery contract keeps the whole spot in the question');
+            const aligned = alignQuestionToCanonicalPolicy(dealt);
+            assert.equal(aligned.correctAnswer, best);
+            assert.equal(aligned.correctAnswerText, best === 'call' ? 'Yes' : 'No');
+            assert.deepEqual(aligned.options.map((o) => o.id), ['call', 'fold']);
+            const right = gradeCanonicalPolicyDecision(aligned.solverPolicy, best);
+            assert.equal(right.valid, true);
+            assert.equal(right.isCorrect, true);
+            assert.equal(right.selectedFrequency, 100);
+            const wrong = gradeCanonicalPolicyDecision(aligned.solverPolicy, worst);
+            assert.equal(wrong.valid, true);
+            assert.equal(wrong.isCorrect, false);
+            assert.equal(wrong.selectedFrequency, 0);
+            assert.deepEqual(trainingQuestionCampaignEligibility(aligned), { eligible: true, reason: 'audited_poker_decision' },
+                `${chart.villain_action} ${chart.hero_position} ${best}`);
+        }
+    }
+});
+
+test('the two original chart nodes are untouched by the new one', () => {
+    const b = loadChartBuilder();
+    const call = build(b, CALL_CHART, 'AA');
+    assert.equal(call.question, 'Action folds to the Small Blind, who raises all-in. You are in the Big Blind with AA at 10 BB effective. Should you call?');
+    assert.equal(call.scenario.action, 'Action folds to the Small Blind, who raises all-in');
+    assert.equal(call.scenario.villainPosition, 'SB');
+    assert.equal(call.explanation, 'Audited cash-game chart: AA is called 100% of the time from BB at 10BB facing the shove, so Call is the chart\'s primary action. No per-action EV or payout model is included in this artifact.');
+    const push = build(b, { ...PUSH_CHART, hero_position: 'CO' }, 'AA');
+    assert.equal(push.question, 'Action folds to you in CO at 10 BB effective. You hold AA. Push or Fold?');
+    assert.equal(push.scenario.villainPosition, 'BB');
+    assert.equal(push.scenario.action, 'Action folds to you');
+
+    const service = new SolverPolicyService();
+    const sbPush = service.answerFromChart(CALL_CHART, { holding: ['Ah', 'Ad'] });
+    assert.equal(sbPush.key.tableSize, 2);
+    assert.deepEqual(sbPush.key.positions.villains, ['SB']);
+    assert.equal(sbPush.sourceArtifact.scenarioHash, 'chart|Cash|sb_push|BB|10');
+    assert.deepEqual(sbPush.actions.map((a) => a.id), ['call', 'fold']);
+    const firstIn = service.answerFromChart(PUSH_CHART, { holding: ['Ah', 'Ad'] });
+    assert.equal(firstIn.key.tableSize, null);
+    assert.deepEqual(firstIn.key.positions.villains, []);
+    assert.deepEqual(firstIn.actions.map((a) => a.id), ['all_in', 'fold']);
+    assert.equal(firstIn.sourceArtifact.scenarioHash, 'chart|Cash|fold_to_hero|UTG|10');
+});
+
+test('free-form states never resolve to a multi-way call chart, and still resolve the original nodes', async () => {
+    const reads = [];
+    const service = new SolverPolicyService({
+        chartRowReader: async (filters) => { reads.push(filters); return []; },
+    });
+    const state = (hero, opener) => ({
+        variant: 'nlh', street: 'preflop', tableSize: 9,
+        positions: { hero, villains: [opener] },
+        stackVector: [
+            { seat: 0, position: hero, stackBb: 10, active: true },
+            { seat: 1, position: opener, stackBb: 10, active: true },
+        ],
+        tournamentUtility: { mode: 'unknown', complete: false },
+        publicActionHistory: { complete: true, actions: [{ actor: opener, action: 'all_in', allIn: true, amountBb: 10 }] },
+        legalActions: ['fold', 'call'],
+    });
+    await service.resolve({ key: state('BB', 'UTG') }).catch(() => null);
+    await service.resolve({ key: state('SB', 'CO') }).catch(() => null);
+    assert.deepEqual(reads, [], 'a jam from an earlier seat reads no chart through the free-form resolver');
+    await service.resolve({ key: state('BB', 'SB') }).catch(() => null);
+    assert.equal(reads.length, 1);
+    assert.equal(reads[0].villainAction, 'sb_push');
+    assert.equal(reads[0].gameType, 'Tournament');
+});
+
+test('facing-a-jam charts take about a third of the chart draws, and none when no such row exists', () => {
+    const src = fs.readFileSync(ENGINE, 'utf8');
+    const start = src.indexOf('const facingEarlierJam = charts.filter(');
+    const end = src.indexOf('// Honor seenIds', start);
+    assert.ok(start >= 0 && end > start, 'the chart draw moved: re-point this test');
+    const drawFor = new Function('charts', `${src.slice(start, end)}\nreturn drawChart;`);
+
+    const firstIn = Array.from({ length: 51 }, (_, i) => ({ chart_id: `f${i}`, villain_action: i < 6 ? 'sb_push' : 'fold_to_hero' }));
+    const facing = Array.from({ length: 68 }, (_, i) => ({ chart_id: `j${i}`, villain_action: i % 2 ? 'utgp1_push' : 'btn_push' }));
+
+    const draw = drawFor([...firstIn, ...facing]);
+    let jam = 0;
+    const N = 6000;
+    for (let i = 0; i < N; i += 1) if (facing.includes(draw())) jam += 1;
+    assert.ok(jam / N > 0.29 && jam / N < 0.38, `facing-a-jam share was ${(jam / N).toFixed(3)}, wanted about a third`);
+
+    // No such row installed: the draw is the plain uniform draw it always was.
+    const orig = Math.random;
+    let calls = 0;
+    Math.random = () => { calls += 1; return 0.5; };
+    try {
+        assert.equal(drawFor(firstIn)(), firstIn[Math.floor(0.5 * firstIn.length)]);
+        assert.equal(calls, 1);
+        assert.ok(facing.includes(drawFor(facing)()), 'a table with only these rows still deals');
+    } finally { Math.random = orig; }
+});

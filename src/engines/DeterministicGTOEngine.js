@@ -2044,11 +2044,34 @@ export class DeterministicGTOEngine {
 
             if (!charts || charts.length === 0) return null;
 
+            // Call-or-fold charts against a jam from an earlier seat
+            // ('<seat>_push', hero in a blind) outnumber the first-in charts
+            // of the same table, so a uniform draw would turn a push/fold
+            // drill into mostly call decisions. When such rows exist, one
+            // draw in three comes from them and the rest from the charts that
+            // were always here. With none installed, the draw is unchanged.
+            const facingEarlierJam = charts.filter((row) => (
+                /^(?!sb_)[a-z0-9]+_push$/.test(String(row?.villain_action || ''))
+            ));
+            const otherCharts = facingEarlierJam.length > 0
+                ? charts.filter((row) => !facingEarlierJam.includes(row))
+                : charts;
+            const FACING_EARLIER_JAM_SHARE = 1 / 3;
+            const drawChart = () => {
+                if (facingEarlierJam.length === 0) {
+                    return charts[Math.floor(Math.random() * charts.length)];
+                }
+                const pool = otherCharts.length === 0 || Math.random() < FACING_EARLIER_JAM_SHARE
+                    ? facingEarlierJam
+                    : otherCharts;
+                return pool[Math.floor(Math.random() * pool.length)];
+            };
+
             // Honor seenIds: retry up to 8 times when the built question collides
             const safeSeen = Array.isArray(seenIds) ? seenIds : [];
             let lastQuestion = null;
             for (let attempt = 0; attempt < 8; attempt++) {
-                const chart = charts[Math.floor(Math.random() * charts.length)];
+                const chart = drawChart();
                 const q = this.buildChartQuestion(chart, level, {
                     ...chartOptions,
                     isTournament: isTournamentGame,
@@ -2096,6 +2119,21 @@ export class DeterministicGTOEngine {
         // charts (villain_action 'sb_push') store { call, fold }.
         const isCallNode = chart.villain_action === 'sb_push'
             || explicitHands.some((h) => handMatrix[h] && handMatrix[h].call !== undefined);
+
+        // A third node: a jam from a seat before the blinds, hero in a blind
+        // ('utg_push', 'utgp1_push', ... 'btn_push'; see chartJamOpenerSeat in
+        // SolverPolicyService). The chart is the hero's call with nobody
+        // having called yet, solved for one table size, so a row whose table
+        // or seats this code cannot name is refused rather than described as
+        // some other spot.
+        const earlierJam = /^(utg|utgp1|mp|mpp1|hj|co|btn)_push$/.exec(String(chart.villain_action || ''));
+        const jamOpener = earlierJam ? earlierJam[1].toUpperCase().replace(/P1$/, '+1') : null;
+        const jamTableSize = Number((/_(\d)max_/.exec(String(chart.game_type || '')) || [])[1]) || null;
+        const jamHero = String(chart.hero_position || '').toUpperCase();
+        if (/_push$/.test(String(chart.villain_action || '')) && chart.villain_action !== 'sb_push' && !jamOpener) {
+            return null;
+        }
+        if (jamOpener && (!jamTableSize || !['SB', 'BB'].includes(jamHero))) return null;
 
         const readYesFreq = (entry) => {
             if (!entry || typeof entry !== 'object') return NaN;
@@ -2205,9 +2243,31 @@ export class DeterministicGTOEngine {
             fold_to_hero: isUtgFirstToAct ? 'You are first to act' : 'Action folds to you',
             sb_push: 'Action folds to the Small Blind, who raises all-in',
         };
-        const villainActionText = VILLAIN_ACTION_TEXT[chart.villain_action]
+        let villainActionText = VILLAIN_ACTION_TEXT[chart.villain_action]
             || chart.villain_action
             || (isUtgFirstToAct ? 'You are first to act' : 'Action folds to you');
+        if (jamOpener) {
+            const SEAT_NAMES = {
+                UTG: 'Under The Gun', 'UTG+1': 'UTG+1', MP: 'Middle Position', 'MP+1': 'MP+1',
+                HJ: 'the Hijack', CO: 'the Cutoff', BTN: 'the Button',
+            };
+            const openerName = SEAT_NAMES[jamOpener];
+            const openerIsFirstSeat = jamOpener === (jamTableSize === 3 ? 'BTN' : 'UTG');
+            const opening = openerIsFirstSeat
+                ? `${openerName.replace(/^the /, 'The ')} is first to act and moves all-in`
+                : `Action folds to ${openerName}, who moves all-in`;
+            const between = jamHero === 'SB'
+                ? (jamOpener === 'BTN' ? '' : ' Everyone between folds.')
+                : (jamOpener === 'BTN' ? ' The Small Blind folds.' : ' Everyone else folds, including the Small Blind.');
+            const heroLine = jamHero === 'SB'
+                ? 'You are in the Small Blind, with the Big Blind still to act behind you'
+                : 'You are in the Big Blind and your decision closes the action';
+            // The delivery contract rebuilds a call question from this line,
+            // so it carries the whole spot: table, ante, stacks, who jammed
+            // from where, who folded, and the hero's seat.
+            villainActionText = `${jamTableSize}-handed table, 1 BB big-blind ante, every stack started the hand at ${chart.stack_depth} BB. `
+                + `${opening}.${between} ${heroLine}`;
+        }
 
         const gtoFrequencies = {
             [yesId]: Math.round(yesFreq * 100),
@@ -2229,7 +2289,7 @@ export class DeterministicGTOEngine {
                 chartGameType: chart.game_type,
                 heroPosition,
                 heroStack: chart.stack_depth || 15,
-                villainPosition: isCallNode ? 'SB' : 'BB',
+                villainPosition: jamOpener || (isCallNode ? 'SB' : 'BB'),
                 villainStack: chart.stack_depth || 15,
                 pot: isTournamentChart ? 2.5 : 1.5,
                 ante: tournamentAnte,
@@ -2240,7 +2300,9 @@ export class DeterministicGTOEngine {
             },
             heroCards: parseHandToCards(heroHand),
             boardCards: [],  // Push/fold games are preflop — no board
-            question: isCallNode
+            question: jamOpener
+                ? `${villainActionText}. You hold ${heroHand}. Should you call?`
+                : isCallNode
                 ? `Action folds to the Small Blind, who raises all-in. You are in the Big Blind with ${heroHand} at ${chart.stack_depth} BB effective. Should you call?`
                 : isUtgFirstToAct
                     ? `You are first to act Under The Gun at ${chart.stack_depth} BB effective. You hold ${heroHand}. Push or Fold?`
@@ -5163,6 +5225,27 @@ export class DeterministicGTOEngine {
         // These artifacts contain action frequencies, not per-action EV or a
         // complete tournament payout model. Explain exactly what the chart
         // records without inventing ICM, profitability, or equity rationale.
+        const earlierJam = /^(utg|utgp1|mp|mpp1|hj|co|btn)_push$/.exec(String(chart.villain_action || ''));
+        if (earlierJam) {
+            // Say what was computed and what the model leaves out. These rows
+            // are solver_multiway.py output: chip EV, all-in or fold, a later
+            // player may overcall, three-way all-ins use three-way equity.
+            const opener = earlierJam[1].toUpperCase().replace(/P1$/, '+1');
+            const players = Number((/_(\d)max_/.exec(String(chart.game_type || '')) || [])[1]) || null;
+            const table = players ? `a ${players}-handed table` : 'this table';
+            const model = players === 3
+                ? 'The solve is chip EV with every stack equal; the player behind may overcall and three-way all-ins use three-way equity.'
+                : 'The solve is chip EV with every stack equal; players behind may overcall and three-way all-ins use three-way equity. A possible third caller is ignored, which affects under 1% of these all-ins.';
+            const closing = `${model} No per-action EV or payout model is included in this artifact.`;
+            const spot = `Computed all-in or fold equilibrium for ${table} with a 1 BB big-blind ante, ${stack} BB stacks, ${pos} facing a first-in all-in from ${opener}`;
+            if (isEvenMix) {
+                return `${spot}: ${heroHand} has Call and Fold equally represented at 50%. Both tied actions are chart-best decisions; the deterministic answer key uses Call. ${closing}`;
+            }
+            if (correctAction === 'call') {
+                return `${spot}: ${heroHand} is called ${pct}% of the time, so Call is the chart's primary action. ${closing}`;
+            }
+            return `${spot}: ${heroHand} is called only ${pct}% of the time, so Fold is the chart's primary action. ${closing}`;
+        }
         if (isCallNode) {
             if (isEvenMix) {
                 return `${chartLabel}: ${heroHand} has Call and Fold equally represented at 50% from ${pos} at ${stack}BB facing the shove. Both tied actions are chart-best decisions; the deterministic answer key uses Call. No per-action EV or payout model is included in this artifact.`;
