@@ -56,8 +56,11 @@ export const approvedHeaderCss = `
   content: '';
   position: absolute;
   z-index: 2;
-  left: 44.5%;
-  width: 11%;
+  /* The wordmark's track owns the shine at every responsive width. */
+  grid-column: 2;
+  left: 50%;
+  width: 40%;
+  transform: translateX(-50%);
   height: 2px;
   background: linear-gradient(90deg, transparent, #008aff 35%, #d7faff 50%, #008aff 65%, transparent);
   filter: drop-shadow(0 0 3px #008dff);
