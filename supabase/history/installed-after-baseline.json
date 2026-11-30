@@ -619,6 +619,12 @@
       "sha256": "ff8beb495ab3aedefbf45b7251766f369506b9dcf39e54655dc8a47d35c348bc",
       "installedVersion": "20261130030453",
       "installedName": "training_nash_charts_chip_and_chair_short_stacks"
+    },
+    {
+      "path": "supabase/migrations/20261130050334_trivia_icm_easy_medium_verified_backfill.sql",
+      "sha256": "13c25d8772615dcd75deeb2659c616c4347cd9e4eb4e567a39002e6eb890b595",
+      "installedVersion": "20261130050334",
+      "installedName": "trivia_icm_easy_medium_verified_backfill"
     }
   ]
 }
