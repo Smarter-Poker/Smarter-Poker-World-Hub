@@ -51,12 +51,13 @@
  * It is now 467: 20261129220522 retired 2488 (ID, live poker barred by
  * federal courts), 1973 (MI, host bar closed) and 2457 (TX, no such club)
  * (.agent/audits/2026-11-29-pnm-collectors-and-venue-websites.md).
- * It is now 454 (label 450+), read 2026-11-30 04:50 UTC after the overnight
- * Poker Near Me corrections (20261130040950, 20261130043705, 20261130043940)
- * retired duplicate rooms and rooms that no longer spread poker. Live was
- * 455; Ohio (14 live) and limit-or-mixed (52 live) stay at 13 and 47, the
- * checked-in directory snapshot's figures, and the total is the per-state sum.
- * The hand snapshot may sit below either source, never above.
+ * It was re-read at 465 on 2026-11-30 (PR #3443, with the checked-in
+ * directory pair refreshed from the same public read). It is now 455 (label
+ * 450+), read 2026-11-30 04:50 UTC after the overnight Poker Near Me
+ * corrections (20261130040950, 20261130043705, 20261130043940) retired
+ * duplicate rooms and rooms that no longer spread poker. Every figure is at
+ * or below both live and the checked-in directory snapshot, and the total is
+ * the per-state sum.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -68,7 +69,7 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 454;
+export const VERIFIED_LISTED_VENUES = 455;
 
 /** Date (UTC) the snapshot was read. */
 export const VENUE_COUNT_VERIFIED_AT = '2026-11-30';
@@ -120,7 +121,7 @@ export const VERIFIED_VENUE_COUNT = 69;
 export const LISTED_VENUES_BY_STATE = Object.freeze({
   AR: 1, AZ: 7, CA: 62, CO: 4, CT: 1, DE: 3, FL: 30, GA: 1, IA: 2, IL: 12,
   IN: 7, KS: 1, KY: 1, LA: 9, MA: 2, MD: 4, ME: 1, MI: 27, MN: 7, MO: 2,
-  MS: 6, MT: 11, NC: 5, ND: 2, NH: 11, NJ: 4, NM: 4, NV: 30, NY: 6, OH: 13,
+  MS: 6, MT: 11, NC: 5, ND: 2, NH: 11, NJ: 4, NM: 4, NV: 30, NY: 6, OH: 14,
   OK: 9, OR: 21, PA: 10, RI: 1, SD: 3, TX: 87, VA: 5, WA: 35, WI: 4, WV: 3,
 });
 
@@ -166,7 +167,7 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
  */
 export const VENUES_SPREADING_NLH = 374;
 export const VENUES_SPREADING_PLO = 154;
-export const VENUES_SPREADING_LIMIT_OR_MIXED = 47;
+export const VENUES_SPREADING_LIMIT_OR_MIXED = 52;
 export const VENUES_SPREADING_MIXED = 25;
 
 /** The games_offered tags each per-game count matches (shared with venueStats). */

@@ -19,6 +19,8 @@ const fallbackSafetySource = readFileSync(
 );
 const recoverySource = readFileSync(join(ROOT, 'src/components/ui/WorldCommandMenuBoundary.jsx'), 'utf8');
 const headerSource = readFileSync(join(ROOT, 'src/components/ui/UniversalHeader.js'), 'utf8');
+const headerSurface = readFileSync(join(ROOT, 'src/components/ui/ApprovedHeaderSurface.jsx'), 'utf8');
+const headerSkin = readFileSync(join(ROOT, 'src/components/ui/approvedHeaderSkin.js'), 'utf8');
 const appSource = readFileSync(join(ROOT, 'pages/_app.js'), 'utf8');
 const socialSource = readFileSync(join(ROOT, 'pages/hub/social-media/index.js'), 'utf8');
 const friendsSource = readFileSync(join(ROOT, 'pages/hub/friends.js'), 'utf8');
@@ -133,17 +135,19 @@ test('every family has a real adaptive menu configuration', () => {
 test('the approved hamburger trigger covers routes without duplicating the header', () => {
   assert.match(appSource, /<WorldCommandDock/);
   assert.match(appSource, /!isClubArenaRoute && <WorldCommandDock/);
-  assert.match(headerSource, /data-world-menu-trigger="approved-header"/);
-  assert.match(headerSource, /data-menu-symbol="hamburger"/);
-  assert.match(headerSource, /aria-haspopup="dialog"/);
-  assert.match(headerSource, /aria-expanded=\{resolvedCommandMenuOpen \|\| observedCommandMenuOpen\}/);
-  assert.match(headerSource, /aria-controls=\{commandMenuId\}/);
+  assert.match(headerSource, /'data-world-menu-trigger': 'approved-header'/);
+  assert.match(headerSource, /'data-menu-symbol': 'hamburger'/);
+  assert.match(headerSource, /'aria-haspopup': 'dialog'/);
+  assert.match(headerSource, /'aria-expanded': resolvedCommandMenuOpen \|\| observedCommandMenuOpen/);
+  assert.match(headerSource, /'aria-controls': commandMenuId/);
   assert.match(headerSource, /sp:approved-world-menu-owner/);
   assert.match(headerSource, /flex: 0 0 auto;/);
   assert.match(headerSource, /z-index: 10050;/);
   assert.match(headerSource, /resolvedHeaderWorld\?\.id === 'social-media'/);
   assert.match(headerSource, /onMenuClick && !ownsCanonicalMenu/);
-  assert.match(headerSource, /\.approved-global-header__menu[\s\S]*min-width: 24px/);
+  assert.match(headerSource, /<ApprovedHeaderSurface\s+menuProps=\{\{/);
+  assert.match(headerSurface, /className=\{buttonClass\('menu'\)\} \{\.\.\.menuProps\}/);
+  assert.match(headerSkin, /@media \(max-width: 840px\)[\s\S]*?\.sp-header-frame \.sp-header-button\s*\{\s*min-width: 44px;\s*min-height: 44px;/);
   assert.match(socialSource, /canonical command menu is the only global navigation surface/);
   assert.match(socialSource, /setSidebarOpen\(false\)/);
   assert.match(socialSource, /commandMenuOpen=\{commandMenuOpen\}/);
