@@ -114,3 +114,30 @@ the payout multiple from the rules registry and states that basis in its
 output. Under nightly@1 it reproduces the old output exactly; under nightly@2
 the equal-skill treasury draw is 105 horses x 10 rake = 1,050. A source guard
 refuses a hand-fixed fee, pool or payout coming back.
+
+## 6. An operator's approval no longer put a question in play
+
+**What was wrong.** The admin curation queue (`/admin/trivia-pool`, Approve)
+calls `trivia_pool_batch_curate_v1`, which set `audit_verified = true` and
+nothing else. Since part 1's `20261130040706`, play also requires a verified
+`human/1` full review of the served revision, so an approved question stayed
+out of play as `no_full_review`.
+
+**Why.** Part 1 closed the hole where a model's self-check admitted questions
+by requiring a human review, but the one human review path in the product was
+not wired to record one. Written (non-computed) questions therefore had no
+route into play at all: the 3,265 in the review queue could be screened, never
+served.
+
+**Fix.** `20261130052617_trivia_operator_approval_is_a_full_review` (installed
+05:26 UTC; preflight md5 dfe50add..., installed 018befdc...): an approval now
+records a verified `human/1` review on each question's current revision, by
+`operator:<id>`, and reports `full_reviews_recorded`. Rehearsed first in a
+rolled-back block, where a queued question moved from `{audit_unset,
+no_full_review}` to eligible. No approval had ever been made
+(`trivia_operator_events_v1` holds no approve batch), so nothing needed
+backfilling. PR #3463 carries the migration record, forwards the count through
+the API, and the approve confirmation says how many questions went into play.
+
+**Hardening.** `__tests__/trivia-followups-20261130.test.mjs` pins the review
+the approval records and the count the page shows.
