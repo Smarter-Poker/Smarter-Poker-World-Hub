@@ -120,3 +120,12 @@ test('every fixing migration pins the definition it rewrites and asserts its res
         assert.match(sql, /\$postflight\$/, `${f}: postflight assertions`);
     }
 });
+
+test('the reminder contract reports the 3-minute lead the dispatcher uses', () => {
+    const fix = '20261130041730_trivia_nightly_reminder_lead_is_three_minutes.sql';
+    const sql = read(fix);
+    assert.match(sql, /'reminderLeadMinutes', 3/);
+    for (const f of laterRedefinitions(fix, /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.trivia_nightly_reminder_(status|toggle)_v1/i)) {
+        assert.doesNotMatch(read(f), /'reminderLeadMinutes', 15/, `${f}: 15-minute lead reported again`);
+    }
+});

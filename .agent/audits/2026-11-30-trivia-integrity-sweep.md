@@ -112,6 +112,16 @@ end.
   refused the first attempt inside the health migration's transaction, which is why they
   are separate.
 
+### 7. The reminder contract still said 15 minutes
+- **What broke:** `trivia_nightly_reminder_status_v1` and `trivia_nightly_reminder_toggle_v1`
+  returned `reminderLeadMinutes: 15`. The dispatcher has pushed 3 minutes before the start
+  since 2026-11-29.
+- **Why:** the lead change edited the dispatcher only.
+- **Fix:** both functions now report 3
+  (`20261130041730_trivia_nightly_reminder_lead_is_three_minutes`). The migration first asserts
+  the dispatcher's own lead is 3.
+- **Hardened:** the guard test.
+
 ## How each migration was installed
 
 Every migration pins the md5 of the definition it rewrites, makes exact single-match text
@@ -128,3 +138,4 @@ and run once more; nothing was retried blindly.
 | 20261130040904 | trivia_daily_no_repeat_and_horse_parity |
 | 20261130041232 | trivia_health_sees_supply_and_repeats |
 | 20261130041358 | trivia_fk_indexes |
+| 20261130041730 | trivia_nightly_reminder_lead_is_three_minutes |

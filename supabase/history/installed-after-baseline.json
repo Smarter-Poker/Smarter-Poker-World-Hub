@@ -643,6 +643,12 @@
       "sha256": "97fbcf3afde7c32930cdabbc3424e136349a2a52dcd3d2b038482345ec67e0df",
       "installedVersion": "20261130041358",
       "installedName": "trivia_fk_indexes"
+    },
+    {
+      "path": "supabase/migrations/20261130041730_trivia_nightly_reminder_lead_is_three_minutes.sql",
+      "sha256": "ec42d66b46bd787781c72fca6785c51ac5c62774c0af2550ecb71c5d1ac22e69",
+      "installedVersion": "20261130041730",
+      "installedName": "trivia_nightly_reminder_lead_is_three_minutes"
     }
   ]
 }
