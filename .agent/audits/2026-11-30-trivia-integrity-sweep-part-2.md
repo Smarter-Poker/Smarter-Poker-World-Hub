@@ -1,4 +1,4 @@
-# Trivia integrity sweep, part 2 (2026-11-30, 04:45-05:15 UTC)
+# Trivia integrity sweep, part 2 (2026-11-30, 04:45-05:20 UTC)
 
 Follow-up to `2026-11-30-trivia-integrity-sweep.md`. Each item says what was
 wrong, why it broke, what fixed it and what stops it coming back.
@@ -23,13 +23,29 @@ pool now easy 123, medium 183, hard 446. The data file is committed at
 4b6bb602...4c9174, the hash the migration checked) and was served to the
 install from the pinned commit 7b0ca3e2 on `wip/trivia-icm-backfill-data-2026-11-30`.
 
-**Hardening.** The health check now reports supply per difficulty
-(`thin_profiles`, part 1 section 5) and the daily verified refill (PR #3454)
+**Still thin after it.** By the games each difficulty could fill before a
+player meets a repeat, the health check still reported ICM medium at 18, cash
+medium at 25 and MTT hard at 8, against its target of 30. MTT hard had no
+verified question kind at all, so no refill could ever have stocked it.
+
+**Second fix.** Two MTT hard kinds (PR #3454): `shove_expected_stack` (the
+expected stack after a small-blind shove, in whole chips) and
+`shove_break_even_call_rate` (the highest call rate at which the shove still
+matches folding, to the nearest percent, refusing an exact half). The
+independent solver values the spot outcome by outcome in exact integers and
+finds the break-even by bisection, not by the writer's closed form.
+`20261130051253_trivia_thin_cells_verified_backfill` (installed 05:12 UTC, once,
+after a rolled-back rehearsal with identical numbers) added 433 questions:
+170 MTT hard, 168 ICM medium, 71 cash medium and 24 cash hard. Read back: 433
+rows, 0 skipped; ICM medium 351, MTT hard 221, cash medium 329. The health
+check's thin-profile list is now empty. Data: `thin-cells-backfill.json`
+(SHA-256 5b651010...a382), served from pinned commit 87ae3332.
+
+**Hardening.** The health check reports supply per difficulty
+(`thin_profiles`, part 1 section 5), and the daily verified refill (PR #3454)
 stocks every category and difficulty that has a verified kind toward its
-60-day target. Still thin at 05:05 UTC, by the rosters each difficulty can
-fill: ICM medium 18, cash medium 25, MTT hard 8. ICM and cash medium have
-verified kinds, so the refill stocks them from its first run. MTT hard has no
-verified kind yet; that is the remaining supply gap.
+60-day target. MTT hard is now one of those cells, so the refill keeps it
+stocked instead of it draining again.
 
 ## 2. Every pull request failed Pre-Deploy on the room-count snapshot
 

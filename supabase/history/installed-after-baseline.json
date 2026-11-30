@@ -625,6 +625,12 @@
       "sha256": "13c25d8772615dcd75deeb2659c616c4347cd9e4eb4e567a39002e6eb890b595",
       "installedVersion": "20261130050334",
       "installedName": "trivia_icm_easy_medium_verified_backfill"
+    },
+    {
+      "path": "supabase/migrations/20261130051253_trivia_thin_cells_verified_backfill.sql",
+      "sha256": "cbd96d49c90d17ab2e580d97ae760872a89b486aae7985c3295c1d404cfe68b3",
+      "installedVersion": "20261130051253",
+      "installedName": "trivia_thin_cells_verified_backfill"
     }
   ]
 }
