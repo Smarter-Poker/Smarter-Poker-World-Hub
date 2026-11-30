@@ -105,6 +105,9 @@ export default function TourPageSummary({ code, name, type, website, stops = [],
                 <span style={styles.stopWhen}>
                   {stop.dates || 'Dates Not Announced'}
                   {stop.status === 'unconfirmed' ? ' (Unconfirmed)' : ''}
+                  {/* A finished stop says so; the list used to print last
+                      April's stops as if they were still to come. */}
+                  {stop.timing === 'past' ? ' (Past)' : ''}
                 </span>
                 {(stop.buyin_range || stop.buyin) && (
                   <span style={styles.stopDetail}>
@@ -170,7 +173,9 @@ export default function TourPageSummary({ code, name, type, website, stops = [],
         title={`Track ${label} Stops, Buy-Ins & Calendar Alerts With A Free Account`}
         redirectPath={`/hub/tours/${encodeURIComponent(String(code || ''))}`}
       />
-      <FaqSection faqs={tourFaqs({ code, name, stops: stopList })} id="tour-faq" />
+      {/* "How many upcoming stops" counts the upcoming ones, the same list
+          the page's FAQPage graph is built from. */}
+      <FaqSection faqs={tourFaqs({ code, name, stops: stopList.filter((stop) => stop.timing !== 'past') })} id="tour-faq" />
       <p style={styles.compliance}>
         Schedules And Results Come From The Tour Operators And Can Change. 18+.{' '}
         <Link href="/terms" style={styles.inlineLink}>Terms</Link>
