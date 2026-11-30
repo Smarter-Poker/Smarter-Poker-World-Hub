@@ -601,6 +601,12 @@
       "sha256": "454edd7276bdd2b63426e50c84d227fc0c4e473f12142db01e5715752c31b442",
       "installedVersion": "20261130004313",
       "installedName": "training_nash_charts_blinds_facing_first_in_jam"
+    },
+    {
+      "path": "supabase/migrations/20261130020428_training_question_cache_quarantine_unbacked_answer_keys.sql",
+      "sha256": "1f5bfd6ec4a25b1db1d3ddebaab0d0a7898fb7d8f62055c0d2119d7f6c0ff94c",
+      "installedVersion": "20261130020428",
+      "installedName": "training_question_cache_quarantine_unbacked_answer_keys"
     }
   ]
 }
