@@ -693,7 +693,7 @@ test('tour readers exclude quarantined rows and the canary cleanup is auditable'
 });
 
 test('daily readers bind requested days to one date and suppress stale recurrence', async () => {
-  const [dailyApi, calendarApi, dataHelper, freshnessMigration, correctionMigration] = await Promise.all([
+  const [dailyApi, calendarApi, dataHelper, freshnessMigration, correctionMigration, servingHelper] = await Promise.all([
     readFile(new URL('../pages/api/poker/daily-tournaments.js', import.meta.url), 'utf8'),
     readFile(new URL('../pages/api/poker/events-calendar.js', import.meta.url), 'utf8'),
     readFile(new URL('../src/lib/poker-near-me/dailyTournamentData.mjs', import.meta.url), 'utf8'),
@@ -711,12 +711,16 @@ test('daily readers bind requested days to one date and suppress stale recurrenc
       ),
       'utf8',
     ),
+    readFile(new URL('../src/lib/poker-near-me/dailyTournamentServing.mjs', import.meta.url), 'utf8'),
   ]);
 
-  assert.match(dailyApi, /query = query\.eq\('event_date', targetDateStr\)/);
+  // 2026-11-29: a day binds each row to its VENUE's date (one candidate date,
+  // or two around midnight), read through dailyTournamentServing.mjs.
+  assert.match(dailyApi, /query\.eq\('event_date', candidateDates\[0\]\)/);
   assert.match(dailyApi, /\.or\('event_date\.is\.null,event_date\.eq\.1970-01-01'\)/);
   assert.match(dailyApi, /fetchAllDailyTournamentRows\(\(\) => buildTournamentQuery\('recurring'\)\)/);
-  assert.match(dailyApi, /projectDailyTournamentDate\(row, targetDateStr\)/);
+  assert.match(dailyApi, /qualifyDailyTournamentRows\(textSafeRows, \{/);
+  assert.match(servingHelper, /projectDailyTournamentDate\(row, target\)/);
   assert.match(dataHelper, /event_date: targetDate, is_recurring: true/);
   assert.doesNotMatch(dailyApi, /event_date\.eq\.\$\{cleanExactDate\},day_of_week/);
   assert.match(dailyApi, /stale_recurring_schedules_suppressed/);

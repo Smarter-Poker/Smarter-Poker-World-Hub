@@ -11,6 +11,8 @@
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { addDaysToIsoDate, venueTodayIso, weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -95,11 +97,17 @@ async function handler(req, res) {
         // ── 1. Fetch venue info ─────────────────────────────────────────────
         const { data: venue } = await sb
             .from('poker_venues')
-            .select('id,name,state,city,has_tournaments,schedule_scrape_url,schedule_last_scraped_at')
+            .select('id,name,state,city,timezone,has_tournaments,schedule_scrape_url,schedule_last_scraped_at,is_active,is_suppressed,canonical_venue_id,venue_type')
             .eq('id', venueId)
             .maybeSingle();
 
         if (!venue) return res.status(404).json({ success: false, error: 'Venue not found' });
+        // A room that is closed, suppressed, retired into a canonical row or
+        // excluded has no schedule to publish, whatever rows it left behind.
+        if (!isListedRoom(venue)) return res.status(404).json({ success: false, error: 'Venue not found' });
+        // The venue's own calendar date: nothing dated before it is served,
+        // and the projected calendar starts on it (this used the UTC date).
+        const venueToday = venueTodayIso(venue);
 
         // ── 2. Fetch all tournament records for this venue ──────────────────
         const { data: rows, error } = await sb
@@ -140,11 +148,12 @@ async function handler(req, res) {
             });
         }
 
-        const allRows = rows || [];
-
         // ── 3. Split recurring vs dated ──────────────────────────────────────
-        const recurring = allRows.filter(r => !r.event_date);
-        const dated     = allRows.filter(r =>  r.event_date);
+        // 1970-01-01 is the established storage form of an undated template.
+        const isTemplate = r => !r.event_date || String(r.event_date).slice(0, 10) === '1970-01-01';
+        const allRows = (rows || []).filter(r => isTemplate(r) || String(r.event_date).slice(0, 10) >= venueToday);
+        const recurring = allRows.filter(isTemplate);
+        const dated     = allRows.filter(r => !isTemplate(r));
 
         // ── 4. Group recurring by day of week ────────────────────────────────
         const byDay = {};
@@ -173,7 +182,7 @@ async function handler(req, res) {
 
         // ── 6. Build X-day calendar from recurring pattern ──────────────────
         // Generate next X days (default 45) of instances from recurring records
-        const generatedDated = generateDatedInstances(recurring, parsedDays);
+        const generatedDated = generateDatedInstances(recurring, parsedDays, venueToday);
 
         // ── 7. Merge: real dated events override generated ones ───────────────
         const mergedByDate = { ...generatedDated };
@@ -253,20 +262,16 @@ function buildDisplayName(r) {
     return parts.join(' ');
 }
 
-// [W6 FIX] Generate next N days of dated instances from recurring weekly patterns
-// Uses UTC-safe date arithmetic (getUTCDay, toISOString) to prevent timezone drift
-// on Vercel's UTC servers — prevents showing wrong day at midnight PST/EST edge.
-function generateDatedInstances(recurring, daysAhead = 45) {  // Reduced from 90 (A3: perf fix)
-    const now = new Date();
-    const todayUTC = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const dayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+// [W6 FIX] Generate next N days of dated instances from recurring weekly patterns,
+// starting on the VENUE's own calendar date. Starting from the UTC date put
+// tomorrow first every evening in the US and dropped tonight's schedule.
+function generateDatedInstances(recurring, daysAhead = 45, startIso) {  // Reduced from 90 (A3: perf fix)
     const result  = {};
 
     for (let offset = 0; offset <= daysAhead; offset++) {
-        const d = new Date(todayUTC);
-        d.setUTCDate(todayUTC.getUTCDate() + offset);
-        const dow = dayName[d.getUTCDay()];
-        const key = d.toISOString().split('T')[0];
+        const key = addDaysToIsoDate(startIso, offset);
+        if (!key) break;
+        const dow = weekdayOfIsoDate(key);
 
         // [W5 FIX v2] Case-insensitive on BOTH sides — rows stored as 'saturday'
         // never matched the Title-case weekday name and vanished from the calendar.

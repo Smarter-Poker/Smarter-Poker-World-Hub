@@ -40,6 +40,13 @@ import {
   toPokerSeriesRouteId,
 } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 import { publicDistanceToGroup } from '../../../src/lib/home-games/geoPrivacy';
+import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import {
+  PNM_DEFAULT_TIME_ZONE,
+  isoDateInTimeZone,
+  isoDateToLocalDate,
+  venueTodayIso,
+} from '../../../src/lib/poker-near-me/pnmToday.mjs';
 
 // Hoisted out of getVenueInfo's inner loop — this used to run twice per
 // candidate comparison on the hot path.
@@ -79,19 +86,6 @@ const SERVABLE_SERIES_QUALITIES = [
   'scraped_inferred',
   'manual_research',
 ];
-
-function getCurrentDayInfo() {
-  const localTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-  const d = new Date(localTime);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return {
-    dayIndex: d.getDay(),
-    dayName: DAYS_ORDER[d.getDay()],
-    dateKey: `${yyyy}-${mm}-${dd}`,
-  };
-}
 
 function getDateKey(date) {
   const yyyy = date.getFullYear();
@@ -258,7 +252,11 @@ async function handler(req, res) {
     }
 
     const sb = getSupabase();
-    const { dayIndex, dayName, dateKey: todayKey } = getCurrentDayInfo();
+    // One "today" for Poker Near Me (src/lib/poker-near-me/pnmToday.mjs). The
+    // range starts on the platform-zone date; each venue's rows are then held
+    // to that venue's own date, so nothing is served after its day is over.
+    const now = new Date();
+    const platformTodayIso = isoDateInTimeZone(now, PNM_DEFAULT_TIME_ZONE);
     const parsedOffset = Math.max(0, parseInt(offset) || 0);
     // Month and range feeds stay bounded, while an explicit date drill-down
     // may return the full day so the calendar count and opened list reconcile.
@@ -270,10 +268,9 @@ async function handler(req, res) {
     const hasExplicitRadius = hasGps && req.query.radius != null;
     const maxRadius = parseFloat(radius) || 100;
 
-    // Determine date range for projection
-    const localTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-    const rangeStart = new Date(localTime);
-    rangeStart.setHours(0, 0, 0, 0);
+    // Determine date range for projection (server-local midnight of the
+    // platform date; getDateKey reads the same local fields back).
+    const rangeStart = isoDateToLocalDate(platformTodayIso);
     let rangeEnd = new Date(rangeStart);
 
     // calMonth override: load the entire calendar month specified
@@ -350,6 +347,10 @@ async function handler(req, res) {
     // ──────────────────────────────────────────────────────────────
     let venueLocations = {};
     let venueNamesList = [];
+    // Daily tournament rows are served only for LISTED rooms (active, not
+    // suppressed, not retired into a canonical row, not excluded). A closed
+    // room's rows used to keep flowing here by fuzzy venue-name match.
+    const listedVenuesById = new Map();
     // Per-source degradation flags. A failed PostgREST query used to be
     // indistinguishable from "no tournaments anywhere": the loops destructured
     // only `{ data }`, so an error produced `undefined`, the loop broke, and the
@@ -358,7 +359,7 @@ async function handler(req, res) {
     try {
       const buildVenueQuery = () => {
         let query = sb.from('poker_venues')
-          .select('id, name, city, state, latitude, longitude, logo_url, venue_type')
+          .select('id, name, city, state, latitude, longitude, logo_url, venue_type, timezone, is_active, is_suppressed, canonical_venue_id')
           .eq('is_active', true)
           .order('id', { ascending: true });
         if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
@@ -371,6 +372,7 @@ async function handler(req, res) {
         console.warn('[events-calendar] poker_venues incomplete:', venueResult.error?.message || `exceeded ${CALENDAR_SOURCE_MAX_ROWS} rows`);
       } else {
         for (const v of venueResult.rows) {
+          if (isListedRoom(v)) listedVenuesById.set(Number(v.id), v);
           venueLocations[v.id] = v;
           if (v.name) {
             const cleanName = v.name.toLowerCase().trim();
@@ -463,7 +465,9 @@ async function handler(req, res) {
             // heuristic midnight/promotion/time-parser artifacts fail closed.
             if (!isServableDailyTournamentStartTime(t)) continue;
 
-            const venueInfo = getVenueInfo(t.venue_id, t.venue_name);
+            const venueInfo = listedVenuesById.get(Number(t.venue_id));
+            if (!venueInfo) continue;
+            const venueToday = venueTodayIso(venueInfo, now);
 
             if (safeState && venueInfo?.state?.toUpperCase() !== safeState.toUpperCase()) continue;
             if (safeCity && !venueInfo?.city?.toLowerCase().includes(safeCity.toLowerCase())) continue;
@@ -483,9 +487,16 @@ async function handler(req, res) {
                 eventDates.push(t.event_date);
               }
             } else {
-              // For long ranges: show only first occurrence per recurring tournament
-              eventDates = projectDayToDate(t.day_of_week, rangeStart, rangeEnd, useSmartAgg);
+              // For long ranges: show only first occurrence per recurring tournament.
+              // Project from the venue's own today when its day is ahead of the
+              // range start, so the first occurrence is never an expired one.
+              const projectionStart = venueToday && venueToday > rangeStartKey
+                ? isoDateToLocalDate(venueToday)
+                : rangeStart;
+              eventDates = projectDayToDate(t.day_of_week, projectionStart, rangeEnd, useSmartAgg);
             }
+            // A date that is over at the venue is never served.
+            if (venueToday) eventDates = eventDates.filter(eDate => String(eDate).slice(0, 10) >= venueToday);
 
             for (const eDate of eventDates) {
               dailyEvents.push({
