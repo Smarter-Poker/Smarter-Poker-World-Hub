@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
 import * as lobbyFilters from '../src/lib/training/trainingLobbyFilter.mjs';
+import * as gameAnswerSource from '../src/lib/training/gameAnswerSource.mjs';
 import * as trainingPresets from '../src/lib/training/trainingPresets.mjs';
 import * as leaderboardQualification from '../src/lib/training/leaderboardQualification.mjs';
 import * as countLabelModule from '../src/lib/format/countLabel.mjs';
@@ -42,6 +43,7 @@ function loadComponent(name) {
     // The lobby's header help is the shared #SMARTERDESIGN chrome "?" icon.
     if (specifier === '../../smarterdesign/headerHelp') return { SD_HEADER_HELP_ICON: '/images/smarterdesign/header-help.webp' };
     if (specifier.endsWith('/trainingLobbyFilter.mjs')) return lobbyFilters;
+    if (specifier.endsWith('/gameAnswerSource.mjs')) return gameAnswerSource;
     if (specifier.endsWith('/trainingPresets.mjs')) return trainingPresets;
     if (specifier.endsWith('/leaderboardQualification.mjs')) return leaderboardQualification;
     if (specifier === '../../../lib/authUtils') return { getAuthUser: () => null, authedFetch: async () => ({ ok: false }) };

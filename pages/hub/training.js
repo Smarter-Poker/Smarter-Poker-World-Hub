@@ -76,6 +76,7 @@ import {
   filterAndSortTrainingGames,
   buildLobbySections,
 } from '../../src/lib/training/trainingLobbyFilter.mjs';
+import { getGameAnswerSource } from '../../src/lib/training/gameAnswerSourceRegistry.mjs';
 import TrainingLobbyHeader from '../../src/components/training/lobby/TrainingLobbyHeader';
 import TrainingLobbyControls from '../../src/components/training/lobby/TrainingLobbyControls';
 import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
@@ -260,6 +261,7 @@ export default function TrainingPage() {
       recommendedGameId: jarvisPick?.id || null,
       leakGameId: biggestLeak?.recommendedGame?.id || null,
       getProgress: (gameId) => progressById[gameId] ?? 0,
+      getAnswerSource: (gameId) => getGameAnswerSource(gameId).id,
     })
   ), [filters, metaMap, favoriteIds, jarvisPick?.id, biggestLeak?.recommendedGame?.id, progressById]);
 

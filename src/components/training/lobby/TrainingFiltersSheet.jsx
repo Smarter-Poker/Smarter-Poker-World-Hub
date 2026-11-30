@@ -1,5 +1,6 @@
 import { X, Search, RotateCcw } from 'lucide-react';
 import { QUICK_FILTER_PILLS } from '../../../lib/training/trainingLobbyFilter.mjs';
+import { ANSWER_SOURCE_LABELS, ANSWER_SOURCE_ORDER } from '../../../lib/training/gameAnswerSource.mjs';
 import TrainingLobbyDialog from './TrainingLobbyDialog';
 import styles from './TrainingLobby.module.css';
 
@@ -41,6 +42,11 @@ const ACCESS_OPTIONS = [
   { id: 'VIP', label: 'VIP Boss' },
 ];
 
+const ANSWER_SOURCE_OPTIONS = [
+  { id: 'ALL', label: 'All Question Types' },
+  ...ANSWER_SOURCE_ORDER.map((id) => ({ id, label: ANSWER_SOURCE_LABELS[id] })),
+];
+
 const SORT_OPTIONS = [
   { key: 'recommended', dir: 'asc', label: 'Recommended' },
   { key: 'difficulty', dir: 'asc', label: 'Easiest First' },
@@ -56,6 +62,7 @@ const FILTER_GROUPS = [
   { label: 'Strategy Focus', field: 'styleTag', options: STYLE_OPTIONS },
   { label: 'Completion Status', field: 'statusFilter', options: STATUS_OPTIONS },
   { label: 'Access', field: 'accessFilter', options: ACCESS_OPTIONS },
+  { label: 'Question Type', field: 'answerSource', options: ANSWER_SOURCE_OPTIONS },
 ];
 
 export default function TrainingFiltersSheet({

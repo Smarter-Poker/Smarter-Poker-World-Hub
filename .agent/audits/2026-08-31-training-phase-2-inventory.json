@@ -11,16 +11,16 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 56,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 442,
-    "componentFiles": 76,
+    "dependencyFiles": 445,
+    "componentFiles": 77,
     "hookFiles": 16,
     "ctas": 499,
     "dialogs": 28,
     "persistenceFiles": 103,
     "realtimeFiles": 7,
-    "tests": 230,
+    "tests": 232,
     "markerCandidates": 419,
-    "possibleUnwiredFunctions": 548,
+    "possibleUnwiredFunctions": 551,
     "routeStateCells": 752,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -5365,6 +5365,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -5380,6 +5381,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -5439,6 +5441,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -5452,6 +5456,7 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -5888,6 +5893,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -5906,6 +5912,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -5988,6 +5995,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -6004,6 +6013,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/services/avatar-service.js",
         "src/stores/toastStore.js",
@@ -6490,6 +6500,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -6514,6 +6525,7 @@
         "src/components/ui/ReportBugWidget.jsx",
         "src/components/ui/UniversalHeader.js",
         "src/components/ui/WorldCommandMenuBoundary.jsx",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/fallbackMenuSafety.mjs",
         "src/config/gameConfigs.js",
@@ -6610,6 +6622,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -6627,6 +6641,7 @@
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -7012,6 +7027,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -7030,6 +7046,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -7099,6 +7116,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -7115,6 +7134,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -7385,6 +7405,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -7403,6 +7424,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -7472,6 +7494,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -7488,6 +7512,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -7774,6 +7799,7 @@
         "src/components/ui/ReportBugWidget.jsx",
         "src/components/ui/UniversalHeader.js",
         "src/components/ui/WorldCommandMenuBoundary.jsx",
+        "src/config/GameScenarioMap.ts",
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
@@ -7819,12 +7845,15 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/guestTrainingFavorites.mjs",
         "src/lib/training/leaderboardQualification.mjs",
         "src/lib/training/trainingLobbyFilter.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/world-menu/navigationState.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
         "src/stores/toastStore.js",
@@ -7858,6 +7887,7 @@
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
+            "__tests__/training-game-answer-source.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-hub-progressive-grid.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
@@ -7895,6 +7925,7 @@
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
+            "__tests__/training-game-answer-source.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-hub-progressive-grid.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
@@ -7936,6 +7967,7 @@
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
+            "__tests__/training-game-answer-source.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-hub-progressive-grid.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
@@ -7962,6 +7994,7 @@
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
+            "__tests__/training-game-answer-source.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-hub-progressive-grid.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
@@ -7996,6 +8029,7 @@
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
+            "__tests__/training-game-answer-source.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-hub-progressive-grid.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
@@ -8035,6 +8069,7 @@
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
+            "__tests__/training-game-answer-source.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-hub-progressive-grid.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
@@ -8052,6 +8087,7 @@
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
+            "__tests__/training-game-answer-source.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-hub-progressive-grid.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
@@ -8075,6 +8111,7 @@
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
+            "__tests__/training-game-answer-source.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
             "__tests__/training-hub-progressive-grid.test.mjs",
             "__tests__/training-reconciled-workflows.test.mjs",
@@ -8086,6 +8123,7 @@
         "__tests__/training-arena-lobby-ui.test.mjs",
         "__tests__/training-card-visual-contract.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
@@ -10597,6 +10635,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -10615,6 +10654,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -10684,6 +10724,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -10700,6 +10742,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -11134,6 +11177,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -11158,6 +11202,7 @@
         "src/components/ui/ReportBugWidget.jsx",
         "src/components/ui/UniversalHeader.js",
         "src/components/ui/WorldCommandMenuBoundary.jsx",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/fallbackMenuSafety.mjs",
         "src/config/gameConfigs.js",
@@ -11254,6 +11299,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -11271,6 +11318,7 @@
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
         "src/lib/world-menu/navigationState.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
@@ -12077,6 +12125,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -12095,6 +12144,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -12164,6 +12214,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -12180,6 +12232,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -13282,6 +13335,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -13300,6 +13354,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -13369,6 +13424,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -13385,6 +13442,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -14716,6 +14774,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -14734,6 +14793,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -14803,6 +14863,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -14819,6 +14881,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -16644,6 +16707,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -16662,6 +16726,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -16731,6 +16796,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -16747,6 +16814,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -17016,6 +17084,7 @@
         "src/components/training/ConnectionToast.js",
         "src/components/training/EVGraph.jsx",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -17033,6 +17102,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -17106,6 +17176,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -17123,6 +17195,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -17444,6 +17517,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -17462,6 +17536,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -17531,6 +17606,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -17547,6 +17624,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -18095,6 +18173,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -18113,6 +18192,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -18182,6 +18262,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -18198,6 +18280,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -18571,6 +18654,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -18586,6 +18670,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -18645,6 +18730,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -18658,6 +18745,7 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -19384,6 +19472,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -19402,6 +19491,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -19471,6 +19561,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -19487,6 +19579,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -19953,6 +20046,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -19971,6 +20065,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -20040,6 +20135,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -20056,6 +20153,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -20326,6 +20424,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -20344,6 +20443,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -20413,6 +20513,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -20429,6 +20531,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -21860,6 +21963,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -21877,6 +21981,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -21950,6 +22055,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -21966,6 +22073,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -22538,6 +22646,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -22553,6 +22662,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -22612,6 +22722,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -22625,6 +22737,7 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -23076,6 +23189,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -23094,6 +23208,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -23163,6 +23278,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -23179,6 +23296,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -25891,6 +26009,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -25909,6 +26028,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -25978,6 +26098,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -25994,6 +26116,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -27500,6 +27623,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -27518,6 +27642,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -27587,6 +27712,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -27603,6 +27730,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -29505,6 +29633,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -29523,6 +29652,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -29592,6 +29722,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -29608,6 +29740,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -36394,6 +36527,7 @@
         "src/hooks/useTrainingBus.js",
         "src/hooks/useTrainingFavorites.js",
         "src/hooks/useTrainingProgress.js",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/trainingLobbyFilter.mjs",
         "src/lib/training/trainingPresets.mjs"
       ],
@@ -36407,7 +36541,7 @@
         {
           "element": "button",
           "name": "Return To Training",
-          "line": 127,
+          "line": 129,
           "handler": "() => router.push('/hub/training')",
           "destination": null,
           "type": "button",
@@ -36417,7 +36551,7 @@
         {
           "element": "button",
           "name": "All Training Games",
-          "line": 165,
+          "line": 167,
           "handler": "() => router.push('/hub/training')",
           "destination": null,
           "type": "button",
@@ -36427,7 +36561,7 @@
         {
           "element": "button",
           "name": "Play Now",
-          "line": 195,
+          "line": 197,
           "handler": "() => playGame(featuredGame)",
           "destination": null,
           "type": "button",
@@ -36437,7 +36571,7 @@
         {
           "element": "button",
           "name": "Clear Search",
-          "line": 229,
+          "line": 231,
           "handler": "() => updateFilters({ query: '' })",
           "destination": null,
           "type": "button",
@@ -36447,7 +36581,7 @@
         {
           "element": "button",
           "name": "Favorite Games",
-          "line": 240,
+          "line": 242,
           "handler": "() => updateFilters({ favoritesOnly: !favoritesOnly })",
           "destination": null,
           "type": "button",
@@ -36457,7 +36591,7 @@
         {
           "element": "button",
           "name": "Filters",
-          "line": 249,
+          "line": 251,
           "handler": "() => setFiltersOpen(true)",
           "destination": null,
           "type": "button",
@@ -36467,7 +36601,7 @@
         {
           "element": "button",
           "name": "Reset Filters",
-          "line": 312,
+          "line": 314,
           "handler": "resetFilters",
           "destination": null,
           "type": "button",
@@ -36507,7 +36641,7 @@
       "functions": [
         {
           "name": "CategoryPage",
-          "line": 67,
+          "line": 68,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -36515,7 +36649,7 @@
         },
         {
           "name": "updateFilters",
-          "line": 85,
+          "line": 86,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -36523,7 +36657,7 @@
         },
         {
           "name": "resetFilters",
-          "line": 86,
+          "line": 87,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -36531,7 +36665,7 @@
         },
         {
           "name": "playGame",
-          "line": 135,
+          "line": 137,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -36544,7 +36678,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 224,
+          "line": 226,
           "excerpt": "placeholder={`Search ${category.title}…`}",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -51714,6 +51848,59 @@
       ]
     },
     {
+      "file": "src/components/training/GameAnswerSourceNote.jsx",
+      "imports": [
+        "src/lib/training/gameAnswerSourceRegistry.mjs"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "GameAnswerSourceNote",
+          "line": 8,
+          "references": 1,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "GameAnswerSourceNote"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/components/training/GameBadge.jsx",
       "imports": [],
       "links": [],
@@ -51831,6 +52018,7 @@
       "file": "src/components/training/GodModeArena.jsx",
       "imports": [
         "src/components/training/EVGraph.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/LeaderboardPanel.jsx",
         "src/components/training/PerformanceTrends.jsx",
@@ -51868,7 +52056,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 734,
+          "line": 735,
           "handler": "() => toggleFilter(positions, setPositions, p)",
           "destination": null,
           "type": null,
@@ -51878,7 +52066,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 772,
+          "line": 773,
           "handler": "() => toggleFilter(streets, setStreets, s)",
           "destination": null,
           "type": null,
@@ -51888,7 +52076,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 811,
+          "line": 812,
           "handler": "() => setDifficulty(d)",
           "destination": null,
           "type": "button",
@@ -51898,7 +52086,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 855,
+          "line": 856,
           "handler": "() => setTimerMode(t.id)",
           "destination": null,
           "type": "button",
@@ -51908,7 +52096,7 @@
         {
           "element": "button",
           "name": "Cancel",
-          "line": 879,
+          "line": 880,
           "handler": "onClose",
           "destination": null,
           "type": null,
@@ -51918,7 +52106,7 @@
         {
           "element": "button",
           "name": "Apply & Start",
-          "line": 896,
+          "line": 897,
           "handler": "() => {\n              onApply({ positions, streets });\n              onClose();\n            }",
           "destination": null,
           "type": null,
@@ -51928,7 +52116,7 @@
         {
           "element": "button",
           "name": "Sign In",
-          "line": 1966,
+          "line": 1967,
           "handler": "() => {\n                  try {\n                    window.top.location.href = '/auth/login';\n                  } catch (err) {\n                    window.location.href = '/auth/login';\n                  }\n                }",
           "destination": null,
           "type": "button",
@@ -51938,7 +52126,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1986,
+          "line": 1987,
           "handler": "onExit",
           "destination": null,
           "type": "button",
@@ -51948,7 +52136,7 @@
         {
           "element": "button",
           "name": "← Back",
-          "line": 2077,
+          "line": 2078,
           "handler": "onExit",
           "destination": null,
           "type": "button",
@@ -51958,7 +52146,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2201,
+          "line": 2202,
           "handler": "() => retrainMistakes()",
           "destination": null,
           "type": "button",
@@ -51968,7 +52156,7 @@
         {
           "element": "button",
           "name": "Next Level ( ) →",
-          "line": 2374,
+          "line": 2375,
           "handler": "() => startNextLevel()",
           "destination": null,
           "type": "button",
@@ -51978,7 +52166,7 @@
         {
           "element": "button",
           "name": "Play Again",
-          "line": 2394,
+          "line": 2395,
           "handler": "() => retryLevel()",
           "destination": null,
           "type": "button",
@@ -51988,7 +52176,7 @@
         {
           "element": "button",
           "name": "Train Mistakes ( )",
-          "line": 2417,
+          "line": 2418,
           "handler": "() => retrainMistakes()",
           "destination": null,
           "type": "button",
@@ -51998,7 +52186,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2437,
+          "line": 2438,
           "handler": "() => {\n                emitCompletionOnce({\n                  totalEVLoss: measuredEVReviewHistory.length > 0 ? measuredEVTotal : null,\n                  measuredEVDecisions: measuredEVReviewHistory.length,\n                });\n                onExit?.();\n              }",
           "destination": null,
           "type": "button",
@@ -52008,7 +52196,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2659,
+          "line": 2660,
           "handler": "() => setReviewTab(tab.id)",
           "destination": null,
           "type": "button",
@@ -52018,7 +52206,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 4567,
+          "line": 4568,
           "handler": "retryAnswerPersistence",
           "destination": null,
           "type": "button",
@@ -52028,7 +52216,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 4630,
+          "line": 4631,
           "handler": "retryTransition",
           "destination": null,
           "type": "button",
@@ -52038,7 +52226,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 4940,
+          "line": 4942,
           "handler": "() => setDifficulty(d.key)",
           "destination": null,
           "type": null,
@@ -52048,7 +52236,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 4987,
+          "line": 4989,
           "handler": "() => setTimerMode(t.key)",
           "destination": null,
           "type": null,
@@ -52058,7 +52246,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 5146,
+          "line": 5148,
           "handler": "() => window.location.reload()",
           "destination": null,
           "type": null,
@@ -52068,7 +52256,7 @@
         {
           "element": "button",
           "name": "← Exit",
-          "line": 5239,
+          "line": 5241,
           "handler": "onExit",
           "destination": null,
           "type": null,
@@ -52078,7 +52266,7 @@
         {
           "element": "button",
           "name": "Retry",
-          "line": 5252,
+          "line": 5254,
           "handler": "() => window.location.reload()",
           "destination": null,
           "type": null,
@@ -52120,7 +52308,7 @@
       "functions": [
         {
           "name": "ClassificationSVGIcon",
-          "line": 180,
+          "line": 181,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52128,7 +52316,7 @@
         },
         {
           "name": "getEngineType",
-          "line": 231,
+          "line": 232,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52136,7 +52324,7 @@
         },
         {
           "name": "AccuracyByPositionChart",
-          "line": 245,
+          "line": 246,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52144,7 +52332,7 @@
         },
         {
           "name": "WeaknessHeatmap",
-          "line": 329,
+          "line": 330,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52152,7 +52340,7 @@
         },
         {
           "name": "AccuracyOverTimeChart",
-          "line": 450,
+          "line": 451,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52160,7 +52348,7 @@
         },
         {
           "name": "ClassificationDonut",
-          "line": 525,
+          "line": 526,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52168,7 +52356,7 @@
         },
         {
           "name": "DrillFilters",
-          "line": 649,
+          "line": 650,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52176,7 +52364,7 @@
         },
         {
           "name": "SessionScoreTarget",
-          "line": 926,
+          "line": 927,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52184,7 +52372,7 @@
         },
         {
           "name": "GodModeArenaInner",
-          "line": 1008,
+          "line": 1009,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -52192,7 +52380,7 @@
         },
         {
           "name": "fetchCoaching",
-          "line": 1192,
+          "line": 1193,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52200,7 +52388,7 @@
         },
         {
           "name": "GodModeArena",
-          "line": 5697,
+          "line": 5699,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -52208,7 +52396,7 @@
         },
         {
           "name": "getColor",
-          "line": 345,
+          "line": 346,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -52216,7 +52404,7 @@
         },
         {
           "name": "toggleFilter",
-          "line": 666,
+          "line": 667,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -52224,7 +52412,7 @@
         },
         {
           "name": "resolveTimerSeconds",
-          "line": 1003,
+          "line": 1004,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -52232,7 +52420,7 @@
         },
         {
           "name": "isTimerEnabled",
-          "line": 1006,
+          "line": 1007,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -52240,7 +52428,7 @@
         },
         {
           "name": "findWeakest",
-          "line": 1202,
+          "line": 1203,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -52248,7 +52436,7 @@
         },
         {
           "name": "hdOf",
-          "line": 1232,
+          "line": 1233,
           "references": 11,
           "exported": false,
           "defaultExport": false,
@@ -52256,7 +52444,7 @@
         },
         {
           "name": "handler",
-          "line": 1565,
+          "line": 1566,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -52264,7 +52452,7 @@
         },
         {
           "name": "grade",
-          "line": 4402,
+          "line": 4403,
           "references": 17,
           "exported": false,
           "defaultExport": false,
@@ -52275,7 +52463,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 1403,
+          "line": 1404,
           "excerpt": "// timerEnabled through trainerConfig below. A \"fallback\" interval used to",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -52283,7 +52471,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1891,
+          "line": 1892,
           "excerpt": "// ERROR STATE — Graceful fallback when API fails (auth, network, etc.)",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -52292,7 +52480,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 2648,
+          "line": 2649,
           "excerpt": "was an explicit sample-data placeholder). Their imports and",
           "disposition": "historical-defect-comment",
           "review": "accepted",
@@ -55497,6 +55685,7 @@
       "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
       "imports": [
         "src/components/training/lobby/TrainingLobbyDialog.jsx",
+        "src/lib/training/gameAnswerSource.mjs",
         "src/lib/training/trainingLobbyFilter.mjs"
       ],
       "links": [],
@@ -55506,7 +55695,7 @@
         {
           "element": "button",
           "name": "Close Filters",
-          "line": 73,
+          "line": 80,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -55516,7 +55705,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 87,
+          "line": 94,
           "handler": "() => onUpdateFilters({ quickFilter: filters.quickFilter === pill.id ? 'ALL' : pill.id })",
           "destination": null,
           "type": "button",
@@ -55526,7 +55715,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 96,
+          "line": 103,
           "handler": "() => onUpdateFilters({ [field]: option.id })",
           "destination": null,
           "type": "button",
@@ -55536,7 +55725,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 105,
+          "line": 112,
           "handler": "() => onUpdateFilters({ sortKey: option.key, sortDir: option.dir })",
           "destination": null,
           "type": "button",
@@ -55546,7 +55735,7 @@
         {
           "element": "button",
           "name": "Reset All",
-          "line": 111,
+          "line": 118,
           "handler": "onResetFilters",
           "destination": null,
           "type": "button",
@@ -55556,7 +55745,7 @@
         {
           "element": "button",
           "name": "Show",
-          "line": 112,
+          "line": 119,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -55598,7 +55787,7 @@
       "functions": [
         {
           "name": "TrainingFiltersSheet",
-          "line": 61,
+          "line": 68,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -55611,7 +55800,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 80,
+          "line": 87,
           "excerpt": "<input id=\"training-sheet-search\" type=\"search\" value={filters.query} placeholder=\"Push/Fold, ICM, 3-Bet, River, Tilt\" onChange={(event) => onUpdateFilters({ query: event.target.value })} />",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -55622,7 +55811,8 @@
     {
       "file": "src/components/training/lobby/TrainingGameCard.jsx",
       "imports": [
-        "src/components/training/TrainingGameArt.jsx"
+        "src/components/training/TrainingGameArt.jsx",
+        "src/lib/training/gameAnswerSource.mjs"
       ],
       "links": [],
       "apiReferences": [],
@@ -55631,7 +55821,7 @@
         {
           "element": "button",
           "name": "`Play ${game.name}`",
-          "line": 43,
+          "line": 46,
           "handler": "(event) => {\n          event.stopPropagation();\n          onStart(game);\n        }",
           "destination": null,
           "type": "button",
@@ -55641,7 +55831,7 @@
         {
           "element": "button",
           "name": "isFavorite ? `Remove ${game.name} From Favorites` : `Add ${game.name} To Favorites`",
-          "line": 68,
+          "line": 71,
           "handler": "() => onToggleFavorite(game.id)",
           "destination": null,
           "type": "button",
@@ -55651,7 +55841,7 @@
         {
           "element": "button",
           "name": "`Play ${game.name}, ${variant}, ${meta.plaqueLabel}, Level ${meta.difficulty}`",
-          "line": 99,
+          "line": 105,
           "handler": "() => onStart(game)",
           "destination": null,
           "type": "button",
@@ -55661,7 +55851,7 @@
         {
           "element": "button",
           "name": "`Customize And Preview ${game.name}`",
-          "line": 109,
+          "line": 115,
           "handler": "() => onOpenPreview(item)",
           "destination": null,
           "type": "button",
@@ -55701,7 +55891,7 @@
       "functions": [
         {
           "name": "TrainingGameCard",
-          "line": 7,
+          "line": 8,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -55709,7 +55899,7 @@
         },
         {
           "name": "handleCardClick",
-          "line": 28,
+          "line": 31,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78845,6 +79035,150 @@
       "markers": []
     },
     {
+      "file": "src/lib/training/gameAnswerSource.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "clean",
+          "line": 79,
+          "references": 11,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "list",
+          "line": 83,
+          "references": 8,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "reachableVerifiedSolverSpots",
+          "line": 91,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "classifyGameAnswerSource",
+          "line": 136,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "describeAnswerSource",
+          "line": 147,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "createGameAnswerSourceResolver",
+          "line": 159,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "resolveGameAnswerSource",
+          "line": 161,
+          "references": 1,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": true
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "createGameAnswerSourceResolver",
+        "resolveGameAnswerSource"
+      ],
+      "markers": []
+    },
+    {
+      "file": "src/lib/training/gameAnswerSourceRegistry.mjs",
+      "imports": [
+        "src/config/GameScenarioMap.ts",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/services/PIOQueryService.js"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
       "file": "src/lib/training/gradingReceipt.mjs",
       "imports": [
         "src/lib/training/decisionCoaching.mjs",
@@ -83905,7 +84239,7 @@
         },
         {
           "name": "searchWords",
-          "line": 106,
+          "line": 107,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -83913,7 +84247,7 @@
         },
         {
           "name": "buildLobbyGameMeta",
-          "line": 118,
+          "line": 119,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83921,7 +84255,7 @@
         },
         {
           "name": "countAdvancedFilters",
-          "line": 195,
+          "line": 196,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83929,7 +84263,7 @@
         },
         {
           "name": "isRecommendedForPlayer",
-          "line": 210,
+          "line": 212,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83937,7 +84271,7 @@
         },
         {
           "name": "filterAndSortTrainingGames",
-          "line": 226,
+          "line": 228,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83945,7 +84279,7 @@
         },
         {
           "name": "buildLobbySections",
-          "line": 341,
+          "line": 349,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83953,7 +84287,7 @@
         },
         {
           "name": "getLobbyResultsPage",
-          "line": 383,
+          "line": 391,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83961,7 +84295,7 @@
         },
         {
           "name": "rank",
-          "line": 321,
+          "line": 329,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -88368,6 +88702,10 @@
     },
     {
       "from": "pages/hub/training/category/[categoryId].js",
+      "to": "src/lib/training/gameAnswerSourceRegistry.mjs"
+    },
+    {
+      "from": "pages/hub/training/category/[categoryId].js",
       "to": "src/lib/training/trainingLobbyFilter.mjs"
     },
     {
@@ -90707,6 +91045,10 @@
       "to": "src/lib/authUtils.js"
     },
     {
+      "from": "src/components/training/GameAnswerSourceNote.jsx",
+      "to": "src/lib/training/gameAnswerSourceRegistry.mjs"
+    },
+    {
       "from": "src/components/training/games/PsychologyTiltControlUI.jsx",
       "to": "src/components/poker/PlayingCard.jsx"
     },
@@ -90829,6 +91171,10 @@
     {
       "from": "src/components/training/GodModeArena.jsx",
       "to": "src/components/training/EVGraph.jsx"
+    },
+    {
+      "from": "src/components/training/GodModeArena.jsx",
+      "to": "src/components/training/GameAnswerSourceNote.jsx"
     },
     {
       "from": "src/components/training/GodModeArena.jsx",
@@ -90976,11 +91322,19 @@
     },
     {
       "from": "src/components/training/lobby/TrainingFiltersSheet.jsx",
+      "to": "src/lib/training/gameAnswerSource.mjs"
+    },
+    {
+      "from": "src/components/training/lobby/TrainingFiltersSheet.jsx",
       "to": "src/lib/training/trainingLobbyFilter.mjs"
     },
     {
       "from": "src/components/training/lobby/TrainingGameCard.jsx",
       "to": "src/components/training/TrainingGameArt.jsx"
+    },
+    {
+      "from": "src/components/training/lobby/TrainingGameCard.jsx",
+      "to": "src/lib/training/gameAnswerSource.mjs"
     },
     {
       "from": "src/components/training/lobby/TrainingGamePreviewSheet.jsx",
@@ -91963,6 +92317,18 @@
       "to": "src/lib/training/solverMatrixTrust.js"
     },
     {
+      "from": "src/lib/training/gameAnswerSourceRegistry.mjs",
+      "to": "src/config/GameScenarioMap.ts"
+    },
+    {
+      "from": "src/lib/training/gameAnswerSourceRegistry.mjs",
+      "to": "src/lib/training/gameAnswerSource.mjs"
+    },
+    {
+      "from": "src/lib/training/gameAnswerSourceRegistry.mjs",
+      "to": "src/services/PIOQueryService.js"
+    },
+    {
       "from": "src/lib/training/gradingReceipt.mjs",
       "to": "src/lib/training/decisionCoaching.mjs"
     },
@@ -92247,6 +92613,7 @@
     "src/components/training/EVGraph.jsx",
     "src/components/training/ErrorBanner.js",
     "src/components/training/GTOQuestionCard.jsx",
+    "src/components/training/GameAnswerSourceNote.jsx",
     "src/components/training/GameBadge.jsx",
     "src/components/training/GameUIRouter.jsx",
     "src/components/training/GodModeArena.jsx",
@@ -92426,6 +92793,7 @@
     "__tests__/training-feed-authority.test.mjs",
     "__tests__/training-final-honesty-surfaces.test.mjs",
     "__tests__/training-focused-launch-wiring.test.mjs",
+    "__tests__/training-game-answer-source.test.mjs",
     "__tests__/training-game-favorites-postgres.test.mjs",
     "__tests__/training-generated-scenario-provenance.test.mjs",
     "__tests__/training-global-smarterdesign-click-cards.test.mjs",
@@ -92540,6 +92908,7 @@
     "e2e/03-training-gto.spec.ts",
     "e2e/030-training-smarterdesign-layout.spec.ts",
     "e2e/032-image-header-help.spec.ts",
+    "e2e/037-training-pushfold-arena.spec.ts",
     "e2e/09-games.spec.ts",
     "e2e/global-footer-visual.spec.ts"
   ],
@@ -93914,11 +94283,11 @@
       "effectRef": "pages/hub/training/arena/[gameId].js"
     },
     {
-      "id": "pages/hub/training/category/[categoryId].js:127:1",
+      "id": "pages/hub/training/category/[categoryId].js:129:1",
       "file": "pages/hub/training/category/[categoryId].js",
       "element": "button",
       "name": "Return To Training",
-      "line": 127,
+      "line": 129,
       "handler": "() => router.push('/hub/training')",
       "destination": null,
       "type": "button",
@@ -93927,11 +94296,11 @@
       "effectRef": "pages/hub/training/category/[categoryId].js"
     },
     {
-      "id": "pages/hub/training/category/[categoryId].js:165:2",
+      "id": "pages/hub/training/category/[categoryId].js:167:2",
       "file": "pages/hub/training/category/[categoryId].js",
       "element": "button",
       "name": "All Training Games",
-      "line": 165,
+      "line": 167,
       "handler": "() => router.push('/hub/training')",
       "destination": null,
       "type": "button",
@@ -93940,11 +94309,11 @@
       "effectRef": "pages/hub/training/category/[categoryId].js"
     },
     {
-      "id": "pages/hub/training/category/[categoryId].js:195:3",
+      "id": "pages/hub/training/category/[categoryId].js:197:3",
       "file": "pages/hub/training/category/[categoryId].js",
       "element": "button",
       "name": "Play Now",
-      "line": 195,
+      "line": 197,
       "handler": "() => playGame(featuredGame)",
       "destination": null,
       "type": "button",
@@ -93953,11 +94322,11 @@
       "effectRef": "pages/hub/training/category/[categoryId].js"
     },
     {
-      "id": "pages/hub/training/category/[categoryId].js:229:4",
+      "id": "pages/hub/training/category/[categoryId].js:231:4",
       "file": "pages/hub/training/category/[categoryId].js",
       "element": "button",
       "name": "Clear Search",
-      "line": 229,
+      "line": 231,
       "handler": "() => updateFilters({ query: '' })",
       "destination": null,
       "type": "button",
@@ -93966,11 +94335,11 @@
       "effectRef": "pages/hub/training/category/[categoryId].js"
     },
     {
-      "id": "pages/hub/training/category/[categoryId].js:240:5",
+      "id": "pages/hub/training/category/[categoryId].js:242:5",
       "file": "pages/hub/training/category/[categoryId].js",
       "element": "button",
       "name": "Favorite Games",
-      "line": 240,
+      "line": 242,
       "handler": "() => updateFilters({ favoritesOnly: !favoritesOnly })",
       "destination": null,
       "type": "button",
@@ -93979,11 +94348,11 @@
       "effectRef": "pages/hub/training/category/[categoryId].js"
     },
     {
-      "id": "pages/hub/training/category/[categoryId].js:249:6",
+      "id": "pages/hub/training/category/[categoryId].js:251:6",
       "file": "pages/hub/training/category/[categoryId].js",
       "element": "button",
       "name": "Filters",
-      "line": 249,
+      "line": 251,
       "handler": "() => setFiltersOpen(true)",
       "destination": null,
       "type": "button",
@@ -93992,11 +94361,11 @@
       "effectRef": "pages/hub/training/category/[categoryId].js"
     },
     {
-      "id": "pages/hub/training/category/[categoryId].js:312:7",
+      "id": "pages/hub/training/category/[categoryId].js:314:7",
       "file": "pages/hub/training/category/[categoryId].js",
       "element": "button",
       "name": "Reset Filters",
-      "line": 312,
+      "line": 314,
       "handler": "resetFilters",
       "destination": null,
       "type": "button",
@@ -97463,11 +97832,11 @@
       "effectRef": "src/components/training/GTOQuestionCard.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:734:1",
+      "id": "src/components/training/GodModeArena.jsx:735:1",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 734,
+      "line": 735,
       "handler": "() => toggleFilter(positions, setPositions, p)",
       "destination": null,
       "type": null,
@@ -97476,11 +97845,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:772:2",
+      "id": "src/components/training/GodModeArena.jsx:773:2",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 772,
+      "line": 773,
       "handler": "() => toggleFilter(streets, setStreets, s)",
       "destination": null,
       "type": null,
@@ -97489,11 +97858,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:811:3",
+      "id": "src/components/training/GodModeArena.jsx:812:3",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 811,
+      "line": 812,
       "handler": "() => setDifficulty(d)",
       "destination": null,
       "type": "button",
@@ -97502,11 +97871,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:855:4",
+      "id": "src/components/training/GodModeArena.jsx:856:4",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 855,
+      "line": 856,
       "handler": "() => setTimerMode(t.id)",
       "destination": null,
       "type": "button",
@@ -97515,11 +97884,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:879:5",
+      "id": "src/components/training/GodModeArena.jsx:880:5",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Cancel",
-      "line": 879,
+      "line": 880,
       "handler": "onClose",
       "destination": null,
       "type": null,
@@ -97528,11 +97897,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:896:6",
+      "id": "src/components/training/GodModeArena.jsx:897:6",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Apply & Start",
-      "line": 896,
+      "line": 897,
       "handler": "() => {\n              onApply({ positions, streets });\n              onClose();\n            }",
       "destination": null,
       "type": null,
@@ -97541,11 +97910,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1966:7",
+      "id": "src/components/training/GodModeArena.jsx:1967:7",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Sign In",
-      "line": 1966,
+      "line": 1967,
       "handler": "() => {\n                  try {\n                    window.top.location.href = '/auth/login';\n                  } catch (err) {\n                    window.location.href = '/auth/login';\n                  }\n                }",
       "destination": null,
       "type": "button",
@@ -97554,11 +97923,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:1986:8",
+      "id": "src/components/training/GodModeArena.jsx:1987:8",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1986,
+      "line": 1987,
       "handler": "onExit",
       "destination": null,
       "type": "button",
@@ -97567,11 +97936,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:2077:9",
+      "id": "src/components/training/GodModeArena.jsx:2078:9",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "← Back",
-      "line": 2077,
+      "line": 2078,
       "handler": "onExit",
       "destination": null,
       "type": "button",
@@ -97580,11 +97949,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:2201:10",
+      "id": "src/components/training/GodModeArena.jsx:2202:10",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2201,
+      "line": 2202,
       "handler": "() => retrainMistakes()",
       "destination": null,
       "type": "button",
@@ -97593,11 +97962,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:2374:11",
+      "id": "src/components/training/GodModeArena.jsx:2375:11",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Next Level ( ) →",
-      "line": 2374,
+      "line": 2375,
       "handler": "() => startNextLevel()",
       "destination": null,
       "type": "button",
@@ -97606,11 +97975,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:2394:12",
+      "id": "src/components/training/GodModeArena.jsx:2395:12",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Play Again",
-      "line": 2394,
+      "line": 2395,
       "handler": "() => retryLevel()",
       "destination": null,
       "type": "button",
@@ -97619,11 +97988,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:2417:13",
+      "id": "src/components/training/GodModeArena.jsx:2418:13",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Train Mistakes ( )",
-      "line": 2417,
+      "line": 2418,
       "handler": "() => retrainMistakes()",
       "destination": null,
       "type": "button",
@@ -97632,11 +98001,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:2437:14",
+      "id": "src/components/training/GodModeArena.jsx:2438:14",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2437,
+      "line": 2438,
       "handler": "() => {\n                emitCompletionOnce({\n                  totalEVLoss: measuredEVReviewHistory.length > 0 ? measuredEVTotal : null,\n                  measuredEVDecisions: measuredEVReviewHistory.length,\n                });\n                onExit?.();\n              }",
       "destination": null,
       "type": "button",
@@ -97645,11 +98014,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:2659:15",
+      "id": "src/components/training/GodModeArena.jsx:2660:15",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2659,
+      "line": 2660,
       "handler": "() => setReviewTab(tab.id)",
       "destination": null,
       "type": "button",
@@ -97658,11 +98027,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4567:16",
+      "id": "src/components/training/GodModeArena.jsx:4568:16",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 4567,
+      "line": 4568,
       "handler": "retryAnswerPersistence",
       "destination": null,
       "type": "button",
@@ -97671,11 +98040,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4630:17",
+      "id": "src/components/training/GodModeArena.jsx:4631:17",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 4630,
+      "line": 4631,
       "handler": "retryTransition",
       "destination": null,
       "type": "button",
@@ -97684,11 +98053,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4940:18",
+      "id": "src/components/training/GodModeArena.jsx:4942:18",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 4940,
+      "line": 4942,
       "handler": "() => setDifficulty(d.key)",
       "destination": null,
       "type": null,
@@ -97697,11 +98066,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:4987:19",
+      "id": "src/components/training/GodModeArena.jsx:4989:19",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 4987,
+      "line": 4989,
       "handler": "() => setTimerMode(t.key)",
       "destination": null,
       "type": null,
@@ -97710,11 +98079,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:5146:20",
+      "id": "src/components/training/GodModeArena.jsx:5148:20",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Retry",
-      "line": 5146,
+      "line": 5148,
       "handler": "() => window.location.reload()",
       "destination": null,
       "type": null,
@@ -97723,11 +98092,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:5239:21",
+      "id": "src/components/training/GodModeArena.jsx:5241:21",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "← Exit",
-      "line": 5239,
+      "line": 5241,
       "handler": "onExit",
       "destination": null,
       "type": null,
@@ -97736,11 +98105,11 @@
       "effectRef": "src/components/training/GodModeArena.jsx"
     },
     {
-      "id": "src/components/training/GodModeArena.jsx:5252:22",
+      "id": "src/components/training/GodModeArena.jsx:5254:22",
       "file": "src/components/training/GodModeArena.jsx",
       "element": "button",
       "name": "Retry",
-      "line": 5252,
+      "line": 5254,
       "handler": "() => window.location.reload()",
       "destination": null,
       "type": null,
@@ -99153,11 +99522,11 @@
       "effectRef": "src/components/training/lobby/TrainingFavoritesNotice.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:73:1",
+      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:80:1",
       "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
       "element": "button",
       "name": "Close Filters",
-      "line": 73,
+      "line": 80,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -99166,11 +99535,11 @@
       "effectRef": "src/components/training/lobby/TrainingFiltersSheet.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:87:2",
+      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:94:2",
       "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 87,
+      "line": 94,
       "handler": "() => onUpdateFilters({ quickFilter: filters.quickFilter === pill.id ? 'ALL' : pill.id })",
       "destination": null,
       "type": "button",
@@ -99179,11 +99548,11 @@
       "effectRef": "src/components/training/lobby/TrainingFiltersSheet.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:96:3",
+      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:103:3",
       "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 96,
+      "line": 103,
       "handler": "() => onUpdateFilters({ [field]: option.id })",
       "destination": null,
       "type": "button",
@@ -99192,11 +99561,11 @@
       "effectRef": "src/components/training/lobby/TrainingFiltersSheet.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:105:4",
+      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:112:4",
       "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 105,
+      "line": 112,
       "handler": "() => onUpdateFilters({ sortKey: option.key, sortDir: option.dir })",
       "destination": null,
       "type": "button",
@@ -99205,11 +99574,11 @@
       "effectRef": "src/components/training/lobby/TrainingFiltersSheet.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:111:5",
+      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:118:5",
       "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
       "element": "button",
       "name": "Reset All",
-      "line": 111,
+      "line": 118,
       "handler": "onResetFilters",
       "destination": null,
       "type": "button",
@@ -99218,11 +99587,11 @@
       "effectRef": "src/components/training/lobby/TrainingFiltersSheet.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:112:6",
+      "id": "src/components/training/lobby/TrainingFiltersSheet.jsx:119:6",
       "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
       "element": "button",
       "name": "Show",
-      "line": 112,
+      "line": 119,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -99231,11 +99600,11 @@
       "effectRef": "src/components/training/lobby/TrainingFiltersSheet.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingGameCard.jsx:43:1",
+      "id": "src/components/training/lobby/TrainingGameCard.jsx:46:1",
       "file": "src/components/training/lobby/TrainingGameCard.jsx",
       "element": "button",
       "name": "`Play ${game.name}`",
-      "line": 43,
+      "line": 46,
       "handler": "(event) => {\n          event.stopPropagation();\n          onStart(game);\n        }",
       "destination": null,
       "type": "button",
@@ -99244,11 +99613,11 @@
       "effectRef": "src/components/training/lobby/TrainingGameCard.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingGameCard.jsx:68:2",
+      "id": "src/components/training/lobby/TrainingGameCard.jsx:71:2",
       "file": "src/components/training/lobby/TrainingGameCard.jsx",
       "element": "button",
       "name": "isFavorite ? `Remove ${game.name} From Favorites` : `Add ${game.name} To Favorites`",
-      "line": 68,
+      "line": 71,
       "handler": "() => onToggleFavorite(game.id)",
       "destination": null,
       "type": "button",
@@ -99257,11 +99626,11 @@
       "effectRef": "src/components/training/lobby/TrainingGameCard.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingGameCard.jsx:99:3",
+      "id": "src/components/training/lobby/TrainingGameCard.jsx:105:3",
       "file": "src/components/training/lobby/TrainingGameCard.jsx",
       "element": "button",
       "name": "`Play ${game.name}, ${variant}, ${meta.plaqueLabel}, Level ${meta.difficulty}`",
-      "line": 99,
+      "line": 105,
       "handler": "() => onStart(game)",
       "destination": null,
       "type": "button",
@@ -99270,11 +99639,11 @@
       "effectRef": "src/components/training/lobby/TrainingGameCard.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingGameCard.jsx:109:4",
+      "id": "src/components/training/lobby/TrainingGameCard.jsx:115:4",
       "file": "src/components/training/lobby/TrainingGameCard.jsx",
       "element": "button",
       "name": "`Customize And Preview ${game.name}`",
-      "line": 109,
+      "line": 115,
       "handler": "() => onOpenPreview(item)",
       "destination": null,
       "type": "button",
@@ -104806,6 +105175,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -104821,6 +105191,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -104880,6 +105251,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -104893,6 +105266,7 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -105205,6 +105579,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -105223,6 +105598,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -105305,6 +105681,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -105321,6 +105699,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/services/avatar-service.js",
         "src/stores/toastStore.js",
@@ -106285,6 +106664,7 @@
         "src/components/ui/ReportBugWidget.jsx",
         "src/components/ui/UniversalHeader.js",
         "src/components/ui/WorldCommandMenuBoundary.jsx",
+        "src/config/GameScenarioMap.ts",
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
@@ -106330,12 +106710,15 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/guestTrainingFavorites.mjs",
         "src/lib/training/leaderboardQualification.mjs",
         "src/lib/training/trainingLobbyFilter.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/world-menu/navigationState.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/avatar-service.js",
         "src/stores/pageOverlayStore.js",
         "src/stores/toastStore.js",
@@ -106676,6 +107059,7 @@
         "__tests__/training-arena-lobby-ui.test.mjs",
         "__tests__/training-card-visual-contract.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
@@ -112356,6 +112740,7 @@
         "src/components/training/ConnectionToast.js",
         "src/components/training/EVGraph.jsx",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -112373,6 +112758,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -112446,6 +112832,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -112463,6 +112851,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -114876,6 +115265,7 @@
         "src/components/training/EVGraph.jsx",
         "src/components/training/ErrorBanner.js",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -114893,6 +115283,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -114966,6 +115357,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -114982,6 +115375,7 @@
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -120876,6 +121270,22 @@
       ]
     },
     {
+      "file": "src/components/training/GameAnswerSourceNote.jsx",
+      "reachableFiles": [
+        "src/components/training/GameAnswerSourceNote.jsx",
+        "src/config/GameScenarioMap.ts",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
+        "src/services/PIOQueryService.js"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/training-game-answer-source.test.mjs"
+      ]
+    },
+    {
       "file": "src/components/training/GameBadge.jsx",
       "reachableFiles": [
         "src/components/training/GameBadge.jsx"
@@ -121165,6 +121575,7 @@
         "src/components/training/BlockerScorePanel.jsx",
         "src/components/training/EVGraph.jsx",
         "src/components/training/GTOQuestionCard.jsx",
+        "src/components/training/GameAnswerSourceNote.jsx",
         "src/components/training/GameUIRouter.jsx",
         "src/components/training/GodModeArena.jsx",
         "src/components/training/LeaderboardPanel.jsx",
@@ -121180,6 +121591,7 @@
         "src/components/training/games/UniversalDynamicTable.jsx",
         "src/components/training/games/potMath.js",
         "src/components/training/rangeGridData.js",
+        "src/config/GameScenarioMap.ts",
         "src/config/LevelRegistry.ts",
         "src/config/gameConfigs.js",
         "src/config/postflopSolverData.js",
@@ -121238,6 +121650,8 @@
         "src/lib/training/decisionCoaching.mjs",
         "src/lib/training/difficultyQuestionContract.mjs",
         "src/lib/training/formatQuestionPrompt.mjs",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/handClassStrategy.js",
         "src/lib/training/handHistoryEntry.js",
         "src/lib/training/horseBrainTrainingAdapter.js",
@@ -121251,6 +121665,7 @@
         "src/lib/training/solverRowIdentity.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
+        "src/services/PIOQueryService.js",
         "src/services/SolverPolicyService.js",
         "src/utils/actionGrouper.js",
         "src/utils/formatScenario.js",
@@ -121517,6 +121932,7 @@
         "__tests__/training-authored-model-honesty.test.mjs",
         "__tests__/training-auxiliary-launch-wiring.test.mjs",
         "__tests__/training-client-endpoint-wiring.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",
         "__tests__/training-immersive-gameplay.test.mjs",
@@ -122550,6 +122966,7 @@
         "src/components/training/lobby/TrainingLobbyDialog.jsx",
         "src/data/TRAINING_LIBRARY.js",
         "src/lib/scrollLock.js",
+        "src/lib/training/gameAnswerSource.mjs",
         "src/lib/training/trainingLobbyFilter.mjs",
         "src/lib/training/trainingPresets.mjs"
       ],
@@ -122581,6 +122998,7 @@
       "realtime": [],
       "tests": [
         "__tests__/training-arena-lobby-ui.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs"
       ]
@@ -122592,13 +123010,15 @@
         "src/components/training/lobby/TrainingGameCard.jsx",
         "src/data/GAME_IMAGES.js",
         "src/data/TRAINING_ART.js",
-        "src/data/TRAINING_LIBRARY.js"
+        "src/data/TRAINING_LIBRARY.js",
+        "src/lib/training/gameAnswerSource.mjs"
       ],
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
       "tests": [
         "__tests__/training-arena-lobby-ui.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs"
       ]
     },
@@ -122653,7 +123073,8 @@
         "src/components/training/lobby/TrainingGameShelf.jsx",
         "src/data/GAME_IMAGES.js",
         "src/data/TRAINING_ART.js",
-        "src/data/TRAINING_LIBRARY.js"
+        "src/data/TRAINING_LIBRARY.js",
+        "src/lib/training/gameAnswerSource.mjs"
       ],
       "apiReferences": [],
       "persistence": [],
@@ -122742,6 +123163,7 @@
         "src/lib/supabase.js",
         "src/lib/supabaseKeys.js",
         "src/lib/training/boundedTrainingFetch.js",
+        "src/lib/training/gameAnswerSource.mjs",
         "src/lib/training/leaderboardQualification.mjs",
         "src/lib/training/trainingLobbyFilter.mjs",
         "src/lib/training/trainingPresets.mjs"
@@ -123608,7 +124030,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/training-game-answer-source.test.mjs"
+      ]
     },
     {
       "file": "src/config/LevelRegistry.ts",
@@ -124093,6 +124517,7 @@
         "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
         "__tests__/training-focused-launch-wiring.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",
         "__tests__/training-level-launch-authority.test.mjs",
@@ -124347,6 +124772,7 @@
         "__tests__/training-authored-model-honesty.test.mjs",
         "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-multistreet-hand-manager.test.mjs",
         "__tests__/training-phase-4-question-truth.test.mjs",
         "__tests__/training-postflop-heuristic-provenance.test.mjs",
@@ -127996,6 +128422,32 @@
       ]
     },
     {
+      "file": "src/lib/training/gameAnswerSource.mjs",
+      "reachableFiles": [
+        "src/lib/training/gameAnswerSource.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/training-approved-lobby-interactions.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs"
+      ]
+    },
+    {
+      "file": "src/lib/training/gameAnswerSourceRegistry.mjs",
+      "reachableFiles": [
+        "src/config/GameScenarioMap.ts",
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/gameAnswerSourceRegistry.mjs",
+        "src/services/PIOQueryService.js"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
       "file": "src/lib/training/gradingReceipt.mjs",
       "reachableFiles": [
         "src/engines/DifficultyEngine.js",
@@ -128891,6 +129343,7 @@
       "tests": [
         "__tests__/training-approved-lobby-interactions.test.mjs",
         "__tests__/training-arena-lobby-ui.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs"
       ]
@@ -129047,6 +129500,7 @@
         "__tests__/training-attestation-continuation-real-geometry.test.mjs",
         "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-production-delivery-attestation.test.mjs",
         "__tests__/training-retired-legacy-solver-surfaces.test.mjs",
         "__tests__/training-solver-contract.test.mjs"
@@ -129082,6 +129536,7 @@
       "tests": [
         "__tests__/horse-poker-gto-policy.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-next-street-authority.test.mjs",
         "__tests__/training-retired-analysis-authority.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
@@ -129303,6 +129758,7 @@
         "__tests__/training-card-visual-contract.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
         "__tests__/training-components-smarterdesign-palette.law.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
         "__tests__/training-hub-outage-honesty.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",
@@ -129668,7 +130124,7 @@
       {
         "file": "pages/hub/training/category/[categoryId].js",
         "kind": "PLACEHOLDER",
-        "line": 224,
+        "line": 226,
         "excerpt": "placeholder={`Search ${category.title}…`}",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -130383,7 +130839,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 1403,
+        "line": 1404,
         "excerpt": "// timerEnabled through trainerConfig below. A \"fallback\" interval used to",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130392,7 +130848,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 1891,
+        "line": 1892,
         "excerpt": "// ERROR STATE — Graceful fallback when API fails (auth, network, etc.)",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -130402,7 +130858,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2648,
+        "line": 2649,
         "excerpt": "was an explicit sample-data placeholder). Their imports and",
         "disposition": "historical-defect-comment",
         "review": "accepted",
@@ -130593,7 +131049,7 @@
       {
         "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
         "kind": "PLACEHOLDER",
-        "line": 80,
+        "line": 87,
         "excerpt": "<input id=\"training-sheet-search\" type=\"search\" value={filters.query} placeholder=\"Push/Fold, ICM, 3-Bet, River, Tilt\" onChange={(event) => onUpdateFilters({ query: event.target.value })} />",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -134140,7 +134596,7 @@
       {
         "file": "pages/hub/training/category/[categoryId].js",
         "name": "CategoryPage",
-        "line": 67,
+        "line": 68,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -135921,6 +136377,21 @@
         ]
       },
       {
+        "file": "src/components/training/GameAnswerSourceNote.jsx",
+        "name": "GameAnswerSourceNote",
+        "line": 8,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "imported-default-entrypoint",
+        "review": "accepted",
+        "rationale": "Default export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/GodModeArena.jsx"
+        ]
+      },
+      {
         "file": "src/components/training/GameBadge.jsx",
         "name": "getRankFromMastery",
         "line": 33,
@@ -136297,7 +136768,7 @@
       {
         "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
         "name": "TrainingFiltersSheet",
-        "line": 61,
+        "line": 68,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -136663,7 +137134,8 @@
           "pages/api/training/batch-preload.js",
           "pages/api/training/get-question.js",
           "scripts/game-catalog-check.js",
-          "scripts/training-live-catalog-audit.js"
+          "scripts/training-live-catalog-audit.js",
+          "src/lib/training/gameAnswerSourceRegistry.mjs"
         ]
       },
       {
@@ -140266,6 +140738,38 @@
         ]
       },
       {
+        "file": "src/lib/training/gameAnswerSource.mjs",
+        "name": "createGameAnswerSourceResolver",
+        "line": 159,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
+          "__tests__/training-game-answer-source.test.mjs",
+          "src/lib/training/gameAnswerSourceRegistry.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/gameAnswerSource.mjs",
+        "name": "resolveGameAnswerSource",
+        "line": 161,
+        "references": 1,
+        "exported": false,
+        "defaultExport": false,
+        "namedFunctionExpression": true,
+        "disposition": "assigned-or-returned-function-expression",
+        "review": "accepted",
+        "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
+        "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs"
+        ]
+      },
+      {
         "file": "src/lib/training/gradingReceipt.mjs",
         "name": "createTrainingSessionId",
         "line": 270,
@@ -141458,7 +141962,7 @@
       {
         "file": "src/lib/training/trainingLobbyFilter.mjs",
         "name": "countAdvancedFilters",
-        "line": 195,
+        "line": 196,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -141469,6 +141973,7 @@
         "externalReferenceFiles": [
           "__tests__/training-approved-lobby-interactions.test.mjs",
           "__tests__/training-arena-lobby-ui.test.mjs",
+          "__tests__/training-game-answer-source.test.mjs",
           "pages/hub/training/category/[categoryId].js",
           "src/components/training/lobby/TrainingLobbyControls.jsx",
           "src/components/training/lobby/TrainingLobbyResults.jsx"
@@ -141477,7 +141982,7 @@
       {
         "file": "src/lib/training/trainingLobbyFilter.mjs",
         "name": "filterAndSortTrainingGames",
-        "line": 226,
+        "line": 228,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -141488,6 +141993,7 @@
         "externalReferenceFiles": [
           "__tests__/training-approved-lobby-interactions.test.mjs",
           "__tests__/training-arena-lobby-ui.test.mjs",
+          "__tests__/training-game-answer-source.test.mjs",
           "__tests__/training-hub-progressive-grid.test.mjs",
           "pages/hub/training.js",
           "pages/hub/training/category/[categoryId].js"
@@ -141496,7 +142002,7 @@
       {
         "file": "src/lib/training/trainingLobbyFilter.mjs",
         "name": "buildLobbySections",
-        "line": 341,
+        "line": 349,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -141514,7 +142020,7 @@
       {
         "file": "src/lib/training/trainingLobbyFilter.mjs",
         "name": "getLobbyResultsPage",
-        "line": 383,
+        "line": 391,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -142860,7 +143366,7 @@
       {
         "file": "pages/hub/training/category/[categoryId].js",
         "kind": "PLACEHOLDER",
-        "line": 224,
+        "line": 226,
         "excerpt": "placeholder={`Search ${category.title}…`}",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -143575,7 +144081,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 1403,
+        "line": 1404,
         "excerpt": "// timerEnabled through trainerConfig below. A \"fallback\" interval used to",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -143584,7 +144090,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "FALLBACK",
-        "line": 1891,
+        "line": 1892,
         "excerpt": "// ERROR STATE — Graceful fallback when API fails (auth, network, etc.)",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -143594,7 +144100,7 @@
       {
         "file": "src/components/training/GodModeArena.jsx",
         "kind": "PLACEHOLDER",
-        "line": 2648,
+        "line": 2649,
         "excerpt": "was an explicit sample-data placeholder). Their imports and",
         "disposition": "historical-defect-comment",
         "review": "accepted",
@@ -143785,7 +144291,7 @@
       {
         "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
         "kind": "PLACEHOLDER",
-        "line": 80,
+        "line": 87,
         "excerpt": "<input id=\"training-sheet-search\" type=\"search\" value={filters.query} placeholder=\"Push/Fold, ICM, 3-Bet, River, Tilt\" onChange={(event) => onUpdateFilters({ query: event.target.value })} />",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -147332,7 +147838,7 @@
       {
         "file": "pages/hub/training/category/[categoryId].js",
         "name": "CategoryPage",
-        "line": 67,
+        "line": 68,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -149113,6 +149619,21 @@
         ]
       },
       {
+        "file": "src/components/training/GameAnswerSourceNote.jsx",
+        "name": "GameAnswerSourceNote",
+        "line": 8,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "imported-default-entrypoint",
+        "review": "accepted",
+        "rationale": "Default export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/components/training/GodModeArena.jsx"
+        ]
+      },
+      {
         "file": "src/components/training/GameBadge.jsx",
         "name": "getRankFromMastery",
         "line": 33,
@@ -149489,7 +150010,7 @@
       {
         "file": "src/components/training/lobby/TrainingFiltersSheet.jsx",
         "name": "TrainingFiltersSheet",
-        "line": 61,
+        "line": 68,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -149855,7 +150376,8 @@
           "pages/api/training/batch-preload.js",
           "pages/api/training/get-question.js",
           "scripts/game-catalog-check.js",
-          "scripts/training-live-catalog-audit.js"
+          "scripts/training-live-catalog-audit.js",
+          "src/lib/training/gameAnswerSourceRegistry.mjs"
         ]
       },
       {
@@ -153458,6 +153980,38 @@
         ]
       },
       {
+        "file": "src/lib/training/gameAnswerSource.mjs",
+        "name": "createGameAnswerSourceResolver",
+        "line": 159,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
+          "__tests__/training-game-answer-source.test.mjs",
+          "src/lib/training/gameAnswerSourceRegistry.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/gameAnswerSource.mjs",
+        "name": "resolveGameAnswerSource",
+        "line": 161,
+        "references": 1,
+        "exported": false,
+        "defaultExport": false,
+        "namedFunctionExpression": true,
+        "disposition": "assigned-or-returned-function-expression",
+        "review": "accepted",
+        "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
+        "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs"
+        ]
+      },
+      {
         "file": "src/lib/training/gradingReceipt.mjs",
         "name": "createTrainingSessionId",
         "line": 270,
@@ -154650,7 +155204,7 @@
       {
         "file": "src/lib/training/trainingLobbyFilter.mjs",
         "name": "countAdvancedFilters",
-        "line": 195,
+        "line": 196,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154661,6 +155215,7 @@
         "externalReferenceFiles": [
           "__tests__/training-approved-lobby-interactions.test.mjs",
           "__tests__/training-arena-lobby-ui.test.mjs",
+          "__tests__/training-game-answer-source.test.mjs",
           "pages/hub/training/category/[categoryId].js",
           "src/components/training/lobby/TrainingLobbyControls.jsx",
           "src/components/training/lobby/TrainingLobbyResults.jsx"
@@ -154669,7 +155224,7 @@
       {
         "file": "src/lib/training/trainingLobbyFilter.mjs",
         "name": "filterAndSortTrainingGames",
-        "line": 226,
+        "line": 228,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154680,6 +155235,7 @@
         "externalReferenceFiles": [
           "__tests__/training-approved-lobby-interactions.test.mjs",
           "__tests__/training-arena-lobby-ui.test.mjs",
+          "__tests__/training-game-answer-source.test.mjs",
           "__tests__/training-hub-progressive-grid.test.mjs",
           "pages/hub/training.js",
           "pages/hub/training/category/[categoryId].js"
@@ -154688,7 +155244,7 @@
       {
         "file": "src/lib/training/trainingLobbyFilter.mjs",
         "name": "buildLobbySections",
-        "line": 341,
+        "line": 349,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154706,7 +155262,7 @@
       {
         "file": "src/lib/training/trainingLobbyFilter.mjs",
         "name": "getLobbyResultsPage",
-        "line": 383,
+        "line": 391,
         "references": 1,
         "exported": true,
         "defaultExport": false,

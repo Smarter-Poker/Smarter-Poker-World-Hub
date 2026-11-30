@@ -1036,6 +1036,7 @@ export default function TriviaGame({
                             // notice when no handler is supplied.
                             onNeedDiamonds={onNeedDiamonds}
                             questionId={currentQuestion?.id}
+                            optionCount={Array.isArray(currentQuestion?.options) ? currentQuestion.options.length : null}
                             disabledHints={[
                                 ...Object.entries(hintsUsed || {}).filter(([, used]) => used).map(([id]) => id),
                                 ...(timeLimit ? [] : ['extra_time']),
@@ -1045,6 +1046,9 @@ export default function TriviaGame({
                                 // there is no clock to add it to.
                                 if (hint.id === 'extra_time' && !timeLimit) return;
                                 const result = applyHint(hint.id, currentQuestion, { eliminatedOptions, timeRemaining });
+                                // A hint that cannot act on this question (50/50
+                                // on two answers) is never charged or spent.
+                                if (result.unavailable) return;
                                 if (result.hiddenOptions) setEliminatedOptions(result.hiddenOptions);
                                 if (result.addTime) setTimeRemaining(prev => (prev || 0) + result.addTime);
                                 // Phase 67 fix: was passing [...answers, -1] only to
