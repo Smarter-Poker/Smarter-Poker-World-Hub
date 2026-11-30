@@ -326,6 +326,30 @@ test('(6) Question Hints and Endless Difficulty are gone, and every remaining se
     }
 });
 
+// Removing the Difficulty row broke the browser race proof in Global Footer
+// E2E, which drove the settings race through that control's button group and
+// only fails once a real browser runs it. Every group the proof drives must
+// still be a ChoiceRow the settings page renders, and its button names must be
+// that row's options.
+test('(6b) the browser race proof drives settings controls the page still renders', () => {
+    const settings = read('pages/hub/trivia/settings.js');
+    const proof = read('scripts/trivia/browser-race-proof/run.cjs');
+    const groups = [...new Set([...proof.matchAll(/getByRole\('group', \{ name: '([^']+)' \}\)/g)].map((m) => m[1]))];
+    assert.ok(groups.length >= 1, 'the race proof still drives a settings choice group');
+    for (const group of groups) {
+        const row = settings.match(new RegExp(`<ChoiceRow label="${group}" options=\\{([A-Z_]+)\\}`));
+        assert.ok(row, `the race proof drives "${group}", which the settings page no longer renders`);
+        const optionsDecl = settings.match(new RegExp(`const ${row[1]} = \\[([^\\]]+)\\]`));
+        assert.ok(optionsDecl, `${row[1]} is declared`);
+        const options = [...optionsDecl[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+        const buttons = [...proof.matchAll(new RegExp(`name: '${group}' \\}\\)\\s*\\.getByRole\\('button', \\{ name: '([^']+)' \\}\\)`, 'g'))].map((m) => m[1]);
+        assert.ok(buttons.length >= 1, `the proof presses a button in "${group}"`);
+        for (const b of buttons) assert.ok(options.map((o) => o[0].toUpperCase() + o.slice(1)).includes(b), `"${b}" is not an option of "${group}"`);
+        const values = [...proof.matchAll(/trivia_preferences: \{ ([a-z]+): /g)].map((m) => m[1]);
+        for (const v of values) assert.match(settings, new RegExp(`update\\('${v}'`), `the proof seeds ${v}, which the page no longer edits`);
+    }
+});
+
 // ---------------------------------------------------------------------------
 // (7) No trivia surface imports a React hook it never uses
 // ---------------------------------------------------------------------------
