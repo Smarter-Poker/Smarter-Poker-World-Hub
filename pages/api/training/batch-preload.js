@@ -18,6 +18,7 @@ import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameConfig as getGameCfg } from '../../../src/config/gameConfigs';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
 import { filterCachedRowsForGame } from '../../../src/lib/training/cacheContract.mjs';
+import { capHandsPerSolvedSpot } from '../../../src/lib/training/solverSpotTypes.mjs';
 import { streetOfCachedRow } from '../../../src/lib/training/declaredStreet';
 import { enforceTrainingQuestionContract, isTrainingQuestionValid } from '../../../src/lib/training/questionContract.mjs';
 import { enforceSolverClaimHonesty, normalizeAuditedChartQuestion } from '../../../src/lib/training/solverDecisionEvidence';
@@ -901,7 +902,18 @@ export default async function handler(req, res) {
           // pool before slicing. Sampling four arbitrary rows for a one-hand
           // close-spot recovery can otherwise miss a valid fifth row and claim
           // a false shortfall without ever reaching generation.
-          const cachedQuestions = usable.slice(0, candidateQuestionCount);
+          // One solved spot gives a batch at most a few hands, however many
+          // of its hands the shared cache has collected across sessions. A
+          // fixed selection (duel, synced hand, one-hand recovery, attestation
+          // cohort) is served exactly as it was fixed.
+          const boundsSolvedSpotRepeats = !duelPayload
+              && !isSingleHandRecovery
+              && !attestationContinuationPrecommit
+              && !syncedResolution?.questions?.length;
+          const cachedQuestions = (boundsSolvedSpotRepeats
+              ? capHandsPerSolvedSpot(usable, { questionOf: (row) => row?.question_data })
+              : usable
+          ).slice(0, candidateQuestionCount);
           const isChartGame = declaredCfg?.sourceOfTruth === 'ICMIZER';
           const isAggressiveAnswer = (q) => {
               const ca = q?.question_data?.correctAnswer || '';
@@ -1066,7 +1078,14 @@ export default async function handler(req, res) {
                       question_data: normalizeCampaignQuestionWithoutFabrication(question),
                   }))
                   .filter((row) => row.question_data)
-              : [...cachedQuestions, ...solverQuestions];
+              : boundsSolvedSpotRepeats
+                  // Cached hands come first, so a freshly generated hand of a
+                  // spot the cache already supplied is the one left out.
+                  ? capHandsPerSolvedSpot(
+                      [...cachedQuestions, ...solverQuestions],
+                      { questionOf: (row) => row?.question_data },
+                  )
+                  : [...cachedQuestions, ...solverQuestions];
 
           if (allQuestions.length === 0) {
               // ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●

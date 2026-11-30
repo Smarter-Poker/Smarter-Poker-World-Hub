@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
+import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -130,6 +131,7 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null } 
       filterCachedRowsForGame: (rows) => rows,
       hydrateMissingPIOScenarioContract: (question) => question,
     },
+    '../../../src/lib/training/solverSpotTypes.mjs': solverSpotTypesModule,
     '../../../src/lib/training/declaredStreet': { streetOfCachedRow: () => null },
     '../../../src/lib/training/questionContract.mjs': {
       enforceTrainingQuestionContract: (question) => question,

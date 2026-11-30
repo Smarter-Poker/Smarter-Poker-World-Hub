@@ -38,6 +38,12 @@ import { heroActsFirstPostflop as actsFirstPostflop, heroIsInPosition } from './
 import { generateCuratedPokerConceptBatch } from '../lib/training/curatedPokerConcepts';
 import { selectTrustedSolverMatrix } from '../lib/training/solverMatrixTrust';
 import { selectUniqueTrainingContinuationCandidate } from '../lib/training/continuationSizingContract.mjs';
+import {
+    MAX_HANDS_PER_SOLVED_SPOT_PER_BATCH,
+    filterSolverRowsBySpotTypes,
+    solverPoolFillsABatch,
+    solverQuestionBudget,
+} from '../lib/training/solverSpotTypes.mjs';
 import { SolverPolicyService } from '../services/SolverPolicyService';
 import {
     TOURNAMENT_ANTE_CHART_GAME_TYPE,
@@ -1250,10 +1256,10 @@ export class DeterministicGTOEngine {
         // The authored concept bank is the honest fallback for a solver family
         // with no admitted solver rows. It labels itself CURATED with an
         // explicit no-solver-claim disclosure and never impersonates a solve.
-        const curatedFallback = () => generateCuratedPokerConceptBatch({
+        const curatedFallback = (conceptCount = count) => generateCuratedPokerConceptBatch({
             gameId,
             level,
-            count,
+            count: conceptCount,
             gameConfig,
             spotTypes,
             // A game config is one exact solver contract. Scenario-map stack
@@ -1414,9 +1420,34 @@ export class DeterministicGTOEngine {
         const shouldStretch = (qIdx) => qIdx > 0 && qIdx % 5 === 0;
 
         // IMP-6: Iterate through MORE combinations to reach target count
-        const maxAttempts = Math.min(count * 4, sortedScenarios.length * 3);
-        for (let i = 0; i < maxAttempts && questions.length < count; i++) {
+        // One solved spot gives a batch at most a few hands. Each hand is its
+        // own solver decision, but twenty questions on one board is a drill of
+        // that board, not of the game.
+        // A pool too small to fill a round on its own also gets a bounded
+        // share of the batch (solverQuestionBudget), so two solved spots can
+        // never become most of what a player is asked.
+        const handsPerSpot = new Map();
+        const solverBudget = solverQuestionBudget(count, sortedScenarios.length);
+        // The hand a spot deals is a pure function of the question index, so
+        // a small pool walked from index 0 deals the same three hands every
+        // round. A small pool starts from a random index instead, gets more
+        // attempts, and passes over hands this player has already been dealt.
+        const smallPool = !solverPoolFillsABatch(sortedScenarios.length);
+        const indexBase = smallPool ? Math.floor(Math.random() * 1000) * sortedScenarios.length : 0;
+        const seenSolverHands = new Set(
+            (smallPool && Array.isArray(seenIds) ? seenIds : [])
+                .map((id) => String(id || ''))
+                .filter((id) => id.startsWith('pio_'))
+                .map((id) => id.replace(/_\d+$/, '')),
+        );
+        const maxAttempts = Math.min(
+            count * 4,
+            sortedScenarios.length * MAX_HANDS_PER_SOLVED_SPOT_PER_BATCH * (smallPool ? 4 : 1),
+        );
+        for (let i = 0; i < maxAttempts && questions.length < solverBudget; i++) {
             const scenario = sortedScenarios[i % sortedScenarios.length];
+            const spotKey = String(scenario.scenario_hash || scenario.id || '');
+            if ((handsPerSpot.get(spotKey) || 0) >= MAX_HANDS_PER_SOLVED_SPOT_PER_BATCH) continue;
 
             // ═══ PHASE 19 + 75: Difficulty gate ═══
             const maxFreq = getMaxFrequency(selectTrustedSolverMatrix(scenario));
@@ -1434,19 +1465,48 @@ export class DeterministicGTOEngine {
             }
 
             // Pick a different hand for each question from same scenario
-            const question = this.buildQuestionFromScenario(scenario, gameConfig, level, i);
+            const question = this.buildQuestionFromScenario(scenario, gameConfig, level, indexBase + i);
             if (!question) continue;
 
             // IMP-6: Reject if same heroHand+scenario already used
             const dedupeKey = `${question.heroHand}_${scenario.scenario_hash}`;
             if (usedQuestionIds.has(question.id) || usedHandScenarios.has(dedupeKey)) continue;
+            if (seenSolverHands.has(String(question.id || '').replace(/_\d+$/, ''))) continue;
 
             questions.push(question);
             usedQuestionIds.add(question.id);
             usedHandScenarios.add(dedupeKey);
+            handsPerSpot.set(spotKey, (handsPerSpot.get(spotKey) || 0) + 1);
         }
 
-        return questions.length > 0 ? questions : curatedFallback();
+        // A progress-bearing caller passes its own admissibility predicate.
+        // Solver questions it would refuse are dropped here, so the batch is
+        // topped up below instead of coming back short.
+        const servedSolverQuestions = typeof admissibleForCaller === 'function'
+            ? questions.filter((q) => admissibleForCaller(q) === true)
+            : questions;
+        if (servedSolverQuestions.length === 0) return curatedFallback();
+        if (servedSolverQuestions.length >= count) return servedSolverQuestions;
+
+        // A small verified pool (two solved spots give six hands) cannot fill
+        // a batch. The rest of the batch is authored concept questions, each
+        // labelled CURATED with its no-solver-claim disclosure. The two kinds
+        // never blend: a solver question is built and graded from its solver
+        // row alone, and a concept question never borrows a solver answer.
+        let conceptQuestions = [];
+        try {
+            conceptQuestions = curatedFallback(count - servedSolverQuestions.length) || [];
+        } catch (err) {
+            console.warn('[DeterministicEngine] Concept top-up failed:', err?.message || err);
+        }
+        // Shuffled, so a caller that takes the first usable candidate (the
+        // single-question route) does not always take the solver hand.
+        const mixed = [...servedSolverQuestions, ...conceptQuestions];
+        for (let i = mixed.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
+        }
+        return mixed;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -1604,40 +1664,15 @@ export class DeterministicGTOEngine {
             }
 
             // ═══ SOLVER SCENARIO MAP: Filter by spotTypes if provided ═══
-            // SpotTypes map to scenario_hash patterns (e.g., 'rfi' matches scenarios with RFI action)
+            // A row's spot type is read from its recorded solver node (and,
+            // for legacy rows, a hash token): src/lib/training/solverSpotTypes.mjs.
             if (spotTypes && spotTypes.length > 0) {
-                // Underscore-delimited hashes: \b never matches inside snake_case,
-                // so anchor tokens with (^|_) ... (_|$) instead.
-                const spotTypePatterns = {
-                    'rfi': /(^|_)(rfi|open|raise_first)(_|$)/i,
-                    'vs3bet': /(^|_)(vs_?3bet|facing_?3bet|3bet_def|3b)(_|$)/i,
-                    'bb_defense': /(^|_)(bb_def|bb_vs|big_blind)(_|$)/i,
-                    'cold_call': /(^|_)(cold_call|flat|overcall)(_|$)/i,
-                    '4bet': /(^|_)(4bet|four_bet|4b)(_|$)/i,
-                    'squeeze': /(^|_)(squeeze|sqz)(_|$)/i,
-                    'cbet': /(^|_)(cbet|c_?bet|flop_bet)(_|$)/i,
-                    'turn_barrel': /(^|_)(barrel|turn_bet|double_barrel)(_|$)/i,
-                    'river_bluff': /(^|_)(river|bluff|triple_barrel)(_|$)/i,
-                    'check_raise': /(^|_)(check_?raise|xr)(_|$)/i,
-                    'turn_probe': /(^|_)(probe|turn_lead)(_|$)/i,
-                    'river_value': /(^|_)(river_value|thin_value|value_bet)(_|$)/i,
-                };
-                const patterns = spotTypes
-                    .map(st => spotTypePatterns[st])
-                    .filter(Boolean);
-
-                if (patterns.length > 0) {
-                    const filtered = allData.filter(row => {
-                        const hash = (row.scenario_hash || '').toLowerCase();
-                        return patterns.some(p => p.test(hash));
-                    });
-                    if (filtered.length === 0) {
-                        console.debug(`[DeterministicEngine] SpotType filter: ${spotTypes.join(',')} matched 0 scenarios; failing closed`);
-                        return null;
-                    }
-                    allData = filtered;
-                    console.debug(`[DeterministicEngine] SpotType filter: ${spotTypes.join(',')} → ${filtered.length} scenarios`);
+                const filtered = filterSolverRowsBySpotTypes(allData, spotTypes);
+                if (filtered === null) {
+                    console.debug(`[DeterministicEngine] SpotType filter: ${spotTypes.join(',')} matched 0 scenarios; failing closed`);
+                    return null;
                 }
+                allData = filtered;
             }
 
             // Fisher-Yates shuffle for true randomization of training spots

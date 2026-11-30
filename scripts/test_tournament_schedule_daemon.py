@@ -1637,6 +1637,40 @@ class PokerAtlasProbeAccountingTests(unittest.TestCase):
         self.assertEqual(session.source_errors, 0)
         self.assertEqual(session.probe_outcomes.get("website_room_name_identity_mismatch"), 8)
 
+    def test_a_website_that_does_not_answer_is_asked_once_not_for_every_path(self):
+        # 2026-11-29: lilaclanes.net timed out on all eight guessed paths at
+        # about 75 s each and held the cycle for ten minutes.
+        venue = {"id": 10, "name": "Lilac Lanes & Casino", "city": "Spokane", "state": "WA",
+                 "website": "https://dead.test"}
+        session = self.Session({})
+        original = session.fetch_page
+
+        def timing_out(url, **kwargs):
+            html = original(url, **kwargs)
+            session.last_fetch_cause = "timeout" if url.startswith("https://dead.test") else ""
+            return html
+
+        session.fetch_page = timing_out
+        self._scrape(venue, session)
+        self.assertEqual(["https://dead.test/poker/tournaments"],
+                         [u for u in session.fetched if u.startswith("https://dead.test")])
+
+    def test_a_website_that_answers_404_still_gets_every_guessed_path(self):
+        venue = {"id": 11, "name": "Quiet Casino", "city": "Reno", "state": "NV",
+                 "website": "https://quiet.test"}
+        session = self.Session({})
+        session.last_fetch_cause = ""
+        self._scrape(venue, session)
+        self.assertEqual(8, len([u for u in session.fetched if u.startswith("https://quiet.test")]))
+
+    def test_the_session_remembers_why_its_last_fetch_failed(self):
+        manager = DAEMON.DaemonSessionManager()
+        self.assertEqual("", manager.last_fetch_cause)
+        manager._record_fetch_error("dns_dead_host")
+        self.assertEqual("dns_dead_host", manager.last_fetch_cause)
+        self.assertIn("dns_dead_host", DAEMON.UNREACHABLE_FETCH_CAUSES)
+        self.assertNotIn("http_404", DAEMON.UNREACHABLE_FETCH_CAUSES)
+
 
 class SourcelessVenueStatusTests(unittest.TestCase):
     def test_pending_sourceless_venue_is_labelled_no_url_without_freshness(self):
@@ -2035,6 +2069,30 @@ class NonSchedulePdfTests(unittest.TestCase):
             "https://x.com/schedules/weekly-tournament-schedule.pdf",
         ], found)
         self.assertFalse(DAEMON.pdf_is_not_a_schedule("https://x.com/tournaments.pdf"))
+
+
+class AntiHallucinationGuardTests(unittest.TestCase):
+    """2026-11-29: Wynn's 157 PokerAtlas calendar dates were dropped whole
+    because 95.5% of its real buy-ins are round hundreds."""
+
+    @staticmethod
+    def _rows(buyins, quality):
+        return [{"buy_in": b, "data_quality": quality, "day_of_week": "Monday",
+                 "event_date": f"2026-12-{(i % 28) + 1:02d}", "start_time": f"{10 + i % 10}:00",
+                 "tournament_name": f"NLH Event {i}"} for i, b in enumerate(buyins)]
+
+    def test_round_prices_from_a_structured_source_are_kept(self):
+        wynn = [1100] * 37 + [1600] * 25 + [600] * 20 + [800] * 15 + [400] * 14 + [250] * 2
+        self.assertTrue(DAEMON.anti_hallucination_ok(self._rows(wynn, "scraped_verified")))
+
+    def test_round_prices_a_text_parser_guessed_are_still_refused(self):
+        self.assertFalse(DAEMON.anti_hallucination_ok(
+            self._rows([100, 200, 300, 400, 500, 600], "scraped_inferred")))
+
+    def test_guessed_rows_are_judged_even_beside_structured_ones(self):
+        rows = (self._rows([140, 235, 160], "scraped_verified")
+                + self._rows([100, 200, 300, 400, 500], "scraped_inferred"))
+        self.assertFalse(DAEMON.anti_hallucination_ok(rows))
 
 
 if __name__ == "__main__":
