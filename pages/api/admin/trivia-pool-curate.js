@@ -507,6 +507,9 @@ export default async function handler(req, res) {
             affectedCount: Number(data.affected_count) || 0,
             releasedQuarantineCount: Number(data.released_quarantine_count) || 0,
             quarantinedCount: Number(data.quarantined_count) || 0,
+            // An approval records the human full review play requires
+            // (20261130052617), so this is how many approved questions are now servable.
+            fullReviewsRecorded: Number(data.full_reviews_recorded) || 0,
             newDifficulty: data.new_difficulty || null,
             missingIds: Array.isArray(data.missing_ids) ? data.missing_ids : [],
         });

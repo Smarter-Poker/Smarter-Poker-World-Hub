@@ -522,7 +522,9 @@ export default function TriviaPoolDashboard({
             }
             setActionFeedback({
                 kind: 'success',
-                text: `Action ${payload.action} Applied To ${payload.affectedCount} Question(s). Receipt ${String(payload.receiptId || '')}`,
+                text: payload.action === 'approve'
+                    ? `Approved ${payload.affectedCount} Question(s); ${payload.fullReviewsRecorded || 0} Now In Play With A Full Review. Receipt ${String(payload.receiptId || '')}`
+                    : `Action ${payload.action} Applied To ${payload.affectedCount} Question(s). Receipt ${String(payload.receiptId || '')}`,
             });
             setSelectedIds([]);
             try {
@@ -957,7 +959,8 @@ export default function TriviaPoolDashboard({
                                 Solver And Gets A Verified Full Review, So It Is Servable At Once. It Then Screens The Review Queue With Grok-3
                                 Cold Answers (A Failed Screen Removes A Question; A Passed Screen Does Not Serve It), And Writes New Grok
                                 Fact Questions Only While Fewer Than 300 Are Waiting. A Question Reaches Players Only After A Verified Full
-                                Review Of The Exact Revision Served.
+                                Review Of The Exact Revision Served. For A Written Question, That Review Is Yours: Approving It In The Batch
+                                Curation Queue Records The Full Review And Puts It In Play.
                             </div>
                         </div>
                     </>

@@ -48,3 +48,17 @@ test('the admin pool page measures servable supply and the review system', () =>
     assert.match(page, /from\('trivia_question_reviews'\)/);
     assert.doesNotMatch(page, /generate-trivia-questions/, 'the retired workers job is not described as the refill');
 });
+
+// An operator's approval in the curation queue is the human full review play requires
+// (20261130052617 makes trivia_pool_batch_curate_v1 record it). Before that the approval
+// only set audit_verified, so an approved question stayed out of play as 'no_full_review'.
+test('an approval in the curation queue reports how many questions it put in play', () => {
+    const api = read('pages/api/admin/trivia-pool-curate.js');
+    assert.match(api, /fullReviewsRecorded: Number\(data\.full_reviews_recorded\) \|\| 0/);
+    const page = read('pages/admin/trivia-pool.js');
+    assert.match(page, /payload\.fullReviewsRecorded/);
+    assert.match(page, /Approving It In The Batch\s+Curation Queue Records The Full Review And Puts It In Play/);
+    const migration = read('supabase/migrations/20261130052617_trivia_operator_approval_is_a_full_review.sql');
+    assert.match(migration, /v_actor, ''human'', NULL, NULL, ''human\/1''/);
+    assert.match(migration, /''verdict'', ''verified''/);
+});
