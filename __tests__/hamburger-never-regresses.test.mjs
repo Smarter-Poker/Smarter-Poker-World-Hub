@@ -61,7 +61,7 @@ test('the global header menu button contains the approved hamburger and forwards
   assert.match(header, /'data-menu-symbol': 'hamburger'/);
   // The actual menu button now owns its artwork instead of relying on an
   // absolutely positioned hit region over a whole-header picture.
-  assert.match(surface, /className=\{buttonClass\('menu'\)\} \{\.\.\.menuProps\}>\s*<span className="sp-header-nav-art sp-header-nav-art--menu"/);
+  assert.match(surface, /className=\{buttonClass\('menu'\)\} \{\.\.\.menuProps\} onClick=\{menuProps\?\.onClick\}>\s*<span className="sp-header-nav-art sp-header-nav-art--menu"/);
   assert.match(skin, /\.sp-header-nav-art--menu\s*\{[^}]*background-position: 7\.876016% 52\.285192%;/);
   assert.match(skin, /left-controls-atlas\.47901110d3\.avif/);
   assert.doesNotMatch(surface, /className=\{buttonClass\('menu'\)\}[^>]*>[\s\S]*?<(?:Settings|Cog|Gear)\b/);
