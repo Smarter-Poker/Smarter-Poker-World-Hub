@@ -16,6 +16,7 @@ import { shareResult } from '../../utils/shareCard';
 import GameUIRouter from './GameUIRouter';
 import TrainerConfigModal from './TrainerConfigModal';
 import VerifiedToolGateway from './VerifiedToolGateway';
+import GameAnswerSourceNote from './GameAnswerSourceNote';
 import SessionHistoryList from './SessionHistoryList';
 // ●●● PHASE 16: Performance Analytics Components ●●●
 import { useTrainingAnalytics } from './PerformanceTrends';
@@ -4720,6 +4721,7 @@ function GodModeArenaInner({
                       </div>
                     ) : null;
                   })()}
+                  <GameAnswerSourceNote gameId={gameId} showNote />
                 </motion.div>
 
                 {/* Active Preset Summary Card */}

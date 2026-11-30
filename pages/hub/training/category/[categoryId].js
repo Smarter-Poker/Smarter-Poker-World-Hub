@@ -30,6 +30,7 @@ import {
   countAdvancedFilters,
   filterAndSortTrainingGames,
 } from '../../../../src/lib/training/trainingLobbyFilter.mjs';
+import { getGameAnswerSource } from '../../../../src/lib/training/gameAnswerSourceRegistry.mjs';
 
 const CATEGORY_META = {
   MTT: {
@@ -110,6 +111,7 @@ export default function CategoryPage() {
       metaMap,
       favoriteIds,
       getProgress: (id) => getGameProgress?.(id)?.completionPercent ?? 0,
+      getAnswerSource: (id) => getGameAnswerSource(id).id,
     })
   ), [games, categoryFilters, metaMap, favoriteIds, getGameProgress]);
 

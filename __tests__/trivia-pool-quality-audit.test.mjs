@@ -95,9 +95,18 @@ test('auditTriviaQuestionStructure passes clean rows and enforces every structur
     }
 
     // Invalid options count
-    const threeOpts = auditTriviaQuestionStructure(validRow({ options: ['A', 'B', 'C'] }));
-    assert.equal(threeOpts.pass, false);
-    assert.ok(threeOpts.issues.includes('invalid_options_count'));
+    // The database accepts 2 to 6 options (trivia_question_structure_ok_v1);
+    // the chart-verified push/fold questions have exactly two.
+    for (const badOptions of [['A'], ['A', 'B', 'C', 'D', 'E', 'F', 'G']]) {
+        const res = auditTriviaQuestionStructure(validRow({ options: badOptions }));
+        assert.equal(res.pass, false);
+        assert.ok(res.issues.includes('invalid_options_count'));
+    }
+    const twoOpts = auditTriviaQuestionStructure(validRow({ options: ['Jam all-in', 'Fold'], correct_index: 1 }));
+    assert.ok(!twoOpts.issues.includes('invalid_options_count'));
+    assert.ok(!twoOpts.issues.includes('invalid_correct_index'));
+    const twoOptsBadIndex = auditTriviaQuestionStructure(validRow({ options: ['Call', 'Fold'], correct_index: 2 }));
+    assert.ok(twoOptsBadIndex.issues.includes('invalid_correct_index'));
 
     const nonArrayOpts = auditTriviaQuestionStructure(validRow({ options: 'A, B, C, D' }));
     assert.equal(nonArrayOpts.pass, false);

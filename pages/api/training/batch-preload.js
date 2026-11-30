@@ -749,6 +749,13 @@ export default async function handler(req, res) {
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
+                      } else if (pioQueryService.getGameConfig(gameId)?.sourceOfTruth === 'ICMIZER') {
+                          // A push/fold game keeps hundreds of rows per level
+                          // from charts it no longer deals (no ante, legacy
+                          // archive). Unordered, this bounded read could
+                          // return only those, and the rows from today's
+                          // charts would never be found again. Newest first.
+                          query = query.order('generated_at', { ascending: false });
                       }
                       return query.limit(Math.max(100, candidateQuestionCount * 3));
                   },
@@ -895,19 +902,26 @@ export default async function handler(req, res) {
           // close-spot recovery can otherwise miss a valid fifth row and claim
           // a false shortfall without ever reaching generation.
           const cachedQuestions = usable.slice(0, candidateQuestionCount);
+          const isChartGame = declaredCfg?.sourceOfTruth === 'ICMIZER';
           const isAggressiveAnswer = (q) => {
               const ca = q?.question_data?.correctAnswer || '';
+              // A push/fold chart has two classes: put the chips in, or fold.
+              // Calling a shove is the first, not a second kind of fold.
+              if (isChartGame) return String(ca).toLowerCase() !== 'fold';
               return /^b|^r|all[_-]?in|jam|push/i.test(String(ca));
           };
           const cachedAggressiveCount = cachedQuestions.filter(isAggressiveAnswer).length;
           const cachedPassiveCount = cachedQuestions.length - cachedAggressiveCount;
           const minMinorityNeeded = Math.max(2, Math.floor(questionCount * 0.35));
-          const isChartGame = declaredCfg?.sourceOfTruth === 'ICMIZER';
           const cachedNeedsClassBalance = !isSingleHandRecovery
               && !syncedResolution?.questions?.length
               && isChartGame
               && (cachedAggressiveCount < minMinorityNeeded || cachedPassiveCount < minMinorityNeeded);
-          const preferFoldBalanceFill = cachedNeedsClassBalance
+          // Ask for one class only when the cached questions actually lean
+          // the other way. With nothing cached (0 and 0) this used to resolve
+          // to "no folds", so a chart game's whole first batch was all-in or
+          // call and never a fold; the engine alternates when left alone.
+          const preferFoldBalanceFill = cachedNeedsClassBalance && cachedPassiveCount !== cachedAggressiveCount
               ? (cachedPassiveCount < cachedAggressiveCount)
               : undefined;
           let solverQuestions = [];

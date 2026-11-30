@@ -474,7 +474,7 @@ test('the two original chart nodes are untouched by the new one', () => {
     assert.equal(call.question, 'Action folds to the Small Blind, who raises all-in. You are in the Big Blind with AA at 10 BB effective. Should you call?');
     assert.equal(call.scenario.action, 'Action folds to the Small Blind, who raises all-in');
     assert.equal(call.scenario.villainPosition, 'SB');
-    assert.equal(call.explanation, 'Audited cash-game chart: AA is called 100% of the time from BB at 10BB facing the shove, so Call is the chart\'s primary action. No per-action EV or payout model is included in this artifact.');
+    assert.equal(call.explanation, 'Cash-game jam-or-fold chart: AA is called 100% of the time from BB at 10BB facing the shove, so Call is the chart\'s primary action. No per-action EV or payout model is included.');
     const push = build(b, { ...PUSH_CHART, hero_position: 'CO' }, 'AA');
     assert.equal(push.question, 'Action folds to you in CO at 10 BB effective. You hold AA. Push or Fold?');
     assert.equal(push.scenario.villainPosition, 'BB');
@@ -520,10 +520,20 @@ test('free-form states never resolve to a multi-way call chart, and still resolv
 
 test('facing-a-jam charts take about a third of the chart draws, and none when no such row exists', () => {
     const src = fs.readFileSync(ENGINE, 'utf8');
-    const start = src.indexOf('const facingEarlierJam = charts.filter(');
-    const end = src.indexOf('// Honor seenIds', start);
+    // The draw now lives in drawChartQuestion: the pool is shuffled, then
+    // this rule decides which group a draw looks at first.
+    const start = src.indexOf('const isFacingEarlierJam = (row) =>');
+    const end = src.indexOf('const drawOrder = withFacingJamShare(order);', start);
     assert.ok(start >= 0 && end > start, 'the chart draw moved: re-point this test');
-    const drawFor = new Function('charts', `${src.slice(start, end)}\nreturn drawChart;`);
+    const withFacingJamShare = new Function(`${src.slice(start, end)}\nreturn withFacingJamShare;`)();
+    const drawFor = (charts) => () => {
+        const shuffled = [...charts];
+        for (let i = shuffled.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return withFacingJamShare(shuffled)[0];
+    };
 
     const firstIn = Array.from({ length: 51 }, (_, i) => ({ chart_id: `f${i}`, villain_action: i < 6 ? 'sb_push' : 'fold_to_hero' }));
     const facing = Array.from({ length: 68 }, (_, i) => ({ chart_id: `j${i}`, villain_action: i % 2 ? 'utgp1_push' : 'btn_push' }));
@@ -534,13 +544,14 @@ test('facing-a-jam charts take about a third of the chart draws, and none when n
     for (let i = 0; i < N; i += 1) if (facing.includes(draw())) jam += 1;
     assert.ok(jam / N > 0.29 && jam / N < 0.38, `facing-a-jam share was ${(jam / N).toFixed(3)}, wanted about a third`);
 
-    // No such row installed: the draw is the plain uniform draw it always was.
+    // No such row installed: the order is left exactly as shuffled, and the
+    // rule spends no random number.
     const orig = Math.random;
     let calls = 0;
     Math.random = () => { calls += 1; return 0.5; };
     try {
-        assert.equal(drawFor(firstIn)(), firstIn[Math.floor(0.5 * firstIn.length)]);
-        assert.equal(calls, 1);
-        assert.ok(facing.includes(drawFor(facing)()), 'a table with only these rows still deals');
+        assert.equal(withFacingJamShare(firstIn), firstIn);
+        assert.equal(withFacingJamShare(facing), facing, 'a table with only these rows still deals');
+        assert.equal(calls, 0);
     } finally { Math.random = orig; }
 });

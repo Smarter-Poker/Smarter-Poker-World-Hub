@@ -876,7 +876,8 @@ test('audited chart percentages bind to answer ids including a measured zero, an
     const mix = decisionCoaching.measuredActionFrequencies(chart, true);
     assert.equal(mix[chart.correctAnswer], push);
     assert.equal(mix.fold, fold);
-    assert.match(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation, /audited chart/);
+    assert.match(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation, /^The push\/fold chart gives /);
+    assert.doesNotMatch(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation, /audited/i);
     assert.ok(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation.includes(`${push}%`));
   }
   for (const absent of [undefined, null, '', false]) {

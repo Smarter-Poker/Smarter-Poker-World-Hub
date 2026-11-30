@@ -82,6 +82,7 @@ export const DEFAULT_LOBBY_FILTERS = Object.freeze({
   styleTag: 'ALL',
   statusFilter: 'ALL',
   accessFilter: 'ALL',
+  answerSource: 'ALL',
   variant: 'ALL',
   query: '',
   sortKey: 'recommended',
@@ -199,6 +200,7 @@ export function countAdvancedFilters(filters) {
   if (filters.styleTag && filters.styleTag !== 'ALL') count += 1;
   if (filters.statusFilter && filters.statusFilter !== 'ALL') count += 1;
   if (filters.accessFilter && filters.accessFilter !== 'ALL') count += 1;
+  if (filters.answerSource && filters.answerSource !== 'ALL') count += 1;
   if (filters.variant && filters.variant !== 'ALL') count += 1;
   if (filters.sortKey && filters.sortKey !== 'recommended') count += 1;
   return count;
@@ -270,6 +272,11 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
     if (f.accessFilter === 'FREE' && meta.vipOnly) continue;
     if (f.accessFilter === 'VIP' && !meta.vipOnly) continue;
 
+    // Where the game's answers come from (gameAnswerSource.mjs). The caller
+    // supplies the resolver; without one this filter cannot be applied.
+    const answerSource = typeof ctx.getAnswerSource === 'function' ? ctx.getAnswerSource(game.id) : null;
+    if (f.answerSource !== 'ALL' && answerSource && answerSource !== f.answerSource) continue;
+
     if (f.variant !== 'ALL') {
       const omahaPreset = meta.preset?.variant.startsWith('plo');
       if (f.variant === 'nlh' && omahaPreset) continue;
@@ -287,6 +294,7 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
       isFavorite,
       isRecommended,
       isLeakTarget,
+      answerSource,
       catalogIndex: index,
     });
   }

@@ -1126,6 +1126,9 @@ import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
 import './usePersistedState.hydration.test.mjs';
+import './training-game-answer-source.test.mjs';
+import './trivia-two-option-questions.test.mjs';
+import './training-chart-games-end-to-end.test.mjs';
 import './verification-console-layout.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
