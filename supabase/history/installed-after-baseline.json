@@ -585,6 +585,12 @@
       "installedName": "trivia_question_bank_sourced_verified"
     },
     {
+      "path": "supabase/migrations/20261129214340_trivia_nightly_nov28_noshow_make_whole.sql",
+      "sha256": "31201c88e14a44027aa8a5bee3e4cf73d6e51ea980f12f2af85d596478586588",
+      "installedVersion": "20261129214340",
+      "installedName": "trivia_nightly_nov28_noshow_make_whole"
+    },
+    {
       "path": "supabase/migrations/20261130001542_trivia_quarantine_last_kept_cash_action_questions.sql",
       "sha256": "dc9258ef1e755f253b70a8c4cd7216c93dc1ebdd6e29aac489e9c554fe2dfeb6",
       "installedVersion": "20261130001542",
