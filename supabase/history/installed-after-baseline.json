@@ -601,6 +601,36 @@
       "sha256": "454edd7276bdd2b63426e50c84d227fc0c4e473f12142db01e5715752c31b442",
       "installedVersion": "20261130004313",
       "installedName": "training_nash_charts_blinds_facing_first_in_jam"
+    },
+    {
+      "path": "supabase/migrations/20261130020428_training_question_cache_quarantine_unbacked_answer_keys.sql",
+      "sha256": "1f5bfd6ec4a25b1db1d3ddebaab0d0a7898fb7d8f62055c0d2119d7f6c0ff94c",
+      "installedVersion": "20261130020428",
+      "installedName": "training_question_cache_quarantine_unbacked_answer_keys"
+    },
+    {
+      "path": "supabase/migrations/20261130021325_pnm_series_borgata_december_location.sql",
+      "sha256": "f268b549ba47fb4d31bdfd528b4e01ee27302808bf4d522c70aa22c7a3fb1cc0",
+      "installedVersion": "20261130021325",
+      "installedName": "pnm_series_borgata_december_location"
+    },
+    {
+      "path": "supabase/migrations/20261130030453_training_nash_charts_chip_and_chair_short_stacks.sql",
+      "sha256": "ff8beb495ab3aedefbf45b7251766f369506b9dcf39e54655dc8a47d35c348bc",
+      "installedVersion": "20261130030453",
+      "installedName": "training_nash_charts_chip_and_chair_short_stacks"
+    },
+    {
+      "path": "supabase/migrations/20261130040718_training_nash_charts_folded_cards_guard.sql",
+      "sha256": "e354c787964fdf50337f638a0f26d2faee88809dd1cc9ae9f8d4b71269aa46a6",
+      "installedVersion": "20261130040718",
+      "installedName": "training_nash_charts_folded_cards_guard"
+    },
+    {
+      "path": "supabase/migrations/20261130040805_trivia_quarantine_chart_questions_inside_folded_cards_margin.sql",
+      "sha256": "74ebe0c026726607ad13f0c087428d748e68981164153118c1bbed47ed525220",
+      "installedVersion": "20261130040805",
+      "installedName": "trivia_quarantine_chart_questions_inside_folded_cards_margin"
     }
   ]
 }

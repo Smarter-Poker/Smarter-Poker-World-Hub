@@ -156,6 +156,61 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         self.assertFalse(matched)
         self.assertEqual(reason, "room_name_identity_mismatch")
 
+    @staticmethod
+    def _pa_place_page(name: str, state: str, city: str, street: str = "") -> str:
+        entity = {"@type": "Casino", "name": name,
+                  "address": {"addressRegion": state, "addressLocality": city,
+                              "streetAddress": street}}
+        return (f"<html><head><title>{name} {city}, {state} Poker Tournaments</title></head>"
+                f"<body><h1>{name}</h1><script type=\"application/ld+json\">{json.dumps(entity)}"
+                "</script></body></html>")
+
+    def test_apostrophes_do_not_split_a_room_name(self):
+        # Binion's and Cadillac Jack's failed identity every day until 2026-11-29.
+        self.assertEqual(DAEMON._name_tokens("Binion’s"), DAEMON._name_tokens("Binions"))
+        matched, _o, _r = DAEMON.pokeratlas_room_page_identity(
+            self._pa_place_page("Cadillac Jack's", "SD", "Deadwood"), "Cadillac Jacks", "SD")
+        self.assertTrue(matched)
+
+    def test_a_stored_page_can_prove_itself_by_place(self):
+        page = self._pa_place_page("Peppermill Casino", "NV", "Reno")
+        self.assertEqual(
+            (True, "matched_configured_place"),
+            DAEMON.pokeratlas_room_page_identity(page, "Peppermill Resort Spa Casino", "NV",
+                                                 city="Reno", configured=True)[::2])
+        # The same page is not enough for a guessed slug.
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            page, "Peppermill Resort Spa Casino", "NV", city="Reno")[0])
+
+    def test_a_room_named_only_in_common_words_proves_itself_by_place(self):
+        page = self._pa_place_page("The Casino at Dania Beach", "FL", "Dania Beach")
+        self.assertTrue(DAEMON.pokeratlas_room_page_identity(
+            page, "The Casino", "FL", city="Dania", configured=True)[0])
+        self.assertEqual(
+            "venue_name_has_no_identity_tokens",
+            DAEMON.pokeratlas_room_page_identity(page, "The Casino", "FL", city="Dania")[2])
+
+    def test_a_renamed_room_at_the_same_address_is_accepted_and_another_is_not(self):
+        # SA Poker Club is listed on PokerAtlas as SA Card House, same street
+        # address and phone (13400 San Pedro Avenue), checked 2026-11-29.
+        page = self._pa_place_page("SA Card House", "TX", "San Antonio", "13400 San Pedro Avenue")
+        self.assertTrue(DAEMON.pokeratlas_room_page_identity(
+            page, "SA Poker Club", "TX", city="San Antonio", configured=True,
+            street_address="13400 San Pedro Avenue")[0])
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            page, "SA Poker Club", "TX", city="San Antonio", configured=True,
+            street_address="7616 Culebra Rd., Suite 117")[0])
+
+    def test_place_never_admits_another_city_or_a_contradicting_name(self):
+        # Gray Wolf Peak Casino's stored URL points at a room in Eureka.
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            self._pa_place_page("93 Casino & Liquor", "MT", "Eureka"),
+            "Gray Wolf Peak Casino", "MT", city="Missoula", configured=True)[0])
+        # Two rooms in one city: the shared city word is not identity.
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            self._pa_place_page("Rivers Casino Philadelphia", "PA", "Philadelphia"),
+            "Harrahs Philadelphia", "PA", city="Philadelphia", configured=True)[0])
+
     def test_pokeratlas_identity_rejects_cross_state_room(self):
         matched, _origins, reason = DAEMON.pokeratlas_room_page_identity(
             self._pa_page("Bellagio", "NV"), "Del Lago Resort", "NY",
@@ -1449,6 +1504,15 @@ class ConfirmedEmptyMarkerTests(unittest.TestCase):
             (False, "empty_marker_names_another_room"),
         )
 
+    def test_a_room_named_only_in_common_words_can_be_confirmed_empty(self):
+        # "We are told that The D does not currently run any poker tournaments"
+        # used to read as naming another room: "The D" has no identity token.
+        page = LODGE_EMPTY_PAGE.replace("We are told that Lodge Austin", "We are told that The D")
+        self.assertEqual(DAEMON.pokeratlas_schedule_confirms_empty(page, "The D"),
+                         (True, "matched_full_name"))
+        self.assertEqual(DAEMON.pokeratlas_schedule_confirms_empty(page, "The Dunes"),
+                         (False, "empty_marker_names_another_room"))
+
     def test_marker_outside_the_schedule_section_does_not_count(self):
         page = LODGE_EMPTY_PAGE.replace(
             '<p class="no-tournaments">', '<p class="schedule-note">', 1,
@@ -1636,6 +1700,40 @@ class PokerAtlasProbeAccountingTests(unittest.TestCase):
         self._scrape(venue, session)
         self.assertEqual(session.source_errors, 0)
         self.assertEqual(session.probe_outcomes.get("website_room_name_identity_mismatch"), 8)
+
+    def test_a_website_that_does_not_answer_is_asked_once_not_for_every_path(self):
+        # 2026-11-29: lilaclanes.net timed out on all eight guessed paths at
+        # about 75 s each and held the cycle for ten minutes.
+        venue = {"id": 10, "name": "Lilac Lanes & Casino", "city": "Spokane", "state": "WA",
+                 "website": "https://dead.test"}
+        session = self.Session({})
+        original = session.fetch_page
+
+        def timing_out(url, **kwargs):
+            html = original(url, **kwargs)
+            session.last_fetch_cause = "timeout" if url.startswith("https://dead.test") else ""
+            return html
+
+        session.fetch_page = timing_out
+        self._scrape(venue, session)
+        self.assertEqual(["https://dead.test/poker/tournaments"],
+                         [u for u in session.fetched if u.startswith("https://dead.test")])
+
+    def test_a_website_that_answers_404_still_gets_every_guessed_path(self):
+        venue = {"id": 11, "name": "Quiet Casino", "city": "Reno", "state": "NV",
+                 "website": "https://quiet.test"}
+        session = self.Session({})
+        session.last_fetch_cause = ""
+        self._scrape(venue, session)
+        self.assertEqual(8, len([u for u in session.fetched if u.startswith("https://quiet.test")]))
+
+    def test_the_session_remembers_why_its_last_fetch_failed(self):
+        manager = DAEMON.DaemonSessionManager()
+        self.assertEqual("", manager.last_fetch_cause)
+        manager._record_fetch_error("dns_dead_host")
+        self.assertEqual("dns_dead_host", manager.last_fetch_cause)
+        self.assertIn("dns_dead_host", DAEMON.UNREACHABLE_FETCH_CAUSES)
+        self.assertNotIn("http_404", DAEMON.UNREACHABLE_FETCH_CAUSES)
 
 
 class SourcelessVenueStatusTests(unittest.TestCase):
@@ -1872,6 +1970,33 @@ class PokerAtlasCalendarTests(unittest.TestCase):
         self.assertEqual(nightly["guaranteed"], 10000)
         self.assertFalse(nightly["is_special_event"])
 
+    def test_a_ten_dollar_calendar_event_is_kept(self):
+        # House of Kings, El Paso lists only $10 events and served none while
+        # the $20 text-parser floor applied to PokerAtlas' own price field.
+        page = (WYNN_CALENDAR_PAGE
+                .replace("wynn-las-vegas-160-600pm", "wynn-las-vegas-10-600pm")
+                .replace("<b>6:00pm</b> $160NL", "<b>6:00pm</b> $10NL"))
+        rows = self._rows(page, WYNN_URL, "Wynn Las Vegas", "NV")
+        self.assertIn(("2026-12-22", "6:00PM", 10),
+                      {(r["event_date"], r["start_time"], r["buy_in"]) for r in rows})
+
+    def test_the_text_floor_still_applies_to_unlabelled_prices(self):
+        def block(price, labelled):
+            buy = (f'<span class="buy-in">${price}</span>' if labelled
+                   else f'<span class="note">Bring ${price}</span>')
+            days = ''.join(f'<li class="{"active" if i == 2 else ""}">{d}</li>'
+                           for i, d in enumerate("MTWTFSS"))
+            return (f'<div class="tournament"><h2><span class="name"><span>NLH Bounty</span></span></h2>'
+                    f'<span class="hour">7:00pm</span><div class="days"><ul>{days}</ul></div>'
+                    f'{buy}<span class="type">NL Holdem</span></div>')
+        url = "https://www.pokeratlas.com/poker-room/house-of-kings-card-club-el-paso/tournaments"
+        labelled = DAEMON.parse_pa_html('<section class="tournament-schedule">' + block(10, True) + '</section>',
+                                        "House of Kings Card Club", 2019, "t", url, "TX")
+        unlabelled = DAEMON.parse_pa_html('<section class="tournament-schedule">' + block(10, False) + '</section>',
+                                          "House of Kings Card Club", 2019, "t", url, "TX")
+        self.assertEqual([10], [r["buy_in"] for r in labelled])
+        self.assertEqual([], unlabelled)
+
     def test_shared_slot_keeps_the_event_over_its_satellite(self):
         rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
         slot = [r for r in rows if r["event_date"] == "2026-12-12"]
@@ -2035,6 +2160,30 @@ class NonSchedulePdfTests(unittest.TestCase):
             "https://x.com/schedules/weekly-tournament-schedule.pdf",
         ], found)
         self.assertFalse(DAEMON.pdf_is_not_a_schedule("https://x.com/tournaments.pdf"))
+
+
+class AntiHallucinationGuardTests(unittest.TestCase):
+    """2026-11-29: Wynn's 157 PokerAtlas calendar dates were dropped whole
+    because 95.5% of its real buy-ins are round hundreds."""
+
+    @staticmethod
+    def _rows(buyins, quality):
+        return [{"buy_in": b, "data_quality": quality, "day_of_week": "Monday",
+                 "event_date": f"2026-12-{(i % 28) + 1:02d}", "start_time": f"{10 + i % 10}:00",
+                 "tournament_name": f"NLH Event {i}"} for i, b in enumerate(buyins)]
+
+    def test_round_prices_from_a_structured_source_are_kept(self):
+        wynn = [1100] * 37 + [1600] * 25 + [600] * 20 + [800] * 15 + [400] * 14 + [250] * 2
+        self.assertTrue(DAEMON.anti_hallucination_ok(self._rows(wynn, "scraped_verified")))
+
+    def test_round_prices_a_text_parser_guessed_are_still_refused(self):
+        self.assertFalse(DAEMON.anti_hallucination_ok(
+            self._rows([100, 200, 300, 400, 500, 600], "scraped_inferred")))
+
+    def test_guessed_rows_are_judged_even_beside_structured_ones(self):
+        rows = (self._rows([140, 235, 160], "scraped_verified")
+                + self._rows([100, 200, 300, 400, 500], "scraped_inferred"))
+        self.assertFalse(DAEMON.anti_hallucination_ok(rows))
 
 
 if __name__ == "__main__":

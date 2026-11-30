@@ -89,7 +89,8 @@ EVENT_ON_CONFLICT = "event_uid"
 # `series_errors` counts THIRD-PARTY fetch failures; the other three count OUR
 # faults. The exit gate at the foot of this file treats them differently for
 # that reason - see the note there.
-RUN_ERRORS = {"upsert_failed": 0, "rows_lost": 0, "patch_failed": 0, "series_errors": 0}
+RUN_ERRORS = {"upsert_failed": 0, "rows_lost": 0, "patch_failed": 0, "series_errors": 0,
+              "window_violations": 0}
 
 # PRODUCTIVITY IS NOT AN ERROR, AND MUST NOT LIVE IN RUN_ERRORS.
 #
@@ -1188,6 +1189,88 @@ def build_series_parent_refresh_patch(series_result: dict, batch_id: str,
     return {key: parent[key] for key in manual_safe if key in parent}
 
 
+def series_identity_name(name: object) -> str:
+    """A series name with its edition stripped, for duplicate detection only.
+
+    Lower case, curly quotes and apostrophes removed, parenthetical notes and
+    year-like tokens ("2027", "'26") dropped: "New Year's Extravaganza 2027"
+    and "New Year's Extravaganza" both become "new years extravaganza". A tour
+    prefix is kept, so the MSPT Main Event stop inside a festival stays a
+    different listing from the festival itself.
+    """
+    text = str(name or "").lower().replace("\u2019", "'").replace("\u2018", "'")
+    text = re.sub(r"\([^)]*\)", " ", text).replace("'", "")
+    tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
+    return " ".join(t for t in tokens if not re.fullmatch(r"(?:19|20)\d\d|\d{1,2}", t))
+
+
+def series_duplicate_of(parent: dict, candidates: list[dict]) -> Optional[str]:
+    """The id of a served series this new parent would duplicate, if any.
+
+    Same edition-free name, dates overlapping within three days, and no
+    contradiction in place (state, city) or tour code. On 2026-11-29 the Series
+    tab showed the Venetian's New Year's Extravaganza twice (a 2017 PokerAtlas
+    page beside the current one) and the Rock 'n' Roll Poker Open twice (a
+    hand-entered row beside the collected one).
+    """
+    name = series_identity_name(parent.get("series_name"))
+    if not name:
+        return None
+    try:
+        start = date_cls.fromisoformat(str(parent.get("start_date"))[:10]) - timedelta(days=3)
+        end = date_cls.fromisoformat(str(parent.get("end_date"))[:10]) + timedelta(days=3)
+    except ValueError:
+        return None
+
+    def clash(field: str, other: dict) -> bool:
+        mine = str(parent.get(field) or "").strip().lower()
+        theirs = str(other.get(field) or "").strip().lower()
+        return bool(mine and theirs and mine != theirs)
+
+    for row in candidates or []:
+        if row.get("is_suppressed") is True or row.get("series_uid") == parent.get("series_uid"):
+            continue
+        if series_identity_name(row.get("series_name")) != name:
+            continue
+        try:
+            row_start = date_cls.fromisoformat(str(row.get("start_date"))[:10])
+            row_end = date_cls.fromisoformat(str(row.get("end_date") or row.get("start_date"))[:10])
+        except ValueError:
+            continue
+        if row_end < start or row_start > end:
+            continue
+        if clash("state", row) or clash("city", row) or clash("tour_code", row):
+            continue
+        return str(row.get("series_uid") or row.get("id"))
+    return None
+
+
+def sb_find_duplicate_series(parent: dict) -> Optional[str]:
+    """Read served series overlapping the new parent's dates; None if unreadable."""
+    try:
+        start = date_cls.fromisoformat(str(parent.get("start_date"))[:10]) - timedelta(days=3)
+        end = date_cls.fromisoformat(str(parent.get("end_date"))[:10]) + timedelta(days=3)
+    except ValueError:
+        return None
+    params = (
+        f"?start_date=lte.{end.isoformat()}&end_date=gte.{start.isoformat()}"
+        "&or=(is_suppressed.is.null,is_suppressed.eq.false)"
+        "&select=id,series_uid,series_name,start_date,end_date,city,state,tour_code,is_suppressed"
+        "&limit=500"
+    )
+    try:
+        req = urllib.request.Request(
+            f"{SUPABASE_URL}/rest/v1/poker_series{params}",
+            headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as response:
+            rows = json.loads(response.read() or b"[]")
+    except Exception as exc:
+        log(f"  [PARENT] duplicate check unavailable: {str(exc)[:120]}")
+        return None
+    return series_duplicate_of(parent, rows if isinstance(rows, list) else [])
+
+
 def sb_ensure_series_parent(series_result: dict, batch_id: str) -> bool:
     """Verify or create a provenance-complete poker_series parent row."""
     parent = build_series_parent_record(series_result, batch_id)
@@ -1217,6 +1300,16 @@ def sb_ensure_series_parent(series_result: dict, batch_id: str) -> bool:
                 existing[0].get("data_quality") == "manual_research"
             )
             return existing[0].get("series_uid") == parent["series_uid"]
+
+        duplicate = sb_find_duplicate_series(parent)
+        if duplicate:
+            # Not an error the collector can retry away: somebody has to decide
+            # which listing is the series. It is skipped, logged, and shown
+            # once, instead of serving the same series twice.
+            series_result["duplicate_of"] = duplicate
+            log(f"  [PARENT] {parent['series_uid']} duplicates served series "
+                f"{duplicate}; not creating a second listing")
+            return False
 
         create_req = urllib.request.Request(
             f"{SUPABASE_URL}/rest/v1/poker_series?on_conflict=series_uid",
@@ -1298,6 +1391,11 @@ RECONCILABLE_SERIES_EVENT_SOURCES = {
 RECONCILABLE_SERIES_EVENT_QUALITIES = {
     "scraped_verified", "scraped_inferred",
 }
+# What /api/poker/series serves (SERVABLE_EVENT_QUALITIES in
+# pages/api/poker/series.js); a test keeps the two lists identical.
+SERVABLE_SERIES_EVENT_QUALITIES = frozenset({
+    "scraped_verified", "scraped_inferred", "manual_research",
+})
 
 
 def _event_provenance_source_url(notes: object) -> str:
@@ -1433,6 +1531,55 @@ def sb_mark_series_events_stale(event_ids: list[str]) -> bool:
             log(f"  [RECONCILE PATCH ERR] poker_events: {str(exc)[:180]}")
             return False
     return True
+
+
+def series_rows_outside_window(rows: list[dict], start: str, end: str) -> list[str]:
+    """Servable event rows of one series dated outside its own window.
+
+    The window gets SERIES_WINDOW_SLACK either side, the same allowance the
+    year pickers and the parent-window guard use. Rows without a date are
+    not judged.
+    """
+    try:
+        low = date_cls.fromisoformat(str(start)[:10]) - SERIES_WINDOW_SLACK
+        high = date_cls.fromisoformat(str(end)[:10]) + SERIES_WINDOW_SLACK
+    except ValueError:
+        return []
+    outside: list[str] = []
+    for row in rows or []:
+        if row.get("data_quality") not in SERVABLE_SERIES_EVENT_QUALITIES:
+            continue
+        raw = str(row.get("start_date") or "")[:10]
+        try:
+            day = date_cls.fromisoformat(raw)
+        except ValueError:
+            continue
+        if not low <= day <= high:
+            outside.append(str(row.get("id") or row.get("event_uid") or raw))
+    return outside
+
+
+def verify_series_served_within_window(series_uid: str, parent_patch: dict) -> int:
+    """After a series is written, prove what the site serves fits its dates.
+
+    2026-11-29: five December-into-January series served 73 January 2026
+    rows that were their January 2027 events dated a year early, and nothing
+    noticed for days because every write succeeded. Each run now reads back
+    the series it wrote; any servable row outside the series' own dates is a
+    window violation, which marks the run degraded instead of passing it.
+    """
+    start, end = parent_patch.get("start_date"), parent_patch.get("end_date")
+    if not start or not end:
+        return 0
+    rows = sb_get_series_events_for_reconciliation(series_uid)
+    if rows is None:
+        return 0
+    outside = series_rows_outside_window(rows, start, end)
+    if outside:
+        RUN_ERRORS["window_violations"] += len(outside)
+        log(f"  [INVARIANT] {series_uid[:60]}: {len(outside)} servable event row(s) "
+            f"outside its dates {start} to {end}")
+    return len(outside)
 
 
 def reconcile_authoritative_series_events(series_result: dict) -> bool:
@@ -3189,6 +3336,8 @@ def flush_chunk(chunk_results: list, batch_id: str, dry_run: bool) -> int:
         if sb_ensure_series_parent(sr, batch_id):
             eligible_results.append(sr)
             eligible_uids.add(sr["series_uid"])
+        elif sr.get("duplicate_of"):
+            continue
         else:
             lost = len(sr.get("events") or [])
             RUN_ERRORS["rows_lost"] += lost
@@ -3240,6 +3389,8 @@ def flush_chunk(chunk_results: list, batch_id: str, dry_run: bool) -> int:
         # older row is made unservable.
         if sr.get("reconcile_complete"):
             reconcile_authoritative_series_events(sr)
+
+        verify_series_served_within_window(sr["series_uid"], patch)
 
     found_count = len(eligible_results)
     avg_score = 0
@@ -3816,7 +3967,8 @@ def main():
     log(f"  Errors: upsert_failed={RUN_ERRORS['upsert_failed']} "
         f"rows_lost={RUN_ERRORS['rows_lost']} "
         f"patch_failed={RUN_ERRORS['patch_failed']} "
-        f"series_errors={RUN_ERRORS['series_errors']}")
+        f"series_errors={RUN_ERRORS['series_errors']} "
+        f"window_violations={RUN_ERRORS['window_violations']}")
     log(f"Log: {log_path}")
     # Return the number of rows the DB CONFIRMED writing so callers (daemon
     # and CI) can distinguish confirmed persistence from an empty cycle.
