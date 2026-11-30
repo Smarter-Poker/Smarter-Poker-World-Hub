@@ -119,8 +119,10 @@ test('World Hub keeps the opaque fixed slot, clearance and real profile selectio
   assert.match(header, /approved-global-header__clearance" aria-hidden="true"/);
   assert.match(header, /ref=\{publishHeaderHeight\}/);
   assert.equal(approvedHeaderSurfaceHeight, 'clamp(58px, 10.2vw, 168px)');
-  assert.match(header, /--approved-header-surface-height:\s*\$\{approvedHeaderSurfaceHeight\}/);
-  assert.doesNotMatch(header, /--approved-header-surface-height:\s*110px/);
+  assert.match(approvedHeaderCss, /\.approved-global-header,\s*\.approved-global-header__clearance\s*\{\s*--approved-header-surface-height: clamp\(58px, 10\.2vw, 168px\);/);
+  assert.match(surface, /<style dangerouslySetInnerHTML=\{\{ __html: approvedHeaderCss \}\} \/>/);
+  assert.doesNotMatch(header, /--approved-header-surface-height\s*:/);
+  assert.doesNotMatch(header, /^import .*from '\.\/approvedHeaderSkin';$/m);
   assert.match(header, /padding-inline: env\(safe-area-inset-left, 0px\) env\(safe-area-inset-right, 0px\)/);
   assert.match(header, /resolveHeaderPortrait\([\s\S]*?user\?\.useAvatarAsProfilePic === true/);
   assert.doesNotMatch(header, /contextAvatar\?\.imageUrl \|\| user\?\.avatar/);

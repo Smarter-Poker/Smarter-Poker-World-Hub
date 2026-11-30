@@ -17,7 +17,6 @@
 
 import React, { Fragment, createContext, useContext, useId, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { approvedHeaderSurfaceHeight } from './approvedHeaderSkin';
 
 // Keep the artwork in the server response while giving the shared presentation
 // its own client bundle. Next preloads this SSR-enabled module before hydration.
@@ -1631,7 +1630,6 @@ export default function UniversalHeader({
                 .approved-global-header,
                 .approved-global-header__clearance {
                     --approved-header-safe-top: env(safe-area-inset-top, 0px);
-                    --approved-header-surface-height: ${approvedHeaderSurfaceHeight};
                 }
                 .approved-global-header {
                     position: fixed;

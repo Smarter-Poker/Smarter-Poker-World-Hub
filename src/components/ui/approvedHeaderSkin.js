@@ -22,6 +22,10 @@ const imageSet = (asset) => `image-set(url("${asset.avif}") type("image/avif"), 
 export const approvedHeaderSurfaceHeight = 'clamp(58px, 10.2vw, 168px)';
 
 export const approvedHeaderCss = `
+.approved-global-header,
+.approved-global-header__clearance {
+  --approved-header-surface-height: ${approvedHeaderSurfaceHeight};
+}
 .sp-header-frame {
   --sp-header-action-count: 4;
   --sp-header-surface-height: ${approvedHeaderSurfaceHeight};

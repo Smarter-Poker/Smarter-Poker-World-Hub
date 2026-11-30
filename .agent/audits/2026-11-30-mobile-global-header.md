@@ -10,9 +10,10 @@ Vercel Git integration. No engine or database change is required.
 
 The owning agent is the current ChatGPT task. The linked worktree is
 `header-worktree`, branch `fix/mobile-header-single-row-20261130`, based on
-`b150a21b87e361efa06c9ab7a485125975801233`. The five implementation/test files
+`b150a21b87e361efa06c9ab7a485125975801233`. The seven implementation/test files
 are the shared header skin, UniversalHeader, their two source regression
-files, and the existing mobile browser suite. The original assets, handlers,
+files, the existing mobile browser suite and the affected Poker Near Me and
+Trivia header contracts. The original assets, handlers,
 identity resolution, membership logic, safe-area ownership and 1px circular
 avatar rim remain intact. The shared presenter also supplies the vendored
 Commander header and Diamond Store loading shell. The separate Club Arena
@@ -78,6 +79,27 @@ the inherited iPhone 13 preset supplies 390px and previously disagreed with
 the existing 375px right-edge assertion. This setup mismatch was corrected
 before submission. No budget or geometry assertion was weakened.
 
+### Hosted build correction
+
+PR #3466's first head, `45def6b4cc26a10c78121b50e4b9322305ff7d20`, reached the
+required hosted build in run `46477781748`, job `142056510140`. It failed two
+source contracts before browser execution: Poker Near Me still pinned the
+old 840px/44px layout, and the new static height import increased the app
+shell from its 100-module limit to 101.
+
+The height now reaches the wrapper and sibling clearance through the actual
+presenter's server-rendered global CSS. UniversalHeader has no additional
+static module dependency and no independent height declaration. The existing
+shell limit remains 100. Focused header and shell tests passed 16/16, and an
+independent SSR/Commander/safe-area review approved this correction.
+
+The Poker Near Me and Trivia contracts now assert the authorized single-row
+geometry and shared height. Their existing protections against overlapping
+extensions, artwork replacement and asset/performance growth remain intact.
+The 28-case browser matrix was repeated after the shared CSS correction:
+zero failed cases, including exact frame/clearance height agreement. The
+retained before/after images still show the unchanged final appearance.
+
 ## Reference receipt and release state
 
 Freshly read root AGENTS, CLAUDE, AGENT-PLAYBOOK, PUBLISHING, the four portable
@@ -87,7 +109,7 @@ applicable social protection references. Policy reader emitted November 30,
 `e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
 
 Implementation and scoped verification are complete. Normal commit and full
-pre-push hooks passed for the first candidate; the final viewport-only test
+pre-push hooks passed for the first submitted candidate. The hosted-build
 correction retains a fresh full pre-push requirement. The shell Git transport
 reported missing authentication, so the connected GitHub account is used to
 submit the same verified tree only after hooks pass. Exact-head required
