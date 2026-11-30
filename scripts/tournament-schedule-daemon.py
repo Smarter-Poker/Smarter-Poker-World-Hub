@@ -410,7 +410,8 @@ def has_verified_morning_source_evidence(
         amount = int(buy_in) if buy_in is not None else 0
     except (TypeError, ValueError):
         return False
-    return BUYIN_MIN <= amount <= BUYIN_MAX
+    floor = STRUCTURED_BUYIN_MIN if quality == "scraped_verified" else BUYIN_MIN
+    return floor <= amount <= BUYIN_MAX
 
 
 def is_servable_scraped_start_time(
@@ -483,6 +484,12 @@ BUYIN_LABEL_RE = re.compile(
 # roller / championship event ($10k, $25k, series main events); daily_venue_scraper.py
 # used a different range again, so coverage depended on which scraper ran last.
 BUYIN_MIN = 20
+# A price PokerAtlas states in its own buy-in field (the dated calendar, the
+# labelled weekly schedule) is not a number lifted from page text, so the $20
+# floor that keeps blind levels and coupons out of parsed text does not apply.
+# Small clubs run real $10 events: House of Kings, El Paso lists only $10
+# freerolls and served no tournaments at all until 2026-11-29.
+STRUCTURED_BUYIN_MIN = 5
 BUYIN_MAX = 100000
 
 # Amounts that appear on venue sites but are NEVER buy-ins:
@@ -1829,7 +1836,7 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         except ValueError:
             buyin = None
         if buyin is None or buyin in KNOWN_CORRUPT_AMOUNTS: continue
-        if not BUYIN_MIN <= buyin <= BUYIN_MAX: continue
+        if not (STRUCTURED_BUYIN_MIN if labelled else BUYIN_MIN) <= buyin <= BUYIN_MAX: continue
         if bare_game_title and not labelled: continue
 
         # Game type
@@ -2270,7 +2277,7 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
                     buyin = int(bm.group("amount").replace(",", ""))
                 except ValueError:
                     continue
-                if not st or buyin in KNOWN_CORRUPT_AMOUNTS or not BUYIN_MIN <= buyin <= BUYIN_MAX:
+                if not st or buyin in KNOWN_CORRUPT_AMOUNTS or not STRUCTURED_BUYIN_MIN <= buyin <= BUYIN_MAX:
                     continue
                 path = urllib.parse.urlsplit(href).path
                 block = blocks.get(path)
@@ -2505,6 +2512,19 @@ def pokeratlas_schedule_confirms_empty(html_text: str, venue_name: str) -> tuple
         named = _name_tokens(sentence.group("room"))
         if named and expected and named & expected:
             return True, "matched"
+        if not named:
+            # A room named only in common words ("The D") leaves no token to
+            # compare, which used to read as "names another room": The D was
+            # never stamped empty. Compare the whole normalized name with the
+            # venue's and the page's own room names instead.
+            named_key = normalized_venue_key(sentence.group("room"))
+            own_keys = {normalized_venue_key(venue_name)} | {
+                normalized_venue_key(room) for room in _pa_page_room_names(html_text)
+            }
+            if named_key and any(
+                key == named_key or key.startswith(named_key + " ") for key in own_keys if key
+            ):
+                return True, "matched_full_name"
         return False, "empty_marker_names_another_room"
     return False, "empty_marker_text_unrecognized"
 

@@ -1504,6 +1504,15 @@ class ConfirmedEmptyMarkerTests(unittest.TestCase):
             (False, "empty_marker_names_another_room"),
         )
 
+    def test_a_room_named_only_in_common_words_can_be_confirmed_empty(self):
+        # "We are told that The D does not currently run any poker tournaments"
+        # used to read as naming another room: "The D" has no identity token.
+        page = LODGE_EMPTY_PAGE.replace("We are told that Lodge Austin", "We are told that The D")
+        self.assertEqual(DAEMON.pokeratlas_schedule_confirms_empty(page, "The D"),
+                         (True, "matched_full_name"))
+        self.assertEqual(DAEMON.pokeratlas_schedule_confirms_empty(page, "The Dunes"),
+                         (False, "empty_marker_names_another_room"))
+
     def test_marker_outside_the_schedule_section_does_not_count(self):
         page = LODGE_EMPTY_PAGE.replace(
             '<p class="no-tournaments">', '<p class="schedule-note">', 1,
@@ -1960,6 +1969,33 @@ class PokerAtlasCalendarTests(unittest.TestCase):
         self.assertEqual(nightly["tournament_name"], "$10K GTD $160 Nightly")
         self.assertEqual(nightly["guaranteed"], 10000)
         self.assertFalse(nightly["is_special_event"])
+
+    def test_a_ten_dollar_calendar_event_is_kept(self):
+        # House of Kings, El Paso lists only $10 events and served none while
+        # the $20 text-parser floor applied to PokerAtlas' own price field.
+        page = (WYNN_CALENDAR_PAGE
+                .replace("wynn-las-vegas-160-600pm", "wynn-las-vegas-10-600pm")
+                .replace("<b>6:00pm</b> $160NL", "<b>6:00pm</b> $10NL"))
+        rows = self._rows(page, WYNN_URL, "Wynn Las Vegas", "NV")
+        self.assertIn(("2026-12-22", "6:00PM", 10),
+                      {(r["event_date"], r["start_time"], r["buy_in"]) for r in rows})
+
+    def test_the_text_floor_still_applies_to_unlabelled_prices(self):
+        def block(price, labelled):
+            buy = (f'<span class="buy-in">${price}</span>' if labelled
+                   else f'<span class="note">Bring ${price}</span>')
+            days = ''.join(f'<li class="{"active" if i == 2 else ""}">{d}</li>'
+                           for i, d in enumerate("MTWTFSS"))
+            return (f'<div class="tournament"><h2><span class="name"><span>NLH Bounty</span></span></h2>'
+                    f'<span class="hour">7:00pm</span><div class="days"><ul>{days}</ul></div>'
+                    f'{buy}<span class="type">NL Holdem</span></div>')
+        url = "https://www.pokeratlas.com/poker-room/house-of-kings-card-club-el-paso/tournaments"
+        labelled = DAEMON.parse_pa_html('<section class="tournament-schedule">' + block(10, True) + '</section>',
+                                        "House of Kings Card Club", 2019, "t", url, "TX")
+        unlabelled = DAEMON.parse_pa_html('<section class="tournament-schedule">' + block(10, False) + '</section>',
+                                          "House of Kings Card Club", 2019, "t", url, "TX")
+        self.assertEqual([10], [r["buy_in"] for r in labelled])
+        self.assertEqual([], unlabelled)
 
     def test_shared_slot_keeps_the_event_over_its_satellite(self):
         rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
