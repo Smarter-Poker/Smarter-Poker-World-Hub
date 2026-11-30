@@ -39,8 +39,9 @@ test('hamburger shortcuts resolve to real routes and the hub uses one preference
     assert.match(menus, /Daily Challenge', '\/hub\/trivia\/daily'/);
     assert.match(menus, /Quick Play', '\/hub\/trivia\/arcade'/);
     assert.match(menus, /Practice Mode', '\/hub\/trivia\?filter=knowledge'/);
-    assert.match(hub, /hintsEnabled: false/);
-    assert.doesNotMatch(hub, /showHints:/);
+    // Hints were retired 2026-11-30: every mode is server-graded and no reader of the
+    // preference exists, so the hub neither stores nor offers it (trivia-followups-20261130).
+    assert.doesNotMatch(hub, /hintsEnabled|showHints|setShowHints/);
     assert.match(hub, /triviaAudio\.setMuted/);
     assert.match(hub, /<main className=\{styles\.content\}>/);
 });
