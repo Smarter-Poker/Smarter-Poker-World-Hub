@@ -236,7 +236,7 @@ test('the Trivia performance project is pinned to Chromium for CDP metrics', () 
     assert.doesNotMatch(project, /devices\['iPhone 13'\]/, 'a WebKit-default device profile would break newCDPSession');
 });
 
-test('approved shared chrome is responsive and below-fold lobby art waits for the viewport', () => {
+test('approved shared chrome is responsive and below-fold lobby art waits for the viewport', async () => {
     const header = read('src/components/ui/UniversalHeader.js');
     const footer = JSON.parse(read('src/config/world-footer-navigation.json'))
         .worlds.find((world) => world.id === 'trivia')?.artwork;
@@ -244,23 +244,25 @@ test('approved shared chrome is responsive and below-fold lobby art waits for th
     const frameCard = read('src/components/trivia/console/TriviaFrameCard.jsx');
     const footerBrowserGate = read('e2e/global-footer-visual.spec.ts');
 
-    assert.match(header, /<picture className="approved-global-header__picture">/);
-    assert.match(header, /global-header-desktop-824\.625ee4e7dd\.webp 824w/);
-    assert.match(header, /global-header-desktop-1200\.c58360aee1\.webp 1200w/);
+    const headerSkin = read('src/components/ui/approvedHeaderSkin.js');
+    const { approvedHeaderAssets, approvedHeaderCss } = await import(`data:text/javascript;base64,${Buffer.from(headerSkin).toString('base64')}`);
+    assert.match(header, /<ApprovedHeaderSurface\b/);
+    assert.match(approvedHeaderCss, /height: clamp\(76px, 10\.2vw, 168px\)/);
+    assert.match(approvedHeaderCss, /@media \(max-width: 840px\)[\s\S]*?height: 110px/);
+    const headerArt = Object.values(approvedHeaderAssets);
+    assert.equal(headerArt.length, 3, 'the complete native header has navigation, leather and action artwork');
     assert.ok(
-        statSync(join(ROOT, 'public/images/global-header/global-header-desktop-824.625ee4e7dd.webp')).size <= 75 * 1024,
-        'the phone header derivative must stay below 75KB',
+        headerArt.reduce((total, formats) => total + statSync(join(ROOT, 'public', formats.avif)).size, 0) <= 75 * 1024,
+        'the combined phone header assets must stay below the existing 75KB cap',
     );
 
     for (const relativePath of [
-        'public/images/global-header/global-header-desktop-824.625ee4e7dd.webp',
-        'public/images/global-header/global-header-desktop-1200.c58360aee1.webp',
-        'public/images/global-header/global-header-desktop-1648.0660349552.webp',
+        ...headerArt.flatMap((formats) => Object.values(formats).map((url) => `public${url}`)),
         'public/images/footers/world-hub/footer-poker-trivia-v2-640.8127741cce.webp',
         'public/images/footers/world-hub/footer-poker-trivia-v2-960.ce11e590da.webp',
         'public/images/footers/world-hub/footer-poker-trivia-v2-1916.d526120ec9.webp',
     ]) {
-        const hashToken = basename(relativePath).match(/\.([0-9a-f]{10})\.webp$/)?.[1];
+        const hashToken = basename(relativePath).match(/\.([0-9a-f]{10})\.(?:avif|webp)$/)?.[1];
         assert.ok(hashToken, `${relativePath} carries a content hash`);
         const actualHash = createHash('sha256').update(readFileSync(join(ROOT, relativePath))).digest('hex');
         assert.equal(actualHash.slice(0, 10), hashToken, `${relativePath} bytes match its URL`);

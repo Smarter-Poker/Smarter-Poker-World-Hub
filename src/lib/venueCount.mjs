@@ -51,6 +51,9 @@
  * It is now 467: 20261129220522 retired 2488 (ID, live poker barred by
  * federal courts), 1973 (MI, host bar closed) and 2457 (TX, no such club)
  * (.agent/audits/2026-11-29-pnm-collectors-and-venue-websites.md).
+ * Re-read 2026-11-30 (UTC): 465 listed rooms, independently matched to the
+ * live public directory projection. The checked-in directory pair and all
+ * per-state/per-game constants were refreshed from that same public read.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -155,13 +158,16 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
  *          count(*) FILTER (WHERE 'Mixed' = ANY(games_offered)) AS mixed  -- 23
  *   FROM l;
  *
+ * Re-read with the complete listed set on 2026-11-30 (UTC): NLH 383, PLO 157,
+ * limit or mixed 52, and mixed 25.
+ *
  * Big O, Stud and bomb pots are too thin or absent to state a count, and no
  * venue column records bad beat jackpots, so none of those carries a number.
  */
-export const VENUES_SPREADING_NLH = 379;
-export const VENUES_SPREADING_PLO = 154;
-export const VENUES_SPREADING_LIMIT_OR_MIXED = 47;
-export const VENUES_SPREADING_MIXED = 23;
+export const VENUES_SPREADING_NLH = 383;
+export const VENUES_SPREADING_PLO = 157;
+export const VENUES_SPREADING_LIMIT_OR_MIXED = 52;
+export const VENUES_SPREADING_MIXED = 25;
 
 /** The games_offered tags each per-game count matches (shared with venueStats). */
 export const GAME_COUNT_TAGS = Object.freeze({
