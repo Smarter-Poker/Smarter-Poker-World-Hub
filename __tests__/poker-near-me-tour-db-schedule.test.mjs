@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { readTourScheduleRows, databaseTourStops, attachDatabaseTourSchedules } from '../src/lib/poker/tourSchedule.mjs';
+import { tourStopRange } from '../src/lib/poker-near-me/tourStopCalendar.mjs';
 
-const tours = [{ tour_code: 'PGT', official_website: 'https://www.pgt.com', stops_2026: [{ name: 'Registry', dates: 'Dec 10 - Dec 18' }] }];
+// Bundled registry stops carry ISO dates (2026-11-30); the informal string
+// alone no longer dates a stop.
+const tours = [{ tour_code: 'PGT', official_website: 'https://www.pgt.com', stops_2026: [{ name: 'Registry', dates: 'Dec 10 - Dec 18', start_date: '2026-12-10', end_date: '2026-12-18' }] }];
 const row = {
   id: 'one', tour_code: 'PGT', stop_name: 'Poker Masters', stop_venue: 'PokerGO Studio',
   stop_city: 'Las Vegas', stop_state: 'NV', stop_start_date: '2026-10-12', stop_end_date: '2026-10-22',
@@ -106,6 +109,7 @@ async function apiResult({ fail = false, query = {}, ssr = false } = {}) {
   const context = vm.createContext({
     Date: FixedDate, process: { env: {} }, console: { warn() {} },
     createClient: () => client, readTourScheduleRows, attachDatabaseTourSchedules,
+    tourStopRange, tourCalendarToday: () => '2026-10-10',
     applyRateLimit: () => true, LIMITS: { read: {} }, reportApiError() {},
     tourCanonical: code => `/hub/tours/${code}`, registryCodeForTour: () => null,
     allVenuesData: [], tourRegistry: { metadata: { last_updated: '2026-04-07' }, tours: { PGT: {

@@ -44,6 +44,60 @@ export async function readTourScheduleRows(client) {
   throw new Error('Tour schedule database exceeds bounded complete read');
 }
 
+/** One tour's rows, read the same way: complete pages, never a partial set. */
+export async function readTourScheduleRowsForTour(client, tourCode) {
+  const code = String(tourCode || '').trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{1,32}$/.test(code)) throw new Error('Invalid tour code');
+  const rows = [];
+  const pageSize = 1000;
+  for (let offset = 0; offset < 20000; offset += pageSize) {
+    const { data, error } = await client.from('tour_stop_events')
+      .select('id,tour_code,stop_name,stop_venue,stop_city,stop_state,stop_start_date,stop_end_date,start_date,source_url,scrape_url,scrape_timestamp,scrape_html_hash,scrape_script,data_quality')
+      .eq('tour_code', code)
+      .in('data_quality', QUALITIES)
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error || !Array.isArray(data)) throw new Error('Tour schedule database read failed');
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+  throw new Error('Tour schedule database exceeds bounded complete read');
+}
+
+/**
+ * WHERE A TOUR PUBLISHES ITS SCHEDULE (2026-11-30).
+ *
+ * /api/poker/tour-schedule built the list of hosts a stop may come from out
+ * of the bundled registry alone whenever the bundle knew the tour, and only
+ * asked the live tour_source_registry row for tours the bundle did not
+ * carry. The bundle names lipspoker.org for LIPS and rungoodgear.com for
+ * RGPS; the stops are published on lipstour.com and rungood.com, which is
+ * what the live row says. Every LIPS and RGPS stop was refused, the endpoint
+ * answered total_stops: 0, and the tour pages could never replace the
+ * static list. /api/poker/tours already read the live row, so it listed the
+ * stops the schedule endpoint denied.
+ *
+ * The identity is now the union of both: the bundle's site and source URLs
+ * (what the endpoint already accepted) and the live row's site, schedule URL
+ * and alternates.
+ */
+export function tourScheduleSourceIdentity(tourCode, bundled, liveRow) {
+  const code = String(tourCode || '').trim().toUpperCase();
+  const urls = [
+    bundled?.official_website,
+    ...Object.values(bundled?.source_urls || {}),
+    liveRow?.official_website,
+    liveRow?.schedule_url,
+    ...(Array.isArray(liveRow?.alternate_urls) ? liveRow.alternate_urls : []),
+  ].filter((value) => typeof value === 'string' && value.trim()).map((value) => value.trim());
+  return {
+    tour_code: code,
+    official_website: liveRow?.official_website || bundled?.official_website || null,
+    schedule_url: liveRow?.schedule_url || bundled?.source_urls?.primary || null,
+    alternate_urls: [...new Set(urls)],
+  };
+}
+
 /** Only dated, source-attributed stops on the tour's configured primary domain. */
 export function databaseTourStops(rows, tours) {
   const tourByCode = new Map(tours.map(tour => [tour.tour_code, tour]));

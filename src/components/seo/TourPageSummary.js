@@ -105,6 +105,9 @@ export default function TourPageSummary({ code, name, type, website, stops = [],
                 <span style={styles.stopWhen}>
                   {stop.dates || 'Dates Not Announced'}
                   {stop.status === 'unconfirmed' ? ' (Unconfirmed)' : ''}
+                  {/* A finished stop says so; the list used to print last
+                      April's stops as if they were still to come. */}
+                  {stop.timing === 'past' ? ' (Past)' : ''}
                 </span>
                 {(stop.buyin_range || stop.buyin) && (
                   <span style={styles.stopDetail}>
