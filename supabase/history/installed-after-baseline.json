@@ -553,6 +553,12 @@
       "sha256": "eb3d5b3a5d92442977c6d27fe2371098ada4b792180f82ec1002341ccc93e76a",
       "installedVersion": "20261129231312",
       "installedName": "pnm_series_december_january_windows"
+    },
+    {
+      "path": "supabase/migrations/20261130001905_pnm_series_venetian_2017_and_rock_n_roll_duplicates.sql",
+      "sha256": "3e8774a35c540d96ae5b6b9b77db6f2f961947a278d59d158e204a339435f450",
+      "installedVersion": "20261130001905",
+      "installedName": "pnm_series_venetian_2017_and_rock_n_roll_duplicates"
     }
   ]
 }

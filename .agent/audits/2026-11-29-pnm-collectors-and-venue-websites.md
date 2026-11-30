@@ -94,3 +94,34 @@ Post-apply readback: all 77 touched rows match the migration file exactly
   nothing verifiable contradicts the stored links, so they are unchanged. Crazy
   Moose Pasco: the owner announced on 2026-10-05 that he is buying back all eight
   Maverick casinos to keep them open, so it stays listed.
+
+## Second follow-up, 2026-11-29 18:00 Central
+
+Each corrected window was re-read from the live series page header
+("Dec 26 - Jan 11, 2027") instead of trusted from the events.
+
+- **1309 was a mistake in `20261129231312`.** Its page is the Venetian's
+  2017-18 edition: the description reads "December 21, 2017 - January 7, 2018"
+  and the page lists no events. Its 36 stored events were that schedule, and
+  the migration moved it onto this winter, beside the real 2026-27 series
+  (1385). Migration `20261130001905` suppresses 1309 and marks its events
+  stale. Lesson: a window corrected "from its own events" is only as good as
+  the events; the header is the dated source.
+- **1385 (New Year's Extravaganza 2027) was stored as 2027-01-01 to
+  2027-12-31.** Its December rows had been dated a year late, and the parent
+  window is rewritten from the first and last event after every run, so the
+  next run read its year window from the same wrong row. The collector now
+  takes the window from the page header when it overlaps the stored one
+  (`pa_page_window_for_series`), and refuses a page whose header is a
+  different edition (`page_edition_mismatch`) rather than dating its rows into
+  the stored one.
+- **1387 (TCH Houston TrailBlazer III)** ends Jan 11 per its header, not Jan 10;
+  corrected by the same header rule on the next run. 1330, 1388, 1390 and 1391
+  matched their headers.
+- **All 44 upcoming PokerAtlas-collected series had no venue, city or state**,
+  so their Series cards said nothing about where they were. The header's room
+  and "City, ST" are now written with the parent (never blanking a stored
+  value).
+- **Rock 'n' Roll Poker Open was listed twice.** 1021 (hand-researched, no
+  events) duplicated 1349 (collected, 106 events); 1021's SHRPO tour tag moved
+  to 1349 and 1021 is suppressed. 1003, the MSPT Main Event stop, stays.
