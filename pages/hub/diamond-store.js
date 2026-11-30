@@ -12,6 +12,7 @@ import VipGifts from '../../src/components/store/VipGifts';
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import dynamic from 'next/dynamic';
+import ApprovedHeaderSurface from '../../src/components/ui/ApprovedHeaderSurface';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -101,7 +102,13 @@ const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalH
       className={shellStyles.globalHeaderReserve}
       data-marketplace-header-reserve="true"
       aria-hidden="true"
-    />
+      inert=""
+    >
+      <ApprovedHeaderSurface
+        menuProps={{ 'aria-label': 'Open Menu' }}
+        avatarSrc="/images/global-header/header-default-avatar-192.62d36efb33.png"
+      />
+    </div>
   ),
 });
 const StoreToast = dynamic(() => import('../../src/components/store/StoreToast'), { ssr: false });

@@ -31,32 +31,40 @@ const maskComments = (src) =>
 const GEAR = /⚙|<Settings\b|<Cog\b|<Gear\b|M19\.4 15a1\.65/;
 
 const HEADER = 'src/components/ui/UniversalHeader.js';
+const SURFACE = 'src/components/ui/ApprovedHeaderSurface.jsx';
+const SKIN = 'src/components/ui/approvedHeaderSkin.js';
 const COMMANDER = 'src/components/commander/CommanderPageShell.jsx';
 const BOTTOM_NAV = 'src/components/ui/BottomNavBar.jsx';
 
 /*
- * The header icons are baked into one piece of approved artwork and the
- * buttons are transparent hit regions laid over it. That means the ART is the
- * icon: swapping this file changes the hamburger with an empty code diff,
- * which is exactly the failure that took longest to find last time.
+ * The native header retains the approved left controls in a separate atlas.
+ * The artwork itself is the hamburger: a source-only component check cannot
+ * detect replacing its pixels with a gear. Preserve both the historical
+ * approved source and the current navigation atlas.
  */
 const APPROVED_ART = {
   'public/images/global-header/global-header-approved-source.png':
     '37f2dd1cf6bf264c20402a1a928fa053bcdde4866b231e6d9c5f7d158d01df2a',
   'public/images/global-header/global-header-desktop.png':
     '7c5613a84a395abd6b9527785b46c99fb28b6264e2258bee366a04cac5500c7f',
+  'public/images/global-header/left-controls-atlas.47901110d3.avif':
+    '47901110d37ee6e652c98f17db1e607ed602806ea71976bc1840998694cd16bf',
+  'public/images/global-header/left-controls-atlas.5e029390d4.webp':
+    '5e029390d402e0ccfb173d9be15d2fe15d214cc42f3f2ea97f1e00085ff73a5b',
 };
 
-test('the global header still has a menu button over the approved hamburger slot', () => {
+test('the global header menu button contains the approved hamburger and forwards its menu identity', () => {
   const header = read(HEADER);
-  assert.match(header, /approved-global-header__menu/);
-  // The accessible name is world-dependent ("Open Social Command Menu"), so it
-  // is not the contract. `data-menu-symbol` is: it names which baked glyph the
-  // button sits on, and it must stay the hamburger.
-  assert.match(header, /data-menu-symbol="hamburger"/);
-  // The slot geometry is what puts the button on the hamburger rather than on
-  // Back. If this moves, the button is over the wrong icon.
-  assert.match(header, /\.approved-global-header__menu \{ left: 1\.7%; width: 7%; \}/);
+  const surface = read(SURFACE);
+  const skin = read(SKIN);
+  assert.match(header, /<ApprovedHeaderSurface\b/);
+  assert.match(header, /'data-menu-symbol': 'hamburger'/);
+  // The actual menu button now owns its artwork instead of relying on an
+  // absolutely positioned hit region over a whole-header picture.
+  assert.match(surface, /className=\{buttonClass\('menu'\)\} \{\.\.\.menuProps\}>\s*<span className="sp-header-nav-art sp-header-nav-art--menu"/);
+  assert.match(skin, /\.sp-header-nav-art--menu\s*\{[^}]*background-position: 7\.876016% 52\.285192%;/);
+  assert.match(skin, /left-controls-atlas\.47901110d3\.avif/);
+  assert.doesNotMatch(surface, /className=\{buttonClass\('menu'\)\}[^>]*>[\s\S]*?<(?:Settings|Cog|Gear)\b/);
 });
 
 test('the approved header artwork is byte-for-byte the approved artwork', () => {
@@ -81,12 +89,12 @@ test('Commander subpages open the menu with the approved hamburger, not a gear o
 });
 
 test('no menu trigger in the header renders a gear', () => {
-  const lines = maskComments(read(HEADER)).split('\n');
+  const lines = maskComments(read(HEADER) + '\n' + read(SURFACE)).split('\n');
   const offenders = [];
   lines.forEach((line, i) => {
     if (!GEAR.test(line)) return;
     const block = lines.slice(Math.max(0, i - 12), i + 4).join('\n');
-    if (/approved-global-header__menu|data-menu-symbol/.test(block)) {
+    if (/approved-global-header__menu|data-menu-symbol|buttonClass\('menu'\)/.test(block)) {
       offenders.push(`${HEADER}:${i + 1}`);
     }
   });
@@ -102,7 +110,7 @@ test('no menu trigger in the header renders a gear', () => {
  * :focus-visible after a plain mouse click, so it stuck there after every tap.
  */
 const CHROME = [
-  [HEADER, '.approved-global-header__button'],
+  [SKIN, '.sp-header-frame .sp-header-button'],
   [BOTTOM_NAV, '.bn-tab'],
 ];
 

@@ -1,82 +1,78 @@
 # GLOBAL HEADER PROFILE FRAME LAW
 
-**The portrait's only frame is a 0.5px black hairline. The artwork's baked
-chrome ring is masked by an opaque black disc, in every header, at every
-width.** Binding. Ruled by Dan four times.
+**Current owner-approved design, 2026-11-29: the live profile photo has one
+1px chrome rim, matching the new black leather and chrome header. The photo
+stays circular and has no separate baked ornament underneath it.**
 
-Enforced by `__tests__/global-header-profile-frame-law.test.mjs` (runs in CI
-through `__tests__/_test-guards-exist.test.mjs`). The identical rule in Club
-Arena is `tests/the-header-portrait-frame-is-a-hairline.law.test.ts` plus the
-rendered-pixel spec `tests/e2e/header-portrait-frame.spec.ts` in that repo,
-recorded in its `docs/LAWS.md`.
+This explicit approval supersedes the September 0.5px black hairline and
+opaque-mask requirement. It does not permit the old thick, broken or offset
+portrait frame to return.
 
-## Dan's words
+Enforced by `__tests__/global-header-profile-frame-law.test.mjs` and the real
+presenter cases in `__tests__/global-header-approved.test.mjs`. Club Arena's
+counterpart retains its historical test filename,
+`tests/the-header-portrait-frame-is-a-hairline.law.test.ts`, with its rendered
+portrait checks in `tests/e2e/header-portrait-frame.spec.ts` and `docs/LAWS.md`.
 
-- **2026-09-07**, with a screenshot of the chrome ring showing around his
-  photo: *"i need you to figure out why the global header keeps regressing
-  back to this. the profile pic is supposed to be a .5 pixel black frame that
-  'appears invisible' instead of this thick broken frame that exists now. once
-  you fix it back, i need you to harden it, and make it regression proof."*
-- **2026-09-05**: *"ITS OFF SET IN THE WORLD HUB PAGES, AND BACK TO THE THICK
-  BROKEN FRAME INSTEAD OF THE THIN .5 PIXEL INVISIBLE BLACK FRAME."*
-- **2026-09-03**: *"THE FRAME IN THE GLOBAL HEADER AROUND THE PROFILE IMAGE
-  REGRESSED AND CHANGED (INSTEAD OF HAVING THE .50 PIXEL BLACK INVISIBLE
-  CIRCLE FRAME)."*
-- **2026-08-31**: remove the profile ring; thin black circular edge; 0.5px
-  (Club Arena #2183, #2305, #2366; World Hub #1136, #1157).
+## Current implementation
 
-## What the rule means
+Both World Hub consumers use `src/components/ui/ApprovedHeaderSurface.jsx`
+and its shared styles in `src/components/ui/approvedHeaderSkin.js`:
 
-The approved header artwork (`public/images/global-header/global-header-desktop.png`,
-1648 x 168) bakes a silver ring with a blue glow around a blue placeholder
-silhouette where the profile picture goes. **That ring is never shown.** It is
-the "thick broken frame": the live photo and the baked ring are two separate
-circles that never agree to the pixel, so wherever the ring is visible it reads
-as a chipped bezel around the photo.
+- `src/components/ui/UniversalHeader.js` supplies the real member photo,
+  membership state and World Hub actions.
+- `vendor/commander-shared/src/components/commander/shared/CommanderLayout.jsx`
+  supplies the same identity data and its existing Commander actions.
 
-So, in both headers this repo ships -
-`src/components/ui/UniversalHeader.js` (`.approved-global-header`, every Hub
-page) and the vendored
-`vendor/commander-shared/src/components/commander/shared/CommanderLayout.jsx`
-(`.cmd-approved-header`, Club Commander):
+The shared surface owns these guarantees:
 
-1. **The profile button is an opaque `#000` disc** (`border-radius: 50%`) laid
-   over the whole ornament. Measured on the artwork plane the ornament is
-   centred at (1159.75, 80.5); its ring spans r 40-48, its glow is gone by
-   r 52, and the header's silver rails begin at r 62. The disc is centred on
-   it with radius 56 (`left: 66.98%; top: 14.58%; width: 6.8%;
-   aspect-ratio: 1`): 4 units past the glow, 6 units short of the rails, so it
-   is black on black - invisible - at every width. Every rule that touches this
-   button's background, including `:focus-visible`, bottoms out in `#000`.
-2. **The avatar slot is a circle of 72% of the disc**, centred on it, and its
-   border - `0.5px solid rgba(0, 0, 0, .94)` - is **the only frame the photo
-   has**. Half a pixel of near-black is invisible as a border and does its job
-   as an anti-alias mask on the photo's edge. It is declared in exactly one
-   rule per header; overrides inherit it rather than restate it, so there is
-   one copy to regress and no override can disagree with it.
-3. **Nothing else draws around the photo**: no box-shadow, outline or filter
-   on the button or slot; the `<img>` is borderless, round, `object-fit: cover`.
-4. The button must stay **square** for the percentages to hold - the
-   `.approved-global-header .approved-global-header__button { min-height: 0 }`
-   reset beats the global 44px mobile touch floor and is part of the law.
+1. **One 1px chrome rim.** `.sp-header-avatar-slot` declares
+   `border: 1px solid #c6cbd0` once. Phone styles inherit this border rather
+   than draw another frame. There is no decorative ring or glow behind it.
+2. **An independent circle.** The slot uses `aspect-ratio: 1`, `height: auto`,
+   `border-radius: 50%`, `box-sizing: border-box` and `overflow: hidden`.
+   The button centers that slot in a grid. A comfortable touch target can be
+   taller than the portrait without turning the portrait into an ellipse or
+   moving it relative to another painted circle.
+3. **A live, borderless photo.** The image fills the slot with
+   `object-fit: cover` and `object-position: center`. It adds no border,
+   shadow, filter or outline. Member profile selection and the existing
+   explicit Arena-avatar preference remain owned by the identity resolver.
+4. **No legacy whole-header image or mask.** The native chrome frame, leather
+   texture and separate action artwork do not bake in a face or profile
+   ornament. Consumers must not restore the old black masking disc or
+   percentage coordinates from the 1648 by 168 header picture.
+5. **Shared geometry.** Both consumers use the shared presenter instead of
+   copying its portrait CSS. Membership changes redistribute the four or
+   five right controls and leave the live portrait in place.
 
-The test checks the geometry by arithmetic, not by literal: move the disc until
-the ring peeks out, shrink it, let it touch a rail, add a second border
-declaration, or make the focus glow replace the black, and CI fails.
+The source contracts protect these declarations and the shared consumers.
+The presenter tests exercise live photo changes, membership changes, fallbacks
+and action wiring. Browser checks remain necessary for actual rendered size,
+centering, safe areas and the matching chrome appearance.
 
-## How it regressed, so it is not done again
+## Historical context: why the previous rule existed
 
-On 2026-09-01 (#1216 here, #2515 in Club Arena) the sentence "the profile
-image needs to be fixed on most of them" was read as "show the ring": the disc
-was removed, the photo was seated inside the ring's aperture, and
-`global-header-approved.test.mjs` was rewritten to *forbid* the disc as "a shape
-drawn over approved artwork". From then on every agent obeyed the tests. The
-2026-09-03 fix restored the hairline and left the ring. The 2026-09-05 fix
-corrected the offset (the mobile touch floor had un-squared the button) and
-left the ring. Each was a real fix to a real defect, and none of them was the
-one Dan was reporting, because the tests said the ring belonged there.
+The previous approved header picture baked a silver ring and blue glow around
+a placeholder silhouette. From August through September 2026, the owner
+repeatedly required a thin black edge instead:
 
-The "NO BOXES OVER HEADER ICONS" rule (2026-09-01) is about focus rings on the
-icon buttons; the disc is the mask Dan asked for and is that rule's one
-deliberate exception. **If a request about the profile image seems to call
-for showing the ring, preserve the disc under the current product rule unless the assigned change explicitly changes that requirement.** Resolve conflicting text using the latest owner instruction and documented evidence; do not create a third contradictory rule or another approval gate.
+- **2026-09-07:** “the profile pic is supposed to be a .5 pixel black frame that
+  'appears invisible' instead of this thick broken frame that exists now.”
+- **2026-09-05:** the thin “.5 pixel invisible black frame.”
+- **2026-09-03:** the “.50 pixel black invisible circle frame.”
+- **2026-08-31:** remove the profile ring; use a thin black circular edge.
+
+On September 1, a profile correction was wrongly interpreted as permission to
+show the baked ring. The masking disc was removed, and tests then forbade the
+mask the owner had requested. Later fixes restored the thin edge and adjusted
+its position while leaving the unwanted ring visible. A separate global
+44px button minimum also stretched the old percentage-based portrait geometry
+on phones.
+
+The September rule therefore required an opaque black disc over the entire
+ornament and a single 0.5px black border on the photo. That repair was correct
+for the old artwork. The November 29 approval expressly replaces the rim and
+the artwork construction. Preserve the lesson: follow the latest explicit
+approved design, keep one actual portrait frame and verify the circle at its
+rendered size. Do not restore either historical design through stale tests.

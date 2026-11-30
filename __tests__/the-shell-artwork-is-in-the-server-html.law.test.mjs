@@ -24,14 +24,15 @@
  * decodes in the frame that paints it, as the header art already did.
  *
  * This law keeps the three facts that make that work:
- *  1. the footer <picture>/<img> and the header <picture>/<img> are rendered
+ *  1. the footer <picture>/<img> and the native header surface are rendered
  *     unconditionally on the server render path (no mount gate, no lazy
- *     loading, no client-only dynamic import);
+ *     loading, no client-only dynamic import). The November 29 native header
+ *     announces its three AVIF assets in that same server-rendered surface;
  *  2. the footer's head preload is built from the same `sources[0]` the
  *     <picture> renders, so it can never fetch a different file;
  *  3. every World footer has exactly one generated source for it to name.
  *
- * Nothing here changes how the shell looks: the header disc and hairline
+ * Nothing here changes how the shell looks: the approved live portrait rim
  * (CLAUDE.md 10.4) and the fixed footer (rule 15) are pinned by their own laws.
  */
 import test from 'node:test';
@@ -39,12 +40,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 
 const footerSource = read('src/components/ui/BottomNavBar.jsx');
 const headerSource = read('src/components/ui/UniversalHeader.js');
+const headerSurface = read('src/components/ui/ApprovedHeaderSurface.jsx');
+const headerSkin = read('src/components/ui/approvedHeaderSkin.js');
 const appSource = read('pages/_app.js');
 const footerConfig = JSON.parse(read('src/config/world-footer-navigation.json'));
 
@@ -106,21 +110,59 @@ test('every World footer has exactly one generated source for the preload to nam
   }
 });
 
-test('the approved header art is in the server HTML and is fetched at high priority', () => {
-  // The header element is offered to GlobalHeaderSlot during render, so the
-  // server output and the hydration pass both contain the <picture>.
+test('the approved header art is in the server HTML and is fetched at high priority', async () => {
+  // Both server render and hydration offer the same native surface to the
+  // root slot. Preload priority must not depend on membership or mounting.
   assert.match(headerSource, /if \(store\) store\.offer\(id, header\);/);
   assert.match(headerSource, /const headerInPlace = useGlobalHeaderSlot\(globalHeader, isMounted\);/);
+  assert.match(headerSource, /^import ApprovedHeaderSurface from '\.\/ApprovedHeaderSurface';$/m);
+  assert.doesNotMatch(headerSource, /dynamic\([^;]*ApprovedHeaderSurface/);
   const call = headerSource.indexOf('const globalHeader = (');
   assert.ok(call > 0, 'the header element is built as globalHeader');
   const header = headerSource.slice(call, headerSource.indexOf('</header>', call));
-  const picture = header.indexOf('<picture className="approved-global-header__picture">');
-  assert.ok(picture > 0, 'the header <picture> is part of the rendered header');
-  assert.doesNotMatch(header.slice(0, picture), /&&|\?\s*\(/, 'the header <picture> sits behind a condition');
-  const img = header.slice(picture, header.indexOf('</picture>', picture));
-  assert.match(img, /className="approved-global-header__art"/);
-  assert.match(img, /fetchpriority="high"/);
-  assert.doesNotMatch(img, /loading=/, 'the header art must not be lazy');
+  const surfaceIndex = header.indexOf('<ApprovedHeaderSurface');
+  assert.ok(surfaceIndex > 0, 'the shared surface is part of the rendered header');
+  assert.doesNotMatch(header.slice(0, surfaceIndex), /&&|\?\s*\(/, 'the surface sits behind a condition');
+  const body = functionBody(headerSurface, 'function ApprovedHeaderSurface(');
+  assert.doesNotMatch(body, MOUNT_GATES, 'the native presentation must not wait for hydration');
+  const returned = body.slice(body.indexOf('  return ('));
+  const frameIndex = returned.indexOf('<div className="sp-header-frame"');
+  assert.ok(frameIndex > 0);
+  assert.doesNotMatch(returned.slice(0, frameIndex), /&&|\?\s*\(/, 'art preloads and frame must be unconditional');
+  assert.doesNotMatch(returned, /loading=/, 'the header art must not be lazy');
+
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const ts = require('typescript');
+  const skin = await import(`data:text/javascript;base64,${Buffer.from(headerSkin).toString('base64')}`);
+  const compiled = ts.transpileModule(headerSurface, {
+    fileName: 'ApprovedHeaderSurface.jsx',
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  }).outputText;
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', compiled)((name) => {
+    if (name === './approvedHeaderSkin') return skin;
+    if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    throw new Error(`Unexpected header dependency: ${name}`);
+  }, module, module.exports);
+  const expectedUrls = Object.values(skin.approvedHeaderAssets).map((asset) => asset.avif).sort();
+  assert.equal(expectedUrls.length, 3);
+  for (const isVip of [false, true]) {
+    const html = renderToStaticMarkup(React.createElement(module.exports.default, {
+      isVip, menuProps: { 'aria-label': 'Open Menu' }, avatarSrc: '/test-member-photo.png',
+    }));
+    const links = [...html.matchAll(/<link\b[^>]*>/g)].map((match) => match[0]).filter((tag) => /rel="preload"/.test(tag));
+    assert.equal(links.length, 3, 'all three assets are announced by the server');
+    assert.deepEqual(links.map((tag) => tag.match(/href="([^"]+)"/)[1]).sort(), expectedUrls);
+    for (const tag of links) {
+      assert.match(tag, /as="image"/);
+      assert.match(tag, /type="image\/avif"/);
+      assert.match(tag, /fetchpriority="high"/);
+    }
+    assert.match(html, /class="sp-header-frame"/);
+    assert.doesNotMatch(html, /global-header-desktop\.png/);
+  }
 });
 
 test('_app imports both shell components statically, never as client-only dynamics', () => {

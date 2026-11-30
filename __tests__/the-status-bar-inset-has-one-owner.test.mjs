@@ -80,11 +80,14 @@ test('the header still owns its own top inset', () => {
   // slides UNDER the status bar, which is the opposite bug and just as bad.
   const header = read('src/components/ui/UniversalHeader.js');
   assert.match(header, /--approved-header-safe-top:\s*env\(safe-area-inset-top/);
-  assert.match(header, /\.approved-global-header__controls\s*\{[^}]*top:\s*var\(--approved-header-safe-top\)/);
+  assert.match(header, /\.approved-global-header__clearance\s*\{[^}]*height:\s*calc\(var\(--approved-header-safe-top\) \+ var\(--approved-header-surface-height\)\)/);
   assert.match(
     header,
-    /\.approved-global-header\s*\{[^}]*padding-top\s*:\s*env\(safe-area-inset-top/,
+    /\.approved-global-header\s*\{[^}]*padding-top\s*:\s*var\(--approved-header-safe-top\)/,
     '.approved-global-header no longer applies the top inset; with the body ' +
       'rule gone, nothing would keep the header clear of the status bar'
   );
+  assert.match(header, /--approved-header-safe-top:\s*max\(env\(safe-area-inset-top, 0px\), 24px\)/);
+  const skin = code(read('src/components/ui/approvedHeaderSkin.js'));
+  assert.doesNotMatch(skin, /safe-area-inset-top/, 'the inner surface must not add the outer header inset again');
 });

@@ -18,8 +18,9 @@
  *      drops a header that never committed, and updates in place afterwards.
  *   3. #__next, the header's only ancestor besides <body> and <html>, is not a
  *      stacking context or a containing block for fixed descendants.
- *   4. The header <img> has no src. The PNG is the last <source>, after AVIF
- *      and WebP, so a client-built header never fetches it.
+ *   4. The November 29 native surface uses hashed AVIF-first CSS atlases
+ *      with WebP fallbacks. No consumer references the full desktop PNG;
+ *      the live member portrait is the only image element.
  *   5. e2e/mobile-budget.spec.ts measures both in a browser: no header is
  *      removed after it is parsed, and the PNG is never requested.
  */
@@ -30,6 +31,8 @@ import test from 'node:test';
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const header = read('src/components/ui/UniversalHeader.js');
 const app = read('pages/_app.js');
+const surface = read('src/components/ui/ApprovedHeaderSurface.jsx');
+const skin = read('src/components/ui/approvedHeaderSkin.js');
 
 function loadStore() {
   const start = header.indexOf('export function createGlobalHeaderStore() {');
@@ -96,19 +99,18 @@ test('#__next is neither a stacking context nor a containing block for the heade
   }
 });
 
-test('the header <img> has no src; the PNG is the last source', () => {
-  const picture = header.slice(
-    header.indexOf('<picture className="approved-global-header__picture">'),
-    header.indexOf('</picture>'),
-  );
-  const types = [...picture.matchAll(/<source\s+(?:type="([^"]+)"\s+)?srcSet="([^"]+)"/g)];
-  assert.deepEqual(types.map((m) => m[1] || null), ['image/avif', 'image/webp', null]);
-  assert.equal(types[2][2], '/images/global-header/global-header-desktop.png 1648w');
-  const img = picture.slice(picture.lastIndexOf('<img'));
-  assert.ok(picture.lastIndexOf('<source') < picture.lastIndexOf('<img'), 'the <img> follows every source');
-  assert.match(img, /className="approved-global-header__art"/);
-  assert.doesNotMatch(img, /\bsrc=/, 'a src on the <img> is fetched before it is inside its <picture>');
-  assert.doesNotMatch(img, /\bsrcSet=/);
+test('the native header never introduces a full PNG request while the live portrait stays independent', () => {
+  assert.match(header, /<ApprovedHeaderSurface\b/);
+  assert.match(surface, /import \{ approvedHeaderAssets, approvedHeaderCss \} from '\.\/approvedHeaderSkin'/);
+  assert.match(surface, /dangerouslySetInnerHTML=\{\{ __html: approvedHeaderCss \}\}/);
+  assert.match(skin, /image-set\(url\("\$\{asset\.avif\}"\) type\("image\/avif"\), url\("\$\{asset\.webp\}"\) type\("image\/webp"\)\)/);
+  for (const source of [header, surface, skin]) {
+    assert.doesNotMatch(source, /global-header-desktop\.png/);
+    const withoutHistoricalComments = source.replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(withoutHistoricalComments, /<picture\b/);
+  }
+  assert.equal(surface.match(/<img\b/g)?.length, 1, 'the only image element is the changing member portrait');
+  assert.match(surface, /src=\{avatarSrc \|\| '\/default-avatar\.png'\}/);
 });
 
 test('the mobile budget measures the rebuild and the PNG in a browser', () => {

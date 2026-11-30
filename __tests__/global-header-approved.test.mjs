@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const header = readFileSync(join(root, 'src/components/ui/UniversalHeader.js'), 'utf8');
@@ -14,6 +15,11 @@ const commander = readFileSync(
 const appRoot = readFileSync(join(root, 'pages/_app.js'), 'utf8');
 const headerStatsApi = readFileSync(join(root, 'pages/api/user/get-header-stats.js'), 'utf8');
 const portraitResolver = readFileSync(join(root, 'src/lib/headerPortrait.js'), 'utf8');
+const surface = readFileSync(join(root, 'src/components/ui/ApprovedHeaderSurface.jsx'), 'utf8');
+const skinSource = readFileSync(join(root, 'src/components/ui/approvedHeaderSkin.js'), 'utf8');
+const skin = await import(`data:text/javascript;base64,${Buffer.from(skinSource).toString('base64')}`);
+const { approvedHeaderCss } = skin;
+
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name);
@@ -75,66 +81,44 @@ test('the approved hamburger source and desktop crop are pinned', () => {
   );
 });
 
-test('World Hub header wires all approved controls and replaces the profile icon with the avatar', () => {
-  assert.match(header, /global-header-desktop\.png/);
-  assert.match(header, /aspect-ratio: 1648 \/ 168/);
-  assert.match(header, /approved-global-header__avatar/);
-  assert.match(header, /src=\{displayAvatar \|\| '\/default-avatar\.png'\}/);
+test('World Hub retains every approved action, live state and canonical menu ownership', () => {
+  assert.match(header, /import ApprovedHeaderSurface from '\.\/ApprovedHeaderSurface'/);
+  assert.equal(header.match(/<ApprovedHeaderSurface\b/g)?.length, 1);
+  assert.match(header, /avatarSrc=\{displayAvatar \|\| '\/default-avatar\.png'\}/);
+  assert.match(header, /isVip=\{safeIsVip\}/);
+  assert.match(header, /unreadCount=\{safeUnreadCount\}/);
+  assert.match(header, /notificationCount=\{safeNotificationCount\}/);
+  assert.match(header, /onBack=\{onBackClick \|\| handleBack\}/);
+  assert.match(header, /onHub=\{\(\) => router\.push\('\/hub'\)\}/);
+  assert.match(header, /onProfile=\{goToProfile\}/);
   assert.match(header, /setCommandMenuOpen\(true\)/);
-  assert.match(header, /data-menu-symbol="hamburger"/);
+  assert.match(header, /'data-menu-symbol': 'hamburger'/);
   assert.match(header, /onCommandMenuOpenChange\?\.\(nextOpen\)/);
   assert.match(header, /isCommandMenuControlled/);
-  assert.match(header, /setIsWalletOpen\(true\)/);
-  assert.match(header, /router\.push\('\/hub\/vip-membership'\)/);
-  assert.match(header, /router\.push\('\/hub\/messenger'\)/);
-  assert.match(header, /openOverlay\('notifications'\)/);
-
+  assert.match(header, /onWallet=\{\(\) => setIsWalletOpen\(true\)\}/);
+  assert.match(header, /onVip=\{\(\) => router\.push\('\/hub\/vip-membership'\)\}/);
+  assert.match(header, /onMessages=\{\(\) => router\.push\('\/hub\/messenger'\)\}/);
+  assert.match(header, /onNotifications=\{\(\) => openOverlay\('notifications'\)\}/);
   assert.match(header, /`Open \$\{resolvedHeaderWorld\.label\} Command Menu`/);
   assert.match(header, /: 'Open Menu'/);
 
   for (const label of [
-    'Go Back',
-    'Go To The Hub',
-    'My Profile',
-    'Diamond Wallet',
-    'Messages',
-    'Notifications',
+    'Go Back', 'Go To The Hub', 'My Profile', 'Diamond Wallet',
+    'VIP Membership Active', 'Messages', 'Notifications',
   ]) {
-    assert.match(header, new RegExp(`aria-label="${label}"`));
+    assert.match(surface, new RegExp(`aria-label="${label}"`));
   }
-  assert.match(header, /aria-label=\{safeIsVip \? 'VIP Membership Active' : 'VIP Membership Inactive'\}/);
-  assert.match(header, /data-vip-active=\{safeIsVip \? 'true' : 'false'\}/);
 });
 
-/*
- * UPDATED 2026-09-07. From 2026-09-01 this block pinned the OPPOSITE of what
- * Dan asked for: that the profile button "paints nothing", that the photo sits
- * in the baked ring's aperture (46.9% / 50.7% / 68.7%), and that the black disc
- * is "a shape drawn over approved artwork". That reading came from one sentence
- * ("the profile image needs to be fixed on most of them") and produced the
- * header Dan then reported on 09-03, 09-05 and 09-07 ("this thick broken
- * frame") - because these assertions forbade the fix. The ring is never shown.
- * The button is an opaque black disc over the whole ornament and the photo's
- * only frame is the 0.5px hairline. The binding version, by arithmetic, is
- * __tests__/global-header-profile-frame-law.test.mjs and
- * GLOBAL_HEADER_PROFILE_FRAME_LAW.md; this block keeps the wiring. The header
- * now backs the artwork with an opaque surface to cover scrolling content.
- */
-test('World Hub masks the ornament with a black disc, seats the hairlined portrait in it, and locks the opaque header to the viewport', () => {
-  assert.match(header, /approved-global-header__avatar-slot/);
-  assert.match(header, /\.approved-global-header\s*\{[^}]*position: fixed;[^}]*inset: 0 0 auto;[^}]*background: #[a-f0-9]{6};/);
-  // Rendered once by the slot in _app, outside every page wrapper (it used to
-  // be portaled into <body> after mount, which rebuilt it after hydration).
+test('World Hub keeps the opaque fixed slot, clearance and real profile selection', () => {
+  assert.match(header, /\.approved-global-header\s*\{[^}]*position: fixed;[^}]*inset: 0 0 auto;[^}]*background: #000000;/);
   assert.match(header, /const headerInPlace = useGlobalHeaderSlot\(globalHeader, isMounted\);/);
   assert.doesNotMatch(header, /\{renderHeader\(/);
   assert.match(header, /approved-global-header__clearance" aria-hidden="true"/);
-  assert.match(header, /\.approved-global-header__profile\s*\{[\s\S]*?position: absolute !important;[\s\S]*?contain: layout paint;/);
-  assert.match(header, /\.approved-global-header__profile\s*\{[\s\S]*?aspect-ratio: 1;/);
-  // THE MASK. Opaque, round, over the ring and its glow.
-  assert.match(header, /\.approved-global-header__profile\s*\{[^}]*border-radius: 50%;[^}]*background: #000;/);
-  assert.match(header, /\.approved-global-header__avatar-slot\s*\{[\s\S]*?top: 50% !important;[\s\S]*?left: 50% !important;[\s\S]*?width: 72%;[\s\S]*?aspect-ratio: 1;[\s\S]*?transform: translate\(-50%, -50%\) !important;[\s\S]*?border: 0\.5px solid rgba\(0, 0, 0, 0?\.94\);[\s\S]*?border-radius: 50%;[\s\S]*?background: transparent;/);
-  assert.match(header, /\.approved-global-header__avatar-slot > \.approved-global-header__avatar\s*\{[\s\S]*?inset: 0 !important;[\s\S]*?width: 100% !important;[\s\S]*?height: 100% !important;/);
-  assert.match(header, /object-fit: cover !important/);
+  assert.match(header, /ref=\{publishHeaderHeight\}/);
+  assert.match(header, /--approved-header-surface-height: clamp\(76px, 10\.2vw, 168px\)/);
+  assert.match(header, /@media \(max-width: 840px\)[\s\S]*?--approved-header-surface-height: 110px/);
+  assert.match(header, /padding-inline: env\(safe-area-inset-left, 0px\) env\(safe-area-inset-right, 0px\)/);
   assert.match(header, /resolveHeaderPortrait\([\s\S]*?user\?\.useAvatarAsProfilePic === true/);
   assert.doesNotMatch(header, /contextAvatar\?\.imageUrl \|\| user\?\.avatar/);
   assert.match(portraitResolver, /if \(useAvatarAsProfilePic\) return arenaAvatarUrl \|\| profilePhotoUrl/);
@@ -143,113 +127,174 @@ test('World Hub masks the ornament with a black disc, seats the hairlined portra
   assert.match(headerStatsApi, /use_avatar_as_profile_pic: profile\.use_avatar_as_profile_pic === true/);
 });
 
-test('Commander consumes the same approved row and live profile image', () => {
-  assert.match(commander, /global-header-desktop\.png/);
-  assert.match(commander, /cmd-approved-header__avatar-slot/);
-  assert.match(commander, /cmd-approved-header__avatar/);
-  assert.match(commander, /src=\{profileAvatar\}/);
+test('Commander consumes the same surface, live portrait, entitlement and existing actions', () => {
+  assert.match(commander, /import ApprovedHeaderSurface from '[^']*src\/components\/ui\/ApprovedHeaderSurface'/);
+  assert.equal(commander.match(/<ApprovedHeaderSurface\b/g)?.length, 1);
+  assert.match(commander, /prefix="cmd-approved-header"/);
+  assert.match(commander, /avatarSrc=\{profileAvatar\}/);
+  assert.match(commander, /isVip=\{isVip\}/);
   assert.match(commander, /resolveHeaderPortrait\(profilePhotoUrl, arenaAvatarUrl, useAvatarAsProfilePic\)/);
-  // Same mask as the World Hub header above (the disc over the ornament, the
-  // hairlined 72% portrait) and the same removal of the header's own
-  // background. Club Commander renders the identical row.
-  assert.match(commander, /\.cmd-approved-header\s*\{[\s\S]*?background: transparent;/);
-  assert.match(commander, /\.cmd-approved-header__profile\s*\{[^}]*border-radius: 50%;[^}]*background: #000;/);
-  assert.match(commander, /\.cmd-approved-header__avatar-slot\s*\{[\s\S]*?top: 50% !important;[\s\S]*?left: 50% !important;[\s\S]*?width: 72%;[\s\S]*?aspect-ratio: 1;[\s\S]*?border: 0\.5px solid rgba\(0, 0, 0, 0?\.94\);[\s\S]*?border-radius: 50%;[\s\S]*?background: transparent;/);
-  assert.match(commander, /object-fit: cover !important/);
-  assert.match(commander, /router\.push\('\/hub\/vip-membership'\)/);
-});
-
-/*
- * THE PORTRAIT HAS NOW REGRESSED THREE TIMES. #1136 gave it a thin black edge,
- * #1157 thinned that to half a pixel, #1216 dropped it to `border: 0` while
- * removing an unrelated black disc, and on 2026-09-05 Dan reported it again:
- * "ITS OFF SET IN THE WORLD HUB PAGES, AND BACK TO THE THICK BROKEN FRAME
- * INSTEAD OF THE THIN .5 PIXEL INVISIBLE BLACK FRAME."
- *
- * The offset had a second, invisible cause that no assertion covered. The slot
- * is positioned in PERCENTAGES OF THE PROFILE BUTTON, so the geometry is only
- * correct while that button is square - and src/index.css ships a global
- * `@media (max-width: 768px) { button:not(.sp-icon-btn) { min-height: 44px } }`
- * whose (0,1,1) specificity beat the header's (0,1,0) `aspect-ratio: 1`. On a
- * 375px phone the box became 26.8 x 44 instead of 26.8 x 26.8, so `top: 46.9%`
- * put the portrait 8px BELOW the ornament: ring empty above, photo hanging past
- * it below - the "thick broken frame".
- *
- * Pinning the percentages alone could never have caught that; they were right
- * the whole time. So this test pins the PRECONDITIONS the percentages depend
- * on, in all three files that can break them.
- *
- * 2026-09-07: the "thick broken frame" in that report was the artwork's baked
- * chrome ring, which the 09-01 change had uncovered. The edge and the square
- * button below were necessary and were not the fix Dan was asking for; the
- * ring is masked again - see __tests__/global-header-profile-frame-law.test.mjs.
- */
-test('the portrait keeps its half-pixel edge and a square button to sit in', () => {
-  // 1. The edge itself, in both headers. Not 0, not 1px - half a pixel.
-  for (const [name, source, slot] of [
-    ['World Hub', header, 'approved-global-header'],
-    ['Commander', commander, 'cmd-approved-header'],
+  assert.match(commander, /resolveActiveVip\(!!profile\.is_vip, profile\.vip_expires_at\)/);
+  assert.match(commander, /\.cmd-approved-header\s*\{[^}]*position: sticky;[^}]*background: transparent;/);
+  assert.match(commander, /onClick: \(\) => setMenuOpen\(true\)/);
+  assert.match(commander, /onBack=\{\(\) => router\.back\(\)\}/);
+  for (const [prop, route] of [
+    ['onHub', '/hub'], ['onProfile', '/hub/profile'],
+    ['onWallet', '/hub/diamond-store'], ['onVip', '/hub/vip-membership'],
+    ['onMessages', '/hub/messenger'], ['onNotifications', '/hub/notifications'],
   ]) {
-    assert.match(
-      source,
-      new RegExp(
-        `\\.${slot}__avatar-slot\\s*\\{[\\s\\S]*?border: 0\\.5px solid rgba\\(0, 0, 0, 0?\\.94\\);`
-      ),
-      `${name}: the portrait's half-pixel edge is gone again`
-    );
-    assert.doesNotMatch(
-      source,
-      new RegExp(`\\.${slot}__avatar-slot\\s*\\{[^}]*border: 0;`),
-      `${name}: border: 0 on the slot is the #1216 regression`
-    );
-
-    // 2. The button the percentages are measured against must stay square: a
-    //    min-height reset that outranks the global touch floor, and no
-    //    min-height reintroduced on the profile button itself.
-    assert.match(
-      source,
-      new RegExp(`\\.${slot}\\s+\\.${slot}__button\\s*\\{[\\s\\S]*?min-height: 0;`),
-      `${name}: without this reset the global 44px touch floor squashes the artwork geometry`
-    );
-    assert.match(
-      source,
-      new RegExp(`\\.${slot}__profile\\s*\\{[\\s\\S]*?aspect-ratio: 1;`),
-      `${name}: the profile hit region must stay square`
-    );
-    assert.doesNotMatch(
-      source,
-      new RegExp(`\\.${slot}__profile\\s*\\{[^}]*min-height:`),
-      `${name}: a min-height on the profile button defeats aspect-ratio and moves the portrait`
-    );
+    assert.ok(commander.includes(`${prop}={() => router.push('${route}')}`), `${prop} keeps ${route}`);
   }
-
-  // 3. The collision is also excluded at its source, so the next person to read
-  //    index.css learns why before they widen the rule again.
-  const globalCss = readFileSync(join(root, 'src/index.css'), 'utf8');
-  assert.match(
-    globalCss,
-    /button:not\(\.sp-icon-btn\):not\(\.approved-global-header__button\)/,
-    'the global mobile touch floor must not apply to the approved header hit regions'
-  );
 });
 
-test('all global header shimmer and active VIP selector boxes are removed', () => {
-  for (const source of [header, commander]) {
-    assert.match(source, /data-vip-active=/);
-    assert.match(source, /vip--active/);
-    assert.match(source, /:not\([^)]*vip--active\)::after/);
+test('one native frame preserves circular portraits independently of touch targets', () => {
+  assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*display: grid;[^}]*height: clamp\(76px, 10\.2vw, 168px\)/);
+  assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-avatar-slot\s*\{[^}]*height: auto;[^}]*aspect-ratio: 1;[^}]*border: 1px solid #c6cbd0;[^}]*border-radius: 50%;/);
+  assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-avatar\s*\{[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover;/);
+  assert.match(approvedHeaderCss, /@media \(max-width: 840px\)[\s\S]*?height: 110px;[\s\S]*?grid-template-rows: 48px 48px/);
+  assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-button\s*\{[^}]*min-height: 44px/);
+  const globalCss = readFileSync(join(root, 'src/index.css'), 'utf8');
+  assert.match(globalCss, /button:not\(\.sp-icon-btn\):not\(\.approved-global-header__button\)/);
+});
+
+test('VIP occupies a fifth real slot only for members, with no shimmer or selector box', () => {
+  assert.match(surface, /\{isVip && \(/);
+  assert.match(surface, /data-vip-active="true"/);
+  assert.match(surface, /vip--active/);
+  assert.match(approvedHeaderCss, /--sp-header-action-count: 4;/);
+  assert.match(approvedHeaderCss, /data-membership='vip'[^}]*--sp-header-action-count: 5;/);
+  assert.match(approvedHeaderCss, /repeat\(var\(--sp-header-action-count\), minmax\(0, 1fr\)\)/);
+  for (const source of [header, commander, surface, approvedHeaderCss]) {
+    assert.doesNotMatch(source, /:not\([^)]*vip--active\)::after/);
     assert.doesNotMatch(source, /vip--active\s*\{/);
     assert.doesNotMatch(source, /inset 0 0 0 1px rgba\(255, 255, 255, \.92\)/);
     assert.doesNotMatch(source, /shimmer/i);
   }
 });
 
-test('mobile unread badges keep the notification bell visible and the number readable', () => {
-  assert.match(header, /@media \(max-width: 900px\)[\s\S]*?approved-global-header__badge/);
-  assert.match(header, /right: -2px;/);
-  assert.match(header, /min-width: clamp\(12px, 1\.7vw, 18px\)/);
-  assert.match(header, /font-size: clamp\(7px, 1vw, 10px\)/);
+test('mobile unread badges remain readable and separately placed above the icons', () => {
+  assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-badge\s*\{[^}]*position: absolute;[^}]*min-width: 18px;[^}]*min-height: 18px;/);
+  assert.match(approvedHeaderCss, /font: 800 11px\/1 system-ui, sans-serif/);
+  assert.match(approvedHeaderCss, /@media \(max-width: 840px\)[\s\S]*?\.sp-header-frame \.sp-header-badge\s*\{\s*top: 0;\s*right: 3px;/);
+  assert.match(surface, /aria-live="polite" aria-atomic="true"/);
 });
+
+// Execute the actual shared JSX. Only package resolution is supplied here;
+// no action, entitlement, badge or portrait behavior is replaced by a mock.
+const require = createRequire(import.meta.url);
+const React = require('react');
+const { act, create } = require('react-test-renderer');
+const ts = require('typescript');
+const compiled = ts.transpileModule(surface, {
+  fileName: 'ApprovedHeaderSurface.jsx',
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
+    target: ts.ScriptTarget.ES2022, esModuleInterop: true,
+  },
+}).outputText;
+const presenterModule = { exports: {} };
+new Function('require', 'module', 'exports', compiled)((name) => {
+  if (name === './approvedHeaderSkin') return skin;
+  if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+  throw new Error(`Unexpected presenter dependency: ${name}`);
+}, presenterModule, presenterModule.exports);
+const ApprovedHeaderSurface = presenterModule.exports.default;
+const textContent = (node) => typeof node === 'string' ? node : node.children.map(textContent).join('');
+
+for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
+  test(`${prefix}: real presenter handles every action and updates five controls to four without captions`, async () => {
+    const previousActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    let view;
+    const actions = [];
+    const props = {
+      prefix,
+      menuProps: {
+        'aria-label': 'Open Test Command Menu',
+        'aria-expanded': true,
+        'aria-controls': 'test-command-menu',
+        'data-menu-symbol': 'hamburger',
+        onClick: () => actions.push('menu'),
+      },
+      onBack: () => actions.push('back'), onHub: () => actions.push('hub'),
+      onProfile: () => actions.push('profile'), onWallet: () => actions.push('wallet'),
+      onVip: () => actions.push('vip'), onMessages: () => actions.push('messages'),
+      onNotifications: () => actions.push('notifications'),
+      avatarSrc: '/test-member-one.png', isVip: true, unreadCount: 3, notificationCount: 105,
+    };
+    try {
+      await act(async () => { view = create(React.createElement(ApprovedHeaderSurface, props)); });
+      const preloads = view.root.findAllByType('link');
+      assert.equal(preloads.length, 3);
+      assert.deepEqual(preloads.map((link) => link.props.href).sort(), Object.values(skin.approvedHeaderAssets).map((asset) => asset.avif).sort());
+      for (const link of preloads) {
+        assert.equal(link.props.rel, 'preload');
+        assert.equal(link.props.as, 'image');
+        assert.equal(link.props.type, 'image/avif');
+        assert.equal(link.props.fetchpriority, 'high');
+      }
+      const group = () => view.root.findByProps({ className: 'sp-header-actions' });
+      const labels = () => group().findAllByType('button').map((button) => button.props['aria-label']);
+      assert.deepEqual(labels(), ['My Profile', 'Diamond Wallet', 'VIP Membership Active', 'Messages', 'Notifications']);
+      assert.equal(view.root.findByProps({ className: 'sp-header-frame' }).props['data-membership'], 'vip');
+      const buttons = view.root.findAllByType('button');
+      assert.equal(buttons.length, 8);
+      assert.deepEqual(buttons.map(textContent), ['', '', '', '', '', '', '3', '99+'], 'badges are the only visible button text');
+      for (const button of buttons) {
+        assert.equal(button.props.type, 'button');
+        assert.ok(button.props.className.includes(`${prefix}__button`));
+        await act(async () => { button.props.onClick(); });
+      }
+      assert.deepEqual(actions, ['menu', 'back', 'hub', 'profile', 'wallet', 'vip', 'messages', 'notifications']);
+      assert.equal(buttons[0].props['aria-expanded'], true);
+      assert.equal(buttons[0].props['aria-controls'], 'test-command-menu');
+      assert.equal(buttons[0].props['data-menu-symbol'], 'hamburger');
+      const portrait = view.root.findByType('img');
+      assert.equal(portrait.props.src, '/test-member-one.png');
+      assert.equal(view.root.findAllByType('img').length, 1, 'only the member portrait is a live image element');
+      for (const badge of view.root.findAllByProps({ className: `${prefix}__badge sp-header-badge` })) {
+        assert.equal(badge.props['aria-live'], 'polite');
+        assert.equal(badge.props['aria-atomic'], 'true');
+      }
+
+      await act(async () => {
+        view.update(React.createElement(ApprovedHeaderSurface, {
+          ...props, isVip: false, avatarSrc: '/test-member-two.png', unreadCount: 0, notificationCount: 0,
+        }));
+      });
+      assert.deepEqual(labels(), ['My Profile', 'Diamond Wallet', 'Messages', 'Notifications']);
+      assert.equal(group().children.length, 4, 'no empty VIP placeholder remains');
+      assert.equal(view.root.findByProps({ className: 'sp-header-frame' }).props['data-membership'], 'standard');
+      assert.equal(view.root.findAllByType('button').length, 7);
+      assert.equal(view.root.findAllByProps({ 'data-vip-active': 'true' }).length, 0);
+      assert.equal(view.root.findAllByProps({ className: `${prefix}__badge sp-header-badge` }).length, 0);
+      assert.equal(view.root.findByType('img'), portrait, 'membership changes do not remount the live portrait');
+      assert.equal(portrait.props.src, '/test-member-two.png');
+      assert.ok(view.root.findAllByType('button').every((button) => textContent(button) === ''));
+
+      await act(async () => { view.update(React.createElement(ApprovedHeaderSurface, { ...props, avatarSrc: null })); });
+      assert.equal(view.root.findByType('img').props.src, '/default-avatar.png');
+      let imageSrc = '/missing-member-photo.png';
+      let fallbackWrites = 0;
+      const imageTarget = {
+        get src() { return imageSrc; },
+        set src(value) { imageSrc = value; fallbackWrites += 1; },
+      };
+      const onImageError = view.root.findByType('img').props.onError;
+      onImageError({ currentTarget: imageTarget });
+      assert.equal(imageSrc, '/default-avatar.png');
+      assert.equal(fallbackWrites, 1);
+      onImageError({ currentTarget: imageTarget });
+      assert.equal(fallbackWrites, 1, 'a missing default photo must not retry itself indefinitely');
+      imageSrc = 'https://smarter.poker/default-avatar.png';
+      onImageError({ currentTarget: imageTarget });
+      assert.equal(fallbackWrites, 1, 'browser-normalized fallback URLs are guarded too');
+    } finally {
+      if (view) await act(async () => { view.unmount(); });
+      globalThis.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+    }
+  });
+}
 
 test('all 289 Hub page modules own the shared header or inherit the app-root fallback', () => {
   const files = walk(join(root, 'pages/hub'));
