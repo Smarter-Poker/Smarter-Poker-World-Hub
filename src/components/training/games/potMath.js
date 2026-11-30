@@ -191,7 +191,14 @@ export function computeTableSeatStacks({
     foldedSeatIndices = null,
     seed = 1,
     isTournament = false,
+    equalStackBb = null,
 } = {}) {
+    // A push/fold chart is solved with every stack equal. Its table shows
+    // that one depth on every plate, hero's included; no seat is varied.
+    const equal = Number(equalStackBb);
+    if (equalStackBb !== null && equalStackBb !== undefined && Number.isFinite(equal) && equal > 0) {
+        return new Array(seats.length).fill(equal);
+    }
     const baseHero = Math.max(1, Math.round(Number(heroStack) || 100));
     const rawVillain = Number(villainStack);
     const hasDistinctVillain = Boolean(

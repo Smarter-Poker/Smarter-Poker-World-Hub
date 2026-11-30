@@ -181,6 +181,9 @@ import './toke-tracker-pages.test.mjs';
 import './bankroll-live-suite.test.mjs';
 // 2026-11-29: the signed-in production check of the push/fold training games.
 import './training-pushfold-live-suite.test.mjs';
+// 2026-11-30: a push/fold chart question draws the table its chart was solved
+// for (size, equal stacks, the all-in seat, a pot with the all-in in it).
+import './training-chart-table-view.test.mjs';
 import './bankroll-write-live-suite.test.mjs';
 import './bankroll-phone-speed.test.mjs';
 import './bankroll-shell-wiring.test.mjs';

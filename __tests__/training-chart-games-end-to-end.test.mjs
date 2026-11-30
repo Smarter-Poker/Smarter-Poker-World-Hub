@@ -134,6 +134,29 @@ const yesFrequencyOf = (chart, hand) => {
   return Number(isCallChart(chart) ? entry?.call : entry?.push);
 };
 
+/** The table the felt draws is stated on the question and agrees with its chart. */
+function assertChartTable(scenario, chart, tableSize, label) {
+  const depth = chart.stack_depth;
+  const jam = /_push$/.test(chart.villain_action);
+  const opener = jam ? chart.villain_action.replace(/_push$/, '').toUpperCase().replace(/P1$/, '+1') : null;
+  assert.equal(scenario.tableSize, tableSize, label);
+  assert.equal(scenario.equalStackBb, depth, label);
+  assert.equal(scenario.heroStack, depth, label);
+  assert.equal(scenario.villainStack, depth, label);
+  assert.equal(scenario.chartNode, jam ? 'facing_jam' : 'first_in', label);
+  assert.equal(scenario.openerSeat, opener, label);
+  const expectedPot = jam ? 2.5 + depth - (opener === 'SB' ? 0.5 : 0) : 2.5;
+  assert.equal(scenario.potBb, expectedPot, label);
+  assert.equal(scenario.pot, expectedPot, label);
+  // Nobody is both folded and still in the hand, and the count adds up.
+  const hero = String(chart.hero_position).toUpperCase();
+  const accounted = new Set([...scenario.foldedSeats, ...scenario.seatsBehind, hero, ...(opener ? [opener] : [])]);
+  assert.equal(accounted.size, tableSize, `${label}: ${[...accounted].join(',')}`);
+  assert.equal(scenario.foldedSeats.length + scenario.seatsBehind.length + 1 + (opener ? 1 : 0), tableSize, label);
+  assert.equal(scenario.foldedSeats.includes(hero), false, label);
+  if (opener) assert.equal(scenario.foldedSeats.includes(opener), false, label);
+}
+
 /** Everything that must be true of one question on its way to the player. */
 function assertChartQuestion(question, gameId, label) {
   const config = pioQueryService.getGameConfig(gameId);
@@ -155,8 +178,10 @@ function assertChartQuestion(question, gameId, label) {
   assert.deepEqual(question.options.map((option) => option.id).sort(), [yesAction, 'fold'].sort(), label);
   assert.equal(scenario.isMixedStrategy, false, label);
 
-  // The pot on screen is the pot that was solved: blinds plus the 1 BB ante.
-  assert.equal(scenario.pot, 2.5, label);
+  // The pot on screen is the pot that was solved: blinds plus the 1 BB ante,
+  // and, when the hero faces an all-in, the all-in itself (the jammer's whole
+  // stack, of which a small blind's posted 0.5 BB is already part).
+  assertChartTable(scenario, chart, tableSize, label);
   assert.equal(scenario.ante, 1, label);
   assert.equal(scenario.anteIncluded, true, label);
 
@@ -413,7 +438,10 @@ for (const gameId of CHART_GAMES) {
       assert.equal(publicQuestion.explanation, undefined, label);
       assert.equal(publicQuestion.solverPolicy, undefined, label);
       assert.ok(publicQuestion._gradingContext?.receipt, `${label}: no grading receipt`);
-      assert.equal(publicQuestion.scenario.pot, 2.5, label);
+      assert.equal(publicQuestion.scenario.pot, publicQuestion.scenario.potBb, label);
+      assert.ok(publicQuestion.scenario.pot >= 2.5, label);
+      assert.equal(publicQuestion.scenario.equalStackBb, publicQuestion.scenario.stackDepth, label);
+      assert.equal(publicQuestion.scenario.tableSize, PLAYER_COUNT_MAP[gameId], label);
       assert.equal(publicQuestion.scenario.ante, 1, label);
       assert.ok(publicQuestion.scenario.chartGameType, `${label}: the table cannot tell this is a chart spot`);
       // The server's copy carries the chart's answer.
@@ -473,8 +501,8 @@ function assertFacingJamQuestion(question, label) {
   // The served text names who moved all-in and from where, and the hero's seat.
   for (const text of [question.question, question.scenario.action]) {
     assert.match(text, new RegExp(`${opener.replace(/^the /, '[Tt]he ')}.*moves all-in`), label);
-    assert.match(text, chart.hero_position === 'SB' ? /You are in the Small Blind/ : /You are in the Big Blind/, label);
-    assert.match(text, new RegExp(`every stack started the hand at ${chart.stack_depth} BB`), label);
+    assert.match(text, chart.hero_position === 'SB' ? /[Yy]ou(?: are)? in the Small Blind/ : /[Yy]ou(?: are)? in the Big Blind/, label);
+    assert.match(text, new RegExp(`^${/_(\d)max_/.exec(chart.game_type)[1]}-handed, 1 BB ante, ${chart.stack_depth} BB stacks\\.`), label);
   }
   assert.match(question.question, /Should you call\?$/, label);
   assert.equal(question.scenario.villainPosition, { utg_push: 'UTG', btn_push: 'BTN' }[chart.villain_action], label);

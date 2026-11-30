@@ -107,6 +107,8 @@ import {
     evaluateTiltAndDecisionPacingGuard,
 } from '../../../lib/training/trainingPresets.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { deriveChartTable } from '../../../lib/training/chartTableView.mjs';
+import { getPlayerCount } from '../../../data/PLAYER_COUNT_MAP';
 
 const soundManager = typeof window !== 'undefined'
     ? new PokerSoundManager()
@@ -2829,10 +2831,26 @@ function UniversalDynamicTable({
         return opts;
     }, [question?.options, questionNumber]);
 
+    // A PUSH/FOLD CHART QUESTION DRAWS THE TABLE ITS CHART WAS SOLVED FOR.
+    // One table size, one depth shared by every seat, one all-in at most, the
+    // seats in front folded, and a pot with the all-in in it. All of it is
+    // read from the question's own scenario (chartTableView.mjs), which also
+    // derives the same table for a question cached before the explicit
+    // fields existed. Null for every other kind of question: nothing below
+    // changes for them.
+    const chartTable = useMemo(() => deriveChartTable(question?.scenario, {
+        optionIds: (Array.isArray(question?.options) ? question.options : []).map((option) => option?.id),
+        fallbackTableSize: getPlayerCount(gameId),
+    }), [question?.scenario, question?.options, gameId]);
+    // The felt's two-seat ring names the small blind's seat by its button.
+    const chartFeltPosition = (seat) => (chartTable?.tableSize === 2 && seat === 'SB' ? 'BTN' : seat);
+
     // Dynamic table state from question scenario (adapted for HU / Spins format parity)
     const rawScenarioHeroPos = String(scenario.heroPosition || scenario.position || 'BTN').toUpperCase().trim();
     const rawScenarioVillainPos = String(scenario.villainPosition || 'BB').toUpperCase().trim();
-    const heroPosition = activeGameFormat === 'hu'
+    const heroPosition = chartTable
+        ? chartFeltPosition(chartTable.heroSeat)
+        : activeGameFormat === 'hu'
         ? (rawScenarioHeroPos === 'BB' ? 'BB' : 'BTN')
         : activeGameFormat === 'spins'
             ? (['BTN', 'SB', 'BB'].includes(rawScenarioHeroPos) ? rawScenarioHeroPos : 'BTN')
@@ -2844,14 +2862,22 @@ function UniversalDynamicTable({
     const chartStackBb = scenario.chartGameType && Number(scenario.heroStack || scenario.stackDepth) > 0
         ? Number(scenario.heroStack || scenario.stackDepth)
         : null;
-    const heroStack = activeGameFormat === 'spins'
+    const heroStack = chartTable
+        ? chartTable.equalStackBb
+        : activeGameFormat === 'spins'
         ? (chartStackBb ?? 20)
         : (scenario.heroStack || scenario.stackDepth || 100);
-    const villainStack = activeGameFormat === 'spins'
+    const villainStack = chartTable
+        ? chartTable.equalStackBb
+        : activeGameFormat === 'spins'
         ? (chartStackBb ?? 20)
         : (scenario.villainStack || heroStack);
     const baseScenarioPot = scenario.pot || 0;
-    const villainPosition = activeGameFormat === 'hu'
+    // Facing a jam the named villain is the seat that jammed (the small
+    // blind in a blind-versus-blind chart, never "the button").
+    const villainPosition = chartTable
+        ? (chartTable.openerSeat ? chartFeltPosition(chartTable.openerSeat) : 'BB')
+        : activeGameFormat === 'hu'
         ? (heroPosition === 'BB' ? 'BTN' : 'BB')
         : activeGameFormat === 'spins'
             ? (['BTN', 'SB', 'BB'].includes(rawScenarioVillainPos) && rawScenarioVillainPos !== heroPosition
@@ -4894,6 +4920,8 @@ function UniversalDynamicTable({
     // and potPlacement are what keep it on the felt (scripts/table-geometry-check.js
     // sweeps 360x640 for exactly that).
     const playerCount = useMemo(() => {
+        // A chart question is solved for one table size; that is its table.
+        if (chartTable) return chartTable.tableSize;
         if (activeGameFormat === 'hu') return 2;
         if (activeGameFormat === 'spins') return 3;
         if (activeGameFormat === '9max') return 9;
@@ -4902,7 +4930,7 @@ function UniversalDynamicTable({
         if (gameType === 'heads-up' || gameType === 'hu') return 2;
         if (gameType === '6max' || gameType === 'cash') return 6;
         return 9; // Default to 9-max for MTT
-    }, [activeGameFormat, gameType]);
+    }, [activeGameFormat, gameType, chartTable]);
 
     // Get seat configuration
     const seats = SEAT_CONFIGS[playerCount] || SEAT_CONFIGS[9];
@@ -4979,6 +5007,10 @@ function UniversalDynamicTable({
 
     // GAP-1: Parse action history from scenario
     const actionHistory = useMemo(() => {
+        // Chart question: the seats in front folded and, facing a jam, one
+        // seat is all-in for the chart depth. Never the first number found
+        // in the prompt (a "9-handed" table once read as "ALL-IN 9 BB").
+        if (chartTable) return chartTable.actionHistory.map((entry) => ({ ...entry }));
         const scen = question?.scenario || {};
         const actions = scen.actionHistory || scen.actions || scen.preflop_actions || [];
         if (Array.isArray(actions) && actions.length > 0) return actions;
@@ -4998,7 +5030,7 @@ function UniversalDynamicTable({
                 : { position: villainPosition, action: villainAction });
         }
         return built;
-    }, [question?.scenario, villainAction, villainPosition]);
+    }, [question?.scenario, villainAction, villainPosition, chartTable]);
 
     const actionChoreography = useMemo(() => {
         const callBb = Math.max(0, Number(scenario?.villainBet ?? scenario?.toCall) || 0);
@@ -5675,7 +5707,11 @@ function UniversalDynamicTable({
         // When community board cards (flop/turn/river) are dealt, anchor the Pot + SPR/Odds
         // pill cleanly BELOW the board cards so the multi-line telemetry overlay can never
         // cover the flop/turn/river cards on desktop or mobile.
-        if (visibleBoard.length > 0) {
+        // A chart table takes the same below-the-board slot preflop. Under
+        // the top row is where the top seat's chips land, and facing a jam
+        // that seat always has chips: on the three-handed felt the all-in
+        // stack sat on top of the POT label.
+        if (visibleBoard.length > 0 || chartTable) {
             const boardBottom = 0.38 * h + ui(70) / 2;
             return { topPct: (boardBottom / h) * 100, belowBoard: true };
         }
@@ -5691,12 +5727,12 @@ function UniversalDynamicTable({
         }
         const centre = Math.min(Math.max(0.29 * h, lo), hi);
         return { topPct: (centre / h) * 100, belowBoard: false };
-    }, [feltBox.h, ui, visibleBoard.length]);
+    }, [feltBox.h, ui, visibleBoard.length, chartTable]);
 
     // Pot shown on the felt. Single source of truth with the per-seat chip
     // stacks below (see potMath.js): includes the 1 BB Big Blind Ante on 100%
     // of tournament hands and feeds SPR and pot-odds math directly.
-    const displayPot = useMemo(() => computeDisplayPot({
+    const displayPot = useMemo(() => (chartTable ? chartTable.potBb : computeDisplayPot({
         scenarioPot: pot,
         streetLabel,
         seats,
@@ -5704,14 +5740,16 @@ function UniversalDynamicTable({
         isTournament: isTournamentHand,
         bbAnte: tournamentAnteBb,
         anteIncluded: (Number(baseScenarioPot) || 0) > 0 && (scenarioHasAnteIncluded || tournamentAnteBb > 0),
-    }), [pot, streetLabel, seats, actionHistory, isTournamentHand, tournamentAnteBb, baseScenarioPot, scenarioHasAnteIncluded]);
+    })), [chartTable, pot, streetLabel, seats, actionHistory, isTournamentHand, tournamentAnteBb, baseScenarioPot, scenarioHasAnteIncluded]);
 
     // GAP-2: SPR calculation — uses ante-inclusive displayPot so tournament
     // SPR reflects the 1 BB ante (e.g. 6 BB / 2.5 BB = 2.4, never 4.0).
     const spr = useMemo(() => {
+        // An all-in-or-fold chart has no stack-to-pot decision to describe.
+        if (chartTable) return null;
         if (displayPot <= 0) return null;
         return (effectiveStack / displayPot).toFixed(1);
-    }, [effectiveStack, displayPot]);
+    }, [effectiveStack, displayPot, chartTable]);
 
     // GAP-2: Pot odds calculation — uses ante-inclusive displayPot.
     const potOdds = useMemo(() => {
@@ -5740,6 +5778,8 @@ function UniversalDynamicTable({
             && Number(scenario?.villainStack) > 0
             && Math.round(Number(scenario.villainStack)) !== Math.round(Number(heroStack));
         return computeTableSeatStacks({
+            // A chart is solved with every stack equal: every plate shows it.
+            equalStackBb: chartTable ? chartTable.equalStackBb : null,
             seats,
             heroSeatIndex,
             villainSeatIndex,
@@ -5750,10 +5790,14 @@ function UniversalDynamicTable({
             seed: `${gameId || 'gto'}:${question?.id || question?.scenario?.id || questionNumber || 1}`,
             isTournament: isTournamentHand,
         });
-    }, [seats, heroSeatIndex, villainSeatIndex, heroStack, villainStack, scenario?.villainStack, actionHistory, playerCount, gameId, question?.id, question?.scenario?.id, questionNumber, isTournamentHand]);
+    }, [seats, heroSeatIndex, villainSeatIndex, heroStack, villainStack, scenario?.villainStack, actionHistory, playerCount, gameId, question?.id, question?.scenario?.id, questionNumber, isTournamentHand, chartTable]);
 
     // Build context string (e.g., "BTN vs BB • 3-Bet Pot • Flop")
     const contextString = useMemo(() => {
+        // Chart question: seat, who is all-in (or first in), depth, street.
+        // The prompt above already tells the whole spot; repeating it here
+        // filled a phone screen with the same sentence twice.
+        if (chartTable) return chartTable.subtitle;
         const isUtgHero = String(heroPosition || '').toUpperCase() === 'UTG';
         const normalizeActionForPosition = (text) => {
             if (!text) return text;
@@ -5774,7 +5818,7 @@ function UniversalDynamicTable({
         if (villainAction) parts.push(normalizeActionForPosition(villainAction));
         if (streetLabel) parts.push(streetLabel);
         return parts.join(' • ');
-    }, [heroPosition, villainPosition, villainAction, streetLabel, scenario.context]);
+    }, [heroPosition, villainPosition, villainAction, streetLabel, scenario.context, chartTable]);
 
     // GTOW Score color.
     // GTOW parity #25: gtowScore is on the engine's SIGNED -100..+100 scale
@@ -5818,6 +5862,9 @@ function UniversalDynamicTable({
             data-training-selected-action={selectedAnswer || ''}
             data-training-street={streetLabel.toLowerCase()}
             data-training-player-count={playerCount}
+            data-training-chart-node={chartTable ? chartTable.chartNode : undefined}
+            data-training-chart-depth={chartTable ? chartTable.equalStackBb : undefined}
+            data-training-chart-opener={chartTable?.openerSeat || undefined}
             data-training-board-count={visibleBoard.length}
             data-training-club-arena-source={CLUB_ARENA_GEOMETRY_SOURCE.commit}
             data-winner-seat-anchored="true"
@@ -6136,10 +6183,10 @@ function UniversalDynamicTable({
             {(contextString || (questionText && questionText !== 'Loading question...')) && (
                 <div className="sp-club-gto-question" style={{ ...styles.questionPanel, ...m.questionPanel }}>
                     {questionText && questionText !== 'Loading question...' && (
-                        <div style={styles.questionPanelText}>{questionText}</div>
+                        <div data-training-question-text="true" style={styles.questionPanelText}>{questionText}</div>
                     )}
                     {contextString && (
-                        <div style={styles.questionPanelContext}>{formatTrainingQuestionPrompt(contextString)}</div>
+                        <div data-training-question-context="true" style={styles.questionPanelContext}>{formatTrainingQuestionPrompt(contextString)}</div>
                     )}
                 </div>
             )}
@@ -8226,7 +8273,13 @@ function UniversalDynamicTable({
                             a => entryMatchesSeat(a) && /fold/i.test(a.action)
                         );
                         // Determine if this villain has a speech bubble action
-                        const villainSeatAction = !isHero ? (
+                        // On a chart table the folded seats are dimmed, not
+                        // each given a FOLD bubble: seven bubbles on a
+                        // nine-handed phone felt cover the plates beside them.
+                        // Only the all-in seat speaks.
+                        const villainSeatAction = chartTable
+                            ? (!isHero && !villainFolded ? (actionHistory.find(entryMatchesSeat) || null) : null)
+                            : !isHero ? (
                             actionHistory.find(entryMatchesSeat)
                             || (index === villainSeatIndex && villainAction ? { action: villainAction } : null)
                         ) : null;
@@ -8278,6 +8331,7 @@ function UniversalDynamicTable({
                                 data-training-seat={isHero ? 'hero' : 'villain'}
                                 data-training-seat-index={index}
                                 data-training-seat-position={seat.name}
+                                data-training-seat-folded={villainFolded ? 'true' : 'false'}
                                 data-training-seat-x={seatX}
                                 data-training-seat-y={seatY}
                                 data-training-avatar-width={avatarPx}
@@ -9029,7 +9083,8 @@ function UniversalDynamicTable({
                                 const isIcmSpot = hasBf || Boolean(rawPressure) || ['mtt-001', 'mtt-002', 'mtt-003', 'mtt-004', 'mtt-006', 'mtt-007', 'mtt-010', 'mtt-011', 'mtt-012', 'mtt-013', 'mtt-017', 'mtt-023', 'final-table-sim'].includes(gId)
                                     || gId.startsWith('sng-')
                                     || Boolean(scenario?.icmPressure || scenario?.isICM || /icm|bubble|satellite|final table/i.test(String(gameTitle || '')));
-                                if (!isIcmSpot) return null;
+                                // A chip-EV all-in-or-fold chart is not an ICM spot.
+                                if (!isIcmSpot || chartTable) return null;
                                 return (
                                     <span
                                         data-training-icm-badge="true"
