@@ -63455,8 +63455,16 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "solverTableFromRow",
+          "line": 318,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "stampSolverProvenance",
-          "line": 312,
+          "line": 335,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63464,7 +63472,7 @@
         },
         {
           "name": "canonicalRangeActionSignature",
-          "line": 386,
+          "line": 429,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63472,7 +63480,7 @@
         },
         {
           "name": "rebindRawFrequenciesToCanonicalPolicy",
-          "line": 411,
+          "line": 454,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -63480,7 +63488,7 @@
         },
         {
           "name": "synchronizeCanonicalPolicyQuestion",
-          "line": 460,
+          "line": 503,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -63488,7 +63496,7 @@
         },
         {
           "name": "sanitizeStrategyMatrix",
-          "line": 518,
+          "line": 561,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -63496,7 +63504,7 @@
         },
         {
           "name": "matrixHasHand",
-          "line": 589,
+          "line": 632,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63504,7 +63512,7 @@
         },
         {
           "name": "pruneScenarioToHand",
-          "line": 596,
+          "line": 639,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63512,7 +63520,7 @@
         },
         {
           "name": "applyDeterministicEnginePatches",
-          "line": 618,
+          "line": 661,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -63520,7 +63528,7 @@
         },
         {
           "name": "patchedGenerateBatch",
-          "line": 630,
+          "line": 673,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -63528,7 +63536,7 @@
         },
         {
           "name": "canonicalPolicyForValidatedSolvedRow",
-          "line": 642,
+          "line": 685,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63536,7 +63544,7 @@
         },
         {
           "name": "generateAttestationContinuationParentCandidates",
-          "line": 667,
+          "line": 710,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63544,7 +63552,7 @@
         },
         {
           "name": "patchedFetchSolverPool",
-          "line": 738,
+          "line": 781,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -63552,7 +63560,7 @@
         },
         {
           "name": "patchedBuild",
-          "line": 799,
+          "line": 842,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -63560,7 +63568,7 @@
         },
         {
           "name": "patchedQueryNextStreet",
-          "line": 864,
+          "line": 907,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -63576,7 +63584,7 @@
         },
         {
           "name": "attachCanonicalPolicy",
-          "line": 813,
+          "line": 856,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -63584,7 +63592,7 @@
         },
         {
           "name": "sameRelease",
-          "line": 887,
+          "line": 930,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -83400,7 +83408,7 @@
       "functions": [
         {
           "name": "clean",
-          "line": 59,
+          "line": 63,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -83408,7 +83416,7 @@
         },
         {
           "name": "matrixOf",
-          "line": 68,
+          "line": 72,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -83416,7 +83424,7 @@
         },
         {
           "name": "solverRowSpotFacts",
-          "line": 78,
+          "line": 82,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -83424,7 +83432,7 @@
         },
         {
           "name": "deriveSolverSpotTypes",
-          "line": 94,
+          "line": 98,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83432,7 +83440,7 @@
         },
         {
           "name": "knownSolverSpotTypes",
-          "line": 116,
+          "line": 120,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -83440,7 +83448,7 @@
         },
         {
           "name": "solverRowMatchesSpotTypes",
-          "line": 126,
+          "line": 130,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83448,7 +83456,7 @@
         },
         {
           "name": "filterSolverRowsBySpotTypes",
-          "line": 139,
+          "line": 143,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83456,7 +83464,7 @@
         },
         {
           "name": "solverPoolFillsABatch",
-          "line": 156,
+          "line": 160,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83464,7 +83472,7 @@
         },
         {
           "name": "solverQuestionBudget",
-          "line": 169,
+          "line": 173,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -83472,7 +83480,7 @@
         },
         {
           "name": "solvedSpotKeyOfQuestion",
-          "line": 180,
+          "line": 184,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -83480,7 +83488,7 @@
         },
         {
           "name": "capHandsPerSolvedSpot",
-          "line": 190,
+          "line": 194,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -123168,6 +123176,7 @@
         "__tests__/training-reward-display-authority.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs",
         "__tests__/training-solver-contract.test.mjs",
         "__tests__/training-verified-report-authority.test.mjs"
       ]
@@ -124717,7 +124726,8 @@
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/training-chart-games-end-to-end.test.mjs"
+        "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs"
       ]
     },
     {
@@ -138431,7 +138441,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedGenerateBatch",
-        "line": 630,
+        "line": 673,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -138444,7 +138454,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedFetchSolverPool",
-        "line": 738,
+        "line": 781,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -138457,7 +138467,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedBuild",
-        "line": 799,
+        "line": 842,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -138470,7 +138480,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedQueryNextStreet",
-        "line": 864,
+        "line": 907,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -141912,7 +141922,7 @@
       {
         "file": "src/lib/training/solverSpotTypes.mjs",
         "name": "filterSolverRowsBySpotTypes",
-        "line": 139,
+        "line": 143,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -141932,7 +141942,7 @@
       {
         "file": "src/lib/training/solverSpotTypes.mjs",
         "name": "solverQuestionBudget",
-        "line": 169,
+        "line": 173,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -141951,7 +141961,7 @@
       {
         "file": "src/lib/training/solverSpotTypes.mjs",
         "name": "capHandsPerSolvedSpot",
-        "line": 190,
+        "line": 194,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -151731,7 +151741,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedGenerateBatch",
-        "line": 630,
+        "line": 673,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -151744,7 +151754,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedFetchSolverPool",
-        "line": 738,
+        "line": 781,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -151757,7 +151767,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedBuild",
-        "line": 799,
+        "line": 842,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -151770,7 +151780,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedQueryNextStreet",
-        "line": 864,
+        "line": 907,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -155212,7 +155222,7 @@
       {
         "file": "src/lib/training/solverSpotTypes.mjs",
         "name": "filterSolverRowsBySpotTypes",
-        "line": 139,
+        "line": 143,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -155232,7 +155242,7 @@
       {
         "file": "src/lib/training/solverSpotTypes.mjs",
         "name": "solverQuestionBudget",
-        "line": 169,
+        "line": 173,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -155251,7 +155261,7 @@
       {
         "file": "src/lib/training/solverSpotTypes.mjs",
         "name": "capHandsPerSolvedSpot",
-        "line": 190,
+        "line": 194,
         "references": 1,
         "exported": true,
         "defaultExport": false,

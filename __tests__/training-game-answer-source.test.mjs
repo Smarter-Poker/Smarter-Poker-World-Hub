@@ -99,7 +99,7 @@ test('every library game is classified and the classes add up', async () => {
   }
 
   // The two verified catalog spots are a flop continuation-bet decision and a
-  // turn barrel decision for the heads-up button at 100 BB. The games whose
+  // turn barrel decision for the button against the big blind at 100 BB. The games whose
   // scenario map names those spot types reach them; two spots cannot fill a
   // round, so those games are mixed and nothing is a full solver game yet.
   assert.deepEqual(byClass.solver_spots, []);

@@ -1,7 +1,8 @@
 /**
  * The two verified solved spots are dealt, bounded and graded from their rows.
  *
- * The verified solver catalog holds two spots: heads-up cash, 100 BB, button,
+ * The verified solver catalog holds two spots: family hu_cash (button against
+ * the big blind, two players to the flop, on a six-handed table), 100 BB, button,
  * flop 2c4c7c (checked to: a continuation-bet decision) and its turn child
  * 2c4c7c2d (bet, called, checked to: a turn barrel decision). Before this
  * change no game reached them: the spot-type gate looked for a token in the
@@ -35,6 +36,8 @@ const { pioQueryService } = await load('src/services/PIOQueryService.js');
 const v2Matrix = await load('src/utils/v2Matrix.js');
 const delivery = await load('src/lib/training/trainingAttemptDelivery.mjs');
 const { getGameScenarioConfig } = await load('src/config/GameScenarioMap.ts');
+const { solverTableFromRow } = await load('src/engines/deterministicEnginePatches.js');
+const { getPlayerCount } = await load('src/data/PLAYER_COUNT_MAP.js');
 
 const USER_ID = '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e';
 const FLOP_ID = '2d7b403c-e4d3-4c20-bff8-ed5db7ecb50a';
@@ -438,4 +441,78 @@ test('route source: the per-spot bound covers cached and generated rows, never a
   assert.match(route, /capHandsPerSolvedSpot\(usable, \{ questionOf: \(row\) => row\?\.question_data \}\)/);
   assert.match(route, /capHandsPerSolvedSpot\(\s*\[\.\.\.cachedQuestions, \.\.\.solverQuestions\]/);
   assert.match(route, /const boundsSolvedSpotRepeats = !duelPayload\s*&& !isSingleHandRecovery\s*&& !attestationContinuationPrecommit\s*&& !syncedResolution\?\.questions\?\.length;/);
+});
+
+// ── What table the player is shown ─────────────────────────────────────────
+test('the solve is a six-max button-versus-big-blind pot, proven from its own numbers and pinned ranges', () => {
+  // 100 BB stacks, 97.5 BB behind, 5.5 BB in the pot: 2.5 BB each plus a
+  // folded small blind's 0.5 BB. A two-seat hand has no third blind.
+  for (const row of productionCatalog()) {
+    assert.deepEqual(solverTableFromRow(row), {
+      playersToFlop: 2, preflopContributionBb: 2.5, deadMoneyBb: 0.5, ringGame: true,
+    });
+  }
+  // A true heads-up pot (no dead money) is not called a ring game.
+  const headsUp = flopRow();
+  headsUp.strategy_matrix_v2.pot_bb = 5;
+  assert.equal(solverTableFromRow(headsUp).ringGame, false);
+  assert.equal(solverTableFromRow({ stack_depth: 100, strategy_matrix_v2: {} }), null);
+  assert.equal(solverTableFromRow({ stack_depth: 100, strategy_matrix_v2: { pot_bb: 4, eff_stack_bb: 97.5 } }), null);
+
+  // The pipeline contract the rows were solved under names the same pot and
+  // stacks and the input ranges, by checksum.
+  const phases = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/preflop-deep/phases.json'), 'utf8'));
+  const phase = phases.phases.find((entry) => entry.id === 'hu_cash_100bb_BTNvsBB');
+  assert.ok(phase, 'the solve phase contract is present');
+  assert.deepEqual(
+    [phase.pot_chips, phase.eff_chips, phase.stack, phase.ip_player, phase.oop_player, phase.ip_range, phase.oop_range],
+    [550, 9750, 100, 'BTN', 'BB', 'RFI_BTN_100.txt', 'BBflat_vs_BTN_100.txt'],
+  );
+  assert.ok(phases.bounded_canary_contracts.some((entry) => (
+    entry.phase_id === phase.id && entry.parent_artifact_id === FLOP_ID && entry.child_artifact_id === TURN_ID
+  )), 'the two catalog rows belong to that phase');
+  // Those range files come from the ring-game generator: its openers are
+  // UTG, MP, CO and BTN, and the button opens well under half the deck.
+  const ranges = fs.readFileSync(path.join(ROOT, 'scripts/preflop-deep/make_ranges.py'), 'utf8');
+  for (const seat of ['UTG', 'MP', 'CO', 'BTN']) assert.match(ranges, new RegExp(`^ "${seat}": ?\\[`, 'm'), seat);
+  assert.match(ranges, /open\(f"\{d\}\/RFI_\{seat\}_100\.txt","w"\)/);
+  assert.match(ranges, /open\(f"\{d\}\/BBflat_vs_\{seat\}_100\.txt","w"\)/);
+});
+
+test('a solved-spot question is shown on the six-handed table as button against big blind, and never called heads-up', async () => {
+  for (const gameId of ['cash-002', 'cash-011', 'cash-004', 'cash-013']) {
+    assert.equal(getPlayerCount(gameId), 6, `${gameId} paints a six-handed table`);
+    const solver = (await engineBatch(gameId)).filter(isSolver);
+    assert.ok(solver.length > 0, gameId);
+    for (const question of solver) {
+      const { scenario } = question;
+      assert.equal(scenario.heroPosition, 'BTN');
+      assert.equal(scenario.villainPosition, 'BB');
+      assert.deepEqual(scenario.solverTable, { playersToFlop: 2, preflopContributionBb: 2.5, deadMoneyBb: 0.5, ringGame: true });
+      // Nothing in the question forces the felt to a two-seat table: the
+      // table reads scenario.format (and only then the game's own type).
+      for (const key of ['format', 'tableSize', 'playerCount', 'chartGameType']) {
+        assert.equal(key in scenario, false, `scenario.${key} would override the game's table`);
+      }
+      // No wording anywhere in the served question says heads-up.
+      assert.doesNotMatch(JSON.stringify({ ...question, rawFrequencies: undefined }), /heads[ -]?up|\bHU\b/i);
+      assert.equal(scenario.context.gameFormat, 'Cash');
+      // The preflop line is the one the pinned ranges are (button opens, big
+      // blind flats); no size and no other seat's action is asserted.
+      assert.equal(scenario.context.preflopAction, 'BTN raises first in and BB calls');
+      assert.match(question.question, /^BTN raises first in and BB calls\. (Flop|Turn): \[/);
+      assert.match(question.question, /BB checks to you\. Pot: (5\.5|13\.7)bb\./);
+      // The felt builds its action history from scenario.action alone.
+      assert.equal(scenario.action, 'BB checks to BTN');
+      for (const key of ['actionHistory', 'actions', 'preflop_actions']) assert.equal(key in scenario, false, key);
+    }
+  }
+});
+
+test('the felt takes its seat count from the question format or the game, not from the solver family', () => {
+  const table = fs.readFileSync(path.join(ROOT, 'src/components/training/games/UniversalDynamicTable.jsx'), 'utf8');
+  assert.match(table, /if \(scenario\?\.format\) \{\s*return normalizeGameFormat\(scenario\.format\);/);
+  assert.match(table, /if \(activeGameFormat === 'hu'\) return 2;/);
+  assert.match(table, /if \(activeGameFormat === 'cash'\) return 6;/);
+  assert.doesNotMatch(table, /scenario\??\.gameType === 'hu_cash'|pioGameType/);
 });

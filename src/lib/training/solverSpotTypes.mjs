@@ -44,9 +44,13 @@ export const SOLVER_SPOT_TYPE_HASH_PATTERNS = Object.freeze({
 
 /**
  * Families whose single-raised-pot tree has the in-position seat as the
- * preflop raiser. Heads-up cash: the button raises first in and the big blind
- * calls. A six-max tree can have an in-position cold caller, so it is not
- * typed from the node alone.
+ * preflop raiser. `hu_cash` is the button against the big blind, two players
+ * to the flop: the button raises first in and the big blind calls. (The name
+ * does not mean a two-seat table. The catalog rows are solved from the
+ * six-max button open and big blind flat ranges with the folded small blind's
+ * 0.5 BB in the pot, so they are dealt on the six-handed table.) A general
+ * six-max tree can have an in-position cold caller, so it is not typed from
+ * the node alone.
  */
 const IN_POSITION_RAISER_FAMILIES = Object.freeze(['hu_cash']);
 

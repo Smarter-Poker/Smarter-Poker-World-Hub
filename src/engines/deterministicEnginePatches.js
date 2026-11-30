@@ -309,6 +309,29 @@ export function orderedExactContinuationCandidates(rows, lineages) {
     return candidates;
 }
 
+/**
+ * The table a verified row was solved for, from its own pot and stacks.
+ * `deadMoneyBb` is what is in the starting pot beyond the two players' equal
+ * preflop contributions; any of it means a third player posted and folded.
+ * Returns null when the numbers are missing or do not add up.
+ */
+export function solverTableFromRow(row) {
+    const matrix = row?.strategy_matrix_v2;
+    const stackBb = Number(row?.stack_depth);
+    const potBb = Number(matrix?.pot_bb);
+    const effectiveBb = Number(matrix?.eff_stack_bb);
+    if (![stackBb, potBb, effectiveBb].every(Number.isFinite)) return null;
+    const preflopContributionBb = Math.round((stackBb - effectiveBb) * 100) / 100;
+    const deadMoneyBb = Math.round((potBb - 2 * preflopContributionBb) * 100) / 100;
+    if (!(preflopContributionBb > 0) || deadMoneyBb < 0) return null;
+    return {
+        playersToFlop: 2,
+        preflopContributionBb,
+        deadMoneyBb,
+        ringGame: deadMoneyBb > 0,
+    };
+}
+
 function stampSolverProvenance(question, row) {
     if (!question || !row) return question;
     const verified = provenanceIsComplete(row);
@@ -321,8 +344,28 @@ function stampSolverProvenance(question, row) {
     ) ? String(authoredContext.spot_type).toLowerCase() : null;
     const exactFacingBet = question?.scenario?.nodeType === 'hero_faces_bet'
         && Number(question?.scenario?.villainBet) > 0;
+    // What table the solve models is read from the row's own numbers, never
+    // from its family name. `hu_cash` means two players see the flop; it does
+    // not mean a two-seat table. The catalog's BTN-versus-BB rows start with
+    // 5.5 BB in the pot and 97.5 BB behind at 100 BB: 2.5 BB each plus a
+    // folded small blind's 0.5 BB. A real heads-up hand has no third blind,
+    // so dead money proves a ring game (the pinned input ranges are the
+    // six-max button open and the big blind's flat against it:
+    // scripts/preflop-deep/make_ranges.py, checksummed in phases.json).
+    const solverTable = verified ? solverTableFromRow(row) : null;
+    const scenarioContext = question?.scenario?.context;
     question.scenario = {
         ...(question.scenario || {}),
+        ...(solverTable ? { solverTable } : {}),
+        ...(solverTable?.ringGame && scenarioContext && typeof scenarioContext === 'object'
+            ? {
+                context: {
+                    ...scenarioContext,
+                    gameFormat: String(scenarioContext.gameFormat || '')
+                        .replace(/^heads[ -]?up\s*/i, '') || 'Cash',
+                },
+            }
+            : {}),
         // Custom-filter labels may only come from fields inside the checksummed
         // v2 artifact. Facing-bet is the one exception that can be derived
         // exactly from the reconstructed node and wager geometry. Never use
