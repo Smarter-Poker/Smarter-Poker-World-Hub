@@ -122,6 +122,26 @@ end.
   the dispatcher's own lead is 3.
 - **Hardened:** the guard test.
 
+### 8. Four computed ICM questions marked a wrong answer
+- **What broke:** four questions from the 2026-11-29 verified-math bank have an exact ICM equity
+  of a half dollar. Example: Player C, 2,500 of 15,000 chips, $50/$30/$20 payout:
+  1/6 x 50 + 1/4 x 30 + 7/12 x 20 = $27.50.
+  - No whole-dollar option is the single right answer.
+  - The stored key ($27) came from floating-point rounding of 27.4999...
+- **Why the test missed it:** the generator and the test's "independent" solver both computed in
+  floating point and rounded the same way, so they agreed on the wrong key. Two implementations
+  are only independent if they can disagree.
+- **Fix:**
+  - The new exact solver (`src/lib/trivia/verifiedMathSolver.mjs`, BigInt over every finishing
+    order, PR #3454) re-checked all 2,674 bank questions. These four were the only
+    disagreements. They are quarantined
+    (`20261130042451_trivia_quarantine_icm_half_dollar_answers`).
+  - The generator now refuses half-dollar equities.
+- **Hardened:**
+  - The refill lane re-solves every question exactly at run time, and drops any disagreement
+    before insert.
+  - The refill test runs the exact solver over six seeds and every kind.
+
 ## How each migration was installed
 
 Every migration pins the md5 of the definition it rewrites, makes exact single-match text
@@ -139,3 +159,5 @@ and run once more; nothing was retried blindly.
 | 20261130041232 | trivia_health_sees_supply_and_repeats |
 | 20261130041358 | trivia_fk_indexes |
 | 20261130041730 | trivia_nightly_reminder_lead_is_three_minutes |
+| 20261130042056 | trivia_eligibility_view_explicit_access |
+| 20261130042451 | trivia_quarantine_icm_half_dollar_answers |
