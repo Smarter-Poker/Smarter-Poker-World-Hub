@@ -4,6 +4,7 @@
 import io
 import json
 import os
+import re
 import sys
 import unittest
 from datetime import date
@@ -1028,6 +1029,135 @@ class SeriesEventYearTests(unittest.TestCase):
         self.assertEqual("2026-03-25", scraper.series_event_date("Mar", "25", 2026))
         self.assertEqual("2026-11-30", scraper.series_event_date("Nov", "30", 2026, (None, None), "2026-11-29"))
         self.assertIsNone(scraper.series_event_date("Feb", "30", 2026))
+
+
+class DuplicateSeriesGuardTests(unittest.TestCase):
+    """2026-11-29: the Series tab listed the Venetian's New Year's
+    Extravaganza and the Rock 'n' Roll Poker Open twice each."""
+
+    VENETIAN_2017 = {"id": 1309, "series_uid": "pa_new-years-extravaganza-venetian-las-vegas-2017",
+                     "series_name": "New Year’s Extravaganza", "start_date": "2026-12-21",
+                     "end_date": "2027-01-07"}
+    RRPO_MANUAL = {"id": 1021, "series_uid": None, "series_name": "2026 Rock 'N' Roll Poker Open",
+                   "start_date": "2026-11-18", "end_date": "2026-12-02", "city": "Hollywood",
+                   "state": "FL", "tour_code": "SHRPO"}
+    MSPT_STOP = {"id": 1003, "series_uid": None,
+                 "series_name": "MSPT Rock 'N' Roll Poker Open (Main Event #331)",
+                 "start_date": "2026-11-18", "end_date": "2026-12-02", "state": "FL", "tour_code": "MSPT"}
+
+    def test_the_two_listings_seen_twice_are_recognised(self):
+        venetian = {"series_uid": "pa_new-years-extravaganza-2027-venetian-las-vegas-2026",
+                    "series_name": "New Year's Extravaganza 2027", "start_date": "2026-12-24",
+                    "end_date": "2027-01-10", "city": "Las Vegas", "state": "NV"}
+        self.assertEqual(self.VENETIAN_2017["series_uid"],
+                         scraper.series_duplicate_of(venetian, [self.VENETIAN_2017]))
+        rrpo = {"series_uid": "pa_2026-rock-n-roll-poker-open-hard-rock-hollywood-ft-lauderdale-2026",
+                "series_name": "2026 Rock ‘n’ Roll Poker Open", "start_date": "2026-11-17",
+                "end_date": "2026-12-02", "state": "FL"}
+        self.assertEqual("1021", scraper.series_duplicate_of(rrpo, [self.MSPT_STOP, self.RRPO_MANUAL]))
+
+    def test_distinct_listings_are_left_alone(self):
+        rrpo = {"series_uid": "pa_rrpo", "series_name": "2026 Rock 'n' Roll Poker Open",
+                "start_date": "2026-11-17", "end_date": "2026-12-02", "state": "FL"}
+        # The tour stop inside the festival, a same-name series in another
+        # state, a later edition, and a suppressed row are not duplicates.
+        others = [
+            self.MSPT_STOP,
+            dict(self.RRPO_MANUAL, state="NV", city="Las Vegas"),
+            dict(self.RRPO_MANUAL, start_date="2027-11-17", end_date="2027-12-01"),
+            dict(self.RRPO_MANUAL, is_suppressed=True),
+            dict(self.RRPO_MANUAL, series_uid="pa_rrpo"),
+        ]
+        self.assertIsNone(scraper.series_duplicate_of(rrpo, others))
+
+    def test_a_duplicate_is_skipped_without_degrading_the_run(self):
+        result = {
+            "series_uid": "pa_new-years-extravaganza-2027-venetian-las-vegas-2026",
+            "series_name": "New Year's Extravaganza 2027",
+            "resolved_url": "https://example.test/series", "source": "pokeratlas_html",
+            "found": True,
+            "events": [{"event_uid": "e1", "buy_in": 400, "start_date": "2026-12-24",
+                        "scrape_html_hash": "a" * 64,
+                        "scrape_timestamp": "2026-11-30T00:00:00+00:00",
+                        "source": "pokeratlas_html", "series_uid":
+                        "pa_new-years-extravaganza-2027-venetian-las-vegas-2026"}],
+        }
+
+        class Empty:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self):
+                return b"[]"
+
+        with (
+            mock.patch.object(scraper.urllib.request, "urlopen", return_value=Empty()),
+            mock.patch.object(scraper, "sb_find_duplicate_series",
+                              return_value=self.VENETIAN_2017["series_uid"]),
+            mock.patch.object(scraper, "sb_upsert_events_confirmed") as upsert,
+            mock.patch.object(scraper, "log"),
+            mock.patch.dict(scraper.RUN_ERRORS, {k: 0 for k in scraper.RUN_ERRORS}, clear=True),
+        ):
+            written = scraper.flush_chunk([result], "00000000-0000-0000-0000-000000000001", False)
+            self.assertEqual(0, written)
+            upsert.assert_not_called()
+            self.assertFalse(any(scraper.RUN_ERRORS.values()))
+        self.assertEqual(self.VENETIAN_2017["series_uid"], result["duplicate_of"])
+
+
+class ServedWithinWindowInvariantTests(unittest.TestCase):
+    """2026-11-29: 73 servable rows sat outside their own series' dates for
+    days while every run reported success. The run now reads back what it
+    wrote and counts every such row as an error."""
+
+    ROWS = [
+        {"id": "jan-2026", "start_date": "2026-01-04", "data_quality": "scraped_inferred"},
+        {"id": "satellite", "start_date": "2026-12-25", "data_quality": "scraped_inferred"},
+        {"id": "inside", "start_date": "2027-01-04", "data_quality": "scraped_verified"},
+        {"id": "manual-outside", "start_date": "2026-11-01", "data_quality": "manual_research"},
+        {"id": "retired", "start_date": "2026-01-05", "data_quality": "stale"},
+        {"id": "undated", "start_date": None, "data_quality": "scraped_inferred"},
+    ]
+
+    def test_only_servable_rows_beyond_the_slack_are_counted(self):
+        self.assertEqual(
+            ["jan-2026", "manual-outside"],
+            scraper.series_rows_outside_window(self.ROWS, "2026-12-26", "2027-01-11"),
+        )
+
+    def test_a_violation_degrades_the_run(self):
+        with (
+            mock.patch.object(scraper, "sb_get_series_events_for_reconciliation",
+                              return_value=self.ROWS),
+            mock.patch.object(scraper, "log"),
+            mock.patch.dict(scraper.RUN_ERRORS, {k: 0 for k in scraper.RUN_ERRORS}, clear=True),
+        ):
+            found = scraper.verify_series_served_within_window(
+                "pa_the-gardens-winter-series", {"start_date": "2026-12-26", "end_date": "2027-01-11"})
+            self.assertEqual(2, found)
+            self.assertEqual(2, scraper.RUN_ERRORS["window_violations"])
+            control = scraper.daemon_cycle_control(10, dict(scraper.RUN_ERRORS), 0)
+        self.assertTrue(control["degraded"])
+
+    def test_no_window_or_unreadable_rows_counts_nothing(self):
+        with (
+            mock.patch.object(scraper, "sb_get_series_events_for_reconciliation", return_value=None),
+            mock.patch.dict(scraper.RUN_ERRORS, {k: 0 for k in scraper.RUN_ERRORS}, clear=True),
+        ):
+            self.assertEqual(0, scraper.verify_series_served_within_window("pa_x", {"start_date": "2026-12-26",
+                                                                                  "end_date": "2027-01-11"}))
+            self.assertEqual(0, scraper.verify_series_served_within_window("pa_x", {}))
+            self.assertEqual(0, scraper.RUN_ERRORS["window_violations"])
+
+    def test_collector_and_site_agree_on_what_is_served(self):
+        api = (Path(__file__).resolve().parents[1] / "pages" / "api" / "poker" / "series.js").read_text()
+        match = re.search(r"SERVABLE_EVENT_QUALITIES\s*=\s*\[([^\]]*)\]", api)
+        self.assertIsNotNone(match)
+        self.assertEqual(set(re.findall(r"'([a-z_]+)'", match.group(1))),
+                         set(scraper.SERVABLE_SERIES_EVENT_QUALITIES))
 
 
 class SeriesPageHeaderTests(unittest.TestCase):
