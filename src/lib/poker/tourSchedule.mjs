@@ -54,6 +54,7 @@ export async function readTourScheduleRowsForTour(client, tourCode) {
     const { data, error } = await client.from('tour_stop_events')
       .select('id,tour_code,stop_name,stop_venue,stop_city,stop_state,stop_start_date,stop_end_date,start_date,source_url,scrape_url,scrape_timestamp,scrape_html_hash,scrape_script,data_quality')
       .eq('tour_code', code)
+      // in-list: bounded the three servable data-quality labels
       .in('data_quality', QUALITIES)
       .order('id', { ascending: true })
       .range(offset, offset + pageSize - 1);
