@@ -66,9 +66,11 @@ test('pages/_document.js uses opaque black iOS status bar style (never black-tra
 
 test('UniversalHeader keeps pure black backing and never blurs, filters, masks, or dims the header artwork', () => {
   const headerSource = read('src/components/ui/UniversalHeader.js');
+  const skinSource = read('src/components/ui/approvedHeaderSkin.js');
   const headerRule = ruleBody(headerSource, '.approved-global-header');
-  const pictureRule = ruleBody(headerSource, '.approved-global-header__picture');
-  const artRule = ruleBody(headerSource, '.approved-global-header__art');
+  const frameRule = ruleBody(skinSource, '.sp-header-frame');
+  const iconRule = ruleBody(skinSource, '.sp-header-icon');
+  const navRule = ruleBody(skinSource, '.sp-header-nav-art');
 
   assert.match(
     headerRule,
@@ -78,8 +80,9 @@ test('UniversalHeader keeps pure black backing and never blurs, filters, masks, 
 
   for (const [name, body] of [
     ['.approved-global-header', headerRule],
-    ['.approved-global-header__picture', pictureRule],
-    ['.approved-global-header__art', artRule],
+    ['.sp-header-frame', frameRule],
+    ['.sp-header-icon', iconRule],
+    ['.sp-header-nav-art', navRule],
   ]) {
     assert.doesNotMatch(
       body,

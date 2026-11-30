@@ -18,6 +18,10 @@
 import React, { Fragment, createContext, useContext, useId, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 
+// Keep the artwork in the server response while giving the shared presentation
+// its own client bundle. Next preloads this SSR-enabled module before hydration.
+const ApprovedHeaderSurface = dynamic(() => import('./ApprovedHeaderSurface'), { ssr: true });
+
 import { createPortal } from 'react-dom';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
@@ -1122,9 +1126,7 @@ export default function UniversalHeader({
   // Guard against rapid double-click on back button
   const backInProgressRef = useRef(false);
 
-  // Mobile standard, sticky offsets: the artwork header is ~38px at 375px
-  // and ~56px on desktop, so any `position: sticky; top: 56px` sub-bar sits
-  // 18px too low on a phone. Publish the REAL rendered height as
+  // Publish the responsive header's REAL rendered height, including safe areas, as
   // --sp-header-height on <html>; sub-bars use `top: var(--sp-header-height)`.
   const headerObserverRef = useRef(null);
   const publishHeaderHeight = useCallback((el) => {
@@ -1185,151 +1187,34 @@ export default function UniversalHeader({
   // hydration.
   const globalHeader = (
       <header className="approved-global-header" data-artwork="approved-global-header" ref={publishHeaderHeight}>
-        <picture className="approved-global-header__picture">
-          {/* Lossless, responsive derivatives preserve the byte-pinned approved
-              artwork while phones stop downloading the full desktop PNG.
-              AVIF first: same widths, 4:4:4 at q90, PSNR 47.3-47.9 dB and SSIM
-              0.993-0.994 against the lossless WebP (max 10/255 on any channel),
-              about a third of the bytes. The composition is unchanged; the
-              profile disc still masks the ring (CLAUDE.md 10.4). Budget pinned
-              by __tests__/site-wide-payload-budget.test.mjs. */}
-          <source
-            type="image/avif"
-            srcSet="/images/global-header/global-header-desktop-824.0ecdd8c0c2.avif 824w, /images/global-header/global-header-desktop-1200.91e724a2ee.avif 1200w, /images/global-header/global-header-desktop-1648.8b4c719189.avif 1648w"
-            sizes="100vw"
-          />
-          <source
-            type="image/webp"
-            srcSet="/images/global-header/global-header-desktop-824.625ee4e7dd.webp 824w, /images/global-header/global-header-desktop-1200.c58360aee1.webp 1200w, /images/global-header/global-header-desktop-1648.0660349552.webp 1648w"
-            sizes="100vw"
-          />
-          {/* The full PNG is the last source, never the <img> src. React sets
-              an element's attributes before it appends it to its parent, so a
-              src on the <img> was fetched while the element was still outside
-              its <picture>: every client-built header downloaded the 296 KB
-              PNG beside the AVIF it then displayed. With no src the <img>
-              selects only once it sits after these sources. Pinned by
-              __tests__/the-global-header-is-rendered-once.law.test.mjs and
-              e2e/mobile-budget.spec.ts. */}
-          <source
-            srcSet="/images/global-header/global-header-desktop.png 1648w"
-            sizes="100vw"
-          />
-          <img
-            alt=""
-            width="1648"
-            height="168"
-            className="approved-global-header__art"
-            aria-hidden="true"
-            fetchpriority="high"
-            decoding="sync"
-          />
-        </picture>
-        <div className="approved-global-header__controls">
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__menu"
-            data-world-menu-trigger="approved-header"
-            data-menu-symbol="hamburger"
-            aria-haspopup="dialog"
-            aria-expanded={resolvedCommandMenuOpen || observedCommandMenuOpen}
-            aria-controls={commandMenuId}
-            onClick={() => (
+        <ApprovedHeaderSurface
+          menuProps={{
+            'data-world-menu-trigger': 'approved-header',
+            'data-menu-symbol': 'hamburger',
+            'aria-haspopup': 'dialog',
+            'aria-expanded': resolvedCommandMenuOpen || observedCommandMenuOpen,
+            'aria-controls': commandMenuId,
+            'aria-label': resolvedHeaderWorld
+              ? `Open ${resolvedHeaderWorld.label} Command Menu`
+              : 'Open Menu',
+            onClick: () => (
               onMenuClick && !ownsCanonicalMenu
                 ? onMenuClick()
                 : setCommandMenuOpen(true)
-            )}
-            aria-label={resolvedHeaderWorld
-              ? `Open ${resolvedHeaderWorld.label} Command Menu`
-              : 'Open Menu'}
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__back"
-            onClick={onBackClick || handleBack}
-            aria-label="Go Back"
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__hub"
-            onClick={() => router.push('/hub')}
-            aria-label="Go To The Hub"
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__profile"
-            onClick={goToProfile}
-            aria-label="My Profile"
-          >
-            <span className="approved-global-header__avatar-slot" aria-hidden="true">
-              <img
-                src={displayAvatar || '/default-avatar.png'}
-                alt=""
-                width="48"
-                height="48"
-                decoding="async"
-                className="approved-global-header__avatar"
-                onError={(event) => {
-                  event.currentTarget.src = '/default-avatar.png';
-                }}
-              />
-            </span>
-          </button>
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__wallet"
-            onClick={() => setIsWalletOpen(true)}
-            aria-label="Diamond Wallet"
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className={`approved-global-header__button approved-global-header__vip${
-              safeIsVip ? ' approved-global-header__vip--active' : ''
-            }`}
-            onClick={() => router.push('/hub/vip-membership')}
-            aria-label={safeIsVip ? 'VIP Membership Active' : 'VIP Membership Inactive'}
-            data-vip-active={safeIsVip ? 'true' : 'false'}
-          />
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__messenger"
-            onClick={() => router.push('/hub/messenger')}
-            aria-label="Messages"
-          >
-            {safeUnreadCount > 0 && (
-              <span className="approved-global-header__badge" aria-live="polite" aria-atomic="true">
-                {safeUnreadCount > 99 ? '99+' : safeUnreadCount}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            data-compact="true"
-            className="approved-global-header__button approved-global-header__notifications"
-            /* Zeroing the badge, writing sp-notif-count and POSTing mark-read
-               used to be written out here, which meant the badge cleared from
-               THIS control and from nowhere else - the bottom nav, the
-               hamburger, /hub/pages and Commander opened the identical popup
-               and left the count sitting there. All of it moved into the
-               store's openOverlay, so acknowledging is now part of opening
-               notifications rather than a property of one button. */
-            onClick={() => openOverlay('notifications')}
-            aria-label="Notifications"
-          >
-            {safeNotificationCount > 0 && (
-              <span className="approved-global-header__badge" aria-live="polite" aria-atomic="true">
-                {safeNotificationCount > 99 ? '99+' : safeNotificationCount}
-              </span>
-            )}
-          </button>
-        </div>
+            ),
+          }}
+          onBack={onBackClick || handleBack}
+          onHub={() => router.push('/hub')}
+          onProfile={goToProfile}
+          onWallet={() => setIsWalletOpen(true)}
+          onVip={() => router.push('/hub/vip-membership')}
+          onMessages={() => router.push('/hub/messenger')}
+          onNotifications={() => openOverlay('notifications')}
+          avatarSrc={displayAvatar || '/default-avatar.png'}
+          isVip={safeIsVip}
+          unreadCount={safeUnreadCount}
+          notificationCount={safeNotificationCount}
+        />
       </header>
   );
   const headerInPlace = useGlobalHeaderSlot(globalHeader, isMounted);
@@ -1739,13 +1624,14 @@ export default function UniversalHeader({
                     }
                 }
 
-                /* Approved 2026-08-29 global header. The complete desktop artwork
-                   is the header at every width; mobile only scales the same row. */
+                /* November 29 approved leather/chrome presentation. The live
+                   surface owns its grid; the outer header owns safe areas and
+                   keeps the single GlobalHeaderSlot and measured-height contract. */
                 .approved-global-header,
                 .approved-global-header__clearance {
                     --approved-header-safe-top: env(safe-area-inset-top, 0px);
+                    --approved-header-surface-height: clamp(76px, 10.2vw, 168px);
                 }
-
                 .approved-global-header {
                     position: fixed;
                     inset: 0 0 auto;
@@ -1753,278 +1639,19 @@ export default function UniversalHeader({
                     width: 100%;
                     box-sizing: border-box;
                     padding-top: env(safe-area-inset-top, 0px);
+                    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
                     overflow: hidden;
                     background: #000000;
                     line-height: 0;
                     isolation: isolate;
                 }
-
                 .approved-global-header__clearance {
-                    height: calc(var(--approved-header-safe-top) +
-                        (100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) * 168 / 1648);
+                    height: calc(var(--approved-header-safe-top) + var(--approved-header-surface-height));
                     flex: 0 0 auto;
                 }
-
-                .approved-global-header__picture {
-                    display: block;
-                    width: 100%;
-                }
-
-                .approved-global-header__art {
-                    display: block;
-                    width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-                    height: auto;
-                    margin-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
-                    aspect-ratio: 1648 / 168;
-                    object-fit: contain;
-                    object-position: center;
-                    user-select: none;
-                    pointer-events: none;
-                }
-
-                .approved-global-header__controls {
-                    position: absolute;
-                    top: var(--approved-header-safe-top);
-                    right: env(safe-area-inset-right, 0px);
-                    left: env(safe-area-inset-left, 0px);
-                    aspect-ratio: 1648 / 168;
-                }
-
-                .approved-global-header__button {
-                    position: absolute;
-                    top: 13%;
-                    height: 74%;
-                    margin: 0;
-                    padding: 0;
-                    appearance: none;
-                    border: 0;
-                    border-radius: 8px;
-                    background: transparent;
-                    cursor: pointer;
-                    -webkit-tap-highlight-color: transparent;
-                    touch-action: manipulation;
-                }
-
-                /* NO BOXES OVER HEADER ICONS (Dan, 2026-09-01, binding).
-                   The icons are baked into the approved artwork and these
-                   buttons are transparent hit regions laid over it, so ANY
-                   ring -- outline, box-shadow, or a bordered ::before -- is a
-                   rectangle drawn on top of the picture of the icon.
-
-                   The pulled-inside ::before ring this replaces was itself a
-                   fix for detached corner strokes from a negative outline. Both
-                   attempts were shapes with straight edges; the answer is not a
-                   better-placed box, it is no box. Safari on macOS matches
-                   :focus-visible on a plain mouse click, so the ring stuck to
-                   the hamburger after every tap.
-
-                   Keyboard focus is a soft radial glow: visible, no edges. */
-                .approved-global-header__button:focus,
-                .approved-global-header__button:focus-visible {
-                    outline: none;
-                    box-shadow: none;
-                }
-
-                .approved-global-header__button:focus-visible {
-                    background: radial-gradient(
-                        closest-side,
-                        rgba(54, 186, 255, 0.32),
-                        rgba(54, 186, 255, 0) 78%
-                    );
-                }
-
-                .approved-global-header__button:active { opacity: .76; }
-
-                /* THE ARTWORK OWNS THE GEOMETRY, NOT A GLOBAL TOUCH FLOOR.
-                   src/index.css ships a mobile touch floor - a max-width 768px
-                   media query setting min-height 44px on a, button (except
-                   .sp-icon-btn), input, select and textarea. That rule is
-                   (0,1,1) and beat the
-                   (0,1,0) rules below it, so on every phone each of these hit
-                   regions was forced to 44px tall against a header that is only
-                   38.2px tall at 375px - and aspect-ratio 1 on the profile
-                   button was silently defeated, making its box 26.8 x 44 instead
-                   of 26.8 x 26.8. It bought nothing even as a touch target: the
-                   header clips its overflow, so the extra 11.5px was
-                   never hittable. What it did buy was a portrait sitting 8px
-                   below the ornament it belongs in. This selector is (0,2,0) so
-                   it wins without !important. */
-                .approved-global-header .approved-global-header__button {
-                    min-height: 0;
-                }
-                .approved-global-header__menu { left: 1.7%; width: 7%; }
-                .approved-global-header__back { left: 8%; width: 12%; }
-                .approved-global-header__hub { left: 19.1%; width: 12.9%; }
-                /* ═══════════════════════════════════════════════════════════════════════
-                   THE PROFILE FRAME IS A 0.5px BLACK HAIRLINE. THE BAKED ORNAMENT IS MASKED.
-                   (LAW - GLOBAL_HEADER_PROFILE_FRAME_LAW.md,
-                   __tests__/global-header-profile-frame-law.test.mjs)
-
-                   Dan, 2026-09-07, with a screenshot of the chrome ring showing around his
-                   photo: "the profile pic is supposed to be a .5 pixel black frame that
-                   'appears invisible' instead of this thick broken frame that exists now."
-                   Dan, 2026-09-05: "the thin .5 pixel invisible black frame". Dan,
-                   2026-09-03: "INSTEAD OF HAVING THE .50 PIXEL BLACK INVISIBLE CIRCLE
-                   FRAME". Dan, 2026-08-31: remove the profile ring.
-
-                   The approved artwork bakes a silver ring with a blue glow around a blue
-                   placeholder silhouette. That ring is the "thick broken frame": the live
-                   photo and the baked ring are two circles that never agree to the pixel,
-                   so wherever the ring shows it reads as a chipped bezel. It is never shown.
-                   This button paints an opaque black disc over the whole ornament - ring,
-                   glow and silhouette - and the only frame the photo has is the hairline on
-                   the slot below.
-
-                   HOW THIS REGRESSED, SO IT IS NOT DONE AGAIN. On 2026-09-01 (#1216 here,
-                   #2515 in Club Arena) "the profile image needs to be fixed" was read as
-                   "show the ring": the disc was removed, the photo was seated in the ring's
-                   aperture, and the tests were rewritten to FORBID the disc as "a shape
-                   drawn over approved artwork". Every fix since then obeyed those tests and
-                   restored only the hairline, so the ring stayed. The "NO BOXES OVER HEADER
-                   ICONS" rule above is about focus rings on icons; this disc is the mask
-                   Dan asked for and is its one deliberate exception.
-
-                   GEOMETRY, measured off images/global-header/global-header-desktop.png
-                   (1648 x 168, the file this header renders; the plane every % is on).
-                   Ornament centre (1159.75, 80.5). Ring r 40-48, glow gone by r 52, the
-                   header's silver rails begin at r 62. The disc is centred on the ornament
-                   with radius 56: 112 units = 6.8% wide, left (1159.75 - 56) / 1648 =
-                   66.98%, top (80.5 - 56) / 168 = 14.58%. It covers the glow with 4 units
-                   to spare and stops 6 short of the rails: black on black at every width.
-                   The law test checks this arithmetic, not these literals - move the disc
-                   so the ring peeks out, or onto a rail, and CI fails. */
-                .approved-global-header__profile {
-                    top: 14.58%;
-                    left: 66.98%;
-                    width: 6.8%;
-                    height: auto;
-                    aspect-ratio: 1;
-                    position: absolute !important;
-                    box-sizing: border-box;
-                    overflow: hidden;
-                    contain: layout paint;
-                    isolation: isolate;
-                    border: 0;
-                    border-radius: 50%;
-                    background: #000;
-                }
-
-                /* Keyboard focus keeps the mask: the shared :focus-visible rule swaps the
-                   button background for the radial glow, which here would show the ring
-                   for as long as the button is focused. The glow is layered over black. */
-                .approved-global-header__profile:focus-visible {
-                    background:
-                        radial-gradient(closest-side, rgba(54, 186, 255, 0.32), rgba(54, 186, 255, 0) 78%),
-                        #000;
-                }
-                .approved-global-header__wallet { left: 73.2%; width: 7.1%; }
-                .approved-global-header__vip {
-                    left: 79.9%;
-                    width: 6.5%;
-                    overflow: hidden;
-                    isolation: isolate;
-                }
-                .approved-global-header__messenger { left: 86%; width: 6.9%; }
-                .approved-global-header__notifications { left: 92.3%; width: 6.2%; }
-
-                @media (max-width: 430px) {
-                    /* Keep the approved hamburger target at the WCAG 2.2 minimum on
-                       narrow phones without covering the adjacent Back zone. */
-                    .approved-global-header__menu {
-                        left: .75%;
-                        width: 8%;
-                        min-width: 24px;
-                    }
-                    .approved-global-header__back {
-                        left: 8.75%;
-                        width: 11.5%;
-                    }
-                }
-
-                /* The live photo: a circle of 72% of the disc (80.6 units, the size of the
-                   well the ornament used to show), centred on it, with the 0.5px hairline as
-                   its ONLY frame. Half a pixel of near-black is invisible as a border and
-                   does the whole job as an anti-alias mask on the photo's edge. This is the
-                   one rule allowed to declare the slot's border - one copy to regress.
-                   THESE PERCENTAGES ARE OF THE BUTTON BOX, AND THE BUTTON BOX MUST BE
-                   SQUARE - see the min-height reset above; do not reintroduce a
-                   min-height, a fixed height, or padding on these buttons. */
-                .approved-global-header__avatar-slot {
-                    position: absolute !important;
-                    top: 50% !important;
-                    left: 50% !important;
-                    z-index: 1;
-                    display: block;
-                    width: 72%;
-                    height: auto;
-                    aspect-ratio: 1;
-                    transform: translate(-50%, -50%) !important;
-                    overflow: hidden;
-                    box-sizing: border-box;
-                    border: 0.5px solid rgba(0, 0, 0, 0.94);
-                    border-radius: 50%;
-                    background: transparent;
-                    max-width: 100%;
-                    max-height: 100%;
-                    pointer-events: none;
-                }
-
-                .approved-global-header__avatar-slot > .approved-global-header__avatar {
-                    position: absolute !important;
-                    inset: 0 !important;
-                    display: block !important;
-                    width: 100% !important;
-                    height: 100% !important;
-                    max-width: none !important;
-                    aspect-ratio: auto !important;
-                    transform: none !important;
-                    border: 0 !important;
-                    border-radius: 50% !important;
-                    background: transparent !important;
-                    object-fit: cover !important;
-                    object-position: center !important;
-                    opacity: 1 !important;
-                    pointer-events: none;
-                }
-
-                .approved-global-header__vip:not(.approved-global-header__vip--active)::after {
-                    content: '';
-                    position: absolute;
-                    inset: 0;
-                    z-index: 1;
-                    background: rgba(0, 0, 0, .42);
-                    pointer-events: none;
-                }
-
-                .approved-global-header__badge {
-                    position: absolute;
-                    top: 3px;
-                    right: 3px;
-                    display: grid;
-                    min-width: 20px;
-                    min-height: 20px;
-                    place-items: center;
-                    box-sizing: border-box;
-                    padding: 1px 5px;
-                    border: 2px solid #050505;
-                    border-radius: 999px;
-                    background: #d91136;
-                    color: #fff;
-                    box-shadow: 0 2px 8px rgba(0,0,0,.72);
-                    font: 800 11px/1 system-ui, sans-serif;
-                }
-
-                @media (max-width: 900px) {
-                    .approved-global-header__badge {
-                        top: 0;
-                        right: -2px;
-                        min-width: clamp(12px, 1.7vw, 18px);
-                        min-height: clamp(12px, 1.7vw, 18px);
-                        padding: 0 2px;
-                        border-width: 1px;
-                        box-shadow: 0 1px 3px rgba(0,0,0,.72);
-                        font-size: clamp(7px, 1vw, 10px);
-                    }
+                @media (max-width: 840px) {
+                    .approved-global-header,
+                    .approved-global-header__clearance { --approved-header-surface-height: 110px; }
                 }
 
                 @media (display-mode: standalone), (display-mode: fullscreen) {
@@ -2032,7 +1659,7 @@ export default function UniversalHeader({
                     .approved-global-header__clearance {
                         --approved-header-safe-top: max(env(safe-area-inset-top, 0px), 24px);
                     }
-                    .approved-global-header { padding-top: var(--approved-header-safe-top); }
+                    .approved-global-header { padding-top: max(env(safe-area-inset-top, 0px), 24px); }
                 }
             `,
         }}

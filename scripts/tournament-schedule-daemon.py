@@ -410,7 +410,8 @@ def has_verified_morning_source_evidence(
         amount = int(buy_in) if buy_in is not None else 0
     except (TypeError, ValueError):
         return False
-    return BUYIN_MIN <= amount <= BUYIN_MAX
+    floor = STRUCTURED_BUYIN_MIN if quality == "scraped_verified" else BUYIN_MIN
+    return floor <= amount <= BUYIN_MAX
 
 
 def is_servable_scraped_start_time(
@@ -483,6 +484,12 @@ BUYIN_LABEL_RE = re.compile(
 # roller / championship event ($10k, $25k, series main events); daily_venue_scraper.py
 # used a different range again, so coverage depended on which scraper ran last.
 BUYIN_MIN = 20
+# A price PokerAtlas states in its own buy-in field (the dated calendar, the
+# labelled weekly schedule) is not a number lifted from page text, so the $20
+# floor that keeps blind levels and coupons out of parsed text does not apply.
+# Small clubs run real $10 events: House of Kings, El Paso lists only $10
+# freerolls and served no tournaments at all until 2026-11-29.
+STRUCTURED_BUYIN_MIN = 5
 BUYIN_MAX = 100000
 
 # Amounts that appear on venue sites but are NEVER buy-ins:
@@ -1829,7 +1836,7 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         except ValueError:
             buyin = None
         if buyin is None or buyin in KNOWN_CORRUPT_AMOUNTS: continue
-        if not BUYIN_MIN <= buyin <= BUYIN_MAX: continue
+        if not (STRUCTURED_BUYIN_MIN if labelled else BUYIN_MIN) <= buyin <= BUYIN_MAX: continue
         if bare_game_title and not labelled: continue
 
         # Game type
@@ -2270,7 +2277,7 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
                     buyin = int(bm.group("amount").replace(",", ""))
                 except ValueError:
                     continue
-                if not st or buyin in KNOWN_CORRUPT_AMOUNTS or not BUYIN_MIN <= buyin <= BUYIN_MAX:
+                if not st or buyin in KNOWN_CORRUPT_AMOUNTS or not STRUCTURED_BUYIN_MIN <= buyin <= BUYIN_MAX:
                     continue
                 path = urllib.parse.urlsplit(href).path
                 block = blocks.get(path)
@@ -2505,6 +2512,19 @@ def pokeratlas_schedule_confirms_empty(html_text: str, venue_name: str) -> tuple
         named = _name_tokens(sentence.group("room"))
         if named and expected and named & expected:
             return True, "matched"
+        if not named:
+            # A room named only in common words ("The D") leaves no token to
+            # compare, which used to read as "names another room": The D was
+            # never stamped empty. Compare the whole normalized name with the
+            # venue's and the page's own room names instead.
+            named_key = normalized_venue_key(sentence.group("room"))
+            own_keys = {normalized_venue_key(venue_name)} | {
+                normalized_venue_key(room) for room in _pa_page_room_names(html_text)
+            }
+            if named_key and any(
+                key == named_key or key.startswith(named_key + " ") for key in own_keys if key
+            ):
+                return True, "matched_full_name"
         return False, "empty_marker_names_another_room"
     return False, "empty_marker_text_unrecognized"
 
@@ -2942,8 +2962,31 @@ def _name_tokens(name:str) -> set:
     # Numeric venue names such as Casino 99 carry their distinguishing identity
     # in a short number. Keep that complete token without accepting generic
     # words, substrings, one-character noise, or dropping the state/URL checks.
-    return {w for w in re.sub(r"[^a-z0-9 ]"," ",(name or "").lower()).split()
+    # Apostrophes are removed, not turned into spaces: "Binion's" must read as
+    # "binions", the way the catalog spells it, not "binion" plus a dropped
+    # "s" (Binion's and Cadillac Jack's failed identity every day until
+    # 2026-11-29).
+    text = re.sub(r"['\u2018\u2019`]", "", (name or "").lower())
+    return {w for w in re.sub(r"[^a-z0-9 ]"," ",text).split()
             if len(w) >= 3 or (w.isdigit() and len(w) >= 2)} - MATCH_STOP_WORDS
+
+
+def _place_tokens(place: str) -> set:
+    """Words of a city name, for comparing a room's city with a page's."""
+    text = re.sub(r"['\u2018\u2019`.]", "", (place or "").lower())
+    return {w for w in re.sub(r"[^a-z0-9 ]", " ", text).split() if w}
+
+
+def street_number(address: str) -> str:
+    """The leading house number of a street address ("13400 San Pedro Ave" -> "13400")."""
+    match = re.match(r"\s*(\d{1,6})\b", str(address or ""))
+    return match.group(1) if match else ""
+
+
+def same_city(expected: str, candidate: str) -> bool:
+    """True when one city's words contain the other's ("Dania" / "Dania Beach")."""
+    mine, theirs = _place_tokens(expected), _place_tokens(candidate)
+    return bool(mine and theirs and (mine <= theirs or theirs <= mine))
 
 
 def normalized_venue_key(name: str) -> str:
@@ -2979,7 +3022,9 @@ def event_source_states(text: str) -> set[str]:
     return found
 
 
-def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str) -> tuple:
+def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str,
+                                  city: str = "", configured: bool = False,
+                                  street_address: str = "") -> tuple:
     """Return ``(matches, external_origins, reason)`` for a PA room page.
 
     A matching state and one generic word are not enough.  That legacy rule
@@ -2987,16 +3032,26 @@ def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str) -
     real schedules to the wrong room.  PokerAtlas JSON-LD must carry the
     expected state, and a candidate-local room name/title must cover at least
     75% of the venue's significant identity tokens (two tokens when available).
+
+    ``configured`` marks the room's own stored PokerAtlas URL rather than a
+    guessed slug. Such a page may also prove itself by place: its JSON-LD
+    address is in the room's state AND city. Seven rooms whose names are only
+    common words (The Casino, Poker 1, The D, Mr. B's Poker Room ...) and
+    rooms PokerAtlas lists under a shorter name (Peppermill Resort Spa Casino
+    as "Peppermill Casino") were refused on their own stored page every day
+    and served no tournaments. A guessed slug never gets this route, and a
+    stored page in another city is still refused.
     """
 
     expected_state = normalize_state(state)
     expected_tokens = _name_tokens(venue_name)
     if not expected_state:
         return False, [], "venue_state_unverified"
-    if not expected_tokens:
+    if not expected_tokens and not (configured and city):
         return False, [], "venue_name_has_no_identity_tokens"
 
     matching_state_names = []
+    matching_state_cities = []
     external_origins = []
 
     def walk(value):
@@ -3033,9 +3088,33 @@ def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str) -
             candidate_name = str(entity.get("name") or "").strip()
             if candidate_name:
                 matching_state_names.append(candidate_name)
+            locality = str(address.get("addressLocality") or "").strip()
+            if locality:
+                matching_state_cities.append(
+                    (locality, street_number(str(address.get("streetAddress") or ""))))
 
     if not matching_state_names:
         return False, list(dict.fromkeys(external_origins)), "json_ld_state_or_name_missing"
+
+    my_number = street_number(street_address)
+    same_place = any(
+        same_city(city, locality) and not (my_number and number and my_number != number)
+        for locality, number in matching_state_cities
+    )
+    if configured and city and same_place:
+        # Place alone cannot tell two rooms in one city apart (Rivers and
+        # Harrah's, Philadelphia), so the names must not contradict: either
+        # the room's name has no distinctive word at all, or one of its words
+        # other than the city appears in the page's room name.
+        city_words = _place_tokens(city)
+        distinctive = expected_tokens - city_words
+        if not distinctive or any(
+            distinctive & (_name_tokens(candidate) - city_words)
+            for candidate in matching_state_names
+        ):
+            return True, list(dict.fromkeys(external_origins)), "matched_configured_place"
+    if not expected_tokens:
+        return False, list(dict.fromkeys(external_origins)), "venue_name_has_no_identity_tokens"
 
     title_match = re.search(r"<title[^>]*>(.*?)</title>", html_text, re.I | re.DOTALL)
     if title_match:
@@ -3282,7 +3361,8 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 continue
 
             identity_ok, external_origins, identity_reason = pokeratlas_room_page_identity(
-                html, name, state,
+                html, name, state, city=str(venue.get("city") or ""), configured=configured,
+                street_address=str(venue.get("address") or ""),
             )
             if not identity_ok:
                 if configured:
@@ -3770,7 +3850,7 @@ def persist_unresolvable_sources(chunk_results: list) -> int:
 # ── Load venues ───────────────────────────────────────────────────────────────
 def load_venues(batch_num: int = 0) -> list | None:
     params=(
-        "?select=id,name,state,city,venue_type,website,poker_atlas_url,"
+        "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
@@ -3795,7 +3875,7 @@ def load_venues(batch_num: int = 0) -> list | None:
     # PostgREST querystring ("+" decodes to a space → HTTP 400).
     cutoff = (datetime.now(timezone.utc) - timedelta(days=RETRY_UNPROVEN_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     retry_params=(
-        "?select=id,name,state,city,venue_type,website,poker_atlas_url,"
+        "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
@@ -3833,7 +3913,7 @@ def load_venues(batch_num: int = 0) -> list | None:
 def load_missing_venues(venue_ids: list = None) -> list | None:
     """Load venues that have NO tournament data yet. Ignores has_tournaments filter."""
     params=(
-        "?select=id,name,state,city,venue_type,website,poker_atlas_url,"
+        "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"

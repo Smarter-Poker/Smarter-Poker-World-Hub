@@ -14,8 +14,9 @@ test('client-only storefront header reserves the approved artwork footprint befo
   assert.match(store, /className=\{shellStyles\.globalHeaderReserve\}/);
   assert.match(store, /data-marketplace-header-reserve="true"/);
   assert.match(shell, /\.globalHeaderReserve/);
-  assert.match(shell, /aspect-ratio:\s*1648 \/ 168/);
-  assert.match(shell, /global-header-desktop\.png/);
+  assert.match(store, /<ApprovedHeaderSurface/);
+  assert.match(store, /inert=""/);
+  assert.doesNotMatch(shell, /global-header-desktop\.png/);
   assert.match(shell, /position:\s*sticky/);
 });
 
