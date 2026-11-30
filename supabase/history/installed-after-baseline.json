@@ -637,6 +637,12 @@
       "sha256": "447a44f51a763dda0110cedca9f8bd0e4a0a5ed41d3fdbeffd1beb54617ae66a",
       "installedVersion": "20261130043940",
       "installedName": "pnm_verified_venue_addresses_and_rooms_without_poker"
+    },
+    {
+      "path": "supabase/migrations/20261130134010_training_cache_quarantine_moves_in_bounded_batches.sql",
+      "sha256": "4e47706afa9f4cf1e8cfa96be3e5bd2f0a529056207995a79be5dbe223bf225f",
+      "installedVersion": "20261130134010",
+      "installedName": "training_cache_quarantine_moves_in_bounded_batches"
     }
   ]
 }
