@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
 import { SourceTextModule, SyntheticModule } from 'node:vm';
 
 import {
@@ -173,6 +174,7 @@ async function loadEnginePatchHelpers() {
     // before its canonical policy existed.
     '../lib/training/solverDecisionEvidence.js': { enforceSolverClaimHonesty },
     '../lib/training/solverRowIdentity.mjs': { isSolverRowIdentityValid: () => true },
+    '../lib/training/solverSpotTypes.mjs': solverSpotTypesModule,
     '../services/SolverPolicyService.js': {
       normalizeSolvedPolicyRecord: (row) => ({
         valid: Boolean(row?.strategy_matrix_v2),

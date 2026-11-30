@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
+import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
 import { fileURLToPath } from 'node:url';
 import {
   filterTrainingQuestionsForAttempt,
@@ -201,6 +202,8 @@ function createHarness({
     '../../../src/lib/training/cacheContract.mjs': {
       filterCachedRowsForGame: (rows) => rows,
     },
+    // The real per-spot bound: these rows have no solved-spot key, so it keeps them all.
+    '../../../src/lib/training/solverSpotTypes.mjs': solverSpotTypesModule,
     '../../../src/lib/training/declaredStreet': { streetOfCachedRow: () => null },
     '../../../src/lib/training/questionContract.mjs': {
       enforceTrainingQuestionContract: (question) => question,

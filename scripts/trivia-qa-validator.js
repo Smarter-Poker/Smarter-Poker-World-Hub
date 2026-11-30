@@ -85,6 +85,16 @@ function findNonStandardBlinds(text) {
     return null;
 }
 
+// Option-count range the whole trivia pipeline accepts. It is the range the
+// database's own trivia_question_structure_ok_v1 accepts and serving handles:
+// most questions have four options, the chart-verified push/fold questions
+// have exactly two.
+const MIN_OPTION_COUNT = 2;
+const MAX_OPTION_COUNT = 6;
+function optionCountInRange(options) {
+    return Array.isArray(options) && options.length >= MIN_OPTION_COUNT && options.length <= MAX_OPTION_COUNT;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // DETERMINISTIC POKER HAND-TRUTH EVALUATOR (Synchronous CJS mirror of
 // src/lib/trivia/pokerHandTruthEvaluator.mjs — 100% rule-for-rule identical)
@@ -1330,11 +1340,11 @@ function checkStructureAndSync(q) {
     if (!q || typeof q !== 'object') {
         return ['SYNC_ERROR: Question object is missing'];
     }
-    if (!Array.isArray(q.options) || q.options.length !== 4) {
-        defects.push(`SYNC_ERROR: Expected 4 options, got ${Array.isArray(q.options) ? q.options.length : 0}`);
+    if (!optionCountInRange(q.options)) {
+        defects.push(`SYNC_ERROR: Expected ${MIN_OPTION_COUNT} to ${MAX_OPTION_COUNT} options, got ${Array.isArray(q.options) ? q.options.length : 0}`);
         return defects;
     }
-    if (typeof q.correct_index !== 'number' || !Number.isInteger(q.correct_index) || q.correct_index < 0 || q.correct_index > 3) {
+    if (typeof q.correct_index !== 'number' || !Number.isInteger(q.correct_index) || q.correct_index < 0 || q.correct_index >= q.options.length) {
         defects.push(`SYNC_ERROR: Invalid correct_index (${q.correct_index})`);
         return defects;
     }
@@ -1343,7 +1353,7 @@ function checkStructureAndSync(q) {
     if (normalizedOpts.some((o) => o.length === 0)) {
         defects.push('SYNC_ERROR: One or more options are empty');
     }
-    if (new Set(normalizedOpts).size !== 4) {
+    if (new Set(normalizedOpts).size !== normalizedOpts.length) {
         defects.push('SYNC_ERROR: Duplicate answer options detected');
     }
 
@@ -1479,7 +1489,7 @@ function checkArbitraryMixedFreqOptions(q, heroHand, boardInfo, handTruth) {
     }
 
     // 2. >=3 options are bare percentage-frequency action variations (not pot sizing or pure MDF/pot-odds math)
-    if (opts.length === 4) {
+    if (opts.length >= 3 && opts.length <= MAX_OPTION_COUNT) {
         const hasContext =
             Boolean(heroHand) ||
             (boardInfo && boardInfo.cards.length >= 3) ||
@@ -1521,9 +1531,11 @@ function checkArbitraryMixedFreqOptions(q, heroHand, boardInfo, handTruth) {
 /**
  * Analyze whether a question exhibits a severe answer-length giveaway where the
  * correct option is both > 2.0x the average distractor length AND > 55 chars.
+ * Works for any question with 3 to 6 options. A two-option question has a
+ * single distractor, so there is no average to stand out from: never flagged.
  */
 function analyzeAnswerLengthGiveaway(q) {
-    if (!q || !Array.isArray(q.options) || q.options.length !== 4) {
+    if (!q || !optionCountInRange(q.options) || q.options.length < 3) {
         return {
             flagged: false,
             code: null,
@@ -1533,7 +1545,7 @@ function analyzeAnswerLengthGiveaway(q) {
         };
     }
     const idx = q.correct_index;
-    if (typeof idx !== 'number' || !Number.isInteger(idx) || idx < 0 || idx > 3) {
+    if (typeof idx !== 'number' || !Number.isInteger(idx) || idx < 0 || idx >= q.options.length) {
         return {
             flagged: false,
             code: null,
@@ -1758,8 +1770,9 @@ function checkStructure(q) {
         errors.push('STRUCT-01: Question text missing or too short (< 20 chars)');
     }
 
-    if (!Array.isArray(q.options) || q.options.length !== 4) {
-        errors.push(`STRUCT-02: Must have exactly 4 options (got ${q.options?.length || 0})`);
+    const optionCountOk = optionCountInRange(q.options);
+    if (!optionCountOk) {
+        errors.push(`STRUCT-02: Must have ${MIN_OPTION_COUNT} to ${MAX_OPTION_COUNT} options (got ${q.options?.length || 0})`);
     } else {
         q.options.forEach((opt, i) => {
             if (!opt || typeof opt !== 'string' || opt.trim().length < 3) {
@@ -1770,13 +1783,14 @@ function checkStructure(q) {
         // Check for duplicate options
         const normalized = q.options.map(o => o.toLowerCase().trim());
         const unique = new Set(normalized);
-        if (unique.size !== 4) {
+        if (unique.size !== normalized.length) {
             errors.push('STRUCT-04: Duplicate options detected');
         }
     }
 
-    if (typeof q.correct_index !== 'number' || q.correct_index < 0 || q.correct_index > 3) {
-        errors.push(`STRUCT-05: Invalid correct_index: ${q.correct_index} (must be 0-3)`);
+    const maxIndex = optionCountOk ? q.options.length - 1 : MAX_OPTION_COUNT - 1;
+    if (typeof q.correct_index !== 'number' || !Number.isInteger(q.correct_index) || q.correct_index < 0 || q.correct_index > maxIndex) {
+        errors.push(`STRUCT-05: Invalid correct_index: ${q.correct_index} (must be 0-${maxIndex})`);
     }
 
     if (!q.explanation || typeof q.explanation !== 'string' || q.explanation.trim().length < 30) {
@@ -2274,7 +2288,7 @@ function checkLogic(q, truthResult = null) {
             || /\bwhich\s+(?:mixed\s+|calling\s+|betting\s+|river\s+betting\s+|bluff(?:ing)?\s+|check-?raise\s+|c-?bet(?:ting)?\s+|3-?bet(?:ting)?\s+|folding\s+|checking\s+)?frequency\b/i.test(qText)
             || /\bsolver-?optimal\b[^?!]{0,50}?\bfrequency\b/i.test(qText)
         );
-        const allBarePctOptions = Array.isArray(q.options) && q.options.length === 4
+        const allBarePctOptions = optionCountInRange(q.options)
             && q.options.every(opt => typeof opt === 'string' && /^\s*~?\d+(?:\.\d+)?\s*%\s*$/.test(opt));
         const hasVerifiedSolverData = Boolean(
             q.engine_metadata?.ev_data?.provenance
