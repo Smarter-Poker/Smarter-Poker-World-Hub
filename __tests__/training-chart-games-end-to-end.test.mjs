@@ -488,8 +488,10 @@ test('the table can seat every chart seat name production uses, and shows a char
   // The 3-max felt used to paint 20 BB on every plate; a chart spot is solved
   // at one depth and must be shown at it (source pin: JSX is not rendered here).
   assert.match(TABLE_SOURCE, /const chartStackBb = scenario\.chartGameType && Number\(scenario\.heroStack \|\| scenario\.stackDepth\) > 0/);
-  assert.match(TABLE_SOURCE, /const heroStack = activeGameFormat === 'spins'\s*\? \(chartStackBb \?\? 20\)/);
-  assert.match(TABLE_SOURCE, /const villainStack = activeGameFormat === 'spins'\s*\? \(chartStackBb \?\? 20\)/);
+  // A chart table takes its depth from the chart on every plate; the older
+  // 3-max rule stays for anything that is not a chart table.
+  assert.match(TABLE_SOURCE, /const heroStack = chartTable\s*\? chartTable\.equalStackBb\s*: activeGameFormat === 'spins'\s*\? \(chartStackBb \?\? 20\)/);
+  assert.match(TABLE_SOURCE, /const villainStack = chartTable\s*\? chartTable\.equalStackBb\s*: activeGameFormat === 'spins'\s*\? \(chartStackBb \?\? 20\)/);
 });
 
 // ── Facing a first-in all-in from an earlier seat ('<seat>_push') ───────────
