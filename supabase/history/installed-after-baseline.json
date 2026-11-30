@@ -559,6 +559,18 @@
       "sha256": "3e8774a35c540d96ae5b6b9b77db6f2f961947a278d59d158e204a339435f450",
       "installedVersion": "20261130001905",
       "installedName": "pnm_series_venetian_2017_and_rock_n_roll_duplicates"
+    },
+    {
+      "path": "supabase/migrations/20261130001542_trivia_quarantine_last_kept_cash_action_questions.sql",
+      "sha256": "dc9258ef1e755f253b70a8c4cd7216c93dc1ebdd6e29aac489e9c554fe2dfeb6",
+      "installedVersion": "20261130001542",
+      "installedName": "trivia_quarantine_last_kept_cash_action_questions"
+    },
+    {
+      "path": "supabase/migrations/20261130004313_training_nash_charts_blinds_facing_first_in_jam.sql",
+      "sha256": "454edd7276bdd2b63426e50c84d227fc0c4e473f12142db01e5715752c31b442",
+      "installedVersion": "20261130004313",
+      "installedName": "training_nash_charts_blinds_facing_first_in_jam"
     }
   ]
 }
