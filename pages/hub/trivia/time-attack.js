@@ -42,6 +42,7 @@ import { createAccountOperationScope, isStaleAccountOperation } from '../../../s
 import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
 import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
+import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
 // Roster size requested from /api/trivia/session-start. The 30-second clock
 // realistically allows well under 30 answers, so 60 is generous headroom;
@@ -402,7 +403,7 @@ export default function TimeAttackPage() {
                 setShowOutOfDiamonds(true);
                 return;
             }
-            setStartError('We Could Not Load Any Questions Right Now. Please Check Your Connection And Try Again.');
+            setStartError(startErrorMessage(e, 'We Could Not Load Any Questions Right Now. Please Check Your Connection And Try Again.'));
             return;
         }
         if (!served || !Array.isArray(served.questions) || served.questions.length === 0) {

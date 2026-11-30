@@ -559,6 +559,30 @@
       "sha256": "3e8774a35c540d96ae5b6b9b77db6f2f961947a278d59d158e204a339435f450",
       "installedVersion": "20261130001905",
       "installedName": "pnm_series_venetian_2017_and_rock_n_roll_duplicates"
+    },
+    {
+      "path": "supabase/migrations/20261129231638_trivia_question_audit_apply.sql",
+      "sha256": "13395aef01d31f682e2d6c95d73d5e34eeba58baf7afc70faeec3014696b34f5",
+      "installedVersion": "20261129231638",
+      "installedName": "trivia_question_audit_apply"
+    },
+    {
+      "path": "supabase/migrations/20261129232817_trivia_questions_never_repeat_within_60_days.sql",
+      "sha256": "431a3ee0e25f56d9909f25a3ef62d93ba1655bc73c7ef66205a847b136e774cb",
+      "installedVersion": "20261129232817",
+      "installedName": "trivia_questions_never_repeat_within_60_days"
+    },
+    {
+      "path": "supabase/migrations/20261129232951_trivia_question_bank_verified_math.sql",
+      "sha256": "215cbe6f392bbeda330852f37de52b2ad408a2fc0e8e2c27d0d9cbf26fcac59e",
+      "installedVersion": "20261129232951",
+      "installedName": "trivia_question_bank_verified_math"
+    },
+    {
+      "path": "supabase/migrations/20261130003701_trivia_question_bank_sourced_verified.sql",
+      "sha256": "68f3d006445690dcc6c7b7f54ccd974f2ead128c13db1ef84d96db617c5b3b98",
+      "installedVersion": "20261130003701",
+      "installedName": "trivia_question_bank_sourced_verified"
     }
   ]
 }

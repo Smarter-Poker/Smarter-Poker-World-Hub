@@ -63,6 +63,7 @@ import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase
 import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import usePhase9ReducedMotion from '../../../src/components/trivia/phase9/usePhase9ReducedMotion';
+import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
 const GAME_ENTRY_COST = 10; // restored with server-graded adoption - rewards pay via award_trivia_run now
 
@@ -695,7 +696,7 @@ export default function EndlessModePage() {
                 setShowOutOfDiamonds(true);
                 return;
             }
-            setLoadError('We Could Not Load Any Questions Right Now. Please Check Your Connection And Try Again.');
+            setLoadError(startErrorMessage(e, 'We Could Not Load Any Questions Right Now. Please Check Your Connection And Try Again.'));
             return;
         } finally {
             if (accountOperationScopeRef.current.isCurrent(operationScope)) setIsLoading(false);
