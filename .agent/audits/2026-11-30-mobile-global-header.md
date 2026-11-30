@@ -137,3 +137,38 @@ production READY and live `/api/health` plus affected behavior proof are
 pending. The owning PR will retain exact hook, run, commit and deployment
 identities as these stages complete. No alternate publisher or recurring
 release mechanism is authorized or used.
+
+## Follow-up: frame shine centered on the wordmark
+
+The original mobile correction is on protected main at
+`e77c676dce95a6a88446fed4f2d0a53019099def` (PR #3466). Daniel subsequently
+requested that both frame highlights align with the center of Smarter.Poker.
+This follow-up is owned by `header-shine`, branch
+`agent/header-shine/centered-frame-glow`, in its isolated linked worktree.
+It remains a World Hub presentation-only delivery with no engine or schema
+prerequisite.
+
+The highlights were centered at 50% of the entire frame while the wordmark
+occupies the second responsive grid track. At a 1363px production viewport,
+the wordmark center measured 628.47px and the highlight center approximately
+681.49px. The existing pseudo-elements now use that same second grid column,
+50% positioning and a half-width translation. Their width is 40% of the
+wordmark track, preserving the narrow existing shine. Top and bottom offsets,
+artwork, controls, profile rim and shared responsive row are unchanged.
+
+The 15 existing focused header/presenter/profile-law tests pass, including
+actual action callbacks and four/five-control membership transitions.
+`git diff --check` passes. No cosmetic-only test or runtime measurement was
+added. The existing required hosted responsive suite and production geometry
+verification remain required before this follow-up is called delivered.
+The live public header was accessible through the cloud browser. The cloud
+browser could not reach the task's localhost preview; its error-page
+inspection was refused by URL policy, so that route was stopped.
+
+Read the full current root AGENTS, CLAUDE, AGENT-PLAYBOOK, PUBLISHING, four
+portable policy files, `.agent/CLAUDE_AGENT_RULES.md`, this task audit and
+GLOBAL_HEADER_PROFILE_FRAME_LAW.md. The policy reader emitted at
+2026-11-30T22:34:52.296Z, version 2.9, manifest SHA-256
+`e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
+The follow-up PR records the exact final hook, check, merge, Vercel and live
+verification results without treating a pending stage as success.
