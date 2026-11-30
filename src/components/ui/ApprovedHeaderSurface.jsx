@@ -35,7 +35,7 @@ export default function ApprovedHeaderSurface({
       <style dangerouslySetInnerHTML={{ __html: approvedHeaderCss }} />
       <div className="sp-header-frame" data-membership={isVip ? 'vip' : 'standard'}>
         <div className="sp-header-left">
-          <button type="button" data-compact="true" className={buttonClass('menu')} {...menuProps}>
+          <button type="button" data-compact="true" className={buttonClass('menu')} {...menuProps} onClick={menuProps?.onClick}>
             <span className="sp-header-nav-art sp-header-nav-art--menu" aria-hidden="true" />
           </button>
           <button type="button" data-compact="true" className={buttonClass('back')} onClick={onBack} aria-label="Go Back">
