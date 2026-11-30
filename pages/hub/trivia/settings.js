@@ -34,7 +34,6 @@ import {
     shouldGateAccountOwnedRender,
 } from '../../../src/lib/trivia/accountOperationScope.mjs';
 
-const DIFFICULTY_OPTIONS = ['easy', 'medium', 'hard'];
 const INTENSITY_OPTIONS = ['low', 'medium', 'high'];
 
 function readGameSettings() {
@@ -65,9 +64,7 @@ function applyGameSettings(preferences) {
             audio: preferences.soundEffects === true,
             soundEffects: preferences.soundEffects === true,
             timerEnabled: preferences.timerEnabled === true,
-            hintsEnabled: preferences.hintsEnabled === true,
             autoAdvanceOnCorrect: preferences.autoAdvanceOnCorrect === true,
-            difficulty: preferences.difficulty,
             haptics: preferences.haptics === true,
             screenShake: preferences.screenShake === true,
             intensity: preferences.intensity,
@@ -418,7 +415,7 @@ export default function TriviaSettings() {
                                         title="About Trivia Settings"
                                         subtitle="Gameplay, Feedback, Accessibility And Cloud Sync"
                                     >
-                                        <p>Customize Countdown Visibility, Question Hints, Endless Difficulty, Audio, Haptics And Accessibility Controls Across Every Poker Trivia Room.</p>
+                                        <p>Customize Countdown Visibility, Auto-Advance, Audio, Haptics And Accessibility Controls Across Every Poker Trivia Room.</p>
                                         <p>Signed-In Changes Autosave To Your Account When Online And Keep A Local Device Copy Offline With Safe Conflict Resolution.</p>
                                     </TriviaHelpButton>
                                 )}
@@ -447,9 +444,7 @@ export default function TriviaSettings() {
                                     <div className="trivia-progress-settings-grid">
                                         <SettingsSection id="trivia-settings-gameplay" title="Gameplay">
                                             <SettingRow title="Timer Visibility" description="Show The Countdown During Questions" status={messageKey === 'timerEnabled' ? statusMessage : null}><NativeToggle id="trivia-setting-timer" label="Timer Visibility" checked={preferences.timerEnabled} disabled={locked} onChange={(value) => update('timerEnabled', value)} /></SettingRow>
-                                            <SettingRow title="Question Hints" description="Show Hints Where A Question Supports Them" status={messageKey === 'hintsEnabled' ? statusMessage : null}><NativeToggle id="trivia-setting-hints" label="Question Hints" checked={preferences.hintsEnabled} disabled={locked} onChange={(value) => update('hintsEnabled', value)} /></SettingRow>
                                             <SettingRow title="Auto-Advance On Correct" description="Advance Automatically After A Correct Answer" status={messageKey === 'autoAdvanceOnCorrect' ? statusMessage : null}><NativeToggle id="trivia-setting-auto-advance" label="Auto-Advance On Correct" checked={preferences.autoAdvanceOnCorrect === true} disabled={locked} onChange={(value) => update('autoAdvanceOnCorrect', value)} /></SettingRow>
-                                            <SettingRow title="Difficulty" description="Preferred Endless Mode Question Difficulty" status={messageKey === 'difficulty' ? statusMessage : null} stacked><ChoiceRow label="Difficulty" options={DIFFICULTY_OPTIONS} value={preferences.difficulty} disabled={locked} onSelect={(value) => update('difficulty', value)} /></SettingRow>
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-feedback" title="Feedback">
