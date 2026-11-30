@@ -57,7 +57,7 @@ export const approvedHeaderCss = `
   position: absolute;
   z-index: 2;
   /* The wordmark's track owns the shine at every responsive width. */
-  grid-column: 2;
+  grid-column: 2 / 3;
   left: 50%;
   width: 40%;
   transform: translateX(-50%);
