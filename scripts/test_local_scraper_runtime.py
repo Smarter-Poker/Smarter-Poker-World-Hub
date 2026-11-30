@@ -132,6 +132,15 @@ class RuntimeProof(unittest.TestCase):
         self.assertEqual(runtime.run(self.root), 1)
         self.assertIn('release_missing', (self.root / 'runtime.log').read_text())
 
+    def test_runner_fault_reaches_the_log_when_sys_stderr_is_replaced(self):
+        # pytest (and any wrapper) replaces sys.stderr with a Python object;
+        # the fault code must still land in runtime.log via descriptor 2.
+        self.install()
+        (self.root / 'current').unlink()
+        with patch.object(sys, 'stderr', io.StringIO()):
+            self.assertEqual(runtime.run(self.root), 1)
+        self.assertIn('release_missing', (self.root / 'runtime.log').read_text())
+
     def test_runtime_log_stays_bounded_while_native_child_is_alive(self):
         command = [
             sys.executable, '-c',
