@@ -390,31 +390,34 @@ User logs into smarter.poker, all sub-apps share the session.
 
 ---
 
-## 10.4 THE HEADER PORTRAIT FRAME IS A HAIRLINE; THE RING IS MASKED (Dan, 2026-09-07, BINDING)
+## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)
 
-Full text: `GLOBAL_HEADER_PROFILE_FRAME_LAW.md`. Test:
-`__tests__/global-header-profile-frame-law.test.mjs`.
+Full current rule and history: `GLOBAL_HEADER_PROFILE_FRAME_LAW.md`. Tests:
+`__tests__/global-header-profile-frame-law.test.mjs` and the real presenter
+cases in `__tests__/global-header-approved.test.mjs`.
 
-Dan, 2026-09-07, with a screenshot of the artwork's chrome ring showing around
-his photo: "the profile pic is supposed to be a .5 pixel black frame that
-'appears invisible' instead of this thick broken frame that exists now." Fourth
-time he has said it (08-31, 09-03, 09-05, 09-07).
+The owner explicitly approved a thin 1px matching chrome frame around the
+live profile photo with the new black diamond-leather global header. This
+supersedes the September 0.5px black rim and opaque masking disc. Both headers
+this repository ships (`src/components/ui/UniversalHeader.js` and the vendored
+`CommanderLayout.jsx`) use `ApprovedHeaderSurface.jsx` and its shared skin.
 
-The approved header artwork bakes a silver ring with a blue glow around the
-profile slot. **That ring is never shown.** In both headers this repo ships
-(`src/components/ui/UniversalHeader.js` and the vendored
-`CommanderLayout.jsx`) the profile button paints an opaque black disc over the
-whole ornament at every width, and the photo's only frame is the 0.5px hairline
-on the avatar slot, declared once.
+The avatar slot declares its 1px chrome border exactly once. It remains a
+circle through its own aspect ratio, independent of the button's touch-target
+height. The live photo is borderless, round and `object-fit: cover`. No baked
+profile ornament, duplicate frame, shadow or old percentage-based mask may
+return. Preserve real profile-photo selection and the existing explicit
+Arena-avatar preference. Membership changes must keep the live portrait in
+place while switching between five right controls and four without VIP.
 
-**How it regressed, so you do not do it again:** on 2026-09-01 "the profile
-image needs to be fixed" was read as "show the ring" - the disc was removed,
-the photo was seated in the ring's aperture, and tests were written calling
-the disc "a shape drawn over approved artwork". Every later agent obeyed those
-tests and fixed everything except the ring. If a request about the profile
-image seems to call for showing the ring, it does not - preserve the disc under the current product rule unless the assigned change explicitly changes that requirement. "NO BOXES OVER HEADER ICONS" is about focus rings on icons; the disc
-is its one deliberate exception. Club Arena carries the identical rule
-(`tests/the-header-portrait-frame-is-a-hairline.law.test.ts`, `docs/LAWS.md`).
+**Historical regression:** in September the old whole-header artwork contained
+a silver ring and blue glow. Removing its black masking disc exposed the
+“thick broken frame” the owner had rejected; tests then wrongly forbade that
+disc. The owner repeatedly requested a 0.5px black edge that “appears invisible.”
+That was the correct repair for the old artwork. The November 29 direction
+explicitly replaces that design. Keep the regression protection for one
+circular, correctly centered live portrait; do not use stale tests to restore
+either the old ring or the old mask.
 
 ## 10.5 HORSES ARE PLAYERS (Dan, 2026-08-27, BINDING — NO EXCEPTIONS)
 
