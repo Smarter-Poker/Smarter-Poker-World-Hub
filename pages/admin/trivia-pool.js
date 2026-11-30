@@ -159,8 +159,11 @@ export async function getServerSideProps({ req }) {
         if (!profile?.is_admin && !isOperator) return { props: { error: 'Forbidden - admin only' } };
     }
 
+    // Servable supply only: a row counts when trivia_eligible_question_pool_v1 serves it
+    // (verified full review on the served revision, quality floor, not quarantined, ...).
+    // Raw trivia_questions rows include thousands that can never be served.
     const fetches = ALL.flatMap(cat => ['easy', 'medium', 'hard'].map(diff =>
-        adm.from('trivia_questions').select('id', { count: 'exact', head: true }).eq('category', cat).eq('difficulty', diff)
+        adm.from('trivia_eligible_question_pool_v1').select('question_id', { count: 'exact', head: true }).eq('category', cat).eq('difficulty', diff)
             .then(r => ({ cat, diff, count: r.count || 0 }))
     ));
     const sourceFetches = ['deterministic', 'grok-3-mini', 'legacy_v12', 'cron-generate:grok-3-mini'].map(src =>
@@ -170,13 +173,17 @@ export async function getServerSideProps({ req }) {
     const nullSourceFetch = adm.from('trivia_questions').select('id', { count: 'exact', head: true }).is('source', null)
         .then(r => ({ src: 'null', count: r.count || 0 }));
 
+    // Review pipeline (trivia_question_reviews). A cold-answer screen ('cold-answer/1')
+    // can only remove a question; a question is servable only after a verified full
+    // review ('human/1') of the revision being served.
+    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const auditPromises = [
-        adm.from('trivia_questions').select('id', { count: 'exact', head: true }).in('source', ['grok-3-mini', 'grok-3', 'cron-generate:grok-3-mini']),
-        adm.from('trivia_questions').select('id', { count: 'exact', head: true }).in('source', ['grok-3-mini', 'grok-3', 'cron-generate:grok-3-mini']).not('last_audited_at', 'is', null),
-        adm.from('trivia_questions').select('id', { count: 'exact', head: true }).eq('audit_verified', true),
-        adm.from('trivia_questions').select('id', { count: 'exact', head: true }).eq('audit_verified', false),
-        adm.from('trivia_quality_audits').select('id', { count: 'exact', head: true }).gte('audited_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
-        adm.from('trivia_quality_audits').select('question_id, audited_at, confidence, reasoning, corrected_answer_text, new_quality_score').eq('verified', false).gte('confidence', 0.7).order('audited_at', { ascending: false }).limit(8),
+        adm.from('trivia_review_queue_v1').select('question_id', { count: 'exact', head: true }),
+        adm.from('trivia_question_reviews').select('id', { count: 'exact', head: true }).eq('prompt_version', 'human/1').eq('verdict', 'verified'),
+        adm.from('trivia_question_reviews').select('id', { count: 'exact', head: true }).eq('prompt_version', 'cold-answer/1').eq('verdict', 'verified'),
+        adm.from('trivia_question_reviews').select('id', { count: 'exact', head: true }).eq('verdict', 'failed'),
+        adm.from('trivia_question_reviews').select('id', { count: 'exact', head: true }).gte('reviewed_at', dayAgo),
+        adm.from('trivia_question_reviews').select('question_id, reviewed_at, confidence, reviewer, model, prompt_version').eq('verdict', 'failed').order('reviewed_at', { ascending: false }).limit(8),
     ];
 
     const phase54Promises = [
@@ -197,12 +204,18 @@ export async function getServerSideProps({ req }) {
     ]);
 
     const audit = {
-        grokTotal: auditResults[0].count || 0,
-        grokAudited: auditResults[1].count || 0,
-        verifiedTrue: auditResults[2].count || 0,
-        verifiedFalse: auditResults[3].count || 0,
-        auditedLast24h: auditResults[4].count || 0,
-        recentFlagged: auditResults[5].data || [],
+        awaitingReview: auditResults[0].count || 0,
+        fullReviewsVerified: auditResults[1].count || 0,
+        screensPassed: auditResults[2].count || 0,
+        reviewsFailed: auditResults[3].count || 0,
+        reviewedLast24h: auditResults[4].count || 0,
+        recentFlagged: (auditResults[5].data || []).map(r => ({
+            question_id: r.question_id,
+            audited_at: r.reviewed_at,
+            confidence: Number(r.confidence) || 0,
+            reasoning: `${r.reviewer}${r.model ? ` (${r.model})` : ''}, ${r.prompt_version}`,
+            corrected_answer_text: null,
+        })),
     };
 
     const healthByCategory = {};
@@ -838,13 +851,13 @@ export default function TriviaPoolDashboard({
 
                         {poolAudit && (
                             <div className={consoleStyles.panel} style={{ padding: 20, marginBottom: 24 }}>
-                                <h3 style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.6)', letterSpacing: 0.5, margin: '0 0 12px 0' }}>FACT-CHECK AUDIT (Track B Only)</h3>
+                                <h3 style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.6)', letterSpacing: 0.5, margin: '0 0 12px 0' }}>QUESTION REVIEW</h3>
                                 <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16, marginBottom: 16 }}>
-                                    <Card title="Grok Questions" value={poolAudit.grokTotal.toLocaleString()} subtitle="Track B total" color="#86daff" />
-                                    <Card title="Audited" value={`${poolAudit.grokAudited.toLocaleString()} / ${poolAudit.grokTotal.toLocaleString()}`} subtitle={`${poolAudit.grokTotal > 0 ? Math.round((poolAudit.grokAudited / poolAudit.grokTotal) * 100) : 0}% reviewed`} color="#bdd0e2" />
-                                    <Card title="Verified" value={poolAudit.verifiedTrue.toLocaleString()} subtitle="quality_score = 9" color="#4ade80" />
-                                    <Card title="Flagged" value={poolAudit.verifiedFalse.toLocaleString()} subtitle="quality_score = 2 (excluded)" color="#ef4444" />
-                                    <Card title="Last 24h" value={poolAudit.auditedLast24h.toLocaleString()} subtitle="reviewed today" color="#86daff" />
+                                    <Card title="Awaiting Review" value={poolAudit.awaitingReview.toLocaleString()} subtitle="written, not yet screened" color="#86daff" />
+                                    <Card title="Full Reviews" value={poolAudit.fullReviewsVerified.toLocaleString()} subtitle="verified; servable" color="#4ade80" />
+                                    <Card title="Screens Passed" value={poolAudit.screensPassed.toLocaleString()} subtitle="cold answer only; not servable" color="#bdd0e2" />
+                                    <Card title="Failed" value={poolAudit.reviewsFailed.toLocaleString()} subtitle="removed from play" color="#ef4444" />
+                                    <Card title="Last 24h" value={poolAudit.reviewedLast24h.toLocaleString()} subtitle="reviews recorded" color="#86daff" />
                                 </div>
                                 {poolAudit.recentFlagged.length > 0 && (
                                     <>
@@ -939,11 +952,12 @@ export default function TriviaPoolDashboard({
                         <div style={{ background: 'rgba(0,212,255,0.08)', border: '1px solid rgba(0,212,255,0.3)', borderRadius: 12, padding: 16, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
                             <div style={{ fontWeight: 600, marginBottom: 6 }}>How The Refill Works</div>
                             <div style={{ lineHeight: 1.6 }}>
-                                Every 4 Hours, The Openclaw Dispatcher Fires <code style={{ background: 'rgba(0,0,0,0.4)', padding: '1px 5px', borderRadius: 3 }}>{'/cron/generate-trivia-questions'}</code> On
-                                The Workers VM. The Handler Picks The Most-Undertarget Bucket, Runs Track A (Deterministic, Free) For Strategy
-                                Categories Or Track B (Grok-3-Mini, ~$0.002 Per Batch) For Fact Categories, And Inserts Directly Into
-                                <code style={{ background: 'rgba(0,0,0,0.4)', padding: '1px 5px', borderRadius: 3, margin: '0 4px' }}>{'trivia_questions'}</code>.
-                                At ~30 Questions Per Tick × 6 Ticks/Day, The Pool Fills In ~5-6 Weeks At Well Under $20 Total Grok Spend.
+                                Once A Day (05:05 UTC) <code style={{ background: 'rgba(0,0,0,0.4)', padding: '1px 5px', borderRadius: 3 }}>{'/api/cron/generate-trivia'}</code> First
+                                Refills The Driest Strategy Cells With Computed Questions: Each Answer Is Re-Solved Exactly By An Independent
+                                Solver And Gets A Verified Full Review, So It Is Servable At Once. It Then Screens The Review Queue With Grok-3
+                                Cold Answers (A Failed Screen Removes A Question; A Passed Screen Does Not Serve It), And Writes New Grok
+                                Fact Questions Only While Fewer Than 300 Are Waiting. A Question Reaches Players Only After A Verified Full
+                                Review Of The Exact Revision Served.
                             </div>
                         </div>
                     </>
