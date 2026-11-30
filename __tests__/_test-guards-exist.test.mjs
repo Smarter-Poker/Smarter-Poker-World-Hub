@@ -1058,6 +1058,8 @@ import './trivia-phase6-poker-truth-and-ux.test.mjs';
 import './trivia-phase7-master-enhancements.test.mjs';
 import './trivia-nightly-autoplay.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
+import './trivia-verified-math-questions.test.mjs';
+import './trivia-no-repeat-policy.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
 import './store-header-art-manifest.test.mjs';
@@ -1127,6 +1129,7 @@ import './usePersistedState.hydration.test.mjs';
 import './training-game-answer-source.test.mjs';
 import './trivia-two-option-questions.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
+import './verification-console-layout.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
