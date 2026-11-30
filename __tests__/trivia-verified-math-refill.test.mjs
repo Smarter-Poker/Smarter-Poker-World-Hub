@@ -25,6 +25,7 @@ import {
 import {
     checkVerifiedQuestion,
     solveIndependently,
+    solveAnswerText,
     icmExact,
     icmByOrders,
     nearestDollarExact,
@@ -69,6 +70,45 @@ test('exact ICM agrees with the float enumeration, and refuses an exact half dol
     assert.equal(nearestDollarExact({ n: 82n, d: 3n }), 27);
 });
 
+// ---------------------------------------------------------------- the MTT hard kinds (short-stack shove)
+
+test('the shove kinds are hard MTT questions whose keys a hand calculation and the solver both reach', () => {
+    // Worked by hand: 500/1,000, 10,000 each, called 40%, win 35% when called.
+    //   0.60 x 11,000 + 0.40 x 0.35 x 20,000 = 6,600 + 2,800 = 9,400 (folding keeps 9,500).
+    const ev = { verify: { kind: 'shove_expected_stack', sb: 500, bb: 1000, stack: 10000, callPct: 40, winPct: 35 } };
+    assert.equal(solveAnswerText(ev), '9,400');
+    // Break-even call rate at 30%: 1,500 / (11,000 - 6,000) = 30% exactly.
+    assert.equal(solveAnswerText({ verify: { kind: 'shove_break_even_call_rate', sb: 500, bb: 1000, stack: 10000, winPct: 30 } }), '30%');
+    // At 35% it is 1,500 / 4,000 = 37.5%: no single nearest percent, so never verifiable.
+    assert.equal(solveAnswerText({ verify: { kind: 'shove_break_even_call_rate', sb: 500, bb: 1000, stack: 10000, winPct: 35 } }), null);
+    // A shove that beats folding at any call rate has no break-even, so no question.
+    assert.equal(solveAnswerText({ verify: { kind: 'shove_break_even_call_rate', sb: 500, bb: 1000, stack: 2000, winPct: 45 } }), null);
+    for (const seed of SEEDS) {
+        const bank = refillBuild(seed, { shove_expected_stack: 60, shove_break_even_call_rate: 60 });
+        assert.ok(bank.length >= 100, `seed ${seed} built ${bank.length}`);
+        for (const q of bank) {
+            const v = q.verify;
+            assert.equal(q.category, 'mtt_situations');
+            assert.equal(q.difficulty, 'hard');
+            const r = checkVerifiedQuestion(q);
+            assert.ok(r.ok, `${v.kind}: ${r.reasons.join(', ')} :: ${q.question}`);
+            const ans = q.options[q.correct_index];
+            if (v.kind === 'shove_expected_stack') {
+                const c = v.callPct / 100; const w = v.winPct / 100;
+                const closed = (1 - c) * (v.stack + v.bb) + c * w * 2 * v.stack;
+                assert.equal(ans, Math.round(closed).toLocaleString('en-US'));
+                assert.notEqual(ans, (v.stack - v.sb).toLocaleString('en-US'), 'the key is never the fold');
+            } else {
+                const w = v.winPct / 100;
+                const closed = (100 * (v.sb + v.bb)) / (v.stack + v.bb - 2 * w * v.stack);
+                assert.equal(ans, `${Math.round(closed)}%`);
+                assert.ok(Math.abs(closed - Math.floor(closed) - 0.5) > 1e-9, 'never an exact half percent');
+                for (const o of q.options) if (o !== ans) assert.ok(Math.abs(parseInt(o, 10) - Math.round(closed)) >= 3, `${o} too close to ${ans}`);
+            }
+        }
+    }
+});
+
 // ---------------------------------------------------------------- the new ICM kinds
 
 const SEEDS = [1, 7, 42, 20261130, 3141592, 99991];
@@ -82,6 +122,7 @@ test('for six seeds, every question of every kind passes the independent solver 
             icm_equal_stacks: 60, icm_winner_take_all: 60, icm_heads_up: 80, icm_flat_tail: 80,
             best_hand: 40, showdown: 25, river_outs: 25, turn_equity: 15, combos: 25, pot_after_action: 20, spr: 10,
             icm: 40, m_ratio: 25, big_blinds: 15, average_stack: 15,
+            shove_expected_stack: 40, shove_break_even_call_rate: 40,
         });
         assert.ok(bank.length >= 500, `seed ${seed} built ${bank.length}`);
         for (const q of bank) {
@@ -174,7 +215,7 @@ const ELIGIBLE = {
     'cash_game_situations/easy': 264, 'cash_game_situations/medium': 258, 'cash_game_situations/hard': 213,
     'gto_theory/medium': 121, 'gto_theory/hard': 149,
     'icm_chip_ev/easy': 3, 'icm_chip_ev/medium': 3, 'icm_chip_ev/hard': 450,
-    'mtt_situations/easy': 170, 'mtt_situations/medium': 419,
+    'mtt_situations/easy': 170, 'mtt_situations/medium': 419, 'mtt_situations/hard': 51,
     'rule_knowledge/easy': 358, 'rule_knowledge/medium': 874, 'rule_knowledge/hard': 437,
 };
 const snapshotCells = () => refillTargets({ demandPerDay: DEMAND, profiles: PROFILES, windowDays: 60, headroom: 1.25 })
@@ -191,7 +232,7 @@ test('targets follow the demand model, the roster mix and a one-game floor', () 
     const floor = refillTargets({ demandPerDay: {}, profiles: PROFILES, windowDays: 60, headroom: 1.25 });
     assert.equal(floor.find((c) => c.category === 'icm_chip_ev' && c.difficulty === 'medium').target, 50, 'one endless game (100 x 0.5)');
     assert.equal(cells.length, refillableCells().length);
-    assert.equal(cells.length, 13, 'every cell a kind can fill (no gto easy, mtt hard or gto_scenarios kind yet)');
+    assert.equal(cells.length, 14, 'every cell a kind can fill (no gto easy or gto_scenarios kind yet)');
 });
 
 test('the plan fills the driest cells first and stays inside its caps', () => {
@@ -199,7 +240,10 @@ test('the plan fills the driest cells first and stays inside its caps', () => {
     assert.equal(plan.total, 300);
     const add = (k) => plan.cells.find((c) => `${c.category}/${c.difficulty}` === k).add;
     assert.equal(add('icm_chip_ev/medium'), 150, 'ICM medium is the driest cell and takes the per-cell cap');
-    assert.ok(add('icm_chip_ev/easy') >= 90, `ICM easy got ${add('icm_chip_ev/easy')}`);
+    assert.ok(add('icm_chip_ev/easy') >= 70, `ICM easy got ${add('icm_chip_ev/easy')}`);
+    // MTT hard (51 of its target, the driest after ICM) is stocked by the shove kinds.
+    assert.ok(add('mtt_situations/hard') >= 50, `MTT hard got ${add('mtt_situations/hard')}`);
+    assert.ok(plan.kinds.shove_expected_stack > 0 && plan.kinds.shove_break_even_call_rate > 0);
     for (const c of plan.cells) assert.ok(c.add <= 150 && c.add <= c.deficit, `${c.category}/${c.difficulty}`);
     // Water-filling: every cell that received questions and is not capped ends at the same fill
     // ratio (to within one question), and no unfilled cell sits below that level.

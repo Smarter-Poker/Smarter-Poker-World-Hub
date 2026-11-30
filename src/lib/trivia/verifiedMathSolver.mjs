@@ -10,7 +10,9 @@
  *   - combos are counted by listing every two-card holding left in the deck,
  *   - ICM is recomputed by enumerating every finishing order (not the Malmuth-Harville
  *     recursion the writer uses),
- *   - pot, SPR, M, big blinds and average-stack arithmetic is redone from the inputs.
+ *   - pot, SPR, M, big blinds and average-stack arithmetic is redone from the inputs,
+ *   - a short-stack shove is valued outcome by outcome in exact integers, and its
+ *     break-even call rate is found by bisection (not the writer's closed form).
  *
  * It runs twice: in __tests__/trivia-verified-math-questions.test.mjs against the shipped bank,
  * and at runtime in pages/api/cron/generate-trivia.js (Phase V) against every question the
@@ -196,12 +198,62 @@ function icmAnswer(v, check) {
     return dollars == null ? null : money(dollars);
 }
 
+// ---------------------------------------------------------------- short-stack shove (re-derived)
+//
+// The spot is valued by listing its three outcomes and weighting each by its probability in
+// exact integer hundredths, not by the writer's closed form:
+//   fold                      -> stack - sb, certain
+//   all in, big blind folds   -> the blinds go to the shover: stack + bb   (weight 100 - call)
+//   all in, called, shover wins  -> both stacks: 2 stack                  (weight call x win)
+//   all in, called, shover loses -> 0                                      (weight call x (100 - win))
+const isPosInt = (x) => Number.isInteger(x) && x > 0;
+function shoveInputsOk(v, needCall) {
+    if (!isPosInt(v.sb) || !isPosInt(v.bb) || !isPosInt(v.stack) || v.sb >= v.bb || v.stack <= v.bb) return false;
+    if (!Number.isInteger(v.winPct) || v.winPct <= 0 || v.winPct >= 100) return false;
+    if (needCall && (!Number.isInteger(v.callPct) || v.callPct <= 0 || v.callPct >= 100)) return false;
+    return true;
+}
+/** Expected final stack of going all in, times 10,000 (BigInt). */
+function shoveValueX10k(v, callPct) {
+    const outcomes = [
+        { weight: BigInt(100 - callPct) * 100n, stack: BigInt(v.stack + v.bb) },
+        { weight: BigInt(callPct) * BigInt(v.winPct), stack: BigInt(2 * v.stack) },
+        { weight: BigInt(callPct) * BigInt(100 - v.winPct), stack: 0n },
+    ];
+    return outcomes.reduce((sum, o) => sum + o.weight * o.stack, 0n);
+}
+function shoveExpectedStack(v) {
+    if (!shoveInputsOk(v, true)) return null;
+    const x = shoveValueX10k(v, v.callPct);
+    if (x % 10000n !== 0n) return null; // the options are whole chips
+    return num(Number(x / 10000n));
+}
+/**
+ * The largest call rate (as an exact fraction of a percent) at which the shove is worth at
+ * least the fold, found by bisection on whole call percentages and then solved exactly on the
+ * bracketing segment, where the shove's value is linear in the call rate.
+ */
+function shoveBreakEvenCallRate(v) {
+    if (!shoveInputsOk(v, false)) return null;
+    const foldX10k = BigInt(v.stack - v.sb) * 10000n;
+    const gap = (c) => shoveValueX10k(v, c) - foldX10k; // decreasing in c while the shove can lose
+    if (gap(0) <= 0n || gap(100) >= 0n) return null; // folding always better, or the shove always is
+    let lo = 0; let hi = 100;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (gap(mid) >= 0n) lo = mid; else hi = mid; }
+    // Between lo and hi the gap is linear: the root is lo + gap(lo) / (gap(lo) - gap(hi)).
+    const gl = gap(lo); const gh = gap(hi);
+    const n = BigInt(lo) * (gl - gh) + gl; const d = gl - gh; // root = n / d percent
+    const rounded = nearestDollarExact({ n, d }); // nearest whole, refusing an exact half
+    return rounded == null ? null : `${rounded}%`;
+}
+
 // ---------------------------------------------------------------- solving
 
 export const INDEPENDENT_SOLVER_KINDS = Object.freeze([
     'best_hand', 'showdown', 'river_outs', 'turn_equity', 'combos', 'icm', 'mdf', 'pot_odds', 'alpha',
     'bluff_share', 'pot_after_action', 'spr', 'm_ratio', 'big_blinds', 'average_stack',
     'icm_equal_stacks', 'icm_winner_take_all', 'icm_heads_up', 'icm_flat_tail',
+    'shove_expected_stack', 'shove_break_even_call_rate',
 ]);
 const KNOWN = new Set(INDEPENDENT_SOLVER_KINDS);
 
@@ -251,6 +303,8 @@ export function solveAnswerText(question) {
         }
         case 'big_blinds': return one(v.stack / v.bb);
         case 'average_stack': return num((v.entrants * v.start) / v.left);
+        case 'shove_expected_stack': return shoveExpectedStack(v);
+        case 'shove_break_even_call_rate': return shoveBreakEvenCallRate(v);
         default: return undefined;
     }
 }
@@ -342,6 +396,11 @@ export function inputsStated(question) {
         case 'm_ratio': return has(`${num(v.sb)}/${num(v.bb)}`) && has(`${num(v.stack)} chips`);
         case 'big_blinds': return has(`/${num(v.bb)}`) && has(`${num(v.stack)} chips`);
         case 'average_stack': return has(`${num(v.entrants)} entrants`) && has(`${num(v.start)} chips`) && has(`${num(v.left)} players remain`);
+        case 'shove_expected_stack': return has(`Blinds are ${num(v.sb)}/${num(v.bb)} with no ante`)
+            && has(`each started the hand with ${num(v.stack)} chips`)
+            && has(`calls ${v.callPct}% of the time`) && has(`you win ${v.winPct}% of the time`);
+        case 'shove_break_even_call_rate': return has(`Blinds are ${num(v.sb)}/${num(v.bb)} with no ante`)
+            && has(`each started the hand with ${num(v.stack)} chips`) && has(`you win ${v.winPct}% of the time`);
         default: return false;
     }
 }

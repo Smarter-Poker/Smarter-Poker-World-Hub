@@ -736,6 +736,92 @@ export function buildAverageStack(rng, slot) {
     }, fmt(avg), shuffle(rng, [...new Set(ds)]), { slot });
 }
 
+// ---------------------------------------------------------------- 9. short-stack shove arithmetic (mtt_situations, hard)
+//
+// One spot, two questions. Folded to the small blind, no ante; hero and the big blind each
+// started the hand with `stack` chips (blinds come out of that). Hero goes all in. The big
+// blind calls `callPct`% of the time; called, hero wins `winPct`% and never ties.
+//   fold:            hero ends with stack - sb
+//   shove, BB folds: hero wins the big blind -> stack + bb
+//   shove, called:   the pot is 2 x stack; hero wins it winPct% of the time
+// Expected stack = (1 - c)(stack + bb) + c w (2 stack), exact in hundredths of a percent.
+// Break-even call rate (shove = fold): c* = (sb + bb) / (stack + bb - 2 w stack).
+
+const SHOVE_STACK_BB = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20];
+
+function shoveSpot(rng) {
+    const [sb, bb] = pick(rng, BLINDS);
+    const stack = bb * pick(rng, SHOVE_STACK_BB);
+    return { sb, bb, stack };
+}
+
+function shoveText({ sb, bb, stack, callPct, winPct }) {
+    return `Blinds are ${fmt(sb)}/${fmt(bb)} with no ante. Everyone folds to you in the small blind, and you and the big blind each started the hand with ${fmt(stack)} chips. You go all in. `
+        + (callPct == null
+            ? `When the big blind calls you win ${winPct}% of the time and never tie.`
+            : `The big blind calls ${callPct}% of the time, and when called you win ${winPct}% of the time and never tie.`);
+}
+
+export function buildShoveExpectedStack(rng, slot) {
+    const { sb, bb, stack } = shoveSpot(rng);
+    const callPct = 5 * (4 + Math.floor(rng() * 11)); // 20..70
+    const winPct = 5 * (5 + Math.floor(rng() * 8)); // 25..60
+    // Exact expected stack, times 10,000.
+    const x10k = (100 - callPct) * 100 * (stack + bb) + callPct * winPct * 2 * stack;
+    if (x10k % 10000 !== 0) return null;
+    const ev = x10k / 10000;
+    const correct = fmt(ev);
+    const question = `${shoveText({ sb, bb, stack, callPct, winPct })} What is your expected stack at the end of the hand?`;
+    if (question.includes(correct) || ev === stack - sb) return null;
+    const c = callPct / 100; const w = winPct / 100;
+    const mistakes = [
+        stack - sb, // the fold
+        c * w * 2 * stack, // no fold equity counted
+        (1 - c) * (stack + bb), // the called branch forgotten
+        (1 - c) * (stack + bb + sb) + c * w * 2 * stack, // own blind counted as winnings
+        (1 - w) * (stack + bb) + w * c * 2 * stack, // call and win rates swapped
+        (1 - c) * (stack + bb) + c * w * (2 * stack - sb), // the pot short by the small blind
+    ].map(Math.round).filter((d) => d > 0 && d !== ev);
+    return finish(rng, {
+        category: 'mtt_situations', subcategory: 'shove_expected_stack', difficulty: 'hard',
+        question,
+        explanation: `If the big blind folds (${100 - callPct}%) you win the big blind and have ${fmt(stack + bb)}. If called (${callPct}%) the pot is ${fmt(2 * stack)} and you win it ${winPct}% of the time. Expected stack = ${(1 - c).toFixed(2)} x ${fmt(stack + bb)} + ${c.toFixed(2)} x ${w.toFixed(2)} x ${fmt(2 * stack)} = ${correct}, against ${fmt(stack - sb)} for folding.`,
+        verify: { kind: 'shove_expected_stack', sb, bb, stack, callPct, winPct },
+    }, correct, shuffle(rng, [...new Set(mistakes.map(fmt))]), { slot });
+}
+
+export function buildShoveBreakEvenCallRate(rng, slot) {
+    const { sb, bb, stack } = shoveSpot(rng);
+    const winPct = 5 * (5 + Math.floor(rng() * 5)); // 25..45
+    // c* as a percentage = 10,000 (sb + bb) / (100 (stack + bb) - 2 stack winPct)
+    const num = 10000 * (sb + bb);
+    const den = 100 * (stack + bb) - 2 * stack * winPct;
+    if (!(den > 0) || num >= 100 * den) return null; // the shove beats folding at any call rate
+    const twice = 2 * num;
+    if (twice % den === 0 && (twice / den) % 2 === 1) return null; // exactly half way: no single nearest percent
+    const pctExact = num / den;
+    const nearest = Math.round(pctExact);
+    if (nearest < 3 || nearest > 97) return null;
+    const correct = `${nearest}%`;
+    const question = `${shoveText({ sb, bb, stack, callPct: null, winPct })} To the nearest whole percent, what is the highest calling frequency for the big blind at which going all in is still at least as good as folding?`;
+    if (question.includes(correct)) return null;
+    const w = winPct / 100;
+    const mistakes = [
+        (100 * bb) / (stack + bb - 2 * w * stack), // only the big blind counted as the gain
+        (100 * (sb + bb)) / (stack + bb), // the called branch treated as a total loss
+        100 - pctExact, // the fold rate given instead of the call rate
+        (100 * (sb + bb)) / (stack - 2 * w * stack), // the big blind left out of the fold branch
+        winPct, // the win rate
+        nearest + 5, nearest - 5,
+    ].map(Math.round).filter((d) => d >= 1 && d <= 99 && Math.abs(d - nearest) >= 3);
+    return finish(rng, {
+        category: 'mtt_situations', subcategory: 'shove_break_even_call_rate', difficulty: 'hard',
+        question,
+        explanation: `Folding leaves ${fmt(stack - sb)}. Going all in returns ${fmt(stack + bb)} when the big blind folds and wins the ${fmt(2 * stack)} pot ${winPct}% of the time when called. Setting (1 - c) x ${fmt(stack + bb)} + c x ${w.toFixed(2)} x ${fmt(2 * stack)} = ${fmt(stack - sb)} gives c = ${fmt(sb + bb)} / ${fmt(stack + bb - 2 * w * stack)} = ${pctExact.toFixed(2)}%, so about ${correct}.`,
+        verify: { kind: 'shove_break_even_call_rate', sb, bb, stack, winPct },
+    }, correct, shuffle(rng, [...new Set(mistakes.map((d) => `${d}%`))]), { slot });
+}
+
 // ---------------------------------------------------------------- the bank
 
 /**
@@ -753,7 +839,8 @@ export function buildVerifiedMathBank({
     const t = {
         best_hand: 450, showdown: 300, river_outs: 300, turn_equity: 150, combos: 220,
         pot_after_action: 200, spr: 60, icm: 450, m_ratio: 250, big_blinds: 120, average_stack: 120,
-        icm_equal_stacks: 0, icm_winner_take_all: 0, icm_heads_up: 0, icm_flat_tail: 0, ...targets,
+        icm_equal_stacks: 0, icm_winner_take_all: 0, icm_heads_up: 0, icm_flat_tail: 0,
+        shove_expected_stack: 0, shove_break_even_call_rate: 0, ...targets,
     };
     const rng = makeRng(seed);
     const bank = []; const seen = new Set();
@@ -790,6 +877,8 @@ export function buildVerifiedMathBank({
     run(t.m_ratio, (s) => buildMRatio(rng, s), 'm_ratio');
     run(t.big_blinds, (s) => buildBigBlinds(rng, s), 'big_blinds');
     run(t.average_stack, (s) => buildAverageStack(rng, s), 'average_stack');
+    run(t.shove_expected_stack, (s) => buildShoveExpectedStack(rng, s), 'shove_expected_stack');
+    run(t.shove_break_even_call_rate, (s) => buildShoveBreakEvenCallRate(rng, s), 'shove_break_even_call_rate');
     if (includeBetTheory) for (const q of buildBetTheory(rng)) add(q);
     return bank;
 }
@@ -821,6 +910,8 @@ export const VERIFIED_MATH_KIND_CELLS = Object.freeze({
     m_ratio: { category: 'mtt_situations', shares: { medium: 1 } },
     big_blinds: { category: 'mtt_situations', shares: { easy: 1 } },
     average_stack: { category: 'mtt_situations', shares: { medium: 1 } },
+    shove_expected_stack: { category: 'mtt_situations', shares: { hard: 1 } },
+    shove_break_even_call_rate: { category: 'mtt_situations', shares: { hard: 1 } },
 });
 
 export const REFILL_DIFFICULTIES = Object.freeze(['easy', 'medium', 'hard']);
