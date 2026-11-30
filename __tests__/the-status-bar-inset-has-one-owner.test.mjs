@@ -83,11 +83,12 @@ test('the header still owns its own top inset', () => {
   assert.match(header, /\.approved-global-header__clearance\s*\{[^}]*height:\s*calc\(var\(--approved-header-safe-top\) \+ var\(--approved-header-surface-height\)\)/);
   assert.match(
     header,
-    /\.approved-global-header\s*\{[^}]*padding-top\s*:\s*var\(--approved-header-safe-top\)/,
+    /\.approved-global-header\s*\{[^}]*padding-top\s*:\s*env\(safe-area-inset-top, 0px\)/,
     '.approved-global-header no longer applies the top inset; with the body ' +
       'rule gone, nothing would keep the header clear of the status bar'
   );
   assert.match(header, /--approved-header-safe-top:\s*max\(env\(safe-area-inset-top, 0px\), 24px\)/);
+  assert.match(header, /\.approved-global-header\s*\{\s*padding-top:\s*max\(env\(safe-area-inset-top, 0px\), 24px\)/);
   const skin = code(read('src/components/ui/approvedHeaderSkin.js'));
   assert.doesNotMatch(skin, /safe-area-inset-top/, 'the inner surface must not add the outer header inset again');
 });

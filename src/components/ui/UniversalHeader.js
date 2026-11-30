@@ -1635,7 +1635,7 @@ export default function UniversalHeader({
                     z-index: 10050;
                     width: 100%;
                     box-sizing: border-box;
-                    padding-top: var(--approved-header-safe-top);
+                    padding-top: env(safe-area-inset-top, 0px);
                     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
                     overflow: hidden;
                     background: #000000;
@@ -1656,7 +1656,7 @@ export default function UniversalHeader({
                     .approved-global-header__clearance {
                         --approved-header-safe-top: max(env(safe-area-inset-top, 0px), 24px);
                     }
-                    .approved-global-header { padding-top: var(--approved-header-safe-top); }
+                    .approved-global-header { padding-top: max(env(safe-area-inset-top, 0px), 24px); }
                 }
             `,
         }}
