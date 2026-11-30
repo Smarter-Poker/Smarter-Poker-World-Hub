@@ -157,9 +157,10 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         self.assertEqual(reason, "room_name_identity_mismatch")
 
     @staticmethod
-    def _pa_place_page(name: str, state: str, city: str) -> str:
+    def _pa_place_page(name: str, state: str, city: str, street: str = "") -> str:
         entity = {"@type": "Casino", "name": name,
-                  "address": {"addressRegion": state, "addressLocality": city}}
+                  "address": {"addressRegion": state, "addressLocality": city,
+                              "streetAddress": street}}
         return (f"<html><head><title>{name} {city}, {state} Poker Tournaments</title></head>"
                 f"<body><h1>{name}</h1><script type=\"application/ld+json\">{json.dumps(entity)}"
                 "</script></body></html>")
@@ -188,6 +189,17 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         self.assertEqual(
             "venue_name_has_no_identity_tokens",
             DAEMON.pokeratlas_room_page_identity(page, "The Casino", "FL", city="Dania")[2])
+
+    def test_a_renamed_room_at_the_same_address_is_accepted_and_another_is_not(self):
+        # SA Poker Club is listed on PokerAtlas as SA Card House, same street
+        # address and phone (13400 San Pedro Avenue), checked 2026-11-29.
+        page = self._pa_place_page("SA Card House", "TX", "San Antonio", "13400 San Pedro Avenue")
+        self.assertTrue(DAEMON.pokeratlas_room_page_identity(
+            page, "SA Poker Club", "TX", city="San Antonio", configured=True,
+            street_address="13400 San Pedro Avenue")[0])
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            page, "SA Poker Club", "TX", city="San Antonio", configured=True,
+            street_address="7616 Culebra Rd., Suite 117")[0])
 
     def test_place_never_admits_another_city_or_a_contradicting_name(self):
         # Gray Wolf Peak Casino's stored URL points at a room in Eureka.

@@ -2957,6 +2957,12 @@ def _place_tokens(place: str) -> set:
     return {w for w in re.sub(r"[^a-z0-9 ]", " ", text).split() if w}
 
 
+def street_number(address: str) -> str:
+    """The leading house number of a street address ("13400 San Pedro Ave" -> "13400")."""
+    match = re.match(r"\s*(\d{1,6})\b", str(address or ""))
+    return match.group(1) if match else ""
+
+
 def same_city(expected: str, candidate: str) -> bool:
     """True when one city's words contain the other's ("Dania" / "Dania Beach")."""
     mine, theirs = _place_tokens(expected), _place_tokens(candidate)
@@ -2997,7 +3003,8 @@ def event_source_states(text: str) -> set[str]:
 
 
 def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str,
-                                  city: str = "", configured: bool = False) -> tuple:
+                                  city: str = "", configured: bool = False,
+                                  street_address: str = "") -> tuple:
     """Return ``(matches, external_origins, reason)`` for a PA room page.
 
     A matching state and one generic word are not enough.  That legacy rule
@@ -3063,12 +3070,18 @@ def pokeratlas_room_page_identity(html_text: str, venue_name: str, state: str,
                 matching_state_names.append(candidate_name)
             locality = str(address.get("addressLocality") or "").strip()
             if locality:
-                matching_state_cities.append(locality)
+                matching_state_cities.append(
+                    (locality, street_number(str(address.get("streetAddress") or ""))))
 
     if not matching_state_names:
         return False, list(dict.fromkeys(external_origins)), "json_ld_state_or_name_missing"
 
-    if configured and city and any(same_city(city, locality) for locality in matching_state_cities):
+    my_number = street_number(street_address)
+    same_place = any(
+        same_city(city, locality) and not (my_number and number and my_number != number)
+        for locality, number in matching_state_cities
+    )
+    if configured and city and same_place:
         # Place alone cannot tell two rooms in one city apart (Rivers and
         # Harrah's, Philadelphia), so the names must not contradict: either
         # the room's name has no distinctive word at all, or one of its words
@@ -3329,6 +3342,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
 
             identity_ok, external_origins, identity_reason = pokeratlas_room_page_identity(
                 html, name, state, city=str(venue.get("city") or ""), configured=configured,
+                street_address=str(venue.get("address") or ""),
             )
             if not identity_ok:
                 if configured:
@@ -3816,7 +3830,7 @@ def persist_unresolvable_sources(chunk_results: list) -> int:
 # ── Load venues ───────────────────────────────────────────────────────────────
 def load_venues(batch_num: int = 0) -> list | None:
     params=(
-        "?select=id,name,state,city,venue_type,website,poker_atlas_url,"
+        "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
@@ -3841,7 +3855,7 @@ def load_venues(batch_num: int = 0) -> list | None:
     # PostgREST querystring ("+" decodes to a space → HTTP 400).
     cutoff = (datetime.now(timezone.utc) - timedelta(days=RETRY_UNPROVEN_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     retry_params=(
-        "?select=id,name,state,city,venue_type,website,poker_atlas_url,"
+        "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
@@ -3879,7 +3893,7 @@ def load_venues(batch_num: int = 0) -> list | None:
 def load_missing_venues(venue_ids: list = None) -> list | None:
     """Load venues that have NO tournament data yet. Ignores has_tournaments filter."""
     params=(
-        "?select=id,name,state,city,venue_type,website,poker_atlas_url,"
+        "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
         "pokeratlas_url,pokeratlas_slug,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
