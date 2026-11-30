@@ -552,12 +552,32 @@ def runtime_output(root, max_bytes=RUNTIME_LOG_MAX_BYTES,
             raise RuntimeFault('runtime_log_unavailable')
 
 
+def report(message):
+    """Write one runner diagnostic to file descriptor 2.
+
+    runtime_output() points descriptor 2 at runtime.log. ``print(...,
+    file=sys.stderr)`` only reaches it while sys.stderr is the real stream:
+    under pytest's capture (or any replaced sys.stderr) the fault code never
+    reached the log, so a runner failure could be invisible in it.
+    """
+    line = (str(message) + '\n').encode('utf-8', 'replace')
+    try:
+        sys.stderr.flush()
+    except (AttributeError, OSError, ValueError):
+        pass
+    try:
+        while line:
+            line = line[os.write(2, line):]
+    except OSError:
+        pass
+
+
 def run(root):
     try:
         with runtime_output(root) as output:
             return run_logged(root, output.maintain)
     except (OSError, RuntimeFault):
-        print('runtime_log_unavailable', file=sys.stderr, flush=True)
+        report('runtime_log_unavailable')
         return 1
 
 
@@ -567,7 +587,7 @@ def deliver_resolution(root):
     try:
         flush_outbox(root)
     except RuntimeFault as error:
-        print(str(error), file=sys.stderr, flush=True)
+        report(str(error))
         return False
     return True
 
@@ -593,7 +613,7 @@ def run_logged(root, log_maintenance=None):
             try:
                 flush_outbox(root)
             except RuntimeFault as error:
-                print(str(error), file=sys.stderr, flush=True)
+                report(str(error))
             files, _ = COMPONENTS[component]
             argv = [config['python'], str(release / files[0])]
             if component == 'series':
@@ -616,8 +636,8 @@ def run_logged(root, log_maintenance=None):
         try:
             flush_outbox(root)
         except RuntimeFault as error:
-            print(str(error), file=sys.stderr, flush=True)
-        print(code, file=sys.stderr, flush=True)
+            report(str(error))
+        report(code)
         return 1
 
 

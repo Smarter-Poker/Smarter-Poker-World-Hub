@@ -2570,5 +2570,24 @@ class CollectorRootCauseTests(unittest.TestCase):
         self.assertEqual(len(sweeps), 5)
 
 
+
+class TestNamespaceHoldsOnlyTestsTests(unittest.TestCase):
+    """L6, 2026-11-29: scripts/test_venue.py and scripts/test_pa_parser.py were
+    live-scrape probes named like tests, so a plain ``pytest scripts/`` started
+    a stealth browser against PokerAtlas. A probe now lives under probe_*."""
+
+    def test_every_scripts_test_file_defines_tests(self):
+        scripts = Path(__file__).resolve().parent
+        offenders = []
+        for path in sorted(scripts.glob("test_*.py")):
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            if "def test_" not in text and "TestCase" not in text:
+                offenders.append(path.name)
+        self.assertEqual(offenders, [])
+        for probe in ("probe_pokeratlas_venue_status.py", "probe_pokeratlas_schedule_parser.py"):
+            text = (scripts / probe).read_text(encoding="utf-8")
+            self.assertIn('if __name__ == "__main__":', text)
+
+
 if __name__ == "__main__":
     unittest.main()
