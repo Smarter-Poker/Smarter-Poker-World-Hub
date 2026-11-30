@@ -386,7 +386,8 @@ test('tour section controls and stop cards keep complete keyboard semantics', ()
  * ------------------------------------------------------------------ */
 
 test('every legacy discovery slug still redirects and keeps its query string', () => {
-  assert.match(pnmTab, /const canonicalSlug = normalizeRouteSlug\(requestedSlug\) \|\| 'venues'/);
+  // An unknown slug is a 404 (2026-11-30), not a permanent redirect to /venues.
+  assert.match(pnmTab, /const canonicalSlug = normalizeRouteSlug\(requestedSlug\);\s*if \(!canonicalSlug\) return \{ notFound: true \};/);
   assert.match(pnmTab, /if \(requestedSlug !== canonicalSlug\)/);
   assert.match(pnmTab, /const search = new URLSearchParams\(\)/);
   assert.match(pnmTab, /permanent: true/);

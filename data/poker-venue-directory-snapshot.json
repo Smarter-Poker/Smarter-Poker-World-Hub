@@ -531,6 +531,61 @@
       }
     },
     {
+      "id": 3109,
+      "name": "Grand Victoria Casino",
+      "slug": "grand-victoria-casino",
+      "pokeratlas_slug": "grand-victoria-elgin",
+      "venue_type": "casino",
+      "address": "250 South Grove Avenue",
+      "city": "Elgin",
+      "state": "IL",
+      "country": "US",
+      "zip": null,
+      "latitude": 42.03235,
+      "longitude": -88.27987,
+      "lat": null,
+      "lng": null,
+      "phone": "(847) 468-7000",
+      "website": null,
+      "profile_photo_url": null,
+      "cover_photo_url": null,
+      "logo_url": null,
+      "tagline": null,
+      "about": null,
+      "games_offered": [
+        "NLH"
+      ],
+      "stakes_cash": [
+        "$1/$2"
+      ],
+      "poker_tables": null,
+      "trust_score": 70,
+      "is_featured": false,
+      "has_tournaments": true,
+      "hours": null,
+      "hours_weekday": "24/7",
+      "hours_weekend": null,
+      "timezone": "America/Chicago",
+      "data_quality": "unverified",
+      "scrape_status": "complete",
+      "scrape_source": "pokeratlas",
+      "source": null,
+      "last_scraped": "2026-08-14T07:31:20.717+00:00",
+      "last_scraped_at": "2026-11-30T02:36:33.619949+00:00",
+      "last_verified_at": null,
+      "location_integrity_revision": "2026-11-29T20:19:02.686609+00:00",
+      "is_claimed": false,
+      "follower_count": 0,
+      "social_links": {},
+      "is_active": true,
+      "is_suppressed": false,
+      "location_quality": {
+        "status": "verified",
+        "mappable": true,
+        "reason": "state_coordinate_match"
+      }
+    },
+    {
       "id": 2813,
       "name": "Concord Casino",
       "slug": "concord-casino",
@@ -938,7 +993,7 @@
       "slug": "graton-resort-and-casino",
       "pokeratlas_slug": "graton-resort-and-casino-rohnert-park",
       "venue_type": "casino",
-      "address": "3355 Las Vegas Blvd. South",
+      "address": null,
       "city": "Rohnert Park",
       "state": "CA",
       "country": "US",
@@ -947,7 +1002,7 @@
       "longitude": -115.1683189,
       "lat": null,
       "lng": null,
-      "phone": "(702) 414-7657",
+      "phone": null,
       "website": "https://www.gratonresortcasino.com",
       "profile_photo_url": "https://www.gratonresortcasino.com/wp-content/uploads/2020/11/cropped-New_Graton-Logo_Horizontal_Full-Color_ONWHITE-e1606155771841-1-180x180.png",
       "cover_photo_url": null,
@@ -988,6 +1043,14 @@
         "status": "conflict",
         "mappable": false,
         "reason": "state_coordinate_conflict"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -1629,7 +1692,7 @@
       "slug": "harrahs-philadelphia",
       "pokeratlas_slug": null,
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Chester",
       "state": "PA",
       "country": "US",
@@ -1638,7 +1701,7 @@
       "longitude": -75.7652424,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.caesars.com/harrahs-philly",
       "profile_photo_url": "https://pokeratlas-images-production.s3.amazonaws.com/venues/images/ZR7SphwmnAyTm9E",
       "cover_photo_url": null,
@@ -1678,6 +1741,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -3130,7 +3201,7 @@
       "slug": "atlantis-casino-resort",
       "pokeratlas_slug": "atlantis-casino-resort-las-vegas",
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Las Vegas",
       "state": "NV",
       "country": "US",
@@ -3139,7 +3210,7 @@
       "longitude": -115.1671655,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.atlantiscasino.com",
       "profile_photo_url": "https://d18slle4wlf9ku.cloudfront.net/atlantiscasino.com-1116647142/cms/cache/v2/66ecb7b5d044e.jpg/1200x630/fit/80/1bed222ca6b6375ab775b3c2775f275c.jpg",
       "cover_photo_url": null,
@@ -3182,6 +3253,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -3529,7 +3608,7 @@
       "longitude": -84.60241,
       "lat": null,
       "lng": null,
-      "phone": "(888) 422-9645 ext. 6312",
+      "phone": "(888) 422-9645",
       "website": "http://www.baymillscasinos.com/index.php/casino/table-games/153-poker-room",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -4460,7 +4539,7 @@
       "slug": "burton-eagles-poker-room",
       "pokeratlas_slug": "burton-eagles-poker-room-burton",
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Burton",
       "state": "MI",
       "country": "US",
@@ -4469,7 +4548,7 @@
       "longitude": -83.6335032,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.facebook.com/burtoneaglespokerroom",
       "profile_photo_url": "https://static.xx.fbcdn.net/rsrc.php/y1/r/ay1hV6OlegS.ico",
       "cover_photo_url": null,
@@ -4509,6 +4588,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -4526,7 +4613,7 @@
       "longitude": -112.5064407,
       "lat": null,
       "lng": null,
-      "phone": "8907300127",
+      "phone": null,
       "website": "https://www.pokeratlas.com/poker-room/butte-rats-poker",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -5018,7 +5105,7 @@
       "slug": "caesars-republic-lake-tahoe",
       "pokeratlas_slug": null,
       "venue_type": "poker_club",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Las Vegas",
       "state": "NV",
       "country": "US",
@@ -5027,7 +5114,7 @@
       "longitude": -115.1671655,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.caesars.com/caesars-republic-lake-tahoe",
       "profile_photo_url": "https://pokeratlas-images-production.s3.amazonaws.com/venues/images/ZR7SphwmnAyTm9E",
       "cover_photo_url": null,
@@ -5069,6 +5156,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -5965,7 +6060,7 @@
       "slug": "celebrity-card-club-odessa",
       "pokeratlas_slug": "celebrity-card-club-odessa",
       "venue_type": "poker_club",
-      "address": "4803 Plaza Blvd., Suite 202",
+      "address": null,
       "city": "Odessa",
       "state": "TX",
       "country": "US",
@@ -5974,7 +6069,7 @@
       "longitude": -102.337444,
       "lat": null,
       "lng": null,
-      "phone": "(432) 614-6178",
+      "phone": null,
       "website": "https://www.facebook.com/OdessaCCC/",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -6013,6 +6108,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -6085,7 +6188,7 @@
       "longitude": -96.8284408,
       "lat": null,
       "lng": null,
-      "phone": "(469) 240-3444 ext. 1",
+      "phone": "(469) 240-3444",
       "website": "https://championsdallas.com/",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -6355,7 +6458,7 @@
       "longitude": -94.4354,
       "lat": null,
       "lng": null,
-      "phone": "(918) 436-7761 ext. 2223",
+      "phone": "(918) 436-7761",
       "website": "http://www.choctawcasinos.com/",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -6745,7 +6848,7 @@
       "longitude": -92.8123,
       "lat": null,
       "lng": null,
-      "phone": "(337) 738-1370 ext. 7336",
+      "phone": "(337) 738-1370",
       "website": "https://www.coushattacasinoresort.com/gaming/poker/",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -7004,60 +7107,6 @@
       }
     },
     {
-      "id": 3485,
-      "name": "DANIEL BEKAVAC",
-      "slug": null,
-      "pokeratlas_slug": null,
-      "venue_type": "poker_room",
-      "address": null,
-      "city": "Oak Lawn",
-      "state": "IL",
-      "country": "US",
-      "zip": null,
-      "latitude": null,
-      "longitude": null,
-      "lat": null,
-      "lng": null,
-      "phone": null,
-      "website": null,
-      "profile_photo_url": null,
-      "cover_photo_url": null,
-      "logo_url": null,
-      "tagline": null,
-      "about": null,
-      "games_offered": [
-        "NLH",
-        "PLO"
-      ],
-      "stakes_cash": null,
-      "poker_tables": 5,
-      "trust_score": 4,
-      "is_featured": false,
-      "has_tournaments": false,
-      "hours": null,
-      "hours_weekday": null,
-      "hours_weekend": null,
-      "timezone": null,
-      "data_quality": "unverified",
-      "scrape_status": "pending",
-      "scrape_source": "pending",
-      "source": "self_registration",
-      "last_scraped": null,
-      "last_scraped_at": null,
-      "last_verified_at": null,
-      "location_integrity_revision": "2026-08-30T08:10:45.304148+00:00",
-      "is_claimed": true,
-      "follower_count": 0,
-      "social_links": {},
-      "is_active": true,
-      "is_suppressed": false,
-      "location_quality": {
-        "status": "missing",
-        "mappable": false,
-        "reason": "coordinates_missing"
-      }
-    },
-    {
       "id": 3402,
       "name": "Daytona Racing & Card Club",
       "slug": "daytona-racing-and-card-club",
@@ -7179,7 +7228,7 @@
       "longitude": -82.62838,
       "lat": null,
       "lng": null,
-      "phone": "(727) 812-3339 ext. 216",
+      "phone": "(727) 812-3339",
       "website": "http://www.derbylanepoker.com/",
       "profile_photo_url": "https://static.wixstatic.com/media/fcfaf6_5e9474ffa0c7471fa074838ae2b96b54~mv2.png",
       "cover_photo_url": null,
@@ -7734,7 +7783,7 @@
       "longitude": -85.8743,
       "lat": null,
       "lng": null,
-      "phone": "(850) 234-3943 ext. 180",
+      "phone": "(850) 234-3943",
       "website": "http://www.goebro.com/poker.html",
       "profile_photo_url": "http://www.goebro.com/favicon.ico",
       "cover_photo_url": null,
@@ -8432,7 +8481,7 @@
       "slug": "four-winds-new-buffalo",
       "pokeratlas_slug": null,
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "New Buffalo",
       "state": "MI",
       "country": "US",
@@ -8441,7 +8490,7 @@
       "longitude": -86.7085503,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.fourwindscasino.com",
       "profile_photo_url": "https://fourwindscasino.com/wp-content/uploads/2022/08/newbuffalo2mob_002.jpg",
       "cover_photo_url": null,
@@ -8481,6 +8530,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -8601,7 +8658,7 @@
       "slug": "gs-charity-poker",
       "pokeratlas_slug": "gs-charity-poker-shelby-township",
       "venue_type": "casino",
-      "address": "48550 Van Dyke Ave.",
+      "address": null,
       "city": "Shelby Township",
       "state": "MI",
       "country": "US",
@@ -8610,7 +8667,7 @@
       "longitude": -83.0326347,
       "lat": null,
       "lng": null,
-      "phone": "(810) 246-0089",
+      "phone": null,
       "website": null,
       "profile_photo_url": "https://pokeratlas-images-production.s3.amazonaws.com/venues/images/_jkj27U9za6rk-6H25ONUw",
       "cover_photo_url": null,
@@ -8649,6 +8706,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -9117,7 +9182,7 @@
       "longitude": -97.059843,
       "lat": null,
       "lng": null,
-      "phone": "(405) 964-7263 ext. 8215",
+      "phone": "(405) 964-7263",
       "website": "http://www.grandresortok.com/",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -9889,7 +9954,7 @@
       "slug": "high-mountain-poker",
       "pokeratlas_slug": "high-mountain-poker-eugene",
       "venue_type": "poker_club",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Eugene",
       "state": "OR",
       "country": "US",
@@ -9898,7 +9963,7 @@
       "longitude": -123.0970402,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://highmountainpoker.com",
       "profile_photo_url": "https://d28f3w0x9i80nq.cloudfront.net/restaurantImages/ddba6313-29cc-47e0-9be3-10e86708e82c/HMPtransparent_Logo.png",
       "cover_photo_url": null,
@@ -9937,6 +10002,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -12417,7 +12490,7 @@
       "slug": "legends-poker-place-of-metamora",
       "pokeratlas_slug": "legends-poker-place-of-metamora-las-vegas",
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Las Vegas",
       "state": "MI",
       "country": "US",
@@ -12426,7 +12499,7 @@
       "longitude": -83.7704306,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.facebook.com/legendspokerplace",
       "profile_photo_url": "https://static.xx.fbcdn.net/rsrc.php/y1/r/ay1hV6OlegS.ico",
       "cover_photo_url": null,
@@ -12469,6 +12542,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -13532,7 +13613,7 @@
       "slug": "meadows-casino",
       "pokeratlas_slug": "meadows-casino-washington",
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Washington",
       "state": "PA",
       "country": "US",
@@ -13541,7 +13622,7 @@
       "longitude": -80.2361,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.hollywoodmeadows.com",
       "profile_photo_url": "https://www.hollywoodmeadows.com/-/media/f7db16d513ef44e496a59a22e8f42025.svg",
       "cover_photo_url": null,
@@ -13581,6 +13662,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -13589,7 +13678,7 @@
       "slug": "medford-social-club-poker-room",
       "pokeratlas_slug": "medford-social-club-poker-room-medford",
       "venue_type": "poker_club",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Medford",
       "state": "OR",
       "country": "US",
@@ -13598,7 +13687,7 @@
       "longitude": -122.8718605,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://medfordsocialclub.com",
       "profile_photo_url": "https://pokeratlas-images-production.s3.amazonaws.com/venues/images/ZR7SphwmnAyTm9E",
       "cover_photo_url": null,
@@ -13637,6 +13726,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -13932,7 +14029,7 @@
       "longitude": -75.81236,
       "lat": null,
       "lng": null,
-      "phone": "(570) 831-2100 ext. 4410",
+      "phone": "(570) 831-2100",
       "website": "https://moheganpa.com/playing/table-games/poker.html",
       "profile_photo_url": "https://moheganpa.com/content/dam/poconodowns/favicon.ico",
       "cover_photo_url": null,
@@ -14317,7 +14414,7 @@
       "slug": "mr-bs-poker-room-utica",
       "pokeratlas_slug": "mr-bs-poker-room-utica",
       "venue_type": "poker_club",
-      "address": "48550 Van Dyke Ave.",
+      "address": null,
       "city": "Utica",
       "state": "MI",
       "country": "US",
@@ -14326,7 +14423,7 @@
       "longitude": -83.0326347,
       "lat": null,
       "lng": null,
-      "phone": "(810) 246-0089",
+      "phone": null,
       "website": "https://www.pokeratlas.com/poker-room/mr-bs-poker-room-utica",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -14365,6 +14462,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -15207,7 +15312,7 @@
       "longitude": -82.48016,
       "lat": null,
       "lng": null,
-      "phone": "(941) 355-7744 ext. 1001",
+      "phone": "(941) 355-7744",
       "website": "https://betatjacks.com/",
       "profile_photo_url": "https://betatjacks.com/wp-content/uploads/2026/01/cropped-OEJ_5CHIP.png",
       "cover_photo_url": null,
@@ -18724,7 +18829,7 @@
       "slug": "sandia-resort-casino",
       "pokeratlas_slug": "sandia-resort-casino-albuquerque",
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Albuquerque",
       "state": "NM",
       "country": "US",
@@ -18733,7 +18838,7 @@
       "longitude": -106.5669702,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.sandiacasino.com",
       "profile_photo_url": "https://www.sandiacasino.com/wp-content/themes/sandia-casino-resort/images/favicon.ico",
       "cover_photo_url": null,
@@ -18773,6 +18878,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -19313,7 +19426,7 @@
       "slug": "pa-shooters-poker-room",
       "pokeratlas_slug": "shooters-poker-room-billings",
       "venue_type": "poker_club",
-      "address": "45 Front St.",
+      "address": null,
       "city": "Billings",
       "state": "MT",
       "country": "US",
@@ -19322,7 +19435,7 @@
       "longitude": -115.0586132,
       "lat": null,
       "lng": null,
-      "phone": "(406) 270-4525",
+      "phone": null,
       "website": "https://www.facebook.com/shooterspokerroom",
       "profile_photo_url": "https://static.xx.fbcdn.net/rsrc.php/y1/r/ay1hV6OlegS.ico",
       "cover_photo_url": null,
@@ -19362,6 +19475,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -19599,7 +19720,7 @@
       "longitude": -115.00853,
       "lat": null,
       "lng": null,
-      "phone": "(702) 565-9116 ext. 209",
+      "phone": "(702) 565-9116",
       "website": "https://www.skylinehotelandcasino.com/",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -20423,7 +20544,7 @@
       "longitude": -116.83,
       "lat": null,
       "lng": null,
-      "phone": "(619) 445-6002 ext. 1138",
+      "phone": "(619) 445-6002",
       "website": "https://www.sycuan.com/",
       "profile_photo_url": "https://www.sycuan.com/wp-content/themes/Sycuan/images/logo.png",
       "cover_photo_url": null,
@@ -21982,7 +22103,7 @@
       "longitude": -96.6930109,
       "lat": null,
       "lng": null,
-      "phone": "8907300127",
+      "phone": null,
       "website": "https://www.therosesocial.com/",
       "profile_photo_url": null,
       "cover_photo_url": null,
@@ -22253,7 +22374,7 @@
       "slug": "the-venetian-resort",
       "pokeratlas_slug": "the-venetian-resort-las-vegas",
       "venue_type": "casino",
-      "address": "3355 Las Vegas Blvd. South",
+      "address": null,
       "city": "Las Vegas",
       "state": "NV",
       "country": "US",
@@ -22296,6 +22417,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_shared_across_cities"
       }
     },
     {
@@ -23923,7 +24052,7 @@
       "slug": "deadwood-mountain-grand",
       "pokeratlas_slug": "deadwood-mountain-grand-deadwood",
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Deadwood",
       "state": "SD",
       "country": "US",
@@ -23932,7 +24061,7 @@
       "longitude": -103.7271,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.deadwoodmountaingrand.com",
       "profile_photo_url": "https://deadwoodmountaingrand.com/wp-content/uploads/2020/01/logo-deadwood-transparent-2.png",
       "cover_photo_url": null,
@@ -23971,6 +24100,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -24317,7 +24454,7 @@
       "slug": "seneca-allegany",
       "pokeratlas_slug": null,
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Salamanca",
       "state": "NY",
       "country": "US",
@@ -24326,7 +24463,7 @@
       "longitude": -78.753711,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.senecaalleganycasino.com",
       "profile_photo_url": "//senecaalleganycasino.com",
       "cover_photo_url": null,
@@ -24365,6 +24502,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -24429,7 +24574,7 @@
       "slug": "ocala-poker",
       "pokeratlas_slug": null,
       "venue_type": "poker_club",
-      "address": "3355 Las Vegas Blvd. South",
+      "address": null,
       "city": "Ocala",
       "state": "FL",
       "country": "US",
@@ -24438,7 +24583,7 @@
       "longitude": -82.1401,
       "lat": null,
       "lng": null,
-      "phone": "(702) 414-7657",
+      "phone": null,
       "website": "https://www.ocalapoker.com",
       "profile_photo_url": "https://pokeratlas-images-production.s3.amazonaws.com/venues/images/tvDnfFSLM6zqb89CCA6oTA",
       "cover_photo_url": null,
@@ -24477,6 +24622,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -24653,7 +24806,7 @@
       "slug": "sarasota-kennel-club",
       "pokeratlas_slug": null,
       "venue_type": "poker_club",
-      "address": "3355 Las Vegas Blvd. South",
+      "address": null,
       "city": "Sarasota",
       "state": "FL",
       "country": "US",
@@ -24662,7 +24815,7 @@
       "longitude": -82.5307,
       "lat": null,
       "lng": null,
-      "phone": "(702) 414-7657",
+      "phone": null,
       "website": "https://www.sarasotakennelclub.com",
       "profile_photo_url": "https://mariterbang.io/download/LH8c90p1.jpg",
       "cover_photo_url": null,
@@ -24701,6 +24854,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -24775,7 +24936,7 @@
       "longitude": -80.7293,
       "lat": null,
       "lng": null,
-      "phone": "(304) 232-5050 ext. 1785",
+      "phone": "(304) 232-5050",
       "website": "http://www.wheelingisland.com/",
       "profile_photo_url": "https://www.wheelingisland.com/wp-content/uploads/2024/05/LEE_6816a_GamingFloor_2-1024x472.jpg",
       "cover_photo_url": null,
@@ -24934,7 +25095,7 @@
       "slug": "par-a-dice",
       "pokeratlas_slug": "par-a-dice-east-peoria",
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "East Peoria",
       "state": "IL",
       "country": "US",
@@ -24943,7 +25104,7 @@
       "longitude": -89.5634295,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.paradicecasino.com",
       "profile_photo_url": "https://www.paradicecasino.com/-/media/project/boyd/shared/favicon.ico?rev=7ae4fd28424543bfbd0b70c3d314beeb",
       "cover_photo_url": null,
@@ -24982,6 +25143,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -25157,7 +25326,7 @@
       "slug": "mardi-gras-casino",
       "pokeratlas_slug": "mardi-gras-casino-cross-lanes",
       "venue_type": "casino",
-      "address": "3000 S. Las Vegas Blvd.",
+      "address": null,
       "city": "Cross Lanes",
       "state": "WV",
       "country": "US",
@@ -25166,7 +25335,7 @@
       "longitude": -81.7767,
       "lat": null,
       "lng": null,
-      "phone": "(702) 676-7680",
+      "phone": null,
       "website": "https://www.mardigrascasinowv.com",
       "profile_photo_url": "https://www.mardigrascasinowv.com/wp-content/uploads/2023/12/Southland_Casino-Hotel_Casino-Floor_051-e1712684916474-1024x683.jpg",
       "cover_photo_url": null,
@@ -25204,6 +25373,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -25267,7 +25444,7 @@
       "slug": "arizona-charlies-boulder",
       "pokeratlas_slug": null,
       "venue_type": "casino",
-      "address": "3355 Las Vegas Blvd. South",
+      "address": null,
       "city": "Las Vegas",
       "state": "NV",
       "country": "US",
@@ -25276,7 +25453,7 @@
       "longitude": -115.0582,
       "lat": null,
       "lng": null,
-      "phone": "(702) 414-7657",
+      "phone": null,
       "website": "https://www.arizonacharlies.com",
       "profile_photo_url": "https://pokeratlas-images-production.s3.amazonaws.com/venues/images/tvDnfFSLM6zqb89CCA6oTA",
       "cover_photo_url": null,
@@ -25314,6 +25491,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -25322,7 +25507,7 @@
       "slug": "beaumont-card-club",
       "pokeratlas_slug": "beaumont-card-club-beaumont",
       "venue_type": "poker_club",
-      "address": "4803 Plaza Blvd., Suite 202",
+      "address": null,
       "city": "Beaumont",
       "state": "TX",
       "country": "US",
@@ -25331,7 +25516,7 @@
       "longitude": -102.337444,
       "lat": null,
       "lng": null,
-      "phone": "(432) 614-6178",
+      "phone": null,
       "website": "https://www.facebook.com/OdessaCCC/",
       "profile_photo_url": "https://scontent.fagc3-2.fna.fbcdn.net/v/t39.30808-1/294219126_560834555643592_8148310150393899029_n.jpg?stp=dst-jpg_tt6&cstp=mx800x800&ctp=s720x720&_nc_cat=100&ccb=1-7&_nc_sid=3ab345&_nc_ohc=cRlgJjjDi7MQ7kNvwEA-ZnJ&_nc_oc=AdrIPOX_vlorNe6GBKSJhMeoX0bdlfYYmtRnGeUo3MMlYCE2Ak2ISDaNa6DMIo21xwC7S0Tq6ZL9-mh-TyhRWnu4&_nc_zt=24&_nc_ht=scontent.fagc3-2.fna&_nc_gid=AFrXscAJIyJcpWaWQHtc6g&_nc_ss=7a389&oh=00_AfyMCN0AB2i-Y321q8UTy6FpYh5a03OAtYto_a2MKAmw8Q&oe=69CFD6B2",
       "cover_photo_url": null,
@@ -25371,6 +25556,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -25491,7 +25684,7 @@
       "slug": "gray-wolf-peak-casino",
       "pokeratlas_slug": null,
       "venue_type": "casino",
-      "address": "45 Front St.",
+      "address": null,
       "city": "Missoula",
       "state": "MT",
       "country": "US",
@@ -25500,7 +25693,7 @@
       "longitude": -115.0586132,
       "lat": null,
       "lng": null,
-      "phone": "(406) 270-4525",
+      "phone": null,
       "website": "https://www.graywolfpeakcasino.com",
       "profile_photo_url": "https://graywolfpeakcasino.com/wp-content/uploads/2017/05/CSKT_logo-1-273x300.png",
       "cover_photo_url": null,
@@ -25538,6 +25731,14 @@
         "status": "verified",
         "mappable": true,
         "reason": "state_coordinate_match"
+      },
+      "contact_quality": {
+        "status": "withheld",
+        "fields": [
+          "address",
+          "phone"
+        ],
+        "reason": "address_and_phone_shared_across_cities"
       }
     },
     {
@@ -25555,7 +25756,7 @@
       "longitude": -98.90392,
       "lat": null,
       "lng": null,
-      "phone": "(701) 766-4747 ext. 279",
+      "phone": "(701) 766-4747",
       "website": "http://www.spiritlakecasino.com/",
       "profile_photo_url": "https://spiritlakecasino.com/wp-content/uploads/2025/09/SLC_October_Road_Concert_Digital_Ads_Website_700x525.png",
       "cover_photo_url": null,
@@ -26107,8 +26308,8 @@
     "source_candidate_count": 470,
     "source_count": 470,
     "public_count": 470,
-    "projected_sha256": "a4453bba888a22f20112143c7de6470be4811a7199653d39c41687c2c7b8a6e9",
-    "material_sha256": "b63e845bf78fb524e731c2627066efbce8044495c8f37d5f8192e2a77a5fba5a",
+    "projected_sha256": "2efe4388a3be8f1aa0221862831f2ebdc00f4957c3ef08a30ffc2176e8ecf981",
+    "material_sha256": "fd85a4bca49d4a815ca628c16a99d8588819f7417a481985de538994f422db70",
     "data_revision": "supabase:470:0:1795834942686",
     "newest_source_at": "2026-11-28T03:02:22.686Z"
   }

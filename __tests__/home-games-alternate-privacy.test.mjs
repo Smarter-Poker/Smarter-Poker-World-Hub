@@ -157,7 +157,10 @@ test('actual venue UUID branch withholds private/unlisted groups and projects el
       assert.equal(value[0].latitude, 10);
     }
   }
-  assert.match(venueSource, /if \(!id && \(!effectiveType \|\| \['home_game', 'home_games'\]\.includes\(effectiveType\)\)\)[\s\S]*?Cache-Control/, 'revocable mixed lists do not enter the public CDN cache');
+  // Revocable mixed lists are cached no longer than the public Home Games
+  // directory itself (2026-11-30, src/lib/poker-near-me/venueApiCache.mjs):
+  // the list used to be no-store, so every visitor paid a 2.5 s uncached read.
+  assert.match(venueSource, /if \(!id && \(!effectiveType \|\| \['home_game', 'home_games'\]\.includes\(effectiveType\)\)\)[\s\S]*?venueCacheControl\(\{ req, homeGames: true \}\)/, 'revocable mixed lists use the short Home Games window');
   assert.match(venueSource.slice(venueSource.indexOf('// Phase 41: Native UUID lookup'), end), /Cache-Control.*no-store/, 'eligible UUID detail cannot be cached after privacy revocation');
 });
 
