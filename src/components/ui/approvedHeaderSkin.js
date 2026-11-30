@@ -152,7 +152,7 @@ export const approvedHeaderCss = `
   aspect-ratio: 1;
   background-image: url('${approvedHeaderAssets.icons.webp}');
   background-image: ${imageSet(approvedHeaderAssets.icons)};
-  /* Each 192px crop stays inside its 256px atlas cell, removing empty
+  /* Each 192px crop stays inside its 256px atlas cell, removing transparent
      padding without stretching the artwork or revealing a neighbor. */
   background-size: 266.666667% 266.666667%;
 }

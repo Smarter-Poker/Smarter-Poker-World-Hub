@@ -70,7 +70,7 @@ The live avatar scales with those icons and keeps its single 1px rim.
 - The legacy article-reader script could not run because its Puppeteer
   browser executable is absent in this environment. No article-reader,
   messaging backend or social-feed source changed. The required hosted
-  browser suite remains mandatory and pending at this checkpoint.
+  browser suite subsequently passed as recorded below.
 
 The expanded cases are in the existing `e2e/mobile-budget.spec.ts` workflow,
 including its real React fixture and live-route row/overlap assertions.
@@ -100,17 +100,36 @@ The 28-case browser matrix was repeated after the shared CSS correction:
 zero failed cases, including exact frame/clearance height agreement. The
 retained before/after images still show the unchanged final appearance.
 
+### Hosted browser result and inventory correction
+
+For head `f44df2e0556d9f3534669f29eafec9ac3bcc7a49`, Global Footer E2E run
+`46480035934`, required job `142064548524`, passed the production build,
+footer positioning, Bankroll/Toke and all 14 mobile-budget tests. The latter
+includes the actual header presenter across all 28 width/membership cases.
+
+Pre-Deploy Safety Checks job `142064549418` found a stale Training inventory.
+Integrated current main `1d0b03c7f36154c6de09c4f46caced5becfad78e` with a
+normal merge before regenerating. The complete generated delta came from
+the inventory's lexical classifier reading the word `empty` in the new icon
+padding comment as an empty UI state, falsely affecting 19 route records.
+Clarified that comment to `transparent` padding without changing any CSS.
+The maintained generator now reproduces main's inventory byte-for-byte,
+including its concurrent Training changes; no generated file change remains.
+`node --test __tests__/training-surface-inventory.test.mjs` passed 1/1, with
+zero failures or skips. `git diff --check` passed. Existing UI evidence
+remains valid because this correction changes only a comment and the record.
+
 ## Reference receipt and release state
 
 Freshly read root AGENTS, CLAUDE, AGENT-PLAYBOOK, PUBLISHING, the four portable
 policies, `.agent/CLAUDE_AGENT_RULES.md`, the global profile-frame law and the
 applicable social protection references. Policy reader emitted November 30,
-2026 at 17:41:20 UTC, version 2.9; manifest SHA-256
+2026 at 18:17:03 UTC, version 2.9; manifest SHA-256
 `e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
 
 Implementation and scoped verification are complete. Normal commit and full
-pre-push hooks passed for the first submitted candidate. The hosted-build
-correction retains a fresh full pre-push requirement. The shell Git transport
+pre-push hooks passed for both submitted candidates. The integration and
+comment correction retains a fresh full pre-push requirement. The shell Git transport
 reported missing authentication, so the connected GitHub account is used to
 submit the same verified tree only after hooks pass. Exact-head required
 hosted checks, protected squash merge, Vercel

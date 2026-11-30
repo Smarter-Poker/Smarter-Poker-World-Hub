@@ -18,7 +18,7 @@
     "dialogs": 28,
     "persistenceFiles": 103,
     "realtimeFiles": 7,
-    "tests": 238,
+    "tests": 239,
     "markerCandidates": 418,
     "possibleUnwiredFunctions": 555,
     "routeStateCells": 752,
@@ -93066,6 +93066,7 @@
     "src/hooks/useVIPGate.js"
   ],
   "tests": [
+    "__tests__/a-bulk-quarantine-never-stalls-the-training-audit.law.test.mjs",
     "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
     "__tests__/a-refused-websocket-never-crashes-the-app.law.test.mjs",
     "__tests__/aeo-ai-agent-api.test.mjs",
