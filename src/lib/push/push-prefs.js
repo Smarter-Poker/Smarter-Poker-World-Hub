@@ -279,9 +279,9 @@ const EVENT_ALIASES = {
 
     // ── TRIVIA NIGHTLY REMINDER (added 2026-11-25, Wave 3 Track 1) ─────────
     //
-    // Emitted by trivia_dispatch_nightly_reminders_v1 during the 7:45 PM CT
-    // pre-start reminder window for players who explicitly opted into Tonight
-    // at 8 Trivia Nightly reminders. Mapped to `tournament_starting` so it
+    // Emitted by trivia_dispatch_nightly_reminders_v1 at 7:57 PM CT, three
+    // minutes before the start, to every entrant and to players who opted into
+    // Tonight at 8 Trivia Nightly reminders. Mapped to `tournament_starting` so it
     // honors both push_type_prefs.tournament_starting and legacy
     // user_notification_preferences.tournament_reminders while piercing quiet
     // hours and daily caps as a time-critical pre-start warning.

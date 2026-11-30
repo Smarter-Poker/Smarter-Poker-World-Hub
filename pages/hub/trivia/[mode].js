@@ -59,6 +59,7 @@ import { getStreakTier, calculateRewardWithMultiplier } from '../../../src/confi
 // Phase 2 Enhancement Imports
 import { shuffleOptions } from '../../../src/lib/trivia/shuffleOptions';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
+import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
 // Category source of truth is triviaEngine's CATEGORY_MAPPINGS - do not
 // re-declare category arrays here (three parallel maps had silently drifted).
@@ -954,7 +955,7 @@ export default function TriviaModePage() {
                 }
                 setError(e?.status === 401
                     ? 'Please Sign In To Start This Server-Verified Run.'
-                    : 'Could Not Start The Game. Please Try Again.');
+                    : startErrorMessage(e, 'Could Not Start The Game. Please Try Again.'));
                 setGameState('error');
                 return;
             }

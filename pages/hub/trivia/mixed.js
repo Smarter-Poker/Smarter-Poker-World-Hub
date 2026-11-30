@@ -44,6 +44,7 @@ import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase
 import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
 import { orderDealerChoiceQuestions, projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import usePhase9ReducedMotion from '../../../src/components/trivia/phase9/usePhase9ReducedMotion';
+import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
 const GAME_ENTRY_COST = 10; // restored with server-graded adoption - rewards pay via award_trivia_run now
 // Cap comes from triviaEngine so the lobby and the payout can never disagree.
@@ -531,7 +532,7 @@ export default function MixedModePage() {
                 setGameState('ready');
                 return;
             }
-            setLoadError('Could Not Start The Game. Please Try Again In A Moment.');
+            setLoadError(startErrorMessage(e, 'Could Not Start The Game. Please Try Again In A Moment.'));
             setGameState('error');
             return;
         }
