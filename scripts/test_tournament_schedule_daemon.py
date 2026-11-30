@@ -1637,6 +1637,40 @@ class PokerAtlasProbeAccountingTests(unittest.TestCase):
         self.assertEqual(session.source_errors, 0)
         self.assertEqual(session.probe_outcomes.get("website_room_name_identity_mismatch"), 8)
 
+    def test_a_website_that_does_not_answer_is_asked_once_not_for_every_path(self):
+        # 2026-11-29: lilaclanes.net timed out on all eight guessed paths at
+        # about 75 s each and held the cycle for ten minutes.
+        venue = {"id": 10, "name": "Lilac Lanes & Casino", "city": "Spokane", "state": "WA",
+                 "website": "https://dead.test"}
+        session = self.Session({})
+        original = session.fetch_page
+
+        def timing_out(url, **kwargs):
+            html = original(url, **kwargs)
+            session.last_fetch_cause = "timeout" if url.startswith("https://dead.test") else ""
+            return html
+
+        session.fetch_page = timing_out
+        self._scrape(venue, session)
+        self.assertEqual(["https://dead.test/poker/tournaments"],
+                         [u for u in session.fetched if u.startswith("https://dead.test")])
+
+    def test_a_website_that_answers_404_still_gets_every_guessed_path(self):
+        venue = {"id": 11, "name": "Quiet Casino", "city": "Reno", "state": "NV",
+                 "website": "https://quiet.test"}
+        session = self.Session({})
+        session.last_fetch_cause = ""
+        self._scrape(venue, session)
+        self.assertEqual(8, len([u for u in session.fetched if u.startswith("https://quiet.test")]))
+
+    def test_the_session_remembers_why_its_last_fetch_failed(self):
+        manager = DAEMON.DaemonSessionManager()
+        self.assertEqual("", manager.last_fetch_cause)
+        manager._record_fetch_error("dns_dead_host")
+        self.assertEqual("dns_dead_host", manager.last_fetch_cause)
+        self.assertIn("dns_dead_host", DAEMON.UNREACHABLE_FETCH_CAUSES)
+        self.assertNotIn("http_404", DAEMON.UNREACHABLE_FETCH_CAUSES)
+
 
 class SourcelessVenueStatusTests(unittest.TestCase):
     def test_pending_sourceless_venue_is_labelled_no_url_without_freshness(self):

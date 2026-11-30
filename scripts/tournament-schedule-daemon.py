@@ -2368,6 +2368,11 @@ def http_status_cause(status: int) -> str:
     return f"http_{code}"
 
 
+# fetch_exception_cause() values that mean the host did not answer at all, as
+# opposed to answering 404 or a page about another room.
+UNREACHABLE_FETCH_CAUSES = frozenset({"timeout", "dns_dead_host", "tls_error", "network_error"})
+
+
 def fetch_exception_cause(message: str) -> str:
     msg = str(message or "").lower()
     if "has been closed" in msg or "target page" in msg:
@@ -3482,6 +3487,15 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 recs = []
                 prior_errors = int(getattr(session, "source_errors", 0) or 0)
                 html = session.fetch_page(wurl, timeout=12000, wait_until="domcontentloaded")
+                unreachable = getattr(session, "last_fetch_cause", "") in UNREACHABLE_FETCH_CAUSES
+                if not html and unreachable:
+                    # The host itself did not answer. Every other guessed
+                    # path is on the same host: each costs the same timeout
+                    # and retries (about 75 s), and on 2026-11-29 one dead
+                    # bowling-alley site held the whole cycle for ten minutes.
+                    log(f"      [Web] {origin} did not answer "
+                        f"({session.last_fetch_cause}); skipping its other paths")
+                    break
                 if html:
                     final_url = str(getattr(session, "last_fetch_final_url", "") or "")
                     identity_ok, identity_reason = official_website_page_identity(
@@ -3922,6 +3936,8 @@ class DaemonSessionManager:
         self.source_errors = 0
         self.last_fetch_status = 0
         self.last_fetch_final_url = ""
+        # Cause of the most recent failed fetch_page() ("" after a good read).
+        self.last_fetch_cause = ""
         # Why each source error happened, and which reads were valid negative
         # answers (a guessed URL that does not exist, a guessed page that is
         # another room). Until 2026-11-28 the cycle reported one number,
@@ -4043,6 +4059,7 @@ class DaemonSessionManager:
         ))
 
     def _record_fetch_error(self, cause: str = "unclassified"):
+        self.last_fetch_cause = str(cause or "unclassified")
         self.consecutive_fetch_failures += 1
         self.note_source_error()
         self.record_failure_cause(cause)
@@ -4060,6 +4077,7 @@ class DaemonSessionManager:
         self.fetch_attempts += 1
         self.last_fetch_status = 0
         self.last_fetch_final_url = ""
+        self.last_fetch_cause = ""
         if not self.session:
             # Never let a dead session masquerade as an empty page.
             self._session_dead = True
