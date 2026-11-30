@@ -147,7 +147,10 @@ test('the approved hamburger trigger covers routes without duplicating the heade
   assert.match(headerSource, /onMenuClick && !ownsCanonicalMenu/);
   assert.match(headerSource, /<ApprovedHeaderSurface\s+menuProps=\{\{/);
   assert.match(headerSurface, /className=\{buttonClass\('menu'\)\} \{\.\.\.menuProps\}/);
-  assert.match(headerSkin, /@media \(max-width: 840px\)[\s\S]*?\.sp-header-frame \.sp-header-button\s*\{\s*min-width: 44px;\s*min-height: 44px;/);
+  // November 30: the owner requires a single row on phones. Compact controls
+  // retain 44px height and a 24px minimum width; their non-overlapping rendered
+  // targets are checked by the existing mobile-budget browser matrix.
+  assert.match(headerSkin, /@media \(max-width: 599px\)[\s\S]*?\.sp-header-frame \.sp-header-button\s*\{\s*min-width: 24px;\s*min-height: 44px;/);
   assert.match(socialSource, /canonical command menu is the only global navigation surface/);
   assert.match(socialSource, /setSidebarOpen\(false\)/);
   assert.match(socialSource, /commandMenuOpen=\{commandMenuOpen\}/);
