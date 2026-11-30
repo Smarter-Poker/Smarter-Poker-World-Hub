@@ -43,7 +43,16 @@ for (const { name, file, portraitProp, prefix } of [
 ]) {
   test(`${name}: the real portrait uses the single shared rim instead of a baked ornament`, () => {
     const source = read(file);
-    assert.match(source, /import ApprovedHeaderSurface from '[^']*ApprovedHeaderSurface'/);
+    if (prefix === 'approved-global-header') {
+      assert.match(source, /^import dynamic from 'next\/dynamic';$/m);
+      const declaration = source.match(/^const ApprovedHeaderSurface = dynamic\(\(\) => import\('\.\/ApprovedHeaderSurface'\), \{ ssr: true \}\);$/m);
+      assert.ok(declaration, 'the shared portrait presenter has an explicit SSR-enabled declaration');
+      assert.ok(declaration.index < source.indexOf('export default function UniversalHeader('),
+        'the presenter is declared once at module scope, never recreated by a header render');
+      assert.doesNotMatch(source, /^import ApprovedHeaderSurface from/m);
+    } else {
+      assert.match(source, /import ApprovedHeaderSurface from '[^']*ApprovedHeaderSurface'/);
+    }
     assert.equal(source.match(/<ApprovedHeaderSurface\b/g)?.length, 1);
     assert.match(source, new RegExp(`avatarSrc=\\{${portraitProp}(?: \\|\\| '\\/default-avatar\\.png')?\\}`));
     if (prefix === 'cmd-approved-header') assert.match(source, /prefix="cmd-approved-header"/);
