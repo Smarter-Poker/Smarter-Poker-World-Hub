@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 """
-tournament-schedule-daemon.py — 5-Source Tournament Schedule Daemon
+tournament-schedule-daemon.py — Daily Venue Tournament Schedule Daemon
 ====================================================================
 Architecture mirrors bravo-live-daemon.py exactly:
   - Persistent StealthySession (camoufox, solve_cloudflare=True)
   - launchd KeepAlive + RunAtLoad + auto-restart on exit
-  - CHUNKED PUBLISH: buffers 25 venues, then upserts all at once
+  - CHUNKED PUBLISH: buffers 25 venues (or 5 minutes), then upserts; a stop
+    signal saves every finished venue first, and venues are read stalest first
   - Page recycling every 50 venues (memory leak prevention)
-  - Sleep/wake drift detection
+  - Sleep/wake detection (wall clock vs monotonic clock)
   - Circuit breaker after 5 consecutive failures
   - Proactive 6h session refresh
   - 90min watchdog hard-exit for launchd restart
@@ -31,7 +32,7 @@ Source-of-truth: scrape_source + source_url stored per record AND on poker_venue
 Dedup: global seen-key (date/day + time + buyin + game) across all 5 sources per venue.
 
 Usage:
-  # Full daemon (loops every 24h — see CYCLE_SLEEP):
+  # Full daemon (a cycle starts every 24h — see CYCLE_SLEEP):
   .venv/bin/python3 scripts/tournament-schedule-daemon.py
 
   # Single batch (venues 1-25):
@@ -107,9 +108,23 @@ SB_HDRS = {
 ON_CONFLICT = "venue_id,venue_name,day_of_week,event_date,start_time,buy_in,game_type"
 
 CHUNK_SIZE   = 25      # ← PUBLISH TO DB every 25 venues (matches Bravo)
-# 24h between full cycles. Was 259200 (72h) while the docstring/banner both
-# claimed "24h", so up-to-3-day-old schedules were served as "today's".
-CYCLE_SLEEP  = 86400   # 24h between full daemon cycles
+# A partial chunk is also saved once its oldest finished venue has waited this
+# long. A venue takes 30-60 s, so 25 venues were up to 20 minutes of reads that
+# a restart threw away (2026-11-29 20:56: Bay 101, Texas Card House Houston and
+# Soaring Eagle were read and never saved).
+CHUNK_MAX_AGE_S = 300
+# A cycle STARTS every 24h. Was 259200 (72h) while the docstring/banner both
+# claimed "24h", so up-to-3-day-old schedules were served as "today's". Until
+# 2026-11-30 the 24h was slept AFTER a 4-7 h cycle, so cycles really started
+# every 28-31 h; the wait is now the remainder of 24h from the cycle's start.
+CYCLE_SLEEP  = 86400   # 24h from one cycle's start to the next
+# Dated rows whose date has passed are retired at least this often, during a
+# cycle and between cycles. Once per 28-31 h cycle left 108 rows dated
+# 2026-11-28 live on the evening of 2026-11-29.
+PAST_EVENT_SWEEP_S = 3600
+# Wall-clock time the monotonic clock did not count is time the Mac slept.
+# More than this between two venues restarts the browser session.
+SLEEP_WAKE_GAP_S = 120
 VENUE_RATE_S = 2.5     # seconds between venues
 PAGE_RECYCLE = 50      # recycle StealthySession every N venues
 SESSION_MAX  = 21600   # 6h proactive session refresh
@@ -259,6 +274,150 @@ def network_ok() -> bool:
         except Exception:
             continue
     return False
+
+
+# ── Daemon clock, shutdown and progress helpers ──────────────────────────────
+def seconds_until_next_cycle(cycle_started_at: float, now: float,
+                             period: float = CYCLE_SLEEP) -> float:
+    """Seconds left before the next cycle, counted from this cycle's START.
+
+    The daemon used to sleep the full period after a cycle ended, so a 24 h
+    schedule with 4-7 h cycles started every 28-31 h. A cycle that ran longer
+    than the period starts the next one at once.
+    """
+    return max(0.0, float(cycle_started_at) + float(period) - float(now))
+
+
+def sleep_until(deadline: float, *, clock=time.time, sleeper=time.sleep,
+                max_step: float = 60.0, between=None) -> None:
+    """Sleep until a wall-clock deadline, re-reading the clock every step.
+
+    Short steps keep a Mac sleep or a slow tick from moving the deadline, and
+    give ``between`` (the hourly past-event sweep) a chance to run.
+    """
+    while True:
+        remaining = float(deadline) - float(clock())
+        if remaining <= 0:
+            return
+        if between is not None:
+            between()
+            remaining = float(deadline) - float(clock())
+            if remaining <= 0:
+                return
+        sleeper(min(remaining, max_step))
+
+
+class SleepWakeDetector:
+    """Report a system sleep between two checks.
+
+    The old test compared elapsed time with ``venues * 5.5 s`` while a real
+    venue takes 30-60 s, so it "detected" a sleep 12-25 times a day and
+    restarted the browser for nothing. A sleep is wall-clock time that the
+    monotonic clock did not count (on macOS ``time.monotonic`` stops while the
+    machine sleeps), however long each venue takes.
+    """
+
+    def __init__(self, wall=time.time, mono=time.monotonic,
+                 gap_seconds: float = SLEEP_WAKE_GAP_S):
+        self._wall = wall
+        self._mono = mono
+        self.gap_seconds = float(gap_seconds)
+        self.reset()
+
+    def reset(self) -> None:
+        self._last_wall = float(self._wall())
+        self._last_mono = float(self._mono())
+
+    def slept(self) -> float:
+        """Seconds slept since the previous check (0.0 when awake), then re-arm."""
+        wall, mono = float(self._wall()), float(self._mono())
+        gap = (wall - self._last_wall) - (mono - self._last_mono)
+        self._last_wall, self._last_mono = wall, mono
+        return gap if gap > self.gap_seconds else 0.0
+
+
+def chunk_flush_due(buffered: int, oldest_buffered_at: float | None, now: float,
+                    size: int = CHUNK_SIZE, max_age: float = CHUNK_MAX_AGE_S) -> bool:
+    """Save finished venues every ``size`` venues or once the oldest has waited."""
+    if buffered <= 0:
+        return False
+    if buffered >= size:
+        return True
+    return oldest_buffered_at is not None and now - oldest_buffered_at >= max_age
+
+
+class ShutdownRequested(BaseException):
+    """SIGTERM/SIGINT: save every venue already read, then stop.
+
+    A BaseException so the per-venue ``except Exception`` handlers cannot
+    swallow it. Until 2026-11-30 a restart discarded the unsaved chunk (up to
+    25 finished venues) because nothing caught the signal.
+    """
+
+
+class ShutdownGuard:
+    """Turn a stop signal into ShutdownRequested, except inside a save."""
+
+    def __init__(self):
+        self.signum = None
+        self._deferred = 0
+
+    @property
+    def requested(self) -> bool:
+        return self.signum is not None
+
+    def handler(self, signum, _frame=None):
+        if self.signum is None:
+            self.signum = signum
+        if not self._deferred:
+            raise ShutdownRequested(signum)
+
+    def raise_if_requested(self) -> None:
+        if self.signum is not None and not self._deferred:
+            raise ShutdownRequested(self.signum)
+
+    def deferred(self):
+        guard = self
+
+        class _Deferred:
+            def __enter__(self_inner):
+                guard._deferred += 1
+                return guard
+
+            def __exit__(self_inner, exc_type, _exc, _tb):
+                guard._deferred -= 1
+                if exc_type is None:
+                    guard.raise_if_requested()
+                return False
+
+        return _Deferred()
+
+    def install(self) -> None:
+        import signal as _signal
+        _signal.signal(_signal.SIGTERM, self.handler)
+        _signal.signal(_signal.SIGINT, self.handler)
+
+
+class PastEventSweepClock:
+    """Run the past-event sweep at most once per ``every`` seconds."""
+
+    def __init__(self, every: float = PAST_EVENT_SWEEP_S, clock=time.time, sweep=None):
+        self.every = float(every)
+        self._clock = clock
+        self._sweep = sweep
+        self.last_run = None
+
+    def run_if_due(self, force: bool = False) -> bool:
+        now = float(self._clock())
+        if not force and self.last_run is not None and now - self.last_run < self.every:
+            return False
+        self.last_run = now
+        sweep = self._sweep or deactivate_past_events
+        try:
+            sweep()
+        except Exception as exc:
+            log(f"  [SWEEP ERR] past-event sweep failed: {str(exc)[:120]}")
+        return True
 
 def slugify(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", re.sub(r"[''`]","",s).lower()).strip("-")
@@ -711,7 +870,13 @@ def dedup_key(r: dict) -> str:
 
 
 def collapse_occurrence_duplicates(records: list[dict]) -> list[dict]:
-    """Collapse public-equivalent dates, retaining the broad Daily schedule."""
+    """Collapse public-equivalent dates, retaining the broad Daily schedule.
+
+    Keyed on the venue's id, never its display name: one venue is one schedule
+    whatever it is called. (The table's upsert key still includes venue_name,
+    so a renamed venue's next read inserts new rows; deactivate_stale_rows
+    retires the old-name copy after a complete read of the same source.)
+    """
     collapsed: list[dict] = []
     positions: dict[tuple, int] = {}
 
@@ -726,7 +891,9 @@ def collapse_occurrence_duplicates(records: list[dict]) -> list[dict]:
 
     for row in records:
         key = (
-            row.get("venue_id"), row.get("venue_name"), dedup_key(row),
+            row.get("venue_id") if row.get("venue_id") is not None
+            else ("name", row.get("venue_name")),
+            dedup_key(row),
         )
         position = positions.get(key)
         if position is None:
@@ -1166,13 +1333,24 @@ def sb_patch_exact_row(table: str, row_id: object, patch: dict) -> bool:
     WRITE_FAILURES += 1
     return False
 
-def deactivate_stale_rows(vid, batch_id: str, stale_days: int = 14) -> bool:
+def deactivate_stale_rows(vid, batch_id: str, stale_days: int = 14,
+                          superseded_sources=()) -> bool:
     """Mark rows for a venue that this run did NOT re-confirm as inactive.
 
     Only called for venues that actually returned records or whose source
     explicitly confirmed an empty schedule (persist_confirmed_empty_schedules),
     so a fetch failure can never wipe good data. Without this, cancelled tournaments (and rows
     minted from a Cloudflare error page) stayed is_active=true forever.
+
+    ``superseded_sources`` names the ``scrape_source`` values this run read
+    COMPLETELY for the venue (see scrape_venue's ``complete_sources``). The
+    source has just listed everything it lists, so an active row of that
+    source that this batch did not re-confirm is retired now, at any age:
+    a cancelled or renamed event, a venue rename's old copy (2967 Island
+    Casino, 2026-11-29), or a schedule PokerAtlas now says is empty (1969
+    Muskegon and 2973 Owosso kept 20 rows live under "no tournaments"). Rows
+    of any other source, and every row after a partial read, keep the
+    ``stale_days`` grace.
 
     Fetch IDs first and patch small exact-ID groups.  A broad filtered PATCH
     repeatedly exhausted PostgREST's statement timeout immediately after a
@@ -1181,14 +1359,16 @@ def deactivate_stale_rows(vid, batch_id: str, stale_days: int = 14) -> bool:
     if not vid or not batch_id:
         return False
 
+    superseded = {str(source) for source in (superseded_sources or ()) if source}
     cutoff = datetime.now(timezone.utc) - timedelta(days=stale_days)
     stale_ids = []
+    superseded_count = 0
     offset = 0
     page_size = 500
     while True:
         params = (
             f"?venue_id=eq.{int(vid)}&is_active=eq.true"
-            f"&select=id,scrape_batch_id,last_scraped"
+            f"&select=id,scrape_batch_id,last_scraped,scrape_source"
             f"&order=id.asc&limit={page_size}&offset={offset}"
         )
         rows = sb_get_checked("venue_daily_tournaments", params)
@@ -1196,6 +1376,10 @@ def deactivate_stale_rows(vid, batch_id: str, stale_days: int = 14) -> bool:
             return False
         for row in rows:
             if row.get("scrape_batch_id") == batch_id:
+                continue
+            if row.get("id") is not None and str(row.get("scrape_source") or "") in superseded:
+                stale_ids.append(row["id"])
+                superseded_count += 1
                 continue
             raw_scraped = str(row.get("last_scraped") or "").strip()
             try:
@@ -1223,47 +1407,90 @@ def deactivate_stale_rows(vid, batch_id: str, stale_days: int = 14) -> bool:
         ):
             return False
     if stale_ids:
-        log(f"  [STALE] Deactivated {len(stale_ids)} old rows for venue {vid}")
+        log(f"  [STALE] Deactivated {len(stale_ids)} old rows for venue {vid}"
+            + (f" ({superseded_count} no longer listed by {', '.join(sorted(superseded))})"
+               if superseded_count else ""))
     return True
 
+def latest_local_today():
+    """The furthest-ahead local date among the US zones this daemon writes."""
+    zones = set(STATE_TZ.values()) | {"America/New_York"}
+    return max(local_today(zone) for zone in zones)
+
+
+def row_event_has_passed(row: dict, today_by_zone: dict | None = None) -> bool:
+    """True when a dated row's date is before ITS venue's local today.
+
+    One US/Eastern date for every row retired a Pacific venue's tonight event
+    at 9 pm Pacific. A row with no zone keeps the US/Eastern anchor.
+    """
+    raw = str(row.get("event_date") or "")[:10]
+    try:
+        event_day = date.fromisoformat(raw)
+    except ValueError:
+        return False
+    if event_day.isoformat() == "1970-01-01":
+        return False
+    zone = str(row.get("timezone") or "").strip() or None
+    cache = today_by_zone if today_by_zone is not None else {}
+    if zone not in cache:
+        cache[zone] = local_today(zone)
+    return event_day < cache[zone]
+
+
 def deactivate_past_events(max_rows: int = 5000) -> bool:
-    """Nightly sweep: dated rows whose event_date is already in the past.
+    """Retire dated rows whose event_date has passed in the venue's own zone.
+
+    Runs at least hourly (PastEventSweepClock) during and between cycles. It
+    used to run once per 28-31 h cycle, which left 108 rows dated 2026-11-28
+    live on the evening of 2026-11-29.
 
     Excludes the 1970-01-01 sentinel used for undated recurring templates and
     uses bounded exact-ID updates.  The former single UPDATE currently matches
     tens of thousands of historical rows and exceeds PostgREST's statement
-    timeout before it can retire any of them.
+    timeout before it can retire any of them. Candidates are read in id order
+    by keyset, because a western row dated "yesterday in the East" is kept and
+    must not stall the page loop.
     """
-    today = local_today().isoformat()
+    newest_today = latest_local_today().isoformat()
+    today_by_zone: dict = {}
     total = 0
-    batch_size = 50
+    page_size = 50
+    after_id = None
     while total < max_rows:
-        page_size = min(batch_size, max_rows - total)
         params = (
-            f"?event_date=lt.{today}&event_date=gt.1970-01-01"
-            f"&is_active=eq.true&select=id&order=id.asc&limit={page_size}"
+            f"?event_date=lt.{newest_today}&event_date=gt.1970-01-01"
+            f"&is_active=eq.true&select=id,event_date,timezone"
+            f"&order=id.asc&limit={page_size}"
         )
+        if after_id is not None:
+            params += f"&id=gt.{urllib.parse.quote(str(after_id), safe='-')}"
         rows = sb_get_checked("venue_daily_tournaments", params)
         if rows is None:
             return False
-        ids = [row.get("id") for row in rows if row.get("id") is not None]
-        if not ids:
+        if not rows:
             break
-        encoded_ids = ",".join(urllib.parse.quote(str(row_id), safe="-") for row_id in ids)
-        if not sb_patch_rows(
-            "venue_daily_tournaments",
-            f"?id=in.({encoded_ids})&is_active=eq.true",
-            {"is_active": False},
-        ):
-            return False
-        total += len(ids)
-        if len(rows) < page_size:
+        ids = [
+            row.get("id") for row in rows
+            if row.get("id") is not None and row_event_has_passed(row, today_by_zone)
+        ][: max_rows - total]
+        if ids:
+            encoded_ids = ",".join(urllib.parse.quote(str(row_id), safe="-") for row_id in ids)
+            if not sb_patch_rows(
+                "venue_daily_tournaments",
+                f"?id=in.({encoded_ids})&is_active=eq.true",
+                {"is_active": False},
+            ):
+                return False
+            total += len(ids)
+        after_id = rows[-1].get("id")
+        if len(rows) < page_size or after_id is None:
             break
 
     if total:
-        log(f"  [SWEEP] Deactivated {total} rows with event_date < {today}")
+        log(f"  [SWEEP] Deactivated {total} rows whose event_date has passed in their own time zone")
     if total >= max_rows:
-        log(f"  [SWEEP] Reached the {max_rows}-row safety cap; backlog continues next cycle")
+        log(f"  [SWEEP] Reached the {max_rows}-row safety cap; backlog continues next sweep")
     return True
 
 
@@ -1468,13 +1695,18 @@ def explicit_generic_recurring_day(text: str) -> str | None:
     return normalize_day(text)
 
 
-def generic_event_date_is_current_or_future(event_date: str) -> bool:
-    """Reject malformed and historical exact dates from current schedules."""
+def generic_event_date_is_current_or_future(event_date: str, tz_name: str | None = None) -> bool:
+    """Reject malformed and historical exact dates from current schedules.
+
+    "Today" is the venue's own date (US/Eastern when its zone is unknown), as
+    everywhere else in this daemon. It used to be the UTC date, so from 7 pm
+    Eastern (4 pm Pacific) a one-off event listed for tonight was discarded.
+    """
     try:
         parsed = datetime.strptime(str(event_date), "%Y-%m-%d").date()
     except (TypeError, ValueError):
         return False
-    return parsed >= datetime.now(timezone.utc).date()
+    return parsed >= local_today(tz_name)
 
 
 def pdf_source_has_historical_archive_year(source_url: str) -> bool:
@@ -1510,6 +1742,7 @@ def is_generic_tournament_candidate(text: str) -> bool:
 
 def extract_html(html:str, venue_name:str, vid, batch_id:str, source_url:str, src_type:str, state:str="") -> list:
     h    = sha256h(html.encode("utf-8","ignore"))
+    venue_tz = STATE_TZ.get((state or "").upper())
     seen, results = set(), []
 
     def try_block(txt: str):
@@ -1521,7 +1754,7 @@ def extract_html(html:str, venue_name:str, vid, batch_id:str, source_url:str, sr
         if buyin is None: return  # No valid buy-in found — skip this block
         st = normalize_time(tm.group(1))
         ed = parse_date(txt)
-        if ed and not generic_event_date_is_current_or_future(ed):
+        if ed and not generic_event_date_is_current_or_future(ed, venue_tz):
             return
         if not ed and GENERIC_EXPLICIT_DATE_EVIDENCE_RE.search(txt):
             # A past or invalid exact date must not silently degrade into a
@@ -2545,6 +2778,54 @@ def page_marker_confirms_empty(html_text: str) -> bool:
     return False
 
 
+def pokeratlas_read_is_complete(html_text: str, *, schedule_rows: int, calendar_rows: int,
+                                fallback_rows: int, confirmed_empty: bool) -> bool:
+    """True when this identity-checked PokerAtlas page was read in full.
+
+    Complete means the room's own statement that it runs no tournaments (and
+    nothing else on the page listed one), or the weekly schedule section plus
+    both calendar months, read by the structured parsers. Rows lifted by the
+    NEXT_DATA or generic text fallbacks, or a page whose next-month calendar
+    did not load, are partial: the rows they did not repeat may still exist.
+    """
+    if confirmed_empty and not (schedule_rows or calendar_rows or fallback_rows):
+        return True
+    if fallback_rows:
+        return False
+    page = str(html_text or "")
+    return (
+        pokeratlas_schedule_section(page) is not None
+        and bool(_pa_calendar_sections(page))
+        and PA_NEXT_MONTH_SECTION_CLASS in page
+    )
+
+
+def pa_zero_row_cause(shape: dict, empty_reason: str) -> str:
+    """Why an identity-checked PokerAtlas page produced no rows."""
+    shape = shape or {}
+    if not shape.get("schedule_section"):
+        return "schedule_section_missing"
+    if int(shape.get("schedule_blocks") or 0) > 0:
+        return f"schedule_blocks_unparsed:{int(shape.get('schedule_blocks') or 0)}"
+    return f"empty_section_{empty_reason or 'unexplained'}"
+
+
+def _count_map(value) -> dict:
+    return dict(value) if isinstance(value, dict) else {}
+
+
+def venue_read_causes(session, causes_before: dict, probes_before: dict) -> dict:
+    """Source-error causes and negative probe answers recorded for one venue."""
+    out: dict[str, int] = {}
+    for before, now in ((causes_before, getattr(session, "failure_causes", None)),
+                        (probes_before, getattr(session, "probe_outcomes", None))):
+        for cause, count in _count_map(now).items():
+            delta = int(count or 0) - int((before or {}).get(cause) or 0)
+            if delta > 0:
+                out[cause] = out.get(cause, 0) + delta
+    return out
+
+
 def pokeratlas_room_slug(url: str) -> str:
     match = re.search(r"/poker-room/([a-z0-9]+(?:-[a-z0-9]+)*)", str(url or ""), re.I)
     return match.group(1).lower() if match else "unknown"
@@ -3289,8 +3570,11 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
     city  = venue.get("city","")
     vid   = venue.get("id")
     result=dict(name=name,vid=vid,state=state,found=False,records=[],primary_url="",source="",
-                valid_empty=False)
+                valid_empty=False,complete_sources=[],
+                last_success_at=venue.get("schedule_last_scraped_at"))
     seen_keys:set=set()
+    causes_before = _count_map(getattr(session, "failure_causes", None))
+    probes_before = _count_map(getattr(session, "probe_outcomes", None))
 
     def add(recs:list, label:str, src_url:str):
         new=[]
@@ -3390,6 +3674,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             # instead of its actual weekly schedule. The schedule now wins; the
             # NEXT_DATA snapshot is the fallback when no schedule section exists.
             recs = parse_pa_html(html, name, vid, batch_id, final_url, state)
+            schedule_count = len(recs)
             if recs:
                 log(f"      [PA:SCHEDULE] {len(recs)} recurring records")
             # The calendar carries what the weekly list cannot: occurrences of
@@ -3399,9 +3684,11 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             if cal_recs:
                 log(f"      [PA:CALENDAR] {len(cal_recs)} dated records")
                 recs = recs + cal_recs
+            fallback_count = 0
             if not recs:
                 recs = extract_pa_next_data(html, name, vid, batch_id, final_url, state)
                 if recs:
+                    fallback_count = len(recs)
                     log(f"      [PA:NEXT_DATA] {len(recs)} records (no schedule section)")
             # FALLBACK: generic extractor
             # A source-owned ``no-tournaments`` marker applies to the recurring
@@ -3410,7 +3697,13 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             # daily row.  Structured dated data remains eligible above.
             if not recs and not recurring_schedule_empty and has_tourn(html):
                 recs = extract_html(html, name, vid, batch_id, final_url, "pokeratlas", state)
+                fallback_count = len(recs)
             add(recs, "pokeratlas", final_url)
+            if pokeratlas_read_is_complete(
+                html, schedule_rows=schedule_count, calendar_rows=len(cal_recs),
+                fallback_rows=fallback_count, confirmed_empty=recurring_schedule_empty,
+            ):
+                result["complete_sources"].append("pokeratlas")
 
             # evidence drop: what the schedule section held, so a zero-row
             # room can be told apart (empty marker, exceptions only, or markup
@@ -3429,7 +3722,12 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             if not recs and not recurring_schedule_empty:
                 # Parser silence on an identity-checked room page is the case
                 # nobody could diagnose (Foxwoods, Aria, Orleans: 0 rows, no
-                # empty marker, every day). Keep the latest page per room.
+                # empty marker, every day). Keep the latest page per room,
+                # and say so in the log: until 2026-11-30 the venue's block
+                # was simply empty (500 Club, 7 Cedars, Ameristar Vicksburg).
+                log(f"      PA ZERO ROWS: venue {vid} {final_url} "
+                    f"[{pa_zero_row_cause(shape, empty_reason)}] - identity-checked "
+                    f"page, no rows and no 'no tournaments' statement")
                 save_html_snapshot(f"pokeratlas_{pokeratlas_room_slug(final_url)}", html)
 
             # PDF discovery on PA page
@@ -3627,6 +3925,9 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         note_source_error(session, "anti_hallucination_drop")
         result["records"]=[]
         result["found"]=False
+        result["complete_sources"]=[]
+        result["scrape_status"] = venue.get("scrape_status")
+        result["read_causes"] = venue_read_causes(session, causes_before, probes_before)
         return result
 
     if result["found"]:
@@ -3636,6 +3937,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         and venue_has_no_configured_source(venue)
     )
     result["scrape_status"] = venue.get("scrape_status")
+    result["read_causes"] = venue_read_causes(session, causes_before, probes_before)
 
     # Save evidence (even if no records — documents the attempt)
     ev_name=save_evidence(name,state,{
@@ -3692,6 +3994,7 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
     # of) the row upsert. See persist_confirmed_empty_schedules.
     confirmed_empty = persist_confirmed_empty_schedules(chunk_results, batch_id)
     persist_unresolvable_sources(chunk_results)
+    persist_failed_reads(chunk_results, batch_id)
 
     if not all_recs:
         log(f"  [FLUSH] Chunk: 0 records — nothing to upsert"
@@ -3738,7 +4041,10 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
                 "scrape_status": "complete",
             }):
                 # Only venues that returned data get their old rows retired.
-                deactivate_stale_rows(vr["vid"], batch_id)
+                deactivate_stale_rows(
+                    vr["vid"], batch_id,
+                    superseded_sources=vr.get("complete_sources") or (),
+                )
 
     found_count=sum(1 for vr in chunk_results if vr.get("found"))
     status = "OK" if failed_batches == 0 else f"{failed_batches} FAILED BATCHES"
@@ -3802,8 +4108,13 @@ def persist_confirmed_empty_schedules(chunk_results: list, batch_id: str) -> int
             # not re-confirm retire under the same 14-day grace as a populated
             # venue. Rows from a source that still lists them were re-confirmed
             # in this batch only if that source found rows, in which case this
-            # branch is not reached.
-            deactivate_stale_rows(vid, batch_id)
+            # branch is not reached. The source that stated the empty schedule
+            # read completely, so its own rows retire now, not in 14 days
+            # (1969 Muskegon and 2973 Owosso kept 20 rows live for days under
+            # PokerAtlas' "does not currently run any poker tournaments").
+            deactivate_stale_rows(
+                vid, batch_id, superseded_sources=vr.get("complete_sources") or (),
+            )
     if stamped:
         log(f"  [FLUSH] {stamped} venues stamped as source-confirmed empty")
     return stamped
@@ -3847,6 +4158,97 @@ def persist_unresolvable_sources(chunk_results: list) -> int:
     return labelled
 
 
+def venue_read_failed(vr: dict) -> bool:
+    """A venue we have a source for, read this cycle, with nothing usable.
+
+    No rows and no source-confirmed empty schedule: a stored PokerAtlas
+    address that now 404s, a page refused by the identity checks, a dead
+    website, a parser crash. A venue the catalog gives no source at all is
+    labelled ``no_url`` instead (persist_unresolvable_sources).
+    """
+    return bool(
+        vr.get("vid")
+        and not vr.get("found") and not vr.get("records")
+        and not vr.get("valid_empty")
+        and not vr.get("source_unresolvable")
+    )
+
+
+def persist_failed_reads(chunk_results: list, batch_id: str) -> int:
+    """Record that this cycle's read of a venue failed, and when.
+
+    Until 2026-11-30 a failed read wrote nothing, so a venue whose stored
+    PokerAtlas address had 404'd since September still read
+    ``scrape_status = 'complete'`` from its last good day. The venue now says
+    ``error``. Its success stamps (``schedule_last_scraped_at``,
+    ``last_scraped_at``) are left exactly as they were: nothing was read, and
+    the public page keeps dating the schedule from the last good read.
+
+    A venue whose last good read was PokerAtlas' own "no tournaments"
+    statement keeps ``no_tournaments``: the public page reads that value
+    together with the read's date (and calls it out of date after 7 days),
+    and one failed read does not make the earlier statement untrue.
+
+    ``poker_venues`` has no column for an attempt time that is not a success
+    claim, so the time and the causes go into one immutable
+    ``data_audit_log`` row per venue, written in one request per chunk.
+    """
+    global WRITE_FAILURES
+    failed = [vr for vr in chunk_results or [] if venue_read_failed(vr)]
+    if not failed:
+        return 0
+    ts = datetime.now(timezone.utc).isoformat()
+    audit_rows = []
+    marked = 0
+    for vr in failed:
+        if vr.get("scrape_status") != "no_tournaments":
+            if sb_patch_venue(vr["vid"], {"scrape_status": "error"}):
+                marked += 1
+        causes = dict(vr.get("read_causes") or {})
+        if vr.get("venue_exception"):
+            causes["venue_exception"] = causes.get("venue_exception", 0) + 1
+        audit_rows.append({
+            "table_name": "poker_venues",
+            "action": "UPDATE",
+            "batch_id": batch_id,
+            "agent_id": "DAILY VENUE TOURNAMENT SCRAPER",
+            "record_id": f"poker_venues:{vr['vid']}",
+            "old_data": {"scrape_status": vr.get("scrape_status")},
+            "new_data": {
+                "scrape_status": ("no_tournaments" if vr.get("scrape_status") == "no_tournaments"
+                                  else "error"),
+                "schedule_read_failed_at": ts,
+                "causes": causes,
+                "schedule_last_scraped_at": vr.get("last_success_at"),
+            },
+            "created_at": ts,
+        })
+        log(f"  [READ FAILED] venue {vr['vid']} {vr.get('name', '')}: "
+            f"{format_cause_counts(causes, limit=6) or 'no source answered with a schedule'}")
+    if not sb_insert_audit_rows(audit_rows):
+        WRITE_FAILURES += 1
+    log(f"  [FLUSH] {marked} venues marked scrape_status=error (read failed this cycle)")
+    return marked
+
+
+def sb_insert_audit_rows(rows: list) -> bool:
+    """Insert immutable data_audit_log rows in one request."""
+    if not rows:
+        return True
+    try:
+        req = urllib.request.Request(
+            f"{SUPABASE_URL}/rest/v1/data_audit_log",
+            data=json.dumps(rows).encode(), method="POST",
+            headers={**SB_HDRS, "Prefer": "return=minimal"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as response:
+            response.read()
+        return True
+    except Exception as exc:
+        log(f"  [AUDIT ERR] {len(rows)} audit row(s) not written: {str(exc)[:160]}")
+        return False
+
+
 # ── Load venues ───────────────────────────────────────────────────────────────
 def load_venues(batch_num: int = 0) -> list | None:
     params=(
@@ -3856,7 +4258,7 @@ def load_venues(batch_num: int = 0) -> list | None:
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
         "&has_tournaments=eq.true"
-        "&order=id.asc&limit=2000"
+        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc&limit=2000"
     )
     rows=sb_get_checked("poker_venues",params)
     if rows is None:
@@ -3888,7 +4290,7 @@ def load_venues(batch_num: int = 0) -> list | None:
         # would turn "May Be Out Of Date" after 7 of them.
         f"&or=(schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},"
         "scrape_status.eq.no_tournaments)"
-        "&order=id.asc&limit=500"
+        "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc&limit=500"
     )
     retry_rows=sb_get_checked("poker_venues",retry_params)
     if retry_rows is None:
@@ -3905,10 +4307,39 @@ def load_venues(batch_num: int = 0) -> list | None:
     rows=[v for v in rows if (v.get("venue_type") or "").lower() not in SKIP_TYPES]
     log(f"  {before} venues loaded → {len(rows)} card rooms ({before-len(rows)} tour/series/no-tournament excluded)")
     if batch_num > 0:
+        # Batches slice a fixed id order so --batch 1, 2, 3 ... cover the
+        # cohort once each, however the freshness stamps move between them.
+        rows=sorted(rows, key=lambda v: v.get("id") or 0)
         start=(batch_num-1)*CHUNK_SIZE
         rows=rows[start:start+CHUNK_SIZE]
         log(f"  Batch {batch_num}: venues {start+1}–{start+len(rows)}")
+    else:
+        rows=order_stalest_first(rows)
+        if rows:
+            log(f"  Stalest first: [1] {rows[0].get('name')} last read "
+                f"{rows[0].get('schedule_last_scraped_at') or 'never'}")
     return rows
+
+
+def order_stalest_first(rows: list) -> list:
+    """Never-read venues, then the oldest successful read first, ties by id.
+
+    The daemon walked venues in id order and a restart started again at
+    venue 1, so with several restarts a day the late-id venues went days
+    without a read while the early ones were read over and over. In this
+    order a restart resumes with whatever is most out of date.
+    """
+    def key(venue: dict):
+        stamp = str(venue.get("schedule_last_scraped_at") or "")
+        try:
+            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00")) if stamp else None
+            if parsed is not None and parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            rank = parsed.timestamp() if parsed is not None else float("-inf")
+        except ValueError:
+            rank = float("-inf")
+        return (rank, venue.get("id") or 0)
+    return sorted(rows or [], key=key)
 
 def load_missing_venues(venue_ids: list = None) -> list | None:
     """Load venues that have NO tournament data yet. Ignores has_tournaments filter."""
@@ -4819,9 +5250,105 @@ def classify_dry_run_cycle(*, records_observed: int, venues_processed: int,
     )
 
 
+STARTUP_BANNER = (
+    "DAILY VENUE TOURNAMENT SCRAPER - sources: PokerAtlas, Bravo, venue websites "
+    "and their PDFs (HendonMob and CardPlayer retired 2026-11-29)"
+)
+
+# Failures that are this repository's to fix: a parser or page handler that
+# raised, the browser session itself gone. Every other recorded cause (dead
+# DNS, network, TLS, timeouts, 403s, access challenges, image-only PDFs, a
+# stored address PokerAtlas no longer serves) is a third-party site's state:
+# counted and reported every cycle, never a failed cycle on its own.
+OWN_FAULT_CAUSES = frozenset({
+    "pa_page_exception", "bravo_page_exception", "website_page_exception",
+    "hendonmob_exception", "cardplayer_exception",
+    "no_session", "browser_closed", "pdf_parser_unavailable",
+})
+# ...unless so many venues fail that the cause cannot be the sites: a block of
+# PokerAtlas, a parser broken by new markup, a network outage.
+VENUE_FAILURE_SHARE_LIMIT = 0.5
+VENUE_FAILURE_SHARE_MIN_VENUES = 20
+
+
+def split_failure_causes(causes: dict | None) -> tuple[dict, dict]:
+    """(our faults, third-party site errors) from a cause -> count map."""
+    own, world = {}, {}
+    for cause, count in (causes or {}).items():
+        target = own if cause in OWN_FAULT_CAUSES else world
+        target[cause] = target.get(cause, 0) + int(count or 0)
+    return own, world
+
+
+def classify_tournament_cycle(*, attempted: int, persisted: int, rejected: int,
+                              write_failures: int, venue_exceptions: int,
+                              failure_causes: dict | None, venues_processed: int,
+                              venues_failed: int, valid_empty_venues: int = 0,
+                              session_unavailable: bool = False,
+                              cohort_read_failed: bool = False,
+                              no_venues_loaded: bool = False) -> dict:
+    """FAIL ON OUR FAULTS, REPORT THE WORLD'S.
+
+    Every full cycle from 2026-11-17 to 11-28 ended "degraded" and paged
+    "cycle FAILED" because third-party sites failed (319 to 2,517 "source
+    errors" a cycle, nearly all dead hosts, blocks and timeouts), so the page
+    meant nothing. A cycle is now partial or failed only for a database write
+    or metric failure, a parser crash, a lost browser session, an unreadable
+    venue cohort, a credential failure (no venues load), or more than half of
+    the venues read failing. Third-party errors stay in status_reason.
+    """
+    own, world = split_failure_causes(failure_causes)
+    own_count = sum(own.values())
+    world_count = sum(world.values())
+    processed = int(venues_processed or 0)
+    failed = int(venues_failed or 0)
+    share_failed = (processed >= VENUE_FAILURE_SHARE_MIN_VENUES
+                    and failed > processed * VENUE_FAILURE_SHARE_LIMIT)
+
+    reasons = []
+    if session_unavailable:
+        reasons.append("browser_session_unavailable")
+    if cohort_read_failed:
+        reasons.append("venue_cohort_read_failed")
+    if no_venues_loaded:
+        reasons.append("no_venues_loaded")
+    if write_failures:
+        reasons.append(f"write_failures={int(write_failures)}")
+    if venue_exceptions:
+        reasons.append(f"venue_exceptions={int(venue_exceptions)}")
+    if own_count:
+        reasons.append(f"own_faults={own_count};own_causes={format_cause_counts(own, limit=8)}")
+    if share_failed:
+        reasons.append(f"venues_failed={failed}/{processed}")
+
+    errors = (int(write_failures or 0) + int(venue_exceptions or 0) + own_count
+              + int(bool(session_unavailable)) + int(bool(cohort_read_failed))
+              + int(bool(no_venues_loaded)) + int(share_failed))
+    attempted = int(attempted or 0)
+    persisted = int(persisted or 0)
+    valid_empty = (attempted == 0 and processed > 0
+                   and int(valid_empty_venues or 0) == processed and errors == 0)
+    if valid_empty:
+        outcome = classify_persisted_run(
+            attempted=0, persisted=0, rejected=0, errors=0, valid_empty=True,
+            status_reason="all_venues_explicitly_report_no_tournaments")
+    else:
+        outcome = classify_persisted_run(
+            attempted=attempted, persisted=persisted,
+            rejected=max(int(rejected or 0), attempted - persisted),
+            errors=errors, status_reason=";".join(reasons))
+    if world_count:
+        outcome["status_reason"] = ";".join(filter(None, (
+            outcome.get("status_reason"),
+            f"third_party_source_errors={world_count}",
+            f"third_party_causes={format_cause_counts(world, limit=8)}",
+        )))
+    return outcome
+
+
 def main():
-    global WRITE_FAILURES, _ALERT_STREAK
-    p=argparse.ArgumentParser(description="5-Source Tournament Schedule Daemon")
+    global WRITE_FAILURES
+    p=argparse.ArgumentParser(description="Daily venue tournament schedule daemon")
     p.add_argument("--batch", type=int, default=0,
                    help="Run single batch N (25 venues) and exit. 0=daemon mode (all venues, loops).")
     p.add_argument("--dry-run", action="store_true", help="No DB writes")
@@ -4836,22 +5363,39 @@ def main():
         WRITE_FAILURES = 0
         sys.exit(0 if run_enrichment_pass(args.dry_run) else 1)
 
+    daemon_mode = bool(not args.venue_ids and not args.missing and not args.batch)
 
     log("="*70)
-    log("DAILY VENUE TOURNAMENT SCRAPER — 5-Source Engine (PokerAtlas/Bravo/HendonMob/CardPlayer/Site+PDFs)")
+    log(STARTUP_BANNER)
     log(f"  PID:      {os.getpid()}")
-    log(f"  Mode:     {'Batch ' + str(args.batch) if args.batch else 'Daemon (24h cycle)'}")
-    log(f"  Chunk:    {CHUNK_SIZE} venues → flush to DB")
+    log(f"  Mode:     {'Batch ' + str(args.batch) if args.batch else ('Daemon (a cycle starts every 24h, stalest venues first)' if daemon_mode else 'Targeted single pass')}")
+    log(f"  Chunk:    {CHUNK_SIZE} venues or {CHUNK_MAX_AGE_S // 60} min → flush to DB")
     log(f"  PDF:      {'✅ pdfplumber' if PDF_OK else '⚠️  missing — pip install pdfplumber'}")
     log(f"  DB:       {'DRY RUN' if args.dry_run else 'LIVE'}")
     log("="*70)
 
+    guard = ShutdownGuard()
+    guard.install()
+    past_sweep = PastEventSweepClock() if (daemon_mode and not args.dry_run) else None
+
+    try:
+        _run_cycles(args, guard, past_sweep, daemon_mode)
+    except ShutdownRequested:
+        # Raised outside a venue loop (connecting, between cycles): there is
+        # no unsaved read to keep.
+        log("Stop signal received with nothing unsaved — exiting.")
+        sys.exit(0)
+
+
+def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
+    global WRITE_FAILURES, _ALERT_STREAK
     cycle=0
     connect_failures=0
     while True:
         cycle+=1
         batch_id=str(uuid.uuid4())
         cycle_started_at=datetime.now(timezone.utc)
+        cycle_started_wall=time.time()
         WRITE_FAILURES=0  # per-cycle write-failure count
 
         if not network_ok():
@@ -4869,7 +5413,7 @@ def main():
                             status_reason=outcome["status_reason"],
                             metrics_insert_failed=metrics_failed)
             _die_if_wedged(connect_failures, "network_ok() has failed")
-            if args.batch or args.missing or args.venue_ids:
+            if not daemon_mode:
                 log("Single-pass mode - exiting non-zero so the caller sees the failure.")
                 sys.exit(1)
             time.sleep(300); continue
@@ -4895,7 +5439,7 @@ def main():
                             status_reason=outcome["status_reason"],
                             metrics_insert_failed=metrics_failed)
             _die_if_wedged(connect_failures, "the browser session has failed to start")
-            if args.batch or args.missing or args.venue_ids:
+            if not daemon_mode:
                 log("Single-pass mode - exiting non-zero so the caller sees the failure.")
                 sys.exit(1)
             time.sleep(300); continue
@@ -4908,12 +5452,15 @@ def main():
         cycle_rejected=0
         cycle_venues=0
         cycle_venues_with_data=0
+        cycle_venues_failed=0
         cycle_venue_exceptions=0
         cycle_observed_records=0
         cycle_valid_empty_venues=0
         chunk_buf: list=[]
+        chunk_oldest_at=None
         session_unavailable=False
         venue_cohort_read_failed=False
+        stopped_by_signal=False
 
         # Publish ownership immediately. A national pass can spend several
         # minutes in global-source discovery before the first 25-row flush;
@@ -4956,131 +5503,17 @@ def main():
             venue_exceptions=cycle_venue_exceptions,
             run_status="progress",
         )
+        if past_sweep is not None:
+            with guard.deferred():
+                past_sweep.run_if_due()
         log(f"\n  Processing {len(venues)} venues in chunks of {CHUNK_SIZE}\n")
-        wall_start=time.time()
+        drift = SleepWakeDetector()
 
-        for i,venue in enumerate(venues):
-            name=venue.get("name","Unknown")
-            log(f"\n[{i+1}/{len(venues)}] {name} ({venue.get('city','')}, {venue.get('state','')})")
-            write_heartbeat(
-                cycle, cycle_venues, cycle_records, batch_id,
-                status="running", consecutive_failures=consecutive_fails,
-                records_attempted=cycle_attempted,
-                records_rejected=cycle_rejected,
-                source_errors=session_mgr.source_errors,
-                venue_exceptions=cycle_venue_exceptions,
-                run_status="progress",
-            )
-
-            # Watchdog — flush what we have and shut the browser down before
-            # exiting. `os.exit(1)` did not exist (AttributeError), so the tail
-            # chunk, the session and the heartbeat were all abandoned.
-            if time.time()-watchdog_last>WATCHDOG_S and cycle_records==0 and not args.batch:
-                log("90min watchdog — no data — hard exit")
-                if chunk_buf and not args.dry_run:
-                    try:
-                        flush=flush_chunk(chunk_buf, batch_id)
-                        cycle_records += flush["persisted"]
-                        cycle_attempted += flush["attempted"]
-                        cycle_rejected += flush["rejected"]
-                    except Exception as e: log(f"  [WATCHDOG FLUSH ERR] {str(e)[:120]}")
-                    chunk_buf=[]
-                try: session_mgr.disconnect()
-                except Exception: pass
-                metrics_failed=False
-                if not args.dry_run:
-                    if not sb_audit(batch_id, cycle_venues, cycle_records, "watchdog_no_data_exit"):
-                        WRITE_FAILURES += 1
-                    outcome=classify_persisted_run(
-                        attempted=cycle_attempted,persisted=cycle_records,
-                        rejected=cycle_rejected,
-                        errors=max(1, WRITE_FAILURES + session_mgr.source_errors
-                                   + cycle_venue_exceptions),
-                        status_reason="watchdog_no_persisted_output")
-                    outcome, metrics_failed = persist_scraper_metric(
-                        cycle_started_at,outcome,cycle_venues,cycle_venues_with_data)
-                write_heartbeat(cycle,cycle_venues,cycle_records,batch_id,
-                                status="no_data",consecutive_failures=consecutive_fails,
-                                records_attempted=cycle_attempted,
-                                records_rejected=cycle_rejected,
-                                source_errors=session_mgr.source_errors,
-                                venue_exceptions=cycle_venue_exceptions,
-                                run_status=outcome["run_status"] if not args.dry_run else None,
-                                status_reason=outcome["status_reason"] if not args.dry_run else None,
-                                metrics_insert_failed=metrics_failed)
-                os._exit(1)
-
-            # Sleep/wake detection
-            if not args.batch:
-                exp=i*(VENUE_RATE_S+3)
-                act=time.time()-wall_start
-                if act>exp*2+120:
-                    log("  ⚡ Sleep/wake drift — restarting session")
-                    try: session_mgr.disconnect()
-                    except: pass
-                    time.sleep(2)
-                    session_mgr.connect(); session_start=time.time()
-                    consecutive_fails=0; wall_start=time.time()
-
-            # Proactive session refresh (6h)
-            if time.time()-session_start>SESSION_MAX:
-                log("  🔄 6h session refresh")
-                try: session_mgr.disconnect()
-                except: pass
-                time.sleep(2)
-                session_mgr.connect(); session_start=time.time()
-
-            # Page recycle every 50 venues
-            if i>0 and i%PAGE_RECYCLE==0:
-                log(f"  ♻️  Page recycle at #{i}")
-                try: session_mgr.disconnect()
-                except: pass
-                time.sleep(2)
-                session_mgr.connect(); session_start=time.time()
-                consecutive_fails=0
-
-
-            try:
-                if not session_mgr.ensure_connected():
-                    # No browser → every source below would silently return
-                    # nothing. Abort the venue loop instead of burning the cycle.
-                    log("  Browser session unrecoverable — aborting venue loop")
-                    session_unavailable=True
-                    break
-                vr=scrape_venue(
-                    venue, session_mgr, batch_id, hm_map, cp_map,
-                    venue_name_states,
-                )
-
-                chunk_buf.append(vr)
-                cycle_observed_records += len(vr.get("records") or [])
-                if vr.get("valid_empty") and not vr.get("records"):
-                    cycle_valid_empty_venues += 1
-                if vr["found"]:
-                    consecutive_fails=0; watchdog_last=time.time()
-                    cycle_venues_with_data+=1
-                else: consecutive_fails+=1
-            except Exception as e:
-                log(f"    ❌ {e}")
-                chunk_buf.append({"name":name,"vid":venue.get("id"),"found":False,"records":[]})
-                # Do not stamp schedule_last_scraped_at on an exception. That
-                # timestamp is successful persisted output, not an attempt log.
-                cycle_venue_exceptions+=1
-                consecutive_fails+=1
-
-            cycle_venues+=1
-            write_heartbeat(
-                cycle, cycle_venues, cycle_records, batch_id,
-                status="running", consecutive_failures=consecutive_fails,
-                records_attempted=cycle_attempted,
-                records_rejected=cycle_rejected,
-                source_errors=session_mgr.source_errors,
-                venue_exceptions=cycle_venue_exceptions,
-                run_status="progress",
-            )
-
-            # ── FLUSH every 25 venues ────────────────────────────────────────
-            if len(chunk_buf)>=CHUNK_SIZE:
+        def flush_buffer():
+            nonlocal chunk_buf, chunk_oldest_at, cycle_records, cycle_attempted, cycle_rejected
+            if not chunk_buf:
+                return
+            with guard.deferred():
                 if not args.dry_run:
                     flush=flush_chunk(chunk_buf,batch_id)
                     cycle_records+=flush["persisted"]
@@ -5090,44 +5523,192 @@ def main():
                     n=sum(len(vr.get("records",[])) for vr in chunk_buf)
                     log(f"  [DRY RUN] Would upsert {n} records from {len(chunk_buf)} venues")
                 chunk_buf=[]
-                write_heartbeat(cycle,cycle_venues,cycle_records,batch_id,
-                                status="running",consecutive_failures=consecutive_fails,
-                                records_attempted=cycle_attempted,
-                                records_rejected=cycle_rejected,
-                                source_errors=session_mgr.source_errors,
-                                venue_exceptions=cycle_venue_exceptions,
-                                run_status="progress")
+                chunk_oldest_at=None
+                if past_sweep is not None:
+                    past_sweep.run_if_due()
 
-            # Circuit breaker
-            if consecutive_fails>=CIRCUIT_MAX:
-                log(f"  ⚡ Circuit breaker ({consecutive_fails} fails) — restarting session")
-                try: session_mgr.disconnect()
-                except: pass
-                time.sleep(4)
-                session_mgr.connect(); session_start=time.time()
-                consecutive_fails=0
+        try:
+            for i,venue in enumerate(venues):
+                guard.raise_if_requested()
+                name=venue.get("name","Unknown")
+                log(f"\n[{i+1}/{len(venues)}] {name} ({venue.get('city','')}, {venue.get('state','')})")
+                write_heartbeat(
+                    cycle, cycle_venues, cycle_records, batch_id,
+                    status="running", consecutive_failures=consecutive_fails,
+                    records_attempted=cycle_attempted,
+                    records_rejected=cycle_rejected,
+                    source_errors=session_mgr.source_errors,
+                    venue_exceptions=cycle_venue_exceptions,
+                    run_status="progress",
+                )
 
-            time.sleep(VENUE_RATE_S)
+                # Watchdog — flush what we have and shut the browser down before
+                # exiting. `os.exit(1)` did not exist (AttributeError), so the tail
+                # chunk, the session and the heartbeat were all abandoned.
+                if time.time()-watchdog_last>WATCHDOG_S and cycle_records==0 and not args.batch:
+                    log("90min watchdog — no data — hard exit")
+                    if chunk_buf and not args.dry_run:
+                        try:
+                            flush_buffer()
+                        except Exception as e: log(f"  [WATCHDOG FLUSH ERR] {str(e)[:120]}")
+                        chunk_buf=[]
+                    try: session_mgr.disconnect()
+                    except Exception: pass
+                    metrics_failed=False
+                    outcome=None
+                    if not args.dry_run:
+                        if not sb_audit(batch_id, cycle_venues, cycle_records, "watchdog_no_data_exit"):
+                            WRITE_FAILURES += 1
+                        outcome=classify_persisted_run(
+                            attempted=cycle_attempted,persisted=cycle_records,
+                            rejected=cycle_rejected,
+                            errors=max(1, WRITE_FAILURES + session_mgr.source_errors
+                                       + cycle_venue_exceptions),
+                            status_reason="watchdog_no_persisted_output")
+                        outcome, metrics_failed = persist_scraper_metric(
+                            cycle_started_at,outcome,cycle_venues,cycle_venues_with_data)
+                    write_heartbeat(cycle,cycle_venues,cycle_records,batch_id,
+                                    status="no_data",consecutive_failures=consecutive_fails,
+                                    records_attempted=cycle_attempted,
+                                    records_rejected=cycle_rejected,
+                                    source_errors=session_mgr.source_errors,
+                                    venue_exceptions=cycle_venue_exceptions,
+                                    run_status=outcome["run_status"] if outcome else None,
+                                    status_reason=outcome["status_reason"] if outcome else None,
+                                    metrics_insert_failed=metrics_failed)
+                    os._exit(1)
 
-        # Flush remaining (tail chunk < 25)
-        if chunk_buf:
-            if not args.dry_run:
-                flush=flush_chunk(chunk_buf,batch_id)
-                cycle_records+=flush["persisted"]
-                cycle_attempted+=flush["attempted"]
-                cycle_rejected+=flush["rejected"]
-            else:
-                n=sum(len(vr.get("records",[])) for vr in chunk_buf)
-                log(f"  [DRY RUN] Tail chunk: would upsert {n} records")
-            chunk_buf=[]
+                # Sleep/wake detection: wall-clock time the monotonic clock did
+                # not count means the machine slept and the browser is suspect.
+                if not args.batch:
+                    slept = drift.slept()
+                    if slept:
+                        log(f"  Sleep/wake: the machine slept {int(slept)}s — restarting session")
+                        try: session_mgr.disconnect()
+                        except Exception: pass
+                        time.sleep(2)
+                        session_mgr.connect(); session_start=time.time()
+                        consecutive_fails=0
+                        drift.reset()
+
+                # Proactive session refresh (6h)
+                if time.time()-session_start>SESSION_MAX:
+                    log("  6h session refresh")
+                    try: session_mgr.disconnect()
+                    except Exception: pass
+                    time.sleep(2)
+                    session_mgr.connect(); session_start=time.time()
+
+                # Page recycle every 50 venues
+                if i>0 and i%PAGE_RECYCLE==0:
+                    log(f"  Page recycle at #{i}")
+                    try: session_mgr.disconnect()
+                    except Exception: pass
+                    time.sleep(2)
+                    session_mgr.connect(); session_start=time.time()
+                    consecutive_fails=0
+                guard.raise_if_requested()
+
+                try:
+                    if not session_mgr.ensure_connected():
+                        # No browser → every source below would silently return
+                        # nothing. Abort the venue loop instead of burning the cycle.
+                        log("  Browser session unrecoverable — aborting venue loop")
+                        session_unavailable=True
+                        break
+                    vr=scrape_venue(
+                        venue, session_mgr, batch_id, hm_map, cp_map,
+                        venue_name_states,
+                    )
+
+                    chunk_buf.append(vr)
+                    cycle_observed_records += len(vr.get("records") or [])
+                    if vr.get("valid_empty") and not vr.get("records"):
+                        cycle_valid_empty_venues += 1
+                    if vr["found"]:
+                        consecutive_fails=0; watchdog_last=time.time()
+                        cycle_venues_with_data+=1
+                    else: consecutive_fails+=1
+                except Exception as e:
+                    log(f"    VENUE EXCEPTION: {e}")
+                    vr = {"name":name,"vid":venue.get("id"),"found":False,"records":[],
+                          "venue_exception":True,
+                          "scrape_status":venue.get("scrape_status"),
+                          "last_success_at":venue.get("schedule_last_scraped_at")}
+                    chunk_buf.append(vr)
+                    # Do not stamp schedule_last_scraped_at on an exception. That
+                    # timestamp is successful persisted output, not an attempt log.
+                    cycle_venue_exceptions+=1
+                    consecutive_fails+=1
+                if venue_read_failed(vr):
+                    cycle_venues_failed+=1
+                if chunk_oldest_at is None:
+                    chunk_oldest_at=time.time()
+
+                cycle_venues+=1
+                write_heartbeat(
+                    cycle, cycle_venues, cycle_records, batch_id,
+                    status="running", consecutive_failures=consecutive_fails,
+                    records_attempted=cycle_attempted,
+                    records_rejected=cycle_rejected,
+                    source_errors=session_mgr.source_errors,
+                    venue_exceptions=cycle_venue_exceptions,
+                    run_status="progress",
+                )
+
+                # ── FLUSH every 25 venues, or once the oldest has waited 5 min ──
+                if chunk_flush_due(len(chunk_buf), chunk_oldest_at, time.time()):
+                    flush_buffer()
+                    write_heartbeat(cycle,cycle_venues,cycle_records,batch_id,
+                                    status="running",consecutive_failures=consecutive_fails,
+                                    records_attempted=cycle_attempted,
+                                    records_rejected=cycle_rejected,
+                                    source_errors=session_mgr.source_errors,
+                                    venue_exceptions=cycle_venue_exceptions,
+                                    run_status="progress")
+
+                # Circuit breaker
+                if consecutive_fails>=CIRCUIT_MAX:
+                    log(f"  Circuit breaker ({consecutive_fails} fails) — restarting session")
+                    try: session_mgr.disconnect()
+                    except Exception: pass
+                    time.sleep(4)
+                    session_mgr.connect(); session_start=time.time()
+                    consecutive_fails=0
+                    drift.reset()
+
+                time.sleep(VENUE_RATE_S)
+        except ShutdownRequested:
+            stopped_by_signal=True
+            log(f"\n  Stop signal received at venue {cycle_venues + 1}/{len(venues)} — "
+                f"saving the {len(chunk_buf)} finished venue(s) not yet saved")
+
+        # Flush remaining (tail chunk, or the finished venues before a stop)
+        flush_buffer()
 
         try: session_mgr.disconnect()
-        except: pass
+        except Exception: pass
 
-        # Nightly sweep — retire rows whose event_date has already passed.
-        if (not args.dry_run and cycle_records > 0
-                and not args.venue_ids and not args.missing and not args.batch):
-            deactivate_past_events()
+        if stopped_by_signal:
+            write_heartbeat(cycle,cycle_venues,cycle_records,batch_id,
+                            status="stopped",consecutive_failures=0,
+                            records_attempted=cycle_attempted,
+                            records_rejected=cycle_rejected,
+                            source_errors=session_mgr.source_errors,
+                            venue_exceptions=cycle_venue_exceptions,
+                            run_status="progress",
+                            status_reason="stopped_by_signal_after_saving_finished_venues",
+                            failure_causes=session_mgr.failure_causes,
+                            probe_outcomes=session_mgr.probe_outcomes)
+            log(f"STOPPED — {cycle_venues} venues read, {cycle_records} records upserted; "
+                "the next start resumes with the stalest venues")
+            sys.exit(0)
+
+        # Nightly sweep — retire rows whose event_date has already passed, and
+        # recurring projections without recent source proof.
+        if (not args.dry_run and cycle_records > 0 and daemon_mode):
+            if past_sweep is not None:
+                past_sweep.run_if_due(force=True)
             deactivate_stale_recurring_projections()
 
         # A cycle that walked a real venue set and produced nothing is a FAILURE,
@@ -5139,6 +5720,7 @@ def main():
         # silent-failure shape this alerting exists to catch.
         no_venues_loaded = (cycle_venues == 0 and not args.dry_run)
         metrics_failed = False
+        own_causes, world_causes = split_failure_causes(session_mgr.failure_causes)
         if args.dry_run:
             outcome = classify_dry_run_cycle(
                 records_observed=cycle_observed_records,
@@ -5152,37 +5734,24 @@ def main():
             cycle_status = "dry_run_failed" if cycle_failed else "dry_run_ok"
         else:
             if not sb_audit(batch_id,cycle_venues,cycle_records,
-                            f"Cycle={cycle},Batch={args.batch or 'all'},Sources=5,"
+                            f"Cycle={cycle},Batch={args.batch or 'all'},"
+                            f"Sources=pokeratlas+bravo+website,"
                             f"PDFs={'yes' if PDF_OK else 'no'},write_failures={WRITE_FAILURES}"):
                 WRITE_FAILURES += 1
 
-            if session_unavailable:
-                cycle_reason = "browser_session_unavailable"
-            elif venue_cohort_read_failed:
-                cycle_reason = "venue_cohort_read_failed"
-            elif no_venues_loaded:
-                cycle_reason = "no_venues_loaded"
-            elif session_mgr.source_errors or cycle_venue_exceptions:
-                cycle_reason = (
-                    f"source_errors={session_mgr.source_errors};"
-                    f"venue_exceptions={cycle_venue_exceptions}"
-                )
-                causes = format_cause_counts(session_mgr.failure_causes, limit=8)
-                if causes:
-                    cycle_reason += f";causes={causes}"
-            elif WRITE_FAILURES:
-                cycle_reason = f"write_failures={WRITE_FAILURES}"
-            else:
-                cycle_reason = ""
-
-            outcome = classify_persisted_run(
+            outcome = classify_tournament_cycle(
                 attempted=cycle_attempted,
                 persisted=cycle_records,
-                rejected=max(cycle_rejected, cycle_attempted - cycle_records),
-                errors=(WRITE_FAILURES + session_mgr.source_errors
-                        + cycle_venue_exceptions + int(bool(session_unavailable))
-                        + int(no_venues_loaded)),
-                status_reason=cycle_reason,
+                rejected=cycle_rejected,
+                write_failures=WRITE_FAILURES,
+                venue_exceptions=cycle_venue_exceptions,
+                failure_causes=session_mgr.failure_causes,
+                venues_processed=cycle_venues,
+                venues_failed=cycle_venues_failed,
+                valid_empty_venues=cycle_valid_empty_venues,
+                session_unavailable=session_unavailable,
+                cohort_read_failed=venue_cohort_read_failed,
+                no_venues_loaded=no_venues_loaded,
             )
             cycle_failed = outcome["run_status"] in (RUN_FAILED, RUN_PARTIAL)
             if session_unavailable:
@@ -5217,12 +5786,16 @@ def main():
                         failure_causes=session_mgr.failure_causes,
                         probe_outcomes=session_mgr.probe_outcomes)
 
+        own_total = sum(own_causes.values()) + cycle_venue_exceptions
+        world_total = sum(world_causes.values())
         log(f"\n{'='*70}")
         log(f"CYCLE {cycle} DONE — {cycle_venues} venues processed, "
-            f"{cycle_records} records upserted, {WRITE_FAILURES} write failures "
-            f"and {session_mgr.source_errors + cycle_venue_exceptions} source errors "
+            f"{cycle_records} records upserted, {WRITE_FAILURES} write failures, "
+            f"{own_total} faults of ours, {cycle_venues_failed} venues with a failed read, "
+            f"{world_total} third-party source errors (reported, not failures) "
             f"[{cycle_status}]")
-        log(f"  Source error causes: {format_cause_counts(session_mgr.failure_causes, limit=40) or 'none'}")
+        log(f"  Our fault causes: {format_cause_counts(own_causes, limit=40) or 'none'}")
+        log(f"  Third-party source error causes: {format_cause_counts(world_causes, limit=40) or 'none'}")
         log(f"  Negative probe answers (not errors): "
             f"{format_cause_counts(session_mgr.probe_outcomes, limit=40) or 'none'}")
 
@@ -5234,8 +5807,9 @@ def main():
                 f"Tournament daemon cycle {cycle} FAILED ({cycle_status}) — "
                 f"{cycle_venues} venues, {cycle_records} rows upserted, "
                 f"{WRITE_FAILURES} write failures, "
-                f"{session_mgr.source_errors} source errors, "
-                f"{cycle_venue_exceptions} venue exceptions. "
+                f"{own_total} faults of ours, "
+                f"{cycle_venues_failed} venues with a failed read. "
+                f"Reason: {str(outcome.get('status_reason') or '')[:300]}. "
                 f"Consecutive failed cycles: {_ALERT_STREAK}.")
             if alert_sent:
                 log(f"  [ALERT] failed cycle delivered to ntfy/{ALERT_TOPIC} (streak {_ALERT_STREAK})")
@@ -5251,8 +5825,13 @@ def main():
             log("Missing/targeted mode — single pass done, exiting.")
             sys.exit(1 if cycle_failed else 0)
 
-        log(f"Sleeping {CYCLE_SLEEP//3600}h...\n{'='*70}\n")
-        time.sleep(CYCLE_SLEEP)
+        next_start = cycle_started_wall + CYCLE_SLEEP
+        wait = seconds_until_next_cycle(cycle_started_wall, time.time())
+        log(f"Next cycle starts {CYCLE_SLEEP//3600}h after this one started, at "
+            f"{datetime.fromtimestamp(next_start, timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} "
+            f"(sleeping {wait/3600:.1f}h)\n{'='*70}\n")
+        sleep_until(next_start,
+                    between=past_sweep.run_if_due if past_sweep is not None else None)
 
 
 if __name__ == "__main__":
