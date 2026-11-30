@@ -8,19 +8,29 @@
  * verified solver catalog holds.
  *
  *   computed_charts  the game deals computed push/fold chart decisions
- *   solver_spots     the game can reach at least one verified solver spot
+ *   solver_spots     the verified solver spots the game reaches fill a round
+ *   solver_mixed     the game reaches a few verified solver spots: each round
+ *                    deals a few solver hands among concept questions
  *   scenario_quiz    mindset / table-selection scenario quiz
  *   concepts_only    no verified solver data reaches this game, so it asks
  *                    concept questions rather than grading a hand decision
  *
- * The rule is deliberately conservative. A game is `solver_spots` only when
- * every gate the serving path applies would let a verified catalog spot
- * through; anything unknown, missing or unproven is `concepts_only`.
+ * The rule is deliberately conservative. A game is `solver_spots` or
+ * `solver_mixed` only when every gate the serving path applies would let a
+ * verified catalog spot through; anything unknown, missing or unproven is
+ * `concepts_only`.
  */
+
+import {
+  SOLVER_SPOT_TYPE_HASH_PATTERNS,
+  solverPoolFillsABatch,
+  solverRowMatchesSpotTypes,
+} from './solverSpotTypes.mjs';
 
 export const ANSWER_SOURCE = Object.freeze({
   COMPUTED_CHARTS: 'computed_charts',
   SOLVER_SPOTS: 'solver_spots',
+  SOLVER_MIXED: 'solver_mixed',
   SCENARIO_QUIZ: 'scenario_quiz',
   CONCEPTS_ONLY: 'concepts_only',
 });
@@ -28,6 +38,7 @@ export const ANSWER_SOURCE = Object.freeze({
 export const ANSWER_SOURCE_ORDER = Object.freeze([
   ANSWER_SOURCE.COMPUTED_CHARTS,
   ANSWER_SOURCE.SOLVER_SPOTS,
+  ANSWER_SOURCE.SOLVER_MIXED,
   ANSWER_SOURCE.SCENARIO_QUIZ,
   ANSWER_SOURCE.CONCEPTS_ONLY,
 ]);
@@ -35,6 +46,7 @@ export const ANSWER_SOURCE_ORDER = Object.freeze([
 export const ANSWER_SOURCE_LABELS = Object.freeze({
   computed_charts: 'Computed Push/Fold',
   solver_spots: 'Solver Spots',
+  solver_mixed: 'Solver + Concepts',
   scenario_quiz: 'Mindset Quiz',
   concepts_only: 'Concept Questions',
 });
@@ -43,38 +55,33 @@ export const ANSWER_SOURCE_LABELS = Object.freeze({
 export const CONCEPTS_ONLY_START_NOTE =
   'Hand decisions for this game unlock when verified solver data is connected. Until then it asks concept questions.';
 
+/** One short line shown where a solver-and-concepts game starts. */
+export const SOLVER_MIXED_START_NOTE =
+  'A few hands each round are verified solver decisions. The rest are concept questions until more spots are solved.';
+
 /**
  * The spots the verified solver catalog holds (table
  * training_solver_artifact_catalog, read 2026-11-29: two rows). This mirrors
  * the catalog; it is not a list of games. When a solve is registered, add its
  * row here and the games that can reach it reclassify on their own.
+ *
+ * `node`, `hero` and `treeGeometry` are the row's recorded decision node (read
+ * from solved_spots_gold.strategy_matrix_v2 the same day). They are what types
+ * a spot: the flop row is the button checked to after raising preflop (a
+ * continuation bet decision), the turn row is the button checked to again
+ * after betting the flop and being called (a turn barrel decision).
  */
 export const VERIFIED_SOLVER_CATALOG_SPOTS = Object.freeze([
-  Object.freeze({ gameType: 'hu_cash', stackDepth: 100, street: 'flop', heroPosition: 'BTN', scenarioHash: 'hu_cash_BTN_100bb_2c4c7c' }),
-  Object.freeze({ gameType: 'hu_cash', stackDepth: 100, street: 'turn', heroPosition: 'BTN', scenarioHash: 'turn_hu_cash_BTN_100bb_2c4c7c2d' }),
+  Object.freeze({ gameType: 'hu_cash', stackDepth: 100, street: 'flop', heroPosition: 'BTN', scenarioHash: 'hu_cash_BTN_100bb_2c4c7c', node: 'r:0:c', hero: 'IP', treeGeometry: 'srp_parameterized_four_action_v3' }),
+  Object.freeze({ gameType: 'hu_cash', stackDepth: 100, street: 'turn', heroPosition: 'BTN', scenarioHash: 'turn_hu_cash_BTN_100bb_2c4c7c2d', node: 'r:0:c:b412:c:2d:c', hero: 'IP', treeGeometry: 'srp_parameterized_four_action_v3' }),
 ]);
 
 /**
- * The spot-type gate DeterministicGTOEngine.fetchSolverPool applies to a
- * solver pool: a game whose scenario map names spot types only keeps rows
- * whose scenario hash matches one of them, and fails closed to the concept
- * bank when none match. Kept identical to the engine by
- * __tests__/training-game-answer-source.test.mjs.
+ * The spot-type gate the serving path applies to a solver pool lives in
+ * solverSpotTypes.mjs and is read here from the same module the engine reads,
+ * so this classifier cannot drift from what is dealt.
  */
-export const SOLVER_SPOT_TYPE_HASH_PATTERNS = Object.freeze({
-  rfi: /(^|_)(rfi|open|raise_first)(_|$)/i,
-  vs3bet: /(^|_)(vs_?3bet|facing_?3bet|3bet_def|3b)(_|$)/i,
-  bb_defense: /(^|_)(bb_def|bb_vs|big_blind)(_|$)/i,
-  cold_call: /(^|_)(cold_call|flat|overcall)(_|$)/i,
-  '4bet': /(^|_)(4bet|four_bet|4b)(_|$)/i,
-  squeeze: /(^|_)(squeeze|sqz)(_|$)/i,
-  cbet: /(^|_)(cbet|c_?bet|flop_bet)(_|$)/i,
-  turn_barrel: /(^|_)(barrel|turn_bet|double_barrel)(_|$)/i,
-  river_bluff: /(^|_)(river|bluff|triple_barrel)(_|$)/i,
-  check_raise: /(^|_)(check_?raise|xr)(_|$)/i,
-  turn_probe: /(^|_)(probe|turn_lead)(_|$)/i,
-  river_value: /(^|_)(river_value|thin_value|value_bet)(_|$)/i,
-});
+export { SOLVER_SPOT_TYPE_HASH_PATTERNS };
 
 function clean(value) {
   return String(value ?? '').trim();
@@ -114,18 +121,13 @@ export function reachableVerifiedSolverSpots(gameConfig, {
   }
 
   const spotTypes = list(scenarioConfig?.spotTypes);
-  const patterns = spotTypes.map((type) => SOLVER_SPOT_TYPE_HASH_PATTERNS[type]).filter(Boolean);
   const positions = list(scenarioConfig?.positions).map((seat) => clean(seat).toUpperCase());
 
   return list(catalogSpots).filter((spot) => {
     if (!spot || spot.gameType !== family || Number(spot.stackDepth) !== declaredStack) return false;
     if (declaredStreet && clean(spot.street).toLowerCase() !== declaredStreet) return false;
     if (positions.length > 0 && !positions.includes(clean(spot.heroPosition).toUpperCase())) return false;
-    if (patterns.length > 0) {
-      const hash = clean(spot.scenarioHash).toLowerCase();
-      if (!patterns.some((pattern) => pattern.test(hash))) return false;
-    }
-    return true;
+    return solverRowMatchesSpotTypes(spot, spotTypes);
   });
 }
 
@@ -138,9 +140,12 @@ export function classifyGameAnswerSource(gameConfig, options = {}) {
   const source = clean(gameConfig.sourceOfTruth);
   if (source === 'ICMIZER') return ANSWER_SOURCE.COMPUTED_CHARTS;
   if (source === 'SCENARIO' || clean(gameConfig.engine) === 'SCENARIO') return ANSWER_SOURCE.SCENARIO_QUIZ;
-  return reachableVerifiedSolverSpots(gameConfig, options).length > 0
-    ? ANSWER_SOURCE.SOLVER_SPOTS
-    : ANSWER_SOURCE.CONCEPTS_ONLY;
+  const reachable = reachableVerifiedSolverSpots(gameConfig, options).length;
+  if (reachable === 0) return ANSWER_SOURCE.CONCEPTS_ONLY;
+  // The serving path deals at most a few hands per solved spot and tops a
+  // short batch up with concept questions, so a pool that cannot fill a round
+  // is a mixed game, not a solver game.
+  return solverPoolFillsABatch(reachable) ? ANSWER_SOURCE.SOLVER_SPOTS : ANSWER_SOURCE.SOLVER_MIXED;
 }
 
 /** Player-facing description of a class. */
@@ -149,7 +154,9 @@ export function describeAnswerSource(answerSource) {
   return Object.freeze({
     id,
     label: ANSWER_SOURCE_LABELS[id],
-    startNote: id === ANSWER_SOURCE.CONCEPTS_ONLY ? CONCEPTS_ONLY_START_NOTE : null,
+    startNote: id === ANSWER_SOURCE.CONCEPTS_ONLY
+      ? CONCEPTS_ONLY_START_NOTE
+      : id === ANSWER_SOURCE.SOLVER_MIXED ? SOLVER_MIXED_START_NOTE : null,
   });
 }
 

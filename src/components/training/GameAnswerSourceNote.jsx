@@ -2,8 +2,9 @@ import { getGameAnswerSource } from '../../lib/training/gameAnswerSourceRegistry
 
 /**
  * Tells the player what kind of questions this game asks: computed push/fold
- * charts, verified solver spots, a mindset quiz, or concept questions. With
- * `showNote`, a concepts-only game also gets one line saying why.
+ * charts, verified solver spots, solver hands mixed with concept questions, a
+ * mindset quiz, or concept questions. With `showNote`, a concepts-only or
+ * mixed game also gets one line saying why.
  */
 export default function GameAnswerSourceNote({ gameId, showNote = false, align = 'center' }) {
   if (!gameId) return null;

@@ -7,6 +7,7 @@ import {
   ANSWER_SOURCE_LABELS,
   ANSWER_SOURCE_ORDER,
   CONCEPTS_ONLY_START_NOTE,
+  SOLVER_MIXED_START_NOTE,
   SOLVER_SPOT_TYPE_HASH_PATTERNS,
   VERIFIED_SOLVER_CATALOG_SPOTS,
   classifyGameAnswerSource,
@@ -90,17 +91,37 @@ test('every library game is classified and the classes add up', async () => {
   assert.deepEqual(byClass.scenario_quiz.sort(), [...psychology, 'cash-020'].sort());
 
   // Every remaining game is either proven to reach a catalog spot or asks concepts.
-  assert.equal(byClass.solver_spots.length + byClass.concepts_only.length, 107 - 5 - 21);
+  assert.equal(byClass.solver_spots.length + byClass.solver_mixed.length + byClass.concepts_only.length, 107 - 5 - 21);
   for (const id of byClass.concepts_only) assert.equal(resolve(id).startNote, CONCEPTS_ONLY_START_NOTE, id);
+  for (const id of byClass.solver_mixed) assert.equal(resolve(id).startNote, SOLVER_MIXED_START_NOTE, id);
   for (const id of [...byClass.computed_charts, ...byClass.scenario_quiz, ...byClass.solver_spots]) {
     assert.equal(resolve(id).startNote, null, id);
+  }
+
+  // The two verified catalog spots are a flop continuation-bet decision and a
+  // turn barrel decision for the heads-up button at 100 BB. The games whose
+  // scenario map names those spot types reach them; two spots cannot fill a
+  // round, so those games are mixed and nothing is a full solver game yet.
+  assert.deepEqual(byClass.solver_spots, []);
+  assert.deepEqual(byClass.solver_mixed.sort(), ['cash-002', 'cash-004', 'cash-011', 'cash-013']);
+  const reached = (id) => reachableVerifiedSolverSpots(pioQueryService.getGameConfig(id), {
+    scenarioConfig: scenarioMap.get(id),
+  }).map((spot) => spot.scenarioHash);
+  assert.deepEqual(reached('cash-002'), ['hu_cash_BTN_100bb_2c4c7c']);
+  assert.deepEqual(reached('cash-011'), ['hu_cash_BTN_100bb_2c4c7c']);
+  assert.deepEqual(reached('cash-004'), ['turn_hu_cash_BTN_100bb_2c4c7c2d']);
+  assert.deepEqual(reached('cash-013'), ['turn_hu_cash_BTN_100bb_2c4c7c2d']);
+  // Same family and stack, but a subject the two spots are not: still concepts.
+  for (const id of ['cash-003', 'cash-006', 'cash-007', 'cash-014', 'cash-021']) {
+    assert.equal(resolve(id).id, ANSWER_SOURCE.CONCEPTS_ONLY, id);
+    assert.deepEqual(reached(id), [], id);
   }
 });
 
 test('a game is solver_spots only when every serving gate admits a catalog spot', async () => {
   const { TRAINING_LIBRARY, pioQueryService, scenarioMap, familyStacks, resolve } = await loadWorld();
   for (const game of TRAINING_LIBRARY) {
-    if (resolve(game.id).id !== ANSWER_SOURCE.SOLVER_SPOTS) continue;
+    if (![ANSWER_SOURCE.SOLVER_SPOTS, ANSWER_SOURCE.SOLVER_MIXED].includes(resolve(game.id).id)) continue;
     const config = pioQueryService.getGameConfig(game.id);
     const spots = reachableVerifiedSolverSpots(config, { scenarioConfig: scenarioMap.get(game.id), familyStacks });
     assert.ok(spots.length > 0, game.id);
@@ -110,14 +131,27 @@ test('a game is solver_spots only when every serving gate admits a catalog spot'
   }
 
   const huCash = { id: 'x', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 };
-  assert.equal(classifyGameAnswerSource(huCash, { familyStacks }), ANSWER_SOURCE.SOLVER_SPOTS);
-  assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: [], stackDepths: [100] }, familyStacks }), ANSWER_SOURCE.SOLVER_SPOTS);
+  // Two spots at three hands each cannot fill a twenty-question round.
+  assert.equal(classifyGameAnswerSource(huCash, { familyStacks }), ANSWER_SOURCE.SOLVER_MIXED);
+  assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: [], stackDepths: [100] }, familyStacks }), ANSWER_SOURCE.SOLVER_MIXED);
+  assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: ['cbet'] }, familyStacks }), ANSWER_SOURCE.SOLVER_MIXED);
+  assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: ['turn_barrel'] }, familyStacks }), ANSWER_SOURCE.SOLVER_MIXED);
+  // Seven reachable spots fill a round: only then is a game a solver game.
+  const seven = Array.from({ length: 7 }, (_, index) => ({
+    ...VERIFIED_SOLVER_CATALOG_SPOTS[0], scenarioHash: `hu_cash_BTN_100bb_board${index}`,
+  }));
+  assert.equal(classifyGameAnswerSource(huCash, { catalogSpots: seven }), ANSWER_SOURCE.SOLVER_SPOTS);
+  assert.equal(classifyGameAnswerSource(huCash, { catalogSpots: seven.slice(0, 6) }), ANSWER_SOURCE.SOLVER_MIXED);
   // Each gate, closed one at a time.
   assert.equal(classifyGameAnswerSource({ ...huCash, pioStackDepth: 200 }, { familyStacks }), ANSWER_SOURCE.CONCEPTS_ONLY);
   assert.equal(classifyGameAnswerSource({ ...huCash, pioGameType: 'postflop_complete' }, { familyStacks }), ANSWER_SOURCE.CONCEPTS_ONLY);
   assert.equal(classifyGameAnswerSource({ ...huCash, pioStreet: 'preflop' }, { familyStacks }), ANSWER_SOURCE.CONCEPTS_ONLY);
   assert.equal(classifyGameAnswerSource({ ...huCash, pioStreet: 'river' }, { familyStacks }), ANSWER_SOURCE.CONCEPTS_ONLY);
-  assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: ['cbet'] }, familyStacks }), ANSWER_SOURCE.CONCEPTS_ONLY);
+  assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: ['rfi', 'bb_defense'] }, familyStacks }), ANSWER_SOURCE.CONCEPTS_ONLY);
+  assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: ['check_raise', 'river_value'] }, familyStacks }), ANSWER_SOURCE.CONCEPTS_ONLY);
+  // A spot whose node is unrecorded has no type, so a typed game cannot reach it.
+  const untyped = VERIFIED_SOLVER_CATALOG_SPOTS.map(({ node, ...spot }) => spot);
+  assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: ['cbet', 'turn_barrel'] }, catalogSpots: untyped }), ANSWER_SOURCE.CONCEPTS_ONLY);
   assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: [], positions: ['SB', 'BB'] }, familyStacks }), ANSWER_SOURCE.CONCEPTS_ONLY);
   assert.equal(classifyGameAnswerSource(huCash, { scenarioConfig: { spotTypes: [], stackDepths: [200] }, familyStacks }), ANSWER_SOURCE.CONCEPTS_ONLY);
   assert.equal(classifyGameAnswerSource(huCash, { familyStacks: { hu_cash: [40] } }), ANSWER_SOURCE.CONCEPTS_ONLY);
@@ -133,25 +167,28 @@ test('the catalog mirror stays inside the reader allowlist and the engine spot-t
   for (const spot of VERIFIED_SOLVER_CATALOG_SPOTS) {
     assert.ok(familyStacks[spot.gameType]?.includes(spot.stackDepth), `${spot.gameType}@${spot.stackDepth} is on the reader allowlist`);
   }
-  const engine = read('src/engines/DeterministicGTOEngine.js');
-  const entries = Object.entries(SOLVER_SPOT_TYPE_HASH_PATTERNS);
-  assert.ok(entries.length > 0);
-  for (const [type, pattern] of entries) {
-    assert.ok(engine.includes(`'${type}': ${pattern.toString()}`), `engine spot-type pattern for ${type} is unchanged`);
+  // One copy of the spot-type gate: the engine, its runtime patches (the pool
+  // fetch production runs) and this classifier all read solverSpotTypes.mjs.
+  assert.ok(Object.keys(SOLVER_SPOT_TYPE_HASH_PATTERNS).length > 0);
+  const files = ['src/engines/DeterministicGTOEngine.js', 'src/engines/deterministicEnginePatches.js'];
+  for (const file of files) {
+    const source = read(file);
+    assert.match(source, /from '\.\.\/lib\/training\/solverSpotTypes\.mjs'/, file);
+    assert.match(source, /filterSolverRowsBySpotTypes\(allData, spotTypes\)/, file);
+    assert.doesNotMatch(source, /spotTypePatterns/, `${file} keeps no private pattern table`);
   }
-  const engineCount = engine.match(/const spotTypePatterns = \{([\s\S]*?)\n\s*\};/);
-  assert.ok(engineCount, 'engine spot-type table found');
-  assert.equal((engineCount[1].match(/^\s*'[\w]+':/gm) || []).length, entries.length);
+  assert.match(read('src/lib/training/gameAnswerSource.mjs'), /solverRowMatchesSpotTypes\(spot, spotTypes\)/);
 });
 
 test('player copy is short, plain and carries no banned characters', () => {
   assert.deepEqual({ ...ANSWER_SOURCE_LABELS }, {
     computed_charts: 'Computed Push/Fold',
     solver_spots: 'Solver Spots',
+    solver_mixed: 'Solver + Concepts',
     scenario_quiz: 'Mindset Quiz',
     concepts_only: 'Concept Questions',
   });
-  for (const text of [...Object.values(ANSWER_SOURCE_LABELS), CONCEPTS_ONLY_START_NOTE]) {
+  for (const text of [...Object.values(ANSWER_SOURCE_LABELS), CONCEPTS_ONLY_START_NOTE, SOLVER_MIXED_START_NOTE]) {
     assert.doesNotMatch(text, /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     assert.ok(text.length <= 120, text);
   }

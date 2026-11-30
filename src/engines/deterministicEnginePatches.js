@@ -41,6 +41,7 @@
 
 import { enforceSolverClaimHonesty } from '../lib/training/solverDecisionEvidence.js';
 import { isSolverRowIdentityValid } from '../lib/training/solverRowIdentity.mjs';
+import { filterSolverRowsBySpotTypes } from '../lib/training/solverSpotTypes.mjs';
 import { normalizeSolvedPolicyRecord } from '../services/SolverPolicyService.js';
 import { isExactPioRake, v2ArtifactEnvelopeIsExact } from '../utils/v2Matrix.js';
 import {
@@ -760,34 +761,15 @@ export function applyDeterministicEnginePatches(engine) {
             if (!Array.isArray(allData) || allData.length === 0) return null;
 
             if (spotTypes && spotTypes.length > 0) {
-                // (^|_) anchors: \b never matches inside underscore-delimited
-                // scenario hashes ('_' is a word character), so the \b versions
-                // silently matched nothing.
-                const spotTypePatterns = {
-                    'rfi': /(^|_)(rfi|open|raise_first)(_|$)/i,
-                    'vs3bet': /(^|_)(vs_?3bet|facing_?3bet|3bet_def|3b)(_|$)/i,
-                    'bb_defense': /(^|_)(bb_def|bb_vs|big_blind)(_|$)/i,
-                    'cold_call': /(^|_)(cold_call|flat|overcall)(_|$)/i,
-                    '4bet': /(^|_)(4bet|four_bet|4b)(_|$)/i,
-                    'squeeze': /(^|_)(squeeze|sqz)(_|$)/i,
-                    'cbet': /(^|_)(cbet|c_?bet|flop_bet)(_|$)/i,
-                    'turn_barrel': /(^|_)(barrel|turn_bet|double_barrel)(_|$)/i,
-                    'river_bluff': /(^|_)(river|bluff|triple_barrel)(_|$)/i,
-                    'check_raise': /(^|_)(check_?raise|xr)(_|$)/i,
-                    'turn_probe': /(^|_)(probe|turn_lead)(_|$)/i,
-                    'river_value': /(^|_)(river_value|thin_value|value_bet)(_|$)/i,
-                };
-                const patterns = spotTypes.map(st => spotTypePatterns[st]).filter(Boolean);
-                if (patterns.length > 0) {
-                    const filtered = allData.filter(row =>
-                        patterns.some(p => p.test((row.scenario_hash || '').toLowerCase()))
-                    );
-                    // A requested subject is a content contract, not a ranking
-                    // hint. Falling through to the full pool taught unrelated
-                    // spots under the requested game's title.
-                    if (filtered.length === 0) return null;
-                    allData = filtered;
-                }
+                // A requested subject is a content contract, not a ranking
+                // hint: a game that names spot types gets only rows of those
+                // types and fails closed when there are none. The type is read
+                // from the row's recorded solver node, because a catalog hash
+                // (hu_cash_BTN_100bb_2c4c7c) names no spot type at all:
+                // src/lib/training/solverSpotTypes.mjs.
+                const filtered = filterSolverRowsBySpotTypes(allData, spotTypes);
+                if (filtered === null) return null;
+                allData = filtered;
             }
 
             // Prefer rebuilt v2 data, then sanitize; drop rows with no credible hands
