@@ -89,6 +89,26 @@ class PokerSeriesDiscoveryTests(unittest.TestCase):
             (False, "event_start_date_outside_parent_window"),
         )
 
+    def test_the_window_guard_allows_the_same_day_of_slack_as_the_year_pickers(self):
+        # 2026-11-29: Rock 'n' Roll Poker Open, header Nov 18 - Dec 2, first
+        # row a Nov 17 satellite. The picker kept it; the guard then dropped
+        # all 106 events.
+        series = {"start_date": "2026-11-18", "end_date": "2026-12-02"}
+        self.assertEqual(
+            "2026-11-17",
+            scraper.series_event_date("Nov", "17", 2026, ("2026-11-18", "2026-12-02")),
+        )
+        self.assertEqual(
+            (True, "matched"),
+            series_events_fit_parent_window(
+                series, [{"start_date": "2026-11-17"}, {"start_date": "2026-12-03"}],
+            ),
+        )
+        self.assertEqual(
+            (False, "event_start_date_outside_parent_window"),
+            series_events_fit_parent_window(series, [{"start_date": "2026-11-16"}]),
+        )
+
     def test_missing_parent_window_does_not_invent_date_bounds(self):
         self.assertEqual(
             series_events_fit_parent_window(
@@ -1199,6 +1219,62 @@ class AuthoritativeEventReconciliationTests(unittest.TestCase):
             ),
             ["retire"],
         )
+
+    def test_a_past_row_outside_the_page_dates_is_not_history(self):
+        # 2026-11-29: The Gardens Winter Series (Dec 26 - Jan 11, 2027) kept
+        # its January 2027 events dated January 2026 as "history".
+        rows = [
+            self._row("retire-misdated", "jan-2026", source_url=self.SOURCE_URL,
+                      start_date="2026-01-04"),
+            self._row("keep-real-history", "dec-27", source_url=self.SOURCE_URL,
+                      start_date="2026-12-27"),
+            self._row("keep-satellite", "dec-25", source_url=self.SOURCE_URL,
+                      start_date="2026-12-25"),
+        ]
+        later = date(2027, 1, 30)
+        self.assertEqual(
+            ["retire-misdated"],
+            scraper.retirable_series_event_ids(
+                rows, {"current-event"}, "pa_daytona", self.SOURCE_URL,
+                today=later, window=("2026-12-26", "2027-01-11"),
+            ),
+        )
+        # Without page-verified dates the grace window still protects all past rows.
+        self.assertEqual(
+            [],
+            scraper.retirable_series_event_ids(
+                rows, {"current-event"}, "pa_daytona", self.SOURCE_URL, today=later,
+            ),
+        )
+
+    def test_a_series_page_carries_its_dates_into_reconciliation(self):
+        uid = "pa_the-gardens-winter-series-the-gardens-hawaiian-gardens-2026"
+        page = (
+            f'<link rel="canonical" href="https://www.pokeratlas.com/poker-tournament-series/{uid[3:]}">'
+            '<h1>The Gardens Winter Series</h1>'
+            '<div class="date">Dec 26 - Jan 11, 2027</div>'
+            '<div class="address"><span class="name"><a href="/poker-room/the-gardens-casino">'
+            'The Gardens Casino</a></span><span class="location">Hawaiian Gardens, CA</span></div>'
+            '<ol><li class="panel tournament-item one-time"><span class="month">Jan</span>'
+            '<span class="day">4</span><span class="hour">12:00pm</span>'
+            '<span class="detail name">Winter Series NLH</span><div class="buy-in">$130</div>'
+            '<div class="type">NL Holdem</div></li></ol>'
+        )
+        with (
+            mock.patch.object(scraper, "fetch_with_retry",
+                              return_value=(page, 200, page.encode(), "e" * 64)),
+            mock.patch.object(scraper, "_try_cardplayer", return_value=[]),
+            mock.patch.object(scraper, "_try_bravo_venue", return_value=[]),
+            mock.patch.object(scraper, "save_evidence", return_value="evidence.json"),
+            mock.patch.object(scraper, "log"),
+        ):
+            result = scraper.scrape_series(
+                {"id": uid, "name": "The Gardens Winter Series"},
+                object(), "00000000-0000-0000-0000-000000000001",
+            )
+        self.assertTrue(result["reconcile_complete"])
+        self.assertEqual(("2026-12-26", "2027-01-11"), result["reconcile_window"])
+        self.assertEqual(["2027-01-04"], [row["start_date"] for row in result["events"]])
 
     def test_empty_or_unproven_current_set_can_never_retire_rows(self):
         rows = [self._row("do-not-retire", "old-event", source_url=self.SOURCE_URL)]
