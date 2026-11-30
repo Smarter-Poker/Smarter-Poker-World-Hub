@@ -25,8 +25,8 @@
  *
  * This law keeps the three facts that make that work:
  *  1. the footer <picture>/<img> and the native header surface are rendered
- *     unconditionally on the server render path (no mount gate, no lazy
- *     loading, no client-only dynamic import). The November 29 native header
+ *     unconditionally on the server render path (no mount gate or client-only
+ *     dynamic import). The native header's SSR-enabled bundle split still
  *     announces its three AVIF assets in that same server-rendered surface;
  *  2. the footer's head preload is built from the same `sources[0]` the
  *     <picture> renders, so it can never fetch a different file;
@@ -115,8 +115,12 @@ test('the approved header art is in the server HTML and is fetched at high prior
   // root slot. Preload priority must not depend on membership or mounting.
   assert.match(headerSource, /if \(store\) store\.offer\(id, header\);/);
   assert.match(headerSource, /const headerInPlace = useGlobalHeaderSlot\(globalHeader, isMounted\);/);
-  assert.match(headerSource, /^import ApprovedHeaderSurface from '\.\/ApprovedHeaderSurface';$/m);
-  assert.doesNotMatch(headerSource, /dynamic\([^;]*ApprovedHeaderSurface/);
+  assert.match(headerSource, /^import dynamic from 'next\/dynamic';$/m);
+  const declaration = headerSource.match(/^const ApprovedHeaderSurface = dynamic\(\(\) => import\('\.\/ApprovedHeaderSurface'\), \{ ssr: true \}\);$/m);
+  assert.ok(declaration, 'the shared presenter has an explicit SSR-enabled dynamic declaration');
+  assert.ok(declaration.index < headerSource.indexOf('export default function UniversalHeader('),
+    'the dynamic component is declared once at module scope, never recreated by a header render');
+  assert.doesNotMatch(headerSource, /^import ApprovedHeaderSurface from/m);
   const call = headerSource.indexOf('const globalHeader = (');
   assert.ok(call > 0, 'the header element is built as globalHeader');
   const header = headerSource.slice(call, headerSource.indexOf('</header>', call));
@@ -146,12 +150,35 @@ test('the approved header art is in the server HTML and is fetched at high prior
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     throw new Error(`Unexpected header dependency: ${name}`);
   }, module, module.exports);
+
+  // Execute the owning declaration with Next's real dynamic/loadable runtime.
+  // Only JSX/module resolution is supplied by this Node harness; neither the
+  // SSR wrapper nor the presentation is replaced with a successful stub.
+  const wrapperSource = ts.transpileModule(
+    `import dynamic from 'next/dynamic';\n${declaration[0]}\nexport default ApprovedHeaderSurface;`,
+    {
+      fileName: 'UniversalHeaderPresenter.js',
+      compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+    },
+  ).outputText;
+  const wrapperModule = { exports: {} };
+  new Function('require', 'module', 'exports', wrapperSource)((name) => {
+    if (name === './ApprovedHeaderSurface') return module.exports;
+    if (name === 'next/dynamic') return require(name);
+    throw new Error(`Unexpected header wrapper dependency: ${name}`);
+  }, wrapperModule, wrapperModule.exports);
+  // The installed Pages Router calls this before rendering its server tree.
+  await require('next/dist/shared/lib/loadable.shared-runtime').default.preloadAll();
+
   const expectedUrls = Object.values(skin.approvedHeaderAssets).map((asset) => asset.avif).sort();
   assert.equal(expectedUrls.length, 3);
   for (const isVip of [false, true]) {
-    const html = renderToStaticMarkup(React.createElement(module.exports.default, {
+    const props = {
       isVip, menuProps: { 'aria-label': 'Open Menu' }, avatarSrc: '/test-member-photo.png',
-    }));
+    };
+    const html = renderToStaticMarkup(React.createElement(wrapperModule.exports.default, props));
+    assert.equal(html, renderToStaticMarkup(React.createElement(module.exports.default, props)),
+      'the real SSR-enabled wrapper emits the complete presenter on the server');
     const links = [...html.matchAll(/<link\b[^>]*>/g)].map((match) => match[0]).filter((tag) => /rel="preload"/.test(tag));
     assert.equal(links.length, 3, 'all three assets are announced by the server');
     assert.deepEqual(links.map((tag) => tag.match(/href="([^"]+)"/)[1]).sort(), expectedUrls);

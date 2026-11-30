@@ -82,7 +82,9 @@ test('the approved hamburger source and desktop crop are pinned', () => {
 });
 
 test('World Hub retains every approved action, live state and canonical menu ownership', () => {
-  assert.match(header, /import ApprovedHeaderSurface from '\.\/ApprovedHeaderSurface'/);
+  assert.match(header, /^import dynamic from 'next\/dynamic';$/m);
+  assert.match(header, /^const ApprovedHeaderSurface = dynamic\(\(\) => import\('\.\/ApprovedHeaderSurface'\), \{ ssr: true \}\);$/m);
+  assert.doesNotMatch(header, /^import ApprovedHeaderSurface from/m);
   assert.equal(header.match(/<ApprovedHeaderSurface\b/g)?.length, 1);
   assert.match(header, /avatarSrc=\{displayAvatar \|\| '\/default-avatar\.png'\}/);
   assert.match(header, /isVip=\{safeIsVip\}/);

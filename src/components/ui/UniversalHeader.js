@@ -17,7 +17,10 @@
 
 import React, { Fragment, createContext, useContext, useId, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import ApprovedHeaderSurface from './ApprovedHeaderSurface';
+
+// Keep the artwork in the server response while giving the shared presentation
+// its own client bundle. Next preloads this SSR-enabled module before hydration.
+const ApprovedHeaderSurface = dynamic(() => import('./ApprovedHeaderSurface'), { ssr: true });
 
 import { createPortal } from 'react-dom';
 import Head from 'next/head';
