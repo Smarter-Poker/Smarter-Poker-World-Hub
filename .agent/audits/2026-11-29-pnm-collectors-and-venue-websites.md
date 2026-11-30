@@ -125,3 +125,13 @@ Each corrected window was re-read from the live series page header
 - **Rock 'n' Roll Poker Open was listed twice.** 1021 (hand-researched, no
   events) duplicated 1349 (collected, 106 events); 1021's SHRPO tour tag moved
   to 1349 and 1021 is suppressed. 1003, the MSPT Main Event stop, stays.
+- **After installing the header fix** (one-off run of the seven series), the
+  Venetian, TCH, Gardens, RPT, Silverado and Kelowna rows got their room and
+  location, and the Venetian retired its 23 misdated December rows. Two gaps
+  showed: (1) the other five kept 73 rows dated January 2026 that were their
+  January 2027 events, because any row more than 14 days old is protected as
+  history; a row outside the dates on the series' own page header is now
+  retirable regardless (`retirable_series_event_ids(window=...)`). (2) The Rock
+  'n' Roll Poker Open (header Nov 18 - Dec 2, first row a Nov 17 satellite)
+  was dropped whole: the year pickers allow one day of slack and the window
+  guard allowed none. Both now use `SERIES_WINDOW_SLACK`.

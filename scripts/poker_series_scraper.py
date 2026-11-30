@@ -816,6 +816,14 @@ def parse_date_series(text: str, series_year: int = 0) -> Optional[str]:
             except: pass
     return None
 
+# One day either side of a series' published window: PokerAtlas prints
+# "Nov 18 - Dec 2, 2026" over a page whose first row is a Nov 17 satellite.
+# The year pickers and the parent-window guard must use the SAME slack, or a
+# row the picker kept fails the guard and the whole page is thrown away
+# (2026-11-29, Rock 'n' Roll Poker Open, 106 events dropped).
+SERIES_WINDOW_SLACK = timedelta(days=1)
+
+
 def series_event_date(month: str, day: str, series_year: int,
                       window: tuple = (None, None),
                       previous: Optional[str] = None) -> Optional[str]:
@@ -850,7 +858,7 @@ def series_event_date(month: str, day: str, series_year: int,
                     candidate = event_day.replace(year=year)
                 except ValueError:
                     continue
-                if window_start - timedelta(days=1) <= candidate <= window_end + timedelta(days=1):
+                if window_start - SERIES_WINDOW_SLACK <= candidate <= window_end + SERIES_WINDOW_SLACK:
                     return candidate.isoformat()
             return None
     if previous:
@@ -1304,19 +1312,34 @@ def _event_provenance_source_url(notes: object) -> str:
 def retirable_series_event_ids(existing_rows: list[dict],
                                current_event_uids: set[str],
                                series_uid: str, source_url: str,
-                               today: date_cls | None = None) -> list[str]:
+                               today: date_cls | None = None,
+                               window: Optional[tuple] = None) -> list[str]:
     """Return exact auto-scraped row IDs disproved by a complete source page.
 
     Keep historical rows (older than a 14-day grace window), curated rows,
     other sources, and rows without machine-readable provenance.  An empty
     current set is never authoritative enough to retire anything: it may mean a
     parser regression rather than a truly empty schedule.
+
+    ``window`` is the series' own dates read from the same page (its header).
+    A row outside it, beyond SERIES_WINDOW_SLACK, cannot be this edition's
+    history, so the grace window does not protect it. On 2026-11-29 five
+    December-into-January series kept 73 January 2026 rows that were their
+    January 2027 events dated a year early: past rows, so "history" forever.
     """
     current = {str(uid) for uid in current_event_uids if uid}
     expected_series = str(series_uid or "")
     expected_source = str(source_url or "").strip().rstrip("/")
     if not current or not expected_series or not expected_source:
         return []
+
+    edition_start = edition_end = None
+    if window and window[0] and window[1]:
+        try:
+            edition_start = date_cls.fromisoformat(str(window[0])[:10]) - SERIES_WINDOW_SLACK
+            edition_end = date_cls.fromisoformat(str(window[1])[:10]) + SERIES_WINDOW_SLACK
+        except ValueError:
+            edition_start = edition_end = None
 
     cutoff = (today or datetime.now(timezone.utc).date()) - timedelta(days=14)
     retirable: list[str] = []
@@ -1340,7 +1363,8 @@ def retirable_series_event_ids(existing_rows: list[dict],
             last_date = datetime.strptime(raw_last_date, "%Y-%m-%d").date()
         except (TypeError, ValueError):
             continue
-        if last_date < cutoff:
+        outside_edition = bool(edition_start) and not (edition_start <= last_date <= edition_end)
+        if last_date < cutoff and not outside_edition:
             continue
         if row.get("id"):
             retirable.append(str(row["id"]))
@@ -1441,6 +1465,7 @@ def reconcile_authoritative_series_events(series_result: dict) -> bool:
         return False
     retire_ids = retirable_series_event_ids(
         existing, current_uids, series_uid, source_url,
+        window=series_result.get("reconcile_window"),
     )
     if not retire_ids:
         return True
@@ -1805,7 +1830,8 @@ def make_event_rec(series_uid, series_name, batch_id, event_uid,
 
 
 def series_events_fit_parent_window(series: dict, events: list[dict]) -> tuple[bool, str]:
-    """Require every dated event to fit the catalog parent's inclusive dates."""
+    """Require every dated event to fit the catalog parent's inclusive dates,
+    with the same SERIES_WINDOW_SLACK the year pickers allow."""
     raw_start = str(series.get("start_date") or "")[:10]
     raw_end = str(series.get("end_date") or "")[:10]
     try:
@@ -1825,7 +1851,7 @@ def series_events_fit_parent_window(series: dict, events: list[dict]) -> tuple[b
                 value = date_cls.fromisoformat(raw_value)
             except ValueError:
                 return False, f"event_{field}_invalid"
-            if value < parent_start or value > parent_end:
+            if value < parent_start - SERIES_WINDOW_SLACK or value > parent_end + SERIES_WINDOW_SLACK:
                 return False, f"event_{field}_outside_parent_window"
     return True, "matched"
 
@@ -2692,7 +2718,7 @@ def extract_cardplayer_series_events(page_html: str, series_uid: str, series_nam
                     candidate = date_cls(year, month, mday)
                 except ValueError:
                     continue
-                if start - timedelta(days=1) <= candidate <= end + timedelta(days=1):
+                if start - SERIES_WINDOW_SLACK <= candidate <= end + SERIES_WINDOW_SLACK:
                     event_date = candidate
                     break
             if not event_date:
@@ -2886,6 +2912,10 @@ def scrape_series(series: dict, session, batch_id: str,
             for key in ("venue_name", "city", "state"):
                 if page_header.get(key):
                     result[key] = page_header[key]
+            if window_reason == "page_window":
+                # Same page, same dates: lets reconciliation retire rows that
+                # fall outside this edition even when they are in the past.
+                result["reconcile_window"] = (window_start, window_end)
 
     if status == 200 and html:
         byte_count = len(raw_body)
