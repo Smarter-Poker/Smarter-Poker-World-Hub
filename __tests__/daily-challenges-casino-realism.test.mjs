@@ -25,6 +25,7 @@ const prizeWheel = read('src/components/trivia/PrizeWheel.jsx');
 const triviaDialog = read('src/components/trivia/console/TriviaConsoleDialog.jsx');
 const triviaConsoleCss = read('src/components/trivia/console/TriviaConsole.module.css');
 const universalHeader = read('src/components/ui/UniversalHeader.js');
+const headerSurface = read('src/components/ui/ApprovedHeaderSurface.jsx');
 
 test('every Daily Challenges surface adopts the casino realism visual system', () => {
   assert.match(trainingPage, /daily-challenge-casino\.module\.css/);
@@ -170,6 +171,8 @@ test('new Daily Challenges presentation copy contains no em dash characters', ()
 
 test('shared header VIP state is hydration safe on Daily Training pages', () => {
   assert.match(universalHeader, /const safeIsVip = isMounted \? isVip : false/);
-  assert.match(universalHeader, /safeIsVip \? ' approved-global-header__vip--active'/);
-  assert.match(universalHeader, /data-vip-active=\{safeIsVip \? 'true' : 'false'\}/);
+  assert.match(universalHeader, /isVip=\{safeIsVip\}/);
+  assert.match(headerSurface, /isVip = false/);
+  assert.match(headerSurface, /\{isVip && \([\s\S]*?data-vip-active="true"/);
+  assert.match(headerSurface, /data-membership=\{isVip \? 'vip' : 'standard'\}/);
 });
