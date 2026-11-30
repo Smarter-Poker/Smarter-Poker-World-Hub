@@ -619,6 +619,30 @@
       "sha256": "ff8beb495ab3aedefbf45b7251766f369506b9dcf39e54655dc8a47d35c348bc",
       "installedVersion": "20261130030453",
       "installedName": "training_nash_charts_chip_and_chair_short_stacks"
+    },
+    {
+      "path": "supabase/migrations/20261130040706_trivia_eligibility_requires_full_review.sql",
+      "sha256": "3b2f19cc9b58f36b8b722100132def498fceae7be027029d9fafa3901cfb3b21",
+      "installedVersion": "20261130040706",
+      "installedName": "trivia_eligibility_requires_full_review"
+    },
+    {
+      "path": "supabase/migrations/20261130040904_trivia_daily_no_repeat_and_horse_parity.sql",
+      "sha256": "3ead5b41a8a6393ba357e54c712fbc78e09dc54359a3d562c868d56aa4aabae9",
+      "installedVersion": "20261130040904",
+      "installedName": "trivia_daily_no_repeat_and_horse_parity"
+    },
+    {
+      "path": "supabase/migrations/20261130041232_trivia_health_sees_supply_and_repeats.sql",
+      "sha256": "5ea8c3d71cdd837393b39f7e737d5089eff4a3c1b7a7cd905fdeb7b0a153027f",
+      "installedVersion": "20261130041232",
+      "installedName": "trivia_health_sees_supply_and_repeats"
+    },
+    {
+      "path": "supabase/migrations/20261130041358_trivia_fk_indexes.sql",
+      "sha256": "97fbcf3afde7c32930cdabbc3424e136349a2a52dcd3d2b038482345ec67e0df",
+      "installedVersion": "20261130041358",
+      "installedName": "trivia_fk_indexes"
     }
   ]
 }
