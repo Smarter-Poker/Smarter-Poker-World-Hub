@@ -301,6 +301,7 @@ async function handler(req, res) {
               if (rowMode === 'dated') {
                   query = candidateDates.length === 1
                       ? query.eq('event_date', candidateDates[0])
+                      // in-list: bounded one date per US zone (US_SCHEDULE_TIME_ZONES, 8; 2 in practice)
                       : query.in('event_date', candidateDates);
               } else if (rowMode === 'recurring') {
                   const weekdayFilter = candidateWeekdays
@@ -312,6 +313,7 @@ async function handler(req, res) {
                       .eq('is_recurring', true)
                       .or(weekdayFilter);
               }
+              // in-list: bounded venue_ids is validated to at most 300 ids above
               if (requestedVenueIds) query = query.in('venue_id', requestedVenueIds);
               if (Number.isInteger(parsedVenueId) && parsedVenueId > 0) {
                   query = query.eq('venue_id', parsedVenueId);
@@ -694,6 +696,7 @@ async function handler(req, res) {
                   // `day=all` means all scheduled dates. A concrete weekday or
                   // exact_date remains bound to its single resolved date.
                   if (isSpecificDay && targetDateStr) {
+                      // in-list: bounded one date per US zone (US_SCHEDULE_TIME_ZONES, 8; 2 in practice)
                       query = query.in('scheduled_date', candidateDates);
                   }
                   return query.order('id', { ascending: true });
