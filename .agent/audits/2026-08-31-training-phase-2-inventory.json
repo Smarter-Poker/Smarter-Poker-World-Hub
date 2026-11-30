@@ -18,7 +18,7 @@
     "dialogs": 28,
     "persistenceFiles": 103,
     "realtimeFiles": 7,
-    "tests": 232,
+    "tests": 233,
     "markerCandidates": 419,
     "possibleUnwiredFunctions": 551,
     "routeStateCells": 752,
@@ -92772,6 +92772,7 @@
     "__tests__/training-card-visual-contract.test.mjs",
     "__tests__/training-casino-realism-catalog.test.mjs",
     "__tests__/training-chart-games-end-to-end.test.mjs",
+    "__tests__/training-chip-chair-short-stack-charts.test.mjs",
     "__tests__/training-client-endpoint-wiring.test.mjs",
     "__tests__/training-club-arena-geometry.test.mjs",
     "__tests__/training-coach-local-practice-authority.test.mjs",
@@ -124475,7 +124476,8 @@
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/training-chart-games-end-to-end.test.mjs"
+        "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-chip-chair-short-stack-charts.test.mjs"
       ]
     },
     {
@@ -124772,6 +124774,7 @@
         "__tests__/training-authored-model-honesty.test.mjs",
         "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-chip-chair-short-stack-charts.test.mjs",
         "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-multistreet-hand-manager.test.mjs",
         "__tests__/training-phase-4-question-truth.test.mjs",
@@ -124993,6 +124996,7 @@
         "__tests__/training-attestation-continuation-real-geometry.test.mjs",
         "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-chip-chair-short-stack-charts.test.mjs",
         "__tests__/training-next-street-authority.test.mjs",
         "__tests__/training-solved-spots-warehouse-audit.test.mjs",
         "__tests__/training-solver-contract.test.mjs"
@@ -129500,6 +129504,7 @@
         "__tests__/training-attestation-continuation-real-geometry.test.mjs",
         "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-chip-chair-short-stack-charts.test.mjs",
         "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-production-delivery-attestation.test.mjs",
         "__tests__/training-retired-legacy-solver-surfaces.test.mjs",
@@ -129536,6 +129541,7 @@
       "tests": [
         "__tests__/horse-poker-gto-policy.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-chip-chair-short-stack-charts.test.mjs",
         "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-next-street-authority.test.mjs",
         "__tests__/training-retired-analysis-authority.test.mjs",

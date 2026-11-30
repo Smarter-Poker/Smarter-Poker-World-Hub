@@ -41,3 +41,30 @@ under the table-size game types (`Tournament_9max_bba`, `Tournament_3max_bba`).
 `sb_push` keeps its meaning (big blind against the small blind's jam).
 `build_facing_jam_migration.py` writes the migration from
 `multiway_charts.json`; `--check` decodes it back and compares.
+
+## Very short stacks: the cutoff with four-way all-ins (2026-11-30)
+`solver_fourway.py` solves the opener with three players behind (the cutoff)
+with nothing truncated: the big blind may call after two callers (four-way
+equity from sampled real deals, `mc4`), and every overcall range is split by
+who called. Output `fourway_charts.json` (same chart fields as
+`multiway_charts.json`), depths 2 to 8 BB. `test_solver_fourway.py` checks it
+against `solver_multiway.py` with the fourth caller switched off.
+
+`simcheck_fourway.py` deals real cards and compares margins with the solver.
+Four-handed it agrees within about 0.05 BB (0.11 worst). Nine-handed, with five
+early seats holding hands they fold, marginal jams and calls are worth 0.4 to
+0.85 BB LESS than any solver here says, at every depth tried (2 to 8 BB): the
+"folded hands are independent" approximation is not small nine-handed. The
+short-stack rows therefore carry a guard (`GUARD_NINE_HANDED` in
+`solver_fourway.py`): a jam or call inside it is stored as mixed and never
+asked. The nine-handed rows installed earlier (9 BB and deeper, and the button
+first-in rows) have no such guard.
+
+`build_chip_chair_migration.py` writes the migration for the blinds against a
+button jam (2 to 7 BB nine-handed, 2 to 5 BB three-handed, from
+`multiway_charts.json`) and the cutoff rows (2 to 8 BB, from
+`fourway_charts.json`); `--check` decodes it back, `--fixture` rewrites
+`tests/fixtures/training-chip-chair-chart-rows.json`.
+
+Not solved: the hijack and earlier at 8 BB and under (four or more players
+behind, five-way all-ins).
