@@ -2071,5 +2071,29 @@ class NonSchedulePdfTests(unittest.TestCase):
         self.assertFalse(DAEMON.pdf_is_not_a_schedule("https://x.com/tournaments.pdf"))
 
 
+class AntiHallucinationGuardTests(unittest.TestCase):
+    """2026-11-29: Wynn's 157 PokerAtlas calendar dates were dropped whole
+    because 95.5% of its real buy-ins are round hundreds."""
+
+    @staticmethod
+    def _rows(buyins, quality):
+        return [{"buy_in": b, "data_quality": quality, "day_of_week": "Monday",
+                 "event_date": f"2026-12-{(i % 28) + 1:02d}", "start_time": f"{10 + i % 10}:00",
+                 "tournament_name": f"NLH Event {i}"} for i, b in enumerate(buyins)]
+
+    def test_round_prices_from_a_structured_source_are_kept(self):
+        wynn = [1100] * 37 + [1600] * 25 + [600] * 20 + [800] * 15 + [400] * 14 + [250] * 2
+        self.assertTrue(DAEMON.anti_hallucination_ok(self._rows(wynn, "scraped_verified")))
+
+    def test_round_prices_a_text_parser_guessed_are_still_refused(self):
+        self.assertFalse(DAEMON.anti_hallucination_ok(
+            self._rows([100, 200, 300, 400, 500, 600], "scraped_inferred")))
+
+    def test_guessed_rows_are_judged_even_beside_structured_ones(self):
+        rows = (self._rows([140, 235, 160], "scraped_verified")
+                + self._rows([100, 200, 300, 400, 500], "scraped_inferred"))
+        self.assertFalse(DAEMON.anti_hallucination_ok(rows))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -671,7 +671,14 @@ def has_tourn(html: str) -> bool:
 
 def anti_hallucination_ok(records: list) -> bool:
     if len(records) < 3: return True
-    buyins = [r["buy_in"] for r in records if r.get("buy_in")]
+    # Nearly all-round buy-ins are a sign of a text parser lifting numbers off
+    # a page, so only prices a parser GUESSED (scraped_inferred) are judged.
+    # A structured source states the price in a field, and high-limit rooms
+    # really do price in hundreds: on 2026-11-29 Wynn's 157 PokerAtlas
+    # calendar dates ($1,100, $1,600, $600, $800 ...) were 95.5% round and
+    # the whole room was dropped, leaving it with no schedule.
+    buyins = [r["buy_in"] for r in records
+              if r.get("buy_in") and r.get("data_quality") != "scraped_verified"]
     if len(buyins) >= 5 and sum(1 for b in buyins if b%100==0)/len(buyins) > 0.95:
         return False
     slots = [f"{r.get('day_of_week')}-{r.get('event_date')}-{r.get('start_time')}" for r in records]

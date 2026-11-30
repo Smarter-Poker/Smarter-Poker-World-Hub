@@ -11,16 +11,16 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 56,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 447,
+    "dependencyFiles": 448,
     "componentFiles": 79,
     "hookFiles": 16,
     "ctas": 499,
     "dialogs": 28,
     "persistenceFiles": 103,
     "realtimeFiles": 7,
-    "tests": 232,
+    "tests": 237,
     "markerCandidates": 418,
-    "possibleUnwiredFunctions": 552,
+    "possibleUnwiredFunctions": 555,
     "routeStateCells": 752,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -5456,6 +5456,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/services/PIOQueryService.js",
@@ -5553,6 +5554,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/services/SolverPolicyService.js",
             "src/utils/actionGrouper.js",
@@ -6010,6 +6012,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -6110,6 +6113,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -6639,6 +6643,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -6757,6 +6762,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -7133,6 +7139,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -7218,6 +7225,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -7511,6 +7519,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -7596,6 +7605,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -7855,6 +7865,7 @@
         "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/guestTrainingFavorites.mjs",
         "src/lib/training/leaderboardQualification.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingLobbyFilter.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueCount.mjs",
@@ -7922,6 +7933,7 @@
             "src/lib/push/enrollment-nudge.mjs",
             "src/lib/seo/eventSchemaHelpers.mjs",
             "src/lib/store/checkoutIntentStore.js",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingLobbyFilter.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
@@ -10747,6 +10759,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -10832,6 +10845,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -11324,6 +11338,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -11443,6 +11458,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -12239,6 +12255,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -12324,6 +12341,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -13449,6 +13467,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -13534,6 +13553,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -14890,6 +14910,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -14977,6 +14998,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -16829,6 +16851,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -16914,6 +16937,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -17210,6 +17234,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -17301,6 +17326,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -17639,6 +17665,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -17724,6 +17751,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -18295,6 +18323,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -18380,6 +18409,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -18763,6 +18793,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/services/PIOQueryService.js",
@@ -18846,6 +18877,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/services/SolverPolicyService.js",
             "src/utils/actionGrouper.js",
@@ -19596,6 +19628,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -19683,6 +19716,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -20170,6 +20204,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -20255,6 +20290,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -20548,6 +20584,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -20633,6 +20670,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -22094,6 +22132,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -22183,6 +22222,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -22761,6 +22801,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/services/PIOQueryService.js",
@@ -22845,6 +22886,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/services/SolverPolicyService.js",
             "src/utils/actionGrouper.js",
@@ -23317,6 +23359,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -23402,6 +23445,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -26137,6 +26181,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -26224,6 +26269,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -27757,6 +27803,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -27842,6 +27889,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -29773,6 +29821,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -29858,6 +29907,7 @@
             "src/lib/training/solverDecisionEvidence.js",
             "src/lib/training/solverPolicyContract.js",
             "src/lib/training/solverRowIdentity.mjs",
+            "src/lib/training/solverSpotTypes.mjs",
             "src/lib/training/trainingPresets.mjs",
             "src/lib/venueCount.mjs",
             "src/services/SolverPolicyService.js",
@@ -30911,6 +30961,7 @@
         "src/lib/training/questionSelectionContract.mjs",
         "src/lib/training/sessionAttemptContract.mjs",
         "src/lib/training/solverDecisionEvidence.js",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingAttemptDelivery.mjs",
         "src/lib/training/trainingAttestationCohortDiagnostics.mjs",
         "src/lib/training/trainingAttestationContinuationContract.mjs",
@@ -30955,7 +31006,7 @@
       "functions": [
         {
           "name": "getSupabase",
-          "line": 71,
+          "line": 72,
           "references": 13,
           "exported": false,
           "defaultExport": false,
@@ -30963,7 +31014,7 @@
         },
         {
           "name": "buildWarmCacheKey",
-          "line": 85,
+          "line": 86,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -30971,7 +31022,7 @@
         },
         {
           "name": "dealNonCollidingHoleCards",
-          "line": 152,
+          "line": 153,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -30979,7 +31030,7 @@
         },
         {
           "name": "adaptQuestionToVariant",
-          "line": 180,
+          "line": 181,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -30987,7 +31038,7 @@
         },
         {
           "name": "getWarmCachedQuestions",
-          "line": 324,
+          "line": 325,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -30995,7 +31046,7 @@
         },
         {
           "name": "setWarmCachedQuestions",
-          "line": 337,
+          "line": 338,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -31003,7 +31054,7 @@
         },
         {
           "name": "normalizeCampaignQuestionWithoutFabrication",
-          "line": 364,
+          "line": 365,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -31011,7 +31062,7 @@
         },
         {
           "name": "reportRejectedEngineCandidates",
-          "line": 403,
+          "line": 404,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -31019,7 +31070,7 @@
         },
         {
           "name": "handler",
-          "line": 411,
+          "line": 412,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -31027,7 +31078,7 @@
         },
         {
           "name": "reject",
-          "line": 365,
+          "line": 366,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -31035,15 +31086,23 @@
         },
         {
           "name": "refuseUnavailableAttestationContinuationCohort",
-          "line": 585,
+          "line": 586,
           "references": 7,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "cachedQuestions",
+          "line": 913,
+          "references": 15,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "isAggressiveAnswer",
-          "line": 906,
+          "line": 918,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -31054,7 +31113,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 788,
+          "line": 789,
           "excerpt": "// SOLVER ENGINE FALLBACK: If cache is empty or insufficient,",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -31063,7 +31122,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 994,
+          "line": 1006,
           "excerpt": "// honest fallback instead of rows this route",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -31071,7 +31130,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1027,
+          "line": 1039,
           "excerpt": "// No AI fallback — engines handle all question generation",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -31079,7 +31138,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1072,
+          "line": 1091,
           "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -31087,7 +31146,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 1184,
+          "line": 1203,
           "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -31095,7 +31154,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1196,
+          "line": 1215,
           "excerpt": "* \"fallback\" called this same route (see the note in",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -51926,7 +51985,7 @@
       "functions": [
         {
           "name": "GameAnswerSourceNote",
-          "line": 8,
+          "line": 9,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -61585,6 +61644,7 @@
         "src/lib/training/continuationSizingContract.mjs",
         "src/lib/training/curatedPokerConcepts.js",
         "src/lib/training/solverMatrixTrust.js",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/services/SolverPolicyService.js"
       ],
       "links": [],
@@ -61623,7 +61683,7 @@
       "functions": [
         {
           "name": "selectExactContinuationBetSourceAction",
-          "line": 136,
+          "line": 142,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -61631,7 +61691,7 @@
         },
         {
           "name": "parseHandToCards",
-          "line": 197,
+          "line": 203,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -61639,7 +61699,7 @@
         },
         {
           "name": "parseBoardFromHash",
-          "line": 241,
+          "line": 247,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61647,7 +61707,7 @@
         },
         {
           "name": "getMaxFrequency",
-          "line": 274,
+          "line": 280,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -61655,7 +61715,7 @@
         },
         {
           "name": "extractPositionFromHash",
-          "line": 315,
+          "line": 321,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61663,7 +61723,7 @@
         },
         {
           "name": "extractScenarioContext",
-          "line": 338,
+          "line": 344,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -61671,7 +61731,7 @@
         },
         {
           "name": "hashSeed",
-          "line": 436,
+          "line": 442,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61679,7 +61739,7 @@
         },
         {
           "name": "matchesHandClass",
-          "line": 448,
+          "line": 454,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61687,7 +61747,7 @@
         },
         {
           "name": "cardAvailable",
-          "line": 207,
+          "line": 213,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -61695,7 +61755,7 @@
         },
         {
           "name": "commitTo",
-          "line": 852,
+          "line": 858,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -61703,7 +61763,7 @@
         },
         {
           "name": "idx",
-          "line": 945,
+          "line": 951,
           "references": 26,
           "exported": false,
           "defaultExport": false,
@@ -61711,15 +61771,15 @@
         },
         {
           "name": "curatedFallback",
-          "line": 1253,
-          "references": 6,
+          "line": 1259,
+          "references": 7,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "shouldStretch",
-          "line": 1414,
+          "line": 1420,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61727,7 +61787,7 @@
         },
         {
           "name": "chartIdOf",
-          "line": 2114,
+          "line": 2149,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61735,7 +61795,7 @@
         },
         {
           "name": "spotOf",
-          "line": 2115,
+          "line": 2150,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61743,7 +61803,7 @@
         },
         {
           "name": "drawsOf",
-          "line": 2118,
+          "line": 2153,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -61751,7 +61811,7 @@
         },
         {
           "name": "isFacingEarlierJam",
-          "line": 2136,
+          "line": 2171,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -61759,7 +61819,7 @@
         },
         {
           "name": "withFacingJamShare",
-          "line": 2138,
+          "line": 2173,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61767,7 +61827,7 @@
         },
         {
           "name": "readYesFreq",
-          "line": 2250,
+          "line": 2285,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -61775,7 +61835,7 @@
         },
         {
           "name": "isPureFrequency",
-          "line": 2284,
+          "line": 2319,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61783,7 +61843,7 @@
         },
         {
           "name": "withoutAvoided",
-          "line": 2285,
+          "line": 2320,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -61791,7 +61851,7 @@
         },
         {
           "name": "getActionSortKey",
-          "line": 3166,
+          "line": 3201,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61799,7 +61859,7 @@
         },
         {
           "name": "describeKey",
-          "line": 7266,
+          "line": 7301,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61807,7 +61867,7 @@
         },
         {
           "name": "calcAcc",
-          "line": 14154,
+          "line": 14189,
           "references": 15,
           "exported": false,
           "defaultExport": false,
@@ -61815,7 +61875,7 @@
         },
         {
           "name": "calcDeviation",
-          "line": 15449,
+          "line": 15484,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61823,7 +61883,7 @@
         },
         {
           "name": "getProfile",
-          "line": 16551,
+          "line": 16586,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61831,7 +61891,7 @@
         },
         {
           "name": "bucketOf",
-          "line": 17266,
+          "line": 17301,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -61839,7 +61899,7 @@
         },
         {
           "name": "bad",
-          "line": 17321,
+          "line": 17356,
           "references": 11,
           "exported": false,
           "defaultExport": false,
@@ -61847,7 +61907,7 @@
         },
         {
           "name": "acc",
-          "line": 17407,
+          "line": 17442,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -61855,7 +61915,7 @@
         },
         {
           "name": "rankVal",
-          "line": 4151,
+          "line": 4186,
           "references": 25,
           "exported": false,
           "defaultExport": false,
@@ -61863,7 +61923,7 @@
         },
         {
           "name": "isAggressive",
-          "line": 13909,
+          "line": 13944,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -61874,7 +61934,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 300,
+          "line": 306,
           "excerpt": "// Flat frequencies fallback (action → freq, no per-hand data)",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61882,7 +61942,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 532,
+          "line": 538,
           "excerpt": "// preflop spots, FIRST, not as a fallback ═══",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61890,7 +61950,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 537,
+          "line": 543,
           "excerpt": "// unreachable: the only call site was the fallback below, gated on",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61898,7 +61958,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 545,
+          "line": 551,
           "excerpt": "// hu_cash has plenty of postflop rows, so the fallback could never",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61906,7 +61966,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 554,
+          "line": 560,
           "excerpt": "// old `!question && pioStreet === 'preflop'` fallback here could",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61914,7 +61974,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 560,
+          "line": 566,
           "excerpt": "// SCENARIO games (psychology) — handled by solver data pool, no AI fallback",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61922,7 +61982,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 566,
+          "line": 572,
           "excerpt": "* Used as fallback when PIO database has no preflop spots for this config.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -61930,7 +61990,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 770,
+          "line": 776,
           "excerpt": "// and let the caller's fallback surface it instead.",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -61939,7 +61999,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 911,
+          "line": 917,
           "excerpt": "console.warn('[DeterministicEngine] Local solver ranges fallback error:', err.message);",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -61947,7 +62007,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1250,
+          "line": 1256,
           "excerpt": "// The authored concept bank is the honest fallback for a solver family",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -61956,7 +62016,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1311,
+          "line": 1317,
           "excerpt": "// spots pass it, the game takes the same authored-concept fallback",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -61965,7 +62025,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2134,
+          "line": 2169,
           "excerpt": "// that were always here; the other group is only the fallback. With",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -61974,7 +62034,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2149,
+          "line": 2184,
           "excerpt": "let fallback = null;",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -61982,7 +62042,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2177,
+          "line": 2212,
           "excerpt": "fallback = { q, chart };",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -61990,7 +62050,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2181,
+          "line": 2216,
           "excerpt": "chosen = chosen || fallback;",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -61999,7 +62059,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2200,
+          "line": 2235,
           "excerpt": "// service. Its chart-id fallback and scenario hash are the",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -62008,7 +62068,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2533,
+          "line": 2568,
           "excerpt": "// Fallback: infer from presence of check vs fold",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -62017,7 +62077,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 5287,
+          "line": 5322,
           "excerpt": "// Fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -62026,7 +62086,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 6523,
+          "line": 6558,
           "excerpt": "// Fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -62035,7 +62095,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 10444,
+          "line": 10479,
           "excerpt": "// Fallback to frequency-based",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -62044,7 +62104,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 12056,
+          "line": 12091,
           "excerpt": "// PHASE 229: BOARD RUNOUT SIMULATION",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -62052,7 +62112,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 12060,
+          "line": 12095,
           "excerpt": "* Phase 229: Simulate possible runouts and their strategic implications.",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -62060,7 +62120,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 14147,
+          "line": 14182,
           "excerpt": "// Simulate time via hand index proximity (we don't track real time)",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -62068,7 +62128,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 14525,
+          "line": 14560,
           "excerpt": "// Simulate binomial variance for given accuracy rate",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -62076,7 +62136,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 14540,
+          "line": 14575,
           "excerpt": "// Simulate 5 \"runs\" of n hands",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -62084,7 +62144,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 15942,
+          "line": 15977,
           "excerpt": "else frequencyScore = accuracyScore; // Fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -63433,6 +63493,7 @@
         "src/lib/training/solverDecisionEvidence.js",
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/v2Matrix.js"
       ],
@@ -63472,7 +63533,7 @@
       "functions": [
         {
           "name": "rowMatchesCandidateRequest",
-          "line": 64,
+          "line": 65,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63480,7 +63541,7 @@
         },
         {
           "name": "fetchAdmittedSolverCandidates",
-          "line": 83,
+          "line": 84,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -63488,7 +63549,7 @@
         },
         {
           "name": "fetchExactAdmittedArtifact",
-          "line": 163,
+          "line": 164,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63496,7 +63557,7 @@
         },
         {
           "name": "headsUpInPositionSeat",
-          "line": 195,
+          "line": 196,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -63504,7 +63565,7 @@
         },
         {
           "name": "exactContinuationScenarioHash",
-          "line": 199,
+          "line": 200,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -63512,7 +63573,7 @@
         },
         {
           "name": "toHandClass",
-          "line": 205,
+          "line": 206,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -63520,7 +63581,7 @@
         },
         {
           "name": "prepareSolverScenarioRow",
-          "line": 226,
+          "line": 227,
           "references": 5,
           "exported": true,
           "defaultExport": false,
@@ -63528,7 +63589,7 @@
         },
         {
           "name": "provenanceIsComplete",
-          "line": 244,
+          "line": 245,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -63536,7 +63597,7 @@
         },
         {
           "name": "rowMatchesContinuationLineage",
-          "line": 269,
+          "line": 270,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -63544,7 +63605,15 @@
         },
         {
           "name": "orderedExactContinuationCandidates",
-          "line": 301,
+          "line": 302,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "solverTableFromRow",
+          "line": 318,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -63552,7 +63621,7 @@
         },
         {
           "name": "stampSolverProvenance",
-          "line": 311,
+          "line": 335,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63560,7 +63629,7 @@
         },
         {
           "name": "canonicalRangeActionSignature",
-          "line": 385,
+          "line": 429,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63568,7 +63637,7 @@
         },
         {
           "name": "rebindRawFrequenciesToCanonicalPolicy",
-          "line": 410,
+          "line": 454,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -63576,7 +63645,7 @@
         },
         {
           "name": "synchronizeCanonicalPolicyQuestion",
-          "line": 459,
+          "line": 503,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -63584,7 +63653,7 @@
         },
         {
           "name": "sanitizeStrategyMatrix",
-          "line": 517,
+          "line": 561,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -63592,7 +63661,7 @@
         },
         {
           "name": "matrixHasHand",
-          "line": 588,
+          "line": 632,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63600,7 +63669,7 @@
         },
         {
           "name": "pruneScenarioToHand",
-          "line": 595,
+          "line": 639,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63608,7 +63677,7 @@
         },
         {
           "name": "applyDeterministicEnginePatches",
-          "line": 617,
+          "line": 661,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -63616,7 +63685,7 @@
         },
         {
           "name": "patchedGenerateBatch",
-          "line": 629,
+          "line": 673,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -63624,7 +63693,7 @@
         },
         {
           "name": "canonicalPolicyForValidatedSolvedRow",
-          "line": 641,
+          "line": 685,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63632,7 +63701,7 @@
         },
         {
           "name": "generateAttestationContinuationParentCandidates",
-          "line": 666,
+          "line": 710,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63640,7 +63709,7 @@
         },
         {
           "name": "patchedFetchSolverPool",
-          "line": 737,
+          "line": 781,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -63648,7 +63717,7 @@
         },
         {
           "name": "patchedBuild",
-          "line": 817,
+          "line": 842,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -63656,7 +63725,7 @@
         },
         {
           "name": "patchedQueryNextStreet",
-          "line": 882,
+          "line": 907,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -63664,7 +63733,7 @@
         },
         {
           "name": "isAggressiveAction",
-          "line": 219,
+          "line": 220,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -63672,7 +63741,7 @@
         },
         {
           "name": "attachCanonicalPolicy",
-          "line": 831,
+          "line": 856,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -63680,7 +63749,7 @@
         },
         {
           "name": "sameRelease",
-          "line": 905,
+          "line": 930,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79193,7 +79262,9 @@
     },
     {
       "file": "src/lib/training/gameAnswerSource.mjs",
-      "imports": [],
+      "imports": [
+        "src/lib/training/solverSpotTypes.mjs"
+      ],
       "links": [],
       "apiReferences": [],
       "apiReferencePrefixes": [],
@@ -79230,15 +79301,15 @@
       "functions": [
         {
           "name": "clean",
-          "line": 79,
-          "references": 11,
+          "line": 86,
+          "references": 10,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "list",
-          "line": 83,
+          "line": 90,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -79246,7 +79317,7 @@
         },
         {
           "name": "reachableVerifiedSolverSpots",
-          "line": 91,
+          "line": 98,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -79254,7 +79325,7 @@
         },
         {
           "name": "classifyGameAnswerSource",
-          "line": 136,
+          "line": 138,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -79262,7 +79333,7 @@
         },
         {
           "name": "describeAnswerSource",
-          "line": 147,
+          "line": 152,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -79270,7 +79341,7 @@
         },
         {
           "name": "createGameAnswerSourceResolver",
-          "line": 159,
+          "line": 166,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -79278,7 +79349,7 @@
         },
         {
           "name": "resolveGameAnswerSource",
-          "line": 161,
+          "line": 168,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -83456,6 +83527,139 @@
       "markers": []
     },
     {
+      "file": "src/lib/training/solverSpotTypes.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": true,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "clean",
+          "line": 63,
+          "references": 8,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "matrixOf",
+          "line": 72,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "solverRowSpotFacts",
+          "line": 82,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "deriveSolverSpotTypes",
+          "line": 98,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "knownSolverSpotTypes",
+          "line": 120,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "solverRowMatchesSpotTypes",
+          "line": 130,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "filterSolverRowsBySpotTypes",
+          "line": 143,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "solverPoolFillsABatch",
+          "line": 160,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "solverQuestionBudget",
+          "line": 173,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "solvedSpotKeyOfQuestion",
+          "line": 184,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "capHandsPerSolvedSpot",
+          "line": 194,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "filterSolverRowsBySpotTypes",
+        "solverQuestionBudget",
+        "capHandsPerSolvedSpot"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/lib/training/solverWorkerAuth.mjs",
       "imports": [],
       "links": [],
@@ -87504,6 +87708,10 @@
     {
       "from": "pages/api/training/batch-preload.js",
       "to": "src/lib/training/solverDecisionEvidence.js"
+    },
+    {
+      "from": "pages/api/training/batch-preload.js",
+      "to": "src/lib/training/solverSpotTypes.mjs"
     },
     {
       "from": "pages/api/training/batch-preload.js",
@@ -91923,6 +92131,10 @@
     },
     {
       "from": "src/engines/deterministicEnginePatches.js",
+      "to": "src/lib/training/solverSpotTypes.mjs"
+    },
+    {
+      "from": "src/engines/deterministicEnginePatches.js",
       "to": "src/services/SolverPolicyService.js"
     },
     {
@@ -91968,6 +92180,10 @@
     {
       "from": "src/engines/DeterministicGTOEngine.js",
       "to": "src/lib/training/solverMatrixTrust.js"
+    },
+    {
+      "from": "src/engines/DeterministicGTOEngine.js",
+      "to": "src/lib/training/solverSpotTypes.mjs"
     },
     {
       "from": "src/engines/DeterministicGTOEngine.js",
@@ -92480,6 +92696,10 @@
     {
       "from": "src/lib/training/directSolverMatcher.mjs",
       "to": "src/lib/training/solverMatrixTrust.js"
+    },
+    {
+      "from": "src/lib/training/gameAnswerSource.mjs",
+      "to": "src/lib/training/solverSpotTypes.mjs"
     },
     {
       "from": "src/lib/training/gameAnswerSourceRegistry.mjs",
@@ -93012,6 +93232,7 @@
     "__tests__/training-progress-authority-read.test.mjs",
     "__tests__/training-projection-authority-package-c.test.mjs",
     "__tests__/training-psychology-bank-contract.test.mjs",
+    "__tests__/training-pushfold-live-suite.test.mjs",
     "__tests__/training-question-delivery-authority.test.mjs",
     "__tests__/training-question-integrity.test.mjs",
     "__tests__/training-question-order-contract.test.mjs",
@@ -93042,11 +93263,13 @@
     "__tests__/training-single-question-recovery-contract.test.mjs",
     "__tests__/training-skill-tree-zero-xp-authority.test.mjs",
     "__tests__/training-solutions-v2-authority.test.mjs",
+    "__tests__/training-solved-spots-are-reachable.test.mjs",
     "__tests__/training-solved-spots-warehouse-audit.test.mjs",
     "__tests__/training-solver-bounded-canary.test.mjs",
     "__tests__/training-solver-contract.test.mjs",
     "__tests__/training-solver-row-identity.test.mjs",
     "__tests__/training-solver-scoped-protocol-custody.test.mjs",
+    "__tests__/training-solver-spot-types.test.mjs",
     "__tests__/training-solver-worker-ingestion.test.mjs",
     "__tests__/training-specialty-pages-phase-7.test.mjs",
     "__tests__/training-spot-study-authority.test.mjs",
@@ -93077,7 +93300,9 @@
     "e2e/032-image-header-help.spec.ts",
     "e2e/037-training-pushfold-arena.spec.ts",
     "e2e/09-games.spec.ts",
-    "e2e/global-footer-visual.spec.ts"
+    "e2e/fixtures/trainingPushfoldLiveGuard.mjs",
+    "e2e/global-footer-visual.spec.ts",
+    "e2e/training-pushfold-live.spec.ts"
   ],
   "persistenceFiles": [
     {
@@ -101352,6 +101577,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingAttemptDelivery.mjs",
         "src/lib/training/trainingAttestationCohortDiagnostics.mjs",
         "src/lib/training/trainingAttestationContinuationContract.mjs",
@@ -101588,7 +101814,8 @@
         "__tests__/training-question-order-contract.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
-        "__tests__/training-simplification-mtt-design.test.mjs"
+        "__tests__/training-simplification-mtt-design.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs"
       ]
     },
     {
@@ -101857,6 +102084,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingAttemptDelivery.mjs",
         "src/lib/training/trainingPersistence.mjs",
         "src/services/SolverPolicyService.js",
@@ -102492,6 +102720,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingAttemptDelivery.mjs",
         "src/lib/training/trainingPersistence.mjs",
         "src/services/PIOQueryService.js",
@@ -103230,6 +103459,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingAttemptDelivery.mjs",
         "src/lib/training/trainingAttestationContinuationContract.mjs",
         "src/lib/training/trainingContinuationEligibility.mjs",
@@ -104313,6 +104543,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingPersistence.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
@@ -105433,6 +105664,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/services/PIOQueryService.js",
@@ -105863,6 +106095,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -106887,6 +107120,7 @@
         "src/lib/training/gameAnswerSourceRegistry.mjs",
         "src/lib/training/guestTrainingFavorites.mjs",
         "src/lib/training/leaderboardQualification.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingLobbyFilter.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueCount.mjs",
@@ -113033,6 +113267,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -115563,6 +115798,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/lib/venueClaims.mjs",
@@ -120731,7 +120967,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/training-pushfold-live-suite.test.mjs"
+      ]
     },
     {
       "file": "src/components/poker/FeedbackCard.jsx",
@@ -121481,6 +121719,7 @@
         "src/config/GameScenarioMap.ts",
         "src/lib/training/gameAnswerSource.mjs",
         "src/lib/training/gameAnswerSourceRegistry.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/services/PIOQueryService.js"
       ],
       "apiReferences": [],
@@ -121868,6 +122107,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainerConfigMode.mjs",
         "src/lib/training/trainingPresets.mjs",
         "src/services/PIOQueryService.js",
@@ -122143,13 +122383,15 @@
         "__tests__/training-immersive-gameplay.test.mjs",
         "__tests__/training-phase-2-adversarial.test.mjs",
         "__tests__/training-projection-authority-package-c.test.mjs",
+        "__tests__/training-pushfold-live-suite.test.mjs",
         "__tests__/training-question-integrity.test.mjs",
         "__tests__/training-retired-client-mutations.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/training-secondary-surfaces-phase-6.test.mjs",
         "__tests__/training-session-config-contract.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs",
-        "__tests__/training-verified-report-authority.test.mjs"
+        "__tests__/training-verified-report-authority.test.mjs",
+        "e2e/fixtures/trainingPushfoldLiveGuard.mjs"
       ]
     },
     {
@@ -123133,11 +123375,13 @@
         "__tests__/training-immersive-gameplay.test.mjs",
         "__tests__/training-phase-3-adversarial.test.mjs",
         "__tests__/training-postflop-heuristic-provenance.test.mjs",
+        "__tests__/training-pushfold-live-suite.test.mjs",
         "__tests__/training-question-integrity.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
         "__tests__/training-reward-display-authority.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs",
         "__tests__/training-solver-contract.test.mjs",
         "__tests__/training-verified-report-authority.test.mjs"
       ]
@@ -123172,6 +123416,7 @@
         "src/data/TRAINING_LIBRARY.js",
         "src/lib/scrollLock.js",
         "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingLobbyFilter.mjs",
         "src/lib/training/trainingPresets.mjs"
       ],
@@ -123205,6 +123450,7 @@
         "__tests__/training-arena-lobby-ui.test.mjs",
         "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+        "__tests__/training-pushfold-live-suite.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs"
       ]
     },
@@ -123216,7 +123462,8 @@
         "src/data/GAME_IMAGES.js",
         "src/data/TRAINING_ART.js",
         "src/data/TRAINING_LIBRARY.js",
-        "src/lib/training/gameAnswerSource.mjs"
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/solverSpotTypes.mjs"
       ],
       "apiReferences": [],
       "persistence": [],
@@ -123224,7 +123471,8 @@
       "tests": [
         "__tests__/training-arena-lobby-ui.test.mjs",
         "__tests__/training-game-answer-source.test.mjs",
-        "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+        "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+        "__tests__/training-pushfold-live-suite.test.mjs"
       ]
     },
     {
@@ -123279,7 +123527,8 @@
         "src/data/GAME_IMAGES.js",
         "src/data/TRAINING_ART.js",
         "src/data/TRAINING_LIBRARY.js",
-        "src/lib/training/gameAnswerSource.mjs"
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/solverSpotTypes.mjs"
       ],
       "apiReferences": [],
       "persistence": [],
@@ -123370,6 +123619,7 @@
         "src/lib/training/boundedTrainingFetch.js",
         "src/lib/training/gameAnswerSource.mjs",
         "src/lib/training/leaderboardQualification.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingLobbyFilter.mjs",
         "src/lib/training/trainingPresets.mjs"
       ],
@@ -124268,7 +124518,8 @@
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/training-game-answer-source.test.mjs"
+        "__tests__/training-game-answer-source.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs"
       ]
     },
     {
@@ -124712,7 +124963,8 @@
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/training-chart-games-end-to-end.test.mjs"
+        "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs"
       ]
     },
     {
@@ -124885,6 +125137,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -125015,6 +125268,7 @@
         "__tests__/training-postflop-heuristic-provenance.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs",
         "__tests__/training-solver-contract.test.mjs"
       ]
     },
@@ -125196,6 +125450,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/services/SolverPolicyService.js",
         "src/utils/trainingApiUtils.js",
         "src/utils/v2Matrix.js"
@@ -125230,7 +125485,9 @@
         "__tests__/training-attestation-continuation-real-geometry.test.mjs",
         "__tests__/training-campaign-batch-game-matrix.test.mjs",
         "__tests__/training-chart-games-end-to-end.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-next-street-authority.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs",
         "__tests__/training-solved-spots-warehouse-audit.test.mjs",
         "__tests__/training-solver-contract.test.mjs"
       ]
@@ -125545,6 +125802,7 @@
         "__tests__/training-level-launch-authority.test.mjs",
         "__tests__/training-phase-2-adversarial.test.mjs",
         "__tests__/training-phase-3-adversarial.test.mjs",
+        "__tests__/training-pushfold-live-suite.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs",
         "__tests__/training-request-deadline.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
@@ -128661,7 +128919,8 @@
     {
       "file": "src/lib/training/gameAnswerSource.mjs",
       "reachableFiles": [
-        "src/lib/training/gameAnswerSource.mjs"
+        "src/lib/training/gameAnswerSource.mjs",
+        "src/lib/training/solverSpotTypes.mjs"
       ],
       "apiReferences": [],
       "persistence": [],
@@ -128677,6 +128936,7 @@
         "src/config/GameScenarioMap.ts",
         "src/lib/training/gameAnswerSource.mjs",
         "src/lib/training/gameAnswerSourceRegistry.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/services/PIOQueryService.js"
       ],
       "apiReferences": [],
@@ -129175,7 +129435,8 @@
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/training-single-question-recovery-contract.test.mjs",
         "__tests__/training-solver-contract.test.mjs",
-        "__tests__/training-spot-study-authority.test.mjs"
+        "__tests__/training-spot-study-authority.test.mjs",
+        "e2e/fixtures/trainingPushfoldLiveGuard.mjs"
       ]
     },
     {
@@ -129330,6 +129591,22 @@
       ]
     },
     {
+      "file": "src/lib/training/solverSpotTypes.mjs",
+      "reachableFiles": [
+        "src/lib/training/solverSpotTypes.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/training-batch-canonical-replacement.test.mjs",
+        "__tests__/training-game-answer-source.test.mjs",
+        "__tests__/training-next-street-authority.test.mjs",
+        "__tests__/training-runtime-wiring.test.mjs",
+        "__tests__/training-solver-spot-types.test.mjs"
+      ]
+    },
+    {
       "file": "src/lib/training/solverWorkerAuth.mjs",
       "reachableFiles": [
         "src/lib/training/solverWorkerAuth.mjs"
@@ -129442,7 +129719,8 @@
         "__tests__/training-reference-is-public-c.test.mjs",
         "__tests__/training-reissue-authority.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
-        "__tests__/training-single-question-recovery-contract.test.mjs"
+        "__tests__/training-single-question-recovery-contract.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs"
       ]
     },
     {
@@ -129503,6 +129781,7 @@
         "src/lib/training/solverMatrixTrust.js",
         "src/lib/training/solverPolicyContract.js",
         "src/lib/training/solverRowIdentity.mjs",
+        "src/lib/training/solverSpotTypes.mjs",
         "src/lib/training/trainingAttestationContinuationContract.mjs",
         "src/lib/training/trainingContinuationEligibility.mjs",
         "src/services/SolverPolicyService.js",
@@ -129740,6 +130019,7 @@
         "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-production-delivery-attestation.test.mjs",
         "__tests__/training-retired-legacy-solver-surfaces.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs",
         "__tests__/training-solver-contract.test.mjs"
       ]
     },
@@ -130095,6 +130375,7 @@
       "tests": [
         "__tests__/training-attestation-continuation-real-geometry.test.mjs",
         "__tests__/training-next-street-authority.test.mjs",
+        "__tests__/training-solved-spots-are-reachable.test.mjs",
         "__tests__/training-solver-contract.test.mjs",
         "__tests__/training-spot-study-authority.test.mjs"
       ]
@@ -130121,7 +130402,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 788,
+        "line": 789,
         "excerpt": "// SOLVER ENGINE FALLBACK: If cache is empty or insufficient,",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -130131,7 +130412,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 994,
+        "line": 1006,
         "excerpt": "// honest fallback instead of rows this route",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130140,7 +130421,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1027,
+        "line": 1039,
         "excerpt": "// No AI fallback — engines handle all question generation",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130149,7 +130430,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1072,
+        "line": 1091,
         "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130158,7 +130439,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "SIMULATED",
-        "line": 1184,
+        "line": 1203,
         "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -130167,7 +130448,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1196,
+        "line": 1215,
         "excerpt": "* \"fallback\" called this same route (see the note in",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -131890,7 +132171,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 300,
+        "line": 306,
         "excerpt": "// Flat frequencies fallback (action → freq, no per-hand data)",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131899,7 +132180,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 532,
+        "line": 538,
         "excerpt": "// preflop spots, FIRST, not as a fallback ═══",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131908,7 +132189,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 537,
+        "line": 543,
         "excerpt": "// unreachable: the only call site was the fallback below, gated on",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131917,7 +132198,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 545,
+        "line": 551,
         "excerpt": "// hu_cash has plenty of postflop rows, so the fallback could never",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131926,7 +132207,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 554,
+        "line": 560,
         "excerpt": "// old `!question && pioStreet === 'preflop'` fallback here could",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131935,7 +132216,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 560,
+        "line": 566,
         "excerpt": "// SCENARIO games (psychology) — handled by solver data pool, no AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131944,7 +132225,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 566,
+        "line": 572,
         "excerpt": "* Used as fallback when PIO database has no preflop spots for this config.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -131953,7 +132234,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 770,
+        "line": 776,
         "excerpt": "// and let the caller's fallback surface it instead.",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -131963,7 +132244,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 911,
+        "line": 917,
         "excerpt": "console.warn('[DeterministicEngine] Local solver ranges fallback error:', err.message);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -131972,7 +132253,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1250,
+        "line": 1256,
         "excerpt": "// The authored concept bank is the honest fallback for a solver family",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -131982,7 +132263,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1311,
+        "line": 1317,
         "excerpt": "// spots pass it, the game takes the same authored-concept fallback",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -131992,7 +132273,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2134,
+        "line": 2169,
         "excerpt": "// that were always here; the other group is only the fallback. With",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -132002,7 +132283,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2149,
+        "line": 2184,
         "excerpt": "let fallback = null;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -132011,7 +132292,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2177,
+        "line": 2212,
         "excerpt": "fallback = { q, chart };",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -132020,7 +132301,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2181,
+        "line": 2216,
         "excerpt": "chosen = chosen || fallback;",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -132030,7 +132311,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2200,
+        "line": 2235,
         "excerpt": "// service. Its chart-id fallback and scenario hash are the",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -132040,7 +132321,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2533,
+        "line": 2568,
         "excerpt": "// Fallback: infer from presence of check vs fold",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -132050,7 +132331,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 5287,
+        "line": 5322,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -132060,7 +132341,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 6523,
+        "line": 6558,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -132070,7 +132351,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 10444,
+        "line": 10479,
         "excerpt": "// Fallback to frequency-based",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -132080,7 +132361,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATION",
-        "line": 12056,
+        "line": 12091,
         "excerpt": "// PHASE 229: BOARD RUNOUT SIMULATION",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -132089,7 +132370,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 12060,
+        "line": 12095,
         "excerpt": "* Phase 229: Simulate possible runouts and their strategic implications.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -132098,7 +132379,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14147,
+        "line": 14182,
         "excerpt": "// Simulate time via hand index proximity (we don't track real time)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -132107,7 +132388,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14525,
+        "line": 14560,
         "excerpt": "// Simulate binomial variance for given accuracy rate",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -132116,7 +132397,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14540,
+        "line": 14575,
         "excerpt": "// Simulate 5 \"runs\" of n hands",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -132125,7 +132406,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 15942,
+        "line": 15977,
         "excerpt": "else frequencyScore = accuracyScore; // Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -136607,7 +136888,7 @@
       {
         "file": "src/components/training/GameAnswerSourceNote.jsx",
         "name": "GameAnswerSourceNote",
-        "line": 8,
+        "line": 9,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -138405,7 +138686,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedGenerateBatch",
-        "line": 629,
+        "line": 673,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -138418,7 +138699,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedFetchSolverPool",
-        "line": 737,
+        "line": 781,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -138431,7 +138712,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedBuild",
-        "line": 817,
+        "line": 842,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -138444,7 +138725,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedQueryNextStreet",
-        "line": 882,
+        "line": 907,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -140985,7 +141266,7 @@
       {
         "file": "src/lib/training/gameAnswerSource.mjs",
         "name": "createGameAnswerSourceResolver",
-        "line": 159,
+        "line": 166,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -141002,7 +141283,7 @@
       {
         "file": "src/lib/training/gameAnswerSource.mjs",
         "name": "resolveGameAnswerSource",
-        "line": 161,
+        "line": 168,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -141881,6 +142162,64 @@
         "externalReferenceFiles": [
           "__tests__/training-solver-row-identity.test.mjs",
           "src/engines/deterministicEnginePatches.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/solverSpotTypes.mjs",
+        "name": "filterSolverRowsBySpotTypes",
+        "line": 143,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-batch-canonical-replacement.test.mjs",
+          "__tests__/training-next-street-authority.test.mjs",
+          "__tests__/training-runtime-wiring.test.mjs",
+          "__tests__/training-solver-spot-types.test.mjs",
+          "src/engines/DeterministicGTOEngine.js",
+          "src/engines/deterministicEnginePatches.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/solverSpotTypes.mjs",
+        "name": "solverQuestionBudget",
+        "line": 173,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-batch-canonical-replacement.test.mjs",
+          "__tests__/training-next-street-authority.test.mjs",
+          "__tests__/training-runtime-wiring.test.mjs",
+          "__tests__/training-solver-spot-types.test.mjs",
+          "src/engines/DeterministicGTOEngine.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/solverSpotTypes.mjs",
+        "name": "capHandsPerSolvedSpot",
+        "line": 194,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-batch-canonical-replacement.test.mjs",
+          "__tests__/training-next-street-authority.test.mjs",
+          "__tests__/training-runtime-wiring.test.mjs",
+          "__tests__/training-solver-spot-types.test.mjs",
+          "pages/api/training/batch-preload.js"
         ]
       },
       {
@@ -143371,7 +143710,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 788,
+        "line": 789,
         "excerpt": "// SOLVER ENGINE FALLBACK: If cache is empty or insufficient,",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -143381,7 +143720,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 994,
+        "line": 1006,
         "excerpt": "// honest fallback instead of rows this route",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -143390,7 +143729,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1027,
+        "line": 1039,
         "excerpt": "// No AI fallback — engines handle all question generation",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -143399,7 +143738,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1072,
+        "line": 1091,
         "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -143408,7 +143747,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "SIMULATED",
-        "line": 1184,
+        "line": 1203,
         "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -143417,7 +143756,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1196,
+        "line": 1215,
         "excerpt": "* \"fallback\" called this same route (see the note in",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -145140,7 +145479,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 300,
+        "line": 306,
         "excerpt": "// Flat frequencies fallback (action → freq, no per-hand data)",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145149,7 +145488,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 532,
+        "line": 538,
         "excerpt": "// preflop spots, FIRST, not as a fallback ═══",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145158,7 +145497,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 537,
+        "line": 543,
         "excerpt": "// unreachable: the only call site was the fallback below, gated on",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145167,7 +145506,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 545,
+        "line": 551,
         "excerpt": "// hu_cash has plenty of postflop rows, so the fallback could never",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145176,7 +145515,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 554,
+        "line": 560,
         "excerpt": "// old `!question && pioStreet === 'preflop'` fallback here could",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145185,7 +145524,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 560,
+        "line": 566,
         "excerpt": "// SCENARIO games (psychology) — handled by solver data pool, no AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145194,7 +145533,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 566,
+        "line": 572,
         "excerpt": "* Used as fallback when PIO database has no preflop spots for this config.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145203,7 +145542,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 770,
+        "line": 776,
         "excerpt": "// and let the caller's fallback surface it instead.",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145213,7 +145552,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 911,
+        "line": 917,
         "excerpt": "console.warn('[DeterministicEngine] Local solver ranges fallback error:', err.message);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -145222,7 +145561,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1250,
+        "line": 1256,
         "excerpt": "// The authored concept bank is the honest fallback for a solver family",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -145232,7 +145571,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1311,
+        "line": 1317,
         "excerpt": "// spots pass it, the game takes the same authored-concept fallback",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -145242,7 +145581,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2134,
+        "line": 2169,
         "excerpt": "// that were always here; the other group is only the fallback. With",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145252,7 +145591,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2149,
+        "line": 2184,
         "excerpt": "let fallback = null;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -145261,7 +145600,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2177,
+        "line": 2212,
         "excerpt": "fallback = { q, chart };",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -145270,7 +145609,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2181,
+        "line": 2216,
         "excerpt": "chosen = chosen || fallback;",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145280,7 +145619,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2200,
+        "line": 2235,
         "excerpt": "// service. Its chart-id fallback and scenario hash are the",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145290,7 +145629,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2533,
+        "line": 2568,
         "excerpt": "// Fallback: infer from presence of check vs fold",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145300,7 +145639,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 5287,
+        "line": 5322,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145310,7 +145649,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 6523,
+        "line": 6558,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145320,7 +145659,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 10444,
+        "line": 10479,
         "excerpt": "// Fallback to frequency-based",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145330,7 +145669,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATION",
-        "line": 12056,
+        "line": 12091,
         "excerpt": "// PHASE 229: BOARD RUNOUT SIMULATION",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145339,7 +145678,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 12060,
+        "line": 12095,
         "excerpt": "* Phase 229: Simulate possible runouts and their strategic implications.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145348,7 +145687,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14147,
+        "line": 14182,
         "excerpt": "// Simulate time via hand index proximity (we don't track real time)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145357,7 +145696,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14525,
+        "line": 14560,
         "excerpt": "// Simulate binomial variance for given accuracy rate",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145366,7 +145705,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14540,
+        "line": 14575,
         "excerpt": "// Simulate 5 \"runs\" of n hands",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145375,7 +145714,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 15942,
+        "line": 15977,
         "excerpt": "else frequencyScore = accuracyScore; // Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -149857,7 +150196,7 @@
       {
         "file": "src/components/training/GameAnswerSourceNote.jsx",
         "name": "GameAnswerSourceNote",
-        "line": 8,
+        "line": 9,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -151655,7 +151994,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedGenerateBatch",
-        "line": 629,
+        "line": 673,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -151668,7 +152007,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedFetchSolverPool",
-        "line": 737,
+        "line": 781,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -151681,7 +152020,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedBuild",
-        "line": 817,
+        "line": 842,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -151694,7 +152033,7 @@
       {
         "file": "src/engines/deterministicEnginePatches.js",
         "name": "patchedQueryNextStreet",
-        "line": 882,
+        "line": 907,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -154235,7 +154574,7 @@
       {
         "file": "src/lib/training/gameAnswerSource.mjs",
         "name": "createGameAnswerSourceResolver",
-        "line": 159,
+        "line": 166,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154252,7 +154591,7 @@
       {
         "file": "src/lib/training/gameAnswerSource.mjs",
         "name": "resolveGameAnswerSource",
-        "line": 161,
+        "line": 168,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -155131,6 +155470,64 @@
         "externalReferenceFiles": [
           "__tests__/training-solver-row-identity.test.mjs",
           "src/engines/deterministicEnginePatches.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/solverSpotTypes.mjs",
+        "name": "filterSolverRowsBySpotTypes",
+        "line": 143,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-batch-canonical-replacement.test.mjs",
+          "__tests__/training-next-street-authority.test.mjs",
+          "__tests__/training-runtime-wiring.test.mjs",
+          "__tests__/training-solver-spot-types.test.mjs",
+          "src/engines/DeterministicGTOEngine.js",
+          "src/engines/deterministicEnginePatches.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/solverSpotTypes.mjs",
+        "name": "solverQuestionBudget",
+        "line": 173,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-batch-canonical-replacement.test.mjs",
+          "__tests__/training-next-street-authority.test.mjs",
+          "__tests__/training-runtime-wiring.test.mjs",
+          "__tests__/training-solver-spot-types.test.mjs",
+          "src/engines/DeterministicGTOEngine.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/solverSpotTypes.mjs",
+        "name": "capHandsPerSolvedSpot",
+        "line": 194,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/training-batch-canonical-replacement.test.mjs",
+          "__tests__/training-next-street-authority.test.mjs",
+          "__tests__/training-runtime-wiring.test.mjs",
+          "__tests__/training-solver-spot-types.test.mjs",
+          "pages/api/training/batch-preload.js"
         ]
       },
       {

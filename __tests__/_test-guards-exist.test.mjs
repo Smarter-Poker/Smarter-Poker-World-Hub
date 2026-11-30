@@ -179,6 +179,8 @@ import './bankroll-analytics-view.test.mjs';
 import './bankroll-trend-axis.test.mjs';
 import './toke-tracker-pages.test.mjs';
 import './bankroll-live-suite.test.mjs';
+// 2026-11-29: the signed-in production check of the push/fold training games.
+import './training-pushfold-live-suite.test.mjs';
 import './bankroll-write-live-suite.test.mjs';
 import './bankroll-phone-speed.test.mjs';
 import './bankroll-shell-wiring.test.mjs';
@@ -1127,6 +1129,14 @@ import './equity-calculator-header-fixes.test.mjs';
 import './mobile-header-never-faded.law.test.mjs';
 import './usePersistedState.hydration.test.mjs';
 import './training-game-answer-source.test.mjs';
+// 2026-11-29: a solved row's spot type is read from its recorded solver node,
+// so the two verified catalog spots are reachable, bounded to three hands a
+// batch. The engine and route half (training-solved-spots-are-reachable) runs
+// in npm run test:training:phase6-authority.
+import './training-solver-spot-types.test.mjs';
+// 2026-11-29: the trivia generation validators accept 2 to 6 options, the
+// range the database and serving accept (184 live push/fold questions have 2).
+import './trivia-validators-accept-two-to-six-options.test.mjs';
 import './trivia-two-option-questions.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './verification-console-layout.law.test.mjs';

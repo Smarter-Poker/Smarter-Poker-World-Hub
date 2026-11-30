@@ -1841,7 +1841,10 @@ test('targeted solver practice requires exact filters, provenance, and lineage i
     patches.indexOf('// ●● PATCH 3', patches.indexOf('engine.fetchSolverPool =')),
   );
   assert.match(engine, /if \(targeted\.length === 0\) return curatedFallback\(\);/);
-  assert.match(engine, /questions\.length > 0 \? questions : curatedFallback\(\)/);
+  // An empty (or caller-inadmissible) solver result is still the concept
+  // bank; a short one is topped up with concept questions, never padded.
+  assert.match(engine, /if \(servedSolverQuestions\.length === 0\) return curatedFallback\(\);/);
+  assert.match(engine, /curatedFallback\(count - servedSolverQuestions\.length\)/);
   assert.doesNotMatch(engine, /sortedScenarios = \[\.\.\.targeted, \.\.\.others\]/);
   assert.match(engine, /matched 0 scenarios; failing closed/);
   assert.match(engine, /Context filter rejected every action/);
