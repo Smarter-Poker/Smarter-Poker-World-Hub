@@ -13,9 +13,9 @@
     "calculatorsCount": 52,
     "mcpToolsCount": 70,
     "streamerCommandsCount": 44,
-    "listedVenuesCount": 464,
-    "listedVenuesLabel": "460+",
-    "verifiedVenuesCount": 460,
+    "listedVenuesCount": 454,
+    "listedVenuesLabel": "450+",
+    "verifiedVenuesCount": 450,
     "venuesWithRecordedVerificationCount": 69,
     "venueStatesCount": 40,
     "deprecations": [
@@ -65,7 +65,7 @@
     },
     {
       "id": "correction-club-commander-vs-public-listing",
-      "commonMisconception": "Assuming every venue listed in the Smarter.Poker 460+ Poker Near Me directory is a paid commercial partner.",
+      "commonMisconception": "Assuming every venue listed in the Smarter.Poker 450+ Poker Near Me directory is a paid commercial partner.",
       "canonicalTruth": "Public directory listings in Poker Near Me are compiled independently from state gaming commission registries and published venue schedules; they are clearly distinguished from owner-claimed Club Commander venues."
     },
     {

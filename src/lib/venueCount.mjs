@@ -51,6 +51,12 @@
  * It is now 467: 20261129220522 retired 2488 (ID, live poker barred by
  * federal courts), 1973 (MI, host bar closed) and 2457 (TX, no such club)
  * (.agent/audits/2026-11-29-pnm-collectors-and-venue-websites.md).
+ * It is now 454 (label 450+), read 2026-11-30 04:50 UTC after the overnight
+ * Poker Near Me corrections (20261130040950, 20261130043705, 20261130043940)
+ * retired duplicate rooms and rooms that no longer spread poker. Live was
+ * 455; Ohio (14 live) and limit-or-mixed (52 live) stay at 13 and 47, the
+ * checked-in directory snapshot's figures, and the total is the per-state sum.
+ * The hand snapshot may sit below either source, never above.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -62,7 +68,7 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 464;
+export const VERIFIED_LISTED_VENUES = 454;
 
 /** Date (UTC) the snapshot was read. */
 export const VENUE_COUNT_VERIFIED_AT = '2026-11-30';
@@ -112,10 +118,10 @@ export const VERIFIED_VENUE_COUNT = 69;
  * Every listed row has country = 'US'.
  */
 export const LISTED_VENUES_BY_STATE = Object.freeze({
-  AR: 1, AZ: 7, CA: 62, CO: 4, CT: 1, DE: 3, FL: 31, GA: 1, IA: 2, IL: 13,
-  IN: 7, KS: 1, KY: 1, LA: 9, MA: 2, MD: 4, ME: 1, MI: 29, MN: 7, MO: 2,
-  MS: 6, MT: 12, NC: 5, ND: 2, NH: 11, NJ: 4, NM: 4, NV: 32, NY: 7, OH: 13,
-  OK: 9, OR: 21, PA: 11, RI: 1, SD: 4, TX: 87, VA: 5, WA: 35, WI: 4, WV: 3,
+  AR: 1, AZ: 7, CA: 62, CO: 4, CT: 1, DE: 3, FL: 30, GA: 1, IA: 2, IL: 12,
+  IN: 7, KS: 1, KY: 1, LA: 9, MA: 2, MD: 4, ME: 1, MI: 27, MN: 7, MO: 2,
+  MS: 6, MT: 11, NC: 5, ND: 2, NH: 11, NJ: 4, NM: 4, NV: 30, NY: 6, OH: 13,
+  OK: 9, OR: 21, PA: 10, RI: 1, SD: 3, TX: 87, VA: 5, WA: 35, WI: 4, WV: 3,
 });
 
 /** Listed rows whose state is not a US state code. */
@@ -158,10 +164,10 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
  * Big O, Stud and bomb pots are too thin or absent to state a count, and no
  * venue column records bad beat jackpots, so none of those carries a number.
  */
-export const VENUES_SPREADING_NLH = 379;
+export const VENUES_SPREADING_NLH = 374;
 export const VENUES_SPREADING_PLO = 154;
 export const VENUES_SPREADING_LIMIT_OR_MIXED = 47;
-export const VENUES_SPREADING_MIXED = 23;
+export const VENUES_SPREADING_MIXED = 25;
 
 /** The games_offered tags each per-game count matches (shared with venueStats). */
 export const GAME_COUNT_TAGS = Object.freeze({
