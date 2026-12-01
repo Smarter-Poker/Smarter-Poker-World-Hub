@@ -422,3 +422,40 @@ test('every difficulty serves and grades the same solver actions', async () => {
     assert.equal(fold.grade.isCorrect, false, 'folding a hand the solver never folds is wrong');
   }
 });
+
+test('route: a catalog game still deals its solver spots for an nlh variant and for close-decision rounds', async () => {
+  const { createHash } = await import('node:crypto');
+  const { buildTrainingCacheRow } = await import('../src/lib/training/cacheTruthPersistence.mjs');
+  const { stablePolicyJson } = await import('../src/lib/training/solverPolicyContract.js');
+  const { createInMemorySupabase, invokeBatchPreload } = await import('../tests/helpers/trainingBatchPreloadHarness.mjs');
+  const turns = ['5s', '2c', '4d', '6c', '7d', '8s', '9c', '2d', '4c', '6d', '7s', '8c', '3c', '3d', '3s', '5c', '5d', '6s', '7c', '9d'];
+  const rows = [];
+  turns.forEach((turn, spot) => {
+    const row = turnFacingBetRow((source, node) => {
+      source.id = `b24c0a21-0010-5de9-b85e-${String(spot).padStart(12, '0')}`;
+      source.scenario_hash = `v31:${R8}:close${spot}:close${spot}.target:3a0ba3efc51735c9`;
+      node.node = `r:0:c:c:${turn}:b340`;
+      node.node_context.board = `3hTdTc${turn}`;
+      node.complete_public_state.board = `3hTdTc${turn}`;
+      node.complete_public_state.node = node.node;
+    });
+    // AcJd plays a close mix (50/40/10): the kind of hand a "close" round asks.
+    const built = buildPioV31Question(row, MIXED, { gameId: 'cash-025' });
+    const cacheRow = buildTrainingCacheRow({
+      question: enforceTrainingQuestionContract(built.question), questionId: built.question.id,
+      gameId: 'cash-025', questionKind: 'PIO', gameType: 'cash', level: 10,
+    });
+    rows.push({ ...cacheRow, quality_status: 'active', policy_checksum: createHash('sha256').update(stablePolicyJson(cacheRow.canonical_policy)).digest('hex') });
+  });
+  for (const query of [{ level: '10', variant: 'nlh' }, { level: '1', handSelection: 'close' }]) {
+    const db = createInMemorySupabase({ tables: { training_question_cache: rows } });
+    const { response } = await invokeBatchPreload({
+      db,
+      authUserId: '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e',
+      query: { gameId: 'cash-025', count: '20', gameMode: 'full', handSelection: 'all', difficulty: 'standard', sessionId: `pio-v31-${JSON.stringify(query)}`, ...query },
+    });
+    assert.equal(response.statusCode, 200, `${JSON.stringify(query)}: ${JSON.stringify(response.body).slice(0, 300)}`);
+    assert.equal(response.body.questions.length, 20);
+    for (const question of response.body.questions) assert.match(String(question.id), /^pio31:cash-025:/, JSON.stringify(query));
+  }
+});
