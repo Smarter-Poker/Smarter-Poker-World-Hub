@@ -16,6 +16,7 @@ import {
   pushfoldAnswerKind,
   promptDepthBb,
   promptOpenerSeat,
+  promptRaiserSeat,
   pushfoldQuestionProblems,
   pushfoldResultProblems,
   pushfoldTableProblems,
@@ -346,4 +347,38 @@ test('the table must be the chart: size chip, equal stacks, the named all-in sea
   });
   assert.deepEqual(pushfoldTableProblems(firstIn, mtt), []);
   assert.match(pushfoldTableProblems({ ...firstIn, pot: '14.5' }, mtt).join(' | '), /first in, the pot is the blinds plus the 1 BB ante \(2\.5 BB\), found 14\.5/);
+});
+
+test('Resteal Wars: the table shows the named raiser at 2 BB, nobody all-in, and the blinds, ante and raise in the pot', () => {
+  const resteal = PUSHFOLD_GAMES.find((game) => game.gameId === 'mtt-009');
+  assert.deepEqual([resteal.minStackBb, resteal.maxStackBb, resteal.playerCount, resteal.tableChip, resteal.facingRaise], [12, 25, 6, '6-Max', true]);
+  const prompt = '6-handed, 1 BB ante, 15 BB stacks. Folds to the Cutoff, who raises to 2 BB. You are in the Button. You hold A5s. Every reply to the raise is all-in or fold: Push or Fold?';
+  assert.equal(promptRaiserSeat(prompt), 'CO');
+  assert.equal(promptRaiserSeat('6-handed, 1 BB ante, 12 BB stacks. Under The Gun raises to 2 BB first to act. You are in the Big Blind.'), 'UTG');
+  assert.equal(promptOpenerSeat(prompt), '', 'a raise is not an all-in');
+  const seats = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'].map((position) => ({
+    position, hero: position === 'BTN', folded: ['UTG', 'HJ'].includes(position), stackBb: 15,
+    actionText: position === 'CO' ? 'RAISE 2 BB' : '',
+  }));
+  const good = {
+    tableChip: 'NLH · 6-Max · 15 BB', seats, pot: '4.5', chartNode: 'facing_raise', chartDepth: 15, chartOpener: 'CO',
+    prompt, subtitle: 'BUTTON • VS CUTOFF RAISE TO 2 BB • 15 BB • PREFLOP', tableText: '1 BB ANTE',
+  };
+  assert.deepEqual(pushfoldTableProblems(good, resteal), []);
+  const bad = pushfoldTableProblems({
+    ...good, pot: '2.5', chartNode: 'first_in', chartOpener: 'HJ',
+    seats: seats.map((seat) => (seat.position === 'CO' ? { ...seat, actionText: 'ALL-IN 15 BB' } : seat)),
+  }, resteal).join(' | ');
+  assert.match(bad, /not facing a raise/);
+  assert.match(bad, /CO is shown all-in/);
+  assert.match(bad, /expected exactly one raising seat, found 0/);
+  assert.match(bad, /names HJ as the raiser, the prompt names CO/);
+  assert.match(bad, /pot must be 4\.5 BB, found 2\.5/);
+  // The small blind's raise already holds his 0.5 blind: the pot is 4 BB.
+  const sbPrompt = '6-handed, 1 BB ante, 20 BB stacks. Folds to the Small Blind, who raises to 2 BB. You are in the Big Blind. You hold K9o. Every reply to the raise is all-in or fold: Push or Fold?';
+  const sbSeats = seats.map((seat) => ({ ...seat, hero: seat.position === 'BB', folded: !['SB', 'BB'].includes(seat.position), stackBb: 20, actionText: seat.position === 'SB' ? 'RAISE 2 BB' : '' }));
+  assert.deepEqual(pushfoldTableProblems({
+    ...good, prompt: sbPrompt, seats: sbSeats, pot: '4', chartDepth: 20, chartOpener: 'SB',
+    subtitle: 'BIG BLIND • VS SMALL BLIND RAISE TO 2 BB • 20 BB • PREFLOP',
+  }, resteal), []);
 });
