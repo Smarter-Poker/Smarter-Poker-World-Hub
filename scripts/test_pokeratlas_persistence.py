@@ -222,8 +222,14 @@ class PokerAtlasPersistenceTests(unittest.TestCase):
         self.assertTrue(control["refresh_liveness"])
         self.assertTrue(control["use_normal_interval"])
 
+    def _map_slugs(self):
+        data = json.loads((daemon.BASE_DIR / 'data' / 'pokeratlas-slug-map.json').read_text())
+        return {str(v.get('slug') or '').strip().lower() for v in data['venues']}
+
     def test_checked_in_registry_keeps_broad_us_coverage_without_border_rooms(self):
-        venues = daemon.load_pa_venues()
+        # A directory that lists every mapped room: the map's own US filter decides.
+        with mock.patch.object(daemon, "_listed_directory_pokeratlas_slugs", return_value=self._map_slugs()):
+            venues = daemon.load_pa_venues()
         slugs = {venue["slug"] for venue in venues}
 
         self.assertGreaterEqual(len(venues), 400)
@@ -1032,6 +1038,61 @@ class PokerAtlasPersistenceTests(unittest.TestCase):
 
         self.assertEqual(saved, 0)
         self.assertEqual(urlopen.call_count, 1)
+
+
+class DirectoryDecidesCollectedRoomsTests(unittest.TestCase):
+    """2026-12-01: Roundtree (closed, retired in the directory) kept fresh
+    live-game rows because the collector never consulted the directory."""
+
+    def _map_slugs(self):
+        data = json.loads((daemon.BASE_DIR / 'data' / 'pokeratlas-slug-map.json').read_text())
+        return {str(v.get('slug') or '').strip().lower() for v in data['venues']}
+
+    def test_a_room_the_directory_does_not_list_is_not_collected(self):
+        listed = self._map_slugs() - {'roundtree-ypsilanti'}
+        with mock.patch.object(daemon, "_listed_directory_pokeratlas_slugs", return_value=listed):
+            slugs = {v['slug'] for v in daemon.load_pa_venues()}
+        self.assertNotIn('roundtree-ypsilanti', slugs)
+        self.assertIn('bellagio-las-vegas', slugs)
+
+    def test_a_failed_directory_read_collects_nothing(self):
+        with mock.patch.object(daemon, "_listed_directory_pokeratlas_slugs", return_value=None):
+            self.assertEqual(daemon.load_pa_venues(), [])
+
+    def test_the_truncation_gate_measures_the_map_not_the_directory(self):
+        # A directory listing fewer rooms than MIN_VERIFIED_US_ROOMS is not a
+        # truncated map: its listed rooms are still collected.
+        listed = set(sorted(self._map_slugs())[:350]) | {'bellagio-las-vegas'}
+        with mock.patch.object(daemon, "_listed_directory_pokeratlas_slugs", return_value=listed):
+            venues = daemon.load_pa_venues()
+        self.assertTrue(venues)
+        self.assertTrue({v['slug'] for v in venues} <= listed)
+
+    def _respond(self, pages):
+        calls = iter(pages)
+        def opener(req, timeout=None):
+            page = next(calls)
+            if isinstance(page, Exception):
+                raise page
+            return _Response(page)
+        return opener
+
+    def test_the_directory_read_pages_and_refuses_truncation(self):
+        full = [{'slug': f'room-{i}'} for i in range(1000)]
+        rest = [{'slug': f'room-{i}'} for i in range(1000, 1200)]
+        with mock.patch.object(daemon.urllib.request, 'urlopen', side_effect=self._respond([full, rest])):
+            self.assertEqual(len(daemon._listed_directory_pokeratlas_slugs()), 1200)
+        with mock.patch.object(daemon.urllib.request, 'urlopen', side_effect=self._respond([[{'slug': 'only-one'}]])):
+            self.assertIsNone(daemon._listed_directory_pokeratlas_slugs())
+        with mock.patch.object(daemon.urllib.request, 'urlopen', side_effect=self._respond([urllib.error.URLError('down')])):
+            self.assertIsNone(daemon._listed_directory_pokeratlas_slugs())
+        with mock.patch.object(daemon.urllib.request, 'urlopen', side_effect=self._respond([{'not': 'rows'}])):
+            self.assertIsNone(daemon._listed_directory_pokeratlas_slugs())
+
+    def test_the_collector_no_longer_reads_a_checked_in_catalog(self):
+        source = DAEMON_PATH.read_text()
+        self.assertNotIn("BASE_DIR / 'data' / 'all-venues.json'", source)
+        self.assertIn("LISTED_ROOM_SLUG_VIEW = 'pnm_listed_room_pokeratlas_slugs'", source)
 
 
 class FetchDeadlineTests(unittest.TestCase):

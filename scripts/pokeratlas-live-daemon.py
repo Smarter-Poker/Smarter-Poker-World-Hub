@@ -556,25 +556,57 @@ def _map_region_slug(venue):
     return source.rsplit('/', 1)[-1].lower()
 
 
-def _verified_us_pokeratlas_slugs():
-    """Load room slugs already tied to a verified US directory address."""
-    directory_file = BASE_DIR / 'data' / 'all-venues.json'
-    try:
-        with open(directory_file) as handle:
-            venues = json.load(handle).get('venues', [])
-    except Exception as exc:
-        log.error(f'Cannot load verified US venue directory {directory_file}: {exc}')
-        return set()
+# THE DIRECTORY DECIDES WHICH ROOMS ARE COLLECTED (2026-12-01). This used to
+# read data/all-venues.json, a checked-in catalog last regenerated 2026-11-11,
+# and the map below admitted every US PokerAtlas room whether or not the
+# directory listed it. A room the directory retired (Roundtree, closed; its
+# PokerAtlas page still up) kept getting fresh live-game rows on
+# /api/poker/live-tables. The listed rooms now come from the database view
+# public.pnm_listed_room_pokeratlas_slugs, whose WHERE clause is the site's
+# listed-room rule (src/lib/poker-near-me/listedRooms.mjs). A room that is not
+# listed is not collected, and the end-of-sweep cleanup removes its old rows.
+LISTED_ROOM_SLUG_VIEW = 'pnm_listed_room_pokeratlas_slugs'
+# A complete read returns several hundred listed rooms; fewer means a
+# truncated or failed read, which must not shrink the collected set.
+MIN_LISTED_DIRECTORY_SLUGS = 300
 
-    verified = set()
-    for venue in venues:
-        if not is_verified_us_location(venue):
-            continue
-        for field in ('pokeratlas_url', 'poker_atlas_url', 'scrape_url'):
-            slug = pokeratlas_slug_from_url(venue.get(field))
+
+def _listed_directory_pokeratlas_slugs():
+    """PokerAtlas room slugs of rooms the directory lists, or None.
+
+    None means the read failed or looked truncated; the caller then collects
+    nothing this cycle rather than collect rooms the directory has retired.
+    """
+    slugs, offset, page = set(), 0, 1000
+    while True:
+        req = urllib.request.Request(
+            f'{SUPABASE_URL}/rest/v1/{LISTED_ROOM_SLUG_VIEW}'
+            f'?select=slug&order=slug.asc&limit={page}&offset={offset}',
+            headers=SB_HEADERS,
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                rows = json.loads(response.read() or b'[]')
+        except Exception as exc:
+            log.error(f'{ERROR_SUPABASE}: listed directory read failed: {exc}')
+            return None
+        if not isinstance(rows, list):
+            log.error(f'{ERROR_SUPABASE}: listed directory read returned no row array')
+            return None
+        for row in rows:
+            slug = str((row or {}).get('slug') or '').strip().lower()
             if slug:
-                verified.add(slug)
-    return verified
+                slugs.add(slug)
+        if len(rows) < page:
+            break
+        offset += page
+    if len(slugs) < MIN_LISTED_DIRECTORY_SLUGS:
+        log.error(
+            f'Listed directory read returned {len(slugs)} PokerAtlas rooms '
+            f'(minimum {MIN_LISTED_DIRECTORY_SLUGS}); refusing a truncated directory'
+        )
+        return None
+    return slugs
 
 
 def load_pa_venues():
@@ -594,8 +626,10 @@ def load_pa_venues():
     try:
         with open(slug_map_file) as f:
             data = json.load(f)
-        verified_us_slugs = _verified_us_pokeratlas_slugs()
-        clean = []
+        listed_slugs = _listed_directory_pokeratlas_slugs()
+        if listed_slugs is None:
+            return []
+        us_rooms = []
         seen = set()
         eligible_identity_rows = 0
         rejected_noise = 0
@@ -620,7 +654,7 @@ def load_pa_venues():
             eligible_identity_rows += 1
             if not (
                 is_verified_us_location(raw)
-                or slug in verified_us_slugs
+                or slug in listed_slugs
                 or _map_region_slug(raw) in US_POKERATLAS_REGION_SLUGS
             ):
                 rejected_non_us += 1
@@ -628,23 +662,32 @@ def load_pa_venues():
             if slug in seen:
                 continue
             seen.add(slug)
-            clean.append({**raw, 'slug': slug, 'name': name})
+            us_rooms.append({**raw, 'slug': slug, 'name': name})
         if rejected_noise or rejected_non_us:
             log.warning(
                 f'  Slug-map quarantine: {rejected_noise} navigation artifacts and '
                 f'{rejected_non_us} non-US or country-unverified venues rejected; '
-                f'{len(clean)} verified US rooms remain'
+                f'{len(us_rooms)} verified US rooms remain'
             )
+        # The truncation gate measures the map itself, before the directory
+        # narrows it: a complete map with a smaller directory is not truncated.
         coverage_ratio = (
-            len(clean) / eligible_identity_rows if eligible_identity_rows else 0
+            len(us_rooms) / eligible_identity_rows if eligible_identity_rows else 0
         )
-        if len(clean) < MIN_VERIFIED_US_ROOMS or coverage_ratio < 0.80:
+        if len(us_rooms) < MIN_VERIFIED_US_ROOMS or coverage_ratio < 0.80:
             log.error(
-                f'PokerAtlas registry coverage gate failed: {len(clean)} verified '
+                f'PokerAtlas registry coverage gate failed: {len(us_rooms)} verified '
                 f'US rooms from {eligible_identity_rows} eligible identities '
                 f'({coverage_ratio:.1%}); refusing a potentially truncated map'
             )
             return []
+        clean = [room for room in us_rooms if room['slug'] in listed_slugs]
+        unlisted = len(us_rooms) - len(clean)
+        if unlisted:
+            log.warning(
+                f'  Directory filter: {unlisted} PokerAtlas rooms are not listed in '
+                f'the directory and are not collected; {len(clean)} listed rooms remain'
+            )
         return clean
     except Exception as e:
         log.error(f'🚨 Failed to load slug map: {e}')
@@ -2905,4 +2948,6 @@ def main():
     return 0
 
 if __name__ == '__main__':
+    from supervised_runtime import watch_supervisor
+    watch_supervisor()
     sys.exit(main())

@@ -42,21 +42,44 @@ const ERROR_STATUS = Object.freeze({
     profile_not_found: 404,
     registration_closed: 409, registration_not_open: 409, tournament_full: 409, horse_target_reached: 409,
     round_not_open: 409,
+    // Ledger refusals that reach the browser through trivia_tournament_enter ->
+    // trivia_tournament_admit -> trivia_ledger_hold (trivia_ledger_entry_settlement
+    // and trivia_ledger_platform_move). seats_full / field_full are normalised to
+    // tournament_full before this lookup.
+    settlement_not_open: 409, participant_already_entered: 409, wallet_refused: 409,
+    reference_already_used_outside_ledger: 409,
+    wallet_not_found: 404,
     round_deadline_passed: 409, no_open_session: 409, seat_has_open_session: 409,
     position_out_of_order: 409, question_not_open: 409, answer_late: 409, session_closed: 409,
     session_expired: 409,
     tournament_entry_retired: 410,
     ledger_refused: 503, not_engine_v3: 503, not_shot_clock: 503,
     tournaments_temporarily_unavailable: 503,
+    // trivia_ledger_unexpected turns a deadlock (40P01), serialization failure
+    // (40001) or lock timeout (55P03) into retryable_conflict. Nothing was
+    // written (the whole entry transaction rolled back) and the entry is
+    // idempotent, so the same request is safe to send again.
+    retryable_conflict: 503,
 });
+
+/** Codes the caller may resend unchanged: nothing was written. */
+const RETRYABLE_CODES = Object.freeze(new Set(['retryable_conflict']));
+
+/** Ledger codes that mean the field has no seat left; the browser sees one code. */
+const FULL_FIELD_CODES = Object.freeze(new Set(['seats_full', 'field_full']));
 
 export function normalizeNightlyError(code) {
     if (code === 'insufficient_funds') return 'insufficient_diamonds';
+    if (FULL_FIELD_CODES.has(code)) return 'tournament_full';
     return typeof code === 'string' && /^[a-z_]{3,64}$/.test(code) ? code : 'internal_error';
 }
 
 export function nightlyErrorStatus(code) {
     return ERROR_STATUS[code] || 500;
+}
+
+export function isRetryableNightlyError(code) {
+    return RETRYABLE_CODES.has(code);
 }
 
 function uuidOrNull(value) {

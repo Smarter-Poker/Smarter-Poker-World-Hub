@@ -445,7 +445,7 @@ export function notifyVenueAlert(supabase, userId, title, body, url) {
         type: 'venue_alert',
         title,
         body: body || '',
-        url: url || '/hub/poker-near-me',
+        url: url || '/hub/poker-near-me/lobby',
     });
 }
 

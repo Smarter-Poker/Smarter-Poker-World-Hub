@@ -156,7 +156,10 @@ test('one native row preserves circular portraits independently of touch targets
   assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*--sp-header-surface-height: clamp\(58px, 10\.2vw, 168px\)/);
   assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*display: grid;[^}]*height: var\(--sp-header-surface-height\)/);
   assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-avatar-slot\s*\{[^}]*height: auto;[^}]*aspect-ratio: 1;[^}]*border: 1px solid #c6cbd0;[^}]*border-radius: 50%;/);
-  assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-avatar\s*\{[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover;/);
+  // The photo is the circle's width and square (2026-12-01): height: 100% of
+  // the aspect-ratio circle drew non-square photos in WebKit and under the
+  // site-wide image reset. See global-header-profile-frame-law.test.mjs.
+  assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-avatar\s*\{[^}]*width: 100%;[^}]*height: auto;[^}]*aspect-ratio: 1;[^}]*object-fit: cover;/);
   // November 30: the owner rejected the separate mobile actions row. The
   // rendered browser matrix checks actual geometry as well as these contracts.
   assert.doesNotMatch(approvedHeaderCss, /grid-template-rows:\s*48px\s+48px|grid-row:\s*2\b|height:\s*110px/);

@@ -48,10 +48,14 @@ export default function TriviaConsoleDialog({
         const focusables = () => Array.from(dialog?.querySelectorAll(FOCUSABLE) || []);
         const rafId = window.requestAnimationFrame(() => {
             if (backdrop) backdrop.scrollTop = 0;
-            if (dialog) {
-                dialog.scrollTop = 0;
-                dialog.focus({ preventScroll: true });
-            }
+            if (dialog) dialog.scrollTop = 0;
+            // Keyboard contract: the last control (the primary action, such as
+            // Close Help) takes focus on open, so Enter or Space acts on it at
+            // once. preventScroll keeps the top of a tall modal in view: a plain
+            // focus() scrolled the reveal popup past its verdict (#3388). Only a
+            // dialog with no control falls back to focusing its own container.
+            const nodes = focusables();
+            (nodes[nodes.length - 1] || dialog)?.focus({ preventScroll: true });
         });
 
         const onKeyDown = event => {

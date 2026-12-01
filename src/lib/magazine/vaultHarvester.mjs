@@ -45,6 +45,7 @@ import {
     isUnverifiedSelfRegistration,
     redactPublicVenue,
 } from '../poker-near-me/publicVenuePrivacy.mjs';
+import { isExcludedVenueId } from '../poker-near-me/listedRooms.mjs';
 import {
     MAGAZINE_SITE_URL,
     currentIssuePeriod,
@@ -1468,7 +1469,9 @@ export async function harvestMonthlyMagazineVault(
             .filter((rawVenue) => {
                 if (!rawVenue?.id || !rawVenue?.name) return false;
                 if (rawVenue.is_active === false || rawVenue.is_suppressed === true) return false;
-                if (Number(rawVenue.id) === 3109) return false;
+                // The directory's exclusion list (listedRooms.mjs). It held 3109,
+                // Grand Victoria Elgin, until 2026-11-30; that is the real casino.
+                if (isExcludedVenueId(rawVenue.id)) return false;
                 if (rawVenue.canonical_venue_id != null) return false;
                 const vType = String(rawVenue.venue_type || '').toLowerCase();
                 if (EXCLUDED_CARDROOM_VENUE_TYPES.includes(vType)) return false;
@@ -1483,7 +1486,7 @@ export async function harvestMonthlyMagazineVault(
             if (!cleanVenueName) continue;
             const loc = [v.city, v.state].map(stripMagazineDashes).filter(Boolean).join(', ');
             const tables = Number(v.poker_tables || 0);
-            const venuePath = v.slug ? `/hub/venues/${encodeURIComponent(v.slug)}` : `/hub/poker-near-me`;
+            const venuePath = v.slug ? `/hub/venues/${encodeURIComponent(v.slug)}` : `/hub/poker-near-me/lobby`;
             const gamesStr = Array.isArray(v.games_offered)
                 ? v.games_offered.map(stripMagazineDashes).join(', ')
                 : stripMagazineDashes(v.games_offered || 'NLH & PLO Cash + Daily MTTs');

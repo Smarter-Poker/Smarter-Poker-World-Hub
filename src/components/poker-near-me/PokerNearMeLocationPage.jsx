@@ -219,6 +219,7 @@ export default function PokerNearMeLocationPage({
   city,
   venues = [],
   nearbyVenues = [],
+  nearbyRadiusMiles = null,
   resultCount,
   states = [],
   unplacedVenues = [],
@@ -489,17 +490,31 @@ export default function PokerNearMeLocationPage({
           </section>
         )}
 
-        {/* Nearby Regional Venues (Thin Content & Soft-404 Defense) */}
+        {/* Nearby rooms, measured from this city (src/lib/poker-near-me/nearbyRooms.mjs).
+            Only rooms within the radius are listed, nearest first; when none
+            is that close the page says so instead of listing far-away rooms. */}
         {nearbyVenues.length > 0 && (
           <section aria-labelledby="pnm-nearby-venues-heading">
             <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
               <span>Regional Coverage</span>
               <h2 id="pnm-nearby-venues-heading">Nearby Poker Rooms In {stateName || stateCode}</h2>
-              <p>Explore Highly Active Cardrooms And Gaming Venues Across {stateName || stateCode} Within Easy Driving Distance.</p>
+              <p>Rooms Within {nearbyRadiusMiles || 60} Miles Of {city}, Nearest First.</p>
             </PokerNearMePanelShell>
             <div className="pnm-location-listing__grid">
               {nearbyVenues.map((venue) => <VenueCard key={venue.id} venue={venue} />)}
             </div>
+          </section>
+        )}
+        {city && nearbyRadiusMiles && nearbyVenues.length === 0 && (
+          <section aria-labelledby="pnm-nearby-venues-heading">
+            <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
+              <span>Regional Coverage</span>
+              <h2 id="pnm-nearby-venues-heading">No Other Poker Rooms Within {nearbyRadiusMiles} Miles</h2>
+              <p>
+                No Other Listed Room Is Within {nearbyRadiusMiles} Miles Of {city}.{' '}
+                <Link href={stateCanonical.replace('https://smarter.poker', '')}>Browse Every Room In {stateName || stateCode}</Link>.
+              </p>
+            </PokerNearMePanelShell>
           </section>
         )}
 

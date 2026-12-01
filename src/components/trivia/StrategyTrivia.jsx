@@ -58,6 +58,7 @@ import {
     strategyResumeProgress,
 } from './strategyExperienceModel.mjs';
 import { createSoloJourneyTracker } from '../../lib/trivia/soloJourneyAnalytics.mjs';
+import { startErrorMessage } from '../../lib/trivia/noRepeatPolicy.mjs';
 import {
     createAccountOperationScope,
     isStaleAccountOperation,
@@ -636,7 +637,7 @@ export default function StrategyTrivia({ mode }) {
                     setShowOutOfDiamonds(true);
                     return;
                 }
-                setEntryError('The Start Result Could Not Be Confirmed. Retry Uses The Same Entry Request And Cannot Create A Second Charge.');
+                setEntryError(startErrorMessage(e, 'The Start Result Could Not Be Confirmed. Retry Uses The Same Entry Request And Cannot Create A Second Charge.'));
                 return;
             }
             await adoptServedRun(served, operationScope);
@@ -705,7 +706,7 @@ export default function StrategyTrivia({ mode }) {
             resumeRetryRef.current = true;
             setEntryError(error?.status === 410
                 ? 'The Server Confirmed That This Run Expired And Can No Longer Be Resumed.'
-                : 'The Run Could Not Be Resumed Yet. Retry Keeps The Same Session And Entry Receipt.');
+                : startErrorMessage(error, 'The Run Could Not Be Resumed Yet. Retry Keeps The Same Session And Entry Receipt.'));
         } finally {
             if (startOperationRef.current === startOperation) {
                 startOperationRef.current = null;

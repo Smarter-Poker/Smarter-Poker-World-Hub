@@ -2013,4 +2013,6 @@ def main():
 
 
 if __name__ == "__main__":
+    from supervised_runtime import watch_supervisor
+    watch_supervisor()
     main()

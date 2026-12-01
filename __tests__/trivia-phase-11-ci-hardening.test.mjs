@@ -296,8 +296,10 @@ test('approved shared chrome is responsive and below-fold lobby art waits for th
 // The forecast is enforced by the existing Phase 11 required check.
 test('30/90-day forecasts conserve journals, model depletion, refunds and daily limits', async () => {
     const { simulateTriviaEconomy } = await import('../src/lib/trivia/economySimulation.mjs');
+    // Mechanics test pinned to the 10-Diamond tournament.nightly@1 economics it
+    // was written against; the live @2 forecast is in trivia-p11-deadlock-and-sim.
     const config = { openingBalance: 20000, floor: 0, dailyCeiling: 3000, exposureCeiling: 3000,
-        horseTarget: 140 };
+        horseTarget: 140, tournamentRulesId: 'tournament.nightly@1' };
     for (const days of [30, 90]) {
         const horses = simulateTriviaEconomy({ ...config, days });
         assert.equal(horses.endingBalance, 20000 - days * 140);

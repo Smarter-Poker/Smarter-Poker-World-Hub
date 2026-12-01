@@ -45,7 +45,7 @@ export function persistLocalGeoAlertSpot({ locationLabel, slug, path, venueCount
   if (typeof window === 'undefined') return null;
   const cleanLabel = String(locationLabel || 'Local Poker Rooms').trim();
   const cleanSlug = String(slug || 'local').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-');
-  const cleanPath = String(path || '/hub/poker-near-me').trim();
+  const cleanPath = String(path || '/hub/poker-near-me/lobby').trim();
   const countLabel = Number(venueCount) > 0 ? `${venueCount} Listed Poker Rooms` : 'Live Poker Rooms';
   const entry = {
     id: `local-geo-alert-${cleanSlug}`,
@@ -81,7 +81,7 @@ export default function SmarterLocalGeoActionBar({
 }) {
   const [savedNotice, setSavedNotice] = useState(false);
   const cleanLabel = String(locationLabel || 'Local').trim();
-  const safePath = String(redirectPath || '/hub/poker-near-me').trim();
+  const safePath = String(redirectPath || '/hub/poker-near-me/lobby').trim();
   const countPhrase = Number(venueCount) > 0 ? `${venueCount} Listed Rooms` : 'Live Rooms';
 
   const handleFollowGeoAlerts = () => {

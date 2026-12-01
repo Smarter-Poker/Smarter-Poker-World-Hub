@@ -750,6 +750,14 @@ export default async function handler(req, res) {
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
+                      } else if (pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true) {
+                          // A game served from the validated V31 Pio catalog
+                          // keeps hundreds of older legacy and curated rows per
+                          // level. Unfiltered, this bounded read could return
+                          // only those and never the solver spots.
+                          query = query
+                              .eq('source_classification', 'SOLVER_EXACT')
+                              .like('question_id', 'pio31:%');
                       } else if (pioQueryService.getGameConfig(gameId)?.sourceOfTruth === 'ICMIZER') {
                           // A push/fold game keeps hundreds of rows per level
                           // from charts it no longer deals (no ante, legacy
@@ -943,7 +951,13 @@ export default async function handler(req, res) {
           // catalog returned parents that the delivery contract rejected".
           let generatedParentCandidates = 0;
 
-          if (cachedQuestions.length < candidateQuestionCount
+          // A validated Pio catalog game is complete once its catalog fills
+          // the round: topping a full round up with engine questions would
+          // mix other content into a game that serves only solver spots.
+          const engineFillThreshold = declaredCfg?.validatedPioCatalog === true
+              ? questionCount
+              : candidateQuestionCount;
+          if (cachedQuestions.length < engineFillThreshold
               || cachedNeedsClassBalance
               || attestationContinuationPrecommit) {
               const pioConfig = effectiveVariant && declaredCfg

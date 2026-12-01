@@ -58,6 +58,7 @@ function mockClient(rows, { error = null } = {}) {
         neq: () => b,
         is: () => b,
         not: () => b,
+        or: () => b,
         order: () => b,
         range: (from, to) => { range = [from, to]; return b; },
         then: (resolve, reject) => Promise.resolve(

@@ -270,7 +270,7 @@ test('OTC-T2 LAW 4: SmarterUnlockedWelcomeBanner renders Day-0 First 3 Wins chec
   assert.equal(freshChecklist.length, 3);
   assert.equal(freshChecklist[0].completed, false);
   assert.equal(freshChecklist[1].href, '/hub/training');
-  assert.equal(freshChecklist[2].href, '/hub/poker-near-me');
+  assert.equal(freshChecklist[2].href, '/hub/poker-near-me/lobby');
 
   const syncedChecklist = buildDay0ChecklistState({ savedSpotCount: 2, completedIds: ['play-gto-hands'] });
   assert.equal(syncedChecklist[0].completed, true);

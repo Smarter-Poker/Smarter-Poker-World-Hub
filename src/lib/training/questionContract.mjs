@@ -334,9 +334,40 @@ function hasGenericAggressiveOverlap(options) {
   });
 }
 
+/**
+ * A provenance-sealed exact solver node owns its action tree. When the served
+ * choices are exactly that node's complete legal action set (two or three
+ * actions in a Pio tree that offers no more), the node is the answer set:
+ * padding it with an action the solver never evaluated would put an invented
+ * zero-frequency choice beside solved ones. Anything short of the complete
+ * set, or any choice the policy does not contain, is not a solver node.
+ */
+function isCompleteExactSolverNode(question, options) {
+  const policy = question?.solverPolicy;
+  if (question?.dataQuality !== 'SOLVER_EXACT'
+    || policy?.kind !== 'exact'
+    || policy?.qualitySeal !== 'SOLVER_EXACT'
+    || policy?.fallbackReason !== null
+    || policy?.validDomain?.completeKey !== true
+    || !Array.isArray(policy?.actions)) return false;
+  const policyIds = policy.actions
+    .filter((action) => action?.legal === true)
+    .map((action) => cleanSpaces(action?.id).toLowerCase())
+    .sort();
+  const optionIds = options.map((option) => cleanSpaces(option?.id).toLowerCase()).sort();
+  return optionIds.length >= 2
+    && optionIds.length <= 4
+    && policyIds.length === policy.actions.length
+    && JSON.stringify(optionIds) === JSON.stringify(policyIds);
+}
+
 export function getDecisionType(question) {
   const options = (question?.options || []).map(normalizeOption);
-  if (options.length !== 2) return 'four-choice';
+  if (options.length !== 2) {
+    return options.length === 3 && isCompleteExactSolverNode(question, options)
+      ? 'solver-node'
+      : 'four-choice';
+  }
   const families = new Set(options.map(optionFamily));
   const questionText = cleanSpaces(question?.question || question?.text).toLowerCase();
 
@@ -346,6 +377,7 @@ export function getDecisionType(question) {
     families.has('allin') &&
     /push\s*(?:or|\/)\s*fold|fold\s*(?:or|\/)\s*push/.test(questionText)
   ) return 'push-fold';
+  if (isCompleteExactSolverNode(question, options)) return 'solver-node';
   return 'four-choice';
 }
 
@@ -471,7 +503,9 @@ export function validateTrainingQuestion(question) {
   const options = (question.options || []).map(normalizeOption);
   const scenario = question?.scenario || {};
   const decisionType = getDecisionType({ ...question, options });
-  const expected = decisionType === 'four-choice' ? 4 : 2;
+  const expected = decisionType === 'four-choice'
+    ? 4
+    : decisionType === 'solver-node' ? options.length : 2;
 
   if (!prompt || prompt.length < 12) issues.push('Question prompt is incomplete.');
   if (options.length !== expected) issues.push(`Expected ${expected} answer choices; received ${options.length}.`);
@@ -680,7 +714,7 @@ export function enforceTrainingQuestionContract(question) {
       // to the four answer choices required by the product contract.
       options = chooseFour(options, correctAnswer);
     }
-  } else {
+  } else if (decisionType !== 'solver-node') {
     options = options.slice(0, 2);
   }
 

@@ -5,6 +5,7 @@ import { TriviaGlassAction } from './console/TriviaConsole';
 import { authedFetch } from '../../lib/authUtils';
 import { resolveTrainingSpotForCategory } from '../../lib/trivia/socialGrowthHelpers.mjs';
 import { toTitleCase } from '../../lib/trivia/titleCase';
+import { postSettlementReviewErrorMessage } from './postSettlementReviewCopy.mjs';
 
 export default function PostSettlementReviewDrawer({
     open,
@@ -53,12 +54,13 @@ export default function PostSettlementReviewDrawer({
                 return;
             }
             if (!response.ok || payload?.success !== true) {
-                throw new Error(payload?.error || 'Could Not Load Question Review.');
+                throw new Error(payload?.error || 'session_review_failed');
             }
             setReview(payload);
         } catch (err) {
             if (err?.name === 'AbortError' || signal?.aborted || requestIdRef.current !== requestId) return;
-            setError(err?.message || 'Could Not Load Question Review.');
+            // The server code (or a network error) is never shown raw.
+            setError(postSettlementReviewErrorMessage(err?.message));
         } finally {
             if (!signal?.aborted && requestIdRef.current === requestId) {
                 setLoading(false);

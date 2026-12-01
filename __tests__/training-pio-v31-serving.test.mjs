@@ -1,0 +1,424 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  PIO_V31_ARTIFACT_SCHEMA,
+  PIO_V31_COMBO_COUNT,
+  PIO_V31_COMBO_ORDER,
+  PIO_V31_NODE_SCHEMA,
+  PIO_V31_PUBLIC_STATE_SCHEMA,
+  pioV31ComboIndex,
+  readPioV31Spot,
+} from '../src/lib/training/pioV31Spot.mjs';
+import {
+  PIO_V31_EXACT_DISCLOSURE,
+  PIO_V31_SOURCE_SYSTEM,
+  buildPioV31Question,
+  pioV31Easiness,
+  pioV31ReachedHoldings,
+  reconstructPioV31Preflop,
+} from '../src/lib/training/pioV31Question.mjs';
+import {
+  PIO_V31_CATALOG_GAME_IDS,
+  PIO_V31_GAME_CATALOG,
+  assignPioV31Levels,
+  pioV31GamesForSpot,
+  pioV31SpotMeta,
+  sampleHoldings,
+} from '../src/lib/training/pioV31Catalog.mjs';
+import { enforceTrainingQuestionContract, getDecisionType } from '../src/lib/training/questionContract.mjs';
+import { trainingQuestionCampaignEligibility } from '../src/lib/training/trainingAttemptDelivery.mjs';
+import { filterCachedRowsForGame } from '../src/lib/training/cacheContract.mjs';
+import { validateSolverPolicyAnswer } from '../src/lib/training/solverPolicyContract.js';
+import { gradeSolverDecision } from '../src/lib/training/solverDecisionEvidence.js';
+import { pioQueryService } from '../src/services/PIOQueryService.js';
+import { classifyGameAnswerSource } from '../src/lib/training/gameAnswerSource.mjs';
+
+const R8 = 'horse-v31-public215-cash-r8-20261107';
+const R7 = 'horse-v31-public215-independent-20261030-r7-corrected-r1';
+const HERO = ['Kh', 'Qh'];
+const MIXED = ['Ac', 'Jd'];
+const HEX64 = 'a'.repeat(64);
+
+function vector(fill, overrides = {}) {
+  const values = new Array(PIO_V31_COMBO_COUNT).fill(fill);
+  for (const [index, value] of Object.entries(overrides)) values[Number(index)] = value;
+  return values;
+}
+
+/**
+ * The shape of production r8 row a24c0a21 (6-max, UTG raised 3.15 and the Big
+ * Blind called; flop checked through; turn 5s, Big Blind bets 3.4 into 6.8).
+ * Per-hand numbers are fixtures.
+ */
+function turnFacingBetRow(mutate = () => {}) {
+  const hero = pioV31ComboIndex(HERO);
+  const mixed = pioV31ComboIndex(MIXED);
+  const node = {
+    node: 'r:0:c:c:5s:b340',
+    schema: PIO_V31_NODE_SCHEMA,
+    node_context: {
+      board: '3hTdTc5s', street: 'turn', pot_type: 'srp', node_role: 'facing_bet',
+      objective: 'cash_ev', table_size: 6, hero_position: 'UTG', opponent_position: 'BB',
+      texture_class: 'Mrpd',
+    },
+    complete_public_state: {
+      node: 'r:0:c:c:5s:b340', board: '3hTdTc5s', root_board: '3hTdTc',
+      schema: PIO_V31_PUBLIC_STATE_SCHEMA, street: 'turn', table_size: 6,
+      utility: { rake: [0, 0], icm_model: null, objective: 'cash_ev', utility_context: 'cash_ev' },
+      positions: ['BB', 'UTG'], acting_solver_player: 1, chips_per_bb: 100,
+      pot_chips: 1020, root_pot_chips: 680, to_call_chips: 340,
+      remaining_chips: [7660, 8000], root_behind_chips: [8000, 8000],
+      total_spent_chips: [340, 0], contributions_chips: [340, 0],
+      stack_semantics: 'solver-effective-behind-at-root',
+      public_history: [
+        { family: 'check', street: 'flop', position: 'BB', target_chips: 0, solver_player: 0 },
+        { family: 'check', street: 'flop', position: 'UTG', target_chips: 0, solver_player: 1 },
+        { family: 'bet', street: 'turn', position: 'BB', target_chips: 340, solver_player: 0 },
+      ],
+    },
+    line_proof: { hero_solver_player: 1, preflop_aggressor_solver_player: 1, root_pot_chips: 680, chips_per_bb: 100 },
+    action_specs: {
+      c: { family: 'call', all_in: false },
+      f: { family: 'fold', all_in: false },
+      b1020: { family: 'raise', all_in: false },
+    },
+    frequencies: {
+      c: vector(0, { [hero]: 0.618, [mixed]: 0.5 }),
+      f: vector(0, { [mixed]: 0.1 }),
+      b1020: vector(0, { [hero]: 0.382, [mixed]: 0.4 }),
+    },
+    action_evs_bb: {
+      c: vector(null, { [hero]: 0.78, [mixed]: 0.2 }),
+      f: vector(null, { [hero]: 0, [mixed]: 0 }),
+      b1020: vector(null, { [hero]: 0.775, [mixed]: 0.19 }),
+    },
+    policy_evs_bb: vector(null, { [hero]: 0.618 * 0.78 + 0.382 * 0.775, [mixed]: 0.5 * 0.2 + 0.4 * 0.19 }),
+    solver_ranges: { OOP: vector(0), IP: vector(0, { [hero]: 1, [mixed]: 0.5 }) },
+  };
+  const row = {
+    id: 'a24c0a21-0010-5de9-b85e-c7c01075d33c',
+    scenario_hash: `v31:${R8}:r8f.m1.x.00009:r8f.m1.x.00009.target:3a0ba3efc51735c9`,
+    game_type: 'gto_v31_cash', stack_depth: 80, street: 'turn', quality_status: 'validated',
+    solver_version: '3.8.0', solver_binary_checksum: 'e21ea7ad1dbc2a9d826c25ac264688f632dd461b92de2bc35a53f6b78bcf5ceb',
+    machine_id: 'M1', pipeline_commit: '527842f997addd4da100dc7c2b298f691634fccf',
+    manifest_version: '20261107.8.1', manifest_checksum: HEX64, source_artifact_checksum: 'b'.repeat(64),
+    audited_at: '2026-11-08 00:53:01.940871+00',
+    strategy_matrix_v2: { schema: PIO_V31_ARTIFACT_SCHEMA, combo_order: PIO_V31_COMBO_ORDER, nodes: [node] },
+  };
+  mutate(row, node);
+  return row;
+}
+
+/** r7 9-handed: Button raised 2.25, Big Blind called; flop, Big Blind jams 40. */
+function flopFacingJamRow(mutate = () => {}) {
+  const hero = pioV31ComboIndex(['Kd', 'Tc']);
+  const node = {
+    node: 'r:0:b4000',
+    schema: PIO_V31_NODE_SCHEMA,
+    node_context: {
+      board: 'QsJd4c', street: 'flop', pot_type: 'srp', node_role: 'all_in',
+      objective: 'cash_ev', table_size: 9, hero_position: 'BTN', opponent_position: 'BB',
+    },
+    complete_public_state: {
+      node: 'r:0:b4000', board: 'QsJd4c', root_board: 'QsJd4c',
+      schema: PIO_V31_PUBLIC_STATE_SCHEMA, street: 'flop', table_size: 9,
+      utility: { rake: [0, 0], icm_model: null, objective: 'cash_ev', utility_context: 'cash_ev' },
+      positions: ['BB', 'BTN'], acting_solver_player: 1, chips_per_bb: 100,
+      pot_chips: 4500, root_pot_chips: 500, to_call_chips: 4000,
+      remaining_chips: [0, 4000], root_behind_chips: [4000, 4000],
+      total_spent_chips: [4000, 0], contributions_chips: [4000, 0],
+      public_history: [{ family: 'bet', street: 'flop', position: 'BB', target_chips: 4000, solver_player: 0 }],
+    },
+    line_proof: { hero_solver_player: 1, preflop_aggressor_solver_player: 1 },
+    action_specs: { c: { family: 'call', all_in: false }, f: { family: 'fold', all_in: false } },
+    frequencies: { c: vector(0, { [hero]: 1 }), f: vector(0) },
+    action_evs_bb: { c: vector(null, { [hero]: 5.25 }), f: vector(null, { [hero]: 0 }) },
+    policy_evs_bb: vector(null, { [hero]: 5.25 }),
+    solver_ranges: { OOP: vector(0), IP: vector(0, { [hero]: 1 }) },
+  };
+  const row = {
+    ...turnFacingBetRow(),
+    id: '1b0e5a77-0000-5000-8000-000000000001',
+    scenario_hash: `v31:${R7}:r7.x:r7.x.target:abcdef`,
+    street: 'flop',
+    strategy_matrix_v2: { schema: PIO_V31_ARTIFACT_SCHEMA, combo_order: PIO_V31_COMBO_ORDER, nodes: [node] },
+  };
+  mutate(row, node);
+  return row;
+}
+
+test('the preflop line of a single-raised pot is proved from the row', () => {
+  const line = reconstructPioV31Preflop(readPioV31Spot(turnFacingBetRow()));
+  assert.equal(line.ok, true);
+  assert.equal(line.openerSeat, 'UTG');
+  assert.equal(line.callerSeat, 'BB');
+  assert.equal(line.raiseBb, 3.15);
+  assert.equal(line.startChipsBySeat.UTG, 8315);
+  assert.deepEqual(line.actions.map((action) => `${action.actor}:${action.action}`), [
+    'UTG:raise', 'HJ:fold', 'CO:fold', 'BTN:fold', 'SB:fold', 'BB:call',
+  ]);
+
+  const jam = reconstructPioV31Preflop(readPioV31Spot(flopFacingJamRow()));
+  assert.equal(jam.raiseBb, 2.25, 'a 5 bb 9-handed pot is 2.25 + 2.25 + the dead small blind');
+  assert.equal(jam.order.length, 9);
+
+  const hu = reconstructPioV31Preflop(readPioV31Spot(turnFacingBetRow((row, node) => {
+    const state = node.complete_public_state;
+    state.table_size = 2;
+    node.node_context.table_size = 2;
+    state.positions = ['BB', 'SB'];
+    node.node_context.hero_position = 'SB';
+    state.root_pot_chips = 550;
+    state.pot_chips = 890;
+    state.public_history = state.public_history.map((entry) => ({ ...entry, position: entry.position === 'UTG' ? 'SB' : entry.position }));
+  })));
+  assert.equal(hu.ok, true);
+  assert.equal(hu.openerSeat, 'SB', 'heads-up the small blind is the button and opens');
+  assert.equal(hu.raiseBb, 2.75);
+});
+
+test('a line the row cannot prove is refused', () => {
+  const refused = (mutate) => reconstructPioV31Preflop(readPioV31Spot(turnFacingBetRow(mutate))).reason;
+  assert.equal(refused((row, node) => { node.line_proof.preflop_aggressor_solver_player = 0; }), 'preflop_aggressor_is_not_the_opener');
+  assert.equal(refused((row, node) => { node.complete_public_state.root_pot_chips = 681; }), 'root_pot_is_not_a_single_raised_pot');
+  assert.equal(refused((row, node) => { node.node_context.pot_type = 'limped'; }), 'pot_type_not_single_raised');
+});
+
+test('one row and one holding become a sealed SOLVER_EXACT question every gate accepts', () => {
+  const built = buildPioV31Question(turnFacingBetRow(), HERO, { gameId: 'cash-025' });
+  assert.equal(built.ok, true, built.reason);
+  const question = enforceTrainingQuestionContract(built.question);
+  assert.equal(question.questionContract.valid, true, question.questionContract.issues.join('; '));
+  assert.equal(question.questionContract.decisionType, 'solver-node');
+  assert.deepEqual(question.options.map((option) => option.text), ['Call 3.4 BB', 'Fold', 'Raise To 10.2 BB']);
+  assert.equal(question.correctAnswer, 'call');
+  assert.equal(trainingQuestionCampaignEligibility(question).reason, 'audited_poker_decision');
+
+  const policy = question.solverPolicy;
+  assert.equal(validateSolverPolicyAnswer(policy).valid, true);
+  assert.equal(policy.kind, 'exact');
+  assert.equal(policy.validDomain.completeKey, true);
+  assert.equal(policy.sourceArtifact.system, PIO_V31_SOURCE_SYSTEM);
+  assert.equal(policy.node.potBb, 6.8, 'the pot before this street, the felt pot');
+  assert.equal(policy.node.facingBetBb, 3.4);
+  assert.equal(policy.chipEv.measuredByAction, true);
+  assert.equal(policy.key.tableSize, 6);
+  assert.equal(policy.key.stackVector.length, 6);
+  assert.deepEqual(policy.key.publicActionHistory.actions.map((action) => `${action.street}:${action.actor}:${action.action}`), [
+    'preflop:UTG:raise', 'preflop:HJ:fold', 'preflop:CO:fold', 'preflop:BTN:fold', 'preflop:SB:fold', 'preflop:BB:call',
+    'flop:BB:check', 'flop:UTG:check', 'turn:BB:bet',
+  ]);
+  assert.equal(question.evidenceDisclosure, PIO_V31_EXACT_DISCLOSURE);
+  assert.match(question.question, /You raise to 3\.15 BB from the Under The Gun, everyone else folds, and the Big Blind calls\./);
+  assert.match(question.question, /Turn 5s \(6\.8 BB pot\): the Big Blind bets 3\.4 BB\./);
+  assert.equal(question.scenario.tableSize, 6);
+  assert.equal(question.scenario.solverTableExplicit, true);
+  assert.deepEqual(question.scenario.actionHistory, [{ position: 'BB', action: 'Bet', amount: 3.4 }]);
+  assert.doesNotMatch(JSON.stringify(question), /—/, 'no em dashes in served copy');
+
+  const grade = gradeSolverDecision(question, 'raise_1020');
+  assert.equal(grade.classification, 'best', 'a 38% raise is a solver action');
+  assert.equal(grade.evLossMeasured, true);
+  assert.equal(grade.evLoss, 0.005);
+});
+
+test('facing an all-in, the decision is a Yes/No call question at the 9-handed table it was solved at', () => {
+  const built = buildPioV31Question(flopFacingJamRow(), ['Kd', 'Tc'], { gameId: 'cash-010' });
+  assert.equal(built.ok, true, built.reason);
+  const question = enforceTrainingQuestionContract(built.question);
+  assert.equal(question.questionContract.valid, true, question.questionContract.issues.join('; '));
+  assert.equal(question.questionContract.decisionType, 'yes-no');
+  assert.deepEqual(question.options.map((option) => `${option.id}:${option.text}`), ['call:Yes', 'fold:No']);
+  assert.match(question.question, /moves all-in for 40 BB/);
+  assert.equal(question.scenario.tableSize, 9);
+  assert.equal(question.scenario.stackDepth, 42.25);
+  assert.equal(trainingQuestionCampaignEligibility(question).eligible, true);
+});
+
+test('rows and holdings outside what is proved are refused', () => {
+  const reason = (row, holding = HERO) => buildPioV31Question(row, holding).reason;
+  assert.equal(reason(turnFacingBetRow((row) => { row.scenario_hash = 'v31:horse-v31-public215-holdout-x:a:b'; })), 'dataset_not_servable');
+  assert.equal(reason(turnFacingBetRow((row, node) => {
+    node.node_context.objective = 'icm';
+    node.complete_public_state.utility.objective = 'icm';
+    node.complete_public_state.utility.icm_model = { model_id: 'authored' };
+  })), 'blocked_icm_payouts_and_field_stacks_not_in_row');
+  assert.equal(reason(turnFacingBetRow((row, node) => { node.complete_public_state.utility.rake = [0.05, 3]; })), 'rake_not_zero');
+  assert.equal(reason(turnFacingBetRow(), ['7c', '2d']), 'holding_holding_not_in_solver_range');
+  assert.equal(reason(turnFacingBetRow(), ['5s', '2d']), 'holding_holding_blocked_by_board');
+  assert.equal(reason(flopFacingJamRow((row, node) => {
+    node.complete_public_state.table_size = 6;
+    node.node_context.table_size = 6;
+  }), ['Kd', 'Tc']), 'table_size_not_servable_for_dataset');
+});
+
+test('only a complete exact solver node may serve fewer than four choices', () => {
+  const question = buildPioV31Question(turnFacingBetRow(), HERO).question;
+  assert.equal(getDecisionType(question), 'solver-node');
+  // Drop one solver action: no longer the complete node.
+  const partial = { ...question, options: question.options.slice(0, 2).concat({ id: 'x', text: 'Check' }) };
+  assert.equal(getDecisionType(partial), 'four-choice');
+  // The same three labels without the exact seal are an ordinary question.
+  const unsealed = { ...question, dataQuality: 'CURATED' };
+  assert.equal(getDecisionType(unsealed), 'four-choice');
+  assert.equal(enforceTrainingQuestionContract(unsealed).questionContract.valid, false);
+});
+
+test('a V31 question carries only its own disclosure, and only with measured EV', () => {
+  const question = enforceTrainingQuestionContract(buildPioV31Question(turnFacingBetRow(), HERO).question);
+  const oldDisclosure = {
+    ...question,
+    evidenceDisclosure: 'Provenance-sealed PioSOLVER export; frequencies are exact for this recorded node. Per-action EV is not available.',
+  };
+  assert.equal(trainingQuestionCampaignEligibility(oldDisclosure).eligible, false);
+  const unmeasured = {
+    ...question,
+    solverPolicy: { ...question.solverPolicy, chipEv: { ...question.solverPolicy.chipEv, measuredByAction: false } },
+  };
+  assert.equal(trainingQuestionCampaignEligibility(unmeasured).eligible, false);
+});
+
+test('a catalog game serves only catalog solver rows; other games never serve them', () => {
+  const question = enforceTrainingQuestionContract(buildPioV31Question(turnFacingBetRow(), HERO).question);
+  const v31Row = { engine_type: 'PIO', source_classification: 'SOLVER_EXACT', question_data: question };
+  const legacyRow = {
+    engine_type: 'PIO',
+    source_classification: 'LEGACY_UNVERIFIED',
+    question_data: { source: 'LEGACY_STRATEGY_ARCHIVE', scenario: { gameType: 'hu_cash', stackDepth: 100, street: 'flop' } },
+  };
+  const catalogConfig = pioQueryService.getGameConfig('cash-025');
+  assert.equal(catalogConfig.validatedPioCatalog, true);
+  assert.deepEqual(filterCachedRowsForGame([v31Row, legacyRow], catalogConfig), [v31Row]);
+  const otherConfig = pioQueryService.getGameConfig('cash-004');
+  assert.equal(otherConfig.validatedPioCatalog, undefined);
+  assert.deepEqual(filterCachedRowsForGame([v31Row], otherConfig), []);
+});
+
+test('the game list, the catalog and the game registry agree', () => {
+  assert.deepEqual([...PIO_V31_CATALOG_GAME_IDS].sort(), Object.keys(PIO_V31_GAME_CATALOG).sort());
+  for (const gameId of PIO_V31_CATALOG_GAME_IDS) {
+    const config = pioQueryService.getGameConfig(gameId);
+    assert.equal(config?.sourceOfTruth, 'PioSOLVER', gameId);
+    assert.equal(config.validatedPioCatalog, true, gameId);
+    assert.equal(classifyGameAnswerSource(config), 'solver_spots', gameId);
+  }
+});
+
+test('games are matched by what the solved node is', () => {
+  const games = pioV31GamesForSpot(pioV31SpotMeta(turnFacingBetRow()));
+  // Hero (UTG) is in position against the Big Blind and faces the Big
+  // Blind's turn lead: a donk-defense spot, not a check-raise spot.
+  assert.ok(games.includes('cash-011'));
+  assert.ok(games.includes('cash-006'));
+  assert.ok(games.includes('cash-025'));
+  assert.ok(!games.includes('cash-013'));
+  assert.ok(!games.includes('cash-012'));
+  const jam = pioV31GamesForSpot(pioV31SpotMeta(flopFacingJamRow()));
+  assert.ok(jam.includes('cash-010') && jam.includes('cash-022') && !jam.includes('cash-025'));
+});
+
+test('levels run from the clearest decisions to the closest mixes', () => {
+  const read = readPioV31Spot(turnFacingBetRow());
+  const reached = pioV31ReachedHoldings(read);
+  assert.deepEqual(reached.map((entry) => [...entry.holding].sort().join('')).sort(), ['AcJd', 'KhQh']);
+  assert.equal(sampleHoldings(reached, 5, 'seed').length, 2);
+  assert.deepEqual(sampleHoldings(reached, 2, 'seed'), sampleHoldings(reached, 2, 'seed'), 'deterministic');
+  const clear = pioV31Easiness({ bestFrequency: 1, secondFrequency: 0, evGapBb: 5, rootPotBb: 6.8 });
+  const close = pioV31Easiness({ bestFrequency: 0.5, secondFrequency: 0.4, evGapBb: 0.01, rootPotBb: 6.8 });
+  assert.ok(clear > close);
+  const levelled = assignPioV31Levels(Array.from({ length: 20 }, (_, index) => ({ questionId: `q${index}`, easiness: index / 20 })));
+  assert.equal(levelled[0].level, 1);
+  assert.equal(levelled[0].questionId, 'q19');
+  assert.equal(levelled.at(-1).level, 10);
+});
+
+// ── The real batch route over a seeded cache ──────────────────────────────
+test('route: a catalog game deals a full round of its sealed Pio questions and nothing else', async () => {
+  const { createHash } = await import('node:crypto');
+  const { buildTrainingCacheRow } = await import('../src/lib/training/cacheTruthPersistence.mjs');
+  const { stablePolicyJson } = await import('../src/lib/training/solverPolicyContract.js');
+  const { createInMemorySupabase, invokeBatchPreload } = await import('../tests/helpers/trainingBatchPreloadHarness.mjs');
+  const third = ['As', 'Ks'];
+  const cacheRows = [];
+  // Twelve solved spots, each its own turn card (a round deals at most three
+  // hands of one board).
+  const turns = ['5s', '2c', '4d', '6c', '7d', '8s', '9c', '2d', '4c', '6d', '7s', '8c'];
+  for (let spot = 0; spot < turns.length; spot += 1) {
+    const row = turnFacingBetRow((source, node) => {
+      source.id = `a24c0a21-0010-5de9-b85e-${String(spot).padStart(12, '0')}`;
+      source.scenario_hash = `v31:${R8}:spot${spot}:spot${spot}.target:3a0ba3efc51735c9`;
+      const board = `3hTdTc${turns[spot]}`;
+      node.node = `r:0:c:c:${turns[spot]}:b340`;
+      node.node_context.board = board;
+      node.complete_public_state.board = board;
+      node.complete_public_state.node = node.node;
+      const index = pioV31ComboIndex(third);
+      node.solver_ranges.IP[index] = 1;
+      node.frequencies.c[index] = 1;
+      node.action_evs_bb.c[index] = 1.5;
+      node.action_evs_bb.f[index] = 0;
+      node.action_evs_bb.b1020[index] = 1.2;
+      node.policy_evs_bb[index] = 1.5;
+    });
+    for (const holding of [HERO, MIXED, third]) {
+      const built = buildPioV31Question(row, holding, { gameId: 'cash-025' });
+      assert.equal(built.ok, true, built.reason);
+      const cacheRow = buildTrainingCacheRow({
+        question: enforceTrainingQuestionContract(built.question),
+        questionId: built.question.id,
+        gameId: 'cash-025',
+        questionKind: 'PIO',
+        gameType: 'cash',
+        level: 1,
+      });
+      cacheRows.push({
+        ...cacheRow,
+        quality_status: 'active',
+        policy_checksum: createHash('sha256').update(stablePolicyJson(cacheRow.canonical_policy)).digest('hex'),
+      });
+    }
+  }
+  // An older row that shares the game id and level is never dealt.
+  const legacy = structuredClone(cacheRows[0]);
+  legacy.question_id = 'legacy_cash_025_row';
+  legacy.source_classification = 'LEGACY_UNVERIFIED';
+  const db = createInMemorySupabase({ tables: { training_question_cache: [...cacheRows, legacy] } });
+  const { response } = await invokeBatchPreload({
+    db,
+    authUserId: '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e',
+    query: {
+      gameId: 'cash-025', level: '1', count: '20', gameMode: 'full', handSelection: 'all',
+      difficulty: 'standard', sessionId: 'pio-v31-route-cash-025',
+    },
+  });
+  assert.equal(response.statusCode, 200, JSON.stringify(response.body).slice(0, 400));
+  const questions = response.body.questions;
+  assert.equal(questions.length, 20);
+  for (const question of questions) {
+    assert.match(String(question.id), /^pio31:cash-025:/);
+    assert.equal(question.scenario.tableSize, 6);
+    assert.ok([2, 3].includes(question.options.length));
+    for (const key of ['correctAnswer', 'frequencies', 'gtoFrequencies', 'explanation']) {
+      assert.equal(key in question, false, `public question exposes ${key}`);
+    }
+  }
+});
+
+test('every difficulty serves and grades the same solver actions', async () => {
+  const { applyDifficultyToQuestion } = await import('../src/lib/training/difficultyQuestionContract.mjs');
+  const { gradeTrainingAnswer } = await import('../src/lib/training/answerGradingContract.mjs');
+  const question = enforceTrainingQuestionContract(buildPioV31Question(turnFacingBetRow(), HERO).question);
+  for (const mode of ['beginner', 'standard', 'expert']) {
+    const served = applyDifficultyToQuestion(question, mode);
+    assert.equal(served.questionContract.valid, true, `${mode}: ${served.questionContract.issues.join('; ')}`);
+    assert.deepEqual(served.options.map((option) => option.id), ['call', 'fold', 'raise_1020'], mode);
+    for (const option of served.options) {
+      const graded = gradeTrainingAnswer({ canonicalQuestion: question, selectedAnswer: option.id, difficultyMode: mode });
+      assert.equal(graded.grade.solverVerified, true, `${mode} ${option.id}`);
+      assert.equal(graded.grade.evLossMeasured, true, `${mode} ${option.id}`);
+    }
+    const fold = gradeTrainingAnswer({ canonicalQuestion: question, selectedAnswer: 'fold', difficultyMode: mode });
+    assert.equal(fold.grade.isCorrect, false, 'folding a hand the solver never folds is wrong');
+  }
+});

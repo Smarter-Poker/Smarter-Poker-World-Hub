@@ -31,7 +31,9 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, error: 'invalid_month_format' });
     }
 
-    const includeHorses = String(req.query?.includeHorses || 'false').toLowerCase() === 'true';
+    // Horses are players (CLAUDE.md 10.5): standings include them unless the
+    // caller explicitly asks for humans only with includeHorses=false.
+    const includeHorses = String(req.query?.includeHorses ?? '').trim().toLowerCase() !== 'false';
     const limitRaw = Number(req.query?.limit);
     const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.trunc(limitRaw), 1), 100) : 50;
 

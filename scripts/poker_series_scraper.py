@@ -2689,19 +2689,41 @@ def extract_html_events(html: str, series_uid: str, series_name: str,
     # already cover every real schedule layout.
     return results
 
+# ── LISTED DIRECTORY ROOMS (2026-12-01) ──────────────────────────────────────
+# Source 4 used to match a series to a venue through data/all-venues.json, a
+# checked-in catalog last regenerated 2026-11-11. It still held rooms the
+# directory had since retired (Coeur d'Alene, Roundtree, Ocala and eight
+# casinos with no poker room) and their old websites, so a series could be
+# matched to a closed room and its dead site fetched. Rooms now come from the
+# database with the site's listed-room rule (listedRooms.mjs).
+LISTED_ROOM_PARAMS = (
+    "?select=id,name,slug,city,state,venue_type,website"
+    "&is_active=eq.true&is_suppressed=eq.false&canonical_venue_id=is.null"
+    "&venue_type=not.in.(series,tour,home_game)"
+    "&or=(source.is.null,source.neq.self_registration,data_quality.in.(scraped_verified,canonical))"
+    "&order=id.asc"
+)
+_LISTED_ROOMS_CACHE: Optional[list] = None
+
+
+def listed_directory_rooms() -> list:
+    """Listed directory rooms, read once per run; [] when the read fails."""
+    global _LISTED_ROOMS_CACHE
+    if _LISTED_ROOMS_CACHE is None:
+        rows = sb_get_paged("poker_venues", LISTED_ROOM_PARAMS)
+        if rows is None:
+            return []
+        _LISTED_ROOMS_CACHE = rows
+    return _LISTED_ROOMS_CACHE
+
+
 # ── SOURCE 4 HELPER: Bravo Poker venue tournament schedule ─────────────────────
 def _try_bravo_venue(series_uid, series_name, batch_id, session, series_state=""):
     """Try scraping tournament schedule from Bravo Poker venue page."""
-    # Load venue mapping to find Bravo slug
-    venues_file = PROJECT_ROOT / 'data' / 'all-venues.json'
-    if not venues_file.exists():
-        return []
-
-    try:
-        with open(venues_file) as f:
-            v_data = json.load(f)
-        venues = v_data if isinstance(v_data, list) else v_data.get('venues', [])
-    except Exception:
+    # The directory's listed rooms, read once per run (see listed_directory_rooms).
+    venues = listed_directory_rooms()
+    if not venues:
+        log("      [Src 4: Bravo] Listed directory unavailable; skipping")
         return []
 
     # Try to match series name to a venue
@@ -4142,6 +4164,8 @@ def run_daemon():
 
 
 if __name__ == "__main__":
+    from supervised_runtime import watch_supervisor
+    watch_supervisor()
     if "--daemon" in sys.argv:
         run_daemon()
     else:
