@@ -197,7 +197,12 @@ test('editorialCleaners normalizes ALL-CAPS headlines + poker acronyms and block
 });
 
 test('Weekly Wire V3 curates Spot Of The Week, live series, preheader, personal stats, referral URL, and preferences link', async () => {
-    const nowIso = new Date().toISOString();
+    // The live-series fixture runs 2026-12-01 to 2026-12-15 and the edition only
+    // lists series that have not ended, so the edition is curated at a pinned
+    // instant inside that window. Read from the wall clock, the radar emptied
+    // on 2026-12-16 and this test failed for every pull request.
+    const nowMs = Date.parse('2026-11-25T16:00:00Z');
+    const nowIso = new Date(nowMs).toISOString();
     const db = createMockSupabase({
         newsletter_campaigns: [
             {
@@ -246,6 +251,7 @@ test('Weekly Wire V3 curates Spot Of The Week, live series, preheader, personal 
         days: 7,
         articleLimit: 5,
         enrichMetaDescriptions: false,
+        nowMs,
     });
 
     assert.equal(edition.diagnostics.skippedCompetitorAds, 1);

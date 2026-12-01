@@ -423,7 +423,7 @@ test('every difficulty serves and grades the same solver actions', async () => {
   }
 });
 
-test('route: a catalog game still deals its solver spots for an nlh variant and for close-decision rounds', async () => {
+test('route: a catalog game still deals its solver spots for an nlh variant, a default hero seat and close-decision rounds', async () => {
   const { createHash } = await import('node:crypto');
   const { buildTrainingCacheRow } = await import('../src/lib/training/cacheTruthPersistence.mjs');
   const { stablePolicyJson } = await import('../src/lib/training/solverPolicyContract.js');
@@ -447,7 +447,9 @@ test('route: a catalog game still deals its solver spots for an nlh variant and 
     });
     rows.push({ ...cacheRow, quality_status: 'active', policy_checksum: createHash('sha256').update(stablePolicyJson(cacheRow.canonical_policy)).digest('hex') });
   });
-  for (const query of [{ level: '10', variant: 'nlh' }, { level: '1', handSelection: 'close' }]) {
+  // The arena's default preset also names the button as hero seat; these
+  // spots are the under-the-gun player's, and the round is still all solver.
+  for (const query of [{ level: '10', variant: 'nlh' }, { level: '1', handSelection: 'close' }, { level: '10', variant: 'nlh', targetPositions: 'BTN' }]) {
     const db = createInMemorySupabase({ tables: { training_question_cache: rows } });
     const { response } = await invokeBatchPreload({
       db,
