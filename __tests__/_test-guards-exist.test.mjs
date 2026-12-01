@@ -58,6 +58,8 @@ import './freeroll-schedule-is-canonical.test.mjs';
 import './first-touch-attribution.test.mjs';
 import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
+import './pnm-listing-privacy-and-seo.test.mjs';
+import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
 import './the-required-browser-gates-always-report.law.test.mjs';

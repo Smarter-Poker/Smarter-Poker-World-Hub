@@ -1,5 +1,8 @@
+import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { publicLeaderboardEntries } from '../../../../src/lib/poker-near-me/checkinLeaderboard.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -16,12 +19,26 @@ function getSupabase() {
 
 /**
  * GET /api/poker/checkins/leaderboard?venue_id=X&period=week|month|all
- * Returns top check-in users at a venue, ranked by frequency.
+ * Returns the top check-in counts at a venue, ranked by frequency.
+ *
+ * SECURITY (2026-11-30): this answered anonymous callers with the user_id,
+ * name and avatar of a room's ten most frequent visitors. Paired with the
+ * (then open) streak and badges routes, an anonymous caller could learn who
+ * frequents a room and whether they were there today, which is the presence
+ * data "who's here" was hardened to hide. The ranking and counts stay public;
+ * no user id is ever returned, and a name, username and avatar are shown only
+ * for the signed-in caller and their accepted friends, the same rule as
+ * who's here (src/lib/poker-near-me/checkinLeaderboard.mjs). Everyone else is
+ * "Player".
  */
 export default async function handler(req, res) {
     if (req.method !== 'GET') {
         return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
+
+    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    // Names depend on who is asking: never in a shared cache.
+    res.setHeader('Cache-Control', 'private, no-store');
 
     const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
     const venue_id = safeQ(req.query.venue_id);
@@ -77,32 +94,45 @@ export default async function handler(req, res) {
             .sort((a, b) => b.count - a.count)
             .slice(0, 10);
 
-        // Enrich with profile data
-        const userIds = sorted.map(s => s.user_id);
-        if (userIds.length > 0) {
-            const { data: profiles } = await getSupabase()
-                .from('profiles')
-                .select('id, username, display_name, avatar_url')
-                .in('id', userIds);
-            if (profiles) {
-                const profileMap = {};
-                for (const p of profiles) profileMap[p.id] = p;
-                for (const leader of sorted) {
-                    const p = profileMap[leader.user_id];
-                    if (p) {
-                        leader.username = p.username || null;
-                        // `full_name` key kept for existing consumers; it carries the public
-                        // display name, never the owner-only legal name.
-                        leader.full_name = p.display_name || p.username || leader.user_name;
-                        leader.avatar_url = p.avatar_url || null;
+        // Who may be named: the signed-in caller and their accepted friends.
+        // A missing or invalid token is not an error here; it names nobody.
+        let viewerId = null;
+        const visibleIds = new Set();
+        const token = req.headers.authorization?.replace('Bearer ', '');
+        if (token) {
+            const { user: authUser } = await getServerUserWithFallback(req, getSupabase());
+            if (authUser?.id) {
+                viewerId = authUser.id;
+                visibleIds.add(authUser.id);
+                try {
+                    const { data: friendships } = await getSupabase()
+                        .from('friendships')
+                        .select('user_id, friend_id')
+                        .eq('status', 'accepted')
+                        .or(`user_id.eq.${authUser.id},friend_id.eq.${authUser.id}`);
+                    for (const f of friendships || []) {
+                        visibleIds.add(f.user_id === authUser.id ? f.friend_id : f.user_id);
                     }
+                } catch (friendErr) {
+                    console.warn('[Leaderboard API] Friend lookup failed (non-fatal):', friendErr?.message || friendErr);
                 }
             }
         }
 
+        // Profiles are read only for people the caller may see named.
+        const namedIds = sorted.map(s => s.user_id).filter(id => visibleIds.has(id));
+        const profileMap = {};
+        if (namedIds.length > 0) {
+            const { data: profiles } = await getSupabase()
+                .from('profiles')
+                .select('id, username, display_name, avatar_url')
+                .in('id', namedIds);
+            for (const p of profiles || []) profileMap[p.id] = p;
+        }
+
         return res.status(200).json({
             success: true,
-            leaders: sorted,
+            leaders: publicLeaderboardEntries(sorted, { visibleIds, viewerId, profiles: profileMap }),
             totalCheckins: checkins.length,
             period,
         });

@@ -63,6 +63,7 @@ function mockClient(rows, { error = null } = {}) {
         neq: () => b,
         is: () => b,
         not: () => b,
+        or: () => b,
         in: () => b,
         order: () => b,
         range: (from, to) => { range = [from, to]; return b; },

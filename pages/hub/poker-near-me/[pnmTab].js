@@ -76,6 +76,8 @@ import {
 } from '../../../src/components/poker-near-me/pnmSections';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { fetchVenueDirectoryResilient } from '../../../src/lib/poker-near-me/venueDirectoryServer';
+import { isExcludedVenueId } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { tabServerContent, tabServesDirectory } from '../../../src/lib/poker-near-me/tabServerContent.mjs';
 import { isPokerDiscoveryRouteIndexable } from '../../../src/lib/poker-near-me/sitemapRoutes';
 import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.json';
 import { capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';
@@ -544,7 +546,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   const [dailyTournaments, setDailyTournaments] = useState([]);
   const [dbStats, setDbStats] = useState({
     total: Number(initialDirectory?.total) || initialVenues.length,
-    tournaments: 0,
+    // null = the schedule has not answered yet. 0 meant "No events reported"
+    // on every server render and first paint, before anything was read.
+    tournaments: null,
+    tournamentsUnavailable: false,
     states: 0,
     // Which day `tournaments` was counted for — the day selector lets the user
     // move off today, and the subtitle used to label every count 'Today'.
@@ -1383,7 +1388,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     };
 
     const activeVenues = (input, fallback = false) => (Array.isArray(input) ? input : [])
-      .filter((venue) => venue?.is_active !== false && venue?.id !== 3109)
+      // The exclusion list lives in listedRooms.mjs, never typed here.
+      .filter((venue) => venue?.is_active !== false && !isExcludedVenueId(venue?.id))
       .map((venue) => fallback && !venue.location_quality
         ? {
             ...venue,
@@ -1404,7 +1410,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           // 1hr TTL
           // Filter inactive venues — e.g. Ameristar East Chicago (no permanent cash games)
           const activeFromCache = parsed.venues.filter(
-            (v) => v.is_active !== false && v.id !== 3109
+            (v) => v.is_active !== false && !isExcludedVenueId(v.id)
           );
           setGlobalVenues(activeFromCache);
           setDirectorySnapshot(parsed.snapshot || null);
@@ -2927,11 +2933,14 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       setDbStats((prev) => ({
         ...prev,
         tournaments: json.stats?.total ?? tournamentList.length,
+        tournamentsUnavailable: false,
         tournamentsDay: dayOverride || filters.selectedDay,
       }));
     } catch (e) {
       console.warn('Fetch daily tournaments error:', e);
       setDailyTournaments([]);
+      // A failed read is "unavailable", never "no events reported".
+      setDbStats((prev) => ({ ...prev, tournaments: null, tournamentsUnavailable: true }));
     }
   };
 
@@ -3705,6 +3714,11 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     ? requestedCanonicalSlug
     : stateCanonicalSlug;
   const routeMeta = ROUTE_META[canonicalSlug] || ROUTE_META.venues;
+  // What this tab renders on the server (tabServerContent.mjs): the room tabs
+  // keep the directory; the event tabs say what they are loading and link to
+  // the page that renders it, instead of a room list posing as their content.
+  const serverTabContent = tabServerContent(requestedCanonicalSlug || 'venues');
+  const tabDataSettled = !loading && !isInitialLoad.current;
 
   // SEO FIX: the highest-intent commercial query on the platform shipped a title,
   // a meta description, an H1 and an empty shell — every content panel is
@@ -3950,6 +3964,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 liveDataMode={liveDataMode}
                 liveDataAgeMinutes={liveDataAgeMinutes}
                 tournamentCount={dbStats.tournaments}
+                tournamentsUnavailable={dbStats.tournamentsUnavailable}
                 tournamentDay={
                   !dbStats.tournamentsDay || dbStats.tournamentsDay === getCurrentDay()
                     ? 'today'
@@ -4251,7 +4266,25 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             </section>
             {/* end pnm-layout */}
 
-              {initialVenues.length > 0 && (
+              {serverTabContent.kind === 'events' && (
+                <section
+                  className="pnm-ssr-directory pnm-ssr-directory--events"
+                  aria-labelledby="pnm-ssr-events-title"
+                  aria-busy={tabDataSettled ? undefined : 'true'}
+                  data-tab-content={serverTabContent.slug}
+                >
+                  <div className="pnm-ssr-directory-heading">
+                    <div>
+                      <span>Events And Tournaments</span>
+                      <h2 id="pnm-ssr-events-title">{serverTabContent.heading}</h2>
+                    </div>
+                    <a href={serverTabContent.href} className="sd-button">{serverTabContent.linkLabel}</a>
+                  </div>
+                  {!tabDataSettled && <p className="pnm-section__hint" role="status">{serverTabContent.loading}</p>}
+                </section>
+              )}
+
+              {serverTabContent.kind === 'directory' && initialVenues.length > 0 && (
                 <section className="pnm-ssr-directory" aria-labelledby="pnm-ssr-directory-title">
                   <div className="pnm-ssr-directory-heading">
                     <div>
@@ -4391,7 +4424,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
 export async function getServerSideProps({ res, params, query }) {
   const requestedSlug = String(params?.pnmTab || '');
-  const canonicalSlug = normalizeRouteSlug(requestedSlug) || 'venues';
+  // A slug that names no tab is a 404, not a permanent redirect to /venues:
+  // the redirect told crawlers every mistyped or retired link was the venue
+  // directory (a soft 404). Known aliases (live, daily, calendar, events)
+  // still redirect to their canonical tab with the query string kept.
+  const canonicalSlug = normalizeRouteSlug(requestedSlug);
+  if (!canonicalSlug) return { notFound: true };
   if (requestedSlug !== canonicalSlug) {
     const search = new URLSearchParams();
     Object.entries(query || {}).forEach(([key, value]) => {
@@ -4408,6 +4446,13 @@ export async function getServerSideProps({ res, params, query }) {
         permanent: true,
       },
     };
+  }
+  // Event tabs do not server-render the room directory as if it were their
+  // content (tabServerContent.mjs); the browser loads rooms for the stacked
+  // venue section below them.
+  if (!tabServesDirectory(canonicalSlug)) {
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=900');
+    return { props: { initialDirectory: null } };
   }
   try {
     const directory = await fetchVenueDirectoryResilient({
