@@ -907,7 +907,7 @@ export default async function handler(req, res) {
           const rows = targetStreet
               ? authorityEligibleRows.filter((row) => streetOfCachedRow(row) === targetStreet)
               : authorityEligibleRows;
-          const positionFilteredRows = Array.isArray(targetPositions) && targetPositions.length > 0
+          const seatMatchedRows = Array.isArray(targetPositions) && targetPositions.length > 0
               ? rows.filter((row) => {
                   const heroPos = String(
                       row?.question_data?.scenario?.heroPosition
@@ -917,6 +917,15 @@ export default async function handler(req, res) {
                   return targetPositions.includes(heroPos);
               })
               : rows;
+          // The arena's default preset names a hero seat (the button) for
+          // every cash game. A validated Pio catalog game deals the seats its
+          // solves were run from; when the named seat cannot fill a round,
+          // the round is dealt from every seat rather than topped up with
+          // concept questions.
+          const positionFilteredRows = declaredCfg?.validatedPioCatalog === true
+              && seatMatchedRows.length < questionCount
+              ? rows
+              : seatMatchedRows;
           const selectableRows = positionFilteredRows.filter((row) => (
               trainingQuestionMatchesSelection(row?.question_data, attemptSelection)
           ));

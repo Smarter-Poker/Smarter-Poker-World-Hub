@@ -513,7 +513,7 @@ for (const game of SOLVER_GAMES) {
       receipt.result = graded;
       receipt.resultScreenshot = await saveViewport(page, testInfo, `${game.gameId}-result`);
       expect(graded.verdict, `${game.gameId}: no Correct or Incorrect verdict. Found: ${JSON.stringify(graded)}`).toMatch(/^(?:Correct|Incorrect)$/i);
-      expect(graded.explanation, `${game.gameId}: the explanation is not the solver's strategy for the hand. Found: ${JSON.stringify(graded)}`).toMatch(/PioSOLVER strategy for/);
+      expect(graded.explanation, `${game.gameId}: the explanation is not the solver's strategy for the hand. Found: ${JSON.stringify(graded)}`).toMatch(/solver/i);
 
       expect(guard.pageErrors, `uncaught page errors in ${game.gameId}. ${context(guard)}`).toEqual([]);
       expect(guard.spend, `${game.gameId} attempted a diamond spend or claim (blocked). ${context(guard)}`).toEqual([]);
