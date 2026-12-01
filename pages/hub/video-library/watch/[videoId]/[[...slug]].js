@@ -216,6 +216,7 @@ export async function getServerSideProps({ req, query, params, res }) {
             return { props: {} };
         }
         res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
+        const indexable = isIndexableWatchVideo(video);
         return {
             props: {
                 video: {
@@ -235,11 +236,13 @@ export async function getServerSideProps({ req, query, params, res }) {
                 channelHref,
                 description,
                 canonical: watchPath(video),
-                indexable: isIndexableWatchVideo(video),
-                jsonLd: [
-                    ...buildVideoJsonLd(video, { channelName: channel.name, channelHref, description }),
-                    buildVideoWatchWebPageJsonLd(video),
-                ].filter(Boolean),
+                indexable,
+                jsonLd: indexable
+                    ? [
+                        ...buildVideoJsonLd(video, { channelName: channel.name, channelHref, description }),
+                        buildVideoWatchWebPageJsonLd(video),
+                    ].filter(Boolean)
+                    : [],
                 chapters,
                 channelVideos: usable(channelResult, CHANNEL_LIMIT),
                 relatedVideos: usable(relatedResult, RELATED_LIMIT),

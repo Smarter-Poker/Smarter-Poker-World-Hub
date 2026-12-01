@@ -244,9 +244,13 @@ test('lives: live, upcoming and recent, without drafts, stale lives or people', 
 
   const schema = livesItemListSchema(listing);
   const nodes = schema.itemListElement.map((e) => e.item);
-  assert.equal(nodes.length, 2, 'live and recorded only; upcoming has no video yet');
-  assert.deepEqual(nodes[0].publication, { '@type': 'BroadcastEvent', isLiveBroadcast: true, startDate: '2026-09-22T11:00:00.000Z' });
-  for (const n of nodes) for (const k of ['name', 'thumbnailUrl', 'uploadDate']) assert.ok(n[k]);
+  assert.equal(nodes.length, 2, 'live and recorded only; upcoming has no watch page yet');
+  assert.equal(nodes[0]['@type'], 'WebPage');
+  assert.equal(nodes[0].name, 'Friday Night PLO');
+  assert.equal(nodes[0].url, 'https://smarter.poker/hub/lives?id=s1');
+  assert.equal(nodes[1]['@type'], 'WebPage');
+  assert.equal(nodes[1].url, 'https://smarter.poker/hub/lives?id=p1');
+  assert.doesNotMatch(JSON.stringify(schema), /VideoObject|uploadDate|thumbnailUrl/);
   assert.equal(livesItemListSchema({ live: [], recorded: [], upcoming: listing.upcoming }), null);
 });
 
