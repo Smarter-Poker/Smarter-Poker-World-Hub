@@ -7,7 +7,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import seriesJson from '../../../data/poker-tour-series-2026.json';
 import seriesSourceRegistry from '../../../data/series_source_registry.json';
-import allVenuesData from '../../../data/all-venues.json';
+import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
 import { buildVenueIndex, cleanScrapedCity } from '../../../src/lib/poker-near-me/cityFromScrape';
 import { currentOrUpcomingSeriesFilter } from '../../../src/lib/poker-near-me/seriesWindow.mjs';
 import { latestSeriesDataTimestamp } from '../../../src/lib/poker-near-me/seriesDirectory.mjs';

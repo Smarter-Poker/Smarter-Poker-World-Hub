@@ -464,7 +464,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     useEffect(() => {
         let isMounted = true;
         const abortController = new AbortController();
-        fetch('/data/all-venues.json', { signal: abortController.signal })
+        fetch('/data/poker-venue-directory-snapshot.json', { signal: abortController.signal })
             .then(r => r.json())
             .then(json => {
                 if (!isMounted) return;
@@ -2467,7 +2467,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
 // ON-DEMAND STATIC DATA (ISR)
 // ═══════════════════════════════════════════════
 import { supabaseAdmin } from '../../src/lib/supabaseAdmin';
-import allVenuesData from '../../data/all-venues.json';
+import allVenuesData from '../../data/poker-venue-directory-snapshot.json';
 import { buildVenueIndex, cleanScrapedCity } from '../../src/lib/poker-near-me/cityFromScrape';
 
 /**

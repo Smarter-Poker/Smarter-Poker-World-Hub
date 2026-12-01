@@ -8,7 +8,7 @@ for all 44 active poker series:
 1. Google Search: "{series_name} structure sheet PDF site:*.com"
 2. CardPlayer.com tournament listings
 3. HendonMob event database
-4. Venue websites directly (from DB/all-venues.json)
+4. Venue websites directly (from the DB or the directory snapshot)
 5. PokerAtlas individual event pages
 6. SummerInVegas.com (LV series only)
 
@@ -394,10 +394,10 @@ def completeness_score(evt):
 
 # ── Venue website lookup ─────────────────────────────────────────────────
 def load_venue_websites():
-    """Load venue name → website mapping from all-venues.json"""
+    """Load venue name → website mapping from the directory snapshot"""
     websites = {}
     try:
-        with open(PROJECT_ROOT / 'data' / 'all-venues.json') as f:
+        with open(PROJECT_ROOT / 'data' / 'poker-venue-directory-snapshot.json') as f:
             raw = json.load(f)
         venues = raw if isinstance(raw, list) else raw.get('venues', [])
         for v in venues:

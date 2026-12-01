@@ -10,6 +10,7 @@
  *   { venue_id, best_time, quiet_hours, game_eta[], peak_days[], data_quality, has_data }
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.json';
 import { gameShortLabel } from '../../../src/components/poker-near-me/normalize-game';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -257,20 +258,10 @@ function describeQuietHours(hours) {
 let _venueIdToName = null;
 function getVenueIdToNameMap() {
   if (_venueIdToName) return _venueIdToName;
-  try {
-    const fs = require('fs');
-    const path = require('path');
-    const jsonPath = path.join(process.cwd(), 'public', 'data', 'all-venues.json');
-    const raw = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
-    const venues = raw.venues || raw.data || raw || [];
-    _venueIdToName = {};
-    (Array.isArray(venues) ? venues : []).forEach(v => {
-      if (v.id && v.name) _venueIdToName[v.id] = v.name;
-    });
-  } catch (e) {
-    console.warn('venue-predictions-batch: failed to load all-venues.json:', e.message);
-    _venueIdToName = {};
-  }
+  _venueIdToName = {};
+  (directorySnapshotData?.venues || []).forEach(v => {
+    if (v.id && v.name) _venueIdToName[v.id] = v.name;
+  });
   return _venueIdToName;
 }
 
