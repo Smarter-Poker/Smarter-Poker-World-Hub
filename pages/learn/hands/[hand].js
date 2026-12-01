@@ -835,6 +835,7 @@ export default function StartingHandDetailPage({ hand }) {
               </p>
               <a
                 href={`/auth/signup?redirect=/hub/training&unlock=hand-${encodeURIComponent(hand.slug)}&src=hand-${encodeURIComponent(hand.slug)}`}
+                rel="nofollow"
                 data-testid="hand-spot-check-signup-cta"
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;

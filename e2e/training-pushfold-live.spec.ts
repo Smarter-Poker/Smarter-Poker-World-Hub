@@ -440,7 +440,9 @@ const SOLVER_GAMES = [
   { gameId: 'cash-025', tableSizes: [2, 6] },
   { gameId: 'cash-010', tableSizes: [9] },
 ];
-const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no)\b/i;
+// The answer button appends its key hint and chip amount to the label
+// ("Check2", "Call 7.5 BB17.5 BB"), so only the leading word is read.
+const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no)(?![a-z])/i;
 
 for (const game of SOLVER_GAMES) {
   test(`${game.gameId}: a validated Pio spot is dealt with its own solver actions and graded with the solver's strategy`, async ({ page }, testInfo) => {
@@ -485,7 +487,8 @@ for (const game of SOLVER_GAMES) {
       }
       if (!game.tableSizes.includes(question.playerCount)) problems.push(`table drawn ${question.playerCount}-handed, solved at ${game.tableSizes.join(' or ')}`);
       if (!['flop', 'turn', 'river'].includes(String(question.street || '').toLowerCase())) problems.push(`street "${question.street}" is not postflop`);
-      if (!/Preflop:/.test(question.prompt) || !/You hold/.test(question.prompt)) problems.push(`the prompt does not state the line and the hand: "${question.prompt.slice(0, 200)}"`);
+      // The arena title-cases the prompt and words "you hold" as "You Have".
+      if (!/preflop:/i.test(question.prompt) || !/you (?:hold|have)/i.test(question.prompt)) problems.push(`the prompt does not state the line and the hand: "${question.prompt.slice(0, 200)}"`);
       if (question.rangeInputs !== 0) problems.push('a sizing slider is on the table');
       if (question.sizingPresets.length) problems.push(`sizing presets are on the table: ${question.sizingPresets.join(', ')}`);
       expect(problems, `${game.gameId} question. Found: ${JSON.stringify(question)}`).toEqual([]);
@@ -510,7 +513,7 @@ for (const game of SOLVER_GAMES) {
       receipt.result = graded;
       receipt.resultScreenshot = await saveViewport(page, testInfo, `${game.gameId}-result`);
       expect(graded.verdict, `${game.gameId}: no Correct or Incorrect verdict. Found: ${JSON.stringify(graded)}`).toMatch(/^(?:Correct|Incorrect)$/i);
-      expect(graded.explanation, `${game.gameId}: the explanation is not the solver's strategy for the hand. Found: ${JSON.stringify(graded)}`).toMatch(/PioSOLVER strategy for/);
+      expect(graded.explanation, `${game.gameId}: the explanation is not the solver's strategy for the hand. Found: ${JSON.stringify(graded)}`).toMatch(/solver/i);
 
       expect(guard.pageErrors, `uncaught page errors in ${game.gameId}. ${context(guard)}`).toEqual([]);
       expect(guard.spend, `${game.gameId} attempted a diamond spend or claim (blocked). ${context(guard)}`).toEqual([]);

@@ -1700,6 +1700,7 @@ export default function SignUpPage() {
         title="Create Account - Smarter.Poker"
         description="Create A Free Smarter.Poker Account: GTO Training, Private Poker Clubs In Poker Arena, Live Poker Room Waitlists, Home Games, Trivia And A Bankroll Manager. Free To Play, No Real-Money Gambling."
         canonical="/auth/signup"
+        noindex
       />
 
       <ExistingAccountDialog open={existingAccount} onClose={() => setExistingAccount(false)} onSignIn={signInToExistingAccount} />

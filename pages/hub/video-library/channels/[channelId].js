@@ -14,7 +14,7 @@ import ChannelFollow from '../../../../src/components/video-library/ChannelFollo
 import LiveNow from '../../../../src/components/video-library/LiveNow';
 import { getMenuConfig } from '../../../../src/config/hamburgerMenus';
 import { getVideoMetaLine } from '../../../../src/lib/videoLibraryCards';
-import { watchPath } from '../../../../src/lib/videoLibraryWatch.mjs';
+import { isIndexableWatchVideo, watchPath } from '../../../../src/lib/videoLibraryWatch.mjs';
 import { buildChannelJsonLd } from '../../../../src/lib/videoLibraryChannels.mjs';
 import VideoThumbnail from '../../../../src/components/video-library/VideoThumbnail';
 import SmarterAccountUnlockGate from '../../../../src/components/seo/SmarterAccountUnlockGate';
@@ -73,7 +73,9 @@ export default function VideoChannelPage({ initial, unavailable }) {
         finally { clearTimeout(deadline); if (requestRef.current === controller) { requestRef.current = null; setLoading(false); } }
     };
     if (unavailable || !channel) return <><SEOHead title="Channel Temporarily Unavailable" noindex /><div className="video-library-page"><HubPageShell className="video-library" maxWidth={1760} header={header}><div className="vl-console-page"><VideoLibraryWorkspaceHeader title="This Channel Could Not Load Right Now" eyebrow="Poker Channel" emblem="channel" /><div className="vl-console-frame vl-empty-state"><p>The Video Catalog Did Not Answer. Try Again In A Minute.</p><Link href="/hub/video-library" className="vl-pill-button">Browse The Video Library</Link></div></div></HubPageShell></div></>;
-    return <><SEOHead title={`${channel.name} | Video Library`} description={channel.description || `Watch Verified Videos From ${channel.name} On Smarter.Poker.`} canonical={`https://smarter.poker${channel.path}`} jsonLd={buildChannelJsonLd(channel, current?.data || [])} />
+    const isPokerChannel = channel.topic === 'poker';
+    const indexableVideos = (current?.data || []).filter(isIndexableWatchVideo);
+    return <><SEOHead title={`${channel.name} | Video Library`} description={channel.description || `Watch Verified Videos From ${channel.name} On Smarter.Poker.`} canonical={`https://smarter.poker${channel.path}`} noindex={!isPokerChannel} jsonLd={isPokerChannel ? buildChannelJsonLd(channel, indexableVideos) : []} />
         <div className="video-library-page"><HubPageShell className="video-library" maxWidth={1760} header={header}>
             <article className="vl-channel-page vl-console-page" data-channel-id={channel.id}>
                 <nav className="vl-breadcrumbs" aria-label="Breadcrumb"><Link href="/hub">World Hub</Link><span aria-hidden="true">/</span><Link href="/hub/video-library">Video Library</Link><span aria-hidden="true">/</span><span aria-current="page">{channel.name}</span></nav>
@@ -82,7 +84,7 @@ export default function VideoChannelPage({ initial, unavailable }) {
                 <section className="vl-console-frame" data-tutorial="channel-follow" aria-label="Follow And Live Status"><ChannelFollow key={channel.id} channelId={channel.id} channelPath={channel.path} />
                 <LiveNow channelId={channel.id} /></section>
                 <section className="vl-channel-videos vl-console-frame" data-tutorial="channel-videos" aria-labelledby="vl-channel-newest"><h2 id="vl-channel-newest" className="vl-console-frame-title">Newest Videos</h2>
-                    {current.data.length ? <div className="vl-video-grid" id="video-library-grid">{current.data.map((video, index) => <div key={video.videoId} className="vl-video-card"><Link className="vl-video-link" href={watchPath(video)} aria-label={`Watch ${video.title}`}><div className="vl-video-thumb"><VideoThumbnail video={video} priority={index === 0} />{video.duration && <span className="vl-duration">{video.duration}</span>}</div></Link><div className="vl-card-info"><div className="vl-card-text"><h3 className="vl-card-title"><Link href={watchPath(video)}>{video.title}</Link></h3><p className="vl-card-meta">{getVideoMetaLine(video)}</p></div></div></div>)}</div> : <div className="vl-empty-state"><h3>No Verified Videos Right Now</h3></div>}
+                    {current.data.length ? <div className="vl-video-grid" id="video-library-grid">{current.data.map((video, index) => { const videoRel = isIndexableWatchVideo(video) ? undefined : 'nofollow'; return <div key={video.videoId} className="vl-video-card"><Link className="vl-video-link" href={watchPath(video)} rel={videoRel} aria-label={`Watch ${video.title}`}><div className="vl-video-thumb"><VideoThumbnail video={video} priority={index === 0} />{video.duration && <span className="vl-duration">{video.duration}</span>}</div></Link><div className="vl-card-info"><div className="vl-card-text"><h3 className="vl-card-title"><Link href={watchPath(video)} rel={videoRel}>{video.title}</Link></h3><p className="vl-card-meta">{getVideoMetaLine(video)}</p></div></div></div>; })}</div> : <div className="vl-empty-state"><h3>No Verified Videos Right Now</h3></div>}
                     {error && <p role="alert">{error}</p>}{current.pagination.hasMore && <button type="button" className="vl-pill-button" disabled={loading} onClick={() => void loadMore()}>{loading ? 'Loading Videos' : error ? 'Retry Loading Videos' : 'Load More Videos'}</button>}
                 </section>
                 <div style={{ marginTop: 24 }}>
