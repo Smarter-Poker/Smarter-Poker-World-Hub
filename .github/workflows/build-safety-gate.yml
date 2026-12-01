@@ -215,7 +215,7 @@ jobs:
           NODE_ENV=test node scripts/ci/run-in-vercelignore-view.mjs -- bash -euo pipefail -c '
             node --test __tests__/cinematic-intro-playback.test.mjs
             npm run test:marketplace
-            node --test __tests__/daily-digest.test.mjs __tests__/welcome-back.test.mjs
+            node --test __tests__/daily-digest.test.mjs __tests__/welcome-back.test.mjs __tests__/training-poker-academy.law.test.mjs
           '
 
       - name: Operational Alert Delivery Contracts
