@@ -1,4 +1,5 @@
 import { getTrainingSpotForCategory, TRAINING_SPOT_MAP } from '../../../lib/trivia/trainingSpotMap.mjs';
+import { NO_REPEAT_WINDOW_DAYS } from '../../../lib/trivia/noRepeatPolicy.mjs';
 
 const ACTIVE_PVP_STATES = new Set(['searching', 'dealing', 'playing', 'waiting', 'settling']);
 const POLLED_PVP_STATES = new Set(['searching', 'dealing', 'playing', 'waiting', 'settling']);
@@ -228,6 +229,51 @@ export function pvpPollDelay(dto) {
     return 2_000;
 }
 
+/**
+ * Effective client poll interval for PvP matchmaking and active matches.
+ *
+ * Critical invariant: while `state === 'searching'`, Smarter Horse fallback at
+ * `horseEligibleAt` (15..30s) is triggered by the client's heartbeat poll and
+ * keeps the server presence lease alive. Realtime must NEVER throttle searching
+ * polls, and when `horseEligibleAt` is approaching we aim directly at it so a
+ * solo human matches a Smarter Horse on-time (<= 30s) without overshooting.
+ */
+export function effectivePvpPollDelay(dto, {
+    realtimeConnected = false,
+    realtimePollMs = null,
+    serverClockAnchor = null,
+    nowMs = Date.now(),
+} = {}) {
+    const baseDelay = pvpPollDelay(dto);
+    if (baseDelay == null) return null;
+
+    if (dto.state === 'searching') {
+        const heartbeatMs = Number(dto.heartbeatSeconds) * 1000;
+        const safeCap = Number.isFinite(heartbeatMs) && heartbeatMs > 0
+            ? Math.min(baseDelay, Math.max(500, Math.floor(heartbeatMs)))
+            : baseDelay;
+
+        if (dto.ticket?.horseFallbackEnabled === true && dto.ticket?.horseEligibleAt) {
+            const eligibleMs = Date.parse(dto.ticket.horseEligibleAt);
+            const serverNow = estimatedPvpServerNow(serverClockAnchor, nowMs);
+            const currentMs = Number.isFinite(serverNow) ? serverNow : nowMs;
+            if (Number.isFinite(eligibleMs) && Number.isFinite(currentMs)) {
+                const untilEligible = eligibleMs - currentMs;
+                if (untilEligible <= 0) return 250;
+                if (untilEligible < safeCap) {
+                    return Math.max(250, Math.min(safeCap, Math.ceil(untilEligible) + 50));
+                }
+            }
+        }
+        return safeCap;
+    }
+
+    if (realtimeConnected && Number.isFinite(realtimePollMs) && realtimePollMs >= baseDelay) {
+        return Math.min(10_000, Math.floor(realtimePollMs));
+    }
+    return baseDelay;
+}
+
 export function isActivePvpState(state) {
     return ACTIVE_PVP_STATES.has(state);
 }
@@ -344,6 +390,14 @@ export function applyPvpAnswerReceipt(questions, questionId, receipt) {
     };
 }
 
+/**
+ * session-start refuses a match with no_questions_available when it cannot
+ * build or serve a full shared roster of questions the players have not seen
+ * inside the no-repeat window. It is not a connection problem.
+ */
+export const PVP_NO_QUESTIONS_MESSAGE =
+    `There Are Not Enough Fresh Questions For This Match Right Now. Questions Never Repeat Within ${NO_REPEAT_WINDOW_DAYS} Days. Try Again Shortly While New Questions Are Added.`;
+
 export function pvpErrorCopy(error) {
     const code = error?.payload?.error || error?.message || 'pvp_unavailable';
     switch (code) {
@@ -351,6 +405,8 @@ export function pvpErrorCopy(error) {
             return 'Your Sign In Expired. Sign In Again Before Continuing.';
         case 'insufficient_diamonds':
             return 'Your Current Diamond Balance Cannot Cover This Stake.';
+        case 'no_questions_available':
+            return PVP_NO_QUESTIONS_MESSAGE;
         case 'pvp_joins_paused':
             return 'New Head To Head Entries Are Paused. An Existing Match Can Still Be Resumed.';
         case 'rules_unavailable':

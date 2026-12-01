@@ -72,7 +72,7 @@ export default function OddsOracleWidget() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Odds Oracle</h3>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>Quick-Reference Poker Odds And Probabilities</div>
@@ -132,7 +132,7 @@ export default function OddsOracleWidget() {
               </div>
               <input type="range" min={1} max={20} value={outsInput}
                 onChange={e => setOutsInput(Number(e.target.value))}
-                style={{ width: '100%', accentColor: '#f59e0b', height: 4, cursor: 'pointer', marginBottom: 10 }} />
+                style={{ width: '100%', accentColor: '#38bdf8', height: 4, cursor: 'pointer', marginBottom: 10 }} />
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
                 <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
@@ -183,7 +183,7 @@ export default function OddsOracleWidget() {
                 <div style={{ width: 60, height: 8, background: 'rgba(0,0,0,0.2)', borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
                   <div style={{
                     width: `${Math.min(100, p.prob)}%`, height: '100%', borderRadius: 4,
-                    background: p.prob > 30 ? '#22c55e' : p.prob > 10 ? '#f59e0b' : '#ef4444',
+                    background: p.prob > 30 ? '#22c55e' : p.prob > 10 ? '#38bdf8' : '#ef4444',
                     opacity: 0.6,
                   }} />
                 </div>
@@ -199,7 +199,7 @@ export default function OddsOracleWidget() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Odds Oracle</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

@@ -44,8 +44,28 @@ function mapDomainErrorStatus(code) {
         case 'insufficient_eligible_questions':
         case 'tournament_questions_missing':
             return 409;
-        default:
+        // Malformed or out-of-policy requests the trivia_club_tournament_*
+        // functions refuse. These are the only codes that are the caller's fault.
+        case 'invalid_action':
+        case 'invalid_answers':
+        case 'invalid_club_id':
+        case 'invalid_club_tournament_id':
+        case 'invalid_entry_fee':
+        case 'invalid_max_players':
+        case 'invalid_question_count':
+        case 'invalid_scheduled_start_at':
+        case 'invalid_title':
+        case 'invalid_view':
+        case 'paid_club_escrow_not_enabled':
+        case 'scheduled_start_must_be_future':
+        case 'scheduled_start_too_far':
             return 400;
+        // Anything else (invite_code_generation_failed, a *_failed fallback
+        // when the function returned no code, a code added tomorrow) is a
+        // server-side failure. Reporting it as 400 told the browser the request
+        // was malformed and hid the fault from server error monitoring.
+        default:
+            return 500;
     }
 }
 

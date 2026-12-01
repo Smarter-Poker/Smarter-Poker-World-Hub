@@ -181,7 +181,7 @@ export default function SolverLineSummary({ gridData = {}, classificationGroups 
             animate={{ opacity: 1, y: 0 }}
             style={{
                 padding: '12px 14px',
-                background: 'linear-gradient(145deg, rgba(0,212,255,0.04) 0%, rgba(124,58,237,0.04) 100%)',
+                background: 'linear-gradient(145deg, rgba(0,212,255,0.04) 0%, rgba(96, 165, 250,0.04) 100%)',
                 borderRadius: 10,
                 border: '1px solid rgba(0,212,255,0.15)',
             }}
@@ -193,7 +193,7 @@ export default function SolverLineSummary({ gridData = {}, classificationGroups 
                 <span style={{
                     fontSize: 12, fontWeight: 800, color: '#00d4ff',
                     textTransform: 'uppercase', letterSpacing: 1,
-                    fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 }}>
                     Solver Insight
                 </span>

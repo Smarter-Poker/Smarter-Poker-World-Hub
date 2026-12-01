@@ -62,11 +62,11 @@ function CheckRaiseStrategyGuide() {
   const [showAll, setShowAll] = useState(false);
   const spot = SCENARIOS[selected];
 
-  const typeColors = { 'Value': '#10b981', 'Semi-Bluff': '#f59e0b', 'Bluff': '#ef4444' };
+  const typeColors = { 'Value': '#10b981', 'Semi-Bluff': '#38bdf8', 'Bluff': '#ef4444' };
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#06b6d4' }}>Check-Raise Strategy</h3>
 
         <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>

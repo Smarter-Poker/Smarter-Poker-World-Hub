@@ -233,7 +233,7 @@ export const TRIVIA_MODES = Object.freeze([
     code: '13',
     category: 'competitive',
     name: 'GTO Master',
-    description: 'Solver-based Scenarios Combining MTT, Cash, and ICM',
+    description: 'Strategy Scenarios Combining MTT, Cash, and ICM',
     icon: 'brain',
     color: '#1981ec',
     glowColor: '#1981ec',

@@ -9,12 +9,13 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import {
-    makeCard, GAME_CONFIGS, PRESETS, parsePresetHands
+    makeCard, sortHandHighToLow, GAME_CONFIGS, PRESETS, parsePresetHands, calculateEquity
 } from '../../src/lib/poker/pokerOddsEngine';
 import { getWorldMenuById, getWorldMenuStyleVariables } from '../../src/config/worldMenuNavigation';
 import BankrollImageHeader from '../../src/components/bankroll/BankrollImageHeader';
-// 2026-05-07 — UI-UX-Pro-Max: Lucide icons replace UTF chars / emoji
+// 2026-05-07: UI-UX-Pro-Max Lucide icons replace UTF chars / emoji
 import {
     X, UserPlus, Crown, RotateCcw, Layers, Code, Check, Share2, Copy, SlidersHorizontal, Ban, ChevronDown, ChartPie, Calculator, Spade, Heart, Diamond, Club, Plus, UserRound,
 } from 'lucide-react';
@@ -69,7 +70,7 @@ const ODDS_CALCULATOR_HOW_TO = {
         },
         {
             name: 'Assign Player Hole Cards',
-            text: 'Click player seat card slots and pick exact cards from the interactive 52-card deck palette to set up your matchup with up to 6 players.',
+            text: 'Click player seat card slots and pick exact cards from the interactive 52-card deck palette to set up your matchup with up to 7 players (4 in PLO5 and PLO6).',
         },
         {
             name: 'Set Community Board Cards',
@@ -81,7 +82,7 @@ const ODDS_CALCULATOR_HOW_TO = {
         },
         {
             name: 'Review Monte Carlo Simulation Results',
-            text: 'Inspect instant win percentages, tie odds, and split-pot equity calculated across 10,000 iterations to guide your betting and calling decisions.',
+            text: 'Inspect instant win percentages, tie odds, and split-pot equity, counted exactly from the flop onward or estimated from 10,000 random deals preflop, to guide your betting and calling decisions.',
         },
     ],
 };
@@ -108,7 +109,8 @@ const RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2']
 const SUITS = ['spades', 'hearts', 'diamonds', 'clubs'];
 const SUIT_ICONS = { spades: Spade, hearts: Heart, diamonds: Diamond, clubs: Club };
 /* Suit filters follow the Arena four-color deck. */
-const SUIT_COLORS = { spades: '#E4E6EB', hearts: '#EF4444', diamonds: '#3B82F6', clubs: '#31A24C' };
+const SUIT_COLORS = { spades: '#000000', hearts: '#EF4444', diamonds: '#3B82F6', clubs: '#31A24C' };
+const SUIT_ACCENTS = { spades: '#CBD5E1', hearts: '#EF4444', diamonds: '#3B82F6', clubs: '#31A24C' };
 const SUIT_NAMES = { spades: 'Spades', hearts: 'Hearts', diamonds: 'Diamonds', clubs: 'Clubs' };
 
 /* The Odds Calculator world's own palette (blue / teal on black, silver and
@@ -242,7 +244,9 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
         };
 
         {
-            const parsedHands = effectiveHandKeys.slice(0, holeLimit === 5 || holeLimit === 6 ? 4 : 7).map(k => dedup(parseCardListFromParam(String(q[k] || '')), holeLimit));
+            const parsedHands = effectiveHandKeys
+                .slice(0, holeLimit === 5 || holeLimit === 6 ? 4 : 7)
+                .map(k => sortHandHighToLow(dedup(parseCardListFromParam(String(q[k] || '')), holeLimit)));
             while (parsedHands.length < 2) parsedHands.push([]);
             setHands(parsedHands);
         }
@@ -306,11 +310,11 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
         if (hands.length <= 2 || idx === 0) return;
         setHands(h => h.filter((_, i) => i !== idx));
         setResults(null);
-        /* Issue #780 — the production crash. Removing a player BELOW the
+        /* Issue #780: the production crash. Removing a player BELOW the
            selected one shifts every hand down an index, but the selected slot
            kept its old playerIdx: select Player 3, remove Player 2, and the
            slot now points one PAST the end of the array. The next card tap
-           spread `updated[playerIdx]` — undefined — and took the page down
+           spread `updated[playerIdx]` (undefined) and took the page down
            with "Spread syntax requires ...iterable not be null or undefined".
            The slot now follows the hand it was pointing at. */
         if (selectedSlot?.type === 'hand') {
@@ -355,7 +359,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                 const hand = [...(updated[selectedSlot.playerIdx] ?? [])];
                 if (hand.length < config.holeCards) {
                     hand.push(card);
-                    updated[selectedSlot.playerIdx] = hand;
+                    updated[selectedSlot.playerIdx] = sortHandHighToLow(hand);
                 }
                 return updated;
             });
@@ -377,7 +381,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                 // Same out-of-range guard as selectCard (issue #780).
                 if (playerIdx >= prev.length || !prev[playerIdx]) return prev;
                 const updated = [...prev];
-                updated[playerIdx] = updated[playerIdx].filter((_, i) => i !== cardIdx);
+                updated[playerIdx] = sortHandHighToLow(updated[playerIdx].filter((_, i) => i !== cardIdx));
                 return updated;
             });
             setSelectedSlot({ type: 'hand', playerIdx });
@@ -397,22 +401,45 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
         setError('');
         setCalculating(ready);
         if (!ready) return;
-        const worker = new Worker(new URL('../../src/lib/poker/odds.worker.js', import.meta.url));
+        const payload = { game, hands, board, dead: deadCards, iterations: 10000 };
+        const runOnMainThread = () => {
+            try {
+                setResults(calculateEquity(payload));
+                setError('');
+            } catch (err) {
+                setError(err?.message || 'Calculation failed. Change the spot to retry.');
+            } finally {
+                setCalculating(false);
+            }
+        };
+        if (typeof Worker !== 'function') {
+            runOnMainThread();
+            return;
+        }
+        let worker;
+        try {
+            worker = new Worker(new URL('../../src/lib/poker/odds.worker.js', import.meta.url));
+        } catch {
+            // Sandboxed/restricted browsers can refuse `new Worker(...)` synchronously;
+            // compute directly instead of crashing React into the root ErrorBoundary.
+            runOnMainThread();
+            return;
+        }
         worker.onmessage = ({ data }) => {
             setResults(data.results || null);
             setError(data.error || '');
             setCalculating(false);
         };
         worker.onerror = () => {
-            setError('Calculation failed. Change the spot to retry.');
-            setCalculating(false);
+            worker.terminate();
+            runOnMainThread();
         };
-        worker.postMessage({ game, hands, board, dead: deadCards, iterations: 10000 });
+        worker.postMessage(payload);
         return () => worker.terminate();
     }, [ready, game, hands, board, deadCards]);
 
     const loadPreset = useCallback((preset) => {
-        const parsed = parsePresetHands(preset.hands);
+        const parsed = parsePresetHands(preset.hands).map(sortHandHighToLow);
         setHands(parsed);
         setBoard([]);
         setDeadCards([]);
@@ -461,7 +488,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                 <main className="odds-main">
                     {/* ─── TITLE ROW ─── */}
                     {!isEmbedMode && (
-                        <BankrollImageHeader art="poker-odds" section="odds" title="Poker Odds Calculator"
+                        <BankrollImageHeader art="poker-odds" section="odds" title="Poker Odds Calculator" seal={false} className="odds-masthead"
                             helpContent={<>
                                 <p>Tap A Card Slot To Choose From The Arena Deck. Tap A Selected Card To Remove It. Equity Includes Each Player's Share Of Split Pots.</p>
                                 <button className="odds-btn" onClick={() => openPicker(selectedSlot)}>Choose Cards</button>
@@ -613,7 +640,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                                     ))}
                                 </div>
                             </section>
-                            <HubPageSummary surface="poker-tools" />
+                            <HubPageSummary page="poker-tools" />
                             <CitationBacklinkBox
                                 title="Multiway Poker Odds & Equity Calculator"
                                 canonicalUrl="https://smarter.poker/tools/poker-odds-calculator"
@@ -635,8 +662,13 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                     <div className="odds-toolbar">
                         <GameSelector game={game} onChange={changeGame} />
                         {!isEmbedMode && <nav className="odds-shortcuts" aria-label="Calculator Shortcuts">
-                            <Link href="/hub/training/equity-calculator"><ChartPie size={18} aria-hidden />Equity Calculator</Link>
-                            <Link href="/hub/training/icm-calculator"><Calculator size={18} aria-hidden />ICM Calculator</Link>
+                            {/* No viewport prefetch (2026-11-28): these two sit on screen at
+                                first paint, and next/link fetched both calculator pages with
+                                their chunks, the Equity Calculator's poker-engine brain alone
+                                121 KB, before anyone chose them. That put this page over its
+                                900 KB mobile budget. Touchstart and hover still prefetch. */}
+                            <Link href="/hub/training/equity-calculator" prefetch={false}><ChartPie size={18} aria-hidden />Equity Calculator</Link>
+                            <Link href="/hub/training/icm-calculator" prefetch={false}><Calculator size={18} aria-hidden />ICM Calculator</Link>
                         </nav>}
                     </div>
 
@@ -777,6 +809,19 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                         </button>
                     </div>
 
+                    {!isEmbedMode && (
+                        <SmarterConversionCta
+                            eyebrow="Free Smarter.Poker Account"
+                            title="Save Hand Simulations & Unlock 107 Free GTO Training Games"
+                            description="Save Multiway Equity Spots, Track Live Cash & Tournament Sessions In Bankroll Manager, And Drill GTO Scenarios Free."
+                            primaryLabel="Create Free Account"
+                            primaryHref="/auth/signup?redirect=/tools/poker-odds-calculator&src=odds-calc"
+                            secondaryLabel="Sign In"
+                            secondaryHref="/auth/login?redirect=/tools/poker-odds-calculator"
+                            highlights={['100% Free Forever', '107 GTO Drills', 'Save Hand Spots']}
+                        />
+                    )}
+
                     {/* ═══════════════════════════════════════════
                         CARD PICKER
                     ═══════════════════════════════════════════ */}
@@ -787,8 +832,8 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                         <div className="odds-suits" role="group" aria-label="Suit">
                             {SUITS.map(suit => {
                                 const Icon = SUIT_ICONS[suit];
-                                return <button key={suit} type="button" aria-label={SUIT_NAMES[suit]} title={SUIT_NAMES[suit]}
-                                    style={{ '--suit-color': SUIT_COLORS[suit] }} aria-pressed={suitFilter === suit}
+                                return <button key={suit} type="button" data-suit={suit} aria-label={SUIT_NAMES[suit]} title={SUIT_NAMES[suit]}
+                                    style={{ '--suit-color': SUIT_COLORS[suit], '--suit-accent': SUIT_ACCENTS[suit] }} aria-pressed={suitFilter === suit}
                                     onClick={() => setSuitFilter(suit)}><Icon size={23} aria-hidden /></button>;
                             })}
                         </div>
@@ -901,7 +946,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
 }
 
 /* ═══════════════════════════════════════════════
-   STYLES — Smarter.Poker Odds Calculator console
+   STYLES: Smarter.Poker Odds Calculator console
    Colours are the world's --world-* tokens (set on .odds-page from
    src/config/worldMenuNavigation.js). One 1px frame per surface; a selected
    surface changes that frame's colour, it never adds a second one.
@@ -1162,14 +1207,17 @@ const ODDS_CSS = `
 .odds-page .odds-main > .odds-actions .odds-btn:last-child,.odds-page .odds-card-dialog .odds-btn { background:linear-gradient(165deg,#236db8,#104780); border:1px solid #69abdc; color:white; }
 .odds-main > .odds-actions .odds-btn:last-child { grid-column:1/-1; }
 .odds-page .odds-add { justify-self:start; align-self:start; }
+.odds-page .odds-masthead > img { inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 48%; mask-image:none; -webkit-mask-image:none; }
+.odds-page .odds-masthead h1 { text-shadow:0 2px 6px #000000e6, 0 0 18px #020911e6; }
 .odds-page .odds-seat-name:not(.odds-seat-name--static):hover { color:#a9ddff; }
 .odds-page .odds-slot__face--empty { border-style:solid; border-color:#47647c; background:linear-gradient(155deg,#1a334a,#081421); color:#a9cbe3; }
 .odds-page .odds-slot__face--empty svg { border-radius:50%; background:#203c55; box-sizing:content-box; padding:3px; }
 .odds-page .odds-suits { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; margin:0 0 14px; }
 .odds-page .odds-suits button { position:relative; color:var(--suit-color); }
 .odds-suits svg { fill:currentColor; stroke-width:1.5; transition:transform .16s ease; }
-.odds-page .odds-suits button[aria-pressed=true] { border-color:var(--suit-color); background:linear-gradient(160deg,#26455e,#111e2e); }
-.odds-suits button[aria-pressed=true]::after { content:''; position:absolute; bottom:3px; width:20px; height:2px; background:currentColor; border-radius:2px; }
+.odds-page .odds-suits button[data-suit="spades"] svg { fill:#000000; paint-order:stroke fill; stroke:rgba(226,236,248,0.78); stroke-width:1.8; }
+.odds-page .odds-suits button[aria-pressed=true] { border-color:var(--suit-accent, var(--suit-color)); background:linear-gradient(160deg,#26455e,#111e2e); }
+.odds-suits button[aria-pressed=true]::after { content:''; position:absolute; bottom:3px; width:20px; height:2px; background:var(--suit-accent, currentColor); border-radius:2px; }
 .odds-suits button[aria-pressed=true] svg { transform:translateY(-2px) scale(1.1); }
 .odds-page .odds-card-dialog .odds-deck { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,54px),1fr)); gap:7px; align-items:start; }
 .odds-page .odds-deck .odds-pick { display:block; min-height:0; padding:0; border:0; background:white; overflow:hidden; box-shadow:0 1px 3px #0008; }

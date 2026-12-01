@@ -67,9 +67,9 @@ export default function SmartPracticeCard({ handHistory, onStartPractice }) {
 
 const styles = {
     card: {
-        background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.08), rgba(139, 92, 246, 0.06))',
+        background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.08), rgba(96, 165, 250, 0.06))',
         border: '1px solid rgba(0, 212, 255, 0.2)',
-        borderRadius: 16,
+        borderRadius: 0,
         padding: 20,
         marginBottom: 20,
     },
@@ -116,7 +116,7 @@ const styles = {
         fontSize: 18,
         fontWeight: 800,
         color: '#e2e8f0',
-        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
     },
     statLabel: {
         fontSize: 12,

@@ -34,7 +34,7 @@ export default function BigBlindDefense() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #8b5cf6, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ■ Big Blind Defense
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Defend Your BB Correctly - It's The #1 Skill Gap In Poker.</p>
@@ -51,7 +51,7 @@ export default function BigBlindDefense() {
       </div>
 
       <motion.div key={scenarioIdx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: scenario.color }}>Vs {scenario.opener}</span>
           <span style={{ padding: '4px 10px', borderRadius: 6, background: `${scenario.color}20`, fontSize: 13, fontWeight: 800, color: scenario.color }}>
@@ -61,12 +61,12 @@ export default function BigBlindDefense() {
 
         <div style={{ background: 'rgba(34,197,94,0.06)', borderLeft: '3px solid #22c55e', borderRadius: 8, padding: 10, marginBottom: 8 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>CALL</div>
-          <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'monospace' }}>{scenario.call}</div>
+          <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{scenario.call}</div>
         </div>
 
         <div style={{ background: 'rgba(239,68,68,0.06)', borderLeft: '3px solid #ef4444', borderRadius: 8, padding: 10, marginBottom: 8 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444' }}>3-BET</div>
-          <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'monospace' }}>{scenario.threebet}</div>
+          <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{scenario.threebet}</div>
         </div>
 
         <p style={{ fontSize: 13, color: '#cbd5e1', background: `${scenario.color}08`, borderRadius: 8, padding: 10 }}>

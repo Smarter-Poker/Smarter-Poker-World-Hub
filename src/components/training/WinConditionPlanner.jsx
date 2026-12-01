@@ -39,7 +39,7 @@ export default function WinConditionPlanner() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         · Win Condition Planner
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Plan HOW You'll Win Each Hand Before You Play It.</p>
@@ -56,13 +56,13 @@ export default function WinConditionPlanner() {
       </div>
 
       <motion.div key={condIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 24 }}>{cond.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: cond.color }}>{cond.condition}</span>
         </div>
 
-        <div style={{ background: `${cond.color}08`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'monospace' }}>
+        <div style={{ background: `${cond.color}08`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Typical Hands</div>
           <div style={{ fontSize: 12, color: cond.color }}>{cond.hands}</div>
         </div>
@@ -74,7 +74,7 @@ export default function WinConditionPlanner() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>Street Plan</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{cond.streets}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+          <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Key Question</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{cond.keyQ}</div>
           </div>

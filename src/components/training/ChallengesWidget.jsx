@@ -75,7 +75,7 @@ export default function ChallengesWidget({ userId }) {
                         key={challenge.id}
                         style={{
                             ...styles.challengeCard,
-                            borderColor: challenge.completed ? '#f2b84b' : '#2f4552'
+                            borderColor: challenge.completed ? '#86daff' : '#2f4552'
                         }}
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
@@ -98,7 +98,7 @@ export default function ChallengesWidget({ userId }) {
                                         ...styles.progressFill,
                                         width: `${challenge.percentage}%`,
                                         background: challenge.completed
-                                            ? 'linear-gradient(90deg, #b87e1b, #f2b84b)'
+                                            ? 'linear-gradient(90deg, #0c4ea9, #86daff)'
                                             : 'linear-gradient(90deg, #0d6a8c, #25c8ff)'
                                     }}
                                 />
@@ -107,7 +107,7 @@ export default function ChallengesWidget({ userId }) {
                         <div style={styles.challengeReward}>
                             {challenge.completed && !challenge.claimed ? (
                                 <span
-                                    style={{ ...styles.statusBadge, color: '#86daff', borderColor: 'rgba(242,184,75,0.45)' }}
+                                    style={{ ...styles.statusBadge, color: '#86daff', borderColor: 'rgba(134, 218, 255, 0.45)' }}
                                     title="Claims Reopen After Verified Challenge Settlement Is Certified"
                                 >
                                     Verified Claim Pending
@@ -152,7 +152,7 @@ const styles = {
         letterSpacing: '0.14em',
         textTransform: 'uppercase',
         color: '#86daff',
-        fontFamily: 'var(--font-orbitron), Orbitron, sans-serif'
+        fontFamily: 'var(--sd-type, var(--font-rajdhani, "Arial Narrow"), sans-serif)'
     },
     title: {
         fontSize: '18px',
@@ -201,7 +201,7 @@ const styles = {
         color: '#25c8ff',
         fontSize: '13px',
         fontWeight: 800,
-        fontFamily: 'var(--font-orbitron), Orbitron, sans-serif'
+        fontFamily: 'var(--sd-type, var(--font-rajdhani, "Arial Narrow"), sans-serif)'
     },
     challengeInfo: {
         flex: 1
@@ -219,7 +219,7 @@ const styles = {
         alignItems: 'center',
         gap: '8px',
         marginBottom: '6px',
-        fontFamily: 'ui-monospace, SFMono-Regular, monospace'
+        fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     },
     challengeType: {
         fontSize: '10px',

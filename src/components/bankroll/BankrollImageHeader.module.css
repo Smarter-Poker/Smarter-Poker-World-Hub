@@ -96,6 +96,40 @@
 .copy > button:last-child {
   margin-top: 8px;
 }
+/* Opt-in: actions on the title's row, at its end, level with the seal. */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+/* The title never shrinks under the actions; where both cannot fit on one
+   row (narrow phones), the actions wrap below it instead of covering it. */
+.titleRow > .title {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.titleRow > :not(.title) {
+  flex: 0 0 auto;
+  margin: 0 0 0 auto;
+}
+.titleRow > :not(.title):empty {
+  display: none;
+}
+/* Opt-in: no seal. The copy takes the whole width. */
+.header.header.noSeal {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Opt-in: title first, larger, with the parent line under it. */
+/* !important: a site-wide phone rule sets every h1 to 1.75rem !important;
+   this more specific rule must outrank it for the title-first header. */
+.header.titleFirst .title {
+  font-size: clamp(2.2rem, 5.4vw, 4rem) !important;
+}
+.header.titleFirst .parent {
+  margin: 6px 0 0;
+}
 @media (max-width: 600px) {
   .header.header {
     --seal-size: clamp(49px, 14vw, 75px);
@@ -111,5 +145,35 @@
   }
   .copy {
     padding-right: 49px;
+  }
+  /* Phones: the "?" (a 44px tap target) owns the top corner. Reserve top
+     clearance so the row can use the full width without ever touching "?"
+     (even if a long title or dual action wraps): seal, title and Add + stay
+     level on one line from 360px up. !important outranks the global mobile
+     h1 (1.75rem) and .bankroll-log-btn padding rules in src/index.css and
+     src/styles/worlds/bankroll.css. */
+  .header.header.actionsInline {
+    min-height: 130px;
+    padding-top: 46px;
+    padding-bottom: 16px;
+  }
+  .actionsInline .copy {
+    padding-right: 0;
+  }
+  .titleRow {
+    gap: 8px;
+  }
+  .header.actionsInline .titleRow > .title {
+    font-size: clamp(1.1rem, 5vw, 2.2rem) !important;
+    overflow-wrap: break-word;
+  }
+  .header .titleRow :is(a, button) {
+    min-width: 0;
+    padding-inline: 12px !important;
+  }
+}
+@media (max-width: 600px) {
+  .header.titleFirst .title {
+    font-size: clamp(2.05rem, 9.5vw, 2.9rem) !important;
   }
 }

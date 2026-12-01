@@ -140,7 +140,7 @@ function FrequencyDial({ score, grade, size = 100 }) {
 
     const gradeColors = {
         'A+': '#22c55e', 'A': '#4ade80', 'B+': '#86efac',
-        'B': '#fbbf24', 'C+': '#f97316', 'C': '#ef4444',
+        'B': '#86daff', 'C+': '#38bdf8', 'C': '#ef4444',
         'D': '#dc2626', 'F': '#991b1b',
     };
     const color = gradeColors[grade] || '#64748b';
@@ -173,7 +173,7 @@ function FrequencyDial({ score, grade, size = 100 }) {
             }}>
                 <div style={{
                     fontSize: size * 0.28, fontWeight: 800, color,
-                    fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 }}>
                     {grade}
                 </div>
@@ -196,7 +196,7 @@ function FrequencyComparisonBar({ action, targetPct, actualPct, deviation, devia
     const isMedium = deviation >= 8 && deviation < 15;
     const isBad = deviation >= 15;
 
-    const deviationColor = isGood ? '#22c55e' : isMedium ? '#fbbf24' : '#ef4444';
+    const deviationColor = isGood ? '#22c55e' : isMedium ? '#86daff' : '#ef4444';
 
     // Get display label for action
     const actionLabel = (action || '').length > 15
@@ -243,7 +243,7 @@ function FrequencyComparisonBar({ action, targetPct, actualPct, deviation, devia
                         background: isGood
                             ? 'rgba(34, 197, 94, 0.4)'
                             : isMedium
-                                ? 'rgba(251, 191, 36, 0.35)'
+                                ? 'rgba(134, 218, 255, 0.35)'
                                 : 'rgba(239, 68, 68, 0.35)',
                     }}
                 />
@@ -361,7 +361,7 @@ export default function FrequencyTrainer({ handHistory, compact = false }) {
         return (
             <div style={{
                 padding: 16, textAlign: 'center',
-                background: 'rgba(255,255,255,0.02)', borderRadius: 12,
+                background: 'rgba(255,255,255,0.02)', borderRadius: 0,
                 border: '1px solid rgba(255,255,255,0.06)',
             }}>
                 <div style={{ fontSize: 12, color: '#64748b', marginBottom: 4 }}>
@@ -377,7 +377,7 @@ export default function FrequencyTrainer({ handHistory, compact = false }) {
     return (
         <div style={{
             background: 'linear-gradient(135deg, rgba(15,15,30,0.95), rgba(20,20,40,0.95))',
-            borderRadius: 14, padding: compact ? 12 : 16,
+            borderRadius: 0, padding: compact ? 12 : 16,
             border: '1px solid rgba(255,255,255,0.06)',
         }}>
             {/* Header */}
@@ -388,7 +388,7 @@ export default function FrequencyTrainer({ handHistory, compact = false }) {
                 <div>
                     <div style={{
                         fontSize: 12, fontWeight: 800, color: '#e2e8f0',
-                        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                     }}>
                         FREQUENCY ADHERENCE
                     </div>

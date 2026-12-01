@@ -13,11 +13,11 @@ const {
   validateV2Matrix,
 } = require('../scripts/audit-solved-spots-warehouse.js');
 
-test('warehouse audit reads exactly 25 Training Pio family/stack contracts', () => {
+test('warehouse audit reads exactly 22 Training Pio family/stack contracts', () => {
   const contracts = parseTrainingContracts();
-  assert.equal(contracts.length, 25);
+  assert.equal(contracts.length, 22);
   assert.ok(contracts.some(({ family, stack }) => family === 'postflop_complete' && stack === 100));
-  assert.ok(contracts.some(({ family, stack }) => family === 'spin_hu_icm' && stack === 10));
+  assert.ok(contracts.some(({ family, stack }) => family === 'spin_3max_icm' && stack === 20));
   const hu100 = contracts.find(({ family, stack }) => family === 'hu_cash' && stack === 100);
   assert.deepEqual(hu100.preflopGames, ['cash-001', 'cash-008']);
   assert.equal(hu100.games.length, 20);

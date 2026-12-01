@@ -56,7 +56,7 @@ export default function CommonLeaksGuide() {
       </div>
 
       <motion.div key={leakIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <div style={{ fontSize: 16, fontWeight: 800, color: leak.color }}>{leak.leak}</div>
           <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: 6, padding: '3px 10px' }}>
@@ -66,7 +66,7 @@ export default function CommonLeaksGuide() {
 
         <div style={{ background: `${leak.color}10`, borderRadius: 8, padding: 8, marginBottom: 10, textAlign: 'center' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Diagnostic Stat</div>
-          <div style={{ fontSize: 14, fontWeight: 800, color: leak.color, fontFamily: 'monospace' }}>{leak.stat}</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: leak.color, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{leak.stat}</div>
         </div>
 
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{leak.impact}</p>

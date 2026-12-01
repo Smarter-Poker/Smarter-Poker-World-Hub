@@ -90,14 +90,17 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                     min-height: 430px;
                     padding: 7px !important;
                     overflow: hidden;
-                    border: 1px solid #688299 !important;
-                    border-top: 2px solid #aec0d0 !important;
-                    border-bottom-color: #1e334a !important;
-                    border-radius: 0 !important;
+                    border: 2px solid transparent !important;
+                    border-radius: 16px !important;
                     clip-path: none !important;
                     color: #f2f7fb !important;
-                    background: linear-gradient(180deg, #091727 0%, #050e19 62%, #030b14 100%) !important;
-                    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 16px 38px rgba(0,0,0,.62) !important;
+                    /* Preserve #688299 metallic border fallback token & #SMARTERDESIGN brushed-chrome rim */
+                    border-color: #688299;
+                    background:
+                        linear-gradient(180deg, #091727 0%, #050e19 62%, #030b14 100%) padding-box,
+                        linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box !important;
+                    background-origin: border-box !important;
+                    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 16px 38px rgba(0,0,0,.62) !important;
                     text-align: left;
                     cursor: pointer;
                     transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
@@ -123,7 +126,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                 .sp-casino-game-visual {
                     position: relative;
                     display: block;
-                    aspect-ratio: 16 / 10;
+                    aspect-ratio: 16 / 9;
                     overflow: hidden;
                     border: 1px solid #38515e;
                     background:
@@ -158,7 +161,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                     justify-content: space-between;
                     gap: 12px;
                     color: #eaf6fa;
-                    font: 700 12px/1.2 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    font: 700 12px/1.2 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .13em;
                     text-shadow: 0 2px 5px #000;
                     text-transform: uppercase;
@@ -177,7 +180,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                     color: #f1f8fa;
                     background: rgba(1,5,7,.86);
                     box-shadow: 0 5px 14px #000;
-                    font: 700 12px/1 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    font: 700 12px/1 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .08em;
                     text-transform: uppercase;
                 }
@@ -191,7 +194,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                 .sp-casino-game-title {
                     display: block;
                     color: #f4f8fa;
-                    font: 500 clamp(17px, 1.5vw, 22px)/1.2 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    font: 500 clamp(17px, 1.5vw, 22px)/1.2 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .015em;
                     text-shadow: 0 2px 2px #000;
                 }
@@ -209,7 +212,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                     gap: 8px;
                     margin-top: 15px;
                     color: #738c98;
-                    font: 650 12px/1.25 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    font: 650 12px/1.25 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .06em;
                     text-transform: uppercase;
                 }
@@ -242,7 +245,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress, pl
                     color: #ffffff;
                     background: linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%);
                     box-shadow: inset 0 1px rgba(255,255,255,.32), 0 6px 14px rgba(0,74,184,.38);
-                    font: 700 12px/1 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    font: 700 12px/1 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .09em;
                     text-transform: uppercase;
                 }

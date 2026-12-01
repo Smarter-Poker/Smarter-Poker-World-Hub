@@ -202,7 +202,7 @@ export default function TournamentTrainer() {
   };
 
   return (
-    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>
           Tournament Trainer
@@ -286,14 +286,14 @@ export default function TournamentTrainer() {
         <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 12 }}>
           <div style={{
             padding: '8px 16px', borderRadius: 8, background: 'rgba(0,0,0,0.3)',
-            color: '#f1f5f9', fontSize: 20, fontWeight: 800, fontFamily: 'monospace',
+            color: '#f1f5f9', fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
             letterSpacing: 2,
           }}>
             {scenario.hand}
           </div>
           <div>
             <span style={{
-              padding: '3px 8px', borderRadius: 4, background: 'rgba(139,92,246,0.2)',
+              padding: '3px 8px', borderRadius: 4, background: 'rgba(96, 165, 250,0.2)',
               color: '#86daff', fontSize: 12, fontWeight: 700,
             }}>
               {scenario.position}
@@ -365,7 +365,7 @@ export default function TournamentTrainer() {
           <div style={{ marginTop: 16, textAlign: 'center' }}>
             <button onClick={nextScenario} style={{
               padding: '10px 28px', borderRadius: 8, border: 'none', cursor: 'pointer',
-              background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: '#fff',
+              background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', color: '#fff',
               fontSize: 14, fontWeight: 700,
             }}>
               Next Scenario
@@ -384,7 +384,7 @@ export default function TournamentTrainer() {
             {scenario.payouts.slice(1).map((p, i) => (
               <div key={i} style={{
                 padding: '3px 8px', borderRadius: 4,
-                background: i === 0 ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.04)',
+                background: i === 0 ? 'rgba(56, 189, 248,0.15)' : 'rgba(255,255,255,0.04)',
                 color: i === 0 ? '#86daff' : '#94a3b8', fontSize: 12, fontWeight: 600,
               }}>
                 {i + 1}st: ${p}

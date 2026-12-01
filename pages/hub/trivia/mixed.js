@@ -9,10 +9,11 @@ import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
-import { getAuthUser, getSessionToken } from '../../../src/lib/authUtils';
+import { getAccessToken, getAuthUser, getSessionToken } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
+import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_MIXED } from '../../../src/config/triviaIntroArt.mjs';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
@@ -20,6 +21,10 @@ import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaD
 import DiamondEngine from '../../../src/services/DiamondEngine';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaAnswerOption from '../../../src/components/trivia/TriviaAnswerOption';
+import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
+import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
+import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
+import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
@@ -28,14 +33,18 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { getDailyDiamondsEarned } from '../../../src/lib/trivia/diamondCap';
 import { calculateDiamonds, DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
+import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
 import { createAccountOperationScope, isStaleAccountOperation } from '../../../src/lib/trivia/accountOperationScope.mjs';
 import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
 import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
 import { orderDealerChoiceQuestions, projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import usePhase9ReducedMotion from '../../../src/components/trivia/phase9/usePhase9ReducedMotion';
+import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
 const GAME_ENTRY_COST = 10; // restored with server-graded adoption - rewards pay via award_trivia_run now
 // Cap comes from triviaEngine so the lobby and the payout can never disagree.
@@ -101,7 +110,10 @@ export default function MixedModePage() {
     // Server-authoritative run: /api/trivia/session-start deals (and permutes)
     // the questions, session-answer grades each tap, session-submit caps and
     // pays - the client never receives an answer key.
-    const serverRun = useServerGradedRun('mixed', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('mixed', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     // Current question's server verdict (wasCorrect / correctDisplayIndex /
     // explanation); null until session-answer resolves, cleared on advance.
     const [verdict, setVerdict] = useState(null);
@@ -127,6 +139,8 @@ export default function MixedModePage() {
     const [categoryMastery, setCategoryMastery] = useState({});
 
     const [totalCorrect, setTotalCorrect] = useState(0);
+    const [streak, setStreak] = useState(0);
+    const [muted, setMuted] = useState(triviaAudio.isMuted());
     const [diamondsEarned, setDiamondsEarned] = useState(0);
     const [capReached, setCapReached] = useState(false);
     const [earnedTodayCap, setEarnedTodayCap] = useState(0); // diamonds earned today (for cap display)
@@ -142,7 +156,22 @@ export default function MixedModePage() {
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
     const answerOperationRef = useRef(null);
+    const streakRef = useRef(0);
+    const lastHeartbeatTickRef = useRef(null);
     const reduceMotion = usePhase9ReducedMotion();
+
+    useEffect(() => triviaAudio.onMuteChange(setMuted), []);
+
+    useEffect(() => {
+        if (gameState !== 'playing' || !timer.isTimerRunning || showResult || timer.timeLeft <= 0) {
+            lastHeartbeatTickRef.current = null;
+            return;
+        }
+        if (timer.timeLeft <= 5 && lastHeartbeatTickRef.current !== timer.timeLeft) {
+            lastHeartbeatTickRef.current = timer.timeLeft;
+            triviaAudio.clockHeartbeatTick(timer.timeLeft);
+        }
+    }, [gameState, timer.isTimerRunning, showResult, timer.timeLeft]);
 
     useEffect(() => {
         // Wait for AvatarContext to resolve — with an empty dep array this
@@ -169,6 +198,8 @@ export default function MixedModePage() {
             savePhaseRef.current = 0;
             serverResultRef.current = null;
             answersRef.current = [];
+            streakRef.current = 0;
+            setStreak(0);
             setQuestions([]);
             setCurrentQuestionIndex(0);
             setVerdict(null);
@@ -291,6 +322,10 @@ export default function MixedModePage() {
         answerOperationRef.current = answerOperation;
         setAnswerError(null);
         trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
+        if (displayIndex >= 0) {
+            triviaAudio.finalAnswerLock();
+            triggerTriviaHaptic('lock');
+        }
         try {
             const v = await serverRun.answer({ questionId: q.id, displayIndex });
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
@@ -337,10 +372,23 @@ export default function MixedModePage() {
         }));
         answersRef.current[currentQuestionIndex] = { questionId: q.id, displayIndex, wasCorrect };
         if (wasCorrect) {
+            streakRef.current += 1;
+            setStreak(streakRef.current);
             setTotalCorrect(prev => prev + 1);
             setDiamondsEarned(prev => prev + 1);
+            if (streakRef.current > 0 && streakRef.current % 5 === 0) {
+                triviaAudio.milestoneFanfare();
+                triggerTriviaHaptic('streak');
+            } else {
+                triviaAudio.dramaticRevealCorrect(streakRef.current);
+                triggerTriviaHaptic(streakRef.current >= 3 ? 'streak' : 'correct');
+            }
             busEmit.decisionCorrect(totalCorrect + 1);
         } else {
+            streakRef.current = 0;
+            setStreak(0);
+            triviaAudio.dramaticRevealWrong();
+            triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(totalCorrect);
             if (!reduceMotion) busEmit.screenShake('light');
         }
@@ -352,6 +400,8 @@ export default function MixedModePage() {
             if (currentQuestionIndex + 1 >= questions.length) {
                 finishGame();
             } else {
+                triviaAudio.questionSpotlightDeal();
+                triggerTriviaHaptic('deal');
                 setCurrentQuestionIndex(prev => prev + 1);
                 setVerdict(null);
                 trivia.reset();
@@ -411,6 +461,8 @@ export default function MixedModePage() {
 
             setQuestions(resumedQuestions);
             answersRef.current = restoredAnswers;
+            streakRef.current = 0;
+            setStreak(0);
             setCategoryStats(restoredStats);
             setTotalCorrect(projection.correctCount);
             setDiamondsEarned(projection.correctCount);
@@ -431,7 +483,7 @@ export default function MixedModePage() {
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(error)) return;
             console.warn('[Mixed] Resume failed:', error?.message || error);
-            setLoadError('Could Not Resume This Account-Scoped Run. Check Your Connection And Try Again.');
+            setLoadError(startErrorMessage(error, 'Could Not Resume This Account-Scoped Run. Check Your Connection And Try Again.'));
             setGameState('error');
         } finally {
             if (startOperationRef.current === startOperation) {
@@ -480,7 +532,7 @@ export default function MixedModePage() {
                 setGameState('ready');
                 return;
             }
-            setLoadError('Could Not Start The Game. Please Try Again In A Moment.');
+            setLoadError(startErrorMessage(e, 'Could Not Start The Game. Please Try Again In A Moment.'));
             setGameState('error');
             return;
         }
@@ -513,6 +565,8 @@ export default function MixedModePage() {
         serverResultRef.current = null;
         savePhaseRef.current = 0;
         answersRef.current = [];
+        streakRef.current = 0;
+        setStreak(0);
         setCategoryStats(emptyCategoryStats());
         timer.resetTimer();
         setGameState('playing');
@@ -646,6 +700,18 @@ export default function MixedModePage() {
     }
 
     const currentQuestion = questions[currentQuestionIndex];
+    useEffect(() => {
+        if (gameState === 'playing' && questions.length > 0) {
+            preloadTriviaDeckAhead(questions, currentQuestionIndex, 2);
+        }
+    }, [gameState, questions, currentQuestionIndex]);
+    useTriviaKeyboardControls({
+        enabled: gameState === 'playing' && Boolean(currentQuestion) && !showOutOfDiamonds,
+        optionCount: currentQuestion?.options?.length || 0,
+        canSelect: gameState === 'playing' && Boolean(currentQuestion) && selectedAnswer === null && !showResult,
+        canAdvance: false,
+        onSelectOption: gradeAnswer,
+    });
     const currentCategory = CATEGORIES.find(c => c.id === currentQuestion?.displayCategory) || CATEGORIES[0];
     const currentCategoryBay = Math.max(0, CATEGORIES.findIndex(category => category.id === currentCategory.id));
     const nextCategory = CATEGORIES[(currentCategoryBay + 1) % CATEGORIES.length];
@@ -695,6 +761,7 @@ export default function MixedModePage() {
                     description="Mixed Poker Trivia On Smarter.Poker: enter a server-verified Dealer's Choice rotation across seven poker disciplines with category breakdowns and a verified receipt."
                     canonical="/hub/trivia/mixed"
                 />
+                <HubPageSummarySchema page="trivia-mixed" />
 
                 <div
                     className="smarterdesign trivia-challenge-page trivia-challenge-page--mixed"
@@ -709,9 +776,22 @@ export default function MixedModePage() {
                             className="trivia-challenge-console"
                             eyebrow="Seven Category Challenge"
                             title="Mixed Trivia"
+                            titleAs="h1"
                             titleId="mixed-trivia-title"
                             subtitle="Every Poker Discipline"
                             pill={stateLabel}
+                            onPillClick={stateLabel === 'Resume' ? resumeServerRun : undefined}
+                            onClose={gameState === 'playing' ? () => router.push('/hub/trivia') : undefined}
+                            headerAction={(
+                                <TriviaHelpButton
+                                    ariaLabel="Mixed Trivia Help"
+                                    eyebrow="Seven Category Challenge"
+                                    title="About Mixed Trivia"
+                                    subtitle="Every Poker Discipline, Scoring And Rewards"
+                                >
+                                    <HubPageSummary page="trivia-mixed" />
+                                </TriviaHelpButton>
+                            )}
                             aria-labelledby="mixed-trivia-title"
                             primaryAction={primaryAction}
                             secondaryAction={secondaryAction}
@@ -836,7 +916,7 @@ export default function MixedModePage() {
                                         </div>
                                         <div className="trivia-challenge-stat">
                                             <dt>Time</dt>
-                                            <dd aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
+                                            <dd className={timer.timeLeft <= 5 && timer.timeLeft > 0 ? 'trivia-clock-urgent' : undefined} aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
                                         </div>
                                         <div className="trivia-challenge-stat">
                                             <dt>Daily Rewards</dt>
@@ -848,18 +928,40 @@ export default function MixedModePage() {
                                         </div>
                                     </dl>
 
-                                    <progress
-                                        className="trivia-challenge-progress"
-                                        value={currentQuestionIndex + 1}
-                                        max={Math.max(questions.length, 1)}
-                                        aria-label={`Question ${currentQuestionIndex + 1} Of ${questions.length}`}
-                                    />
-                                    <p className="trivia-challenge-progress-label">
-                                        Question {formatTriviaDisplayNumber(currentQuestionIndex + 1)} Of {formatTriviaDisplayNumber(questions.length)}
-                                    </p>
+                                    <div className="trivia-challenge-toolbar">
+                                        <button
+                                            type="button"
+                                            className="trivia-challenge-action trivia-sound-toggle"
+                                            onClick={() => triviaAudio.toggleMute()}
+                                            aria-label={muted ? 'Turn Sound On' : 'Turn Sound Off'}
+                                            aria-pressed={muted}
+                                        >
+                                            {muted ? 'Sound Off' : 'Sound On'}
+                                        </button>
+                                    </div>
+
+                                    <div className="trivia-play-topbar">
+                                        <div className="trivia-play-topbar__row">
+                                            <span className="trivia-play-topbar__count trivia-challenge-progress-label">
+                                                Question {formatTriviaDisplayNumber(currentQuestionIndex + 1)} Of {formatTriviaDisplayNumber(questions.length)}
+                                            </span>
+                                            <div className="trivia-play-topbar__badges">
+                                                <span className="trivia-play-topbar__badge">{currentCategory.name}</span>
+                                                <span className={`trivia-play-topbar__badge${timer.timeLeft <= 5 && timer.timeLeft > 0 ? ' trivia-clock-urgent' : ''}`} aria-live="off">
+                                                    {formatTriviaDisplayNumber(timer.timeLeft)}s
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <TriviaQuestionProgress
+                                            total={questions.length}
+                                            currentIndex={currentQuestionIndex}
+                                            streak={streak}
+                                            label={`Question ${currentQuestionIndex + 1} Of ${questions.length}`}
+                                        />
+                                    </div>
 
                                     <h2 id="mixed-question-title" className="trivia-challenge-question">
-                                        {toTitleCase(currentQuestion.question)}
+                                        <TriviaCardText text={currentQuestion.question} formatText={toTitleCase} structured />
                                     </h2>
 
                                     <div className="trivia-challenge-options">
@@ -869,6 +971,8 @@ export default function MixedModePage() {
                                                 key={idx}
                                                 index={idx}
                                                 option={toTitleCase(option)}
+                                                rawOption={option}
+                                                formatText={toTitleCase}
                                                 selectedAnswer={selectedAnswer}
                                                 correctIndex={verdict ? verdict.correctDisplayIndex : null}
                                                 showResult={showResult}
@@ -880,7 +984,7 @@ export default function MixedModePage() {
                                     {showResult && verdict?.explanation && (
                                         <section className="trivia-challenge-explanation" aria-labelledby="mixed-explanation-title">
                                             <h3 id="mixed-explanation-title">Why This Is Correct</h3>
-                                            <p>{verdict.explanation}</p>
+                                            <p><TriviaCardText text={verdict.explanation} formatText={toTitleCase} cardStyle="mini" /></p>
                                         </section>
                                     )}
                                     {showResult && (
@@ -1000,9 +1104,6 @@ export default function MixedModePage() {
                     </main>
                 </div>
             </>
-          {/* Server rendered: measured on production this page returned
-              only chrome to a crawler (AEO phase 3, 2026-09-17). */}
-          <HubPageSummary page="trivia-mixed" as="h1" />
         </TriviaErrorBoundary>
     );
 }

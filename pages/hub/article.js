@@ -28,6 +28,9 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import NewsletterCaptureBar from '../../src/components/news/NewsletterCaptureBar';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const ArticleReaderModal = dynamic(() => import('../../src/components/social/ArticleReaderModal'), { ssr: false });
 const FALLBACK_HERO_IMAGE = '/api/news/email-image?fallback=1&m=hero';
@@ -274,13 +277,15 @@ export async function getServerSideProps({ query = {}, res }) {
         }
 
         res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
-        return { props: { initialArticle: data, initialRelated } };
+        return { props: { initialArticle: data, initialRelated, venueStats: await getVenueStatsProps() } };
     } catch {
         return { props: { initialArticle: null, initialRelated: [] } };
     }
 }
 
-export default function ArticlePage({ initialArticle = null, initialRelated = [] }) {
+function ArticlePage({ initialArticle = null, initialRelated = [] }) {
+    // This page's room-count read (its venueStats prop, venueStatsContext).
+    const roomLabel = useRoomLabel();
     const router = useRouter();
     const id = firstQueryValue(router.query.id);
     const slug = firstQueryValue(router.query.slug);
@@ -899,6 +904,13 @@ export default function ArticlePage({ initialArticle = null, initialRelated = []
                         </div>
                     )}
 
+                    <div style={{ margin: '24px 0' }}>
+                        <SmarterAccountUnlockGate
+                            variant="editorial-wire"
+                            context="hub-article"
+                            redirectPath="/hub/news"
+                        />
+                    </div>
                     <NewsletterCaptureBar variant="inline" pathname="/hub/article" />
                 </article>
 
@@ -949,7 +961,7 @@ export default function ArticlePage({ initialArticle = null, initialRelated = []
                         </Link>
                         <Link href="/hub/poker-near-me/lobby">
                             <div className="related-card" style={{ padding: 14 }}>
-                                <span>Poker Near Me: 324+ Verified US Live Rooms</span>
+                                <span>Poker Near Me: {roomLabel} US Poker Rooms</span>
                             </div>
                         </Link>
                         <Link href="/poker-rooms/states">
@@ -1155,3 +1167,6 @@ export default function ArticlePage({ initialArticle = null, initialRelated = []
         </>
     );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(ArticlePage);

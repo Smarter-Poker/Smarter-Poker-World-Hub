@@ -15,7 +15,9 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
@@ -433,6 +435,19 @@ export default function SeasonalLivePokerCalendarPage() {
           </div>
         </section>
 
+        <div style={{ marginBottom: 24 }}>
+          <SmarterConversionCta
+            eyebrow="Free Poker Travel & Series Tracker"
+            title="Plan Your Live Poker Calendar & Track Series Results Free"
+            description="Create A Free Smarter.Poker Account To Save Upcoming Tournament Stops, Track Live Cash Rooms Along Your Route, And Log Your Bankroll."
+            primaryLabel="Create Free Account"
+            primaryHref="/auth/signup?redirect=%2Fpoker-rooms%2Fseasonal-calendar&src=seasonal-calendar"
+            secondaryLabel="Sign In"
+            secondaryHref="/auth/login?redirect=%2Fpoker-rooms%2Fseasonal-calendar"
+            highlights={['100% Free Account', 'Series Alerts', 'Bankroll Tracker']}
+          />
+        </div>
+
         {/* FAQs */}
         <section aria-label="Frequently Asked Questions" style={styles.sectionPlate}>
           <h2 style={styles.h2}>
@@ -450,11 +465,11 @@ export default function SeasonalLivePokerCalendarPage() {
 
         <GeoCitationCapsule
           title="12-Month North American & Global Live Poker Liquidity Migration Cycle"
-          claim="Aligning Live Poker Travel With Peak Regional Festival Liquidity (January South Florida/Borgata, Feb-Apr Texas/LA/cherokee, May-July Las Vegas WSOP, Aug-Oct EPT Barcelona/Florida, Dec Wynn WPT/WSOP Paradise) Boosts Recreational Field Density By 35% To 80%."
+          claim="Aligning Live Poker Travel With Peak Regional Festival Liquidity (January South Florida/Borgata, Feb-Apr Texas/LA/Cherokee, May-July Las Vegas WSOP, Aug-Oct EPT Barcelona/Florida, Dec Wynn WPT/WSOP Paradise) Boosts Recreational Field Density By 35% To 80%."
           metricLabel="Annual Migration Coverage"
           metricValue="12 Months Across 22+ Major Championship Stops"
           formulaText="Net Series EV = (Planned Buy-Ins * Expected ROI%) - (Hotel Nights * Nightly Rate + Flights + Dining Overhead)"
-          ifThenBecause="If Planning An Annual Live Tournament Or Cash Game Travel Schedule -> Then Rotate Across Regional Hubs During Their Flagship Series Windows And Book Room Blocks 60+ Days Out -> Because Recreational Liquidity Concentrates Heavily Around televised Main Events While Hotel Overhead Spikes Last-Minute."
+          ifThenBecause="If Planning An Annual Live Tournament Or Cash Game Travel Schedule -> Then Rotate Across Regional Hubs During Their Flagship Series Windows And Book Room Blocks 60+ Days Out -> Because Recreational Liquidity Concentrates Heavily Around Televised Main Events While Hotel Overhead Spikes Last-Minute."
           quoteText="Follow The Recreational Migration Wave: Grind Florida And Texas In Winter, Las Vegas In Early Summer, Barcelona In Late Summer, And Wynn Or Bahamas In December."
           quoteAuthor="Smarter.Poker Live Venue Intelligence Team"
           doi="10.5281/zenodo.24115447"
@@ -492,6 +507,15 @@ export default function SeasonalLivePokerCalendarPage() {
         />
 
         <HubPageSummary page="poker-series" path={canonicalPath} />
+
+        <div style={{ margin: '24px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context={"poker-rooms-seasonal-calendar"}
+            title={"Sync Live Tournament Series & Peak Cash Windows To Your Free Account"}
+            redirectPath={canonicalPath}
+          />
+        </div>
 
         <CitationBacklinkBox
           title="12-Month Seasonal Live Poker Migration & Tournament Liquidity Calendar"
@@ -539,9 +563,9 @@ const styles = {
   crumbSep: { color: '#475569' },
   crumbCurrent: { color: '#cbd5e1', fontWeight: 600 },
   heroPlate: {
-    background: 'linear-gradient(180deg, #0f172a 0%, #090e1a 100%)',
-    border: '1px solid #1e293b',
-    borderRadius: 12,
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '28px 26px',
     marginBottom: 24,
   },
@@ -551,7 +575,7 @@ const styles = {
     fontWeight: 800,
     letterSpacing: '0.06em',
     padding: '4px 10px',
-    borderRadius: 6,
+    borderRadius: 0,
     background: 'rgba(56, 189, 248, 0.14)',
     color: '#38bdf8',
     border: '1px solid rgba(56, 189, 248, 0.35)',
@@ -561,7 +585,7 @@ const styles = {
     fontWeight: 800,
     letterSpacing: '0.06em',
     padding: '4px 10px',
-    borderRadius: 6,
+    borderRadius: 0,
     background: 'rgba(16, 185, 129, 0.14)',
     color: '#34d399',
     border: '1px solid rgba(16, 185, 129, 0.35)',
@@ -582,7 +606,7 @@ const styles = {
   quickCrossLinks: { display: 'flex', flexWrap: 'wrap', gap: 10 },
   crossBtnCyan: {
     padding: '9px 15px',
-    borderRadius: 8,
+    borderRadius: 0,
     background: '#38bdf8',
     color: '#04131d',
     fontWeight: 700,
@@ -591,7 +615,7 @@ const styles = {
   },
   crossBtnEmerald: {
     padding: '9px 15px',
-    borderRadius: 8,
+    borderRadius: 0,
     background: '#10b981',
     color: '#04131d',
     fontWeight: 700,
@@ -600,27 +624,27 @@ const styles = {
   },
   crossBtnOutline: {
     padding: '9px 15px',
-    borderRadius: 8,
-    background: '#0f172a',
+    borderRadius: 0,
+    background: '#0d1f33',
     color: '#38bdf8',
-    border: '1px solid #334155',
+    border: '1px solid #2b4663',
     fontWeight: 700,
     fontSize: 13,
     textDecoration: 'none',
   },
   sectionPlate: {
-    background: '#0b1120',
-    border: '1px solid #1e293b',
-    borderRadius: 12,
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '24px 22px',
     marginBottom: 24,
   },
   filterPills: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 },
   pill: {
     padding: '6px 14px',
-    borderRadius: 999,
-    border: '1px solid #334155',
-    background: '#0f172a',
+    borderRadius: 0,
+    border: '1px solid #2b4663',
+    background: '#0d1f33',
     color: '#cbd5e1',
     fontSize: 13,
     fontWeight: 600,
@@ -628,7 +652,7 @@ const styles = {
   },
   pillActive: {
     padding: '6px 14px',
-    borderRadius: 999,
+    borderRadius: 0,
     border: '1px solid #38bdf8',
     background: '#38bdf8',
     color: '#04131d',
@@ -638,22 +662,22 @@ const styles = {
   },
   h2: { fontSize: 21, fontWeight: 800, color: '#f8fafc', margin: '0 0 16px 0' },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: 13.5 },
-  trHead: { borderBottom: '1px solid #1e293b', textAlign: 'left', color: '#38bdf8' },
+  trHead: { borderBottom: '1px solid #2b4663', textAlign: 'left', color: '#38bdf8' },
   th: { padding: '10px 12px', fontWeight: 700 },
-  trBody: { borderBottom: '1px solid #1e293b' },
+  trBody: { borderBottom: '1px solid #2b4663' },
   tdTitle: { padding: '12px', fontWeight: 700, color: '#f8fafc', minWidth: 110 },
   td: { padding: '12px', color: '#cbd5e1', lineHeight: 1.55 },
   tdCyan: { padding: '12px', color: '#38bdf8', fontWeight: 600, lineHeight: 1.55 },
   tdEmerald: { padding: '12px', color: '#34d399', fontWeight: 700, lineHeight: 1.55 },
   cardGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(330px, 100%), 1fr))',
     gap: 18,
   },
   card: {
-    background: '#0f172a',
-    border: '1px solid #1e293b',
-    borderRadius: 10,
+    background: '#0d1f33',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: 20,
     display: 'flex',
     flexDirection: 'column',
@@ -669,7 +693,7 @@ const styles = {
     fontSize: 11,
     fontWeight: 800,
     padding: '3px 8px',
-    borderRadius: 5,
+    borderRadius: 0,
     background: 'rgba(56, 189, 248, 0.16)',
     color: '#38bdf8',
   },
@@ -682,13 +706,13 @@ const styles = {
     color: '#cbd5e1',
     background: '#070b14',
     padding: '10px 12px',
-    borderRadius: 8,
-    border: '1px solid #1e293b',
+    borderRadius: 0,
+    border: '1px solid #2b4663',
   },
   cardCtaBtn: {
     display: 'inline-block',
     padding: '8px 14px',
-    borderRadius: 7,
+    borderRadius: 0,
     background: '#38bdf8',
     color: '#04131d',
     fontSize: 13,
@@ -697,9 +721,9 @@ const styles = {
   },
   faqList: { display: 'grid', gap: 14 },
   faqItem: {
-    background: '#0f172a',
-    border: '1px solid #1e293b',
-    borderRadius: 10,
+    background: '#0d1f33',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px 18px',
   },
   faqQ: { fontSize: 16, fontWeight: 700, color: '#f8fafc', margin: '0 0 6px 0' },

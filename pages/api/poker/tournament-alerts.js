@@ -7,6 +7,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { venueTodayIso } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -125,7 +127,7 @@ try {
                   // it read PRODUCTION data.
                   let tq = getSupabase()
                       .from('venue_daily_tournaments')
-                      .select('id, venue_id, venue_name, day_of_week, start_time, buy_in, game_type, tournament_name, guaranteed, source_url')
+                      .select('id, venue_id, venue_name, day_of_week, event_date, start_time, buy_in, game_type, tournament_name, guaranteed, source_url')
                       .eq('is_active', true)
                       .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
                       .or('is_suppressed.is.null,is_suppressed.eq.false');
@@ -142,6 +144,31 @@ try {
                       return res.status(200).json({ success: true, matches: [], prefs, degraded: true });
                   }
 
+                  // Only LISTED rooms' tournaments match an alert, and never a date
+                  // that is already over at the venue.
+                  const alertVenueIds = [...new Set(
+                      (tournaments || []).map(t => Number(t.venue_id)).filter(n => Number.isInteger(n) && n > 0)
+                  )];
+                  const listedById = new Map();
+                  for (let i = 0; i < alertVenueIds.length; i += 300) {
+                      const { data: listedRows, error: listedErr } = await applyListedRoomFilter(getSupabase()
+                          .from('poker_venues')
+                          .select('id, state, timezone'))
+                          .in('id', alertVenueIds.slice(i, i + 300));
+                      if (listedErr) {
+                          console.warn('[tournament-alerts] listed venue lookup failed:', listedErr.message);
+                          return res.status(200).json({ success: true, matches: [], prefs, degraded: true });
+                      }
+                      (listedRows || []).forEach(v => listedById.set(Number(v.id), v));
+                  }
+                  const servableTournaments = (tournaments || []).filter(t => {
+                      const listedVenue = listedById.get(Number(t.venue_id));
+                      if (!listedVenue) return false;
+                      const eventDate = String(t.event_date || '').slice(0, 10);
+                      if (!eventDate || eventDate === '1970-01-01') return true;
+                      return eventDate >= venueTodayIso(listedVenue);
+                  });
+
                   // `days` has no column on tournament_alert_preferences (it lives
                   // in the client's localStorage), so the caller may pass it as a
                   // comma-separated ?days= query param instead.
@@ -152,7 +179,7 @@ try {
                       .map(d => d.toLowerCase().trim())
                       .filter(Boolean);
 
-                  let matches = (tournaments || []).filter(t => {
+                  let matches = servableTournaments.filter(t => {
                       // Game type (stored in preferred_formats)
                       const gameTypes = prefs.game_types || [];
                       if (gameTypes.length > 0) {

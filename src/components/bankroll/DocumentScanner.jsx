@@ -1036,9 +1036,10 @@ export default function DocumentScanner({
      *
      * A z-index only competes inside its own stacking context. This scanner is
      * mounted from ReceiptScanner, which sits inside `.bankroll-modal-overlay`
-     * at z-index 9000, and that container IS a stacking context: every z-index
-     * underneath it, however large, is still resolved as "somewhere within
-     * 9000". So the global header at 10050 painted over the scanner and its
+     * (once at z-index 9000, now Z_INDEX.ABOVE_GLOBAL_HEADER),
+     * and that container IS a stacking context: every z-index underneath it,
+     * however large, is still resolved as "somewhere within" the container's
+     * level. So the global header at 10050 painted over the scanner and its
      * close button could not be clicked at all. Raising the number does not
      * fix that, and did not - measured twice on production. Escaping the
      * context does.

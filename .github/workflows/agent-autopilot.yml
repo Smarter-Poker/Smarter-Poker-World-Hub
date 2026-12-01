@@ -11,10 +11,15 @@ name: Agent Autopilot
 
 on:
   pull_request_target:
-    types: [opened, reopened, ready_for_review, synchronize]
+    # converted_to_draft and labeled are listed so a PR that goes back to
+    # draft, or is given the do-not-ship label, has any armed auto-merge taken
+    # off it by the hold-unfinished-work job below. unlabeled is listed so
+    # removing that label queues the PR normally again.
+    types: [opened, reopened, ready_for_review, synchronize, converted_to_draft, labeled, unlabeled]
 
 permissions:
   contents: read
+  packages: read
   pull-requests: write
 
 concurrency:
@@ -22,21 +27,115 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  queue-pr:
-    name: Queue this PR for protected squash merge
-    # pull_request_target can read the App secret, so same-repository branch
-    # ownership is the authorization boundary. A fork may run ordinary CI but
-    # can never mint merge authority, even when every check passes.
-    if: >-
-      github.event.pull_request.draft == false
-      && github.event.pull_request.head.repo.full_name == github.repository
+  # Unfinished work is never armed (PR #3170, 2026-11-27): a handoff bookmark
+  # was opened and squash auto-merged into production. A draft, a PR labelled
+  # do-not-ship, a bookmark/, handoff/ or wip/ branch, or a head commit marked
+  # wip, bookmark:, handoff: or [do-not-ship] is held. No credential is minted
+  # here; the verdict comes from main's own reviewed guard script.
+  classify:
+    name: Classify unfinished work
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
+    outputs:
+      hold: ${{ steps.guard.outputs.hold }}
     steps:
       - name: Checkout reviewed default-branch automation
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+
+      - name: Read the head commit and apply the unfinished-work guard
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] \
+            || { echo "::error::Invalid PR_HEAD_SHA: $PR_HEAD_SHA"; exit 1; }
+          SUBJECT=$(gh api "repos/$REPO/commits/$PR_HEAD_SHA" \
+            --jq '.commit.message | split("\n")[0]')
+          set +e
+          REASON=$(bash .github/scripts/unfinished-work-guard.sh "$BRANCH" "$SUBJECT" "$DRAFT" "$LABELS")
+          RC=$?
+          set -e
+          case "$RC" in
+            0) echo "hold=false" >> "$GITHUB_OUTPUT" ;;
+            10) echo "::notice::Holding this PR from auto-merge: $REASON"
+                echo "hold=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::unfinished-work guard failed ($RC)"; exit 1 ;;
+          esac
+
+  queue-pr:
+    name: Queue this PR for protected squash merge
+    needs: classify
+    # pull_request_target can read the App secret, so same-repository branch
+    # ownership is the authorization boundary. A fork may run ordinary CI but
+    # can never mint merge authority, even when every check passes.
+    if: >-
+      needs.classify.outputs.hold == 'false'
+      && github.event.pull_request.draft == false
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reviewed default-branch automation
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          # Full history is required so read-only `git merge-base` and
+          # `git merge-tree --write-tree` can validate the PR head against the
+          # current default branch before minting merge authority.
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@smarter-poker'
+          always-auth: true
+
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+        run: npm ci --ignore-scripts
+
+      # Close the strict:false parallel-PR merge-tree race window BEFORE minting
+      # the GitHub App token or arming auto-merge. PR code is NEVER checked out
+      # or executed here: we fetch only git objects read-only and run main's own
+      # reviewed AST/import/route/JSON validator over `git merge-tree --write-tree`.
+      - name: Verify read-only simulated merge onto default branch
+        env:
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid PR_HEAD_SHA: $PR_HEAD_SHA"
+            exit 1
+          fi
+          git fetch --no-tags origin "refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}" "$PR_HEAD_SHA"
+          node scripts/ci/check-module-parse-and-bindings.mjs \
+            --merge-only \
+            --merge-against "origin/${BASE_BRANCH}" \
+            --head FETCH_HEAD
 
       - name: Mint the GitHub App installation token
         id: app-token
@@ -64,3 +163,37 @@ jobs:
               exit 0 ;;
           esac
           bash .github/scripts/queue-pr.sh "$REPO" "$PR"
+
+  # A held PR that already has auto-merge armed (a wip commit pushed onto it,
+  # converted back to draft, or labelled do-not-ship) has it disabled, so it
+  # cannot merge on green.
+  hold-unfinished-work:
+    name: Keep unfinished work from auto-merging
+    needs: classify
+    if: >-
+      needs.classify.outputs.hold == 'true'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Mint the GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.AUTOPILOT_APP_ID }}
+          private-key: ${{ secrets.AUTOPILOT_APP_PRIVATE_KEY }}
+
+      - name: Disable auto-merge if it is armed
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          ARMED=$(gh api "repos/$REPO/pulls/$PR" --jq 'if .auto_merge then "yes" else "no" end')
+          if [ "$ARMED" = "yes" ]; then
+            gh pr merge "$PR" --repo "$REPO" --disable-auto
+            echo "Disabled auto-merge on held PR #$PR."
+          else
+            echo "PR #$PR is held and has no auto-merge armed."
+          fi

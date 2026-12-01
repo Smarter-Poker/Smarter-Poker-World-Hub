@@ -103,12 +103,14 @@ test('Pass-2 Fortress Law 2: every .tc-ink--* class referenced in Trivia UI is d
     assert.deepEqual(missing, [], `Undefined .tc-ink--* classes found: ${missing.join(', ')}`);
 });
 
-test('Pass-2 Fortress Law 3: pages/api/trivia/daily.js fails closed 503 with zero ANON_KEY or hardcoded URL fallback', () => {
+test('Pass-2 Fortress Law 3: pages/api/trivia/daily.js is a database-free 410 tombstone with zero ANON_KEY or hardcoded URL', () => {
+    // Retired 2026-11-30: nothing called it and its outer catch answered 200
+    // with invented questions. The Daily plays through /api/trivia/session-start.
     const dailySrc = read('pages/api/trivia/daily.js');
     assert.doesNotMatch(dailySrc, /NEXT_PUBLIC_SUPABASE_ANON_KEY/, 'daily.js must never fall back to NEXT_PUBLIC_SUPABASE_ANON_KEY');
     assert.doesNotMatch(dailySrc, /https:\/\/[a-z0-9-]+\.supabase\.co/i, 'daily.js must never hardcode a Supabase URL');
-    assert.match(dailySrc, /if\s*\(\s*!url\s*\|\|\s*!serviceKey\s*\)\s*\{\s*return\s+null;\s*\}/);
-    assert.match(dailySrc, /if\s*\(\s*!supabase\s*\)[\s\S]{0,160}status\(\s*503\s*\)/);
+    assert.match(dailySrc, /sendRetiredTriviaRoute\(req, res, \{/);
+    assert.doesNotMatch(dailySrc, /createClient|\.rpc\(|\.from\(|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
 test('Pass-2 Fortress Law 4: soloRunRecovery preserves answeredCount & totalQuestions and useServerGradedRun persists them', () => {
@@ -203,10 +205,13 @@ test('Pass-2 Fortress Law 7: GLOBAL zero forbidden yellow/gold/amber/orange/purp
 test('Pass-2 Fortress Law 8: Allow header is set before HTTP 405 in render-gto-panel, tournament-round-questions, and tournament-submit-round', () => {
     const checks = [
         ['pages/api/trivia/render-gto-panel.js', /res\.setHeader\(\s*['"]Allow['"]\s*,\s*['"]POST['"]\s*\)\s*;\s*return\s+res\.status\(\s*405\s*\)/],
-        ['pages/api/trivia/tournament-round-questions.js', /res\.setHeader\(\s*['"]Allow['"]\s*,\s*['"]GET,\s*POST['"]\s*\)\s*;\s*return\s+res\.status\(\s*405\s*\)/],
-        ['pages/api/trivia/tournament-submit-round.js', /res\.setHeader\(\s*['"]Allow['"]\s*,\s*['"]POST['"]\s*\)\s*;\s*return\s+res\.status\(\s*405\s*\)/],
+        // The two legacy tournament routes are retired 410 tombstones; their
+        // shared helper sets Allow from the declared methods before any 405.
+        ['src/lib/trivia/retiredRoute.mjs', /res\.setHeader\(\s*['"]Allow['"]\s*,\s*allowed\.join\(', '\)\s*\)\s*;\s*return\s+res\.status\(\s*405\s*\)/],
     ];
     for (const [rel, pattern] of checks) {
         assert.match(read(rel), pattern, `${rel} must set Allow header before returning 405`);
     }
+    assert.match(read('pages/api/trivia/tournament-round-questions.js'), /methods: \['GET', 'POST'\]/);
+    assert.match(read('pages/api/trivia/tournament-submit-round.js'), /methods: \['POST'\]/);
 });

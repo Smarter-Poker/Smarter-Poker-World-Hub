@@ -1,5 +1,5 @@
 /**
- * Poker Venues API - Serves ALL verified poker venues (uncapped)
+ * Poker Venues API - Serves ALL listed poker venues (uncapped)
  * Supports filtering, GPS-based search, and daily tournament schedule lookups
  *
  * Query params:
@@ -29,8 +29,15 @@ import { publicHomeGameSettings, publicHomeGroupsByLinkedPages } from '../../../
 import { redactPublicVenue, redactPublicVenues } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { isVenueWithinPokerMapBounds, parsePokerMapBounds } from '../../../src/lib/poker-near-me/mapBounds';
 import { applyVenueIntegrity } from '../../../src/lib/poker-near-me/venueIntegrityServer';
-import { fetchVenueDirectoryResilient } from '../../../src/lib/poker-near-me/venueDirectoryServer';
-import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, isRecurringScheduleRow, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { fetchVenueDirectoryResilient, loadListedContactReference } from '../../../src/lib/poker-near-me/venueDirectoryServer';
+import { applyListedRoomFilter, applyPublicVenueFilter, isPublicVenueRecord, NON_ROOM_VENUE_TYPES } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { PUBLIC_VENUE_SELECT, projectPublicVenueRow } from '../../../src/lib/poker-near-me/publicVenueFields.mjs';
+import { withholdBorrowedContacts } from '../../../src/lib/poker-near-me/sharedContactGuard.mjs';
+import { clubTournamentCountFilter } from '../../../src/lib/poker-near-me/clubTournamentCounts.mjs';
+import { venueCacheControl } from '../../../src/lib/poker-near-me/venueApiCache.mjs';
+import { listedRoomTotal, matchesScheduleDay, uniqueScheduleEntries } from '../../../src/lib/poker-near-me/venueListing.mjs';
+import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { describeVenueScheduleFreshness } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -710,9 +717,11 @@ export default async function handler(req, res) {
   let requestMaxResults = 1000;
   let requestViewportBounds = null;
   try {
-    // CDN cache: fresh for 120s, serve stale up to 600s
+    // CDN cache: fresh for 120s, serve stale up to 600s. The list branch
+    // narrows this below once it knows whether the answer carries Home Games
+    // (venueCacheControl, src/lib/poker-near-me/venueApiCache.mjs).
     if (req.method === 'GET') {
-      res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+      res.setHeader('Cache-Control', venueCacheControl({ req }));
     }
 
     if (!applyRateLimit(req, res, LIMITS.read)) return;
@@ -838,15 +847,24 @@ export default async function handler(req, res) {
           // Merge 'type' and 'venue_type' so both ?type=casino and ?venue_type=casino work
           const effectiveType = type || venue_type || null;
           if (!id && (!effectiveType || ['home_game', 'home_games'].includes(effectiveType))) {
-              // This response can contain a revocable Home Game projection.
-              // Keep the unrelated casino/room-only directory cache unchanged.
-              res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+              // This response can contain a revocable Home Game projection, so
+              // it is cached no longer than the public Home Games directory
+              // itself (/hub/home-games/in/[state]); the casino/room-only
+              // directory keeps its longer window. See venueApiCache.mjs.
+              res.setHeader('Cache-Control', venueCacheControl({ req, homeGames: true }));
           }
           requestMaxResults = maxResults;
           requestFilters = { id, state, city, type: effectiveType, tournaments, search, featured };
           let venues = [];
           let hasMore = false;
           let pagingSource = 'database';
+          // Real count of the rows the filters match, for `total` (see below).
+          let matchedCount = null;
+          // Every listed room's name, place, address and phone, so a page of
+          // rooms (or one venue) is checked for contact details borrowed from
+          // an unrelated venue elsewhere (sharedContactGuard.mjs). Loaded in
+          // parallel with the main read; a failed read only narrows the check.
+          const contactReferencePromise = loadListedContactReference(getSupabase()).catch(() => null);
 
           if (id) {
               const sb = getSupabase();
@@ -965,7 +983,7 @@ export default async function handler(req, res) {
                   // Numeric ID: standard lookup
                   try {
                       const { data, error } = await sb.from('poker_venues')
-                          .select('*')
+                          .select(PUBLIC_VENUE_SELECT)
                           .eq('id', numericId)
                           .maybeSingle();
 
@@ -973,7 +991,7 @@ export default async function handler(req, res) {
                           // Bug #6 Fix: reject suppressed venues even on direct ID lookup
                           if (data.canonical_venue_id != null) {
                               const { data: canonical, error: canonicalError } = await sb.from('poker_venues')
-                                  .select('*')
+                                  .select(PUBLIC_VENUE_SELECT)
                                   .eq('id', data.canonical_venue_id)
                                   .eq('is_active', true)
                                   .maybeSingle();
@@ -1087,9 +1105,9 @@ export default async function handler(req, res) {
                               .replace(/-/g, ' ');
                           // [VA1 FIX] Sanitize PostgREST-special chars from slug-derived searchName
                           const sanitizedSlugSearch = searchName.trim().slice(0, 200).replace(/[()'\",.;]/g, '');
-                          const { data } = await getSupabase()
+                          const { data } = await applyPublicVenueFilter(getSupabase()
                               .from('poker_venues')
-                              .select('*')
+                              .select(PUBLIC_VENUE_SELECT))
                               .ilike('name', `%${sanitizedSlugSearch}%`)
                               .limit(1);
                           if (data && data.length > 0) {
@@ -1102,15 +1120,20 @@ export default async function handler(req, res) {
                   }
               }
           } else {
-              // --- Venue listing: Supabase-first (live 500+ venue dataset) ---
+              // --- Venue listing: Supabase-first (the live listed-room dataset) ---
               let usedSupabase = false;
               if (req.query.listing_source !== 'snapshot') {
               try {
-                  let q = getSupabase()
+                  // An explicit public column list (publicVenueFields.mjs), never
+                  // select('*'), and the shared public-venue condition
+                  // (listedRooms.mjs): active, unsuppressed, not a retired alias,
+                  // not an unverified self-registration. Rooms additionally use
+                  // the listed-room type rule below.
+                  const wantsEventType = Boolean(effectiveType) && ['series', 'tour'].includes(effectiveType);
+                  const roomListing = !wantsEventType && !(search && !effectiveType);
+                  let q = (roomListing ? applyListedRoomFilter : applyPublicVenueFilter)(getSupabase()
                       .from('poker_venues')
-                      .select('*')
-                      .eq('is_active', true)
-                      .eq('is_suppressed', false) // Bug #1 Fix: never serve suppressed venues
+                      .select(PUBLIC_VENUE_SELECT, { count: 'exact' }))
 
                   const useBoundingBox = !!(effectiveLat && effectiveLng && effectiveRadius);
                   
@@ -1147,11 +1170,10 @@ export default async function handler(req, res) {
                       } else {
                           q = q.eq('venue_type', effectiveType);
                       }
-                  } else if (!search && !id) {
-                      // Always exclude tour/series parent entries — they are metadata containers,
-                      // not playable venues. Tour stops are served by the tour-schedule API.
-                      q = q.not('venue_type', 'in', '("tour","series")');
                   }
+                  // Tour/series parent entries are metadata containers, not
+                  // playable venues; the listed-room filter above already leaves
+                  // them (and home-game rows) out of every room listing.
                   if (tournaments === 'true') q = q.eq('has_tournaments', true);
                   if (featured === 'true') q = q.eq('is_featured', true);
                   if (search) {
@@ -1215,6 +1237,7 @@ export default async function handler(req, res) {
                   // removing it would blank out the listing entirely.
                   if (!dbErr && (offset > 0 || (dbVenues && dbVenues.length > 0))) {
                       hasMore = (dbVenues || []).length === maxResults;
+                      matchedCount = Number.isFinite(dbCount) ? dbCount : null;
                       // Exclude "Harrahs Joliet" — confirmed no poker room at this location
                       venues = (dbVenues || []).filter(v => !(v.name?.toLowerCase().includes('harrah') && v.name?.toLowerCase().includes('joliet')));
                       usedSupabase = true;
@@ -1227,6 +1250,9 @@ export default async function handler(req, res) {
               // JSON fallback if Supabase returned nothing
               if (!usedSupabase) {
                   venues = applyFilters(getJsonVenues(), { state, city, type: effectiveType, tournaments, search, featured })
+                      // The same public-venue condition as the database branch.
+                      .filter(v => isPublicVenueRecord({ is_active: true, ...v }))
+                      .filter(v => effectiveType || search || !NON_ROOM_VENUE_TYPES.includes(String(v.venue_type || '').toLowerCase()))
                       // Exclude "Harrahs Joliet" — confirmed no poker room at this location
                       .filter(v => !(v.name?.toLowerCase().includes('harrah') && v.name?.toLowerCase().includes('joliet')))
                       // Copy: everything downstream (social-page enrichment, daily_tournaments
@@ -1241,6 +1267,7 @@ export default async function handler(req, res) {
               // Supabase branch is paged (which happens in .range()).
               if (!usedSupabase) {
                   pagingSource = 'snapshot';
+                  matchedCount = venues.length;
                   hasMore = venues.length > offset + maxResults;
                   venues = venues.slice(offset, offset + maxResults);
               }
@@ -1341,8 +1368,10 @@ export default async function handler(req, res) {
                                               .from('tournaments')
                                               .select('club_id')
                                               .in('club_id', clubIds)
-                                              .in('status', ['ANNOUNCED', 'RUNNING', 'SCHEDULED'])
-                                              .gte('start_time', new Date().toISOString())
+                                              // Upcoming (ANNOUNCED/REGISTERING, start ahead) or
+                                              // in progress (LATE_REG/RUNNING/BAGGED, any start):
+                                              // clubTournamentCounts.mjs.
+                                              .or(clubTournamentCountFilter(new Date().toISOString()))
                                               .limit(500);
                                           if (tourneys) {
                                               for (const t of tourneys) {
@@ -1865,6 +1894,11 @@ export default async function handler(req, res) {
           const integrityResult = applyVenueIntegrity(venues);
           venues = integrityResult.venues;
           integritySummary = integrityResult.summary;
+          // A room never shows another room's address or phone: the value is
+          // withheld when it also sits on an unrelated venue in another city.
+          const contactGuard = withholdBorrowedContacts(venues, { reference: await contactReferencePromise });
+          venues = contactGuard.venues;
+          integritySummary = { ...integritySummary, borrowed_contact_count: contactGuard.withheld };
 
           // Map-area requests deliberately exclude rows without trustworthy
           // coordinates. Home-game coordinates have already passed through the
@@ -1877,7 +1911,9 @@ export default async function handler(req, res) {
 
           // --- Single venue by ID: attach daily tournament schedules + venue news ---
           if (id && venues.length > 0) {
-              const venue = venues[0];
+              // Projected onto the public column allow-list before anything is
+              // attached (publicVenueFields.mjs); home groups pass through.
+              const venue = projectPublicVenueRow(venues[0]);
 
               // venue_daily_tournaments / venue_news / venue_game_schedules are all
               // keyed on an int4 venue_id. For a UUID id (home groups) every one of
@@ -1911,6 +1947,7 @@ export default async function handler(req, res) {
 
               // === LIVE DB FIRST: Query Supabase venue_daily_tournaments ===
               let usedLiveData = false;
+              let freshnessRows = [];
               try {
                   const { rows: liveTourn, error: ltErr, truncated } = await readVenueTournamentRows(getSupabase(), numericVenueId);
                   venue.schedule_read_error = Boolean(ltErr || truncated);
@@ -1927,6 +1964,7 @@ export default async function handler(req, res) {
                       venue.last_scraped = safeTourn[0].last_scraped || null;
                       usedLiveData = true;
                   }
+                  if (!ltErr) freshnessRows = safeTourn;
               } catch (dbErr) {
                   venue.schedule_read_error = true;
                   console.warn('[venues] Live tournament DB query failed, using static fallback:', dbErr.message);
@@ -1941,6 +1979,10 @@ export default async function handler(req, res) {
                   venue.daily_tournaments_source = null;
                   venue.schedule_unavailable = true;
               }
+              // Same derivation as the venue page's getServerSideProps: the
+              // badge and empty state read this, not the legacy last_scraped
+              // column the collector no longer writes.
+              venue.schedule_freshness = describeVenueScheduleFreshness(venue, freshnessRows);
 
               // === VENUE NEWS from Supabase ===
               try {
@@ -2266,17 +2308,19 @@ export default async function handler(req, res) {
                               if (!byVenue[v.id]) return;
                               const tours = byVenue[v.id];
                               const matchesDay = (t, offset) => {
-                                  if (isRecurringScheduleRow(t)) return t.day_of_week?.toLowerCase() === DAYS_LOWER[(todayIdx + offset) % 7];
                                   const target = new Date(localCurrentTime);
                                   target.setDate(target.getDate() + offset);
                                   const date = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
-                                  return String(t.event_date).slice(0, 10) === date;
+                                  return matchesScheduleDay(t, { date, dayOfWeek: DAYS_LOWER[(todayIdx + offset) % 7] });
                               };
                               // Does THIS venue have any tournament today?
                               const hasToday = tours.some(t => matchesDay(t, 0));
                               if (hasToday) {
-                                  // Already has today's data — inject today_tournaments for the card
-                                  const todayTours = tours.filter(t => matchesDay(t, 0));
+                                  // Already has today's data — inject today_tournaments for the card.
+                                  // One entry per tournament: a weekly template and its dated
+                                  // projection for today are the same event (L4, 2026-11-29:
+                                  // 362 of 607 preview rows were repeats).
+                                  const todayTours = uniqueScheduleEntries(tours.filter(t => matchesDay(t, 0)));
                                   v.daily_tournaments = todayTours.map(t => ({
                                       start_time: t.start_time || null,
                                       tournament_name: t.tournament_name || null,
@@ -2289,7 +2333,7 @@ export default async function handler(req, res) {
                                   for (let i = 1; i <= 7; i++) {
                                       const nextIdx = (todayIdx + i) % 7;
                                       const nextDayStr = DAYS_LOWER[nextIdx];
-                                      const nextDayTours = tours.filter(t => matchesDay(t, i));
+                                      const nextDayTours = uniqueScheduleEntries(tours.filter(t => matchesDay(t, i)));
                                       if (nextDayTours.length > 0) {
                                           const first = nextDayTours[0];
                                           const dayLabel = nextDayStr.charAt(0).toUpperCase() + nextDayStr.slice(1);
@@ -2317,16 +2361,24 @@ export default async function handler(req, res) {
           }
 
           // --- Apply limit and return ---
-          // Only count physical playable venues in the total — series and tours are NOT counted as venues
-          const total = venues.filter(v => !['series', 'tour'].includes(v.venue_type)).length;
+          // `total` is the real number of listed rooms the filters match, not
+          // the size of this page (measured 2026-11-29: limit=200 reported 203,
+          // the page plus three merged entries, with has_more true; the default
+          // call reported 471 against the directory's 467). Merged social pages
+          // and Home Games are reported separately (total_home_groups).
+          const total = listedRoomTotal({ venues, matchedCount, offset, hasMore });
           // Honour `limit`. This used to be a bare .map() — despite the variable
           // name nothing sliced, so the social-page merge blew straight past the
           // requested limit (`?limit=5` returned hundreds of entries).
           const limited = capVenues(venues, maxResults).map(v => {
-              if (v.name) v.name = toTitleCase(v.name);
+              // poker_venues rows are projected onto the public column
+              // allow-list (publicVenueFields.mjs); merged entries are built
+              // field by field above and pass through.
+              const row = v && v._merged_social === true ? v : projectPublicVenueRow(v);
+              if (row.name) row.name = toTitleCase(row.name);
               // Internal capVenues marker — never part of the public shape.
-              if (v._merged_social !== undefined) delete v._merged_social;
-              return v;
+              if (row._merged_social !== undefined) delete row._merged_social;
+              return row;
           });
 
           // ── PHASE 19: HOME GROUP UNION ────────────────────────────────

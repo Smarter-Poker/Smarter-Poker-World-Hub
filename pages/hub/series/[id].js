@@ -9,6 +9,8 @@ import Head from 'next/head';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
 import { qualifiedScheduleZone, scheduleDateStatus } from '../../../src/lib/poker-near-me/scheduleTemporal.mjs';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import useHasMounted from '../../../src/hooks/useHasMounted';
 import {
@@ -41,6 +43,11 @@ import {
   buildSeriesFactKernel,
   buildSeriesPaaQuestions,
 } from '../../../src/lib/poker-near-me/venueAeo.mjs';
+import { seriesHeadlineFigures } from '../../../src/lib/poker-near-me/seriesHeadline.mjs';
+import {
+  buildSeriesMetaDescription,
+  buildSeriesSubEventSchema,
+} from '../../../src/lib/seo/seriesEventSchema.mjs';
 import Link from 'next/link';
 import { useState, useEffect, Fragment, useRef, useCallback } from 'react';
 import useSWR from 'swr';
@@ -48,6 +55,7 @@ import { useRouter } from 'next/router';
 import { eventBus } from '../../../src/engine/EventBus';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import PokerIdentityMark from '../../../src/components/poker-near-me/PokerIdentityMark';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { formatGameType, decodeHtml } from '../../../src/utils/pokerFormatters';
@@ -55,15 +63,15 @@ import useVenueRealtime from '../../../src/hooks/useVenueRealtime';
 
 // Tour badge color mapping
 const TOUR_COLORS = {
-  'WSOP': { bg: 'linear-gradient(135deg, #c9a227, #8b6914)', text: '#000', border: '#c9a227' },
+  'WSOP': { bg: 'linear-gradient(135deg, #0284c7, #0c4a6e)', text: '#fff', border: '#38bdf8' },
   'WPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626' },
-  'WSOPC': { bg: 'linear-gradient(135deg, #c9a227, #8b6914)', text: '#000', border: '#c9a227' },
+  'WSOPC': { bg: 'linear-gradient(135deg, #1d4ed8, #1e3a8a)', text: '#fff', border: '#60a5fa' },
   'MSPT': { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6' },
   'RGPS': { bg: 'linear-gradient(135deg, #059669, #047857)', text: '#fff', border: '#10b981' },
-  'PGT': { bg: 'linear-gradient(135deg, #7c3aed, #5b21b6)', text: '#fff', border: '#8b5cf6' },
+  'PGT': { bg: 'linear-gradient(135deg, #0f766e, #115e59)', text: '#fff', border: '#2dd4bf' },
   'EPT': { bg: 'linear-gradient(135deg, #0ea5e9, #0369a1)', text: '#fff', border: '#38bdf8' },
-  'LAPC': { bg: 'linear-gradient(135deg, #e11d48, #9f1239)', text: '#fff', border: '#fb7185' },
-  'SHRPO': { bg: 'linear-gradient(135deg, #d97706, #92400e)', text: '#fff', border: '#f59e0b' },
+  'LAPC': { bg: 'linear-gradient(135deg, #e11d48, #12709f)', text: '#fff', border: '#fb7185' },
+  'SHRPO': { bg: 'linear-gradient(135deg, #0369a1, #075985)', text: '#fff', border: '#38bdf8' },
   'default': { bg: 'linear-gradient(135deg, #374151, #1f2937)', text: '#fff', border: '#4b5563' },
 };
 
@@ -71,7 +79,7 @@ const TOUR_COLORS = {
 const SERIES_TYPE_COLORS = {
   major: { bg: '#00D4FF', text: '#000' },
   circuit: { bg: '#60a5fa', text: '#000' },
-  regional: { bg: '#a78bfa', text: '#000' },
+  regional: { bg: '#38bdf8', text: '#000' },
   'mid-major': { bg: '#4ade80', text: '#000' },
   weekly: { bg: '#94a3b8', text: '#000' },
 };
@@ -80,13 +88,13 @@ const ACTIVITY_TYPE_COLORS = {
   update: { bg: 'rgba(96, 165, 250, 0.15)', text: '#60a5fa', border: 'rgba(96, 165, 250, 0.3)' },
   announcement: { bg: 'rgba(0, 212, 255, 0.15)', text: '#00D4FF', border: 'rgba(0, 212, 255, 0.3)' },
   promotion: { bg: 'rgba(74, 222, 128, 0.15)', text: '#4ade80', border: 'rgba(74, 222, 128, 0.3)' },
-  result: { bg: 'rgba(167, 139, 250, 0.15)', text: '#a78bfa', border: 'rgba(167, 139, 250, 0.3)' },
+  result: { bg: 'rgba(56, 189, 248, 0.15)', text: '#38bdf8', border: 'rgba(56, 189, 248, 0.3)' },
 };
 
 const PODIUM_COLORS = {
   1: '#00D4FF',
   2: '#c0c0c0',
-  3: '#cd7f32',
+  3: '#3299cd',
 };
 
 function formatDateRange(startDate, endDate) {
@@ -237,7 +245,7 @@ function deriveDetailCategory(series) {
 
 function deriveDetailCategoryColor(series) {
   const cat = deriveDetailCategory(series);
-  const cats = { 'Card Room': '#8b5cf6', 'Charity': '#ec4899', 'Poker Club': '#06b6d4', 'Casino': '#f59e0b', 'Major': '#c9a227', 'Circuit': '#3b82f6', 'Mid-Major': '#4ade80' };
+  const cats = { 'Card Room': '#38bdf8', 'Charity': '#2dd4bf', 'Poker Club': '#06b6d4', 'Casino': '#60a5fa', 'Major': '#00D4FF', 'Circuit': '#3b82f6', 'Mid-Major': '#4ade80' };
   return cats[cat] || '#6b7280';
 }
 function timeAgo(dateStr) {
@@ -352,6 +360,27 @@ async function primarySeriesRouteId(series) {
   }
 }
 
+/**
+ * THE STATE DIRECTORY LINK ONLY POINTS AT A PAGE THAT EXISTS (live SEO
+ * contract, 2026-11-28). /hub/poker-near-me/in/<state> answers 404 when the
+ * directory lists no rooms in that state, so a series in Missouri linked
+ * every reader and crawler to a dead page. This asks the same directory
+ * lookup, under the same rule the state page applies, and returns the path
+ * only when that page has rooms to show. Any failure means no link.
+ */
+async function stateDirectoryPathFor(state) {
+  if (typeof state !== 'string' || !/^[A-Za-z]{2}$/.test(state.trim())) return null;
+  try {
+    const { resolveStateSlug, fetchPokerVenueLocation } = await import('../../../src/lib/poker-near-me/locationPages');
+    const resolved = resolveStateSlug(state.trim());
+    if (!resolved) return null;
+    const result = await fetchPokerVenueLocation({ state: resolved.code });
+    return result?.venues?.length ? `/hub/poker-near-me/in/${resolved.slug}` : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 export async function getServerSideProps({ params, req, res }) {
   const requestedId = String(params?.id ?? '');
   const canonicalId = canonicalSeriesRouteId(requestedId);
@@ -373,6 +402,7 @@ export async function getServerSideProps({ params, req, res }) {
   if (seoSeries) {
     const primary = await primarySeriesRouteId(seoSeries);
     if (primary && primary !== String(seoSeries.id)) seoSeries.canonicalId = primary;
+    seoSeries.stateDirectoryPath = await stateDirectoryPathFor(seoSeries.state);
   }
   if (status === 'unavailable') {
     // The API did not answer: the browser still fetches as before, but a
@@ -433,7 +463,7 @@ export async function getServerSideProps({ params, req, res }) {
  * the server HTML whether the browser data has arrived or not. A series with
  * nothing to index (missing, or no name) stays out of the index.
  */
-function SeriesHead({ series }) {
+function SeriesHead({ series, liveEvents = null }) {
   if (!isPublicSeries(series)) {
     return (
       <SEOHead
@@ -445,11 +475,37 @@ function SeriesHead({ series }) {
   }
   const geoRegion = series.state ? `US-${String(series.state).trim().toUpperCase()}` : null;
   const geoPlacename = [series.city, series.state].filter(Boolean).join(', ') || null;
+  const scheduledEvents = Array.isArray(liveEvents) && liveEvents.length > 0
+    ? liveEvents
+    : (Array.isArray(series.events) ? series.events : []);
+  const metaDescription = buildSeriesMetaDescription(series, scheduledEvents, { maxLength: 158 })
+    || seriesDescription(series);
+
+  if (Array.isArray(liveEvents) && liveEvents.length > 0 && (!Array.isArray(series.events) || series.events.length === 0)) {
+    const nodes = seriesSchema(series);
+    const subEvents = buildSeriesSubEventSchema(series, liveEvents);
+    if (subEvents.length > 0 && Array.isArray(nodes)) {
+      const eventNode = nodes.find((n) => n?.['@type'] === 'EventSeries' || n?.['@type'] === 'Event');
+      if (eventNode) eventNode.subEvent = subEvents;
+    }
+    return (
+      <SEOHead
+        title={seriesTitle(series)}
+        description={metaDescription}
+        canonical={seriesPath(series)}
+        ogImage={seriesOgImage(series) || series.logoUrl || null}
+        jsonLd={nodes}
+        geoRegion={geoRegion}
+        geoPlacename={geoPlacename}
+        markdownUrl={series?.id ? `https://smarter.poker/hub/series/${series.id}.md` : undefined}
+      />
+    );
+  }
 
   return (
     <SEOHead
       title={seriesTitle(series)}
-      description={seriesDescription(series)}
+      description={metaDescription}
       canonical={seriesPath(series)}
       ogImage={seriesOgImage(series) || series.logoUrl || null}
       jsonLd={seriesSchema(series)}
@@ -476,9 +532,9 @@ function SeriesSummary({ series }) {
   const events = Array.isArray(series.events) ? series.events : [];
   const factKernel = buildSeriesFactKernel(series, place, range);
   const paaQuestions = buildSeriesPaaQuestions(series, place, range);
-  const stateCode = typeof series.state === 'string' && /^[A-Za-z]{2}$/.test(series.state.trim())
-    ? series.state.trim().toLowerCase()
-    : null;
+  // The parent row's figures, or the ones its events publish.
+  const headline = seriesHeadlineFigures(series);
+  const stateDirectoryPath = typeof series.stateDirectoryPath === 'string' ? series.stateDirectoryPath : null;
   return (
     <section className="series-summary" aria-label="Series Summary">
       <h1>{series.name}</h1>
@@ -496,12 +552,12 @@ function SeriesSummary({ series }) {
             <dd>{range}</dd>
           </div>
         )}
-        {series.mainEventBuyin ? (
+        {headline.mainEventBuyin ? (
           <div>
             <dt>Main Event</dt>
             <dd>
-              {money(series.mainEventBuyin)} Buy-In
-              {series.mainEventGuaranteed ? ` With A ${money(series.mainEventGuaranteed)} Guarantee` : ''}
+              {money(headline.mainEventBuyin)} Buy-In
+              {headline.mainEventGuaranteed ? ` With A ${money(headline.mainEventGuaranteed)} Guarantee` : ''}
             </dd>
           </div>
         ) : null}
@@ -565,9 +621,9 @@ function SeriesSummary({ series }) {
           <a href="/hub/poker-series">Poker Series</a>, Check Upcoming Stops On{' '}
           <a href="/hub/events-calendar">Poker Events Calendar</a>, Or Find A Room Near You With{' '}
           <a href="/hub/poker-near-me/lobby">Poker Near Me</a>
-          {stateCode ? (
+          {stateDirectoryPath ? (
             <>
-              {' '}And Our <a href={`/hub/poker-near-me/in/${stateCode}`}>{series.state.toUpperCase()} Poker Rooms Directory</a>
+              {' '}And Our <a href={stateDirectoryPath}>{series.state.toUpperCase()} Poker Rooms Directory</a>
             </>
           ) : null}
           .
@@ -842,6 +898,91 @@ export default function SeriesDetailPage({ seoSeries = null }) {
 
   const googleCalUrl = series ? buildGoogleCalendarUrl(series) : null;
 
+  const handleEventRemindMe = (evt, eventObj) => {
+    if (eventObj && typeof eventObj.stopPropagation === 'function') {
+      eventObj.stopPropagation();
+    }
+    if (typeof window === 'undefined') return;
+    const eventLabel = cleanEventName(evt?.event_name) || 'Tournament Event';
+    const buyInLabel = evt?.buy_in != null ? formatMoney(evt.buy_in) : 'TBD';
+    const dateLabel = evt?.start_date ? formatEventDate(evt.start_date) : 'Date TBD';
+    const seriesLabel = series?.name ? decodeHtml(series.name) : 'This Poker Series';
+    const redirectTarget = `/hub/series/${id || series?.id || ''}`;
+    try {
+      const seriesIdSlug = String(id || series?.id || 'series')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'series';
+      const rawEventKey =
+        evt?.event_number != null && String(evt.event_number).trim() !== ''
+          ? String(evt.event_number)
+          : eventLabel;
+      const eventNumOrSlug = rawEventKey
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40) || 'event';
+      const reminderEntry = {
+        id: `series-reminder-${seriesIdSlug}-${eventNumOrSlug}`.slice(0, 80),
+        kind: 'series-reminder',
+        label: eventLabel.slice(0, 140),
+        eventDate: evt?.start_date ? String(evt.start_date).slice(0, 40) : '',
+        startDate: evt?.start_date ? String(evt.start_date).slice(0, 40) : '',
+        seriesName: seriesLabel.slice(0, 140),
+        venue: String(series?.venue_name || series?.venue || '').slice(0, 140),
+        path: redirectTarget,
+        toolSlug: 'series-event-reminder',
+        toolName: 'Tournament Event Reminder',
+        summaryText: `${eventLabel} (${buyInLabel} · ${dateLabel}) At ${seriesLabel}`.slice(0, 320),
+        url: redirectTarget,
+        savedAt: new Date().toISOString(),
+      };
+      const rawSaved = window.localStorage?.getItem('sp_saved_spots_v1');
+      const parsedSaved = rawSaved ? JSON.parse(rawSaved) : [];
+      const existingSaved = Array.isArray(parsedSaved) ? parsedSaved : [];
+      const nextSaved = [
+        reminderEntry,
+        ...existingSaved.filter((item) => item && item.id !== reminderEntry.id),
+      ].slice(0, 25);
+      window.localStorage?.setItem('sp_saved_spots_v1', JSON.stringify(nextSaved));
+    } catch (_) {
+      /* ignore storage restrictions */
+    }
+    try {
+      window.dispatchEvent(
+        new CustomEvent('sp:seo-tool-engaged', {
+          detail: {
+            tool: 'series-event-reminder',
+            eventName: eventLabel,
+            buyIn: buyInLabel,
+            date: dateLabel,
+          },
+        }),
+      );
+      window.dispatchEvent(
+        new CustomEvent('sp:open-quick-signup', {
+          detail: {
+            unlockKey: 'series-alerts-event-reminder',
+            source: 'series-event-row-reminder',
+            redirectPath: redirectTarget,
+            eyebrow: 'Free Tournament Event Alert',
+            title: `Remind Me: ${eventLabel}`,
+            subtitle: `Get Free Start-Time & Registration Alerts For ${eventLabel} (${buyInLabel} Buy-In · ${dateLabel}) At ${seriesLabel}.`,
+            benefits: [
+              '100% Free Tournament Start-Time & Late-Reg Reminders',
+              'Bookmark Series Schedules & Track Live Buy-Ins',
+              'Sync Poker Bankroll Sessions & Venue Waitlists Free',
+            ],
+          },
+        }),
+      );
+    } catch (_) {
+      /* non-blocking */
+    }
+  };
+
   const handleShare = async () => {
     const url = window.location.href;
     const setMsg = (msg) => {
@@ -921,7 +1062,9 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
         <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
           <div className="error-container" style={{ textAlign: 'center', padding: '80px 20px' }}>
-            <div style={{ fontSize: 64, marginBottom: 16 }}>🎴</div>
+            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }} aria-hidden="true">
+              <PokerNearMeConsoleIcon name="info" className="series-glyph" />
+            </div>
             <h2 className="error-title" style={{ fontSize: 24, color: '#fff', marginBottom: 8 }}>Series Not Found</h2>
             <p className="error-text" style={{ color: 'rgba(148,163,184,0.7)', marginBottom: 32, maxWidth: 400, margin: '0 auto 32px' }}>
               {(error && error.message) || 'This tournament series could not be found. It may have ended or been removed.'}
@@ -929,13 +1072,13 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
               <button
                 onClick={() => router.push('/hub/poker-series')}
-                style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #d4a853, #b8860b)', color: '#000', border: 'none', borderRadius: 20, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#ffffff', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
               >
                 Browse All Series
               </button>
               <button
                 onClick={() => router.back()}
-                style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 20, fontWeight: 600, fontSize: 14, cursor: 'pointer' }}
+                style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 0, fontWeight: 600, fontSize: 14, cursor: 'pointer' }}
               >
                 Go Back
               </button>
@@ -998,6 +1141,11 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   };
 
   const events = sortConfig.key ? sortEvents(rawEvents, sortConfig) : rawEvents;
+  // Headline figures read the parent row first and its cleaned events second,
+  // so a series whose row lacks a main event buy-in still states the one its
+  // schedule publishes.
+  const headlineSeries = { ...series, events: rawEvents };
+  const headline = seriesHeadlineFigures(headlineSeries);
 
   return (
     <>
@@ -1010,6 +1158,9 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         }}
       />
       <PokerNearMeFamilyNav />
+      <div className="smarterdesign pnm-sd-top">
+        <PnmImageHeader route="series" title="Poker Series" heading="p" />
+      </div>
 
       <HamburgerMenu
           isOpen={menuOpen}
@@ -1094,7 +1245,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             <button
               className="action-btn calendar-btn"
               onClick={handleDownloadIcs}
-              title="Add to iCal / Outlook Calendar (.ics)"
+              title="Add To Apple / Outlook Calendar (ICS)"
             >
               <PokerNearMeConsoleIcon name="calendar" className="action-btn__glyph" />
               Add To Calendar
@@ -1105,7 +1256,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="action-btn google-cal-btn"
-                title="Add to Google Calendar"
+                title="Add To Google Calendar"
               >
                 Google Cal
               </a>
@@ -1118,15 +1269,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             padding: '12px 14px',
             background: 'rgba(0, 212, 255, 0.04)',
             border: '1px solid rgba(0, 212, 255, 0.15)',
-            borderRadius: '8px',
+            borderRadius: 0,
             fontSize: '13px',
             lineHeight: '1.5',
             color: '#cbd5e1'
           }}>
-            <strong style={{ color: '#00D4FF', display: 'block', marginBottom: '4px', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <strong style={{ color: '#38bdf8', display: 'block', marginBottom: '4px', fontSize: '12px', letterSpacing: '0.5px' }}>
               Series Overview
             </strong>
-            <p style={{ margin: 0 }}>{buildSeriesFactKernel(series, venueName, formatDateRange(series.start_date, series.end_date))}</p>
+            <p style={{ margin: 0 }}>{buildSeriesFactKernel(headlineSeries, venueName, formatDateRange(series.start_date, series.end_date))}</p>
           </div>
         </PokerNearMePanelShell>
 
@@ -1139,7 +1290,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             </div>
             <div className="stat-card">
               <dt className="stat-label">Main Event Buy-In</dt>
-              <dd className="stat-value gold">{series.main_event_buyin ? formatMoney(series.main_event_buyin) : 'TBD'}</dd>
+              <dd className="stat-value">{headline.mainEventBuyin ? formatMoney(headline.mainEventBuyin) : 'Not Announced'}</dd>
             </div>
             <div className="stat-card">
               <dt className="stat-label">Total Events</dt>
@@ -1152,26 +1303,27 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               return minBuy ? (
                 <div className="stat-card">
                   <dt className="stat-label">Buy-In Range</dt>
-                  <dd className="stat-value gold">{formatMoney(minBuy)} - {formatMoney(maxBuy)}</dd>
+                  <dd className="stat-value">{formatMoney(minBuy)} - {formatMoney(maxBuy)}</dd>
                 </div>
               ) : null;
             })()}
             {(() => {
-              const totalGtd = events.reduce((sum, e) => sum + (Number(e.guarantee) || 0), 0);
-              const seriesGtd = series.total_guaranteed || totalGtd;
+              // Flights of one event share one guarantee; the naive sum
+              // counted Day 1A and Day 1B's $300K twice.
+              const seriesGtd = Number(series.total_guaranteed) > 0 ? Number(series.total_guaranteed) : headline.eventGuaranteed;
               return seriesGtd ? (
                 <div className="stat-card">
                   <dt className="stat-label">Total Guaranteed</dt>
-                  <dd className="stat-value gold">{formatMoney(seriesGtd)}</dd>
+                  <dd className="stat-value">{formatMoney(seriesGtd)}</dd>
                 </div>
               ) : null;
             })()}
-            {series.main_event_guaranteed && (
+            {headline.mainEventGuaranteed ? (
               <div className="stat-card">
                 <dt className="stat-label">Main Event GTD</dt>
-                <dd className="stat-value gold">{formatMoney(series.main_event_guaranteed)}</dd>
+                <dd className="stat-value">{formatMoney(headline.mainEventGuaranteed)}</dd>
               </div>
-            )}
+            ) : null}
             <div className="stat-card">
               <dt className="stat-label">Series Type</dt>
               <dd className="stat-value">
@@ -1182,16 +1334,35 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           </dl>
         </PokerNearMePanelShell>
 
+        <div style={{ margin: '18px 0', display: 'grid', gap: 18 }}>
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context={`series-${String(id || 'detail')}`}
+            title={`Track ${series?.name || 'This Poker Series'} Events, Buy-Ins & Alerts Free`}
+            redirectPath={`/hub/series/${id || ''}`}
+          />
+          <SmarterConversionCta
+            eyebrow="Free Tournament Series Companion"
+            title="Save This Series Schedule & Track Live Buy-Ins Free"
+            description="Create A Free Smarter.Poker Account To Bookmark Events, Sync Tournament Schedules, And Track Your Live Poker Bankroll."
+            primaryLabel="Create Free Account"
+            primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/series/${id || ''}`)}&src=series`}
+            secondaryLabel="Sign In"
+            secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/series/${id || ''}`)}`}
+            highlights={['100% Free Account', 'Schedule Alerts', 'Bankroll Tracker']}
+          />
+        </div>
+
         {/* Conversational People Also Ask (AEO FAQ Section) */}
         {series && (
           <PokerNearMePanelShell className="section-card series-paa-section" bodyClassName="section-card__body" aria-label="Frequently Asked Questions">
             <h2 className="section-title">Frequently Asked Questions</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>
-              {buildSeriesPaaQuestions(series, venueName, formatDateRange(series.start_date, series.end_date)).map((item, qIdx) => (
+              {buildSeriesPaaQuestions(headlineSeries, venueName, formatDateRange(series.start_date, series.end_date)).map((item, qIdx) => (
                 <details key={qIdx} style={{
                   background: 'rgba(255, 255, 255, 0.03)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '8px',
+                  borderRadius: 0,
                   padding: '12px 14px',
                   color: '#e2e8f0'
                 }}>
@@ -1282,7 +1453,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           </h2>
 
           {events.length > 0 ? (
-            <div className="events-table-wrap">
+            <div className="events-table-wrap" style={{ overflowX: 'auto' }}>
               <table className="events-table" aria-label="Official Tournament Event Schedule">
                 <caption className="sr-only">
                   Official Tournament Event Schedule For {series.name || 'Poker Series'}
@@ -1297,6 +1468,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                     <th scope="col">Game</th>
                     <th scope="col">Stack</th>
                     <th scope="col">Format</th>
+                    <th scope="col">Alert</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1306,6 +1478,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                     const evtBaseKey = (evt.event_number != null && evt.event_number !== '') ? evt.event_number : i + 1;
                     const evtKey = `${evtBaseKey}-${(evt.event_name || '').slice(0, 20) || i}-${i}`;
                     var isExpanded = expandedEvent === evtKey;
+                    const rowEventLabel = cleanEventName(evt.event_name) || 'TBD';
                     return (
                       <Fragment key={'evt-' + evtKey}>
                         <tr
@@ -1314,7 +1487,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                         >
                           <td className="event-num">{evt.event_number != null && evt.event_number !== '' ? evt.event_number : i + 1}</td>
                           <td className="event-name">
-                            {cleanEventName(evt.event_name) || 'TBD'}
+                            {rowEventLabel}
                             <span className="expand-indicator">{isExpanded ? '\u25B2' : '\u25BC'}</span>
                           </td>
                           <td className="event-date">
@@ -1328,10 +1501,21 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                           <td className="event-game">{evt.game_type ? formatGameType(evt.game_type) : '--'}</td>
                           <td className="event-stack">{evt.starting_stack ? Number(evt.starting_stack).toLocaleString() : '--'}</td>
                           <td className="event-format">{evt.format || '--'}</td>
+                          <td className="event-remind">
+                            <button
+                              type="button"
+                              className="event-remind-btn"
+                              data-testid={`series-event-remind-btn-${i}`}
+                              aria-label={`Set Free Reminder For ${rowEventLabel}`}
+                              onClick={(eventObj) => handleEventRemindMe(evt, eventObj)}
+                            >
+                              Remind Me
+                            </button>
+                          </td>
                         </tr>
                         {isExpanded && (
                           <tr className="event-detail-row">
-                            <td colSpan="8">
+                            <td colSpan="9">
                               <div className="event-detail-content">
                                 <div className="event-detail-grid">
                                   {evt.event_name && (
@@ -1447,7 +1631,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           {leaderboard.length > 0 && (
             <div className="leaderboard-section">
               <h3 className="subsection-title">Leaderboard</h3>
-              <div className="leaderboard-table-wrap">
+              <div className="leaderboard-table-wrap" style={{ overflowX: 'auto' }}>
                 <table className="leaderboard-table">
                   <thead>
                     <tr>
@@ -1579,7 +1763,7 @@ const styles = `
     background: radial-gradient(ellipse at 20% 50%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
                 radial-gradient(ellipse at 80% 20%, rgba(0, 212, 255, 0.06) 0%, transparent 50%),
                 linear-gradient(180deg, #030712 0%, #0f172a 100%);
-    padding: 80px 16px 60px;
+    padding: 20px 16px 60px;
     font-family: 'Rajdhani', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     color: #e2e8f0;
   }
@@ -1599,12 +1783,16 @@ const styles = `
     gap: 0;
   }
   .breadcrumb-item {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    min-height: 44px;
     font-size: 13px;
     font-weight: 500;
   }
   .breadcrumb-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     color: #94a3b8;
     text-decoration: none;
     transition: color 0.2s;
@@ -1613,8 +1801,10 @@ const styles = `
     color: #00D4FF;
   }
   .breadcrumb-sep {
+    display: inline-flex;
+    align-items: center;
     margin: 0 8px;
-    color: #475569;
+    color: #9fbacc;
   }
   .breadcrumb-current {
     color: #00D4FF;
@@ -1669,7 +1859,6 @@ const styles = `
     font-weight: 800;
     letter-spacing: 0.16em;
     text-shadow: 0 0 6px rgba(49,168,255,0.55), 0 1px 2px rgba(0,0,0,0.85);
-    text-transform: uppercase;
   }
 
   body.world-poker-near-me .series-header .type-badge,
@@ -1686,7 +1875,6 @@ const styles = `
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.12em;
-    text-transform: uppercase;
   }
 
 
@@ -1716,22 +1904,28 @@ const styles = `
     justify-content: center;
     gap: 8px;
     padding: 0 20px !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center / 100% 100% no-repeat !important;
-    box-shadow: none !important;
     color: #e4e7ec !important;
     cursor: pointer;
     font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.1em;
     text-shadow: 0 1px 0 #050607, 0 2px 4px rgba(0,0,0,0.85);
-    text-transform: uppercase;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #f2f7ff !important;
   }
   body.world-poker-near-me .series-header .action-btn.follow-btn {
-    background-image: url('/images/pnm-console/painted-controls-v1/button-primary.png') !important;
     color: #f4f7fb !important;
     text-shadow: 0 0 8px rgba(140,210,255,0.85), 0 2px 4px rgba(0,0,0,0.7);
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch !important;
+    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
   }
   body.world-poker-near-me .series-header .action-btn:active {
     filter: brightness(1.2);
@@ -1782,7 +1976,7 @@ const styles = `
     min-width: 20px;
     height: 20px;
     padding: 0 6px;
-    border-radius: 10px;
+    border-radius: 0;
     background: rgba(0, 212, 255, 0.2);
     font-size:12px;
     font-weight: 700;
@@ -1816,8 +2010,7 @@ const styles = `
   .stat-label {
     font-size: 12px;
     font-weight: 600;
-    color: #64748b;
-    text-transform: uppercase;
+    color: #9fbacc;
     letter-spacing: 0.5px;
     margin-bottom: 6px;
   }
@@ -1894,7 +2087,7 @@ const styles = `
     color: #94a3b8;
     background: rgba(148, 163, 184, 0.1);
     padding: 4px 10px;
-    border-radius: 12px;
+    border-radius: 0;
   }
 
   /* Venue Info */
@@ -1914,7 +2107,7 @@ const styles = `
   .venue-label {
     font-size: 13px;
     font-weight: 600;
-    color: #64748b;
+    color: #9fbacc;
     min-width: 72px;
     flex-shrink: 0;
   }
@@ -1963,7 +2156,7 @@ const styles = `
     color: #00D4FF;
     background: rgba(0, 212, 255, 0.08);
     padding: 6px 12px;
-    border-radius: 6px;
+    border-radius: 0;
     border: 1px solid rgba(0, 212, 255, 0.2);
   }
   .venue-link-primary:hover {
@@ -1977,7 +2170,7 @@ const styles = `
   }
 
   .venue-link.external:hover {
-    color: #e8c370;
+    color: #70c0e8;
   }
 
   /* Events Table */
@@ -1998,8 +2191,7 @@ const styles = `
     text-align: left;
     font-size:12px;
     font-weight: 700;
-    color: #64748b;
-    text-transform: uppercase;
+    color: #9fbacc;
     letter-spacing: 0.5px;
     padding: 10px 12px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -2022,7 +2214,7 @@ const styles = `
   }
 
   .event-num {
-    color: #64748b;
+    color: #9fbacc;
     font-weight: 600;
     font-size: 13px;
     width: 40px;
@@ -2072,6 +2264,34 @@ const styles = `
     white-space: nowrap;
   }
 
+  .event-remind {
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .event-remind-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 96px;
+    padding: 8px 12px;
+    border-radius: 0;
+    border: 1px solid #38bdf8;
+    background: linear-gradient(180deg, #1d4ed8 0%, #10328c 100%);
+    color: #f2f7ff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .event-remind-btn:focus-visible {
+    outline: 2px solid #86daff;
+    outline-offset: 2px;
+  }
+
   .event-row-clickable {
     cursor: pointer;
     user-select: none;
@@ -2089,7 +2309,7 @@ const styles = `
   .expand-indicator {
     margin-left: 8px;
     font-size:12px;
-    color: #64748b;
+    color: #9fbacc;
     vertical-align: middle;
   }
   .event-detail-row td {
@@ -2099,7 +2319,7 @@ const styles = `
   .event-detail-content {
     background: rgba(15, 23, 42, 0.6);
     border: 1px solid rgba(0, 212, 255, 0.15);
-    border-radius: 10px;
+    border-radius: 0;
     padding: 16px 20px;
   }
   .event-detail-grid {
@@ -2118,8 +2338,7 @@ const styles = `
   .detail-label {
     font-size:12px;
     font-weight: 700;
-    color: #64748b;
-    text-transform: uppercase;
+    color: #9fbacc;
     letter-spacing: 0.5px;
   }
   .detail-value {
@@ -2132,7 +2351,7 @@ const styles = `
     font-weight: 700;
   }
   .detail-late-reg {
-    color: #fbbf24;
+    color: #38bdf8;
     font-weight: 600;
   }
 
@@ -2140,7 +2359,7 @@ const styles = `
   .no-events {
     text-align: center;
     padding: 40px 20px;
-    color: #64748b;
+    color: #9fbacc;
   }
 
   .no-events svg {
@@ -2158,7 +2377,7 @@ const styles = `
     margin-top: 8px !important;
     font-size: 13px !important;
     font-weight: 400 !important;
-    color: #64748b !important;
+    color: #9fbacc !important;
   }
 
   /* Leaderboard Section */
@@ -2192,8 +2411,7 @@ const styles = `
     text-align: left;
     font-size:12px;
     font-weight: 700;
-    color: #64748b;
-    text-transform: uppercase;
+    color: #9fbacc;
     letter-spacing: 0.5px;
     padding: 10px 12px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -2301,9 +2519,8 @@ const styles = `
   .ind-result-label {
     font-size:12px;
     font-weight: 600;
-    text-transform: uppercase;
     letter-spacing: 0.3px;
-    color: #64748b;
+    color: #9fbacc;
   }
 
   .ind-result-winner {
@@ -2356,7 +2573,7 @@ const styles = `
     display: inline-flex;
     align-items: center;
     padding: 3px 10px;
-    border-radius: 20px;
+    border-radius: 0;
     border: 1px solid;
     font-size:12px;
     font-weight: 600;
@@ -2365,7 +2582,7 @@ const styles = `
 
   .activity-time {
     font-size: 12px;
-    color: #64748b;
+    color: #9fbacc;
     font-weight: 500;
     white-space: nowrap;
   }
@@ -2415,7 +2632,7 @@ const styles = `
   margin: 0;
 }
 .series-summary a {
-  color: #d4a853;
+  color: #38bdf8;
 }
 .series-summary-schedule-heading {
   font-size: 16px;
@@ -2438,7 +2655,7 @@ const styles = `
   gap: 2px;
   padding: 11px 13px;
   border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 10px;
+  border-radius: 0;
   background: rgba(30, 41, 59, 0.42);
 }
 .sss-name { font-size: 13.5px; font-weight: 700; color: #f1f5f9; line-height: 1.35; }
@@ -2501,7 +2718,7 @@ const styles = `
     padding: 12px 24px;
     background: rgba(0, 212, 255, 0.12);
     border: 1px solid rgba(0, 212, 255, 0.3);
-    border-radius: 10px;
+    border-radius: 0;
     color: #00D4FF;
     text-decoration: none;
     font-size: 14px;
@@ -2517,7 +2734,7 @@ const styles = `
   /* Responsive */
   @media (max-width: 768px) {
     .series-page {
-      padding: 70px 12px 40px;
+      padding: 12px 12px 40px;
     }
 
     .series-header {
@@ -2569,7 +2786,7 @@ const styles = `
       gap: 8px;
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 12px;
+      border-radius: 0;
       position: relative;
     }
     .events-table tbody td {
@@ -2581,7 +2798,7 @@ const styles = `
       font-size: 12px;
       background: rgba(255,255,255,0.1);
       padding: 2px 8px;
-      border-radius: 12px;
+      border-radius: 0;
       color: #cbd5e1;
     }
     .event-name {
@@ -2612,10 +2829,18 @@ const styles = `
     .event-gtd::before {
       content: 'GTD ';
       font-size:12px;
-      color: #64748b;
+      color: #9fbacc;
     }
     .event-game, .event-stack, .event-format {
       display: none; /* Keep mobile view clean, they can click to expand */
+    }
+    .event-remind {
+      flex: 1 1 100%;
+      margin-top: 8px;
+      text-align: left;
+    }
+    .event-remind-btn {
+      width: 100%;
     }
     .event-detail-row td {
       padding: 0 0 16px !important;

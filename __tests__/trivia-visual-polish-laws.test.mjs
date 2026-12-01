@@ -47,7 +47,7 @@ test('PvP top Elo strip renders exact integer Elo with zero K truncation and glo
     assert.match(pvpCss, /\.trivia-pvp-elo-badge\s*\{/);
 });
 
-test('Lobby uses singular 1 Diamond grammar, exact live All count, spaced tab labels, and scroll-fade hint', () => {
+test('Lobby uses singular Diamond grammar and reports visible games and server-owned availability counts', () => {
     const briefing = read('src/components/trivia/competitive/CompetitiveLobbyBriefing.jsx');
     const lobby = read('src/components/trivia/TriviaLobby.jsx');
 
@@ -57,9 +57,10 @@ test('Lobby uses singular 1 Diamond grammar, exact live All count, spaced tab la
     assert.doesNotMatch(briefing, /formatMetric\(featuredTournament\?\.rakePerEntry,\s*' Diamonds'\)/);
 
     assert.match(lobby, /cost === 1 \? 'Diamond' : 'Diamonds'/);
-    assert.match(lobby, /filter\.id === 'all'\s*\?\s*MODE_CARDS\.filter/);
-    assert.match(lobby, /<span>\{printTitle\(filter\.label\)\}<\/span>\s*\{' '\}\s*<span className="mode-filter__count"/);
-    assert.match(lobby, /mask-image:\s*linear-gradient\(to right/);
+    assert.match(lobby, /filteredModes\.filter\(\(mode\) => availabilityFor\(mode\.id\)\.enabled\)\.length/);
+    assert.match(lobby, /maintenanceModeCount = filteredModes\.length - liveModeCount/);
+    assert.match(lobby, /\{filteredModes\.length\} \{filteredModes\.length === 1 \? 'Game' : 'Games'\}/);
+    assert.match(lobby, /\{liveModeCount\} Live\. \{maintenanceModeCount\} In Maintenance\./);
 });
 
 test('Study SRS tabs have uniform row height, spaced label/count, and reduced-motion guard', () => {
@@ -71,22 +72,26 @@ test('Study SRS tabs have uniform row height, spaced label/count, and reduced-mo
     assert.match(study, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });
 
-test('Settled results deduplicate Share/Review buttons and raise Settlement Receipt UUID/hash contrast', () => {
+test('Settled results deduplicate Share/Review buttons and render metallic 3D summary card with zero visible UUIDs/hashes', () => {
     const result = read('src/components/trivia/TriviaResult.jsx');
     const receipt = read('src/components/trivia/phase9/Phase9SettlementReceipt.jsx');
-    const consoleCss = read('src/styles/worlds/trivia-console.css');
+    const summaryCard = read('src/components/trivia/TriviaResultSummaryCard.jsx');
 
     assert.match(result, /Share Result Card/);
     assert.doesNotMatch(result, /Share Score Card/);
     assert.doesNotMatch(result, />Review Questions</);
     assert.match(result, /Back To Lobby/);
 
+    assert.match(receipt, /<TriviaResultSummaryCard\b/);
     assert.match(receipt, /Share Result Card/);
     assert.match(receipt, /Review Answers/);
     assert.doesNotMatch(receipt, /Share Score Card/);
-    assert.match(receipt, /className="tc-ink--white" data-preserve-case="true"\{?\}?|>\{sessionId\}</);
-    assert.match(consoleCss, /\.phase9-settlement__rows dd\s*\{[\s\S]{0,120}#f2f7ff/);
-    assert.match(consoleCss, /\.phase9-settlement__transactions small\s*\{[\s\S]{0,120}#bdd0e2/);
+    assert.doesNotMatch(receipt, /Settlement Receipt|Settlement Reference|Score Record|Settlement Request|Result Hash/);
+    assert.match(receipt, /sessionId=\{sessionId\}/);
+    assert.match(receipt, /resultHash=\{receipt\?\.resultHash\}/);
+    assert.match(summaryCard, /data-trivia-summary-card="metallic-3d"/);
+    assert.match(summaryCard, /data-session-id=\{sessionId \|\| undefined\}/);
+    assert.match(summaryCard, /data-result-hash=\{resultHash \|\| undefined\}/);
 });
 
 test('Animations use composited transform/opacity, PrizeWheel has will-change: transform, and reduced-motion is honored', () => {
@@ -129,6 +134,8 @@ test('Zero forbidden warm/purple colors across owned Trivia visual polish files'
         'src/components/trivia/TriviaResult.jsx',
         'src/components/trivia/phase9/Phase9SettlementReceipt.jsx',
         'src/components/trivia/TriviaLobby.jsx',
+        'src/components/trivia/TriviaLobby.module.css',
+        'src/config/triviaLobbyPresentation.mjs',
         'src/components/trivia/competitive/CompetitiveLobbyBriefing.jsx',
         'pages/hub/trivia/study.js',
         'src/components/trivia/PrizeWheel.module.css',

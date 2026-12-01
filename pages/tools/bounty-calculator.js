@@ -14,6 +14,9 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
@@ -207,7 +210,7 @@ export default function BountyCalculatorPage({
           gap: 20,
           marginBottom: 36,
         }}>
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 12, padding: 24 }}>
+          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
             <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
               1. Tournament &amp; Bounty Inputs
             </h2>
@@ -223,7 +226,7 @@ export default function BountyCalculatorPage({
                 step="1000"
                 value={startingStack}
                 onChange={(e) => setStartingStack(Number(e.target.value))}
-                style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 8, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
+                style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
               />
             </div>
 
@@ -238,7 +241,7 @@ export default function BountyCalculatorPage({
                   min="1"
                   value={startBounty}
                   onChange={(e) => setStartBounty(Number(e.target.value))}
-                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 8, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
+                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
                 />
               </div>
               <div>
@@ -251,7 +254,7 @@ export default function BountyCalculatorPage({
                   min="0"
                   value={targetBounty}
                   onChange={(e) => setTargetBounty(Number(e.target.value))}
-                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 8, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
+                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
                 />
               </div>
             </div>
@@ -268,7 +271,7 @@ export default function BountyCalculatorPage({
                   step="500"
                   value={potChips}
                   onChange={(e) => setPotChips(Number(e.target.value))}
-                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 8, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
+                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
                 />
               </div>
               <div>
@@ -282,25 +285,43 @@ export default function BountyCalculatorPage({
                   step="500"
                   value={callChips}
                   onChange={(e) => setCallChips(Number(e.target.value))}
-                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 8, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
+                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
                 />
               </div>
             </div>
           </div>
 
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 12, padding: 24 }}>
+          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
             <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
               2. Bounty Power &amp; Adjusted Equity Output
             </h2>
             <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9, color: '#cbd5e1', fontSize: 15 }}>
               <li><strong>Bounty Chip Equivalent:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>+{metrics.bountyChipEquivalent} Chips</span> ({metrics.bountyMultiplier}x Starting Bounty)</li>
               <li><strong>Bounty-Adjusted Required Equity:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{metrics.bountyAdjustedReqEquity}%</span> (When Covering Opponent)</li>
-              <li><strong>Standard Non-Bounty Equity Needed:</strong> <span style={{ color: '#f59e0b', fontWeight: 700 }}>{metrics.standardReqEquity}%</span> (If Covered By Opponent)</li>
+              <li><strong>Standard Non-Bounty Equity Needed:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.standardReqEquity}%</span> (If Covered By Opponent)</li>
               <li><strong>Bounty Equity Discount:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>-{metrics.equityDiscount}%</span> Less Equity Required To Call</li>
               <li><strong>Effective Bounty Pot Odds Ratio:</strong> {metrics.effectivePotOddsRatio} : 1</li>
             </ul>
           </div>
         </section>
+
+        <div style={{ marginBottom: 32 }}>
+          <SmarterCalculatorSaveBar
+            toolSlug="bounty-calculator"
+            toolName="PKO & Mystery Bounty Calculator"
+            eyebrow="Free Bounty Cloud Sync"
+            title="Save This PKO & Mystery Bounty Spot Free"
+            description="Sync Bounty Chip Equivalents, Calling Equity Discounts & MTT Knockout Spots To Your Free Account."
+            ctaLabel="Save Bounty Spot Free"
+            summaryText={`Target Bounty $${metrics.safeTargetBounty} (${metrics.bountyMultiplier}x): +${metrics.bountyChipEquivalent} Chips, Adjusted Req Equity ${metrics.bountyAdjustedReqEquity}%`}
+            redirectPath={canonicalPath}
+          />
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context="tools-bounty-calculator"
+            redirectPath={canonicalPath}
+          />
+        </div>
 
         {/* Reference Table 1: PKO Bounty Power Conversions */}
         <section style={{ marginBottom: 36 }}>
@@ -308,7 +329,7 @@ export default function BountyCalculatorPage({
             PKO Bounty Power Chip Conversion Chart (20,000 Starting Stack)
           </h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
                 Progressive Knockout Bounty Power Multipliers And Chip Equivalents Across Tournament Stages
               </caption>
@@ -328,7 +349,7 @@ export default function BountyCalculatorPage({
                     <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.bountyRatio}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.bountyPowerPct}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.chipValue20k}</td>
-                    <td style={{ padding: '10px 14px', color: '#f59e0b', fontWeight: 700 }}>{row.equityDiscount}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.equityDiscount}</td>
                   </tr>
                 ))}
               </tbody>
@@ -342,7 +363,7 @@ export default function BountyCalculatorPage({
             Mystery Bounty Envelope Valuation &amp; Strategy Adjustments
           </h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
                 Expected Mystery Envelope Values And Strategic Range Adjustments Based On Remaining Jackpot Prizes
               </caption>
@@ -361,7 +382,7 @@ export default function BountyCalculatorPage({
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{m.scenario}</td>
                     <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{m.avgEnvelope}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{m.chipEquivPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#f59e0b', fontWeight: 700 }}>{m.callAdjustment}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{m.callAdjustment}</td>
                     <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{m.strategyNote}</td>
                   </tr>
                 ))}
@@ -371,31 +392,42 @@ export default function BountyCalculatorPage({
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 12, border: '1px solid #1e293b' }}>
+        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
           <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
             Related Smarter.Poker Calculators &amp; Strategy Guides
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#0284c7', color: '#fff', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Multiway Equity Calculator
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Tournament ICM Calculator
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               13x13 GTO Preflop Ranges
             </Link>
-            <Link href="/learn/hands" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/hands" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               169 Starting Hand Guides
             </Link>
           </div>
         </section>
+
+        <SmarterConversionCta
+          compact
+          eyebrow="Free Smarter.Poker Account"
+          title="Save PKO & Mystery Bounty Spots & Drill ICM Free"
+          description="Bookmark Bounty Equity Adjustments, Track MTT Results, And Practice 107 Free GTO Training Games."
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/tools/bounty-calculator&src=bounty-calc"
+          secondaryLabel="Sign In"
+          secondaryHref="/auth/login?redirect=/tools/bounty-calculator"
+        />
 
         <FaqSection faqs={BOUNTY_CALCULATOR_FAQS} />
 

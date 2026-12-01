@@ -95,11 +95,11 @@ function HeadsUpTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Heads-Up Trainer</h3>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(255,255,255,0.6)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={showRanges} onChange={e => setShowRanges(e.target.checked)} style={{ accentColor: '#eab308' }} />
+            <input type="checkbox" checked={showRanges} onChange={e => setShowRanges(e.target.checked)} style={{ accentColor: '#86daff' }} />
             Show Ranges
           </label>
         </div>
@@ -109,17 +109,17 @@ function HeadsUpTrainer() {
           {HU_SCENARIOS.map(s => (
             <button key={s.id} onClick={() => setSelectedId(s.id)} style={{
               padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedId === s.id ? '#eab308' : 'rgba(255,255,255,0.06)',
+              background: selectedId === s.id ? '#86daff' : 'rgba(255,255,255,0.06)',
               color: selectedId === s.id ? '#000' : 'rgba(255,255,255,0.7)', border: 'none',
             }}>{s.name}</button>
           ))}
         </div>
 
         {/* Scenario Header */}
-        <div style={{ padding: 14, background: 'rgba(234,179,8,0.06)', borderRadius: 10, border: '1px solid rgba(234,179,8,0.15)', marginBottom: 16 }}>
+        <div style={{ padding: 14, background: 'rgba(134, 218, 255, 0.06)', borderRadius: 10, border: '1px solid rgba(134, 218, 255, 0.15)', marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span style={{ fontSize: 15, fontWeight: 700, color: '#86daff' }}>{scenario.name}</span>
-            <span style={{ fontSize: 12, padding: '3px 10px', borderRadius: 4, background: 'rgba(234,179,8,0.15)', color: '#eab308' }}>{scenario.position}</span>
+            <span style={{ fontSize: 12, padding: '3px 10px', borderRadius: 4, background: 'rgba(134, 218, 255, 0.15)', color: '#86daff' }}>{scenario.position}</span>
           </div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>{scenario.description}</div>
         </div>
@@ -144,7 +144,7 @@ function HeadsUpTrainer() {
             {scenario.keyAdjustments.map((adj, i) => (
               <div key={i} style={{
                 padding: '8px 12px', background: 'rgba(255,255,255,0.03)', borderRadius: 6,
-                borderLeft: '3px solid rgba(234,179,8,0.4)',
+                borderLeft: '3px solid rgba(134, 218, 255, 0.4)',
                 fontSize: 12, color: 'rgba(255,255,255,0.8)',
               }}>{adj}</div>
             ))}
@@ -157,19 +157,19 @@ function HeadsUpTrainer() {
             {scenario.raiseSample && (
               <div style={{ padding: 10, background: 'rgba(16,185,129,0.06)', borderRadius: 8, border: '1px solid rgba(16,185,129,0.12)' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#10b981', marginBottom: 4 }}>Raise Range</div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontFamily: 'monospace', wordBreak: 'break-all' }}>{scenario.raiseSample}</div>
+                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', wordBreak: 'break-all' }}>{scenario.raiseSample}</div>
               </div>
             )}
             {scenario.callSample && (
               <div style={{ padding: 10, background: 'rgba(59,130,246,0.06)', borderRadius: 8, border: '1px solid rgba(59,130,246,0.12)' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6', marginBottom: 4 }}>Call Range</div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontFamily: 'monospace', wordBreak: 'break-all' }}>{scenario.callSample}</div>
+                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', wordBreak: 'break-all' }}>{scenario.callSample}</div>
               </div>
             )}
             {scenario.limpSample && (
-              <div style={{ padding: 10, background: 'rgba(245,158,11,0.06)', borderRadius: 8, border: '1px solid rgba(245,158,11,0.12)' }}>
+              <div style={{ padding: 10, background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, border: '1px solid rgba(56, 189, 248, 0.12)' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Limp Range</div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontFamily: 'monospace', wordBreak: 'break-all' }}>{scenario.limpSample}</div>
+                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', wordBreak: 'break-all' }}>{scenario.limpSample}</div>
               </div>
             )}
           </div>

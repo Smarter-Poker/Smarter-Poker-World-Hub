@@ -6,6 +6,7 @@
  */
 
 import { supabase } from '../supabase';
+import { fetchAllRows } from './ledgerReport.mjs';
 
 export interface CalendarEvent {
     id: string;
@@ -28,16 +29,22 @@ export interface NewCalendarEvent {
     alert_enabled?: boolean;
 }
 
-/** Fetch all calendar events for a user */
+/**
+ * Fetch all calendar events for a user, a page at a time. Oldest first, so a
+ * single read capped at PostgREST's 1,000 rows dropped the newest events,
+ * the upcoming ones the calendar is for.
+ */
 export async function fetchCalendarEvents(userId: string): Promise<CalendarEvent[]> {
-    const { data, error } = await supabase
-        .from('dealer_calendar_events')
-        .select('*')
-        .eq('user_id', userId)
-        .order('event_date', { ascending: true });
-
-    if (error) throw new Error(error.message);
-    return data || [];
+    try {
+        return await fetchAllRows(() => supabase
+            .from('dealer_calendar_events')
+            .select('*')
+            .eq('user_id', userId)
+            .order('event_date', { ascending: true })
+            .order('id', { ascending: true }));
+    } catch (error: any) {
+        throw new Error(error?.message || 'Could not read calendar events');
+    }
 }
 
 /** Create a new calendar event */
@@ -62,46 +69,17 @@ export async function createCalendarEvent(
     return data;
 }
 
-/** Update an existing calendar event */
-export async function updateCalendarEvent(
-    eventId: string,
-    updates: Partial<NewCalendarEvent>
-): Promise<void> {
-    const { error } = await supabase
-        .from('dealer_calendar_events')
-        .update(updates)
-        .eq('id', eventId);
-
-    if (error) throw new Error(error.message);
-}
-
 /** Delete a calendar event */
 export async function deleteCalendarEvent(eventId: string): Promise<void> {
-    const { error } = await supabase
-        .from('dealer_calendar_events')
-        .delete()
-        .eq('id', eventId);
-
-    if (error) throw new Error(error.message);
-}
-
-/** Get events for a specific month */
-export async function fetchEventsForMonth(
-    userId: string,
-    year: number,
-    month: number // 1-indexed
-): Promise<CalendarEvent[]> {
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const endDate = new Date(year, month, 0).toISOString().split('T')[0]; // last day of month
-
+    // Row security turns a delete it does not allow into "0 rows, no error".
+    // Reading the deleted id back is what tells "Event deleted" from nothing
+    // having happened.
     const { data, error } = await supabase
         .from('dealer_calendar_events')
-        .select('*')
-        .eq('user_id', userId)
-        .gte('event_date', startDate)
-        .lte('event_date', endDate)
-        .order('event_date', { ascending: true });
+        .delete()
+        .eq('id', eventId)
+        .select('id');
 
     if (error) throw new Error(error.message);
-    return data || [];
+    if (!data || data.length === 0) throw new Error('This Calendar Event Could Not Be Deleted.');
 }

@@ -30,7 +30,7 @@ export default function ButtonPlayGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Button Play Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>The BTN Prints Money - Here's How To Maximize Every Orbit.</p>
@@ -47,7 +47,7 @@ export default function ButtonPlayGuide() {
       </div>
 
       <motion.div key={sectionIdx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 28 }}>{section.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: section.color }}>{section.title}</span>
@@ -56,7 +56,7 @@ export default function ButtonPlayGuide() {
 
         <div style={{ background: `${section.color}08`, borderRadius: 8, padding: 10, marginBottom: 8, borderLeft: `3px solid ${section.color}` }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: section.color }}>HANDS</div>
-          <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'monospace' }}>{section.hands}</div>
+          <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{section.hands}</div>
         </div>
 
         <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 10 }}>

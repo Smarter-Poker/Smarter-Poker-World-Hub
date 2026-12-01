@@ -34,6 +34,7 @@ function failingSupabase(message = 'JWT issued at future') {
     neq() { return query; },
     is() { return query; },
     not() { return query; },
+    or() { return query; },
     ilike() { return query; },
     textSearch() { return query; },
     order() { return query; },
@@ -73,8 +74,10 @@ test('checked-in fallback directory retains safe PokerAtlas identity keys', asyn
   const snapshot = JSON.parse(await source('data/poker-venue-directory-snapshot.json'));
   const bellagio = snapshot.venues.find((row) => row.name === 'Bellagio Poker Room');
   const borgata = snapshot.venues.find((row) => row.name === 'Borgata Hotel Casino');
-  assert.equal(bellagio?.pokeratlas_slug, 'bellagio-poker-room-las-vegas');
-  assert.equal(borgata?.pokeratlas_slug, 'borgata-hotel-casino-atlantic-city');
+  // These are the real room URLs retained by the refreshed public directory,
+  // not slugs synthesized from the display names.
+  assert.equal(bellagio?.pokeratlas_slug, 'bellagio-las-vegas');
+  assert.equal(borgata?.pokeratlas_slug, 'borgata-atlantic-city');
 });
 
 test('location holds stay searchable but never enter a bounded map result', () => {
@@ -125,6 +128,7 @@ test('an unexpected empty live projection uses snapshot rows without inventing e
     neq() { return emptyQuery; },
     is() { return emptyQuery; },
     not() { return emptyQuery; },
+    or() { return emptyQuery; },
     ilike() { return emptyQuery; },
     textSearch() { return emptyQuery; },
     order() { return emptyQuery; },

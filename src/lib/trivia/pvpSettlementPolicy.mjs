@@ -5,12 +5,14 @@
  * exact debit all agree. These helpers return stable error codes so API routes
  * can fail closed without exposing database details.
  */
+import { UUID_SHAPE_RE } from './uuidShape.mjs';
 export const PVP_ALLOWED_STAKES = Object.freeze([10, 25, 50, 100]);
 export const PVP_QUESTION_COUNT = 20;
 export const PVP_MATCH_JOIN_WINDOW_MS = 30 * 60 * 1000;
 export const PVP_SETTLEABLE_STATUSES = Object.freeze(['active', 'settling', 'complete']);
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Any 8-4-4-4-12 hex id: see uuidShape.mjs for why the strict RFC-4122 shape is wrong here.
+const UUID_RE = UUID_SHAPE_RE;
 
 export function isPvpUuid(value) {
     return typeof value === 'string' && UUID_RE.test(value);

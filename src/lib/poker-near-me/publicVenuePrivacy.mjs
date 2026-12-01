@@ -16,10 +16,16 @@
  * 2. A self-registered listing that has not been verified is not a confirmed
  *    business, so its street address, ZIP, phone and coordinates stay private
  *    until it is verified. City and state remain, so it is still findable.
- *    Verified venues keep their business address and phone.
+ *    Venues with a verified record keep their business address and phone.
  *
- * __tests__/public-venue-privacy.test.mjs holds both rules in place.
+ * 3. A phone is published only when it is a valid ten-digit NANP number
+ *    (src/lib/poker-near-me/phoneNumbers.mjs). "8907300127" sat on two rooms
+ *    and every "Call" button for them dialled a number that cannot exist.
+ *
+ * __tests__/public-venue-privacy.test.mjs holds these rules in place.
  */
+
+import { publicPhone } from './phoneNumbers.mjs';
 
 export const OPERATOR_PRIVATE_FIELDS = Object.freeze(['email', 'claimed_by', 'primary_contact_id']);
 export const UNVERIFIED_LOCATION_FIELDS = Object.freeze(['address', 'zip', 'phone', 'latitude', 'longitude', 'lat', 'lng']);
@@ -27,7 +33,8 @@ export const UNVERIFIED_LOCATION_FIELDS = Object.freeze(['address', 'zip', 'phon
 // poker_venues.data_quality holds 'scraped_verified', 'canonical' or
 // 'unverified' (2026-11-11). Only the first two count as verified; anything
 // else, including a missing value, is treated as unverified.
-const VERIFIED_QUALITIES = new Set(['scraped_verified', 'canonical']);
+export const VERIFIED_VENUE_QUALITIES = Object.freeze(['scraped_verified', 'canonical']);
+const VERIFIED_QUALITIES = new Set(VERIFIED_VENUE_QUALITIES);
 
 export function isUnverifiedSelfRegistration(venue) {
   return Boolean(venue)
@@ -40,6 +47,7 @@ export function redactPublicVenue(venue) {
   if (!venue || typeof venue !== 'object' || Array.isArray(venue)) return venue;
   const out = { ...venue };
   for (const field of OPERATOR_PRIVATE_FIELDS) delete out[field];
+  if ('phone' in out) out.phone = publicPhone(out.phone);
   if (isUnverifiedSelfRegistration(venue)) {
     for (const field of UNVERIFIED_LOCATION_FIELDS) {
       if (field in out) out[field] = null;

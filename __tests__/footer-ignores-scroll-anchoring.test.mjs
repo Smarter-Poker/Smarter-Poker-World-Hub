@@ -33,6 +33,7 @@ const lucideNames = SOURCE.match(/import \{([^}]+)\} from 'lucide-react'/)[1]
 const Stub = () => null;
 const stubs = {
   react: React,
+  'next/head': Stub,
   'next/link': Stub,
   'next/router': { useRouter: () => ({ asPath: '/', pathname: '/', events: { on() {}, off() {} } }) },
   'lucide-react': Object.fromEntries(lucideNames.map((name) => [name, Stub])),
@@ -114,19 +115,21 @@ function mount(startY = 0) {
   assert.equal(typeof listener, 'function', 'the hook must install its scroll listener');
 }
 
-beforeEach(() => {
-  frames.length = 0;
-  contentHeight = 6000;
-  scrollY = 0;
-  listener = null;
-});
-
-afterEach(() => {
-  act(() => root?.unmount());
-  root = null;
-});
-
 describe('a scroll the page made to keep its place is not travel', () => {
+  // Inside the describe: top-level hooks would run around every test in the
+  // _test-guards-exist bundle, not just this file's.
+  beforeEach(() => {
+    frames.length = 0;
+    contentHeight = 6000;
+    scrollY = 0;
+    listener = null;
+  });
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+  });
+
   it('stays up when a card above the viewport shrinks and is restored', () => {
     mount();
     page(3000);

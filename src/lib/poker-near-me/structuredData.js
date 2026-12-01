@@ -1,5 +1,11 @@
 const SITE_ORIGIN = 'https://smarter.poker';
 import { resolveTournamentWikidataLinks } from '../seo/wikidataRegistry.mjs';
+import { hostedVenueImageUrl } from './hostedVenueImage.mjs';
+import {
+  DEFAULT_EVENT_IMAGE,
+  deriveEventEndDate,
+  deriveOfferValidFrom,
+} from '../seo/eventSchemaHelpers.mjs';
 
 function absoluteUrl(value) {
   const url = String(value || '');
@@ -108,7 +114,9 @@ export function buildLocationDirectorySchema({
           '@type': 'SportsActivityLocation',
           name: venue.name,
           url,
-          image: venue.cover_photo_url || venue.profile_photo_url || undefined,
+          // Only an image we serve (hostedVenueImage.mjs): 163 third-party
+          // URLs, 19 of them broken, were published here until 2026-11-30.
+          image: hostedVenueImageUrl(venue) || undefined,
           address: venue.city || venue.state ? {
             '@type': 'PostalAddress',
             addressLocality: venue.city || undefined,
@@ -223,7 +231,7 @@ function formatIsoTournamentStartDate(tournament) {
 export function buildDailyTournamentSchema(tournaments = [], generatedAt, options = {}) {
   const canonical = options.canonical || `${SITE_ORIGIN}/hub/daily-tournaments`;
   const pageName = options.pageName || 'Daily Poker Tournaments';
-  const pageDescription = options.pageDescription || 'Browse recurring daily poker tournament schedules from verified poker venues and home games.';
+  const pageDescription = options.pageDescription || 'Browse recurring daily poker tournament schedules from listed poker venues and home games.';
   // Google requires startDate and location for Event rich results, and a row
   // the page shows without a date or a venue supports neither. Such a row is
   // left out of the markup entirely rather than published with invented
@@ -246,20 +254,43 @@ export function buildDailyTournamentSchema(tournaments = [], generatedAt, option
         : canonical;
 
     const startDate = formatIsoTournamentStartDate(tournament);
+    const endDate = deriveEventEndDate(startDate);
     const sameAsLinks = resolveTournamentWikidataLinks(tournament);
+    const eventName = tournament.tournament_name || 'Daily Poker Tournament';
+    const hostName = String(tournament.venue_name || 'Smarter.Poker').trim();
+    const cityState = [tournament.city, tournament.state].filter(Boolean).join(', ');
+    const buyInNumber = tournament.buy_in != null ? (Number(tournament.buy_in) || 0) : null;
+    const buyInPhrase = buyInNumber != null && buyInNumber > 0 ? ` ($${buyInNumber.toLocaleString('en-US')} Buy-In)` : '';
+    const eventDescription = `${eventName}${buyInPhrase} At ${hostName}${cityState ? ` In ${cityState}` : ''}. Live Tournament Start Time, Buy-In, And Venue Details On Smarter.Poker.`;
+    const eventImage = tournament.logo_url && /^https?:\/\//i.test(String(tournament.logo_url))
+      ? String(tournament.logo_url)
+      : DEFAULT_EVENT_IMAGE;
 
     return {
       '@type': 'ListItem',
       position: index + 1,
       item: {
         '@type': 'SportsEvent',
-        name: tournament.tournament_name || 'Daily poker tournament',
+        name: eventName,
+        description: eventDescription,
+        image: eventImage,
         url: venueUrl,
         ...(sameAsLinks.length > 0 ? { sameAs: sameAsLinks } : {}),
         startDate,
+        endDate,
         eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
         eventStatus: 'https://schema.org/EventScheduled',
         sport: 'Poker',
+        organizer: {
+          '@type': 'Organization',
+          name: hostName,
+          url: venueUrl,
+        },
+        performer: {
+          '@type': 'Organization',
+          name: hostName,
+          url: venueUrl,
+        },
         location: {
           '@type': 'SportsActivityLocation',
           name: tournament.venue_name,
@@ -275,6 +306,7 @@ export function buildDailyTournamentSchema(tournaments = [], generatedAt, option
           price: Number(tournament.buy_in) || 0,
           priceCurrency: 'USD',
           availability: 'https://schema.org/InStock',
+          validFrom: deriveOfferValidFrom(startDate),
           url: venueUrl,
         } : undefined,
       },

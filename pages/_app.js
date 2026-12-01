@@ -21,13 +21,12 @@ import '../src/styles/worlds/social-hub.css';
 import '../src/styles/worlds/training.css';
 import '../src/styles/worlds/marketplace.css';
 import '../src/styles/worlds/news.css';
-import '../src/styles/worlds/video-library.css';
 import '../src/styles/worlds/poker-near-me.css';
 import '../src/styles/worlds/poker-near-me-lobby.css';
-import '../src/styles/worlds/memory-games.css';
 import '../src/styles/worlds/personal-assistant.css';
 import '../src/styles/worlds/bankroll.css';
 import '../styles/smarterdesign.css';
+import '../src/styles/worlds/preflop-smarterdesign.css';
 import '../src/styles/worlds/training-lobby-arena.css';
 import '../src/styles/tutorial.css';
 import '../src/styles/worlds/trivia.css';
@@ -56,6 +55,7 @@ import '../src/styles/worlds/poker-near-me-console-tools.css';
 import '../src/styles/worlds/poker-near-me-console-pods.css';
 import '../src/styles/worlds/poker-near-me-console-menu.css';
 import '../src/styles/worlds/poker-near-me-home-games-directory.css';
+import '../src/styles/worlds/poker-near-me-smarterdesign.css';
 import '../src/styles/single-field-focus.css';
 import '../src/components/magazine/magazine-print.css';
 import { installSingleFieldFocus } from '../src/lib/singleFieldFocus.mjs';
@@ -161,6 +161,15 @@ import { isOperatorConsoleRoute } from '../src/components/admin/operatorConsoleR
 import ServiceWorkerUpdater from '../src/components/ui/ServiceWorkerUpdater';
 import PageErrorBoundary from '../src/components/ui/PageErrorBoundary';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
+import {
+  GlobalHeaderSlot,
+  GlobalHeaderSlotContext,
+  createGlobalHeaderStore,
+} from '../src/components/ui/UniversalHeader';
+import GuestConversionBar from '../src/components/seo/GuestConversionBar';
+import SmarterQuickSignupSheet from '../src/components/seo/SmarterQuickSignupSheet';
+import SmarterEngagedConversionPrompt from '../src/components/seo/SmarterEngagedConversionPrompt';
+import SmarterUnlockedWelcomeBanner from '../src/components/seo/SmarterUnlockedWelcomeBanner';
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
 import ActivePokerSeatLink from '../src/components/ui/ActivePokerSeatLink';
@@ -293,7 +302,6 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/admin/autofix',
   '/hub/admin/daily-content',
   '/hub/admin/diamond-liability',
-  '/hub/commander',
   '/hub/email-preferences',
   '/hub/godmode',
   '/hub/gto-trainer',
@@ -908,6 +916,27 @@ function PresenceHeartbeat() {
   return null;
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// JARVIS MOUNTS ON FIRST OPEN (2026-11-27)
+//
+// next/dynamic kept JarvisPanel out of the _app chunk, but it was rendered
+// unconditionally, so its chunk (~33 KB compressed) was still fetched on
+// every page right after hydration, counted against every route's mobile JS
+// budget (e2e/mobile-budget.spec.ts). JarvisPanel returns null while closed
+// and does no work then (its only effect starts a conversation when isOpen
+// turns true), so it mounts on the first open and STAYS mounted - closing and
+// reopening keeps the conversation exactly as before. (GlobalPiPManager no
+// longer imports LiveStreamService, #3259, so it stays rendered as it is.)
+// ═══════════════════════════════════════════════════════════════════════════
+function DeferredJarvisPanel({ isOpen, onClose }) {
+  const [opened, setOpened] = useState(isOpen);
+  useEffect(() => {
+    if (isOpen) setOpened(true);
+  }, [isOpen]);
+  if (!opened && !isOpen) return null;
+  return <JarvisPanel isOpen={isOpen} onClose={onClose} />;
+}
+
 // ═════════════════════════════════════════════════════════════════════════════
 // MARKETPLACE ROUTES THAT OWN THEIR FOOTER
 // ═════════════════════════════════════════════════════════════════════════════
@@ -941,6 +970,8 @@ const MessengerDockHost = dynamic(() => import('../src/components/messenger/Mess
 
 export default function App({ Component, pageProps }) {
   useEffect(() => installSingleFieldFocus(document), []);
+  // One global header store per app instance (per request on the server).
+  const [globalHeaderStore] = useState(createGlobalHeaderStore);
   const router = useRouter();
   const { isOpen: isJarvisOpen, onClose: onJarvisClose } = useJarvis();
   const isCommander = router.asPath.startsWith('/commander');
@@ -969,6 +1000,10 @@ export default function App({ Component, pageProps }) {
   // training library has consistent navigation without duplicating headers.
   const trainingPageOwnsHeader = TRAINING_ROUTES_WITH_HEADER.has(router.pathname);
   const hubPageNeedsHeader = HUB_ROUTES_WITHOUT_SHARED_HEADER.has(router.pathname);
+  // A page may declare `Page.getLayout = (page) => <Shell>{page}</Shell>` so
+  // that every state it renders (loading, not-found, error, content) sits in
+  // the same frame. Club Commander player pages use it for CommanderPageShell.
+  const renderWithPageLayout = typeof Component.getLayout === 'function' ? Component.getLayout : (page) => page;
   // `/hub/club-arena` is served by the embedded Club Arena SPA, but Next can
   // classify it as the dynamic `/hub/[orbId]` page before the static rewrite
   // takes over. Resolve ownership from the real URL first so the generic orb
@@ -989,9 +1024,14 @@ export default function App({ Component, pageProps }) {
       ? 'https://smarter.poker/'
       : `https://smarter.poker${resolvedPath}`;
   // Query-state changes must not remount the full-screen Reel viewer or the
-  // Stable Admin console or browsing search while their in-flight work and keyboard state settle.
+  // Stable Admin console, browsing search, or Personal Assistant settings while
+  // their in-flight work and keyboard state settle. Leaks consumes settings=1
+  // after opening its sheet; Review changes ?hand= after selecting a saved hand.
+  // Remounting either would close the sheet or reset the player's active filters.
+  // Bankroll Manager switches every section with ?view= / ?type=: a remount per
+  // tap re-read the whole ledger and reset its location and game-type filters.
   // Other routes retain the historical full-URL error-boundary reset behavior.
-  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/video-library'
+  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review'
     ? resolvedPath
     : router.asPath;
   // Every Poker Near Me route owns a complete SEOHead. Keeping the generic
@@ -1046,6 +1086,28 @@ export default function App({ Component, pageProps }) {
       .then((m) => m.recordFirstTouch())
       .catch(() => {});
   }, []);
+
+  // Meta Pixel PageView. No-ops when NEXT_PUBLIC_META_PIXEL_ID is unset.
+  // The first load is not a routeChangeComplete, so it is fired here, and
+  // client navigations are fired below.
+  useEffect(() => {
+    import('../src/lib/meta/pixel')
+      .then((m) => {
+        m.bootMetaPixel();
+        m.trackMetaPageView();
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const onRoute = () => {
+      import('../src/lib/meta/pixel')
+        .then((m) => m.trackMetaPageView())
+        .catch(() => {});
+    };
+    router.events.on('routeChangeComplete', onRoute);
+    return () => router.events.off('routeChangeComplete', onRoute);
+  }, [router.events]);
 
   useEffect(() => {
     try {
@@ -1104,6 +1166,7 @@ export default function App({ Component, pageProps }) {
 
   return (
     <SWRConfig value={{ ...SWR_DEFAULTS, provider: swrLocalStorageProvider }}>
+      <GlobalHeaderSlotContext.Provider value={globalHeaderStore}>
       <div
         className={`${orbitron.variable} ${inter.variable} ${plusJakartaSans.variable} ${spaceGrotesk.variable} ${rajdhani.variable} ${robotoCondensed.variable} ${ibmPlexMono.variable} ${shouldCapitalize ? 'capitalize-world' : ''} ${worldCopyWorldId ? WORLD_COPY_SCOPE_CLASS : ''}`}
         style={{ minHeight: '100vh' }}
@@ -1218,10 +1281,10 @@ export default function App({ Component, pageProps }) {
                 <link
                   rel="apple-touch-icon"
                   sizes="180x180"
-                  href="/icons/smarter-king-180.png"
+                  href="/icons/smarter-crest-180.png"
                 />
-                <link rel="icon" type="image/png" sizes="192x192" href="/icons/smarter-king-192.png" />
-                <link rel="icon" type="image/png" sizes="512x512" href="/icons/smarter-king-512.png" />
+                <link rel="icon" type="image/png" sizes="192x192" href="/icons/smarter-crest-192.png" />
+                <link rel="icon" type="image/png" sizes="512x512" href="/icons/smarter-crest-512.png" />
                 <meta name="apple-mobile-web-app-title" content="Smarter.Poker" />
                 <meta name="application-name" content="Smarter.Poker" />
               </>
@@ -1239,6 +1302,14 @@ export default function App({ Component, pageProps }) {
                           <ActiveIdentityProvider>
                             <CallProvider>
                             <WorldThemeProvider>
+                              {!isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && (
+                                <HubErrorBoundary name="Guest Conversion Bar" fallback={<></>}>
+                                  <GuestConversionBar />
+                                  <SmarterQuickSignupSheet />
+                                  <SmarterEngagedConversionPrompt />
+                                  <SmarterUnlockedWelcomeBanner />
+                                </HubErrorBoundary>
+                              )}
                               <PageErrorBoundary key={pageErrorBoundaryKey}>
                                 {isTrainingRoute ? (
                                   <div
@@ -1266,7 +1337,7 @@ export default function App({ Component, pageProps }) {
                                 ) : (
                                   <>
                                     {hubPageNeedsHeader && <UniversalHeader />}
-                                    <Component {...pageProps} />
+                                    {renderWithPageLayout(<Component {...pageProps} />)}
                                   </>
                                 )}
                               </PageErrorBoundary>
@@ -1350,7 +1421,7 @@ export default function App({ Component, pageProps }) {
                                   />
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Jarvis Panel" fallback={<></>}>
-                                  <JarvisPanel isOpen={isJarvisOpen} onClose={onJarvisClose} />
+                                  <DeferredJarvisPanel isOpen={isJarvisOpen} onClose={onJarvisClose} />
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Global PiP Manager" fallback={<></>}>
                                   <GlobalPiPManager />
@@ -1385,6 +1456,12 @@ export default function App({ Component, pageProps }) {
           </AntiGravityProvider>
         </>
       </div>
+      {/* The global header, server-rendered at its final place: the last
+          child of #__next, after every page shell, so no page-owned stacking
+          context or transform can capture it and nothing is rebuilt after
+          hydration. See GlobalHeaderSlot in src/components/ui/UniversalHeader.js. */}
+      <GlobalHeaderSlot store={globalHeaderStore} />
+      </GlobalHeaderSlotContext.Provider>
     </SWRConfig>
   );
 }

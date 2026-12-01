@@ -12,10 +12,20 @@ import { supabase } from '../../lib/supabase';
 import { createLedgerEntry, updateLedgerEntry, getActiveTrip, getActiveSeries } from '../../lib/bankroll/bankrollSelectors';
 import { getOrCreateLocation, detectNearbyLocation } from '../../lib/bankroll/locationMemory';
 import VenueSelector from './VenueSelector';
-import { checkRuleViolations } from '../../lib/bankroll/leakDetection';
+import { sessionEndStamp, toCents } from '../../lib/bankroll/ledgerMath.mjs';
+import { localDay } from '../../lib/bankroll/localDates.mjs';
 import toast from '../../stores/toastStore';
+import { ClubArenaSessionsPanel } from './ClubArenaSessions';
 import { requireOnlineNow } from '../../hooks/useOnlineStatus';
 import { uploadBankrollImage } from '../../lib/bankroll/receiptStorage';
+import {
+  amountUnit, applyEntryCurrency, entryInOwnCurrency, initialCurrencyState, isForeignCurrency,
+  noteMoney, rateProblem, refreshPreset, usdSavedPreview,
+} from '../../lib/bankroll/entryCurrency.mjs';
+import EntryCurrencyFields from './EntryCurrencyFields';
+import { useFxRates } from './useFxRates';
+import LedgerEntryHistory from './LedgerEntryHistory';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 // Clean SmarterPoker-style categories (no emojis)
 const CATEGORIES = [
@@ -66,18 +76,20 @@ function tournamentAmounts(form, previouslyRecordedBounties) {
   return { buyIn, rebuys, addOn, bounties, swap, staking, sold, stake: buyIn * (1 + rebuys) + addOn, payout };
 }
 
-function tournamentSummary(stake, rebuys, addOn, bounties) {
+// Amounts in the summary are in the currency the entry was typed in
+// (US dollars keep the exact form older rows carry).
+function tournamentSummary(stake, rebuys, addOn, bounties, currency = 'USD') {
   const parts = [];
-  if (rebuys > 0) parts.push(`Rebuys: ${rebuys} (Total Buy-In: $${Number(stake).toLocaleString()})`);
-  if (addOn > 0) parts.push(`Add-On: $${addOn}`);
-  if (bounties > 0) parts.push(`Bounties: $${bounties}`);
+  if (rebuys > 0) parts.push(`Rebuys: ${rebuys} (Total Buy-In: ${noteMoney(currency, stake, { grouped: true })})`);
+  if (addOn > 0) parts.push(`Add-On: ${noteMoney(currency, addOn)}`);
+  if (bounties > 0) parts.push(`Bounties: ${noteMoney(currency, bounties)}`);
   return parts.join(' | ');
 }
 
 function withTournamentSummary(notes, original, summary) {
   const lines = notes ? notes.split('\n') : [];
   if (original) {
-    const previous = tournamentSummary(original.gross_in, original.reentry_count, original.add_on_amount, original.bounties_collected);
+    const previous = tournamentSummary(original.gross_in, original.reentry_count, original.add_on_amount, original.bounties_collected, original.entry_currency);
     if (previous && (original.notes || '').split('\n').includes(previous)) {
       const index = lines.lastIndexOf(previous);
       if (index >= 0) {
@@ -90,10 +102,24 @@ function withTournamentSummary(notes, original, summary) {
   return lines.join('\n') || null;
 }
 
-function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, defaultMediaUrls, defaultPrefillData, onClose, onSubmit }) {
+function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, defaultMediaUrls, defaultPrefillData, livePrefill, onStartLiveSession, onClose, onSubmit, displayEUR = false }) {
   const formId = useId();
   const fieldId = (name) => `${formId}-${name}`;
   const isEditMode = !!editEntry;
+  // The entry as the player typed it: a session typed in euros is edited in
+  // euros (original_gross_*), never in the US dollars it is stored as.
+  const editView = isEditMode ? entryInOwnCurrency(editEntry) : null;
+  const live = !editEntry && livePrefill && livePrefill.fields ? livePrefill : null;
+  const liveCurrencySeed = live && isForeignCurrency(live.currency)
+    ? { entry_currency: live.currency, fx_rate_to_usd: live.fxRateToUsd }
+    : null;
+  const [currencyState, setCurrencyState] = useState(() => initialCurrencyState(editEntry || liveCurrencySeed));
+  // A preset rate the player has not touched moves to today's ECB rate when
+  // it arrives (refreshPreset never replaces a typed or saved rate).
+  const fxRates = useFxRates();
+  useEffect(() => { setCurrencyState((state) => refreshPreset(state, fxRates)); }, [fxRates]);
+  const unit = amountUnit(currencyState.currency);
+  const typedForeign = isForeignCurrency(currencyState.currency);
   // Phone back gesture closes the sheet instead of leaving the page (mobile
   // phase 0a). The modal is mounted only while open, so isOpen is constant;
   // the hook pops our history entry on unmount so an X-close never leaves a
@@ -104,11 +130,15 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
   // A default category the ledger does not know (the scanner once passed
   // 'session') would render the generic form and then be refused by the
   // category CHECK on save. Unknown means: let the user choose.
-  const knownDefault = CATEGORIES.some((c) => c.id === defaultCategory) ? defaultCategory : null;
+  // An ended live session (src/lib/bankroll/liveSession.mjs) opens this same
+  // form with its times, buy-ins, currency and venue filled in, so it is saved
+  // through exactly the path, checks and rules of any other log.
+  const knownDefault = live
+    ? (CATEGORIES.some((c) => c.id === live.category) ? live.category : null)
+    : (CATEGORIES.some((c) => c.id === defaultCategory) ? defaultCategory : null);
   const [step, setStep] = useState(isEditMode || knownDefault ? 'details' : 'category');
   const [category, setCategory] = useState(isEditMode ? editEntry.category : knownDefault);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [ruleWarnings, setRuleWarnings] = useState([]);
   const [savedStakes, setSavedStakes] = useState([]);
   const [customStakes, setCustomStakes] = useState(false);
   const [savedSwapNames, setSavedSwapNames] = useState([]);
@@ -135,21 +165,26 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
   };
 
   // Helper: convert "H:MM" + period to 24h "HH:MM"
+  // Accepts "9", "9:30" and "930"/"0930". Anything else (13:00, 9:75) is
+  // not a 12-hour clock time and returns '' so the form can say so, instead
+  // of building a timestamp the database refuses.
   const to24h = (timeStr, period) => {
     if (!timeStr) return '';
-    const parts = timeStr.split(':');
-    let h = parseInt(parts[0], 10);
-    const m = parts[1] || '00';
-    if (isNaN(h)) return '';
+    const text = String(timeStr).trim();
+    const match = /^(\d{1,2})(?::(\d{2}))?$/.exec(text) || /^(\d{1,2})(\d{2})$/.exec(text);
+    if (!match) return '';
+    let h = parseInt(match[1], 10);
+    const m = match[2] || '00';
+    if (!(h >= 1 && h <= 12) || Number(m) > 59) return '';
     if (period === 'AM' && h === 12) h = 0;
     else if (period === 'PM' && h !== 12) h += 12;
-    return `${h.toString().padStart(2, '0')}:${m.padStart(2, '0')}`;
+    return `${h.toString().padStart(2, '0')}:${m}`;
   };
 
   // Form state
   const buildInitialFormData = () => {
     if (isEditMode) {
-      const e = editEntry;
+      const e = editView;
       const extractTime = (dt) => dt ? dt.split('T')[1]?.substring(0, 5) || '' : '';
       const startRaw = extractTime(e.start_time);
       const endRaw = extractTime(e.end_time);
@@ -292,14 +327,16 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
       action_amount: '',
       add_on_amount: '',
       bounties_collected: '',
+      ...(live ? live.fields : {}),
     };
   };
 
   const [formData, setFormData] = useState(buildInitialFormData);
   const [activeTrip, setActiveTrip] = useState(null);
 
-  // Auto-detect location on mount
+  // Auto-detect location on mount (a live session already chose its venue)
   useEffect(() => {
+    if (live && live.fields.location_name) return;
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         async (position) => {
@@ -400,11 +437,39 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
   const calculateNetResult = () => {
     const grossOut = parseFloat(formData.gross_out) || 0;
     if (category === 'poker_mtt') {
-      const { stake, payout } = tournamentAmounts(formData, editEntry?.bounties_collected);
+      const { stake, payout } = tournamentAmounts(formData, editView?.bounties_collected);
       return payout - stake;
     }
     const grossIn = parseFloat(formData.gross_in) || 0;
     return grossOut - grossIn;
+  };
+
+  // Nothing used to be checked before saving: a blank cash game saved as a
+  // $0 session, a negative cash-out saved as a loss, and a typo'd year put a
+  // session in the future where no date range shows it.
+  const validateEntry = () => {
+    if (!category) return 'Choose A Category';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(formData.entry_date || '')) return 'Enter A Valid Date';
+    if (formData.entry_date > localDay()) return 'The Date Cannot Be In The Future';
+    const money = ['gross_in', 'gross_out', 'buy_in_amount', 'add_on_amount', 'bounties_collected',
+      'inline_expense_amount', 'swap_amount', 'staker_amount', 'action_amount'];
+    for (const field of money) {
+      const raw = formData[field];
+      if (raw === '' || raw === null || raw === undefined) continue;
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) return 'Amounts Must Be $0 Or More';
+    }
+    if (formData.start_time_text && !to24h(formData.start_time_text, formData.start_period)) return 'Enter A Valid Start Time';
+    if (formData.end_time_text && !to24h(formData.end_time_text, formData.end_period)) return 'Enter A Valid End Time';
+    const badRate = rateProblem(currencyState.rate, currencyState.currency);
+    if (badRate) return badRate;
+    if (category === 'expense') {
+      if (!(toCents(formData.gross_in) > 0)) return 'Enter The Expense Amount';
+    } else if (category !== 'poker_mtt') {
+      // A tournament can be a freeroll; any other session moved some money.
+      if (!(toCents(formData.gross_in) > 0) && !(toCents(formData.gross_out) > 0)) return 'Enter A Buy-In Or A Cash-Out';
+    }
+    return null;
   };
 
   const handleSubmit = async (e) => {
@@ -412,16 +477,20 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
     if (isSubmitting) return;
     if (!requireOnlineNow(toast)) return;
 
+    const problem = validateEntry();
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      // Check for rule violations
+      // Bankroll Rules are judged by the page once the row is saved, against
+      // the saved row and its own day (src/lib/bankroll/ruleViolations.mjs).
+      // The check that used to run here set warnings inside a sheet that
+      // closes on save, so nobody ever saw them.
       const netResult = calculateNetResult();
-      const violations = await checkRuleViolations(userId, netResult);
-      if (violations.violated) {
-        setRuleWarnings(violations.rules);
-        // Continue anyway - just surface the warning
-      }
 
       // Get or create location if name provided but no ID
       let locationId = formData.location_id;
@@ -446,8 +515,14 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
         start_time: formData.start_time_text
           ? `${formData.entry_date}T${to24h(formData.start_time_text, formData.start_period)}:00`
           : null,
+        // An end time earlier than the start is the next morning (a 9 PM to
+        // 3 AM session); stored on the same day it read as -18 hours.
         end_time: formData.end_time_text
-          ? `${formData.entry_date}T${to24h(formData.end_time_text, formData.end_period)}:00`
+          ? sessionEndStamp(
+            formData.entry_date,
+            formData.start_time_text ? to24h(formData.start_time_text, formData.start_period) : '',
+            to24h(formData.end_time_text, formData.end_period)
+          )
           : null,
         gross_in: parseFloat(formData.gross_in) || 0,
         gross_out: parseFloat(formData.gross_out) || 0,
@@ -463,7 +538,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
         const expLabel = formData.inline_expense_type
           ? formData.inline_expense_type.charAt(0).toUpperCase() + formData.inline_expense_type.slice(1).replace('_', ' ')
           : 'Expense';
-        const expNote = `${expLabel}: -$${inlineExp.toFixed(2)}`;
+        const expNote = `${expLabel}: -${noteMoney(currencyState.currency, inlineExp.toFixed(2))}`;
         entry.notes = entry.notes ? `${entry.notes}\n${expNote}` : expNote;
       }
 
@@ -483,21 +558,21 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
         const {
           stake: totalBuyIn, payout, rebuys: rebuyCount, addOn: addOnAmt,
           bounties, swap: swapAmt, staking: stakerAmt, sold: actionAmt,
-        } = tournamentAmounts(formData, editEntry?.bounties_collected);
+        } = tournamentAmounts(formData, editView?.bounties_collected);
         entry.gross_in = totalBuyIn;
         entry.gross_out = payout;
         entry.notes = withTournamentSummary(
-          entry.notes, editEntry, tournamentSummary(totalBuyIn, rebuyCount, addOnAmt, bounties)
+          entry.notes, editView, tournamentSummary(totalBuyIn, rebuyCount, addOnAmt, bounties, currencyState.currency)
         );
         if (swapAmt > 0 || stakerAmt > 0 || actionAmt > 0) {
           // Append swap/staking/action details to notes
           const parts = [];
-          if (swapAmt > 0) parts.push(`Swap: ${formData.swap_player || 'Unknown'} - $${swapAmt}`);
-          if (stakerAmt > 0) parts.push(`Staked by: ${formData.staker_name || 'Unknown'} - $${stakerAmt}`);
+          if (swapAmt > 0) parts.push(`Swap: ${formData.swap_player || 'Unknown'} - ${noteMoney(currencyState.currency, swapAmt)}`);
+          if (stakerAmt > 0) parts.push(`Staked by: ${formData.staker_name || 'Unknown'} - ${noteMoney(currencyState.currency, stakerAmt)}`);
           if (actionAmt > 0) {
             const pct = formData.action_percentage ? `${formData.action_percentage}%` : '';
             const mkup = formData.action_markup ? ` @ ${formData.action_markup}% markup` : '';
-            parts.push(`Sold Action: ${formData.action_buyer || 'Unknown'} - ${pct}${mkup} - $${actionAmt}`);
+            parts.push(`Sold Action: ${formData.action_buyer || 'Unknown'} - ${pct}${mkup} - ${noteMoney(currencyState.currency, actionAmt)}`);
           }
           const extra = parts.join(' | ');
           entry.notes = entry.notes ? `${entry.notes}\n${extra}` : extra;
@@ -551,6 +626,13 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
         entry.gross_out = 0;
       }
 
+      // Every amount above is in the currency the player typed. The ledger
+      // stores US dollars: a foreign entry keeps what was typed in
+      // original_gross_* with its rate, and gross_in / gross_out (and the
+      // tournament money fields) become US dollars, exact to the cent. A US
+      // dollar entry clears the foreign columns (entryCurrency.mjs).
+      Object.assign(entry, applyEntryCurrency(entry, { currency: currencyState.currency, rate: currencyState.rate }));
+
       // The saved row comes back so the caller knows the ledger id. A scanned
       // receipt that opened this modal is marked assigned to that id, which
       // is what takes it out of Receipts Waiting.
@@ -574,6 +656,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
   };
 
   const renderCategorySelector = () => (
+    <>
     <div style={{ ...styles.categoryGrid, paddingBottom: 24 }}>
       {CATEGORIES.map((cat) => (
         <button
@@ -586,6 +669,8 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
         </button>
       ))}
     </div>
+    {!isEditMode && <ClubArenaSessionsPanel userId={userId} />}
+    </>
   );
 
   // Image Upload State
@@ -645,14 +730,25 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
     const netResult = calculateNetResult();
     const isExpense = category === 'expense';
     const buyInField = category === 'poker_mtt' ? 'buy_in_amount' : 'gross_in';
+    const typedLegs = category === 'poker_mtt'
+      ? (() => { const t = tournamentAmounts(formData, editView?.bounties_collected); return { grossIn: t.stake, grossOut: t.payout }; })()
+      : { grossIn: parseFloat(formData.gross_in) || 0, grossOut: isExpense ? 0 : parseFloat(formData.gross_out) || 0 };
+    const savedPreview = usdSavedPreview({ currency: currencyState.currency, rate: currencyState.rate, ...typedLegs, isExpense });
 
     return (
       <form onSubmit={handleSubmit} style={styles.form}>
         {/* Amount Fields */}
         <div style={styles.amountSection}>
+          <EntryCurrencyFields
+            value={currencyState}
+            onChange={setCurrencyState}
+            entryDay={formData.entry_date}
+            editEntry={editEntry}
+            idPrefix={fieldId('money')}
+          />
           {isExpense ? (
             <div style={styles.formGroup}>
-              <label htmlFor={fieldId('amount')} style={styles.label}>Amount ($)</label>
+              <label htmlFor={fieldId('amount')} style={styles.label}>Amount ({unit})</label>
               <input
                 id={fieldId('amount')}
                 type="number"
@@ -669,7 +765,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
           ) : (
             <div style={styles.amountRow}>
               <div style={styles.formGroup}>
-                <label htmlFor={fieldId('buy-in')} style={styles.label}>Buy-In ($)</label>
+                <label htmlFor={fieldId('buy-in')} style={styles.label}>Buy-In ({unit})</label>
                 <input
                   id={fieldId('buy-in')}
                   type="number"
@@ -684,7 +780,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                 />
               </div>
               <div style={styles.formGroup}>
-                <label htmlFor={fieldId('cash-out')} style={styles.label}>Cash-Out ($)</label>
+                <label htmlFor={fieldId('cash-out')} style={styles.label}>Cash-Out ({unit})</label>
                 <input
                   id={fieldId('cash-out')}
                   type="number"
@@ -709,8 +805,16 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                 color: netResult >= 0 ? '#22c55e' : '#ef4444',
               }}
             >
-              Net: {netResult >= 0 ? '+' : '-'}${Math.abs(netResult).toLocaleString()}
+              {/* Entry form: the preview is the result as typed. A US dollar entry
+                  is stored as shown; a foreign one also shows the US dollar
+                  amount it is saved as (EntryCurrencyFields), never Display EUR. */}
+              {typedForeign
+                ? `Net (${currencyState.currency}): ${netResult >= 0 ? '+' : '-'}${Math.abs(netResult).toLocaleString()}`
+                : <>Net (USD): {netResult >= 0 ? '+' : '-'}${Math.abs(netResult).toLocaleString()}</>}
             </div>
+          )}
+          {savedPreview && (
+            <p data-testid="entry-usd-preview" style={{ margin: '8px 0 0', fontSize: 13, fontWeight: 600, color: '#94e7ff', textAlign: 'center' }}>{savedPreview}</p>
           )}
         </div>
 
@@ -808,7 +912,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
             {/* Bounties Collected - only for bounty types */}
             {['bounty', 'mystery_bounty', 'pko'].includes(formData.tournament_type) && (
               <div style={styles.formGroup}>
-                <label htmlFor={fieldId('bounties')} style={{ ...styles.label, color: '#22c55e' }}>Bounties Collected ($)</label>
+                <label htmlFor={fieldId('bounties')} style={{ ...styles.label, color: '#22c55e' }}>Bounties Collected ({unit})</label>
                 <input
                   id={fieldId('bounties')}
                   type="number"
@@ -882,7 +986,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                 </div>
               </div>
               <div style={styles.formGroup}>
-                <label htmlFor={fieldId('add-on')} style={styles.label}>Add-On ($)</label>
+                <label htmlFor={fieldId('add-on')} style={styles.label}>Add-On ({unit})</label>
                 <input
                   id={fieldId('add-on')}
                   type="number"
@@ -899,13 +1003,13 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
 
             {/* Total Buy-In Display */}
             {(() => {
-              const { buyIn, rebuys, addOn, stake: totalBuyIn } = tournamentAmounts(formData, editEntry?.bounties_collected);
+              const { buyIn, rebuys, addOn, stake: totalBuyIn } = tournamentAmounts(formData, editView?.bounties_collected);
               if (buyIn > 0 && (rebuys > 0 || addOn > 0)) {
                 return (
                   <div style={{ padding: '8px 12px', background: 'rgba(55, 127, 194,0.1)', border: '1px solid rgba(55, 127, 194,0.3)', borderRadius: 8, fontSize: 13, color: '#377fc2', textAlign: 'center', marginBottom: 8 }}>
-                    Total Buy-In: <strong>${totalBuyIn.toLocaleString()}</strong>
-                    {rebuys > 0 && <span> ({1 + rebuys} Bullets × ${buyIn.toLocaleString()}{addOn > 0 ? ` + $${addOn.toLocaleString()} add-on` : ''})</span>}
-                    {rebuys === 0 && addOn > 0 && <span> (${buyIn.toLocaleString()} + ${addOn.toLocaleString()} Add-On)</span>}
+                    Total Buy-In: <strong>{noteMoney(currencyState.currency, totalBuyIn, { grouped: true })}</strong>
+                    {rebuys > 0 && <span> ({1 + rebuys} Bullets × {noteMoney(currencyState.currency, buyIn, { grouped: true })}{addOn > 0 ? ` + ${noteMoney(currencyState.currency, addOn, { grouped: true })} add-on` : ''})</span>}
+                    {rebuys === 0 && addOn > 0 && <span> ({noteMoney(currencyState.currency, buyIn, { grouped: true })} + {noteMoney(currencyState.currency, addOn, { grouped: true })} Add-On)</span>}
                   </div>
                 );
               }
@@ -969,7 +1073,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                       )}
                     </div>
                     <div style={styles.formGroup}>
-                      <label htmlFor={fieldId('swap-amount')} style={styles.label}>Swap Amount ($)</label>
+                      <label htmlFor={fieldId('swap-amount')} style={styles.label}>Swap Amount ({unit})</label>
                       <input
                         id={fieldId('swap-amount')}
                         type="number"
@@ -1044,7 +1148,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                       )}
                     </div>
                     <div style={styles.formGroup}>
-                      <label htmlFor={fieldId('staker-amount')} style={styles.label}>Amount Paid ($)</label>
+                      <label htmlFor={fieldId('staker-amount')} style={styles.label}>Amount Paid ({unit})</label>
                       <input
                         id={fieldId('staker-amount')}
                         type="number"
@@ -1113,7 +1217,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                       />
                     </div>
                     <div style={styles.formGroup}>
-                      <label htmlFor={fieldId('action-amount')} style={styles.label}>Amount Received ($)</label>
+                      <label htmlFor={fieldId('action-amount')} style={styles.label}>Amount Received ({unit})</label>
                       <input
                         id={fieldId('action-amount')}
                         type="number"
@@ -1337,7 +1441,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                 value={formData.trip_id}
                 onChange={(e) => {
                   if (e.target.value === '__new__') {
-                    window.open('/hub/bankroll-manager?view=trip-tracker', '_blank');
+                    window.open('/hub/bankroll-manager?view=trips', '_blank');
                   } else {
                     handleInputChange('trip_id', e.target.value);
                   }
@@ -1454,7 +1558,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                 </select>
               </div>
               <div style={styles.formGroup}>
-                <label htmlFor={fieldId('expense-amount')} style={styles.label}>Amount ($)</label>
+                <label htmlFor={fieldId('expense-amount')} style={styles.label}>Amount ({unit})</label>
                 <input
                   id={fieldId('expense-amount')}
                   type="number"
@@ -1532,35 +1636,8 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
         </div>
 
 
-        {/* Rule Warnings - SmarterPoker Dark Theme */}
-        {ruleWarnings.length > 0 && (
-          <div style={styles.warningBox}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <span style={{ fontSize: 16 }}>⚠️</span>
-              <strong style={{ color: '#edf6ff', fontSize: 14 }}>Bankroll Rule Alerts</strong>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {ruleWarnings.map((w, i) => (
-                <div key={i} style={styles.warningItem}>
-                  <span style={{ flex: 1, fontSize: 14, color: '#b6c9dd' }}>{w}</span>
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRuleWarnings(prev => prev.filter((_, idx) => idx !== i));
-                      }}
-                      style={styles.warningDismissBtn}
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p style={{ fontSize: 14, color: '#91a7bc', margin: '10px 0 0', fontStyle: 'italic' }}>
-              Manage Rules From Bankroll Rules On Your Dashboard
-            </p>
-          </div>
+        {isEditMode && editEntry.id && (
+          <LedgerEntryHistory userId={userId} entryId={editEntry.id} displayEUR={displayEUR} />
         )}
 
         {/* Actions: sticky above the keyboard-safe bottom of the sheet */}
@@ -1622,6 +1699,13 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
         </div>
 
         <div className="bankroll-modal-body" style={styles.content}>
+          {onStartLiveSession && !isEditMode && !live && !defaultPrefillData && category !== 'expense' && (
+            <button type="button" className="sd-button" data-testid="bankroll-start-live-session"
+              onClick={() => onStartLiveSession(category)}
+              style={{ width: '100%', minHeight: 44, marginBottom: 14 }}>
+              Start Live Session Instead
+            </button>
+          )}
           {step === 'category' ? renderCategorySelector() : renderDetailsForm()}
         </div>
       </motion.div>
@@ -1640,7 +1724,12 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 1000,
+    // Above the fixed global header (z-index 10050), level with the other
+    // dialogs that must clear it (HamburgerMenu, the Poker Near Me panel).
+    // At 1000 the sheet slid under the header: once the Log Session step
+    // grew taller (the Club Arena sessions panel, #3294) its title and Close
+    // sat beneath the header on a 720px-tall desktop and could not be clicked.
+    zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
     padding: 20,
   },
   modal: {

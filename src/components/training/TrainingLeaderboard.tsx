@@ -38,9 +38,9 @@ export function TrainingLeaderboard({ userId, compact = false }) {
     };
 
     const getRankStyle = (rank) => {
-        if (rank === 1) return { background: 'linear-gradient(135deg, #ffd700, #ffaa00)', color: '#000' };
+        if (rank === 1) return { background: 'linear-gradient(135deg, #86daff, #38bdf8)', color: '#000' };
         if (rank === 2) return { background: 'linear-gradient(135deg, #c0c0c0, #a0a0a0)', color: '#000' };
-        if (rank === 3) return { background: 'linear-gradient(135deg, #cd7f32, #b06020)', color: '#fff' };
+        if (rank === 3) return { background: 'linear-gradient(135deg, #1d8fe0, #0c4ea9)', color: '#fff' };
         return { background: 'rgba(255,255,255,0.1)', color: '#fff' };
     };
 
@@ -119,8 +119,8 @@ export function TrainingLeaderboard({ userId, compact = false }) {
 const styles = {
     container: {
         background: 'linear-gradient(135deg, rgba(0,0,0,0.8), rgba(20,20,40,0.9))',
-        borderRadius: 16,
-        border: '1px solid rgba(255,215,0,0.3)',
+        borderRadius: 0,
+        border: '1px solid rgba(134,218,255,0.3)',
         overflow: 'hidden'
     },
     header: {
@@ -149,7 +149,7 @@ const styles = {
         transition: 'all 0.2s'
     },
     periodTabActive: {
-        background: 'rgba(255,215,0,0.2)',
+        background: 'rgba(134,218,255,0.2)',
         color: '#86daff'
     },
     list: {
@@ -173,7 +173,7 @@ const styles = {
         gap: 12,
         padding: 12,
         background: 'rgba(255,255,255,0.05)',
-        borderRadius: 12,
+        borderRadius: 0,
         marginBottom: 8
     },
     currentUser: {
@@ -204,7 +204,7 @@ const styles = {
         width: 40,
         height: 40,
         borderRadius: '50%',
-        background: 'linear-gradient(135deg, #667eea, #764ba2)',
+        background: 'linear-gradient(135deg, #1d8fe0, #0c4ea9)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

@@ -78,6 +78,24 @@ const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 /** @type {import('next').NextConfig} */
 const os = require('os');
 
+// --- One Google Fonts answer per build (2026-12-01) --------------------------
+// next/font/google downloads font CSS and files while compiling and names each
+// font's `__variable_` class after what it downloaded. With
+// `webpackBuildWorker: true` (below) the server and client compilations run
+// in separate processes and used to download separately; Google sometimes
+// serves Roboto Condensed different files, so the server HTML and the shipped
+// CSS disagreed on the class and --font-roboto-condensed was never set. This
+// names one store for the whole build before any worker forks (workers
+// inherit the environment); scripts/patch-next.js (patch 7b) makes Next's
+// Google fetch read and fill it. Unique per build: no build reuses another's
+// answer. Pinned by __tests__/one-google-fonts-answer-per-build.law.test.mjs.
+if (!process.env.SMARTER_NEXT_FONT_FETCH_CACHE_DIR) {
+  process.env.SMARTER_NEXT_FONT_FETCH_CACHE_DIR = require('path').join(
+    os.tmpdir(),
+    `smarter-next-font-${process.pid}-${Date.now()}`
+  );
+}
+
 // --- How many cores the build is allowed to use -----------------------------
 // Read the machine instead of hard-coding a number, because this same config
 // runs on three very different machines and a constant is wrong on two of them.
@@ -375,7 +393,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/images/trivia/'),
         handler: 'CacheFirst',
         options: {
-          cacheName: 'trivia-art-2aeb3f37c9',
+          cacheName: 'trivia-art-5556cd8152',
           expiration: { maxEntries: 160, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },
@@ -645,6 +663,33 @@ const nextConfig = {
     // Derivation, and the two incidents behind it, are at resolveBuildCpus().
     // BUILD_CPUS=<n> still overrides, and BUILD_CPUS=1 remains the escape hatch.
     cpus: resolveBuildCpus(),
+    // ─── Compile in a worker that exits (BUILD OOM ROOT CAUSE, 2026-11-28) ──
+    // Next runs each webpack compiler (server, edge, client) in its own child
+    // process, ended when that compiler finishes, ONLY when there is no custom
+    // `webpack()` in this file (next/dist/build/index.js: `useBuildWorker =
+    // webpackBuildWorker || (webpackBuildWorker === undefined && !config.webpack)`).
+    // We have one (aliases and deployment-keyed CSS loaders, below), so all
+    // three compilations ran inside the main `next build` process, and
+    // everything they allocated - module graphs, sources, SWC buffers - was
+    // still held when "Collecting page data" forked three more workers.
+    //
+    // Measured with scripts/ci/measure-build-memory.py on GitHub's 4-core
+    // runner (same 3 workers as Vercel's 4-core / 8 GB machine), whole
+    // process tree, see .agent/audits/2026-11-28-build-oom-root-cause.md:
+    // the main process alone reached ~5.75 GB RSS under a 4 GB heap cap (6.7
+    // GB with a restored build cache, as Vercel builds), and the tree peaked
+    // at the start of page-data collection: 7,022 MB for 5c4112aa and 8,212
+    // MB with #3299, warm. That is the 8 GB container's ceiling, so #3299's
+    // ~1,100 lines tipped every build into exit 137.
+    //
+    // `webpackBuildWorker: true` is what Next would choose for us without the
+    // custom webpack(). Each compiler's worker exits when it finishes, so the
+    // main process stays at ~2.4 GB and the tree peaks at ~5.3 GB in compile
+    // (main + #3299, warm cache): 8,212 MB -> 5,345 MB, compile 67 s -> 106 s.
+    // `webpackMemoryOptimizations` was measured too and left OFF: a further
+    // 143 MB (5,202 MB) for another 56 s of compile on every deployment.
+    // Pinned by __tests__/the-build-compiles-in-a-worker.law.test.mjs.
+    webpackBuildWorker: true,
     // instrumentationHook removed — no longer an experimental key in Next.js 16.
     // instrumentation.js is loaded by default; the old flag is ignored (causes
     // "Unrecognized key" build warning). No replacement needed.
@@ -674,7 +719,18 @@ const nextConfig = {
   // applies to both Vercel production builds AND local dev builds.
   // It sets HMR watchOptions and resolve aliases needed for local development.
   turbopack: {},
-  webpack: (config, { dev, isServer }) => {
+  webpack: (config, { dev, isServer, config: nextConfig }) => {
+    // CSS and font url()s carry ?dpl=<deployment id>; key those loaders to the
+    // deployment so a restored build cache cannot ship CSS that points at an
+    // earlier deployment (it made every page download its fonts twice). See
+    // src/lib/build/deploymentKeyedCssLoaders.js.
+    if (!dev) {
+      require(require('path').join(__dirname, 'src/lib/build/deploymentKeyedCssLoaders')).keyCssLoadersToDeployment(
+        config,
+        (nextConfig && nextConfig.deploymentId) || process.env.NEXT_DEPLOYMENT_ID
+      );
+    }
+
     // ─── Supabase Client Resolution Fix ─────────────────────────────────────────
     // Both supabase.ts (real client) and supabase.js (Node ESM test mock) exist
     // in src/lib/. Without this alias, imports with explicit .js extension
@@ -833,7 +889,7 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net",
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
@@ -844,7 +900,7 @@ const nextConfig = {
       imgSrcDirective(),
       // Connections: API calls to Supabase, OneSignal, Google Maps (geocode), Giphy, LiveKit
       //
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com data:",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net data:",
       // Media: self + blob (audio/video playback). data: carries the inline
       // notification sounds Messenger plays; Club Arena fetch()es data: URIs to
       // turn them into blobs (connect-src above). Both were logged by the
@@ -1389,6 +1445,137 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: '/hub/video-library/watch/xxM8Q76ddHI/hungry-horse-s-downfall-was-expected',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xxM8Q76ddHI',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/u_Yk0kC_4c4/most-ridiculous-fun-hand-of-all-time',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/u_Yk0kC_4c4',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/IGYA_OwBpYY/how-to-play-live-101',
+        destination: '/poker-rooms/first-time-guide',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/IGYA_OwBpYY',
+        destination: '/poker-rooms/first-time-guide',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/JVVD7d59zuE/ben-vs-gig-em-gage-all-in-for-a-10k-pot',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/JVVD7d59zuE',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/Qz2tz1JkvfI/garrett-adelstein-calls-out-daniel-negreanu',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/Qz2tz1JkvfI',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/7X5iF4ERDcE/can-the-sickest-fool-make-the-sickest-fold',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/7X5iF4ERDcE',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/bWtzp1aDAUk/doni-and-pat-go-heads-up-for-an-11k-pot',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/bWtzp1aDAUk',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xjqzhy4XgkU/kings-vs-world-champion-in-all-in-pot',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xjqzhy4XgkU',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      // Wildcard catch-all redirects for all 10 removed YouTube video IDs so alternate/truncated slugs never 404
+      {
+        source: '/hub/video-library/watch/gy5wNpDc_f4/:slug*',
+        destination: '/learn/best-poker-players',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/gW_J_uIbE20/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xxM8Q76ddHI/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/u_Yk0kC_4c4/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/IGYA_OwBpYY/:slug*',
+        destination: '/poker-rooms/first-time-guide',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/JVVD7d59zuE/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/Qz2tz1JkvfI/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/7X5iF4ERDcE/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/bWtzp1aDAUk/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xjqzhy4XgkU/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
         source: '/research/plo4-plo5-plo6-equity-and-variance-study.md',
         destination: '/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study.md',
         permanent: true,
@@ -1429,7 +1616,7 @@ const nextConfig = {
       { source: '/legal/privacy', destination: '/privacy', permanent: true },
       { source: '/legal/terms', destination: '/terms', permanent: true },
       // Live help → messenger with Jarvis
-      { source: '/hub/live-help', destination: '/hub/messenger?chat=jarvis', permanent: false },
+      { source: '/hub/live-help', destination: '/hub/messenger', permanent: false },
       // Club Arena — /hub/club-arena IS the lobby (the SPA). The native lobby.js was removed.
       { source: '/hub/club-arena/lobby', destination: '/hub/club-arena', permanent: true },
       // Push producers still emit /table/<id>; keep their seat alert click live.
@@ -1878,6 +2065,11 @@ const nextConfig = {
           source: '/tools/poker-iq-test',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/tools/poker-iq-test',
+        },
+        {
+          source: '/tools/gto-leak-finder',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/gto-leak-finder',
         },
         {
           source: '/tools/plo-outs-calculator',
@@ -2599,6 +2791,10 @@ const nextConfig = {
         {
           source: '/tools/poker-iq-test.md',
           destination: '/api/hub-tool-markdown?path=/tools/poker-iq-test',
+        },
+        {
+          source: '/tools/gto-leak-finder.md',
+          destination: '/api/hub-tool-markdown?path=/tools/gto-leak-finder',
         },
         {
           source: '/tools/plo-outs-calculator.md',

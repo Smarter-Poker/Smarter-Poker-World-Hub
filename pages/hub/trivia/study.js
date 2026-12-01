@@ -7,9 +7,12 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
+import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
+import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
-import { TRIVIA_INTRO_ART } from '../../../src/config/triviaIntroArt.mjs';
+import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
+import { TRIVIA_STUDY_ART } from '../../../src/config/triviaStudyArt.mjs';
 import {
     getTrainingSpotForCategory,
     TRAINING_SPOT_MAP,
@@ -28,13 +31,105 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 const DRILL_QUESTION_LIMIT = 10;
+const REVENGE_QUEUE_STORAGE_KEY = 'sp.trivia.revenge-queue.v1';
+const REVENGE_REVIEW_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000;
+const REVENGE_MASTERY_TARGET = 2;
 
 const STUDY_MODE_TABS = [
+    { id: 'revenge_queue', label: 'Revenge Queue' },
     { id: 'due_today', label: 'Due Today' },
     { id: 'weakest_category', label: 'Weakest Category' },
     { id: 'all', label: 'All Misses' },
     { id: 'mastered', label: 'Mastered' },
 ];
+
+function normalizeRevengeEntry(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const rawConsecutive = Number(raw.consecutiveCorrect);
+    const consecutiveCorrect = Number.isInteger(rawConsecutive) && rawConsecutive >= 0
+        ? Math.min(REVENGE_MASTERY_TARGET, rawConsecutive)
+        : 0;
+    const lastReviewedAt = Number.isFinite(Number(raw.lastReviewedAt)) && Number(raw.lastReviewedAt) > 0
+        ? Number(raw.lastReviewedAt)
+        : 0;
+    return {
+        consecutiveCorrect,
+        lastReviewedAt,
+        mastered: consecutiveCorrect >= REVENGE_MASTERY_TARGET,
+    };
+}
+
+function sanitizeRevengeMap(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out = {};
+    for (const [qid, entry] of Object.entries(raw)) {
+        if (typeof qid !== 'string' || !qid.trim()) continue;
+        const clean = normalizeRevengeEntry(entry);
+        if (clean) out[qid] = clean;
+    }
+    return out;
+}
+
+function loadRevengeQueueState(uid) {
+    if (!uid || typeof window === 'undefined') return {};
+    try {
+        const raw = window.localStorage.getItem(REVENGE_QUEUE_STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        return sanitizeRevengeMap(parsed[uid]);
+    } catch (_err) {
+        return {};
+    }
+}
+
+function saveRevengeQueueState(uid, nextMap) {
+    if (!uid || typeof window === 'undefined') return false;
+    try {
+        const raw = window.localStorage.getItem(REVENGE_QUEUE_STORAGE_KEY);
+        const existing = raw ? JSON.parse(raw) : {};
+        const root = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {};
+        root[uid] = sanitizeRevengeMap(nextMap);
+        window.localStorage.setItem(REVENGE_QUEUE_STORAGE_KEY, JSON.stringify(root));
+        return true;
+    } catch (_err) {
+        return false;
+    }
+}
+
+function recordRevengeReview(prevState, questionId, isCorrect, nowMs = Date.now()) {
+    const safe = sanitizeRevengeMap(prevState);
+    const qid = typeof questionId === 'string' ? questionId.trim() : '';
+    if (!qid) return safe;
+    const prev = safe[qid] || { consecutiveCorrect: 0, lastReviewedAt: 0, mastered: false };
+    const nextConsecutive = isCorrect
+        ? Math.min(REVENGE_MASTERY_TARGET, prev.consecutiveCorrect + 1)
+        : 0;
+    return {
+        ...safe,
+        [qid]: {
+            consecutiveCorrect: nextConsecutive,
+            lastReviewedAt: Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now(),
+            mastered: nextConsecutive >= REVENGE_MASTERY_TARGET,
+        },
+    };
+}
+
+function isRevengeGraduated(entry) {
+    return Boolean(entry && entry.consecutiveCorrect >= REVENGE_MASTERY_TARGET);
+}
+
+function isRevengeDueNow(entry, nowMs = Date.now()) {
+    if (isRevengeGraduated(entry)) return false;
+    if (!entry || !entry.lastReviewedAt) return true;
+    return (nowMs - entry.lastReviewedAt) >= REVENGE_REVIEW_INTERVAL_MS;
+}
+
+function getRevengeStatusLabel(entry) {
+    const count = Math.min(REVENGE_MASTERY_TARGET, Math.max(0, Number(entry?.consecutiveCorrect) || 0));
+    if (count >= REVENGE_MASTERY_TARGET) return '2/2 Mastered';
+    return `${count}/2`;
+}
 
 function formatDifficulty(value) {
     if (value === 'easy') return 'Easy';
@@ -64,6 +159,7 @@ export default function TriviaStudyDeck() {
     const [isFlipped, setIsFlipped] = useState(false);
     const [masteredIds, setMasteredIds] = useState([]);
     const [srsState, setSrsState] = useState({});
+    const [revengeState, setRevengeState] = useState({});
     const [hideMastered, setHideMastered] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -115,6 +211,16 @@ export default function TriviaStudyDeck() {
     }, []);
 
     useEffect(() => {
+        if (!router.isReady) return;
+        const rawQueue = Array.isArray(router.query?.queue) ? router.query.queue[0] : router.query?.queue;
+        if (typeof rawQueue === 'string' && rawQueue.trim().toLowerCase() === 'revenge') {
+            setStudyMode('revenge_queue');
+            setCurrentIndex(0);
+            setIsFlipped(false);
+        }
+    }, [router.isReady, router.query?.queue]);
+
+    useEffect(() => {
         if (avatarLoading) return undefined;
         let stopped = false;
         const cancelled = () => stopped;
@@ -125,21 +231,31 @@ export default function TriviaStudyDeck() {
             setCategoryCounts({});
             setTotalMissed(0);
             setSrsState({});
+            setRevengeState({});
             setLoadError('');
             setIsLoading(false);
             return () => { stopped = true; };
         }
         setUserId(resolved.id);
         setSrsState(loadStudySrsState(resolved.id));
+        setRevengeState(loadRevengeQueueState(resolved.id));
         loadDeck(categoryFilter, cancelled);
         return () => { stopped = true; };
     }, [avatarLoading, avatarUser?.id, categoryFilter, loadDeck, reloadKey]);
 
     const applySrsReview = useCallback((questionId, gotIt) => {
+        const now = Date.now();
         setSrsState((prev) => {
-            const next = recordStudyReview(prev, questionId, gotIt, Date.now());
+            const next = recordStudyReview(prev, questionId, gotIt, now);
             if (userId) {
                 saveStudySrsState(userId, next);
+            }
+            return next;
+        });
+        setRevengeState((prev) => {
+            const next = recordRevengeReview(prev, questionId, gotIt, now);
+            if (userId) {
+                saveRevengeQueueState(userId, next);
             }
             return next;
         });
@@ -150,40 +266,87 @@ export default function TriviaStudyDeck() {
         [items, srsState],
     );
 
+    const revengeQueueItems = useMemo(() => {
+        const now = Date.now();
+        return items
+            .filter((item) => !isRevengeGraduated(revengeState[item.questionId]))
+            .slice()
+            .sort((a, b) => {
+                const entryA = revengeState[a.questionId];
+                const entryB = revengeState[b.questionId];
+                const dueA = isRevengeDueNow(entryA, now) ? 0 : 1;
+                const dueB = isRevengeDueNow(entryB, now) ? 0 : 1;
+                if (dueA !== dueB) return dueA - dueB;
+
+                const streakA = Number(entryA?.consecutiveCorrect) || 0;
+                const streakB = Number(entryB?.consecutiveCorrect) || 0;
+                if (streakA !== streakB) return streakA - streakB;
+
+                const tsA = Number(entryA?.lastReviewedAt) || 0;
+                const tsB = Number(entryB?.lastReviewedAt) || 0;
+                if (tsA !== tsB) return tsA - tsB;
+
+                return (Number(b.missCount) || 1) - (Number(a.missCount) || 1);
+            });
+    }, [items, revengeState]);
+
+    const revengeDueCount = useMemo(() => {
+        const now = Date.now();
+        return revengeQueueItems.filter((item) => isRevengeDueNow(revengeState[item.questionId], now)).length;
+    }, [revengeQueueItems, revengeState]);
+
+    const revengeGraduatedCount = useMemo(
+        () => items.filter((item) => isRevengeGraduated(revengeState[item.questionId])).length,
+        [items, revengeState],
+    );
+
     const modeItems = useMemo(() => {
+        if (studyMode === 'revenge_queue') return revengeQueueItems;
         if (studyMode === 'due_today') return deckPartition.dueToday;
         if (studyMode === 'weakest_category') return deckPartition.weakestCategoryItems;
         if (studyMode === 'mastered') return deckPartition.mastered;
         return items;
-    }, [deckPartition, items, studyMode]);
+    }, [deckPartition, items, revengeQueueItems, studyMode]);
 
     const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
     const visibleItems = useMemo(() => {
         if (!hideMastered || studyMode === 'mastered') return modeItems;
-        return modeItems.filter((card) => !masteredSet.has(card.questionId) && !isItemMastered(card, srsState));
-    }, [hideMastered, masteredSet, modeItems, srsState, studyMode]);
+        return modeItems.filter((card) => (
+            !masteredSet.has(card.questionId)
+            && !isItemMastered(card, srsState)
+            && !isRevengeGraduated(revengeState[card.questionId])
+        ));
+    }, [hideMastered, masteredSet, modeItems, revengeState, srsState, studyMode]);
 
     const safeIndex = visibleItems.length > 0 ? Math.min(currentIndex, visibleItems.length - 1) : 0;
     const activeCard = visibleItems[safeIndex] || null;
     const activeSpot = activeCard
         ? (activeCard.trainingSpot || getTrainingSpotForCategory(activeCard.category))
         : null;
+    const activeRevengeEntry = activeCard ? revengeState[activeCard.questionId] : null;
+    const activeRevengeLabel = getRevengeStatusLabel(activeRevengeEntry);
     const isCardMastered = activeCard
-        ? (masteredSet.has(activeCard.questionId) || isItemMastered(activeCard, srsState))
+        ? (isRevengeGraduated(activeRevengeEntry) || isItemMastered(activeCard, srsState))
         : false;
     const activeBoxLabel = activeCard
         ? getLeitnerBoxLabel(srsState[activeCard.questionId])
         : 'Box 1 (Due Now)';
 
     const sessionMasteredInDeck = useMemo(
-        () => items.filter((card) => masteredSet.has(card.questionId) || isItemMastered(card, srsState)).length,
-        [items, masteredSet, srsState],
+        () => items.filter((card) => (
+            masteredSet.has(card.questionId)
+            || isItemMastered(card, srsState)
+            || isRevengeGraduated(revengeState[card.questionId])
+        )).length,
+        [items, masteredSet, revengeState, srsState],
     );
 
-    const drillCandidates = useMemo(
-        () => buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT),
-        [items, srsState],
-    );
+    const drillCandidates = useMemo(() => {
+        if (studyMode === 'revenge_queue' && revengeQueueItems.length > 0) {
+            return revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT);
+        }
+        return buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT);
+    }, [items, revengeQueueItems, srsState, studyMode]);
 
     const weakestCategoryLabel = deckPartition.weakestCategory
         ? (TRAINING_SPOT_MAP[deckPartition.weakestCategory]?.categoryLabel || deckPartition.weakestCategory)
@@ -220,11 +383,13 @@ export default function TriviaStudyDeck() {
         if (!activeCard) return;
         const qid = activeCard.questionId;
         const nextGotIt = !isCardMastered;
+        const currentRevengeStreak = Number(revengeState[qid]?.consecutiveCorrect) || 0;
         applySrsReview(qid, nextGotIt);
+        const willGraduate = nextGotIt && (currentRevengeStreak + 1 >= REVENGE_MASTERY_TARGET);
         setMasteredIds((prev) => (
-            nextGotIt
+            willGraduate
                 ? (prev.includes(qid) ? prev : [...prev, qid])
-                : prev.filter((id) => id !== qid)
+                : (!nextGotIt ? prev.filter((id) => id !== qid) : prev)
         ));
     };
 
@@ -241,7 +406,9 @@ export default function TriviaStudyDeck() {
     };
 
     const handleStartMissDrill = () => {
-        const selected = buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT, Date.now());
+        const selected = studyMode === 'revenge_queue' && revengeQueueItems.length > 0
+            ? revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT)
+            : buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT, Date.now());
         if (selected.length === 0) return;
         setDrillQuestions(selected);
         setDrillIndex(0);
@@ -256,11 +423,12 @@ export default function TriviaStudyDeck() {
         const question = drillQuestions[drillIndex];
         if (!question) return;
         const isCorrect = optionIdx === question.correctIndex;
+        const prevConsecutive = Number(revengeState[question.questionId]?.consecutiveCorrect) || 0;
         setDrillSelectedOption(optionIdx);
         applySrsReview(question.questionId, isCorrect);
-        if (isCorrect) {
+        if (isCorrect && prevConsecutive + 1 >= REVENGE_MASTERY_TARGET) {
             setMasteredIds((prev) => (prev.includes(question.questionId) ? prev : [...prev, question.questionId]));
-        } else {
+        } else if (!isCorrect) {
             setMasteredIds((prev) => prev.filter((id) => id !== question.questionId));
         }
         setDrillResults((prev) => [
@@ -291,6 +459,18 @@ export default function TriviaStudyDeck() {
     };
 
     const currentDrillCard = drillActive && !drillCompleted ? (drillQuestions[drillIndex] || null) : null;
+    useTriviaKeyboardControls({
+        enabled: !isLoading && Boolean(userId) && (Boolean(currentDrillCard) || (!drillActive && Boolean(activeCard))),
+        optionCount: currentDrillCard ? (currentDrillCard.options?.length || 0) : 0,
+        canSelect: Boolean(currentDrillCard) && drillSelectedOption === null,
+        canAdvance: Boolean(currentDrillCard && drillSelectedOption !== null) || Boolean(!drillActive && activeCard),
+        onSelectOption: currentDrillCard ? handleDrillAnswer : undefined,
+        onAdvance: currentDrillCard
+            ? handleDrillNext
+            : () => setIsFlipped((prev) => !prev),
+        onPrev: !drillActive && activeCard ? handlePrev : undefined,
+        onNext: !drillActive && activeCard ? handleNext : undefined,
+    });
     const drillCorrectCount = useMemo(
         () => drillResults.filter((r) => r.correct).length,
         [drillResults],
@@ -315,6 +495,7 @@ export default function TriviaStudyDeck() {
     }, [deckPartition.weakestCategory, drillQuestions, drillResults]);
 
     const tabCountFor = (tabId) => {
+        if (tabId === 'revenge_queue') return revengeQueueItems.length;
         if (tabId === 'due_today') return deckPartition.counts.dueToday;
         if (tabId === 'weakest_category') return deckPartition.counts.weakestCategory;
         if (tabId === 'mastered') return deckPartition.counts.mastered;
@@ -353,6 +534,17 @@ export default function TriviaStudyDeck() {
                                             ? 'Guest'
                                             : `${formatTriviaDisplayNumber(totalMissed)} ${totalMissed === 1 ? 'Miss' : 'Misses'}`}
                                 pillInk={loadError ? 'red' : 'blue'}
+                                headerAction={(
+                                    <TriviaHelpButton
+                                        ariaLabel="Study Your Misses Help"
+                                        eyebrow="Personal Review Desk"
+                                        title="About Study Your Misses"
+                                        subtitle="Spaced-Repetition Deck And Practice Drill"
+                                    >
+                                        <p>Every Missed Poker Trivia Question Enters Your Personal Spaced-Repetition Deck Organized Across Four Leitner Boxes.</p>
+                                        <p>Launch Zero-Cost Practice Drills Or Flip Flashcards To Read Full Explanations And Jump Straight Into Targeted World Hub Training.</p>
+                                    </TriviaHelpButton>
+                                )}
                                 secondaryAction={{ label: 'Back To Stats', onClick: () => router.push('/hub/trivia/stats') }}
                                 primaryAction={!isLoading && loadError
                                     ? { label: 'Retry', onClick: () => setReloadKey((k) => k + 1) }
@@ -360,7 +552,7 @@ export default function TriviaStudyDeck() {
                                         ? { label: 'Sign In', onClick: () => router.push('/auth/login?redirect=/hub/trivia/study') }
                                         : { label: 'Play Trivia', onClick: () => router.push('/hub/trivia') }}
                             >
-                                <ResponsiveModeArt art={TRIVIA_INTRO_ART.stats} priority />
+                                <ResponsiveModeArt art={TRIVIA_STUDY_ART} priority />
 
                                 <div className="study-stage-container" style={{ minHeight: '460px' }}>
                                 {isLoading ? (
@@ -446,9 +638,15 @@ export default function TriviaStudyDeck() {
                                                     <span className="study-badge study-badge--srs">
                                                         {getLeitnerBoxLabel(srsState[currentDrillCard.questionId])}
                                                     </span>
+                                                    <span
+                                                        className={`study-badge ${isRevengeGraduated(revengeState[currentDrillCard.questionId]) ? 'study-badge--revenge-done' : 'study-badge--revenge'}`}
+                                                        data-revenge-mastery="true"
+                                                    >
+                                                        {`Revenge ${getRevengeStatusLabel(revengeState[currentDrillCard.questionId])}`}
+                                                    </span>
                                                 </header>
 
-                                                <h2 className="study-card__question">{currentDrillCard.question}</h2>
+                                                <h2 className="study-card__question"><TriviaCardText text={currentDrillCard.question} structured /></h2>
 
                                                 <div className="study-drill__options" role="group" aria-label="Practice Drill Answer Choices">
                                                     {currentDrillCard.options.map((optText, idx) => {
@@ -468,7 +666,7 @@ export default function TriviaStudyDeck() {
                                                                 onClick={() => handleDrillAnswer(idx)}
                                                             >
                                                                 <span className="study-option__letter">{OPTION_LETTERS[idx] || String(idx + 1)}</span>
-                                                                <span className="study-option__text">{optText}</span>
+                                                                <span className="study-option__text"><TriviaCardText text={optText} cardStyle="mini" /></span>
                                                                 {isAnswered && isCorrect ? (
                                                                     <span className="study-option__tag">Correct</span>
                                                                 ) : isAnswered && isChosen && !isCorrect ? (
@@ -487,7 +685,7 @@ export default function TriviaStudyDeck() {
                                                                 : 'Review Again - Reset To Box 1'}
                                                         </h3>
                                                         <p className="study-explanation__body">
-                                                            {currentDrillCard.explanation || 'Review The Correct Option Above And Drill Similar Spots In Training.'}
+                                                            <TriviaCardText text={currentDrillCard.explanation || 'Review The Correct Option Above And Drill Similar Spots In Training.'} cardStyle="mini" />
                                                         </p>
                                                     </section>
                                                 ) : null}
@@ -563,6 +761,17 @@ export default function TriviaStudyDeck() {
                                             })}
                                         </div>
 
+                                        {studyMode === 'revenge_queue' ? (
+                                            <div className="study-revenge-banner" data-revenge-queue-banner="true" role="status">
+                                                <span className="study-revenge-banner__title">
+                                                    Revenge Queue Spaced Repetition
+                                                </span>
+                                                <span className="study-revenge-banner__meta">
+                                                    {`Due For Review: ${formatTriviaDisplayNumber(revengeDueCount)} \u2022 Waiting: ${formatTriviaDisplayNumber(revengeQueueItems.length)} \u2022 Graduated (2/2 Mastered): ${formatTriviaDisplayNumber(revengeGraduatedCount)}`}
+                                                </span>
+                                            </div>
+                                        ) : null}
+
                                         <div className="study-session-bar" role="status" aria-live="polite">
                                             <span className="study-session-bar__count">
                                                 Session Mastery: {formatTriviaDisplayNumber(sessionMasteredInDeck)} Of {formatTriviaDisplayNumber(items.length)} Got It
@@ -602,11 +811,13 @@ export default function TriviaStudyDeck() {
                                         {allFilteredMastered ? (
                                             <section className="trivia-progress-empty">
                                                 <p className="trivia-progress-empty-copy">
-                                                    {studyMode === 'due_today'
-                                                        ? 'All Due Cards Are Caught Up For Today. Switch To All Misses Or Mastered To Review More.'
-                                                        : studyMode === 'mastered'
-                                                            ? 'No Cards Have Reached Leitner Box 4 Mastered Yet.'
-                                                            : 'Every Card In This Study Session Is Marked Got It.'}
+                                                    {studyMode === 'revenge_queue'
+                                                        ? 'Every Hand In Your Revenge Queue Has Graduated At 2/2 Mastered. Switch Tabs To Review All Misses.'
+                                                        : studyMode === 'due_today'
+                                                            ? 'All Due Cards Are Caught Up For Today. Switch To All Misses Or Mastered To Review More.'
+                                                            : studyMode === 'mastered'
+                                                                ? 'No Cards Have Reached Leitner Box 4 Mastered Yet.'
+                                                                : 'Every Card In This Study Session Is Marked Got It.'}
                                                 </p>
                                                 <div className="study-empty-actions">
                                                     {hideMastered ? (
@@ -639,6 +850,12 @@ export default function TriviaStudyDeck() {
                                                     <span className="study-badge study-badge--srs">
                                                         {activeBoxLabel}
                                                     </span>
+                                                    <span
+                                                        className={`study-badge ${isRevengeGraduated(activeRevengeEntry) ? 'study-badge--revenge-done' : 'study-badge--revenge'}`}
+                                                        data-revenge-mastery="true"
+                                                    >
+                                                        {`Revenge ${activeRevengeLabel}`}
+                                                    </span>
                                                     <span className="study-card__counter">
                                                         Card {safeIndex + 1} Of {visibleItems.length}
                                                     </span>
@@ -649,7 +866,7 @@ export default function TriviaStudyDeck() {
                                                     <span>Last Missed {formatDate(activeCard.lastMissedAt)}</span>
                                                 </div>
 
-                                                <h2 className="study-card__question">{activeCard.question}</h2>
+                                                <h2 className="study-card__question"><TriviaCardText text={activeCard.question} structured /></h2>
 
                                                 <ol className="study-options">
                                                     {activeCard.options.map((optText, idx) => {
@@ -658,7 +875,7 @@ export default function TriviaStudyDeck() {
                                                         return (
                                                             <li key={`${activeCard.questionId}-${idx}`} className={`study-option${stateClass}`}>
                                                                 <span className="study-option__letter">{OPTION_LETTERS[idx] || String(idx + 1)}</span>
-                                                                <span className="study-option__text">{optText}</span>
+                                                                <span className="study-option__text"><TriviaCardText text={optText} cardStyle="mini" /></span>
                                                                 {isFlipped && isCorrect ? (
                                                                     <span className="study-option__tag">Correct Answer</span>
                                                                 ) : null}
@@ -671,7 +888,7 @@ export default function TriviaStudyDeck() {
                                                     <section className="study-explanation" aria-label="Answer Explanation">
                                                         <h3 className="study-explanation__heading">Explanation</h3>
                                                         <p className="study-explanation__body">
-                                                            {activeCard.explanation || 'Review The Correct Option Above And Drill Similar Spots In Training.'}
+                                                            <TriviaCardText text={activeCard.explanation || 'Review The Correct Option Above And Drill Similar Spots In Training.'} cardStyle="mini" />
                                                         </p>
                                                     </section>
                                                 ) : null}
@@ -691,7 +908,11 @@ export default function TriviaStudyDeck() {
                                                         aria-pressed={isCardMastered}
                                                         onClick={handleToggleGotIt}
                                                     >
-                                                        {isCardMastered ? 'Got It Recorded' : 'Mark Got It'}
+                                                        {isCardMastered
+                                                            ? '2/2 Mastered (Reset)'
+                                                            : (Number(activeRevengeEntry?.consecutiveCorrect) || 0) === 1
+                                                                ? 'Mark Got It (2/2 Graduate)'
+                                                                : 'Mark Got It (1/2)'}
                                                     </button>
 
                                                     {activeSpot ? (
@@ -734,7 +955,7 @@ export default function TriviaStudyDeck() {
                     .study-deck-note {
                         margin: 0;
                         font-size: 13px;
-                        color: rgba(214, 228, 248, 0.78);
+                        color: var(--tc-ink-silver, #bdd0e2);
                         text-align: center;
                     }
                     .study-drill-launch-bar {
@@ -744,10 +965,10 @@ export default function TriviaStudyDeck() {
                         justify-content: space-between;
                         gap: 12px;
                         padding: 14px 16px;
-                        border-radius: 12px;
-                        background: linear-gradient(180deg, rgba(16, 36, 68, 0.94), rgba(9, 18, 34, 0.96));
-                        border: 1px solid rgba(134, 218, 255, 0.42);
-                        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+                        background: var(--sd-navy, #0a1829);
+                        box-shadow: inset 0 1px 0 rgb(242 247 255 / 14%);
                     }
                     .study-drill-launch-bar__info {
                         display: flex;
@@ -755,8 +976,8 @@ export default function TriviaStudyDeck() {
                         gap: 4px;
                     }
                     .study-drill-launch-bar__title {
-                        font-size: 14px;
-                        font-weight: 700;
+                        font-size: 15px;
+                        font-weight: 800;
                         color: #f2f7ff;
                     }
                     .study-drill-launch-bar__meta {
@@ -779,12 +1000,12 @@ export default function TriviaStudyDeck() {
                         width: 100%;
                         height: 100%;
                         padding: 10px 12px;
-                        border-radius: 10px;
-                        border: 1px solid rgba(154, 194, 242, 0.28);
-                        background: rgba(12, 22, 38, 0.88);
+                        border: 2px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
+                        background: var(--sd-control, #0e2236);
                         color: #bdd0e2;
                         font-size: 13px;
-                        font-weight: 700;
+                        font-weight: 800;
                         text-align: left;
                         cursor: pointer;
                         touch-action: manipulation;
@@ -794,8 +1015,8 @@ export default function TriviaStudyDeck() {
                         transform: scale(0.985);
                     }
                     .study-mode-tab--active {
-                        background: linear-gradient(180deg, rgba(25, 129, 236, 0.34), rgba(12, 85, 192, 0.44));
-                        border-color: #86daff;
+                        border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch;
+                        background: var(--sd-cobalt, #0c4ea9);
                         color: #f2f7ff;
                     }
                     .study-mode-tab__count {
@@ -805,9 +1026,10 @@ export default function TriviaStudyDeck() {
                         min-width: 24px;
                         padding: 2px 7px;
                         border-radius: 999px;
-                        background: rgba(255, 255, 255, 0.1);
+                        border: 1px solid #445e77;
+                        background: #040d18;
                         font-size: 12px;
-                        color: #e4eefc;
+                        color: #f2f7ff;
                     }
                     .study-session-bar {
                         display: flex;
@@ -816,14 +1038,14 @@ export default function TriviaStudyDeck() {
                         justify-content: space-between;
                         gap: 12px;
                         padding: 12px 14px;
-                        border-radius: 10px;
-                        background: linear-gradient(180deg, rgba(16, 26, 44, 0.92), rgba(8, 13, 24, 0.94));
-                        border: 1px solid rgba(120, 166, 224, 0.28);
-                        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch;
+                        background: var(--sd-navy, #0a1829);
+                        box-shadow: inset 0 1px 0 rgb(242 247 255 / 12%);
                     }
                     .study-session-bar__count {
                         font-size: 13px;
-                        font-weight: 700;
+                        font-weight: 800;
                         color: #86daff;
                     }
                     .study-session-bar__toggle {
@@ -852,13 +1074,13 @@ export default function TriviaStudyDeck() {
                         justify-content: space-between;
                         gap: 10px;
                         padding: 12px 14px;
-                        border-radius: 10px;
-                        background: rgba(12, 26, 46, 0.94);
-                        border: 1px solid rgba(134, 218, 255, 0.42);
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+                        background: var(--sd-navy, #0a1829);
                     }
                     .study-drill__progress {
                         font-size: 13px;
-                        font-weight: 700;
+                        font-weight: 800;
                         color: #f2f7ff;
                     }
                     .study-drill__options {
@@ -873,9 +1095,9 @@ export default function TriviaStudyDeck() {
                         width: 100%;
                         min-height: 44px;
                         padding: 11px 14px;
-                        border-radius: 8px;
-                        background: rgba(255, 255, 255, 0.05);
-                        border: 1px solid rgba(164, 196, 236, 0.28);
+                        border: 2px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
+                        background: var(--sd-control, #0e2236);
                         color: #f2f7ff;
                         font-size: 14px;
                         text-align: left;
@@ -886,14 +1108,16 @@ export default function TriviaStudyDeck() {
                         cursor: default;
                     }
                     .study-drill__option--correct {
-                        background: rgba(34, 197, 94, 0.2);
-                        border-color: rgba(74, 222, 128, 0.72);
-                        color: #ecfdf5;
+                        border-image: none;
+                        border: 2px solid #4ade80;
+                        background: rgba(34, 197, 94, 0.22);
+                        color: #f2f7ff;
                     }
                     .study-drill__option--wrong {
-                        background: rgba(239, 68, 68, 0.2);
-                        border-color: rgba(248, 113, 113, 0.72);
-                        color: #fef2f2;
+                        border-image: none;
+                        border: 2px solid #ff5b6e;
+                        background: rgba(239, 68, 68, 0.22);
+                        color: #f2f7ff;
                     }
                     .study-drill__subcopy {
                         margin: 0;
@@ -906,10 +1130,10 @@ export default function TriviaStudyDeck() {
                         flex-direction: column;
                         gap: 14px;
                         padding: 18px;
-                        border-radius: 12px;
-                        background: linear-gradient(180deg, rgba(13, 21, 36, 0.96), rgba(7, 11, 20, 0.98));
-                        border: 1px solid rgba(130, 174, 232, 0.32);
-                        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 8px 24px rgba(0, 0, 0, 0.45);
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch;
+                        background: var(--sd-navy, #0a1829);
+                        box-shadow: inset 0 1px 0 rgb(242 247 255 / 12%);
                     }
                     .study-card__meta {
                         display: flex;
@@ -927,53 +1151,84 @@ export default function TriviaStudyDeck() {
                         letter-spacing: 0.03em;
                     }
                     .study-badge--category {
-                        background: rgba(56, 152, 255, 0.18);
-                        border: 1px solid rgba(90, 176, 255, 0.42);
-                        color: #9ad2ff;
+                        background: rgba(25, 129, 236, 0.22);
+                        border: 1px solid #86daff;
+                        color: #f2f7ff;
                     }
                     .study-badge--srs {
                         background: rgba(134, 218, 255, 0.14);
-                        border: 1px solid rgba(134, 218, 255, 0.38);
-                        color: #cfefff;
+                        border: 1px solid #445e77;
+                        color: #86daff;
+                    }
+                    .study-badge--revenge {
+                        background: rgba(25, 129, 236, 0.24);
+                        border: 1px solid #9ee3ff;
+                        color: #f2f7ff;
+                    }
+                    .study-badge--revenge-done {
+                        background: rgba(74, 222, 128, 0.2);
+                        border: 1px solid #4ade80;
+                        color: #c8ffd2;
+                    }
+                    .study-revenge-banner {
+                        display: flex;
+                        flex-wrap: wrap;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 8px 14px;
+                        padding: 10px 14px;
+                        border: 1.5px solid #86daff;
+                        background: #0a1829;
+                        box-shadow: inset 0 1px 0 rgb(242 247 255 / 12%);
+                    }
+                    .study-revenge-banner__title {
+                        font-size: 13px;
+                        font-weight: 800;
+                        color: #9ee3ff;
+                    }
+                    .study-revenge-banner__meta {
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: #bdd0e2;
                     }
                     .study-badge--zero-reward {
-                        background: rgba(12, 85, 192, 0.32);
-                        border: 1px solid rgba(134, 218, 255, 0.58);
+                        background: rgba(25, 129, 236, 0.28);
+                        border: 1px solid #86daff;
                         color: #f2f7ff;
                     }
                     .study-badge--easy {
-                        background: rgba(46, 204, 113, 0.16);
-                        border: 1px solid rgba(46, 204, 113, 0.4);
-                        color: #82f0ae;
+                        background: rgba(74, 222, 128, 0.16);
+                        border: 1px solid #4ade80;
+                        color: #4ade80;
                     }
                     .study-badge--medium {
                         background: rgba(134, 218, 255, 0.16);
-                        border: 1px solid rgba(134, 218, 255, 0.42);
+                        border: 1px solid #86daff;
                         color: #86daff;
                     }
                     .study-badge--hard {
-                        background: rgba(239, 98, 98, 0.18);
-                        border: 1px solid rgba(239, 98, 98, 0.42);
-                        color: #ff9c9c;
+                        background: rgba(239, 68, 68, 0.18);
+                        border: 1px solid #ff5b6e;
+                        color: #ff5b6e;
                     }
                     .study-card__counter {
                         margin-left: auto;
                         font-size: 12px;
-                        font-weight: 600;
-                        color: rgba(214, 228, 248, 0.8);
+                        font-weight: 700;
+                        color: #bdd0e2;
                     }
                     .study-card__submeta {
                         display: flex;
                         flex-wrap: wrap;
                         gap: 14px;
                         font-size: 12px;
-                        color: rgba(192, 210, 236, 0.72);
+                        color: #9ab0c7;
                     }
                     .study-card__question {
                         margin: 0;
                         font-size: 18px;
                         line-height: 1.45;
-                        color: #f4f8ff;
+                        color: #f2f7ff;
                     }
                     .study-options {
                         list-style: none;
@@ -988,28 +1243,28 @@ export default function TriviaStudyDeck() {
                         align-items: center;
                         gap: 10px;
                         padding: 11px 12px;
-                        border-radius: 8px;
-                        background: rgba(255, 255, 255, 0.04);
-                        border: 1px solid rgba(164, 196, 236, 0.18);
-                        color: #e6effc;
+                        border: 1px solid #445e77;
+                        background: #040d18;
+                        color: #f2f7ff;
                         font-size: 14px;
                     }
                     .study-option--correct {
-                        background: rgba(34, 197, 94, 0.18);
-                        border-color: rgba(74, 222, 128, 0.65);
-                        color: #ecfdf5;
+                        background: rgba(34, 197, 94, 0.2);
+                        border-color: #4ade80;
+                        color: #f2f7ff;
                     }
                     .study-option__letter {
-                        width: 24px;
-                        height: 24px;
+                        width: 26px;
+                        height: 26px;
                         flex-shrink: 0;
                         display: inline-flex;
                         align-items: center;
                         justify-content: center;
-                        border-radius: 6px;
-                        background: rgba(255, 255, 255, 0.09);
+                        border: 1px solid #445e77;
+                        background: var(--sd-control, #0e2236);
+                        color: #86daff;
                         font-size: 12px;
-                        font-weight: 700;
+                        font-weight: 800;
                     }
                     .study-option__text {
                         flex: 1;
@@ -1017,30 +1272,29 @@ export default function TriviaStudyDeck() {
                     }
                     .study-option__tag {
                         font-size: 12px;
-                        font-weight: 700;
-                        color: #86efac;
+                        font-weight: 800;
+                        color: #4ade80;
                     }
                     .study-option__tag--wrong {
-                        color: #fecaca;
+                        color: #ff5b6e;
                     }
                     .study-explanation {
                         padding: 12px 14px;
-                        border-radius: 8px;
-                        background: rgba(22, 101, 52, 0.22);
-                        border: 1px solid rgba(74, 222, 128, 0.36);
+                        border: 1px solid #4ade80;
+                        background: rgba(34, 197, 94, 0.14);
                     }
                     .study-explanation__heading {
                         margin: 0 0 6px 0;
                         font-size: 13px;
-                        font-weight: 700;
-                        color: #86efac;
+                        font-weight: 800;
+                        color: #4ade80;
                         letter-spacing: 0.04em;
                     }
                     .study-explanation__body {
                         margin: 0;
                         font-size: 14px;
                         line-height: 1.5;
-                        color: #eaf5ee;
+                        color: #f2f7ff;
                     }
                     .study-card__actions {
                         display: flex;
@@ -1053,19 +1307,19 @@ export default function TriviaStudyDeck() {
                         justify-content: center;
                         min-height: 44px;
                         padding: 10px 14px;
-                        border-radius: 8px;
                         font-size: 13px;
-                        font-weight: 700;
+                        font-weight: 800;
                         text-decoration: none;
                         cursor: pointer;
-                        border: 1px solid rgba(154, 194, 242, 0.36);
-                        background: rgba(30, 48, 78, 0.88);
-                        color: #f3f8ff;
+                        border: 2px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
+                        background: var(--sd-control, #0e2236);
+                        color: #f2f7ff;
                         touch-action: manipulation;
                     }
                     .study-btn--drill-cta {
-                        background: linear-gradient(180deg, #1981ec, #0c55c0);
-                        border-color: #86daff;
+                        border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch;
+                        background: var(--sd-cobalt, #0c4ea9);
                         color: #f2f7ff;
                     }
                     .study-btn--drill-cta:disabled {
@@ -1073,22 +1327,25 @@ export default function TriviaStudyDeck() {
                         cursor: not-allowed;
                     }
                     .study-btn--flip {
-                        background: linear-gradient(180deg, #2563eb, #1d4ed8);
-                        border-color: rgba(147, 197, 253, 0.55);
+                        border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch;
+                        background: var(--sd-cobalt, #0c4ea9);
+                        color: #f2f7ff;
                     }
                     .study-btn--gotit {
-                        background: rgba(20, 42, 34, 0.9);
-                        border-color: rgba(74, 222, 128, 0.45);
-                        color: #b7f7cd;
+                        border-image: none;
+                        border: 2px solid #4ade80;
+                        background: #0a1829;
+                        color: #4ade80;
                     }
                     .study-btn--mastered {
-                        background: rgba(22, 163, 74, 0.28);
-                        border-color: rgba(134, 239, 172, 0.72);
-                        color: #dcfce7;
+                        border-image: none;
+                        border: 2px solid #4ade80;
+                        background: rgba(34, 197, 94, 0.24);
+                        color: #f2f7ff;
                     }
                     .study-btn--train {
-                        background: linear-gradient(180deg, #1981ec, #0c55c0);
-                        border-color: rgba(134, 218, 255, 0.58);
+                        border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch;
+                        background: var(--sd-cobalt, #0c4ea9);
                         color: #f2f7ff;
                     }
                     .study-card__specialty {
@@ -1101,18 +1358,18 @@ export default function TriviaStudyDeck() {
                         justify-content: space-between;
                         gap: 12px;
                         padding-top: 8px;
-                        border-top: 1px solid rgba(148, 184, 230, 0.18);
+                        border-top: 1px solid #445e77;
                     }
                     .study-nav__btn {
                         flex: 1;
                         min-height: 44px;
                         padding: 10px 12px;
-                        border-radius: 8px;
-                        background: rgba(255, 255, 255, 0.06);
-                        border: 1px solid rgba(148, 184, 230, 0.26);
-                        color: #e4eefc;
+                        border: 2px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
+                        background: var(--sd-control, #0e2236);
+                        color: #f2f7ff;
                         font-size: 13px;
-                        font-weight: 600;
+                        font-weight: 700;
                         cursor: pointer;
                     }
                     .study-empty-actions {

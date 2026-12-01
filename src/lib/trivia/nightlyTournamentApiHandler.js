@@ -18,6 +18,7 @@ import {
     NIGHTLY_ACTIONS,
     buildNightlyRpc,
     findForbiddenKeys,
+    isRetryableNightlyError,
     nightlyErrorStatus,
     normalizeNightlyError,
     projectNightlyDto,
@@ -47,6 +48,10 @@ export async function runNightlyAction(action, req, res, sb) {
         const body = { success: false, error: code };
         if (data?.opens_at) body.opensAt = data.opens_at;
         if (data?.registration_opens_at) body.registrationOpensAt = data.registration_opens_at;
+        if (isRetryableNightlyError(code)) {
+            body.retryable = true;
+            res.setHeader('Retry-After', '1');
+        }
         return res.status(nightlyErrorStatus(code)).json(body);
     }
     const leaked = findForbiddenKeys(data);

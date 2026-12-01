@@ -64,7 +64,7 @@ function RangeGrid({ hands, size }) {
           return (
             <div key={`${r}-${c}`} style={{
               width: cellSize, height: cellSize, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: cellSize < 24 ? 7 : 9, fontWeight: 600, fontFamily: 'monospace',
+              fontSize: cellSize < 24 ? 7 : 9, fontWeight: 600, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
               background: inRange ? (r === c ? 'rgba(239,68,68,0.5)' : r < c ? 'rgba(59,130,246,0.5)' : 'rgba(16,185,129,0.5)') : 'rgba(255,255,255,0.03)',
               color: inRange ? '#fff' : 'rgba(255,255,255,0.15)',
               borderRadius: 2,
@@ -100,7 +100,7 @@ function PresetRangeLibrary() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#06b6d4' }}>Range Library</h3>
 
         {/* Filters */}
@@ -119,7 +119,7 @@ function PresetRangeLibrary() {
           {gameTypes.map(g => (
             <button key={g} onClick={() => setFilterGame(g)} style={{
               padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: filterGame === g ? '#8b5cf6' : 'rgba(255,255,255,0.06)',
+              background: filterGame === g ? '#60a5fa' : 'rgba(255,255,255,0.06)',
               color: filterGame === g ? '#fff' : 'rgba(255,255,255,0.6)', border: 'none',
             }}>{g}</button>
           ))}
@@ -137,7 +137,7 @@ function PresetRangeLibrary() {
               <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{r.name}</div>
               <div style={{ display: 'flex', gap: 6 }}>
                 <span style={{ fontSize: 12, padding: '1px 6px', borderRadius: 3, background: 'rgba(6,182,212,0.15)', color: '#06b6d4' }}>{r.position}</span>
-                <span style={{ fontSize: 12, padding: '1px 6px', borderRadius: 3, background: 'rgba(139,92,246,0.15)', color: '#8b5cf6' }}>{r.gameType}</span>
+                <span style={{ fontSize: 12, padding: '1px 6px', borderRadius: 3, background: 'rgba(96, 165, 250,0.15)', color: '#60a5fa' }}>{r.gameType}</span>
               </div>
               <div style={{ marginTop: 6 }}>
                 <RangeGrid hands={r.hands} size={16} />

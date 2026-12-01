@@ -21,7 +21,10 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
@@ -32,6 +35,8 @@ import { POKER_MARKET_GUIDES, marketGuidePath } from '../../src/content/guides/m
 import { US_POKER_STATES, stateGuidePath } from '../../src/content/guides/states';
 import { INTERNATIONAL_POKER_GUIDES, internationalGuidePath } from '../../src/content/guides/internationalMarkets';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { getVenueStats } from '../../src/lib/server/venueStats.mjs';
 
 const GEO_DIRECTORY_HUBS = [
   {
@@ -100,7 +105,7 @@ const GEO_DIRECTORY_HUBS = [
   },
 ];
 
-export function renderPokerRoomsMasterHubMarkdown() {
+export function renderPokerRoomsMasterHubMarkdown(venueCountLabel = VENUE_COUNT_LABEL) {
   const url = 'https://smarter.poker/poker-rooms';
   const lines = [
     '# Smarter.Poker Live Poker Rooms, Travel Corridors & Cardroom Intelligence Hub',
@@ -108,7 +113,7 @@ export function renderPokerRoomsMasterHubMarkdown() {
     `> Source: [Live Poker Room Guides & Travel Corridors Hub on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Central Geographic And Economic Intelligence Directory Covering 715+ Verified Live Poker Venues Across North America And Global Destinations: 10 Border-State & Airport Travel Corridors, 6 Game-Format Venue Directories, 12 US Regional Metro Guides, 51 US State & DC Legality & Tax Profiles, 10 International Destination Guides, A 12-Month Seasonal Migration Calendar, And Live Floor Security & Dispute Protocols.',
+    `Central Geographic And Economic Intelligence Directory Covering ${venueCountLabel} Listed US Live Poker Venues Plus Global Destination Guides: 10 Border-State & Airport Travel Corridors, 6 Game-Format Venue Directories, 12 US Regional Metro Guides, 51 US State & DC Legality & Tax Profiles, 10 International Destination Guides, A 12-Month Seasonal Migration Calendar, And Live Floor Security & Dispute Protocols.`,
     '',
     '## Core Geographic & Cardroom Authority Hubs',
     ...GEO_DIRECTORY_HUBS.map(
@@ -141,8 +146,11 @@ export async function getServerSideProps(context) {
     query?.format === 'md' ||
     req?.url?.includes('format=md');
 
+  // The room count is read from the live listed set (snapshot on outage).
+  const stats = await getVenueStats();
+
   if (isMarkdownRequested) {
-    const mdContent = renderPokerRoomsMasterHubMarkdown();
+    const mdContent = renderPokerRoomsMasterHubMarkdown(stats.label);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
@@ -151,10 +159,10 @@ export async function getServerSideProps(context) {
   }
 
   setPublicSeoHtmlCache(context.res);
-  return { props: {} };
+  return { props: { venueCountLabel: stats.label, venueCountSource: stats.source } };
 }
 
-export default function PokerRoomsMasterHubPage() {
+export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_LABEL }) {
   const canonicalPath = '/poker-rooms';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
 
@@ -164,7 +172,7 @@ export default function PokerRoomsMasterHubPage() {
       '@id': `${canonicalUrl}#collection`,
       name: 'Live Poker Room Guides, Travel Corridors & Game-Format Directories',
       description:
-        'Explore Smarter.Poker\'s Complete Live Cardroom Intelligence Hub: 10 Travel Corridors, 6 Game-Format Directories, 12 US Regional Markets, 15 State Tax Guides, 10 Global Destinations, And Floor Security Rules.',
+        'Explore Smarter.Poker\'s Complete Live Cardroom Intelligence Hub: 10 Travel Corridors, 6 Game-Format Directories, 12 US Regional Markets, 51 US State & DC Tax Guides, 10 Global Destinations, And Floor Security Rules.',
       url: canonicalUrl,
       inLanguage: 'en-US',
       dateModified: '2026-11-24',
@@ -199,7 +207,7 @@ export default function PokerRoomsMasterHubPage() {
     <div style={styles.page}>
       <SEOHead
         title="Live Poker Room Guides And Travel Hubs"
-        description="Explore Smarter.Poker's Complete Live Cardroom Intelligence Hub: 10 Travel Corridors, 6 Game-Format Directories, 12 US Regional Markets, 15 State Tax Guides, 10 Global Destinations, And Floor Security Rules."
+        description="Explore Smarter.Poker's Complete Live Cardroom Intelligence Hub: 10 Travel Corridors, 6 Game-Format Directories, 12 US Regional Markets, 51 US State & DC Tax Guides, 10 Global Destinations, And Floor Security Rules."
         canonical={canonicalPath}
         jsonLd={jsonLd}
       />
@@ -215,16 +223,27 @@ export default function PokerRoomsMasterHubPage() {
           <span style={styles.crumbCurrent}>Live Poker Room Guides &amp; Geographic Hubs</span>
         </nav>
 
-        <header style={styles.heroPlate}>
-          <div style={styles.badgeRow}>
-            <span style={styles.cyanBadge}>715+ VERIFIED LIVE VENUES &amp; 8 GEO DIRECTORIES</span>
-            <span style={styles.emeraldBadge}>CORRIDORS, GAME FORMATS, RAKE, TAX &amp; FLOOR RULINGS</span>
-          </div>
+        <div style={{ marginBottom: 20 }}>
+          <SmarterSeoMasthead
+            vertical="poker-rooms"
+            eyebrow="Smarter.Poker Live Room Intelligence"
+            title="Live Poker Room Guides, Border Travel Corridors & Game-Format Directories"
+            lead={`Cash Game Listings, Rake Benchmarks, State Legality Profiles & Travel Corridors Across ${venueCountLabel} Poker Rooms.`}
+            stats={[
+              { label: 'Listed Venues', value: `${venueCountLabel} Rooms` },
+              { label: 'US State Guides', value: '51 Profiles' },
+              { label: 'Metro Markets', value: '12 Guides' },
+              { label: 'Waitlist Alerts', value: 'Free Account' },
+            ]}
+            redirectPath="/poker-rooms"
+            unlockKey="masthead-poker-rooms"
+            primaryCtaLabel="Unlock Live Room Intel"
+            secondaryHref="/hub/poker-near-me/lobby"
+            secondaryLabel="Open Live Map"
+          />
+        </div>
 
-          <h1 style={styles.h1}>
-            Live Poker Room Guides, Border Travel Corridors &amp; Game-Format Directories
-          </h1>
-
+        <section aria-label="Poker Rooms Quick Navigation" style={styles.heroPlate}>
           <p style={styles.lead}>
             <strong>Direct Answer:</strong> Smarter.Poker Provides The Most Comprehensive Quantitative Live Poker Intelligence Network On The Web: Compare <strong>10 Border-State &amp; Airport Travel Corridors</strong>, <strong>6 National Game-Format Venue Directories (PLO, Bomb Pots, Dailies, Bad Beat Jackpots, Time-Rake Clubs, And High-Stakes Cash)</strong>, <strong>12 US Regional Metro Guides</strong>, <strong>51 US State &amp; DC Tax &amp; Legality Profiles</strong>, <strong>10 International Poker Capitals</strong>, A <strong>12-Month Seasonal Migration Calendar</strong>, And <strong>Live Casino Floor Security &amp; Dispute Protocols</strong>.
           </p>
@@ -246,7 +265,7 @@ export default function PokerRoomsMasterHubPage() {
               Interactive Live Venue Map
             </Link>
           </div>
-        </header>
+        </section>
 
         <div style={{ marginBottom: 24 }}>
           <MagazineNewsstandBanner variant="cardrooms" />
@@ -328,10 +347,10 @@ export default function PokerRoomsMasterHubPage() {
           </div>
         </section>
 
-        {/* Quick Index of 12 US Markets, 15 States & 10 International Cities */}
+        {/* Quick Index of 12 US Markets, 51 States & DC & 10 International Cities */}
         <section aria-label="Regional State And International Links" style={styles.sectionPlate}>
           <h2 style={styles.h2}>
-            All 12 US Regional Markets, 15 State Tax Guides &amp; 10 International Hubs
+            All 12 US Regional Markets, 51 US State &amp; DC Tax Guides &amp; 10 International Hubs
           </h2>
           <div style={styles.pillCloud}>
             {POKER_MARKET_GUIDES.map((m) => (
@@ -354,9 +373,9 @@ export default function PokerRoomsMasterHubPage() {
 
         <GeoCitationCapsule
           title="Smarter.Poker Live Poker Room & Travel Corridor Intelligence Benchmark"
-          claim="Across 715+ Audited North American And International Live Poker Venues, Choosing Zero-Pot-Rake Time-Collection Rooms Or Low-Drop Regional Corridors Saves Active Cash Grinders 4.5 To 7.5 BB/100 In Hourly Rake Drag."
-          metricLabel="Verified Live Venues & Directories"
-          metricValue="715+ Venues Across 8 Geographic Directories"
+          claim={`Across ${venueCountLabel} US Live Poker Venues, Choosing Zero-Pot-Rake Time-Collection Rooms Or Low-Drop Regional Corridors Saves Active Cash Grinders 4.5 To 7.5 BB/100 In Hourly Rake Drag.`}
+          metricLabel="Listed Live Venues & Directories"
+          metricValue={`${venueCountLabel} Venues Across 8 Geographic Directories`}
           formulaText="Net Live Hourly ($/Hr) = (Table Winrate BB/Hr * Big Blind) - Hourly Rake Cap Or Seat Time Fee + Hourly Comps"
           ifThenBecause="If Planning A Live Poker Session Or Regional Road Trip -> Then Compare Corridor Drive Times, Pot-Rake Caps Vs. Seat-Rental Fees, And State Tax Withholding Rules -> Because Venue Rake And Tax Drag Often Exceed 40% Of A Winning Grinder Gross Winrate."
           quoteText="Where You Sit Down Matters As Much As How You Play: Moving One Interstate Exit Or Crossing A State Line Can Cut Your Effective Rake And State Tax Drag In Half."
@@ -397,13 +416,35 @@ export default function PokerRoomsMasterHubPage() {
 
         <HubPageSummary page="poker-rooms-international" path={canonicalPath} />
 
+        <div style={{ marginBottom: 24 }}>
+          <SmarterConversionCta
+            eyebrow="Free Live Poker Room Companion"
+            title={`Track ${venueCountLabel} Poker Rooms, Series & Bankroll Free`}
+            description="Create A Free Smarter.Poker Account To Save Favorite Cardrooms, Check Live Cash Games, And Track Your Live Poker Results."
+            primaryLabel="Create Free Account"
+            primaryHref="/auth/signup?redirect=%2Fpoker-rooms&src=poker-rooms-hub"
+            secondaryLabel="Sign In"
+            secondaryHref="/auth/login?redirect=%2Fpoker-rooms"
+            highlights={['100% Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll Tracker']}
+          />
+        </div>
+
+        <div style={{ margin: '24px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context={"poker-rooms-master-hub"}
+            title={`Save Favorite Rooms And Track Series Across ${venueCountLabel} Venues`}
+            redirectPath={canonicalPath}
+          />
+        </div>
+
         <CitationBacklinkBox
           title="Live Poker Room Guides, Border Travel Corridors & Game-Format Directories"
           canonicalUrl={canonicalUrl}
           badgeType="research"
           badgeLabel="Geographic Poker Hub"
-          badgeValue="715+ Venues & 8 Directories"
-          summary="Explore Smarter.Poker's Complete Live Cardroom Intelligence Hub: 10 Travel Corridors, 6 Game-Format Directories, 12 US Regional Markets, 15 State Tax Guides, 10 Global Destinations, And Floor Security Rules."
+          badgeValue={`${venueCountLabel} Venues & 8 Directories`}
+          summary="Explore Smarter.Poker's Complete Live Cardroom Intelligence Hub: 10 Travel Corridors, 6 Game-Format Directories, 12 US Regional Markets, 51 US State & DC Tax Guides, 10 Global Destinations, And Floor Security Rules."
           publishedYear="2026"
           slug="live-poker-rooms-master-hub"
         />
@@ -443,9 +484,9 @@ const styles = {
   crumbSep: { color: '#475569' },
   crumbCurrent: { color: '#cbd5e1', fontWeight: 600 },
   heroPlate: {
-    background: 'linear-gradient(180deg, #0f172a 0%, #090e1a 100%)',
-    border: '1px solid #1e293b',
-    borderRadius: 12,
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '28px 26px',
     marginBottom: 24,
   },
@@ -455,7 +496,7 @@ const styles = {
     fontWeight: 800,
     letterSpacing: '0.06em',
     padding: '4px 10px',
-    borderRadius: 6,
+    borderRadius: 0,
     background: 'rgba(56, 189, 248, 0.14)',
     color: '#38bdf8',
     border: '1px solid rgba(56, 189, 248, 0.35)',
@@ -465,7 +506,7 @@ const styles = {
     fontWeight: 800,
     letterSpacing: '0.06em',
     padding: '4px 10px',
-    borderRadius: 6,
+    borderRadius: 0,
     background: 'rgba(16, 185, 129, 0.14)',
     color: '#34d399',
     border: '1px solid rgba(16, 185, 129, 0.35)',
@@ -486,7 +527,7 @@ const styles = {
   quickCrossLinks: { display: 'flex', flexWrap: 'wrap', gap: 10 },
   crossBtnCyan: {
     padding: '9px 15px',
-    borderRadius: 8,
+    borderRadius: 0,
     background: '#38bdf8',
     color: '#04131d',
     fontWeight: 700,
@@ -495,7 +536,7 @@ const styles = {
   },
   crossBtnEmerald: {
     padding: '9px 15px',
-    borderRadius: 8,
+    borderRadius: 0,
     background: '#10b981',
     color: '#04131d',
     fontWeight: 700,
@@ -504,18 +545,18 @@ const styles = {
   },
   crossBtnOutline: {
     padding: '9px 15px',
-    borderRadius: 8,
-    background: '#0f172a',
+    borderRadius: 0,
+    background: '#0d1f33',
     color: '#38bdf8',
-    border: '1px solid #334155',
+    border: '1px solid #2b4663',
     fontWeight: 700,
     fontSize: 13,
     textDecoration: 'none',
   },
   sectionPlate: {
-    background: '#0b1120',
-    border: '1px solid #1e293b',
-    borderRadius: 12,
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '24px 22px',
     marginBottom: 24,
   },
@@ -526,9 +567,9 @@ const styles = {
     gap: 16,
   },
   card: {
-    background: '#0f172a',
-    border: '1px solid #1e293b',
-    borderRadius: 10,
+    background: '#0d1f33',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: 18,
     display: 'flex',
     flexDirection: 'column',
@@ -539,7 +580,7 @@ const styles = {
     fontSize: 10.5,
     fontWeight: 800,
     padding: '3px 8px',
-    borderRadius: 5,
+    borderRadius: 0,
     background: 'rgba(56, 189, 248, 0.16)',
     color: '#38bdf8',
     marginBottom: 8,
@@ -550,7 +591,7 @@ const styles = {
   cardCtaBtn: {
     display: 'inline-block',
     padding: '8px 13px',
-    borderRadius: 7,
+    borderRadius: 0,
     background: '#38bdf8',
     color: '#04131d',
     fontSize: 12.5,
@@ -559,13 +600,13 @@ const styles = {
   },
   twoColGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
     gap: 16,
   },
   colBox: {
-    background: '#0f172a',
-    border: '1px solid #1e293b',
-    borderRadius: 10,
+    background: '#0d1f33',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: 18,
   },
   tagCyan: { fontSize: 11, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.05em', marginBottom: 10 },
@@ -575,7 +616,7 @@ const styles = {
   pillCloud: { display: 'flex', flexWrap: 'wrap', gap: 8 },
   cloudChipCyan: {
     padding: '6px 11px',
-    borderRadius: 6,
+    borderRadius: 0,
     background: 'rgba(56, 189, 248, 0.12)',
     border: '1px solid rgba(56, 189, 248, 0.35)',
     color: '#38bdf8',
@@ -585,7 +626,7 @@ const styles = {
   },
   cloudChipEmerald: {
     padding: '6px 11px',
-    borderRadius: 6,
+    borderRadius: 0,
     background: 'rgba(16, 185, 129, 0.12)',
     border: '1px solid rgba(16, 185, 129, 0.35)',
     color: '#34d399',
@@ -595,9 +636,9 @@ const styles = {
   },
   cloudChipOutline: {
     padding: '6px 11px',
-    borderRadius: 6,
-    background: '#0f172a',
-    border: '1px solid #334155',
+    borderRadius: 0,
+    background: '#0d1f33',
+    border: '1px solid #2b4663',
     color: '#cbd5e1',
     fontSize: 12.5,
     fontWeight: 600,

@@ -22,6 +22,7 @@ import { useRouter } from 'next/router';
 import useSWR from 'swr';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from '../../src/components/poker-near-me/PokerNearMeConsole';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
@@ -32,6 +33,7 @@ import { resolveEntityCoordinates, haversineDistance } from '../../src/lib/geoUt
 import { fetchJsonWithDeadline } from '../../src/lib/server/fetchJsonWithDeadline';
 import { hubCollectionSchema } from '../../src/lib/seo/hubPageSchema';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import useAccessibleDialog from '../../src/hooks/useAccessibleDialog';
 
 // AEO phase 3 (2026-09-17): this page had copy and no structured data.
@@ -901,10 +903,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         <div className="ec-space-bg" />
         <div className="ec-space-overlay" />
 
-        {/* ── Page Header ── */}
+        {/* ── Page Header (#SMARTERDESIGN image header, Dan 2026-11-27) ── */}
+        <div className="smarterdesign pnm-sd-top">
+          <PnmImageHeader route="events-calendar" />
+        </div>
         <header className="ec-map-page-header"><div className="ec-map-page-header__body">
           <div className="ec-hero-copy">
-          <h1 className="ec-title"><span className="ec-white">Events</span> <span className="ec-cyan">Calendar</span></h1>
           <p className="ec-subtitle">
             {loading ? 'Loading...' : `${totalCount.toLocaleString()} Tournaments Found`}
             {stats.sources && !loading && (
@@ -1263,6 +1267,13 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
             </PokerNearMePanelShell>
           )}
         </div>
+        <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context="events-calendar"
+            redirectPath="/hub/events-calendar"
+          />
+        </div>
         <FaqSection faqs={EVENTS_CALENDAR_FAQS} />
       </main>
 
@@ -1288,7 +1299,7 @@ const styles = `
     --ec-dim: #65717f;
     --ec-blue: #31a8ff;
     --ec-blue-soft: #8fd4ff;
-    --ec-gold: #d6b76a;
+    --ec-gold: #6ab2d6;
     --ec-alert: #ff7078;
   }
 
@@ -1420,29 +1431,34 @@ const styles = `
     justify-content: center;
     gap: 7px;
     min-height: 44px;
-    aspect-ratio: 348 / 114;
     padding: 0 16px;
     overflow: hidden;
-    border: 0;
-    border-radius: 0;
-    background: transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center / contain no-repeat;
-    box-shadow: none;
     color: var(--ec-silver);
     cursor: pointer;
     font: 800 12px/1 var(--font-rajdhani), Rajdhani, sans-serif;
     letter-spacing: 0.07em;
     text-align: center;
-    text-transform: uppercase;
     white-space: nowrap;
     touch-action: manipulation;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box;
+    border-radius: 0;
+    box-shadow: none;
+    color: #f2f7ff;
   }
 
   .ec-empty-btn,
   .ec-today-btn,
   .loc-gps-btn,
   .loc-submit {
-    background-image: url('/images/pnm-console/painted-controls-v1/button-primary.png');
     color: #f4f7fb;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;
+    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box;
+    border-radius: 0;
+    box-shadow: none;
+    color: #ffffff;
   }
 
   body.world-poker-near-me :is(
@@ -1469,21 +1485,22 @@ const styles = `
     display: flex;
     width: min(100%, 390px);
     min-height: 48px;
-    aspect-ratio: 1829 / 313;
     align-items: center;
     gap: 8px;
     padding: 0 clamp(28px, 8%, 52px);
-    border: 0;
-    border-radius: 0;
-    background: transparent url('/images/pnm-console/painted-controls-v1/search-well.webp') center / contain no-repeat;
-    box-shadow: none;
     color: var(--ec-silver);
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: #06111d padding-box;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   body.world-poker-near-me .ec-page .pnm-location-pill {
-    border: 0 !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    background: #06111d padding-box !important;
     border-radius: 0 !important;
-    background: transparent url('/images/pnm-console/painted-controls-v1/search-well.webp') center / contain no-repeat !important;
     box-shadow: none !important;
   }
 
@@ -1491,7 +1508,6 @@ const styles = `
     color: var(--ec-blue-soft);
     font: 800 12px/1 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .pnm-location-city {
@@ -1541,7 +1557,6 @@ const styles = `
     color: var(--ec-blue);
     font: 800 12px/1 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.2em;
-    text-transform: uppercase;
   }
 
   body.world-poker-near-me .ec-page .ec-title {
@@ -1552,7 +1567,6 @@ const styles = `
     line-height: 0.98 !important;
     letter-spacing: -0.025em !important;
     text-shadow: none !important;
-    text-transform: uppercase;
   }
 
   .ec-cyan {
@@ -1570,7 +1584,6 @@ const styles = `
     font: 700 12px/1.5 var(--font-inter), Inter, sans-serif !important;
     letter-spacing: 0.06em !important;
     text-align: left !important;
-    text-transform: uppercase;
   }
 
   .ec-source-counts,
@@ -1579,7 +1592,7 @@ const styles = `
   }
 
   .ec-smart-agg-note {
-    color: #d9b35c;
+    color: #5cafd9;
   }
 
   .ec-hero-search {
@@ -1589,11 +1602,11 @@ const styles = `
   body.world-poker-near-me .ec-page .ec-search-wrap.ec-search-wrap {
     width: 100% !important;
     min-height: 48px;
-    aspect-ratio: 1829 / 313;
     padding: 0 clamp(24px, 8%, 48px) !important;
-    border: 0 !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    background: #06111d padding-box !important;
     border-radius: 0 !important;
-    background: transparent url('/images/pnm-console/painted-controls-v1/search-well.webp') center / contain no-repeat !important;
     box-shadow: none !important;
   }
 
@@ -1640,19 +1653,25 @@ const styles = `
     flex: 0 0 138px;
     min-width: 138px !important;
     min-height: 44px !important;
-    aspect-ratio: 348 / 114;
     padding: 0 12px !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center / contain no-repeat !important;
-    box-shadow: none !important;
     color: var(--ec-silver) !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #f2f7ff !important;
   }
 
   body.world-poker-near-me .ec-page .ec-day-tab.ec-day-tab.active,
   body.world-poker-near-me .ec-page .ec-day-tab.ec-day-tab[aria-pressed='true'] {
-    background-image: url('/images/pnm-console/painted-controls-v1/button-primary.png') !important;
     color: #f4f7fb !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch !important;
+    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
   }
 
   body.world-poker-near-me .ec-page .ec-day-tab.ec-day-tab.today:not(.active) {
@@ -1692,7 +1711,6 @@ const styles = `
     color: #aeb9c8;
     font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   body.world-poker-near-me .ec-page .ec-filter-select.ec-filter-select {
@@ -1700,18 +1718,15 @@ const styles = `
     min-width: 0 !important;
     height: auto !important;
     min-height: 44px !important;
-    aspect-ratio: 348 / 114;
     padding: 0 12% !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background-color: transparent !important;
-    background-image: url('/images/pnm-console/painted-controls-v1/button-secondary.png') !important;
-    background-position: center !important;
-    background-repeat: no-repeat !important;
-    background-size: contain !important;
-    box-shadow: none !important;
     color: #eef5fb !important;
     font-size: 16px !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #f2f7ff !important;
   }
 
   .ec-filter-select option,
@@ -1773,7 +1788,6 @@ const styles = `
   .ec-empty-title {
     color: #f4f7fb !important;
     font-size: 18px !important;
-    text-transform: uppercase;
   }
 
   .ec-empty-btn {
@@ -1823,7 +1837,6 @@ const styles = `
     font-size: 15px;
     font-weight: 800;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   .ec-date-header.today .ec-date-label {
@@ -1911,7 +1924,6 @@ const styles = `
     color: var(--ec-blue-soft);
     font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
 
   .ev-source[data-source='tour'],
@@ -1976,7 +1988,7 @@ const styles = `
   }
 
   .ev-recurrence {
-    color: #d9b35c;
+    color: #5cafd9;
   }
 
   .ev-stale {
@@ -2048,7 +2060,6 @@ const styles = `
     font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.06em;
     text-align: center;
-    text-transform: uppercase;
   }
 
   .ec-grid {
@@ -2201,7 +2212,6 @@ const styles = `
     font-size: 22px;
     font-weight: 800;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
 
   .loc-error {
@@ -2246,7 +2256,6 @@ const styles = `
     color: #aeb9c8;
     font: 800 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   body.world-poker-near-me .loc-modal .loc-input,
@@ -2267,9 +2276,12 @@ const styles = `
   }
 
   body.world-poker-near-me .loc-modal .loc-input {
-    aspect-ratio: 1829 / 313;
     padding: 0 10% !important;
-    background-image: url('/images/pnm-console/painted-controls-v1/search-well.webp') !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    background: #06111d padding-box !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
 
   .loc-input::placeholder {
@@ -2277,9 +2289,13 @@ const styles = `
   }
 
   body.world-poker-near-me .loc-modal .loc-select {
-    aspect-ratio: 348 / 114;
     padding: 0 14% !important;
-    background-image: url('/images/pnm-console/painted-controls-v1/button-secondary.png') !important;
+    border: 3px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #f2f7ff !important;
   }
 
   .loc-popular {

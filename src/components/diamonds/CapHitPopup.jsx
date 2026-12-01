@@ -1,5 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { Gem, Unlock } from 'lucide-react';
+import { Check, Gem, Unlock } from 'lucide-react';
+import styles from './CapHitPopup.module.css';
+
+// Diamond counts read like every other store number: 1,000, not 1000.
+function formatCount(value) {
+  const n = Number(value);
+  return (Number.isFinite(n) ? n : 0).toLocaleString('en-US');
+}
 
 export default function CapHitPopup({ open, onClose, data }) {
   const closeButtonRef = useRef(null);
@@ -18,41 +25,45 @@ export default function CapHitPopup({ open, onClose, data }) {
 
   if (!open || !data) return null;
 
+  const sent = data.amount_sent_24h;
+  const cap = data.amount_cap_24h;
+  const showMeter = typeof sent === 'number' && typeof cap === 'number';
+  const usedPercent = showMeter ? (cap > 0 ? Math.min(100, (sent / cap) * 100) : 100) : 0;
+
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm"
-         onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="cap-hit-popup-title">
-      <div className="mx-4 max-w-md rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950
-                      border border-amber-500/30 p-6 shadow-2xl"
-           onClick={(e) => e.stopPropagation()}>
-        <div id="cap-hit-popup-title" className="text-amber-400 text-2xl font-bold mb-3">{data.title}</div>
-        <div className="text-white text-lg font-semibold mb-4">{data.popup_message}</div>
-        <div className="text-slate-300 text-sm leading-relaxed mb-4">
-          {data.popup_explanation}
-        </div>
+    <div className={styles.backdrop} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="cap-hit-popup-title">
+      <div className={styles.panel} onClick={(e) => e.stopPropagation()}>
+        <h2 id="cap-hit-popup-title" className={styles.title}>{data.title}</h2>
+        <p className={styles.message}>{data.popup_message}</p>
+        <p className={styles.explanation}>{data.popup_explanation}</p>
         {data.next_send_message && (
-          <div className="text-emerald-400 text-sm font-medium mb-2">
-            ✓ {data.next_send_message}
-          </div>
+          <p className={styles.note}>
+            <Check size={15} className={styles.noteIcon} aria-hidden="true" /> {data.next_send_message}
+          </p>
         )}
         {data.limits_lift_message && (
-          <div className="text-cyan-300 text-sm font-medium mb-5 flex items-center gap-1.5">
-            <Unlock size={14} aria-hidden="true" /> {data.limits_lift_message}
+          <p className={styles.note}>
+            <Unlock size={15} className={styles.noteIcon} aria-hidden="true" /> {data.limits_lift_message}
+          </p>
+        )}
+        {showMeter && (
+          <div className={styles.meter}>
+            <div className={styles.meterLabel}>
+              {formatCount(sent)} / {formatCount(cap)} <Gem size={13} aria-hidden="true" /> Used Today
+            </div>
+            <div
+              className={styles.meterWell}
+              role="meter"
+              aria-label="Diamonds Sent Today"
+              aria-valuemin={0}
+              aria-valuemax={cap}
+              aria-valuenow={Math.min(sent, cap)}
+            >
+              <span className={styles.meterFill} style={{ width: `${usedPercent}%` }} />
+            </div>
           </div>
         )}
-        {typeof data.amount_sent_24h === 'number' && typeof data.amount_cap_24h === 'number' && (
-          <div className="mb-5">
-            <div className="text-xs text-slate-400 mb-1 flex items-center gap-1">
-              {data.amount_sent_24h} / {data.amount_cap_24h} <Gem size={12} aria-hidden="true" /> Used Today
-            </div>
-            <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-amber-500 to-red-500"
-                   style={{ width: `${data.amount_cap_24h > 0 ? Math.min(100, (data.amount_sent_24h / data.amount_cap_24h) * 100) : 100}%` }}/>
-            </div>
-          </div>
-        )}
-        <button ref={closeButtonRef} onClick={onClose}
-                className="w-full rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-900
-                           font-bold py-3 transition-colors">
+        <button ref={closeButtonRef} type="button" onClick={onClose} className={styles.button} data-focus-custom="">
           Got It
         </button>
       </div>

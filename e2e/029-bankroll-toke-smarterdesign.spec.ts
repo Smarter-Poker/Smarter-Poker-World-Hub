@@ -155,6 +155,35 @@ test('Toke destinations retain readable navigation and an accessible tax sheet',
   await expect(tax).toBeHidden();
 });
 
+// #3256: a category view's Add + now goes through the page's own gates
+// (Bankroll Pro, starting bankroll), the same as the dashboard's Add +. A
+// test that expects the log form to open has to be a Pro member whose
+// bankroll is already initialised, or it correctly meets the gate instead.
+async function installInitialisedProBankroll(page: Page, userId: string) {
+  await page.route('**/api/vip/check-status?*', route => route.fulfill({ json: { isVip: true } }));
+  const segment = { user_id: userId, segment_type: 'poker', initial_deposit: 1000, current_balance: 1000 };
+  await page.route('**/rest/v1/bankroll_segments*', route => route.fulfill({
+    json: route.request().headers().accept?.includes('vnd.pgrst.object') ? segment : [segment],
+  }));
+}
+
+// fn_bankroll_totals answered from fixture rows, by the client-side statement
+// of the function's rules (totalsFromRows), with the period the page asked for.
+// The dashboard launcher lists every section. #3323 added Recently Deleted,
+// the seventeenth.
+const SECTION_BUTTONS = 17;
+
+async function answerBankrollTotals(page: Page, ledgerRows: Record<string, unknown>[], segments: Record<string, unknown>[] = []) {
+  // Loaded as native ESM, like the other bankroll .mjs this spec imports at
+  // runtime: a static import here was transpiled to CommonJS and its cached
+  // ledgerMath.mjs then broke sessionInsights.mjs's named imports.
+  const { totalsFromRows } = await import('../src/lib/bankroll/bankrollTotals.mjs');
+  await page.route('**/rest/v1/rpc/fn_bankroll_totals*', route => {
+    const args = route.request().postDataJSON() || {};
+    return route.fulfill({ json: totalsFromRows({ ledgerRows, segments, from: args.p_from, to: args.p_to, locationId: args.p_location_id }) });
+  });
+}
+
 async function installBankrollSession(page: Page) {
   const user = { id: '1ad77cca-ddcb-4000-9777-b1fdce8e7381', email: 'layout@example.invalid', role: 'authenticated', user_metadata: {} };
   await page.addInitScript(({ user }) => {
@@ -167,6 +196,12 @@ async function installBankrollSession(page: Page) {
     sessionStorage.setItem('sp_auth_confirmed', '1');
   }, { user });
   await page.route('**/auth/v1/user*', route => route.fulfill({ json: user }));
+  // Dashboard totals come from fn_bankroll_totals (#3296), now installed in
+  // production. Unanswered, the call reached the build's Supabase project
+  // with this fixture's unsigned token, failed as a permission error (never
+  // a fallback, by design) and every view's load read as failed. Answer it
+  // from an empty ledger here; a test with ledger rows answers from them.
+  await answerBankrollTotals(page, []);
   return user;
 }
 
@@ -178,7 +213,8 @@ test('Bankroll dashboard owns its launcher, popup actions and contextual Add con
   });
   await page.goto('/hub/bankroll-manager');
   const nav = page.getByRole('navigation', { name: 'Bankroll Manager Sections' });
-  await expect(nav.getByRole('button')).toHaveCount(14);
+  await expect(nav.getByRole('button')).toHaveCount(SECTION_BUTTONS);
+  await expect(nav.getByRole('button', { name: 'Recently Deleted', exact: true })).toBeVisible();
   await expect(page.locator('[data-tutorial="insights"]')).toBeVisible();
   expect(await nav.evaluate(el => Boolean(el.compareDocumentPosition(document.querySelector('[data-tutorial="insights"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await nav.getByRole('button', { name: 'Adjust Bankroll' }).click();
@@ -196,7 +232,7 @@ test('Bankroll dashboard owns its launcher, popup actions and contextual Add con
   await expect(editor.getByRole('button', {name:'Withdraw From Bankroll'})).toBeEnabled();
   await page.getByRole('dialog', { name: 'Adjust Bankroll' }).getByRole('button', { name: 'Close Adjust Bankroll' }).click();
   await expect(adjust).toBeHidden();
-  await expect(nav.getByRole('button')).toHaveCount(14);
+  await expect(nav.getByRole('button')).toHaveCount(SECTION_BUTTONS);
   await nav.getByRole('button', { name: 'Player Notes' }).click();
   await expect(page).toHaveURL(/view=players/);
   await expect(nav).toHaveCount(0);
@@ -207,10 +243,12 @@ test('Bankroll dashboard owns its launcher, popup actions and contextual Add con
   await header.getByRole('button', { name: 'Help For Player Notes' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
-  await header.getByRole('link', { name: 'Back To Dashboard' }).click();
-  await expect(nav.getByRole('button')).toHaveCount(14);
+  // Back To Dashboard sits above the image header, never inside it (Dan, 2026-11-27).
+  await expect(header.getByRole('link', { name: 'Back To Dashboard' })).toHaveCount(0);
+  await page.locator('[data-header-back]').click();
+  await expect(nav.getByRole('button')).toHaveCount(SECTION_BUTTONS);
   await page.goto('/hub/bankroll-manager?view=obsolete-bookmark');
-  await expect(nav.getByRole('button')).toHaveCount(14);
+  await expect(nav.getByRole('button')).toHaveCount(SECTION_BUTTONS);
 });
 
 test('A bookmarked projection opens its popup and returns to the dashboard', async ({ page }) => {
@@ -222,7 +260,7 @@ test('A bookmarked projection opens its popup and returns to the dashboard', asy
   await modal.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(modal).toBeHidden();
   await expect(page).toHaveURL(/\/hub\/bankroll-manager$/);
-  await expect(page.getByRole('navigation', { name: 'Bankroll Manager Sections' }).getByRole('button')).toHaveCount(14);
+  await expect(page.getByRole('navigation', { name: 'Bankroll Manager Sections' }).getByRole('button')).toHaveCount(SECTION_BUTTONS);
 });
 
 test('Tournament entry names its controls and keeps optional fields linked to their visible labels', async ({ page }) => {
@@ -232,7 +270,14 @@ test('Tournament entry names its controls and keeps optional fields linked to th
     user_id: user.id, segment_type: 'poker', initial_deposit: 1000, current_balance: 1000,
   }] }));
   await page.addInitScript(() => localStorage.setItem('bankroll_tutorial_seen_v1:prompt', '1'));
+  // Add + is server-rendered, so at domcontentloaded it can be clicked before
+  // React has hydrated it or the session has resolved; that tap does nothing
+  // and the chooser never opens (failed 3 of 3 attempts in one loaded CI run,
+  // 2026-11-28). The segments read only happens from a mounted page with a
+  // signed-in user, so wait for that fact rather than for the clock.
+  const segmentsRead = page.waitForResponse(response => response.url().includes('/rest/v1/bankroll_segments'));
   await page.goto('/hub/bankroll-manager', { waitUntil: 'domcontentloaded' });
+  await segmentsRead;
   await page.getByRole('button', { name: 'Add +', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Tournaments', exact: true }).click();
 
@@ -273,6 +318,7 @@ test('Tournament entry names its controls and keeps optional fields linked to th
 
 test('Tournament entry records the entered buy-in and applies each bounty once across edits', async ({ page }) => {
   const user = await installBankrollSession(page);
+  await installInitialisedProBankroll(page, user.id);
   await page.addInitScript(() => localStorage.setItem('bankroll_tutorial_seen_v1:prompt', '1'));
   const id = '84159925-e03a-4bf0-bbac-5041cb551b10';
   let saved: Record<string, unknown> | undefined;
@@ -307,7 +353,8 @@ test('Tournament entry records the entered buy-in and applies each bounty once a
   await form.getByLabel('Tournament Type', { exact: true }).selectOption('pko');
   await form.getByLabel('Bounties Collected ($)', { exact: true }).fill('20');
   await expect(form.getByText('Total Buy-In:')).toContainText('$205');
-  await expect(form.getByText('Net: +$65', { exact: true })).toBeVisible();
+  // #3276: entry forms keep US dollars and say so, whatever the Display EUR setting.
+  await expect(form.getByText('Net (USD): +$65', { exact: true })).toBeVisible();
   await form.getByRole('button', { name: 'Log Entry', exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]).toMatchObject({
@@ -329,9 +376,63 @@ test('Tournament entry records the entered buy-in and applies each bounty once a
   }
 });
 
+// The point at a control's centre must be the control itself (or inside it):
+// on a short desktop window a centred sheet reaches the top of the viewport,
+// and an overlay below the fixed global header (10050) has its Close painted
+// over by the header controls (#3332, #3338). Every Bankroll overlay now takes
+// Z_INDEX.ABOVE_GLOBAL_HEADER; these two were still at 9000 and 9999.
+async function expectHitTarget(close: Locator) {
+  await expect(close).toBeVisible();
+  const hit = await close.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return { ok: !!top && el.contains(top), top: top ? top.tagName + '.' + String(top.className) : 'nothing', y: rect.y };
+  });
+  expect(hit, 'the element at the Close centre is the Close button').toMatchObject({ ok: true });
+}
+
+test('At 1280x720 the receipt scanner and Recent Activity Close buttons are not under the global header', async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium', 'a short desktop window');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const user = await installBankrollSession(page);
+  await installInitialisedProBankroll(page, user.id);
+  await page.addInitScript(() => localStorage.setItem('bankroll_tutorial_seen_v1:prompt', '1'));
+  const rows = [8, 7, 6, 5, 4, 3, 2].map((offset, i) => {
+    const entry_date = new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    return {
+      id: 'activity-' + i, user_id: user.id, entry_date, category: 'poker_cash',
+      gross_in: 20, gross_out: 25, net_result: 5, location_id: 'river', bankroll_locations: { name: 'River Room' },
+      start_time: entry_date + 'T12:00:00Z', end_time: entry_date + 'T14:00:00Z', is_revision: false,
+    };
+  });
+  await answerBankrollTotals(page, rows);
+  await page.route('**/rest/v1/bankroll_ledger*', route => {
+    const q = new URL(route.request().url()).searchParams;
+    return q.get('select')?.includes('bankroll_locations') ? route.fulfill({ json: rows }) : route.fallback();
+  });
+
+  await page.goto('/hub/bankroll-manager?view=receipts', { waitUntil: 'domcontentloaded' });
+  await page.locator('.sd-masthead').getByRole('button', { name: 'Add + · Scan Receipt' }).click();
+  const scanner = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Scan Receipt', exact: true }) });
+  await expect(scanner).toBeVisible();
+  const scannerClose = scanner.getByRole('button', { name: 'Close', exact: true });
+  await expectHitTarget(scannerClose);
+  await scannerClose.click();
+  await expect(scanner).toBeHidden();
+
+  await page.goto('/hub/bankroll-manager', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'View All (7)' }).click();
+  const activity = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Recent Activity', exact: true }) });
+  await expect(activity).toBeVisible();
+  const activityClose = activity.getByRole('button', { name: 'Close', exact: true });
+  await expectHitTarget(activityClose);
+  await activityClose.click();
+  await expect(activity).toBeHidden();
+});
+
 test('Bankroll entry screens open their own real form from the masthead', async ({ page }) => {
-  await installBankrollSession(page);
-  await page.route('**/api/vip/check-status?*', route => route.fulfill({ json: { isVip: true } }));
+  const user = await installBankrollSession(page);
+  await installInitialisedProBankroll(page, user.id);
   const cases = [
     ['view=trips', 'Trip Tracker', 'Start A New Trip', 'New Trip'],
     ['view=series', 'Series Tracker', 'Start A New Series', 'New Series'],
@@ -342,7 +443,9 @@ test('Bankroll entry screens open their own real form from the masthead', async 
   for (const [query, title, action, form] of cases) {
     await page.goto('/hub/bankroll-manager?' + query, { waitUntil: 'domcontentloaded' });
     const header = page.locator('.sd-masthead').filter({ has: page.getByRole('heading', { name: title, level: 1, exact: true }) });
-    await expect(header.getByRole('link', { name: 'Back To Dashboard' })).toBeVisible();
+    await expect(header.getByRole('link', { name: 'Back To Dashboard' })).toHaveCount(0);
+    await expect(page.locator('[data-header-stack] > .sd-header-back + header.sd-masthead')).toHaveCount(1);
+    await expect(page.locator('[data-header-back]')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Bankroll Manager Sections' })).toHaveCount(0);
     await header.getByRole('button', { name: 'Add + · ' + action }).click();
     await expect(page.getByRole('heading', { name: form, exact: true })).toBeVisible();
@@ -358,9 +461,12 @@ test('Reports count filtered ledger sessions across pages and preserve signed cu
   const user = await installBankrollSession(page);
   const rows = Array.from({ length: 501 }, (_, i) => ({
     id: 'fixture-' + i, user_id: user.id, category: 'poker_cash', is_revision: false, entry_date: '2026-10-10',
-    gross_in: 20, gross_out: 20, net_result: i === 500 ? -125.25 : 0,
+    // One rule for every total since #3289: a session's result is gross_out -
+    // gross_in (ledgerMath entryCents). The losing row says so in both fields.
+    gross_in: i === 500 ? 145.25 : 20, gross_out: 20, net_result: i === 500 ? -125.25 : 0,
   }));
   const offsets: number[] = [];
+  await answerBankrollTotals(page, rows);
   await page.route('**/rest/v1/bankroll_ledger*', route => {
     const request = route.request();
     const q = new URL(request.url()).searchParams;
@@ -474,7 +580,9 @@ for (const format of ['CSV', 'JSON', 'PDF']) {
       const app = window as Window & { next?: { router?: { isReady: boolean; pathname: string } } };
       return app.next?.router?.isReady && app.next.router.pathname === '/hub/bankroll-manager/export';
     });
-    await expect(page.locator('link[rel="preload"][as="image"][href="/default-avatar.png"]').first()).toBeAttached();
+    // The header preloads its portrait only after mount; with no saved portrait
+    // that is the hashed default avatar (HEADER_DEFAULT_AVATAR, #3252).
+    await expect(page.locator('link[rel="preload"][as="image"][href^="/images/global-header/header-default-avatar-"]').first()).toBeAttached();
     const button = page.getByRole('button', { name: 'Export ' + format, exact: true });
     await expect(button).toBeVisible();
     await context.setOffline(true);
@@ -496,6 +604,7 @@ test('Ledger chart modes, venue ordering, history and staking privacy use the di
     location_id:i===2?'summit':'river', bankroll_locations:{name:i===2?'Summit Room':'River Room'},
     start_time:entry_date+'T12:00:00Z',end_time:entry_date+'T14:00:00Z',is_revision:false,
   }));
+  await answerBankrollTotals(page, rows);
   await page.route('**/rest/v1/bankroll_ledger*', route => {
     const q = new URL(route.request().url()).searchParams;
     return q.get('select')?.includes('bankroll_locations') ? route.fulfill({json:rows}) : route.fallback();
@@ -511,7 +620,9 @@ test('Ledger chart modes, venue ordering, history and staking privacy use the di
   await page.goto('/hub/bankroll-manager');
   const trend = page.getByRole('region',{name:'Bankroll Trend'});
   await expect(trend).toContainText('+$15.25');
-  await expect(trend.locator('.recharts-area-curve')).toBeVisible();
+  // #3309 adds a dashed, shaded tail ("No sessions since <date>") after the
+  // last session; the plotted results are the solid curve.
+  await expect(trend.locator('.recharts-area-curve:not([stroke-dasharray])')).toBeVisible();
   const shots = (locator:Locator,name:string) => captureBankrollPanel(page,locator,info,name);
   await shots(trend,'ledger-trend');
   let previous='Line Chart';

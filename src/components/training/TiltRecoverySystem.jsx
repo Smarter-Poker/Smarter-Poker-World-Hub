@@ -73,13 +73,13 @@ function TiltRecoverySystem() {
   const [selected, setSelected] = useState(null);
   const [tiltLevel, setTiltLevel] = useState(3);
 
-  const sevColors = { 'Critical': '#dc2626', 'High': '#ef4444', 'Medium': '#f59e0b', 'Low': '#10b981' };
+  const sevColors = { 'Critical': '#dc2626', 'High': '#ef4444', 'Medium': '#38bdf8', 'Low': '#10b981' };
   const tiltLabels = ['Zen', 'Calm', 'Slight', 'Moderate', 'Strong', 'Severe', 'Critical'];
-  const tiltColors = ['#10b981', '#10b981', '#84cc16', '#f59e0b', '#f97316', '#ef4444', '#dc2626'];
+  const tiltColors = ['#10b981', '#10b981', '#84cc16', '#38bdf8', '#38bdf8', '#ef4444', '#dc2626'];
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#f43f5e' }}>Tilt Recovery System</h3>
 
         {/* Tilt level meter */}

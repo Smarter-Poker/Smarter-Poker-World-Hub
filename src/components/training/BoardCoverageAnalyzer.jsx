@@ -57,7 +57,7 @@ function BoardCoverageAnalyzer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Board Coverage Analyzer</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
@@ -80,7 +80,7 @@ function BoardCoverageAnalyzer() {
                 <span style={{ fontSize: 12, fontWeight: 800, color: c.pct >= 70 ? '#10b981' : c.pct >= 50 ? '#86daff' : '#ef4444' }}>{c.pct}%</span>
               </div>
               <div style={{ height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden', marginBottom: 4 }}>
-                <div style={{ height: '100%', width: `${c.pct}%`, borderRadius: 4, background: c.pct >= 70 ? '#10b981' : c.pct >= 50 ? '#f59e0b' : '#ef4444', transition: 'width 0.3s' }} />
+                <div style={{ height: '100%', width: `${c.pct}%`, borderRadius: 4, background: c.pct >= 70 ? '#10b981' : c.pct >= 50 ? '#38bdf8' : '#ef4444', transition: 'width 0.3s' }} />
               </div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{c.note}</div>
             </div>
@@ -89,8 +89,8 @@ function BoardCoverageAnalyzer() {
 
         {/* Board type guide */}
         <button onClick={() => setShowGuide(!showGuide)} style={{
-          width: '100%', padding: '8px', borderRadius: 8, border: '1px solid rgba(244,114,182,0.2)',
-          background: 'rgba(244,114,182,0.06)', color: '#f472b6', fontSize: 12, fontWeight: 600, cursor: 'pointer', marginBottom: showGuide ? 12 : 0,
+          width: '100%', padding: '8px', borderRadius: 8, border: '1px solid rgba(96, 165, 250, 0.2)',
+          background: 'rgba(96, 165, 250, 0.06)', color: '#60a5fa', fontSize: 12, fontWeight: 600, cursor: 'pointer', marginBottom: showGuide ? 12 : 0,
         }}>{showGuide ? 'Hide' : 'Show'} Board Type Guide</button>
 
         {showGuide && (

@@ -12,6 +12,7 @@ import useAccessibleDialog from '../../hooks/useAccessibleDialog';
 import BankrollHeaderAdd from './BankrollHeaderAdd';
 import shift from './toke/ShiftConsole.module.css';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useFxRates } from './useFxRates';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Activity, Camera, CarFront, CircleCheck, Download, Pencil, PlusCircle, Receipt, Trash2 } from 'lucide-react';
 import ReceiptScanner from './ReceiptScanner';
@@ -50,6 +51,10 @@ import { supabase } from '../../lib/supabase';
 import VenueSelector from './VenueSelector';
 import toast from '../../stores/toastStore';
 import { busEmit } from '../../engine/EventBus';
+import { localDay } from '../../lib/bankroll/localDates.mjs';
+import { buildGigReportCsv, downloadCsv, irsMileageRate, safeFileName } from '../../lib/bankroll/tokeReport.mjs';
+import { formatCurrency } from '../../lib/bankroll/currencyUtils';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 // ── Down type metadata ──
 const DOWN_TYPES = [
@@ -89,7 +94,10 @@ const EXPENSE_CATEGORIES = [
 // ── Helper: detect harmless AbortError (browser fetch cancellation) ──
 const isAbortError = (err) => err?.name === 'AbortError' || (err?.message || '').includes('aborted');
 
-function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, tokePrefs = {} }) {
+function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, tokePrefs = {}, displayEUR = false }) {
+    // Memoised: subscribe so the one switch from the dated rate to today's ECB
+    // rate redraws every euro figure here (useFxRates.js).
+    useFxRates();
     const [activeGig, setActiveGig] = useState(null);
     const [completedGigs, setCompletedGigs] = useState([]);
     const [locations, setLocations] = useState([]);
@@ -202,7 +210,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
         poker_venue_id: null,
         latitude: null,
         longitude: null,
-        start_date: new Date().toISOString().split('T')[0],
+        start_date: localDay(),
         hourly_rate: '',
         notes: '',
     });
@@ -391,20 +399,20 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
             }
         } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
 
-        if (tokePrefs.downTimerAlerts === false) return; // 🛡️ Respect user preference for OS Push Alerts
+        if (tokePrefs.downTimerAlerts === false) return; // Respect user preference for OS Push Alerts
 
         let message = '';
-        let title = '⏰ Down Timer';
+        let title = 'Down Timer';
 
         if (lastDown.down_type === 'break') {
-            title = '☕ Break Check';
+            title = 'Break Check';
             message = 'Are you still on break?';
         } else if (lastDown.down_type === 'brush') {
-            title = '🧹 Brush Check';
+            title = 'Brush Check';
             message = 'Are you still brushing?';
         } else {
             const tableInfo = lastDown.table_number ? ` (Table ${lastDown.table_number})` : '';
-            title = '♠ Down Check';
+            title = 'Down Check';
             message = `Still dealing the same table${tableInfo}?`;
         }
 
@@ -543,7 +551,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
             toast.success('Event started!');
             busEmit.sessionStart('Toke Tracker');
             setShowCreateForm(false);
-            setNewGig({ venue_name: '', venue_address: '', location_id: null, venue_type: 'casino', poker_venue_id: null, latitude: null, longitude: null, start_date: new Date().toISOString().split('T')[0], hourly_rate: '', notes: '' });
+            setNewGig({ venue_name: '', venue_address: '', location_id: null, venue_type: 'casino', poker_venue_id: null, latitude: null, longitude: null, start_date: localDay(), hourly_rate: '', notes: '' });
             await requestNotificationPermission();
             await loadData();
             window.dispatchEvent(new CustomEvent('toke-data-updated'));
@@ -968,9 +976,11 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
         return `${m}:${s.toString().padStart(2, '0')}`;
     };
 
-    const formatCurrency = (amount) => {
-        return `$${(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    };
+    // On-screen figures follow Display EUR; copied and downloaded reports are
+    // exports and stay in US dollars (as do the IRS mileage line and every
+    // entry form).
+    const showMoney = (amount) => formatCurrency(amount || 0, displayEUR, { cents: true });
+    const usdText = (amount) => formatCurrency(amount || 0, false, { cents: true });
 
     // ── Export helpers ──
     const handleCopyReport = () => {
@@ -980,19 +990,21 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
             `TOKE REPORT - ${gig.venue_name}`,
             `Date: ${new Date(gig.start_date + 'T12:00:00').toLocaleDateString()}${gig.end_date ? ` - ${new Date(gig.end_date + 'T12:00:00').toLocaleDateString()}` : ''}`,
             ``,
-            `Total Tokes:   ${formatCurrency(stats.totalTokes)}`,
-            `Hourly Pay:    ${formatCurrency(stats.hourlyPay)}`,
-            `Expenses:      -${formatCurrency(stats.totalExpenses)}`,
-            `Net Earnings:  ${formatCurrency(stats.totalEarnings)}`,
+            `Total Tokes:   ${usdText(stats.totalTokes)}`,
+            `Hourly Pay:    ${usdText(stats.hourlyPay)}`,
+            `Expenses:      -${usdText(stats.totalExpenses)}`,
+            `Net Earnings:  ${usdText(stats.totalEarnings)}`,
             `Hours Worked:  ${stats.totalHoursWorked.toFixed(1)}h`,
-            `Avg Toke/Down: ${formatCurrency(stats.avgTokePerDown)}`,
+            `Tokes/Hour:    ${usdText(stats.tokesPerHour)}`,
+            `Avg Toke/Down: ${usdText(stats.avgTokePerDown)}`,
+            `Per Day:       ${usdText(stats.perDay)} (${stats.durationDays} day${stats.durationDays !== 1 ? 's' : ''})`,
             `Downs: ${stats.totalDowns}  (Cash: ${stats.cashDownCount} | Tourn: ${stats.tournamentDownCount} | Brush: ${stats.brushDownCount} | Break: ${stats.breakCount})`,
             `Mileage: ${gig.mileage || 0} mi`,
         ];
         if (selectedReport.days?.length > 0) {
             lines.push(``, `Daily Breakdown:`);
             for (const day of selectedReport.days) {
-                lines.push(`  Day ${day.day_number}: ${formatCurrency(day.totalTokes || 0)} tokes | ${day.totalDowns || 0} downs | ${(day.totalHoursWorked || 0).toFixed(1)}h${day.notes ? ` | ${day.notes}` : ''}`);
+                lines.push(`  Day ${day.day_number}: ${usdText(day.totalTokes || 0)} tokes | ${day.totalDowns || 0} downs | ${(day.totalHoursWorked || 0).toFixed(1)}h${day.notes ? ` | ${day.notes}` : ''}`);
             }
         }
         navigator.clipboard.writeText(lines.join('\n'))
@@ -1002,39 +1014,18 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
 
     const handleDownloadCSV = () => {
         if (!selectedReport) return;
-        const { gig, downs, expenses } = selectedReport;
-        const rows = [
-            ['Type', 'Date', 'Game', 'Table', 'Started', 'Ended', 'Toke', 'Double', 'Multiplier', 'Notes'],
-            ...(downs || []).map(d => [
-                d.down_type,
-                new Date(d.started_at).toLocaleDateString(),
-                d.game_type || '',
-                d.table_number || '',
-                new Date(d.started_at).toLocaleTimeString(),
-                d.ended_at ? new Date(d.ended_at).toLocaleTimeString() : '',
-                d.toke_amount || 0,
-                d.is_double_down ? 'Yes' : 'No',
-                d.down_multiplier || 1,
-                d.notes || '',
-            ]),
-            [],
-            ['Expense Type', 'Amount', 'Description', 'Date'],
-            ...(expenses || []).map(e => [
-                e.category,
-                e.amount || 0,
-                e.description || '',
-                new Date(e.created_at).toLocaleDateString(),
-            ]),
-        ];
-        const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `toke-report-${gig.venue_name.replace(/\s+/g, '-')}-${gig.start_date}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.success('CSV downloaded!');
+        const { gig } = selectedReport;
+        const expenseLabels = Object.fromEntries(EXPENSE_CATEGORIES.map(c => [c.id, c.label]));
+        try {
+            downloadCsv(
+                buildGigReportCsv(selectedReport, { expenseLabels }),
+                `toke-report-${safeFileName(gig.venue_name)}-${gig.start_date}.csv`
+            );
+            toast.success('CSV downloaded!');
+        } catch (err) {
+            console.warn('[TokeTracker] CSV export failed:', err);
+            toast.error('CSV download failed');
+        }
     };
 
     // ── Report Subview ──
@@ -1054,14 +1045,12 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
 
                     {/* Mileage IRS Deductible */}
                     {gig.mileage > 0 && (() => {
-                        const year = gig.start_date ? parseInt(gig.start_date.slice(0, 4), 10) : new Date().getFullYear();
-                        const irsRates = { 2025: 0.70, 2024: 0.67, 2023: 0.655, 2022: 0.585 };
-                        const rate = irsRates[year] || 0.67;
+                        const rate = irsMileageRate(gig.end_date || gig.start_date);
                         return (
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', marginBottom: 8, background: 'rgba(56,189,248,0.08)', border: '2px solid rgba(56,189,248,0.25)', borderRadius: 8, fontSize: 13 }}>
                                 <CarFront size={16} aria-hidden="true" />
                                 <span style={{ color: '#bfcee0' }}>{gig.mileage.toLocaleString()} Miles × ${rate}/Mi</span>
-                                <span style={{ color: '#38bdf8', fontWeight: 700 }}>= ${(gig.mileage * rate).toFixed(2)} Deductible</span>
+                                <span style={{ color: '#38bdf8', fontWeight: 700 }}>= ${(gig.mileage * rate).toFixed(2)} Deductible{displayEUR ? ' (USD)' : ''}</span>
                             </div>
                         );
                     })()}
@@ -1069,19 +1058,19 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                     <div className={shift.metrics}>
                         <div className={"sd-metric " + shift.metric}>
                             <span>Total Earnings</span>
-                            <span>{formatCurrency(stats.totalEarnings)}</span>
+                            <span>{showMoney(stats.totalEarnings)}</span>
                         </div>
                         <div className={"sd-metric " + shift.metric}>
                             <span>Total Tokes</span>
-                            <span>{formatCurrency(stats.totalTokes)}</span>
+                            <span>{showMoney(stats.totalTokes)}</span>
                         </div>
                         <div className={"sd-metric " + shift.metric}>
                             <span>Expenses</span>
-                            <span>{formatCurrency(stats.totalExpenses || 0)}</span>
+                            <span>{showMoney(stats.totalExpenses || 0)}</span>
                         </div>
                         <div className={"sd-metric " + shift.metric}>
                             <span>Hourly Pay</span>
-                            <span>{formatCurrency(stats.hourlyPay)}</span>
+                            <span>{showMoney(stats.hourlyPay)}</span>
                         </div>
                         <div className={"sd-metric " + shift.metric}>
                             <span>Hours Worked</span>
@@ -1089,15 +1078,15 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                         </div>
                         <div className={"sd-metric " + shift.metric}>
                             <span>Avg Toke/Down</span>
-                            <span>{formatCurrency(stats.avgTokePerDown)}</span>
+                            <span>{showMoney(stats.avgTokePerDown)}</span>
                         </div>
                         <div className={"sd-metric " + shift.metric}>
-                            <span>Mileage</span>
-                            <span>{gig.mileage || 0} Mi</span>
+                            <span>Tokes / Hour</span>
+                            <span>{showMoney(stats.tokesPerHour)}</span>
                         </div>
                         <div className={"sd-metric " + shift.metric}>
                             <span>Per Day</span>
-                            <span>{formatCurrency(stats.perDay)}</span>
+                            <span>{showMoney(stats.perDay)}</span>
                         </div>
                     </div>
 
@@ -1123,10 +1112,10 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                                             Day {day.day_number} - {new Date(day.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                                         </span>
                                         <div style={{ display: 'flex', gap: 12, fontSize: 12, color: '#a6bfd3' }}>
-                                            <span style={{ color: '#38bdf8', fontWeight: 700 }}>{formatCurrency(day.totalTokes || 0)}</span>
+                                            <span style={{ color: '#38bdf8', fontWeight: 700 }}>{showMoney(day.totalTokes || 0)}</span>
                                             <span>{day.totalDowns || 0} Downs</span>
                                             <span>{(day.totalHoursWorked || 0).toFixed(1)}h</span>
-                                            {(day.totalExpenses || 0) > 0 && <span style={{ color: '#d5e5f3' }}>-{formatCurrency(day.totalExpenses)}</span>}
+                                            {(day.totalExpenses || 0) > 0 && <span style={{ color: '#d5e5f3' }}>-{showMoney(day.totalExpenses)}</span>}
                                         </div>
                                     </div>
                                 ))}
@@ -1145,7 +1134,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                                             {EXPENSE_CATEGORIES.find(c => c.id === exp.category)?.label || exp.category}
                                             {exp.description && ` - ${exp.description}`}
                                         </span>
-                                        <span style={{ color: '#d5e5f3', fontWeight: 700, fontSize: 13 }}>-{formatCurrency(exp.amount)}</span>
+                                        <span style={{ color: '#d5e5f3', fontWeight: 700, fontSize: 13 }}>-{showMoney(exp.amount)}</span>
                                     </div>
                                 ))}
                             </div>
@@ -1235,10 +1224,10 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
             `}</style>
 
             {/* TokeDashboard — Dealer Analytics (hidden in standalone mode) */}
-            {!standalone && <TokeDashboard userId={userId} refreshTrigger={completedGigs.length} />}
+            {!standalone && <TokeDashboard userId={userId} refreshTrigger={completedGigs.length} displayEUR={displayEUR} />}
 
             {/* ── VENUE INTELLIGENCE (hidden in standalone mode) ── */}
-            {!standalone && <VenueIntelligence gigs={completedGigs} />}
+            {!standalone && <VenueIntelligence gigs={completedGigs} displayEUR={displayEUR} />}
 
             {/* Tax Summary moved to Vault & Hamburger Menu */}
 
@@ -1272,7 +1261,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                             <p className={shift.sub}>
                                 Started {new Date(activeGig.start_date + 'T12:00:00').toLocaleDateString()}
                                 {' · '}{totalDays} day{totalDays !== 1 ? 's' : ''} Total
-                                {activeGig.hourly_rate > 0 && ` · $${activeGig.hourly_rate}/hr`}
+                                {activeGig.hourly_rate > 0 && ` · ${formatCurrency(activeGig.hourly_rate, displayEUR, { cents: 'auto' })}/hr`}
                             </p>
                         </>
                     ) : (
@@ -1333,7 +1322,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                             <div className={"sd-metric " + shift.metric}>
                                 <span>Total Tokes</span>
                                 <span>
-                                    {formatCurrency(activeGig.totalTokes || 0)}
+                                    {showMoney(activeGig.totalTokes || 0)}
                                 </span>
                             </div>
                             <div className={"sd-metric " + shift.metric}>
@@ -1349,7 +1338,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                             <div className={"sd-metric " + shift.metric}>
                                 <span>Expenses</span>
                                 <span>
-                                    {formatCurrency(activeGig.totalExpenses || 0)}
+                                    {showMoney(activeGig.totalExpenses || 0)}
                                 </span>
                             </div>
                         </div>
@@ -1364,7 +1353,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                             >
                                 <span style={styles.closedDayLabel}>Day {day.day_number} - {new Date(day.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
                                 <span style={styles.closedDayStats}>
-                                    <span style={{ color: '#38bdf8' }}>{formatCurrency(day.totalTokes || 0)}</span>
+                                    <span style={{ color: '#38bdf8' }}>{showMoney(day.totalTokes || 0)}</span>
                                     <span style={{ color: '#94a3b8' }}>·</span>
                                     <span>{day.totalDowns || 0} Downs</span>
                                     <span style={{ color: '#94a3b8' }}>·</span>
@@ -1390,7 +1379,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                                                     <span style={styles.downTime}>{formatDuration(duration)}</span>
                                                 </div>
                                                 <div style={styles.downRight}>
-                                                    {(down.toke_amount || 0) > 0 && <span style={{ color: '#38bdf8', fontWeight: 700, fontSize: 12 }}>{formatCurrency(down.toke_amount)}</span>}
+                                                    {(down.toke_amount || 0) > 0 && <span style={{ color: '#38bdf8', fontWeight: 700, fontSize: 12 }}>{showMoney(down.toke_amount)}</span>}
                                                 </div>
                                             </div>
                                         );
@@ -1409,7 +1398,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                                                 {exp.description && <span style={styles.downDetail}>{exp.description}</span>}
                                             </div>
                                             <div style={styles.downRight}>
-                                                <span style={{ color: '#d5e5f3', fontWeight: 700, fontSize: 12 }}>-{formatCurrency(exp.amount)}</span>
+                                                <span style={{ color: '#d5e5f3', fontWeight: 700, fontSize: 12 }}>-{showMoney(exp.amount)}</span>
                                             </div>
                                         </div>
                                     ))}
@@ -1455,7 +1444,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                                                         {down.tournament_name && <span style={styles.downDetail}>{down.tournament_name}</span>}
                                                         {down.tournament_buyin && parseFloat(down.tournament_buyin) > 0 && (
                                                             <span style={{ ...styles.downDetail, color: '#bdd4ea', fontWeight: 600 }}>
-                                                                ${parseFloat(down.tournament_buyin).toLocaleString()} Buy-In
+                                                                {formatCurrency(parseFloat(down.tournament_buyin), displayEUR)} Buy-In
                                                             </span>
                                                         )}
                                                         {down.game_type && <span style={styles.downDetail}>{down.game_type}</span>}
@@ -1476,7 +1465,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                                                         </div>
                                                     ) : (
                                                         <button onClick={() => { setEditingTokeId(down.id); setTokeEditValue(down.toke_amount || ''); }} className={"sd-button " + shift.inlineAction} title="Edit Toke">
-                                                            {(down.toke_amount || 0) > 0 ? formatCurrency(down.toke_amount) : '+ Toke'}
+                                                            {(down.toke_amount || 0) > 0 ? showMoney(down.toke_amount) : '+ Toke'}
                                                         </button>
                                                     )
                                                 )}
@@ -1532,7 +1521,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                                             {exp.description && <span style={styles.downDetail}>{exp.description}</span>}
                                         </div>
                                         <div style={styles.downRight}>
-                                            <span style={{ color: '#d5e5f3', fontWeight: 700, fontSize: 13 }}>-{formatCurrency(exp.amount)}</span>
+                                            <span style={{ color: '#d5e5f3', fontWeight: 700, fontSize: 13 }}>-{showMoney(exp.amount)}</span>
                                             <button onClick={() => handleDeleteExpense(exp.id)} className={"sd-button " + shift.inlineAction} aria-label="Delete Expense">✕</button>
                                         </div>
                                     </div>
@@ -1739,6 +1728,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
 
             {/* ── COMPLETED EVENTS ── */}
             <CompletedEventsList
+                displayEUR={displayEUR}
                 completedGigs={completedGigs}
                 isLoading={isLoading}
                 loadError={loadError}
@@ -1755,7 +1745,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                 onDeleteGig={handleDeleteCompletedGig}
             />
 
-            <MonthlyIncomeGoal key={userId || 'guest'} userId={userId} completedGigs={completedGigs} />
+            <MonthlyIncomeGoal key={userId || 'guest'} userId={userId} completedGigs={completedGigs} activeGig={activeGig} displayEUR={displayEUR} />
 
             <DealerReference key={'reference-' + (userId || 'guest')} />
 
@@ -1877,7 +1867,7 @@ const styles = {
         transition: 'border-color 0.2s ease',
     },
     lightboxOverlay: {
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.9)', zIndex: 11000,
+        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.9)', zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
         paddingTop: 'max(env(safe-area-inset-top, 0px), 20px)',
         paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)',

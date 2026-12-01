@@ -107,9 +107,9 @@ const EquityCell = memo(({ hand, equity, inHeroRange, inVilRange, isSelected, on
     } else if (equity >= 0.65) {
         bgColor = `rgba(34,197,94,${0.15 + equity * 0.5})`;
     } else if (equity >= 0.50) {
-        bgColor = `rgba(245,158,11,${0.15 + (equity - 0.4) * 1.5})`;
+        bgColor = `rgba(56, 189, 248,${0.15 + (equity - 0.4) * 1.5})`;
     } else if (equity >= 0.35) {
-        bgColor = `rgba(251,146,60,${0.15 + (0.5 - equity) * 1.5})`;
+        bgColor = `rgba(134, 218, 255,${0.15 + (0.5 - equity) * 1.5})`;
     } else {
         bgColor = `rgba(239,68,68,${0.15 + (0.5 - equity) * 0.8})`;
     }
@@ -316,7 +316,7 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>
@@ -333,7 +333,7 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
                     {stats && (
                         <div style={{
                             fontSize: 12, fontWeight: 700, color: stats.avgEquity >= 0.55 ? '#22c55e' : stats.avgEquity >= 0.45 ? '#86daff' : '#ef4444',
-                            fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                            fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         }}>
                             Avg: {(stats.avgEquity * 100).toFixed(1)}%
                         </div>
@@ -351,7 +351,7 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
                             flex: 1, padding: '6px 10px', fontSize: 12,
                             background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(100,116,139,0.2)',
                             borderRadius: 5, color: '#e2e8f0', outline: 'none',
-                            fontFamily: "'Fira Code', monospace",
+                            fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                         }}
                     />
                     {boardCards.length >= 3 && (
@@ -488,15 +488,15 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
                                                 style={{
                                                     height: '100%', borderRadius: 4,
                                                     background: selectedDetail.equity >= 0.55 ? '#22c55e'
-                                                        : selectedDetail.equity >= 0.45 ? '#f59e0b' : '#ef4444',
+                                                        : selectedDetail.equity >= 0.45 ? '#38bdf8' : '#ef4444',
                                                 }}
                                             />
                                         </div>
                                         <div style={{
                                             fontSize: 20, fontWeight: 700, marginTop: 4,
                                             color: selectedDetail.equity >= 0.55 ? '#22c55e'
-                                                : selectedDetail.equity >= 0.45 ? '#f59e0b' : '#ef4444',
-                                            fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                                                : selectedDetail.equity >= 0.45 ? '#38bdf8' : '#ef4444',
+                                            fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                                         }}>
                                             {(selectedDetail.equity * 100).toFixed(1)}%
                                         </div>

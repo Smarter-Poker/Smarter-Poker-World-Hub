@@ -8,7 +8,7 @@
  * ratio; icon holders are the painted pictograms. Everything else is live DOM
  * text printed on the black glass between the rails, in the console's inks:
  * silver #e4e7ec, white #f4f7fb, blue #45adff, green #c8ffd2, red #ff5b6e,
- * gold #ffd700, muted #9aa5b3. No fill, rounded box or cast shadow is drawn to
+ * gold #86daff, muted #9aa5b3. No fill, rounded box or cast shadow is drawn to
  * imitate chrome: a row is separated from the next by an engraved rule only.
  *
  * panel-mid.png's rails end at 8.8% of the slice width on each side, so the
@@ -58,8 +58,8 @@
 }
 
 .pnm-console-card > .pnc-panel__head {
-  aspect-ratio: 1000 / 112;
-  background: url('/images/pnm-console/painted-panels-v1/panel-head.png') top center / 100% auto no-repeat;
+  background: none;
+  display: none;
 }
 
 .pnm-console-card > .pnc-panel__body {
@@ -73,12 +73,16 @@
   flex-direction: column;
   gap: 12px;
   padding: 2px var(--pnm-card-inset) 6px;
-  background: url('/images/pnm-console/painted-panels-v1/panel-mid.png') top center / 100% auto repeat-y;
+  border: 5px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) padding-box;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .pnm-console-card > .pnc-panel__foot {
-  aspect-ratio: 1000 / 72;
-  background: url('/images/pnm-console/painted-panels-v1/panel-foot.png') bottom center / 100% auto no-repeat;
+  background: none;
+  display: none;
 }
 
 .pnm-console-card:focus-visible {
@@ -188,6 +192,26 @@
   background: transparent;
 }
 
+/* VENUE LOGO PLATES (owner direction, 2026-11-29: "increase the sizes and
+   quality of the images for the venues"). A plate is the venue's own logo
+   built at 640x400 by scripts/build_venue_logo_plates.py on the background
+   that keeps it legible, so it is drawn large, at one ratio, inside one
+   hairline frame. It is never enlarged past its own pixels: 640px wide
+   against at most 156 CSS px is sharp at three device pixels per pixel. */
+:is(.pnm-console-card).pnm-console-card[data-pnm-console] img.vc3-logo-plate {
+  display: block;
+  width: min(156px, 44cqw);
+  height: auto;
+  max-width: none;
+  aspect-ratio: 16 / 10;
+  margin: 0;
+  padding: 0;
+  object-fit: cover;
+  border: 0.5px solid rgb(203 213 225 / 55%);
+  border-radius: 8px;
+  background: #0b1018;
+}
+
 .pnm-console-card__logo-frame,
 .pnm-console-card .vc3-logo {
   all: unset;
@@ -203,12 +227,15 @@
   max-height: 88px;
 }
 
-/* No artwork: the initials sit in the painted utility well, at its own ratio. */
+/* No artwork: the initials sit in a chrome well (chrome-row rim, ink-navy face). */
 .pnm-console-card .vc3-logo[data-media-state='fallback'] {
   width: 56px;
   aspect-ratio: 1105 / 1133;
   justify-content: center;
-  background: url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
 }
 
 .pnm-console-card .vc3-logo-initials {
@@ -287,7 +314,7 @@
 .pnm-console-card.pnm-console-card [data-tone='blue'] { color: #45adff; text-shadow: 0 0 6px rgb(49 168 255 / 40%); }
 .pnm-console-card.pnm-console-card [data-tone='green'] { color: #c8ffd2; text-shadow: 0 0 6px rgb(53 217 90 / 60%); }
 .pnm-console-card.pnm-console-card [data-tone='red'] { color: #ff5b6e; text-shadow: 0 0 6px rgb(240 40 73 / 45%); }
-.pnm-console-card.pnm-console-card [data-tone='gold'] { color: #ffd700; text-shadow: 0 0 6px rgb(255 215 0 / 35%); }
+.pnm-console-card.pnm-console-card [data-tone='gold'] { color: #86daff; text-shadow: 0 0 6px rgb(19 164 236 / 35%); }
 .pnm-console-card.pnm-console-card [data-tone='muted'] { color: #9aa5b3; }
 
 /* ---------- Meta lines and printed tags ---------- */
@@ -331,7 +358,7 @@
 }
 
 .pnm-console-card :is(.guaranteed, .pnm-console-card__tag--premium) {
-  color: #ffd700;
+  color: #86daff;
 }
 
 .pnm-console-card .pnm-console-card__tag--blue {
@@ -537,10 +564,8 @@
   max-width: 200px;
   min-height: 44px;
   flex: 1 1 0;
-  aspect-ratio: 348 / 114;
   place-items: center;
   color: #e4e7ec;
-  background: transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center / contain no-repeat;
   font: 800 clamp(12px, 4.2cqw, 15px) / 1 var(--font-rajdhani), Rajdhani, Inter, system-ui, sans-serif;
   letter-spacing: 0.06em;
   text-align: center;
@@ -549,11 +574,22 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box;
+  border-radius: 0;
+  box-shadow: none;
+  color: #f2f7ff;
 }
 
 .pnm-console-card.pnm-console-card :is(.action-btn.primary, .tour-action-btn.primary, .pnm-card-plate--primary) {
   color: #f4f7fb;
-  background-image: url('/images/pnm-console/painted-controls-v1/button-primary.png');
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;
+  background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box;
+  border-radius: 0;
+  box-shadow: none;
+  color: #ffffff;
 }
 
 .pnm-card-plate__face {
@@ -1044,7 +1080,7 @@
 }
 
 .pnm-console-card .vc3-tourney-gtd {
-  color: #ffd700;
+  color: #86daff;
   font-size: 12px;
   font-weight: 800;
 }
@@ -1452,7 +1488,7 @@
   gap: 6px;
 }
 
-/* Each rating choice is a numeral printed in the painted utility well. */
+/* Each rating choice is a numeral printed in a chrome well (chrome-row rim, ink-navy face). */
 .pnm-reviews-dialog.pnm-reviews-dialog .pnm-reviews__rating-choice {
   all: unset;
   box-sizing: border-box;
@@ -1462,7 +1498,10 @@
   flex: 0 0 44px;
   place-items: center;
   color: #9aa5b3;
-  background: url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
   font: 800 16px / 1 var(--font-rajdhani), Rajdhani, Inter, system-ui, sans-serif;
   cursor: pointer;
   touch-action: manipulation;
@@ -1524,7 +1563,10 @@
   display: grid;
   place-items: center;
   color: #e4e7ec;
-  background: url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
   font-size: 14px;
   font-weight: 800;
 }
@@ -1649,16 +1691,18 @@
    the insets are fractions of the well's own width, never of the host. */
 .pnm-venue-compare__search {
   --pnm-compare-well-w: min(100%, 560px);
-
   position: relative;
   display: flex;
   width: var(--pnm-compare-well-w);
   min-width: 0;
   box-sizing: border-box;
-  aspect-ratio: 1829 / 313;
   align-items: center;
   padding: 0 calc(var(--pnm-compare-well-w) * 0.075);
-  background: url('/images/pnm-console/painted-controls-v1/search-well.webp') center / contain no-repeat;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 body.world-poker-near-me .pnm-venue-compare__search input,
@@ -1822,7 +1866,7 @@ body.world-poker-near-me .pnm-venue-compare__search input,
 /* ---------- Shared identity mark (series, tournaments, venue profiles) ---------- */
 
 /* Remote artwork prints bare at its own ratio and is never enlarged past its
-   own pixels. Without artwork, the initials sit in the painted utility well
+   own pixels. Without artwork, the initials sit in the chrome well
    (the __halo layer). No drawn border, fill, gradient or shadow. */
 .pnm-identity-mark {
   position: relative;
@@ -1857,7 +1901,10 @@ body.world-poker-near-me .pnm-venue-compare__search input,
 .pnm-identity-mark__halo {
   position: absolute;
   inset: 0;
-  background: url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
 }
 
 .pnm-identity-mark__initials {

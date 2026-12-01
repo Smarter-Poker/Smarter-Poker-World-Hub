@@ -13,10 +13,10 @@ import { motion } from 'framer-motion';
 export const PLAY_STATUS = {
     NEW: { id: 'new', label: 'NEW', color: '#00D4FF', glow: 'rgba(0, 212, 255, 0.5)' },
     LOCKED: { id: 'locked', label: '■', color: '#666', glow: 'none' },
-    IN_PROGRESS: { id: 'in_progress', label: 'PLAYING', color: '#86daff', glow: 'rgba(255, 215, 0, 0.5)' },
+    IN_PROGRESS: { id: 'in_progress', label: 'PLAYING', color: '#86daff', glow: 'rgba(86, 216, 255, 0.5)' },
     COMPLETED: { id: 'completed', label: '✓', color: '#4CAF50', glow: 'rgba(76, 175, 80, 0.5)' },
-    MASTERED: { id: 'mastered', label: '', color: '#86daff', glow: 'rgba(255, 215, 0, 0.6)' },
-    BOSS_DEFEATED: { id: 'boss_defeated', label: '', color: '#FF6B35', glow: 'rgba(255, 107, 53, 0.6)' },
+    MASTERED: { id: 'mastered', label: '', color: '#86daff', glow: 'rgba(86, 216, 255, 0.6)' },
+    BOSS_DEFEATED: { id: 'boss_defeated', label: '', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.6)' },
 };
 
 // User rank tiers
@@ -26,7 +26,7 @@ export const USER_RANKS = {
     SILVER: { id: 'silver', label: 'II', color: '#C0C0C0', border: '#A8A8A8' },
     GOLD: { id: 'gold', label: 'I', color: '#86daff', border: '#86daff' },
     DIAMOND: { id: 'diamond', label: '◆', color: '#00D4FF', border: '#0099CC' },
-    CHAMPION: { id: 'champion', label: '', color: '#FF6B35', border: '#E64A19' },
+    CHAMPION: { id: 'champion', label: '', color: '#38bdf8', border: '#0c4ea9' },
 };
 
 // Calculate rank from mastery percentage

@@ -7,8 +7,14 @@ import { DEAD_TOOL_REPLACEMENTS } from '../../src/lib/seo/backlinkCatalog.mjs';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import { Code, Copy, Check, ExternalLink, ShieldCheck, Zap } from 'lucide-react';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 
 const WIDGETS = [
   {
@@ -342,6 +348,16 @@ const WIDGETS = [
     creditAnchor: 'Smarter.Poker GTO Poker IQ Test',
   },
   {
+    id: 'gto-leak-finder',
+    title: '60-Second GTO Poker Leak Finder Diagnostic',
+    description: 'Interactive 5-hand 100BB cash and MTT ICM solver diagnostic estimating BB/100 EV loss across five core strategy pillars.',
+    embedUrl: 'https://smarter.poker/tools/gto-leak-finder?embed=true',
+    landerUrl: 'https://smarter.poker/tools/gto-leak-finder',
+    height: 820,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker 60-Second GTO Leak Finder',
+  },
+  {
     id: 'geometric-bet-calculator',
     title: 'Geometric Bet Sizing (2e & 3e) Street Calculator',
     description: 'Computes exact 1-street, 2-street (2e), and 3-street (3e) geometric pot-fraction bet sizing and villain MDF across flop, turn, and river.',
@@ -525,14 +541,77 @@ const WIDGETS = [
 
 export const EMBEDDABLE_TOOLS = WIDGETS;
 
+export const FEATURED_EMBED_WIDGETS = [
+  {
+    widgetSlug: 'pot-odds-calculator',
+    title: 'Pot Odds Calculator',
+    tagline: 'Instant Break-Even Equity, Implied Odds & Minimum Defense Frequency',
+    height: 560,
+  },
+  {
+    widgetSlug: 'preflop-ranges',
+    title: '13x13 Preflop Range Matrix',
+    tagline: 'Interactive 169-Hand GTO Opening And 3-Bet Range Grid Across Positions',
+    height: 640,
+  },
+  {
+    widgetSlug: 'mtt-grind-planner',
+    title: 'Live Poker Room Schedule / Tournament Hub',
+    tagline: 'Interactive Tournament Schedule Planner, ABI Exposure & Session Tracker',
+    height: 600,
+  },
+];
+
+function escapeEmbedHtmlAttr(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function buildAttributedEmbedSnippet({
+  widgetSlug,
+  title,
+  height = 560,
+  siteUrl = 'https://smarter.poker',
+} = {}) {
+  const rawOrigin = String(siteUrl || 'https://smarter.poker').trim().replace(/\/+$/, '');
+  const origin = /^https?:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(rawOrigin)
+    ? rawOrigin
+    : 'https://smarter.poker';
+  const slug =
+    String(widgetSlug || 'pot-odds-calculator')
+      .trim()
+      .toLowerCase()
+      .replace(/^\/+|\/+$/g, '')
+      .replace(/^tools\//, '')
+      .replace(/[^a-z0-9/_-]+/g, '')
+      .replace(/^\/+|\/+$/g, '') || 'pot-odds-calculator';
+  const parsedHeight = Number(height);
+  const safeHeight = Number.isFinite(parsedHeight)
+    ? Math.min(1600, Math.max(320, Math.round(parsedHeight)))
+    : 560;
+  const safeTitle = escapeEmbedHtmlAttr(
+    String(title || 'Smarter.Poker Interactive Poker Widget').trim() ||
+      'Smarter.Poker Interactive Poker Widget'
+  );
+  const iframeSrc = `${origin}/tools/${slug}?embed=true&utm_source=embed&utm_medium=widget&utm_campaign=${slug}`;
+  const backlinkHref = `${origin}/tools/${slug}?utm_source=embed&utm_medium=backlink&utm_campaign=${slug}`;
+  return [
+    `<iframe src="${iframeSrc}" width="100%" height="${safeHeight}" frameborder="0" loading="lazy" style="border:0;border-radius:0;overflow:hidden;max-width:100%;" title="${safeTitle}"></iframe>`,
+    `<p style="font-size:12px;text-align:center;color:#94a3b8;margin-top:8px;"><a href="${backlinkHref}" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:none;font-weight:600;">Powered By Smarter.Poker - Open Full GTO Solver Free</a></p>`,
+  ].join('\n');
+}
+
 export const PARTNER_BADGES = [
   {
     id: 'badge-venue',
-    title: 'Verified Live Poker Room Badge',
+    title: 'Listed Live Poker Room Badge',
     description: 'For casinos, Texas social poker clubs, and charity rooms listed in the Smarter.Poker directory.',
     badgeUrl: 'https://smarter.poker/api/seo/badge?type=venue',
     targetUrl: 'https://smarter.poker/hub/poker-near-me/lobby',
-    altText: 'Verified Poker Room: Smarter.Poker Directory',
+    altText: 'Listed Poker Room: Smarter.Poker Directory',
   },
   {
     id: 'badge-directory-listing',
@@ -593,7 +672,8 @@ export const PARTNER_BADGES = [
   {
     id: 'badge-award-top50',
     title: 'US Live Poker Room Benchmark Index Badge',
-    description: 'For poker rooms and casino properties included in the US Live Poker Room Rake & Jackpot Benchmark Report (324+ venues).',
+    // Read at render time: the page renders it inside its own room-count read.
+    get description() { return `For poker rooms and casino properties included in the US Live Poker Room Rake & Jackpot Benchmark Report (${currentRoomLabel()} venues).`; },
     badgeUrl: 'https://smarter.poker/api/seo/badge?type=award-top50',
     targetUrl: 'https://smarter.poker/research/us-live-poker-room-rake-and-jackpot-benchmark',
     altText: 'US Live Poker Room Index: Smarter.Poker Directory',
@@ -1161,7 +1241,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
 
 const WIDGET_CATEGORY_MAP = {
@@ -1192,6 +1272,7 @@ const WIDGET_CATEGORY_MAP = {
   'who-wins-calculator': 'equity',
   'hand-converter': 'equity',
   'poker-iq-test': 'equity',
+  'gto-leak-finder': 'equity',
   'm-ratio-calculator': 'tournament',
   'satellite-calculator': 'tournament',
   'straddle-calculator': 'cash',
@@ -1218,13 +1299,44 @@ const WIDGET_CATEGORY_MAP = {
   'home-game-director': 'bankroll',
 };
 
-export default function WebmasterEmbedPortal() {
+function WebmasterEmbedPortal() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const withPageStats = useWithVenueStats();
+  const partnerBadges = withPageStats(() => PARTNER_BADGES.map((badge) => ({ ...badge })));
   const [copiedId, setCopiedId] = useState(null);
   const [embedFormat, setEmbedFormat] = useState('iframe');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [partnerDomain, setPartnerDomain] = useState('');
   const [botPlatform, setBotPlatform] = useState('nightbot');
   const [previewWidgetId, setPreviewWidgetId] = useState(null);
+  const [featuredSlug, setFeaturedSlug] = useState(FEATURED_EMBED_WIDGETS[0].widgetSlug);
+  const [featuredHeight, setFeaturedHeight] = useState(FEATURED_EMBED_WIDGETS[0].height);
+  const [featuredCopied, setFeaturedCopied] = useState(false);
+
+  const activeFeaturedWidget =
+    FEATURED_EMBED_WIDGETS.find((w) => w.widgetSlug === featuredSlug) || FEATURED_EMBED_WIDGETS[0];
+  const featuredSnippet = buildAttributedEmbedSnippet({
+    widgetSlug: activeFeaturedWidget.widgetSlug,
+    title: activeFeaturedWidget.title,
+    height: featuredHeight,
+  });
+
+  const handleCopyFeaturedSnippet = () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        navigator.clipboard.writeText(featuredSnippet);
+      }
+    } catch (_) {
+      /* ignore clipboard permission issues */
+    }
+    setFeaturedCopied(true);
+    setTimeout(() => setFeaturedCopied(false), 2500);
+    trackSeoFunnelEvent('seo_calculator_share_click', {
+      toolSlug: 'embeds',
+      widget: activeFeaturedWidget.widgetSlug,
+    });
+  };
 
   const cleanPartner = String(partnerDomain || '')
     .trim()
@@ -1245,7 +1357,7 @@ export default function WebmasterEmbedPortal() {
       return `<div data-smarter-poker-widget="${widget.id}"${partnerAttr}></div>\n<script async src="https://smarter.poker/embed-sdk.js"></script>`;
     }
     if (embedFormat === 'react') {
-      return `<div className="smarter-poker-widget">\n  <iframe src="${fullEmbedUrl}" width="100%" height={${widget.height}} style={{ border: 0, borderRadius: 12, overflow: 'hidden', maxWidth: '100%' }} loading="lazy" title="${widget.title}" />\n  <p style={{ fontSize: 12, textAlign: 'center', marginTop: 6 }}>Powered By <a href="${fullLanderUrl}" target="_blank" rel="noopener noreferrer">${widget.creditAnchor}</a></p>\n</div>`;
+      return `<div className="smarter-poker-widget">\n  <iframe src="${fullEmbedUrl}" width="100%" height={${widget.height}} style={{ border: 0, borderRadius: 0, overflow: 'hidden', maxWidth: '100%' }} loading="lazy" title="${widget.title}" />\n  <p style={{ fontSize: 12, textAlign: 'center', marginTop: 6 }}>Powered By <a href="${fullLanderUrl}" target="_blank" rel="noopener noreferrer">${widget.creditAnchor}</a></p>\n</div>`;
     }
     if (embedFormat === 'oembed') {
       return `https://smarter.poker/api/seo/oembed?url=${encodeURIComponent(widget.landerUrl)}&format=json${cleanPartner ? `&partner=${encodeURIComponent(cleanPartner)}` : ''}`;
@@ -1256,7 +1368,7 @@ export default function WebmasterEmbedPortal() {
     if (embedFormat === 'bbcode') {
       return `[url=${fullLanderUrl}][b]${widget.title} (${widget.creditAnchor})[/b][/url]\n${widget.description}\nLaunch Free Calculator: [url=${fullLanderUrl}]${fullLanderUrl}[/url]`;
     }
-    return `<iframe src="${fullEmbedUrl}" width="${widget.width}" height="${widget.height}" frameborder="0" loading="lazy" style="border:0;border-radius:12px;overflow:hidden;max-width:100%;" title="${widget.title}"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${fullLanderUrl}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${widget.creditAnchor}</a></p>`;
+    return `<iframe src="${fullEmbedUrl}" width="${widget.width}" height="${widget.height}" frameborder="0" loading="lazy" style="border:0;border-radius:0;overflow:hidden;max-width:100%;" title="${widget.title}"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${fullLanderUrl}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${widget.creditAnchor}</a></p>`;
   };
 
   const getBotSyntax = (cmdItem) => {
@@ -1282,6 +1394,10 @@ export default function WebmasterEmbedPortal() {
       setCopiedId(widget.id);
       setTimeout(() => setCopiedId(null), 2500);
     }
+    trackSeoFunnelEvent('seo_calculator_share_click', {
+      toolSlug: 'embeds',
+      widget: widget.id,
+    });
   };
 
   const EMBEDS_FAQS = [
@@ -1375,7 +1491,7 @@ export default function WebmasterEmbedPortal() {
 
         <main style={{ maxWidth: '1000px', margin: '0 auto', padding: '40px 20px' }}>
           <header style={{ textAlign: 'center', marginBottom: '48px' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', borderRadius: '20px', background: 'rgba(78, 156, 255, 0.1)', border: '1px solid rgba(78, 156, 255, 0.25)', color: '#60a5fa', fontSize: '0.85rem', fontWeight: 600, marginBottom: '16px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', borderRadius: '0px', background: 'rgba(78, 156, 255, 0.1)', border: '1px solid rgba(78, 156, 255, 0.25)', color: '#60a5fa', fontSize: '0.85rem', fontWeight: 600, marginBottom: '16px' }}>
               <Code size={14} /> Webmaster Distribution Portal
             </div>
             <h1 style={{ fontSize: '2.4rem', fontWeight: 800, margin: '0 0 16px 0', letterSpacing: '-0.02em' }}>
@@ -1387,14 +1503,14 @@ export default function WebmasterEmbedPortal() {
           </header>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px', marginBottom: '40px' }}>
-            <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '12px', padding: '24px' }}>
-              <Zap size={24} style={{ color: '#fbbf24', marginBottom: '12px' }} />
+            <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '0px', padding: '24px' }}>
+              <Zap size={24} style={{ color: '#38bdf8', marginBottom: '12px' }} />
               <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 8px 0' }}>Zero Configuration Required</h3>
               <p style={{ margin: 0, fontSize: '0.92rem', color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.5 }}>
                 Copy The HTML Snippet Directly Into Your WordPress Post, Ghost Blog, Or Custom CMS. Works Seamlessly Without External Script Dependencies.
               </p>
             </div>
-            <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '12px', padding: '24px' }}>
+            <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '0px', padding: '24px' }}>
               <ShieldCheck size={24} style={{ color: '#34d399', marginBottom: '12px' }} />
               <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 8px 0' }}>Mobile-Optimized & Responsive</h3>
               <p style={{ margin: 0, fontSize: '0.92rem', color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.5 }}>
@@ -1402,6 +1518,164 @@ export default function WebmasterEmbedPortal() {
               </p>
             </div>
           </div>
+
+          {/* Featured 1-Click Embeddable Poker Widget Builder */}
+          <section
+            aria-labelledby="featured-widget-builder-heading"
+            data-testid="featured-embed-widget-builder"
+            style={{
+              background: '#0b1120',
+              border: '1px solid #1e3a5f',
+              borderRadius: '0px',
+              padding: '24px',
+              marginBottom: '40px',
+              boxSizing: 'border-box',
+              maxWidth: '100%',
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
+              <div>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '4px' }}>
+                  1-Click Webmaster Embed Builder
+                </div>
+                <h2 id="featured-widget-builder-heading" style={{ fontSize: '1.45rem', fontWeight: 800, margin: 0, color: '#f8fafc' }}>
+                  Featured 1-Click Widget Builder
+                </h2>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }} role="group" aria-label="Select Embed Height">
+                {[560, 680, 800].map((px) => (
+                  <button
+                    key={px}
+                    type="button"
+                    onClick={() => setFeaturedHeight(px)}
+                    style={{
+                      minHeight: '44px',
+                      padding: '8px 12px',
+                      borderRadius: '0px',
+                      border: featuredHeight === px ? '1px solid #38bdf8' : '1px solid #1e3a5f',
+                      background: featuredHeight === px ? 'rgba(56, 189, 248, 0.18)' : '#07101f',
+                      color: featuredHeight === px ? '#86daff' : '#cbd5e1',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {`${px}px Height`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <p style={{ margin: '0 0 18px 0', fontSize: '0.94rem', color: '#cbd5e1', lineHeight: 1.55 }}>
+              Pick One Of Our Top Three Embeddable Poker Widgets Below And Copy The Attribution-Ready Responsive HTML Iframe Snippet In One Click.
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '18px' }}>
+              {FEATURED_EMBED_WIDGETS.map((item) => {
+                const isSelected = activeFeaturedWidget.widgetSlug === item.widgetSlug;
+                return (
+                  <button
+                    key={item.widgetSlug}
+                    type="button"
+                    onClick={() => {
+                      setFeaturedSlug(item.widgetSlug);
+                      setFeaturedHeight(item.height);
+                      setFeaturedCopied(false);
+                    }}
+                    aria-pressed={isSelected}
+                    style={{
+                      textAlign: 'left',
+                      minHeight: '44px',
+                      padding: '14px',
+                      borderRadius: '0px',
+                      border: isSelected ? '1px solid #38bdf8' : '1px solid #1e3a5f',
+                      background: isSelected ? 'rgba(37, 99, 235, 0.2)' : '#07101f',
+                      color: '#f8fafc',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                    }}
+                  >
+                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: isSelected ? '#86daff' : '#f8fafc' }}>
+                      {item.title}
+                    </span>
+                    <span style={{ fontSize: '0.8rem', color: '#94a3b8', lineHeight: 1.4 }}>
+                      {item.tagline}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <textarea
+              readOnly
+              value={featuredSnippet}
+              aria-label={`Copy-Ready HTML Embed Snippet For ${activeFeaturedWidget.title}`}
+              style={{
+                width: '100%',
+                minHeight: '108px',
+                background: '#050a14',
+                border: '1px solid #1e3a5f',
+                borderRadius: '0px',
+                padding: '12px',
+                color: '#86daff',
+                fontFamily: 'monospace',
+                fontSize: '0.82rem',
+                lineHeight: 1.5,
+                resize: 'vertical',
+                boxSizing: 'border-box',
+                marginBottom: '12px',
+              }}
+            />
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <button
+                type="button"
+                data-testid="copy-embed-snippet-btn"
+                onClick={handleCopyFeaturedSnippet}
+                style={{
+                  minHeight: '44px',
+                  padding: '10px 18px',
+                  borderRadius: '0px',
+                  border: featuredCopied ? '1px solid #10b981' : '1px solid #38bdf8',
+                  background: featuredCopied ? '#059669' : '#2563eb',
+                  color: '#ffffff',
+                  fontSize: '0.88rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                {featuredCopied ? (
+                  <>
+                    <Check size={15} /> Copied HTML Embed Code!
+                  </>
+                ) : (
+                  <>
+                    <Copy size={15} /> Copy HTML Embed Code
+                  </>
+                )}
+              </button>
+              <Link
+                href={`/tools/${activeFeaturedWidget.widgetSlug}`}
+                style={{
+                  minHeight: '44px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '0.86rem',
+                  fontWeight: 600,
+                  color: '#38bdf8',
+                  textDecoration: 'none',
+                }}
+              >
+                Preview Full Tool Page <ExternalLink size={14} />
+              </Link>
+            </div>
+          </section>
 
           <section aria-labelledby="available-widgets-heading">
             <h2 id="available-widgets-heading" style={{ fontSize: '1.6rem', fontWeight: 700, marginBottom: '16px' }}>
@@ -1413,7 +1687,7 @@ export default function WebmasterEmbedPortal() {
               style={{
                 background: 'rgba(56, 189, 248, 0.04)',
                 border: '1px solid rgba(56, 189, 248, 0.22)',
-                borderRadius: '14px',
+                borderRadius: '0px',
                 padding: '20px',
                 marginBottom: '24px',
                 display: 'flex',
@@ -1434,11 +1708,11 @@ export default function WebmasterEmbedPortal() {
                     type="text"
                     value={partnerDomain}
                     onChange={(e) => setPartnerDomain(e.target.value)}
-                    placeholder="example.com or your-club-name"
+                    placeholder="Enter Your Domain Or Club Name"
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      borderRadius: '8px',
+                      borderRadius: '0px',
                       background: '#06060c',
                       border: '1px solid rgba(255, 255, 255, 0.16)',
                       color: '#f8fafc',
@@ -1466,7 +1740,7 @@ export default function WebmasterEmbedPortal() {
                         onClick={() => setEmbedFormat(fmt.id)}
                         style={{
                           padding: '7px 12px',
-                          borderRadius: '7px',
+                          borderRadius: '0px',
                           border: embedFormat === fmt.id ? '1px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.12)',
                           background: embedFormat === fmt.id ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255, 255, 255, 0.03)',
                           color: embedFormat === fmt.id ? '#38bdf8' : '#cbd5e1',
@@ -1496,7 +1770,7 @@ export default function WebmasterEmbedPortal() {
                     onClick={() => setSelectedCategory(cat.id)}
                     style={{
                       padding: '6px 12px',
-                      borderRadius: '20px',
+                      borderRadius: '0px',
                       border: selectedCategory === cat.id ? '1px solid #60a5fa' : '1px solid rgba(255, 255, 255, 0.1)',
                       background: selectedCategory === cat.id ? 'rgba(96, 165, 250, 0.16)' : 'transparent',
                       color: selectedCategory === cat.id ? '#93c5fd' : '#94a3b8',
@@ -1522,7 +1796,7 @@ export default function WebmasterEmbedPortal() {
                     style={{
                       background: 'rgba(255, 255, 255, 0.02)',
                       border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: '16px',
+                      borderRadius: '0px',
                       padding: '28px',
                     }}
                   >
@@ -1534,7 +1808,7 @@ export default function WebmasterEmbedPortal() {
                           onClick={() => setPreviewWidgetId(previewWidgetId === widget.id ? null : widget.id)}
                           style={{
                             padding: '5px 11px',
-                            borderRadius: '6px',
+                            borderRadius: '0px',
                             border: '1px solid rgba(56, 189, 248, 0.35)',
                             background: previewWidgetId === widget.id ? 'rgba(56, 189, 248, 0.22)' : 'rgba(56, 189, 248, 0.08)',
                             color: '#7dd3fc',
@@ -1561,7 +1835,7 @@ export default function WebmasterEmbedPortal() {
                     </p>
 
                     {previewWidgetId === widget.id && (
-                      <div style={{ marginBottom: '16px', borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(56, 189, 248, 0.28)', background: '#050811' }}>
+                      <div style={{ marginBottom: '16px', borderRadius: '0px', overflow: 'hidden', border: '1px solid rgba(56, 189, 248, 0.28)', background: '#050811' }}>
                         <iframe
                           src={widget.embedUrl}
                           width="100%"
@@ -1583,9 +1857,9 @@ export default function WebmasterEmbedPortal() {
                           height: '90px',
                           background: '#06060c',
                           border: '1px solid rgba(255, 255, 255, 0.12)',
-                          borderRadius: '8px',
+                          borderRadius: '0px',
                           padding: '12px',
-                          color: '#a5b4fc',
+                          color: '#86daff',
                           fontFamily: 'monospace',
                           fontSize: '0.85rem',
                           resize: 'none',
@@ -1605,7 +1879,7 @@ export default function WebmasterEmbedPortal() {
                           background: isCopied ? '#059669' : '#2563eb',
                           color: '#fff',
                           border: 0,
-                          borderRadius: '6px',
+                          borderRadius: '0px',
                           padding: '6px 12px',
                           fontSize: '0.82rem',
                           fontWeight: 600,
@@ -1629,6 +1903,14 @@ export default function WebmasterEmbedPortal() {
             </div>
           </section>
 
+          <div style={{ marginTop: '36px' }}>
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-embeds"
+              redirectPath="/tools/embeds"
+            />
+          </div>
+
           {/* Verified Partner & Venue SVG Backlink Badges */}
           <section aria-labelledby="partner-badges-heading" style={{ marginTop: '48px' }}>
             <h2 id="partner-badges-heading" style={{ fontSize: '1.6rem', fontWeight: 700, marginBottom: '12px' }}>
@@ -1638,7 +1920,7 @@ export default function WebmasterEmbedPortal() {
               Card Rooms, Club Operators, Strategy Bloggers, And Journalists Can Embed These Lightweight Dynamic SVG Badges On Their Websites, Footers, Or GitHub Readmes With Direct Canonical Attribution.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              {PARTNER_BADGES.map((badge) => {
+              {partnerBadges.map((badge) => {
                 const badgeSnippet = `<a href="${badge.targetUrl}" target="_blank" rel="noopener" title="${badge.altText}"><img src="${badge.badgeUrl}" alt="${badge.altText}" height="28" /></a>`;
                 const isBadgeCopied = copiedId === badge.id;
                 return (
@@ -1647,7 +1929,7 @@ export default function WebmasterEmbedPortal() {
                     style={{
                       background: 'rgba(255, 255, 255, 0.02)',
                       border: '1px solid rgba(56, 189, 248, 0.18)',
-                      borderRadius: '14px',
+                      borderRadius: '0px',
                       padding: '22px',
                     }}
                   >
@@ -1668,7 +1950,7 @@ export default function WebmasterEmbedPortal() {
                           height: '64px',
                           background: '#06060c',
                           border: '1px solid rgba(255, 255, 255, 0.12)',
-                          borderRadius: '8px',
+                          borderRadius: '0px',
                           padding: '10px',
                           color: '#7dd3fc',
                           fontFamily: 'monospace',
@@ -1693,10 +1975,10 @@ export default function WebmasterEmbedPortal() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '6px',
-                          background: isBadgeCopied ? '#059669' : '#0284c7',
+                          background: isBadgeCopied ? '#059669' : '#1f6feb',
                           color: '#fff',
                           border: 0,
-                          borderRadius: '6px',
+                          borderRadius: '0px',
                           padding: '6px 12px',
                           fontSize: '0.8rem',
                           fontWeight: 600,
@@ -1738,10 +2020,10 @@ export default function WebmasterEmbedPortal() {
                     onClick={() => setBotPlatform(plat.id)}
                     style={{
                       padding: '6px 12px',
-                      borderRadius: '7px',
-                      border: botPlatform === plat.id ? '1px solid #c084fc' : '1px solid rgba(255, 255, 255, 0.12)',
-                      background: botPlatform === plat.id ? 'rgba(168, 85, 247, 0.22)' : 'rgba(255, 255, 255, 0.03)',
-                      color: botPlatform === plat.id ? '#e9d5ff' : '#94a3b8',
+                      borderRadius: '0px',
+                      border: botPlatform === plat.id ? '1px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.28)',
+                      background: botPlatform === plat.id ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255, 255, 255, 0.03)',
+                      color: botPlatform === plat.id ? '#ffffff' : '#94a3b8',
                       fontSize: '0.8rem',
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -1764,8 +2046,8 @@ export default function WebmasterEmbedPortal() {
                     key={cmdItem.id}
                     style={{
                       background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(168, 85, 247, 0.24)',
-                      borderRadius: '14px',
+                      border: '1px solid rgba(148, 184, 224, 0.28)',
+                      borderRadius: '0px',
                       padding: '20px',
                     }}
                   >
@@ -1774,10 +2056,10 @@ export default function WebmasterEmbedPortal() {
                         style={{
                           display: 'inline-block',
                           padding: '4px 10px',
-                          borderRadius: '6px',
-                          background: 'rgba(168, 85, 247, 0.16)',
-                          border: '1px solid rgba(168, 85, 247, 0.4)',
-                          color: '#d8b4fe',
+                          borderRadius: '0px',
+                          background: 'rgba(56, 189, 248, 0.14)',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          color: '#38bdf8',
                           fontFamily: 'monospace',
                           fontWeight: 700,
                           fontSize: '0.92rem',
@@ -1805,9 +2087,9 @@ export default function WebmasterEmbedPortal() {
                           height: '58px',
                           background: '#06060c',
                           border: '1px solid rgba(255, 255, 255, 0.12)',
-                          borderRadius: '8px',
+                          borderRadius: '0px',
                           padding: '8px 10px',
-                          color: '#e9d5ff',
+                          color: '#e2e8f0',
                           fontFamily: 'monospace',
                           fontSize: '0.78rem',
                           resize: 'none',
@@ -1828,10 +2110,10 @@ export default function WebmasterEmbedPortal() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '6px',
-                          background: isCmdCopied ? '#059669' : '#7e22ce',
+                          background: isCmdCopied ? '#059669' : '#1d4ed8',
                           color: '#fff',
                           border: 0,
-                          borderRadius: '6px',
+                          borderRadius: '0px',
                           padding: '6px 12px',
                           fontSize: '0.78rem',
                           fontWeight: 600,
@@ -1873,8 +2155,8 @@ export default function WebmasterEmbedPortal() {
                     key={item.id}
                     style={{
                       background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(251, 191, 36, 0.22)',
-                      borderRadius: '14px',
+                      border: '1px solid rgba(148, 184, 224, 0.28)',
+                      borderRadius: '0px',
                       padding: '20px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -1889,9 +2171,9 @@ export default function WebmasterEmbedPortal() {
                             fontSize: '0.75rem',
                             fontWeight: 700,
                             padding: '3px 8px',
-                            borderRadius: '6px',
-                            background: 'rgba(251, 191, 36, 0.14)',
-                            color: '#fcd34d',
+                            borderRadius: '0px',
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            color: '#38bdf8',
                           }}
                         >
                           {item.category}
@@ -1926,10 +2208,10 @@ export default function WebmasterEmbedPortal() {
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '6px',
-                          background: isDeadCopied ? '#059669' : 'rgba(251, 191, 36, 0.16)',
-                          border: '1px solid rgba(251, 191, 36, 0.4)',
-                          color: isDeadCopied ? '#fff' : '#fde68a',
-                          borderRadius: '6px',
+                          background: isDeadCopied ? '#059669' : 'rgba(56, 189, 248, 0.14)',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          color: isDeadCopied ? '#fff' : '#38bdf8',
+                          borderRadius: '0px',
                           padding: '7px 12px',
                           fontSize: '0.8rem',
                           fontWeight: 600,
@@ -1961,7 +2243,7 @@ export default function WebmasterEmbedPortal() {
               padding: '24px',
               background: 'rgba(16, 185, 129, 0.04)',
               border: '1px solid rgba(16, 185, 129, 0.25)',
-              borderRadius: '14px',
+              borderRadius: '0px',
             }}
           >
             <h2 id="syndication-apis-heading" style={{ fontSize: '1.35rem', fontWeight: 700, margin: '0 0 10px 0', color: '#34d399' }}>
@@ -1977,7 +2259,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: '#064e3b',
                   border: '1px solid #10b981',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#ecfdf5',
                   fontSize: '0.84rem',
                   fontWeight: 600,
@@ -1992,7 +2274,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: '#0f172a',
                   border: '1px solid #38bdf8',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#bae6fd',
                   fontSize: '0.84rem',
                   fontWeight: 600,
@@ -2007,7 +2289,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: '#0f172a',
                   border: '1px solid #38bdf8',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#bae6fd',
                   fontSize: '0.84rem',
                   fontWeight: 600,
@@ -2021,9 +2303,9 @@ export default function WebmasterEmbedPortal() {
                 style={{
                   padding: '8px 14px',
                   background: '#0f172a',
-                  border: '1px solid #a855f7',
-                  borderRadius: '6px',
-                  color: '#e9d5ff',
+                  border: '1px solid #38bdf8',
+                  borderRadius: '0px',
+                  color: '#e2e8f0',
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
@@ -2036,9 +2318,9 @@ export default function WebmasterEmbedPortal() {
                 style={{
                   padding: '8px 14px',
                   background: '#0f172a',
-                  border: '1px solid #f59e0b',
-                  borderRadius: '6px',
-                  color: '#fde68a',
+                  border: '1px solid rgba(148, 184, 224, 0.35)',
+                  borderRadius: '0px',
+                  color: '#38bdf8',
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
@@ -2052,7 +2334,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: '#0f172a',
                   border: '1px solid #38bdf8',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#bae6fd',
                   fontSize: '0.84rem',
                   fontWeight: 600,
@@ -2067,7 +2349,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: '#0f172a',
                   border: '1px solid #10b981',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#a7f3d0',
                   fontSize: '0.84rem',
                   fontWeight: 600,
@@ -2086,7 +2368,7 @@ export default function WebmasterEmbedPortal() {
               padding: '24px',
               background: '#0d1117',
               border: '1px solid #30363d',
-              borderRadius: '12px',
+              borderRadius: '0px',
             }}
           >
             <h2
@@ -2106,7 +2388,7 @@ export default function WebmasterEmbedPortal() {
                   style={{
                     background: '#161b22',
                     border: '1px solid #30363d',
-                    borderRadius: '8px',
+                    borderRadius: '0px',
                     padding: '12px 16px',
                     color: '#f0f6fc',
                   }}
@@ -2145,7 +2427,7 @@ export default function WebmasterEmbedPortal() {
               padding: '24px',
               background: '#0d1117',
               border: '1px solid #30363d',
-              borderRadius: '12px',
+              borderRadius: '0px',
             }}
           >
             <h2
@@ -2167,7 +2449,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(56, 189, 248, 0.14)',
                   border: '1px solid rgba(56, 189, 248, 0.35)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#38bdf8',
                   fontSize: '0.85rem',
                   fontWeight: 700,
@@ -2184,7 +2466,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(88, 166, 255, 0.12)',
                   border: '1px solid rgba(88, 166, 255, 0.3)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#58a6ff',
                   fontSize: '0.85rem',
                   fontWeight: 700,
@@ -2201,7 +2483,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(0, 230, 118, 0.12)',
                   border: '1px solid rgba(0, 230, 118, 0.3)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#00e676',
                   fontSize: '0.85rem',
                   fontWeight: 700,
@@ -2218,7 +2500,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(255, 255, 255, 0.04)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#f0f6fc',
                   fontSize: '0.85rem',
                   fontWeight: 600,
@@ -2235,7 +2517,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(255, 255, 255, 0.04)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#f0f6fc',
                   fontSize: '0.85rem',
                   fontWeight: 600,
@@ -2252,7 +2534,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(255, 255, 255, 0.04)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#f0f6fc',
                   fontSize: '0.85rem',
                   fontWeight: 600,
@@ -2269,7 +2551,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(255, 255, 255, 0.04)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#f0f6fc',
                   fontSize: '0.85rem',
                   fontWeight: 600,
@@ -2286,14 +2568,14 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(255, 255, 255, 0.04)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#f0f6fc',
                   fontSize: '0.85rem',
                   fontWeight: 600,
                   textDecoration: 'none',
                 }}
               >
-                15 Empirical Poker Studies
+                15 Poker Research Pages
               </Link>
               <Link
                 href="/tools/poker-odds-calculator"
@@ -2303,7 +2585,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(255, 255, 255, 0.04)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#f0f6fc',
                   fontSize: '0.85rem',
                   fontWeight: 600,
@@ -2320,7 +2602,7 @@ export default function WebmasterEmbedPortal() {
                   padding: '8px 14px',
                   background: 'rgba(255, 255, 255, 0.04)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   color: '#f0f6fc',
                   fontSize: '0.85rem',
                   fontWeight: 600,
@@ -2331,6 +2613,17 @@ export default function WebmasterEmbedPortal() {
               </Link>
             </div>
           </section>
+
+          <SmarterConversionCta
+            compact
+            eyebrow="Free Smarter.Poker Account"
+            title="Unlock All 52 Poker Calculators, 107 GTO Drills & Live Room Data"
+            description={`Create A Free Smarter.Poker Account To Save Custom Calculator Presets, Track Bankroll Sessions, And Access ${roomLabel} Poker Rooms.`}
+            primaryLabel="Create Free Account"
+            primaryHref="/auth/signup?redirect=/tools/embeds&src=tools-embeds"
+            secondaryLabel="Sign In"
+            secondaryHref="/auth/login?redirect=/tools/embeds"
+          />
 
           <CitationBacklinkBox
             title="Smarter.Poker Free Embeddable Poker Calculators & Streamer Bot API"
@@ -2352,3 +2645,6 @@ export default function WebmasterEmbedPortal() {
     </>
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(WebmasterEmbedPortal);

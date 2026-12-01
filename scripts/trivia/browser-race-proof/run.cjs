@@ -253,7 +253,7 @@ const snapshot = (owner, state) => ({
           return;
         }
         await json(r, {
-          data: { trivia_preferences: { difficulty: 'hard' }, trivia_preferences_revision: 3 },
+          data: { trivia_preferences: { intensity: 'low' }, trivia_preferences_revision: 3 },
           error: null,
         });
       });
@@ -261,15 +261,15 @@ const snapshot = (owner, state) => ({
       await expect.poll(() => Boolean(heldRead)).toBe(true);
       await page.evaluate(() => window.switchAccount('account-b'));
       await expect(
-        page.getByRole('group', { name: 'Difficulty' }).getByRole('button', { name: 'Hard' })
+        page.getByRole('group', { name: 'Feedback Intensity' }).getByRole('button', { name: 'Low' })
       ).toHaveAttribute('aria-pressed', 'true');
       await json(heldRead, {
-        data: { trivia_preferences: { difficulty: 'easy' }, trivia_preferences_revision: 1 },
+        data: { trivia_preferences: { intensity: 'high' }, trivia_preferences_revision: 1 },
         error: null,
       });
       await flush(page);
       await expect(
-        page.getByRole('group', { name: 'Difficulty' }).getByRole('button', { name: 'Hard' })
+        page.getByRole('group', { name: 'Feedback Intensity' }).getByRole('button', { name: 'Low' })
       ).toHaveAttribute('aria-pressed', 'true');
       results.push('settings: old account cloud read cannot overwrite new account preferences');
       await ctx.close();
@@ -281,7 +281,7 @@ const snapshot = (owner, state) => ({
         const id = new URL(r.request().url()).searchParams.get('id');
         return json(r, {
           data: {
-            trivia_preferences: { difficulty: id === 'account-a' ? 'medium' : 'hard' },
+            trivia_preferences: { intensity: id === 'account-a' ? 'medium' : 'low' },
             trivia_preferences_revision: 3,
           },
           error: null,
@@ -292,16 +292,16 @@ const snapshot = (owner, state) => ({
       });
       await go();
       await expect(
-        page.getByRole('group', { name: 'Difficulty' }).getByRole('button', { name: 'Easy' })
+        page.getByRole('group', { name: 'Feedback Intensity' }).getByRole('button', { name: 'High' })
       ).toBeEnabled();
       await page
-        .getByRole('group', { name: 'Difficulty' })
-        .getByRole('button', { name: 'Easy' })
+        .getByRole('group', { name: 'Feedback Intensity' })
+        .getByRole('button', { name: 'High' })
         .click();
       await expect.poll(() => Boolean(heldWrite)).toBe(true);
       await page.evaluate(() => window.switchAccount('account-b'));
       await expect(
-        page.getByRole('group', { name: 'Difficulty' }).getByRole('button', { name: 'Hard' })
+        page.getByRole('group', { name: 'Feedback Intensity' }).getByRole('button', { name: 'Low' })
       ).toHaveAttribute('aria-pressed', 'true');
       await json(heldWrite, {
         data: {
@@ -309,14 +309,14 @@ const snapshot = (owner, state) => ({
           version: 1,
           success: true,
           conflict: false,
-          preferences: { difficulty: 'easy' },
+          preferences: { intensity: 'high' },
           revision: 4,
         },
         error: null,
       });
       await flush(page);
       await expect(
-        page.getByRole('group', { name: 'Difficulty' }).getByRole('button', { name: 'Hard' })
+        page.getByRole('group', { name: 'Feedback Intensity' }).getByRole('button', { name: 'Low' })
       ).toHaveAttribute('aria-pressed', 'true');
       results.push(
         'settings: prior account CAS completion cannot overwrite new account preferences'
@@ -376,7 +376,7 @@ const snapshot = (owner, state) => ({
           return;
         }
         return json(r, {
-          data: { trivia_preferences: { difficulty: 'medium' }, trivia_preferences_revision: 3 },
+          data: { trivia_preferences: { intensity: 'medium' }, trivia_preferences_revision: 3 },
           error: null,
         });
       });
@@ -387,18 +387,18 @@ const snapshot = (owner, state) => ({
             version: 1,
             success: true,
             conflict: false,
-            preferences: { difficulty: 'easy' },
+            preferences: { intensity: 'high' },
             revision: 4,
           },
           error: null,
         })
       );
       await go();
-      const easy = page
-        .getByRole('group', { name: 'Difficulty' })
-        .getByRole('button', { name: 'Easy' });
-      await expect(easy).toBeEnabled();
-      await easy.evaluate(
+      const high = page
+        .getByRole('group', { name: 'Feedback Intensity' })
+        .getByRole('button', { name: 'High' });
+      await expect(high).toBeEnabled();
+      await high.evaluate(
         (b) =>
           (window.queuedEdit = b[Object.keys(b).find((k) => k.startsWith('__reactProps$'))].onClick)
       );
@@ -407,13 +407,13 @@ const snapshot = (owner, state) => ({
       );
       await expect.poll(() => Boolean(heldRefresh)).toBe(true);
       await page.evaluate(() => window.queuedEdit());
-      await expect(easy).toHaveAttribute('aria-pressed', 'true');
+      await expect(high).toHaveAttribute('aria-pressed', 'true');
       await json(heldRefresh, {
-        data: { trivia_preferences: { difficulty: 'medium' }, trivia_preferences_revision: 3 },
+        data: { trivia_preferences: { intensity: 'medium' }, trivia_preferences_revision: 3 },
         error: null,
       });
       await flush(page);
-      await expect(easy).toHaveAttribute('aria-pressed', 'true');
+      await expect(high).toHaveAttribute('aria-pressed', 'true');
       await expect
         .poll(() =>
           page.evaluate(

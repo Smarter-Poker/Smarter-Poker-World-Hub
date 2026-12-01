@@ -16,6 +16,8 @@
 import { RESEARCH_REPORTS, researchPath } from '../../../src/content/research/reports.js';
 import { SITE_URL } from '../../../src/lib/seo/sitemapBuilders.mjs';
 import { OEMBED_CALCULATORS } from '../seo/oembed.js';
+import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
+import { renderWithLiveVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
 const CALCULATOR_BADGE_VALUES = {
   'odds-calculator': 'Equity & Odds Solver',
@@ -51,6 +53,7 @@ const CALCULATOR_BADGE_VALUES = {
   'who-wins-calculator': 'Showdown & Kicker Resolver',
   'mixed-game-placards': 'Mixed-Game Rotation Tracker',
   'poker-iq-test': '10-Question GTO Poker IQ',
+  'gto-leak-finder': '60-Second GTO Poker Leak Finder',
   'geometric-bet-calculator': '2e & 3e Geometric Sizing',
   'late-reg-calculator': 'Late-Registration ICM Boost',
   'mtt-grind-planner': 'MTT Grind & ABI Planner',
@@ -148,8 +151,8 @@ const AUTHORITY_WHITEPAPER_FEED_ITEMS = [
   {
     slug: 'annual-state-of-poker-2026',
     url: `${SITE_URL}/research/annual-state-of-poker-2026`,
-    title: '2026 Annual State Of Live & Online Poker Industry Whitepaper (DOI: 10.5281/zenodo.15129481)',
-    summary: 'Flagship 2026 quantitative industry report synthesizing 715+ verified North American poker venues, 4,500+ weekly tournaments, all 50 US states and DC tax regimes, and 10M+ simulated GTO hands.',
+    title: '2026 Annual State Of Live & Online Poker Industry Whitepaper (DOI: 10.5281/zenodo.24115647)',
+    summary: `The 2026 Smarter.Poker whitepaper: exact poker math, US poker tax rules, and dated directory data, each figure labelled with its basis.`,
     category: 'Annual Industry Whitepaper',
   },
   {
@@ -212,14 +215,14 @@ const AUTHORITY_WHITEPAPER_FEED_ITEMS = [
     slug: 'by-game',
     url: `${SITE_URL}/poker-rooms/by-game`,
     title: 'Best Live Poker Rooms By Game Variant (PLO, Big O, Mixed, Stud & High-Stakes NLH)',
-    summary: 'Curated directory grouping 715+ verified North American poker venues by PLO, Big O, Mixed Games, 7-Card Stud, High-Stakes NLH, and Daily MTTs.',
+    get summary() { return `Curated directory grouping ${currentRoomLabel()} US poker venues by PLO, Big O, Mixed Games, 7-Card Stud, High-Stakes NLH, and Daily MTTs.`; },
     category: 'Geographic Venue Intelligence',
   },
   {
     slug: 'facts',
     url: `${SITE_URL}/facts`,
     title: 'Smarter.Poker Canonical Fact Ledger, Entity Provenance & AI Verification Hub',
-    summary: 'Authoritative entity provenance and verified platform metrics (52 calculators, 70 MCP tools, 44 streamer commands, 715+ venues) synced with /.well-known/ai-facts.json.',
+    get summary() { return `Authoritative entity provenance and verified platform metrics (52 calculators, 70 MCP tools, 44 streamer commands, ${currentRoomLabel()} venues) synced with /.well-known/ai-facts.json.`; },
     category: 'Entity Provenance',
   },
   {
@@ -274,7 +277,7 @@ export const SYNDICATED_CALCULATORS = [
 export function buildResearchJsonFeed() {
   const researchItems = RESEARCH_REPORTS.map((report) => {
     const url = `${SITE_URL}${researchPath(report.slug)}`;
-    const badgeUrl = `${SITE_URL}/api/seo/badge?type=research&label=${encodeURIComponent(report.category || 'Empirical Data')}&value=${encodeURIComponent('Smarter.Poker Research')}`;
+    const badgeUrl = `${SITE_URL}/api/seo/badge?type=research&label=${encodeURIComponent(report.category || 'Research')}&value=${encodeURIComponent('Smarter.Poker Research')}`;
     const findingsHtml = (report.keyFindings || [])
       .map((f) => `<li>${f}</li>`)
       .join('');
@@ -283,7 +286,7 @@ export function buildResearchJsonFeed() {
       `<p><strong>${report.title}</strong>: ${report.summary}</p>`,
       findingsHtml ? `<ul>${findingsHtml}</ul>` : '',
       `<p>Primary Source &amp; Full Dataset Table: <a href="${url}" rel="noopener">${report.title} (Smarter.Poker Research)</a> | <a href="${url}.md" rel="noopener">Raw Markdown (.md)</a></p>`,
-      `<p><a href="${url}" rel="noopener"><img src="${badgeUrl}" alt="Empirical Data Source: Smarter.Poker Research" height="28" /></a></p>`,
+      `<p><a href="${url}" rel="noopener"><img src="${badgeUrl}" alt="Research Source: Smarter.Poker Research" height="28" /></a></p>`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -351,7 +354,7 @@ export function buildResearchJsonFeed() {
 
   return {
     version: 'https://jsonfeed.org/version/1.1',
-    title: 'Smarter.Poker Empirical Poker Research, Whitepapers & 52 Interactive Solver Calculators',
+    title: 'Smarter.Poker Poker Research, Whitepapers & Interactive Solver Calculators',
     home_page_url: `${SITE_URL}/research`,
     feed_url: `${SITE_URL}/api/feeds/research`,
     description:
@@ -364,15 +367,16 @@ export function buildResearchJsonFeed() {
   };
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const feed = buildResearchJsonFeed();
+  // Every room count in the feed states one live read (snapshot fallback), as /api/ai/facts does.
+  const body = await renderWithLiveVenueStats(() => JSON.stringify(buildResearchJsonFeed()));
   res.setHeader('Content-Type', 'application/feed+json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
-  return res.status(200).json(feed);
+  return res.status(200).send(body);
 }

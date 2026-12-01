@@ -18,9 +18,9 @@ canvas#gl { position: absolute; inset: 0; width: 1080px; height: 1920px; }
 #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%); }
 #ui, #closing { position: absolute; inset: 0; }
 /* header */
-#logo { position: absolute; left: 64px; top: 58px; width: 440px; height: 92px; }
-#logo img { width: 440px; display: block; filter: drop-shadow(0 0 18px rgba(0,212,255,.45)); }
-#logoShine { position: absolute; inset: 0; -webkit-mask: url('/brand/smarter-poker-logo-final.png') left top / 440px auto no-repeat; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.95) 50%, transparent 65%) no-repeat; background-size: 60% 100%; mix-blend-mode: screen; }
+#logo { position: absolute; left: 64px; top: 50px; width: 440px; height: 112px; }
+#logo img { height: 112px; width: auto; display: block; filter: drop-shadow(0 0 18px rgba(0,212,255,.45)); }
+#logoShine { position: absolute; inset: 0; -webkit-mask: url('/brand/brand/smarter-poker-crest.webp') left top / auto 112px no-repeat; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.95) 50%, transparent 65%) no-repeat; background-size: 60% 100%; mix-blend-mode: screen; }
 #eyebrow { position: absolute; left: 66px; top: 170px; width: 840px; white-space: nowrap; font: 600 34px Rajdhani; letter-spacing: 12px; color: var(--cyan); text-shadow: 0 0 14px rgba(0,212,255,.6); }
 #title { position: absolute; left: 58px; top: 196px; width: 850px; height: 124px; display: flex; align-items: center; font: 900 120px/1 Orbitron; letter-spacing: 2px; white-space: nowrap; }
 #title .tw { position: relative; display: inline-block; }
@@ -133,7 +133,6 @@ canvas#gl { position: absolute; inset: 0; width: 1080px; height: 1920px; }
 #cl3 { position: absolute; left: 64px; width: 854px; top: 1008px; text-align: center; font: 900 44px Orbitron; white-space: nowrap; background: linear-gradient(180deg, #fffbe8 0%, #ffe08a 35%, #d4a017 58%, #fff3c4 76%, #b8860b 100%); -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 0 16px rgba(255,200,60,.55)); }
 #cl4 { position: absolute; left: 64px; width: 854px; top: 1080px; text-align: center; font: 600 30px Rajdhani; letter-spacing: 6px; color: #9fc4ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #cl5 { position: absolute; left: 271px; top: 1220px; width: 440px; }
-#cl5 img { width: 440px; filter: drop-shadow(0 0 18px rgba(0,212,255,.5)); }
 #cl6 { position: absolute; left: 64px; top: 1500px; width: 844px; font: 600 19px Rajdhani; color: #8fb3d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 <script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
@@ -143,7 +142,7 @@ canvas#gl { position: absolute; inset: 0; width: 1080px; height: 1920px; }
 <canvas id="gl" width="1080" height="1920"></canvas>
 <div id="vignette"></div>
 <div id="ui">
-  <div id="logo"><img src="/brand/smarter-poker-logo-final.png"><div id="logoShine"></div></div>
+  <div id="logo"><img src="/brand/brand/smarter-poker-crest.webp"><div id="logoShine"></div></div>
   <div id="eyebrow"></div>
   <div id="title"></div>
   <div id="chips"></div>
@@ -164,9 +163,9 @@ canvas#gl { position: absolute; inset: 0; width: 1080px; height: 1920px; }
   <div id="footer"></div>
 </div>
 <div id="closing">
-  <div id="crest"><img src="/brand/icons/smarter-king-512.png"></div>
+  <div id="crest"><img src="/brand/icons/smarter-crest-maskable-512.png"></div>
   <div id="cl1"></div><div id="cl2"></div><div id="cl3"></div><div id="cl4"></div>
-  <div id="cl5"><img src="/brand/smarter-poker-logo-final.png"></div>
+  <div id="cl5"></div>
   <div id="cl6"></div>
 </div>
 <script type="module">

@@ -60,7 +60,12 @@ test('every query-bearing command is consumed by its destination implementation'
     );
     const source = readFileSync(join(ROOT, sourcePath), 'utf8');
     for (const [key, value] of url.searchParams) {
-      assert.match(source, new RegExp(`query(?:\\?\\.)?(?:\\.${key}|\\[['\"]${key}['\"]\\])`), `${command.href} does not consume ${key}`);
+      // Read as query.key, query?.key, query['key'], or destructured from the
+      // query object (`const { gameId, level: queryLevel } = router.query`,
+      // the Training arena's form). All three consume the parameter.
+      const memberRead = new RegExp(`query(?:\\?\\.)?(?:\\.${key}|\\[['\"]${key}['\"]\\])`);
+      const destructured = new RegExp(`\\{[^{}]*\\b${key}\\b[^{}]*\\}\\s*=\\s*(?:[\\w.?]+\\.)?query\\b`);
+      assert.ok(memberRead.test(source) || destructured.test(source), `${command.href} does not consume ${key}`);
       assert.ok(source.includes(value), `${command.href} does not recognize ${key}=${value}`);
     }
   }
@@ -78,7 +83,8 @@ test('query commands preserve authorization gates and meaningful empty states', 
   const taxModal = readFileSync(join(ROOT, 'src/components/bankroll/TaxSummaryModal.jsx'), 'utf8');
 
   assert.match(bankroll, /requestedView === 'log-session'[\s\S]*void handleLogClick\(\)/);
-  assert.match(bankroll, /if \(!guardAction\(\)\) return/);
+  // Logging is free (bankrollAccess.mjs); Pro sections keep their gate.
+  assert.match(bankroll, /if \(bankrollSectionNeedsPro\(sectionId\) && !guardAction\(\)\) return/);
   assert.match(bankroll, /bankrollInitialized === false[\s\S]*setShowStartingBankroll\(true\)/);
   assert.match(bankroll, /const closeLogModal = useCallback/);
   assert.match(bankroll, /delete nextQuery\.view/);

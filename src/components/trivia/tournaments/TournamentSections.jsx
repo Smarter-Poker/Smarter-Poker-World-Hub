@@ -1,5 +1,7 @@
 import { useMemo, useRef } from 'react';
 import TriviaAnswerOption from '../TriviaAnswerOption';
+import TriviaCardText from '../TriviaCardText';
+import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
 import {
@@ -7,6 +9,7 @@ import {
     currentPathMatchupIds,
     exactDiamonds,
     formatCountdown,
+    formatTournamentHorseCount,
     participantLabel,
     registrationAction,
     secondsUntil,
@@ -149,7 +152,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     { label: 'Rake', value: `${exactDiamonds(tournament.rakePerEntry)} Diamond${Number(tournament.rakePerEntry) === 1 ? '' : 's'}` },
                     { label: 'Estimated Prize Pool', value: `${exactDiamonds(tournament.estimatedPrizePool)} Diamonds`, ink: 'blue' },
                     { label: 'Human Field', value: exactDiamonds(tournament.humansEntered) },
-                    { label: 'Smarter Horses', value: `${exactDiamonds(tournament.horsesEntered)} / ${exactDiamonds(tournament.horseTarget)}`, ink: 'blue' },
+                    { label: 'Smarter Horses', value: formatTournamentHorseCount(tournament), ink: 'blue' },
                     { label: 'Capacity', value: exactDiamonds(tournament.bracketCapacity) },
                     { label: 'Rules', value: tournament.rulesVersionId, wrap: true, preserveCase: true },
                     { label: 'Questions Per Round', value: exactDiamonds(format.questionsPerRound) },
@@ -190,7 +193,7 @@ function RunHistory({ history }) {
     );
 }
 
-export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowMs, signedIn, pending, onEnter, onSignIn, onPlay, onResume }) {
+export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowMs, signedIn, pending, onEnter, onSignIn, onPlay }) {
     const viewState = tournamentViewState({ tournament, myRun, receipt, nowMs });
     const action = registrationAction(tournament, myRun, nowMs);
     const entered = Boolean(myRun?.entered || tournament?.viewer?.entered);
@@ -240,12 +243,27 @@ export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowM
                         ]}
                     />
                     {canPlay ? (
-                        <div className="tt-actions">
-                            <TriviaGlassAction label={pending === 'resume' ? 'Resuming' : 'Resume Open Round'} disabled={Boolean(pending)} onClick={onResume} />
-                            <TriviaGlassAction label={pending === 'play' ? 'Opening' : 'Open Round'} disabled={Boolean(pending)} onClick={onPlay} />
-                        </div>
+                        <>
+                            <p className="tt-run__notice tc-ink--green" role="status">
+                                {`Round ${exactDiamonds(current.roundNumber)} Is Live. Your Questions Open Automatically - Tap Below If They Do Not.`}
+                            </p>
+                            <div className="tt-actions">
+                                <TriviaGlassAction
+                                    label={pending === 'play' || pending === 'resume' ? 'Opening Your Questions' : `Play Round ${exactDiamonds(current.roundNumber)} Now`}
+                                    ink="green"
+                                    disabled={Boolean(pending)}
+                                    onClick={onPlay}
+                                />
+                            </div>
+                        </>
                     ) : null}
-                    {viewState === 'advance' ? <p className="tt-run__notice tc-ink--green">Your Next Round Will Open From The Server Schedule.</p> : null}
+                    {current?.phase === 'countdown' ? (
+                        <p className="tt-run__notice tc-ink--blue" role="status">
+                            {`Round ${exactDiamonds(current.roundNumber)} Starts ${opens !== null && opens > 0 ? `In ${formatCountdown(opens)}` : 'Now'}. Stay On This Page And Your Questions Open Automatically.`}
+                        </p>
+                    ) : null}
+                    {viewState === 'entered' ? <p className="tt-run__notice tc-ink--green">You Are In. We Send You A Push At 7:57 PM CT, And Round 1 Starts Automatically On This Page At 8:00 PM CT.</p> : null}
+                    {viewState === 'advance' ? <p className="tt-run__notice tc-ink--green">You Advanced. Your Next Round Starts Automatically On This Page, And We Push You When It Is Live.</p> : null}
                     {viewState === 'waiting' ? <p className="tt-run__notice tc-ink--blue">Your Seat Is Recorded. The Server Is Waiting For The Opponent Or Round Decision.</p> : null}
                     {viewState === 'settling' ? <p className="tt-run__notice tc-ink--blue">The Result Is Locked While The Settlement Receipt Is Prepared.</p> : null}
                     {viewState === 'refund' ? <p className="tt-run__notice tc-ink--red">This Event Was Cancelled. Every Stored Entry Is Refunded Through The Original Tournament Ledger.</p> : null}
@@ -439,18 +457,47 @@ export function TournamentHistory({ history, loading, error, signedIn, pending, 
 
 export function TournamentQuestionStage({ session, question, secondsLeft, selected, pending, error, onAnswer, onSkip, onFinish, onRetry }) {
     const progress = sessionProgress(session);
+    const activeIndex = Math.max(0, (Number(question?.position) || 1) - 1);
     return (
         <section className="tt-play" aria-labelledby="tt-question-title">
-            <TournamentRows label="Round Progress" rows={[
-                { label: 'Question', value: `${exactDiamonds(question?.position)} / ${exactDiamonds(progress.total)}` },
-                { label: 'Recorded', value: `${exactDiamonds(progress.complete)} / ${exactDiamonds(progress.total)}` },
-                { label: 'Server Shot Clock', value: Number.isFinite(secondsLeft) ? `${secondsLeft} Seconds` : 'Awaiting Server', ink: secondsLeft <= 5 ? 'red' : 'blue' },
-            ]} />
+            <div className="trivia-play-topbar">
+                <div className="trivia-play-topbar__row">
+                    <span className="trivia-play-topbar__count">
+                        Question {exactDiamonds(question?.position)} Of {exactDiamonds(progress.total)}
+                    </span>
+                    <div className="trivia-play-topbar__badges">
+                        <span className={`trivia-play-topbar__badge ${secondsLeft <= 5 ? 'tc-ink--red' : 'tc-ink--blue'}`}>
+                            {Number.isFinite(secondsLeft) ? `${secondsLeft}s` : 'Syncing'}
+                        </span>
+                    </div>
+                </div>
+                {progress.total > 0 ? (
+                    <TriviaQuestionProgress
+                        total={progress.total}
+                        currentIndex={activeIndex}
+                        label={`Question ${exactDiamonds(question?.position)} Of ${exactDiamonds(progress.total)}`}
+                    />
+                ) : null}
+            </div>
             {error ? <TournamentStateBanner title="Answer Not Recorded" message={error} tone="red" role="alert" action={{ label: 'Retry From Server', onClick: onRetry }} /> : null}
-            <h2 id="tt-question-title" className="tt-question">{toTitleCase(question?.question || 'Opening Question')}</h2>
+            <h2 id="tt-question-title" className="tt-question">
+                <TriviaCardText text={question?.question || 'Opening Question'} formatText={toTitleCase} structured />
+            </h2>
             <div className="tt-options">
                 {/* TRAIN-WIRE-TRIVIA-ANSWER-OPTION-3: shared accessible option primitive, driven only by the authoritative tournament answer state. */}
-                {(question?.options || []).map((option, index) => <TriviaAnswerOption key={`${question.id}-${index}`} index={index} option={toTitleCase(String(option))} selectedAnswer={selected} showResult={false} disabled={pending || selected !== null} onSelect={onAnswer} />)}
+                {(question?.options || []).map((option, index) => (
+                    <TriviaAnswerOption
+                        key={`${question.id}-${index}`}
+                        index={index}
+                        option={toTitleCase(String(option))}
+                        rawOption={String(option)}
+                        formatText={toTitleCase}
+                        selectedAnswer={selected}
+                        showResult={false}
+                        disabled={pending || selected !== null}
+                        onSelect={onAnswer}
+                    />
+                ))}
             </div>
             <p className="tt-play__privacy tc-ink--muted">The Server Records The First Answer. Verdicts Stay Hidden Until The Round Closes.</p>
             <div className="tt-actions"><TriviaGlassAction label={pending ? 'Recording' : 'Skip Question'} disabled={pending || selected !== null} onClick={onSkip} /><TriviaGlassAction label="Finish Round" disabled={pending} onClick={onFinish} /></div>

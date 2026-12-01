@@ -15,6 +15,8 @@
 import React, { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { getFreshAccessToken } from '../../lib/authUtils';
+import { useAvatar } from '../../contexts/AvatarContext';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { BottomSheet, PAStyles, Segmented } from '../sandbox/paKit';
 import { T, F, S, R, DISPLAY_FONT, btn, pill } from '../sandbox/paTokens';
 import {
@@ -25,10 +27,14 @@ import {
   detectExternalHandFormat,
   summarizeLiveSpotAudit,
 } from '../../lib/personal-assistant/liveSpotHandHistory.mjs';
+import { parseLiveShorthand } from '../../lib/personal-assistant/shorthandParser.mjs';
+import { recordPaMilestone } from '../../lib/personal-assistant/telemetry.mjs';
 
 export { buildLiveSpotHandHistory, detectExternalHandFormat };
+export { parseLiveShorthand };
 
 const AUDIT_ENDPOINT = '/api/training/audit-hand-history';
+const LIVE_SPOT_DRAFT_PREFIX = 'pa-live-spot-draft-v1:';
 const MAX_PASTE_CHARS = 800000;
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB safe limit
 const REQUEST_TIMEOUT_MS = 60000;
@@ -175,6 +181,11 @@ function AuditResult({ result, onDismiss }) {
       <div role="alert" style={{ ...noteStyle, padding: 12, border: '1px solid rgba(255,107,122,0.5)', borderRadius: R.sm, background: T.dangerSoft, color: T.text }}>
         <strong style={{ display: 'block', color: T.danger, marginBottom: 4 }}>{result.title || 'Could Not Analyze'}</strong>
         {result.message}
+        {result.summary?.reviewHref && (
+          <a href={result.summary.reviewHref} className="pa-btn" style={{ ...btn('primary', { block: true }), marginTop: 10, textDecoration: 'none' }}>
+            {`Review ${result.summary.savedHandCount} Saved ${result.summary.savedHandCount === 1 ? 'Hand' : 'Hands'}`}
+          </a>
+        )}
       </div>
     );
   }
@@ -189,7 +200,7 @@ function AuditResult({ result, onDismiss }) {
           {summary.verifiedCount} Solver Verified
         </span>
         <span style={pill('neutral')}>{summary.unpricedCount} Unpriced</span>
-        <span style={pill('neutral')}>{summary.handsParsed} Hand{summary.handsParsed === 1 ? '' : 's'} Read</span>
+        <span style={pill('neutral')}>{`${summary.handsParsed} ${summary.handsParsed === 1 ? 'Hand' : 'Hands'} Read`}</span>
         {summary.unsupportedCount > 0 && (
           <span style={pill('warn')}>{summary.unsupportedCount} Unsupported</span>
         )}
@@ -197,6 +208,16 @@ function AuditResult({ result, onDismiss }) {
           Dismiss
         </button>
       </div>
+      {summary.savedForReview && (
+        <p role="status" style={noteStyle}>
+          {`${summary.savedHandCount} ${summary.savedHandCount === 1 ? 'Hand' : 'Hands'} Saved To Review My Play.`}
+        </p>
+      )}
+      {summary.reviewHref && (
+        <a href={summary.reviewHref} className="pa-btn" style={{ ...btn('primary', { block: true }), textDecoration: 'none' }}>
+          {`Review Saved ${summary.savedHandCount === 1 ? 'Hand' : 'Hands'}`}
+        </a>
+      )}
       {!summary.hasVerifiedAdvice && (
         <p style={noteStyle}>
           No Verified Solver Spot Matched, So No Advice Is Shown. This Spot Is Saved As An Unpriced Coverage Gap Instead Of A Guess.
@@ -237,11 +258,18 @@ export default function LiveSpotQuickEntry({
   initialTab = 'spot',
   onAnalyzed,
 }) {
+  const { user } = useAvatar();
+  const userId = user?.id || null;
+  const online = useOnlineStatus();
+  const isOffline = !online || (typeof navigator !== 'undefined' && navigator.onLine === false);
   const baseId = useId();
   const triggerRef = useRef(null);
   const [tab, setTab] = useState(initialTab === 'paste' ? 'paste' : 'spot');
   const [wizardStep, setWizardStep] = useState(1);
   const [spot, setSpot] = useState(DEFAULT_SPOT);
+  const [shorthandInput, setShorthandInput] = useState('');
+  const [shorthandFeedback, setShorthandFeedback] = useState('');
+  const [draftSavedNotice, setDraftSavedNotice] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [pasted, setPasted] = useState('');
   const [running, setRunning] = useState(false);
@@ -251,43 +279,64 @@ export default function LiveSpotQuickEntry({
   const [isDragOver, setIsDragOver] = useState(false);
 
   const requestIdRef = useRef(0);
+  const auditAbortRef = useRef(null);
+  const lifecycleVersionRef = useRef(0);
+  const ownerRef = useRef(userId);
+  ownerRef.current = userId;
   const bulkCancelRef = useRef(false);
   const bulkAbortRef = useRef(null);
   const fileInputRef = useRef(null);
+
+  const invalidatePendingAudit = useCallback(() => {
+    requestIdRef.current += 1;
+    lifecycleVersionRef.current += 1;
+    bulkCancelRef.current = true;
+    try {
+      auditAbortRef.current?.abort();
+      bulkAbortRef.current?.abort();
+    } catch (_) {}
+    auditAbortRef.current = null;
+    bulkAbortRef.current = null;
+  }, []);
 
   const deferredPaste = useDeferredValue(pasted);
   const detected = useMemo(() => detectExternalHandFormat(deferredPaste), [deferredPaste]);
   const built = useMemo(() => buildLiveSpotHandHistory(spot), [spot]);
 
-  // Focus preservation: remember previously focused element when opened, and abort in-flight bulk upload when closed or unmounted
+  // Keep all asynchronous work bound to the visible logger and its account.
   useEffect(() => {
     if (open && typeof document !== 'undefined') {
       triggerRef.current = document.activeElement;
     } else if (!open) {
-      bulkCancelRef.current = true;
-      try {
-        bulkAbortRef.current?.abort();
-      } catch (_) {}
+      invalidatePendingAudit();
+      setRunning(false);
+      setBulkProgress(null);
     }
-  }, [open]);
+  }, [invalidatePendingAudit, open]);
 
-  useEffect(() => () => {
-    bulkCancelRef.current = true;
-    try {
-      bulkAbortRef.current?.abort();
-    } catch (_) {}
-  }, []);
+  useEffect(() => invalidatePendingAudit, [invalidatePendingAudit]);
+
+  useEffect(() => {
+    invalidatePendingAudit();
+    setRunning(false);
+    setBulkProgress(null);
+    setResult(null);
+    setStatusAnnouncement('');
+    setPasted('');
+    setSpot(DEFAULT_SPOT);
+    setWizardStep(1);
+    setShowErrors(false);
+  }, [invalidatePendingAudit, userId]);
 
   const handleClose = useCallback(() => {
-    bulkCancelRef.current = true;
-    try {
-      bulkAbortRef.current?.abort();
-    } catch (_) {}
+    invalidatePendingAudit();
+    setRunning(false);
+    setBulkProgress(null);
     onClose?.();
     try {
       triggerRef.current?.focus?.();
     } catch (_) {}
-  }, [onClose]);
+  }, [invalidatePendingAudit, onClose]);
 
   const update = useCallback((patch) => {
     setSpot((current) => {
@@ -313,6 +362,82 @@ export default function LiveSpotQuickEntry({
     setResult(null);
   }, []);
 
+  const draftKey = `pa-live-spot-draft-v1:${userId || 'guest'}`;
+
+  // Restore account-scoped local draft on mount or account switch.
+  useEffect(() => {
+    setShorthandInput('');
+    setShorthandFeedback('');
+    let restoredAny = false;
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const raw = window.localStorage.getItem(draftKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && parsed.spot && typeof parsed.spot === 'object') {
+            const nextSpot = { ...DEFAULT_SPOT, ...parsed.spot };
+            setSpot(nextSpot);
+            if (typeof parsed.shorthand === 'string') setShorthandInput(parsed.shorthand);
+            restoredAny = Boolean(nextSpot.heroCards || nextSpot.board || parsed.shorthand);
+          }
+        }
+      } catch {
+        /* ignore malformed draft */
+      }
+    }
+    setDraftSavedNotice(restoredAny);
+  }, [draftKey]);
+
+  // Auto-save spot draft locally so offline or interrupted live room notes are never lost.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const hasInput = Boolean(spot.heroCards.trim() || spot.board.trim() || shorthandInput.trim());
+    try {
+      if (hasInput) {
+        window.localStorage.setItem(draftKey, JSON.stringify({
+          spot,
+          shorthand: shorthandInput,
+          savedAt: Date.now(),
+        }));
+        setDraftSavedNotice(true);
+      } else {
+        window.localStorage.removeItem(draftKey);
+        setDraftSavedNotice(false);
+      }
+    } catch {
+      /* ignore quota errors */
+    }
+  }, [draftKey, spot, shorthandInput]);
+
+  const handleParseShorthand = useCallback(() => {
+    const raw = shorthandInput.trim();
+    if (!raw) {
+      setShorthandFeedback('Paste A Quick Poker Note Like "UTG Opens 3x, I 3b AhKh BTN 9x, Flop Ks7c2d, Cbet 1/3".');
+      return;
+    }
+    const parsed = parseLiveShorthand(raw);
+    const hasAnyField = parsed.heroCards.length > 0 || Boolean(parsed.position) || parsed.boardCards.length >= 3 || parsed.stackBb !== null;
+    if (!hasAnyField) {
+      setShorthandFeedback('Could Not Detect Cards Or Position. Try Including Hero Cards Like AhKh And Position Like BTN.');
+      return;
+    }
+    setSpot((current) => ({
+      ...current,
+      heroCards: parsed.heroCards.length > 0 ? parsed.heroCards.join(' ') : current.heroCards,
+      position: parsed.position || current.position,
+      stackBb: parsed.stackBb !== null ? String(parsed.stackBb) : current.stackBb,
+      format: parsed.gameFormat || current.format,
+      board: parsed.boardCards.length >= 3 ? parsed.boardCards.join(' ') : (parsed.boardCards.length === 0 && !/\b(?:board|flop|turn|river)\b/i.test(raw) ? '' : current.board),
+      facing: parsed.facingAction || current.facing,
+      action: parsed.heroAction || current.action,
+    }));
+    setResult(null);
+    setShowErrors(false);
+    setShorthandFeedback(`Parsed: ${parsed.parsedSummary}`);
+    setStatusAnnouncement(`Parsed Shorthand Into Form. ${parsed.parsedSummary}`);
+    recordPaMilestone('shorthand_parsed', { surface: 'live_spot', format: parsed.gameFormat });
+  }, [shorthandInput]);
+
   const handleAdvanceToStep2 = useCallback(() => {
     setShowErrors(true);
     if (!built.ok) return;
@@ -322,9 +447,16 @@ export default function LiveSpotQuickEntry({
 
   const runAudit = useCallback(async (text, { evidenceScope = 'external_upload', externalSignal = null, suppressEvents = false } = {}) => {
     const requestId = ++requestIdRef.current;
+    const ownerId = userId;
+    const isCurrent = () => requestId === requestIdRef.current && ownerRef.current === ownerId;
+    auditAbortRef.current?.abort();
     setRunning(true);
-    if (!suppressEvents) setResult(null);
+    if (!suppressEvents) {
+      bulkCancelRef.current = false;
+      setResult(null);
+    }
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    auditAbortRef.current = controller;
     let timedOut = false;
     const timer = controller
       ? setTimeout(() => {
@@ -345,10 +477,26 @@ export default function LiveSpotQuickEntry({
       }
     }
     const signal = controller ? controller.signal : externalSignal;
+    const throwIfAborted = () => {
+      if (!signal?.aborted) return;
+      const error = new Error('Audit Request Was Aborted');
+      error.name = 'AbortError';
+      throw error;
+    };
     try {
-      const token = await getFreshAccessToken();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const offlineMsg = 'You Are Currently Offline. Your Draft Is Saved Locally On This Device, Not Yet Uploaded To Your Account. Reconnect And Try Again.';
+        if (!suppressEvents) {
+          setResult({ kind: 'error', title: 'Offline · Draft Saved Locally', message: offlineMsg });
+          setStatusAnnouncement('Offline. Draft Saved Locally Only.');
+        }
+        return { ok: false, offline: true, title: 'Offline · Draft Saved Locally', error: offlineMsg };
+      }
+      const token = ownerId ? await getFreshAccessToken() : null;
+      if (!isCurrent()) return null;
+      throwIfAborted();
       if (!token) {
-        if (!suppressEvents && requestId === requestIdRef.current) setResult({ kind: 'signin' });
+        if (!suppressEvents) setResult({ kind: 'signin' });
         return { ok: false, signin: true, error: 'Sign In To Analyze.' };
       }
       const response = await fetch(AUDIT_ENDPOINT, {
@@ -363,7 +511,8 @@ export default function LiveSpotQuickEntry({
         ...(signal ? { signal } : {}),
       });
       const payload = await response.json().catch(() => null);
-      if (!suppressEvents && requestId !== requestIdRef.current) return null;
+      if (!isCurrent()) return null;
+      throwIfAborted();
       if (!response.ok || payload?.success === false) {
         const message = response.status === 422
           ? 'No Supported No-Limit Hold\u2019em Hands Could Be Read From This Text. Nothing Was Saved.'
@@ -380,10 +529,20 @@ export default function LiveSpotQuickEntry({
         return { ok: false, status: response.status, title, error: message };
       }
       const summary = summarizeLiveSpotAudit(payload);
+      if (payload?.reviewQueue?.saved !== true || !summary.savedForReview) {
+        const message = 'Saving To Review My Play Could Not Be Confirmed. Retry This Import Safely.';
+        if (!suppressEvents) setResult({ kind: 'error', title: 'Save Not Confirmed', message });
+        return { ok: false, title: 'Save Not Confirmed', error: message };
+      }
       if (!suppressEvents) {
         setResult({ kind: 'ok', summary });
-        setStatusAnnouncement(`Audit Complete. ${summary.handsParsed} Hand${summary.handsParsed === 1 ? '' : 's'} Read.`);
+        setStatusAnnouncement(`Audit Complete. ${summary.handsParsed} ${summary.handsParsed === 1 ? 'Hand' : 'Hands'} Read.`);
+        if (typeof recordPaMilestone === 'function') {
+          recordPaMilestone('hand_logged', { surface: 'live_spot', source: evidenceScope });
+        }
         if (typeof window !== 'undefined') {
+          try { window.localStorage?.removeItem(`pa-live-spot-draft-v1:${userId || 'guest'}`); } catch (_) {}
+          if (typeof setDraftSavedNotice === 'function') setDraftSavedNotice(false);
           window.dispatchEvent(new Event('pa-data-updated'));
           window.dispatchEvent(new Event('pa-sandbox-updated'));
         }
@@ -391,7 +550,7 @@ export default function LiveSpotQuickEntry({
       }
       return { ok: true, payload, summary };
     } catch (error) {
-      if (!suppressEvents && requestId !== requestIdRef.current) return null;
+      if (!isCurrent()) return null;
       const isCancelled = error?.name === 'AbortError' && !timedOut && Boolean(externalSignal?.aborted || bulkCancelRef.current);
       const isTimeout = error?.name === 'AbortError' && (timedOut || !isCancelled);
       const title = isCancelled
@@ -426,9 +585,10 @@ export default function LiveSpotQuickEntry({
           externalSignal.removeEventListener('abort', onExternalAbort);
         } catch (_) {}
       }
-      if (requestId === requestIdRef.current) setRunning(false);
+      if (auditAbortRef.current === controller) auditAbortRef.current = null;
+      if (isCurrent()) setRunning(false);
     }
-  }, [onAnalyzed]);
+  }, [onAnalyzed, userId]);
 
   const submitSpot = (event) => {
     event?.preventDefault?.();
@@ -462,8 +622,12 @@ export default function LiveSpotQuickEntry({
       return;
     }
 
+    const lifecycleVersion = lifecycleVersionRef.current;
+    const ownerId = userId;
+    const isCurrent = () => lifecycleVersion === lifecycleVersionRef.current && ownerRef.current === ownerId;
     try {
       const text = await file.text();
+      if (!isCurrent()) return;
       const chunks = splitHandHistoryChunks(text, 50);
       if (chunks.length === 0) {
         setResult({
@@ -517,7 +681,12 @@ export default function LiveSpotQuickEntry({
         complete: true,
         truncated: false,
         drillHref: null,
+        savedForReview: false,
+        savedHandCount: 0,
+        savedHandIds: [],
+        reviewHref: null,
       };
+      const savedHandIds = new Set();
       let completedBatches = 0;
       let failedBatches = 0;
       let firstError = null;
@@ -546,6 +715,7 @@ export default function LiveSpotQuickEntry({
           externalSignal: ctrl?.signal,
           suppressEvents: true,
         });
+        if (!isCurrent()) return;
 
         if (bulkCancelRef.current || outcome?.cancelled) {
           bulkCancelRef.current = true;
@@ -565,6 +735,13 @@ export default function LiveSpotQuickEntry({
           combinedSummary.handsParsed += outcome.summary.handsParsed || 0;
           combinedSummary.decisionsAnalyzed += outcome.summary.decisionsAnalyzed || 0;
           combinedSummary.unsupportedCount += outcome.summary.unsupportedCount || outcome.payload?.unsupportedCount || 0;
+          for (const handId of outcome.summary.savedHandIds || []) savedHandIds.add(handId);
+          combinedSummary.savedHandIds = [...savedHandIds];
+          combinedSummary.savedHandCount = savedHandIds.size;
+          combinedSummary.savedForReview = savedHandIds.size > 0;
+          if (!combinedSummary.reviewHref && outcome.summary.reviewHref) {
+            combinedSummary.reviewHref = outcome.summary.reviewHref;
+          }
           if (outcome.summary.hasVerifiedAdvice) combinedSummary.hasVerifiedAdvice = true;
           if (outcome.summary.complete === false || outcome.payload?.complete === false) {
             combinedSummary.complete = false;
@@ -622,6 +799,7 @@ export default function LiveSpotQuickEntry({
           kind: 'error',
           title: 'Audit Cancelled',
           message: `Bulk Audit Cancelled After ${completedBatches} Of ${totalBatches} Batches.`,
+          summary: combinedSummary,
         });
         return;
       }
@@ -635,6 +813,7 @@ export default function LiveSpotQuickEntry({
           kind: 'error',
           title: partialTitle,
           message: partialMessage,
+          summary: combinedSummary,
         });
         setStatusAnnouncement(partialMessage);
         return;
@@ -643,6 +822,7 @@ export default function LiveSpotQuickEntry({
       setResult({ kind: 'ok', summary: combinedSummary });
       setStatusAnnouncement(`Finished Auditing ${combinedSummary.handsParsed} Hands Across ${totalBatches} Batches.`);
     } catch (err) {
+      if (!isCurrent()) return;
       setBulkProgress(null);
       setResult({
         kind: 'error',
@@ -651,7 +831,7 @@ export default function LiveSpotQuickEntry({
       });
       setStatusAnnouncement('Could Not Read File.');
     }
-  }, [bulkProgress?.active, onAnalyzed, runAudit, running]);
+  }, [bulkProgress?.active, onAnalyzed, runAudit, running, userId]);
 
   const handleCancelBulk = useCallback(() => {
     bulkCancelRef.current = true;
@@ -837,6 +1017,81 @@ export default function LiveSpotQuickEntry({
 
             {wizardStep === 1 ? (
               <div data-testid="live-spot-step-1" style={{ display: 'grid', gap: 12 }}>
+                {isOffline && (
+                  <div
+                    role="status"
+                    data-offline-draft-notice="true"
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: R.sm,
+                      border: '1px solid rgba(86, 216, 255, 0.45)',
+                      background: 'rgba(8, 47, 73, 0.42)',
+                      color: '#cdeeff',
+                      fontSize: F.caption,
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    Offline Mode · Your Draft Auto-Saves Locally On This Device. Reconnect To Run Solver Audit And Save To Your Account.
+                  </div>
+                )}
+
+                {/* Quick Shorthand Paste Bar */}
+                <div
+                  data-shorthand-paste-bar="true"
+                  style={{
+                    display: 'grid',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: R.sm,
+                    border: '1px solid rgba(86, 216, 255, 0.34)',
+                    background: '#071322',
+                  }}
+                >
+                  <label htmlFor={id('shorthand')} style={{ ...labelStyle, marginBottom: 0, color: '#83deff' }}>
+                    Quick Shorthand Paste
+                  </label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                    <input
+                      id={id('shorthand')}
+                      type="text"
+                      inputMode="text"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      data-pa-verbatim="true"
+                      value={shorthandInput}
+                      onChange={(event) => setShorthandInput(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          handleParseShorthand();
+                        }
+                      }}
+                      placeholder="e.g. UTG Opens 3x, I 3b AhKh BTN 9x, Flop Ks7c2d, Cbet 1/3"
+                      style={{ ...controlStyle, flex: '1 1 220px' }}
+                    />
+                    <button
+                      type="button"
+                      className="pa-btn"
+                      data-shorthand-parse-btn="true"
+                      onClick={handleParseShorthand}
+                      style={{ ...btn('secondary'), minHeight: 44, padding: '8px 14px', whiteSpace: 'nowrap' }}
+                    >
+                      <span>Parse Into Form</span>
+                    </button>
+                  </div>
+                  {shorthandFeedback && (
+                    <p role="status" style={{ ...noteStyle, color: '#9ee5ff' }}>
+                      {shorthandFeedback}
+                    </p>
+                  )}
+                  {draftSavedNotice && !isOffline && (
+                    <p style={{ ...noteStyle, fontSize: 12, color: '#9eb4c8' }}>
+                      Draft Auto-Saved Locally On This Device.
+                    </p>
+                  )}
+                </div>
+
                 <Field id={id('hero')} label="Hero Cards">
                   <input
                     id={id('hero')}
@@ -1143,7 +1398,7 @@ export default function LiveSpotQuickEntry({
                   {detected.variantLabel}
                 </span>
                 {detected.handCount > 0 && (
-                  <span style={pill('neutral')}>{detected.handCount} Hand{detected.handCount === 1 ? '' : 's'} Found</span>
+                  <span style={pill('neutral')}>{`${detected.handCount} ${detected.handCount === 1 ? 'Hand' : 'Hands'} Found`}</span>
                 )}
               </div>
             )}

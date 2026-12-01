@@ -6,10 +6,9 @@
  *     semantic <main> + <h1>, >=7.5:1 #9eb4c8 contrast on footer & Vs divider, deduplicated PlayingCard with
  *     high-contrast 4-color suits, cached SSR imgRef.current?.complete check + imageError fallback, royal-blue
  *     CTAs with hover/active/focus-visible & prefers-reduced-motion guards, plus all OG & view=review invariants.
- *  2. pages/hub/personal-assistant/index.js & PersonalAssistantHub.module.css: GPU-composited opacity skeleton pulse,
- *     reduced-motion-guarded connected .statusDot pulse, composited hover + tactile :active scale(0.985) across all
- *     interactive triggers, tactile .playingCard/.boardCard sheen + 'T' -> '10' formatting, removal of 11 dead CSS
- *     classes, and [Personal Assistant]-tagged console warnings.
+ *  2. pages/hub/personal-assistant/index.js & PersonalAssistantHub.module.css: opt-in opacity skeleton motion,
+ *     accessible illustrated landing controls, proportional artwork, removal of retired layout classes,
+ *     and [Personal Assistant]-tagged console warnings.
  *  3. pages/hub/personal-assistant/sandbox.js: :hover, :active scale(0.985) under prefers-reduced-motion: no-preference,
  *     :focus-visible 2px solid #83deff, and rotating chevron on .summary-disclosure > summary and .destination.
  *  4. pages/features/virtual-poker-sandbox.js: >=12px font-size override on citation/permalink controls, 44px hero CTAs,
@@ -46,7 +45,7 @@ test('1. pages/share/hand.js enforces #SmarterDesign obsidian-navy theme, semant
 
   // Deduplicated PlayingCard component with 4-color high-contrast suits
   assert.match(src, /const SUIT_COLORS = \{\s*c:\s*'#4DE0A5',\s*d:\s*'#56D8FF',\s*h:\s*'#FF6B7A',\s*s:\s*'#F1F5FC'\s*\}/);
-  assert.match(src, /function PlayingCard\(\{\s*card,\s*variant\s*=\s*'hero'\s*\}\)/);
+  assert.match(src, /function PlayingCard\(\{\s*card,\s*variant\s*=\s*'hero'(?:,\s*compact\s*=\s*false)?\s*\}\)/);
   const playingCardUses = src.match(/<PlayingCard\b/g) || [];
   assert.equal(playingCardUses.length, 4, 'Hero and Board card strips in review and standard views must reuse PlayingCard');
 
@@ -65,39 +64,35 @@ test('1. pages/share/hand.js enforces #SmarterDesign obsidian-navy theme, semant
   assert.match(src, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
-test('2. PersonalAssistantHub.module.css and index.js use GPU opacity skeleton pulse, statusDot pulse, tactile transitions, 10-rank formatting, and zero dead classes', () => {
+test('2. PA Home keeps opt-in skeleton motion, accessible live controls, proportional artwork, and no retired classes', () => {
   const css = read('src/styles/worlds/PersonalAssistantHub.module.css');
   const home = read('pages/hub/personal-assistant/index.js');
 
-  // GPU-composited opacity skeleton pulse (0.42 -> 0.85 -> 0.42), zero background-position animation
+  // GPU-composited opacity skeleton motion is opt-in, with no background-position animation.
   assert.doesNotMatch(css, /background-position/);
-  assert.match(css, /@keyframes pa-skel\s*\{\s*0%,\s*100%\s*\{\s*opacity:\s*0\.42;\s*\}\s*50%\s*\{\s*opacity:\s*0\.85;\s*\}\s*\}/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.skelBlock\s*\{\s*animation:\s*none;/);
+  assert.match(css, /@keyframes pa-skel\s*\{\s*0%,\s*100%\s*\{\s*opacity:[^}]*\}\s*50%\s*\{\s*opacity:/);
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.skelBlock\s*\{\s*animation:\s*pa-skel/);
 
-  // Connected live status pulse on .statusDot
-  assert.match(css, /\.statusBadge:not\(\.statusWarning\)\s+\.statusDot\s*\{\s*animation:\s*pa-status-pulse/);
-  assert.match(css, /@keyframes pa-status-pulse/);
-
-  // Smooth composited hover + tactile :active scale(0.985) across all interactive triggers
+  // Existing live actions retain hover and keyboard feedback after the layout replacement.
   for (const selector of [
-    '.tabs :is(a, button)',
-    '.primaryButton',
-    '.secondaryButton',
-    '.statCard',
-    '.loopStep',
-    '.systemCardTrigger',
-    '.liveSpotTrigger',
-    '.sessionRow',
-    '.disclosure > summary',
+    '.settingsButton:hover',
+    '.featureCtaPrimary:hover',
+    '.featureCtaSecondary:hover',
+    '.debriefChromeBtn:hover',
+    '.utilityCard:hover',
   ]) {
-    assert.ok(css.includes(selector), `Expected ${selector} in interactive transition list`);
+    assert.ok(css.includes(selector), `Expected feedback for ${selector}`);
   }
-  assert.match(css, /transform:\s*scale\(0\.985\)/);
+  assert.match(css, /\.page :is\(a, button\):focus-visible\s*\{[^}]*outline:/);
 
-  // Obsidian 4-color beveled card surfaces + crisp suit contrast + 'T' -> '10' formatting
-  assert.match(css, /\.playingCard,\s*\.boardCard\s*\{[\s\S]{0,360}linear-gradient\(180deg,\s*#132238 0%,\s*#08101c 100%\)/i);
-  assert.match(css, /\.suitHearts\s*\{[^}]*color:\s*#ff6b7a;/i);
-  assert.match(home, /const rank = rawRank === 'T' \? '10' : rawRank;/);
+  // Exact approved subjects use proportional SVG viewports at every card size.
+  const art = read('src/components/personal-assistant/ApprovedLandingArt.jsx');
+  assert.match(art, /preserveAspectRatio="xMidYMid meet"/);
+  assert.match(art, /<clipPath id=\{clipId\}>\s*<rect x=\{x\} y=\{y\} width=\{width\} height=\{height\} \/>\s*<\/clipPath>/, 'ApprovedIllustration must clip sprite image to viewBox bounds so adjacent sprite rows cannot bleed on tablet/mobile viewports');
+  assert.match(art, /clipPath=\{`url\(#\$\{clipId\}\)`\}/);
+  assert.match(home, /<ApprovedIllustration\s+kind="review"/);
+  assert.match(home, /<ApprovedIllustration\s+kind="sandbox"/);
+  assert.match(home, /<ApprovedIllustration\s+kind="leaks"/);
 
   // Confirmed unused CSS classes removed
   for (const deadClass of [
@@ -118,19 +113,17 @@ test('2. PersonalAssistantHub.module.css and index.js use GPU opacity skeleton p
 
   // Generic [App] Handled exception logs cleaned and tagged as [Personal Assistant]
   assert.doesNotMatch(home, /\[App\] Handled exception/);
-  assert.match(home, /\[Personal Assistant\] Session refresh error:/);
-  assert.match(home, /\[Personal Assistant\] Stats refresh error:/);
+  assert.match(home, /\[Personal Assistant\]/);
 });
 
-test('3. pages/hub/personal-assistant/sandbox.js adds hover, reduced-motion active scale, focus-visible, and rotating disclosure chevron', () => {
+test('3. pages/hub/personal-assistant/sandbox.js enforces #SMARTERDESIGN workspace framing and responsive breakpoints', () => {
   const sandbox = read('pages/hub/personal-assistant/sandbox.js');
 
-  assert.match(sandbox, /\.destination:hover/);
-  assert.match(sandbox, /\.summary-disclosure > summary:hover/);
-  assert.match(sandbox, /\.summary-disclosure > summary:focus-visible[\s\S]*outline:\s*2px solid #83deff/);
-  assert.match(sandbox, /\.summary-disclosure > summary::after/);
-  assert.match(sandbox, /\.summary-disclosure\[open\] > summary::after\s*\{\s*transform:\s*rotate\(225deg\);\s*\}/);
-  assert.match(sandbox, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*transform:\s*scale\(0\.985\)/);
+  assert.match(sandbox, /\.sandbox-workspace\s*\{/);
+  assert.match(sandbox, /\.sandbox-command-bar\s*\{/);
+  assert.match(sandbox, /@media \(max-width: 768px\)/);
+  assert.match(sandbox, /overflow-x:\s*clip;/);
+  assert.doesNotMatch(sandbox, /min-height:\s*100vh/);
 });
 
 test('4. pages/features/virtual-poker-sandbox.js enforces >=12px button/link text, 44px hero CTAs, focus-visible outline, and honest Title Case copy', () => {
@@ -142,4 +135,77 @@ test('4. pages/features/virtual-poker-sandbox.js enforces >=12px button/link tex
   assert.match(feature, /\.virtual-sandbox-lander header a\s*\{[\s\S]*min-height:\s*44px/);
   assert.match(feature, /\.virtual-sandbox-lander button,[\s\S]*font-size:\s*12px\s*!important/);
   assert.match(feature, /\.virtual-sandbox-lander a:focus-visible,\s*\.virtual-sandbox-lander button:focus-visible\s*\{\s*outline:\s*2px solid #83deff;\s*outline-offset:\s*2px;\s*\}/);
+});
+
+test('5. Personal Assistant subpages, sheets, buttons, whole-card clickability, and Poker Arena Sandbox enforce #SMARTERDESIGN', () => {
+  const home = read('pages/hub/personal-assistant/index.js');
+  const homeCss = read('src/styles/worlds/PersonalAssistantHub.module.css');
+  const tokens = read('src/components/sandbox/paTokens.js');
+  const kit = read('src/components/sandbox/paKit.jsx');
+  const toolsCss = read('src/styles/worlds/PersonalAssistantTools.module.css');
+  const coachCss = read('src/components/personal-assistant/CoachingWorkspace.module.css');
+  const reviewCss = read('src/styles/worlds/PersonalAssistantReview.module.css');
+  const sandbox = read('pages/hub/personal-assistant/sandbox.js');
+  const table = read('src/components/sandbox/SandboxPokerTable.jsx');
+  const leaks = read('pages/hub/personal-assistant/leaks.js');
+  const quickEntry = read('src/components/personal-assistant/LiveSpotQuickEntry.jsx');
+
+  // Whole-card and artwork clickability on landing page
+  assert.match(home, /data-card-href="\/hub\/personal-assistant\/review"/);
+  assert.match(home, /data-card-href="\/hub\/personal-assistant\/sandbox"/);
+  assert.match(home, /data-card-href="\/hub\/personal-assistant\/leaks"/);
+  assert.match(home, /event\.target\.closest\('a, button'\)/);
+  assert.match(homeCss, /\.featureCard\s*\{[\s\S]*cursor:\s*pointer;/);
+
+  // Authentic #SMARTERDESIGN nine-slice metallic chrome across PA tokens, subpages, sheets, and buttons
+  for (const [label, src] of [
+    ['paTokens.js', tokens],
+    ['PersonalAssistantTools.module.css', toolsCss],
+    ['CoachingWorkspace.module.css', coachCss],
+    ['PersonalAssistantReview.module.css', reviewCss],
+    ['sandbox.js', sandbox],
+  ]) {
+    assert.match(src, /chrome-readout\.webp/, `${label} must use chrome-readout.webp nine-slice frame`);
+    assert.match(src, /chrome-row\.webp/, `${label} must use chrome-row.webp nine-slice controls`);
+    assert.match(src, /chrome-active\.webp/, `${label} must use chrome-active.webp cobalt active frame`);
+    assert.match(src, /chrome-stat\.webp/, `${label} must use chrome-stat.webp readout tiles`);
+  }
+
+  // Zero forbidden gold/amber/purple font or border colors in upgraded PA stylesheets & primitives
+  for (const [label, src] of [
+    ['paTokens.js', tokens],
+    ['paKit.jsx', kit],
+    ['PersonalAssistantTools.module.css', toolsCss],
+    ['CoachingWorkspace.module.css', coachCss],
+    ['PersonalAssistantReview.module.css', reviewCss],
+  ]) {
+    assert.doesNotMatch(src, /#ffc66d|#b9a7ff|#d2c6ff|#fde68a|#ddd6fe/i, `${label} must not use forbidden gold, amber, or purple colors`);
+  }
+
+  // Authentic Club Arena / Poker Arena 1:1 table clone: room backdrop, wood/felt skin, 4-color Arena cards,
+  // stacked seat pods, Hero cards beside pod, Pot capsule above board, Dealer button on felt, and 3-button Action Panel
+  const artComp = read('src/components/personal-assistant/ApprovedLandingArt.jsx');
+  assert.match(artComp, /review-my-play-art\.webp/);
+  assert.match(artComp, /my-leaks-art\.webp/);
+  assert.match(homeCss, /\.featureCardLeaks \.featureArtWrap[\s\S]*aspect-ratio:\s*16 \/ 9/);
+  assert.match(table, /data-arena-table="true"/);
+  assert.match(table, /data-arena-table-skin="true"/);
+  assert.match(table, /data-arena-pot="true"/);
+  assert.match(table, /data-arena-board="true"/);
+  assert.match(table, /data-arena-hero-cards="true"/);
+  assert.match(table, /data-arena-action-bar="true"/);
+  assert.match(table, /ARENA_SEAT_RINGS/);
+  assert.match(table, /resolveArenaSkinUrl/);
+  assert.match(table, /resolveArenaBackgroundLayers/);
+  assert.match(table, /\/hub\/club-arena\/cards\/4color\//);
+  assert.match(table, /data-arena-dealer-button="true"/);
+  assert.match(sandbox, /onQuickAction=\{handleTableQuickAction\}/);
+  assert.match(sandbox, /streetBets=\{tableStreetBets\}/);
+  assert.doesNotMatch(table, /poker-table-black-gold-nobg\.png/);
+
+  // Zero detached JSX plural suffixes that render as "LeakS" / "HandS" / "MistakeS" under PersonalAssistantCopyPolicy
+  assert.doesNotMatch(leaks, /\bleak\{[^}]*=== 1 \? '' : 's'\}/i);
+  assert.doesNotMatch(leaks, /\bMistake\{[^}]*=== 1 \? '' : 's'\}/);
+  assert.doesNotMatch(leaks, /\bSpot\{[^}]*=== 1 \? '' : 's'\}/);
+  assert.doesNotMatch(quickEntry, /\bHand\{[^}]*=== 1 \? '' : 's'\}/);
 });

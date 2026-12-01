@@ -1,3 +1,8 @@
+// World stylesheets load with the pages that use them, not from _app
+// (__tests__/site-wide-payload-budget.test.mjs). First, so they keep the
+// cascade position they had at the end of the global sheet.
+import '../../src/styles/worlds/video-library.css';
+import '../../src/styles/worlds/video-library-pages.css';
 /**
  * VIDEO LIBRARY - Full Poker Videos from Global Livestreams
  * Browse and watch complete hands from HCL, The Lodge, Triton, and more
@@ -9,7 +14,6 @@ import { useYouTubeErrorManager } from '../../src/hooks/useYouTubeErrorManager';
 import BrowseSearch from '../../src/components/video-library/BrowseSearch';
 import LiveNow from '../../src/components/video-library/LiveNow';
 import ThumbnailImage from '../../src/components/video-library/VideoThumbnail';
-import StudyStatus from '../../src/components/video-library/StudyStatus';
 import MemberClipUpload from '../../src/components/video-library/MemberClipUpload';
 import VideoQueue from '../../src/components/video-library/VideoQueue';
 import useVideoLibraryQueue from '../../src/components/video-library/useVideoLibraryQueue';
@@ -24,6 +28,9 @@ import { buildWatchDescription } from '../../src/lib/videoLibraryWatch.mjs';
 import SEOHead from '../../src/components/video-library/VideoLibrarySEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import VideoLibraryWorkspaceHeader from '../../src/components/video-library/VideoLibraryWorkspaceHeader';
+import { VIDEO_LIBRARY_HELP_STEPS } from '../../src/lib/videoLibraryHelpSteps.mjs';
 
 // AEO phase 3 & 4 (2026-10-29).
 const VIDEO_LIBRARY_SCHEMA = hubProductSchema({
@@ -164,6 +171,8 @@ const LIBRARY_VIEW_META = {
         description: 'Browse Every Video Organized Inside Your Named Study Playlists.',
     },
 };
+
+// Help steps live in the shared Video Library help standard (src/lib/videoLibraryHelpSteps.mjs).
 
 class VideoLibraryReelsBoundary extends Component {
     constructor(props) {
@@ -2076,12 +2085,20 @@ export default function VideoLibraryPage() {
                     )}
                 >
                 <div className="vl-yt" data-tutorial="main">
+                    {/* The Player Stats mast (Dan, 2026-11-27): every explanation
+                        that sat on the page as a grey sentence lives behind
+                        its chrome "?" (VIDEO_LIBRARY_HELP_STEPS). */}
+                    <div className="vl-library-heading vl-library-mast">
+                        <VideoLibraryWorkspaceHeader
+                            title={currentViewMeta.title}
+                            eyebrow={currentViewMeta.kicker}
+                            helpTitle="Poker Video Library"
+                            helpId="index"
+                            helpSteps={VIDEO_LIBRARY_HELP_STEPS.index}
+                        />
+                    </div>
                     {/* Search, then one row of chips: the YouTube phone layout. */}
                     <div className="vl-topbar">
-                        <div className="vl-library-heading">
-                            <h1>{currentViewMeta.title}</h1>
-                            <p>Poker Sessions, Strategy And Live Coverage.</p>
-                        </div>
                         <BrowseSearch
                             inputRef={searchInputRef}
                             value={searchQuery}
@@ -2105,28 +2122,12 @@ export default function VideoLibraryPage() {
                         />
                     </div>
 
-                    <section className="vl-browse-filters" aria-label="Poker Video Filters">
-                        <div className="vl-browse-filter-fields">
-                            {Object.entries({ game: 'Game', stakes: 'Stakes', skill: 'Skill Level' }).map(([key, label]) => (
-                                <label key={key}>{label}
-                                    <select aria-label={label} value={browseFilters[key]} onChange={event => {
-                                        const value = event.target.value;
-                                        const next = { ...browseFilters, [key]: value };
-                                        setBrowseFilters(next);
-                                        replaceNavigationQuery(next);
-                                    }}>
-                                        {BROWSE_FILTER_OPTIONS[key].map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-                                    </select>
-                                </label>
-                            ))}
-                            {Object.values(browseFilters).some(value => value !== 'ALL') && <button type="button" onClick={clearAllFilters}>Clear Filters</button>}
-                        </div>
-                        <p>Filters Match Published Titles And Tags. Unlabeled Videos Appear In All.
-                            {Object.values(browseFilters).some(value => value !== 'ALL') && ' Filtered Search Matches Published Titles And Channels.'}</p>
-                    </section>
-
-                    <nav className="vl-learning-navigation" aria-label="Poker Learning"><Link href="/hub/video-library/players">Poker Players</Link><button type="button" className="vl-pill-button" disabled={catalogLoading || visibleLibrarySyncState === 'loading'} onClick={() => void refreshLibrary()}>Refresh Library</button></nav>
-                    <MemberClipUpload />
+                    {/* One centred row of three controls: Poker Players, Refresh
+                        Library and Upload Poker Clip (its explanation is in the "?"). */}
+                    <div className="vl-library-actions">
+                        <nav className="vl-learning-navigation" aria-label="Poker Learning"><Link href="/hub/video-library/players">Poker Players</Link><button type="button" className="vl-pill-button" disabled={catalogLoading || visibleLibrarySyncState === 'loading'} onClick={() => void refreshLibrary()}>Refresh Library</button></nav>
+                        <MemberClipUpload />
+                    </div>
                     {/* Channels: round avatars like YouTube subscriptions, laid out
                         in rows (no hidden sideways rail), the rest behind Show All. */}
                     <div className={`vl-source-pills${sourcesExpanded ? ' is-expanded' : ''}`} data-tutorial="sources" role="group" aria-label="Channels">
@@ -2137,6 +2138,7 @@ export default function VideoLibraryPage() {
                                 <button
                                     type="button"
                                     key={source.id}
+                                    data-source-id={source.id}
                                     className={`vl-source-button${isActive ? ' is-active' : ''}`}
                                     aria-label={`Show videos from ${source.name}`}
                                     aria-pressed={isActive}
@@ -2151,6 +2153,8 @@ export default function VideoLibraryPage() {
                                             <img
                                                 src={source.logo}
                                                 alt=""
+                                                width={112}
+                                                height={112}
                                                 loading="lazy"
                                                 decoding="async"
                                             />
@@ -2325,7 +2329,6 @@ export default function VideoLibraryPage() {
                 <span className="vl-sr-only" role="status" aria-live="polite">
                     {`${videos.length} videos available`}
                 </span>
-                <StudyStatus />
                 {playbackQueue.error && <p role="alert">{playbackQueue.error}</p>}
                 <VideoQueue currentVideoId={selectedVideo?.videoId} ownerId={userId} onPlay={item => void router.push(`${watchPath(item)}?play=1`)} />
                 {libraryFilter === 'playlists' && userId && <section className="vl-playlist-index" aria-label="Your Playlists">{playlists.map(list => <a key={list.id} className="vl-playlist-index-link" href={playlistPath(list.id)}><span data-user-content>{list.name}</span><span>{(list.items || []).length} Saved Videos</span></a>)}</section>}
@@ -2593,6 +2596,7 @@ export default function VideoLibraryPage() {
                         </div>
 
                     <div
+                        data-tutorial="viewer"
                         className={`vl-player-stage${parseDuration(selectedVideo.duration) > 0 && parseDuration(selectedVideo.duration) <= 180 ? ' is-vertical-player' : ''}`}
                         onMouseMove={!isTouchDevice ? vlRevealHud : undefined}
                         onFocusCapture={!isTouchDevice ? vlRevealHud : undefined}
@@ -3115,6 +3119,13 @@ export default function VideoLibraryPage() {
             only body copy a crawler that runs no JavaScript ever sees here. */}
         {/* as="h1" while the body did not server-render and this was the only
             heading a crawler saw. The body renders now and brings its own. */}
+        <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+            <SmarterAccountUnlockGate
+                variant="video-drill"
+                context="video-library-index"
+                redirectPath="/hub/video-library"
+            />
+        </div>
         <HubPageSummary page="video-library" />
         </>
     );

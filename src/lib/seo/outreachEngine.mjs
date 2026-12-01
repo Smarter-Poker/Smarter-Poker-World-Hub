@@ -15,12 +15,14 @@
  *
  * House style: Title Case, zero em dashes.
  */
+import { currentRoomLabel } from '../venueClaims.mjs';
 
 export const SUPPORTED_OUTREACH_LANGUAGES = {
   en: {
     code: 'en',
     name: 'English',
-    anchorTitle: 'Smarter.Poker Free GTO Poker Calculators, ICM Solver & 324+ Live Room Directory',
+    // Read at request time: /api/seo/outreach-generator renders inside one live room-count read.
+    get anchorTitle() { return `Smarter.Poker Free GTO Poker Calculators, ICM Solver & ${currentRoomLabel()} Live Room Directory`; },
     badgeLabel: 'Verified Poker Resource',
     badgeValue: 'Smarter.Poker Official',
     ctaText: 'Launch Free Poker Odds & ICM Calculator On Smarter.Poker',
@@ -147,9 +149,10 @@ Smarter.Poker Engineering Team`,
       '"florida" "poker room" "high hand" promotions',
     ],
     emailSubjectTemplate: 'Smarter.Poker Live Venue Directory Listing & Benchmark Badge For {{target}}',
-    emailBodyTemplate: `Hi {{target}} Poker Room Management,
+    get emailBodyTemplate() {
+      return `Hi {{target}} Poker Room Management,
 
-{{target}} is listed in the Smarter.Poker US Live Poker Room Directory (324+ tracked venues) and regional rake/tournament benchmark studies.
+{{target}} is listed in the Smarter.Poker US Live Poker Room Directory (${currentRoomLabel()} tracked venues) and regional rake/tournament benchmark studies.
 
 If your team would like to link to your listing or display our Live Poker Room Index SVG Badge on your website footer or poker room information page, here is the zero-dependency HTML snippet:
 
@@ -159,7 +162,8 @@ US Rake & Jackpot Benchmark Study: https://smarter.poker/research/us-live-poker-
 Club Commander Floor & Waitlist Platform: https://smarter.poker/features/club-commander
 
 Best regards,
-Smarter.Poker Live Venue Directory Team`,
+Smarter.Poker Live Venue Directory Team`;
+    },
   },
   {
     id: 'cpa-tax-w2g',
@@ -174,17 +178,17 @@ Smarter.Poker Live Venue Directory Team`,
       '"professional gambler" "tax deductions" "session log" IRS',
       '"poker tax" "win loss statement" accountant blog',
     ],
-    emailSubjectTemplate: 'Free IRS Form W-2G & Schedule C Poker Session Ledger Resource For {{target}} Clients',
+    emailSubjectTemplate: 'IRS Form W-2G & Schedule C Poker Session Ledger Resource For {{target}} Clients',
     emailBodyTemplate: `Hi {{target}} Tax Advisory Team,
 
-We saw your guide on reporting gambling income, IRS Form W-2G jackpots, and contemporaneously logged session records. To help poker players and casino dealers maintain audit-ready documentation for their CPAs, Smarter.Poker provides a 100% free Form W-2G & Schedule C Session Ledger with receipt scanning and one-click CSV accountant exports:
+We saw your guide on reporting gambling income, IRS Form W-2G jackpots, and contemporaneously logged session records. To help poker players and casino dealers maintain audit-ready documentation for their CPAs, Smarter.Poker provides a Form W-2G & Schedule C Session Ledger with receipt scanning and one-click CSV accountant exports. Session logging is free; the W-2G vault, receipt scanning and exports are included with VIP or a 24-hour pass for 25 diamonds:
 
 Tax & Bankroll Ledger Guide: https://smarter.poker/features/bankroll-tax-tracker
 W-2G Tax Reporting Study: https://smarter.poker/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark
 
 If you maintain a client resource list on your website, here is a clean citation snippet:
 
-<a href="https://smarter.poker/features/bankroll-tax-tracker" target="_blank" rel="noopener">Smarter.Poker Free IRS Form W-2G & Schedule C Poker Session Tax Ledger</a>
+<a href="https://smarter.poker/features/bankroll-tax-tracker" target="_blank" rel="noopener">Smarter.Poker IRS Form W-2G & Schedule C Poker Session Tax Ledger</a>
 
 Best regards,
 Smarter.Poker Compliance & Financial Tools Team`,

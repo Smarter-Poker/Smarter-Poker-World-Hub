@@ -107,6 +107,7 @@ const NATIVE_APP_API_PREFIXES = [
   '/api/poy/',
   '/api/avatars',
   '/api/auth/delete-account',
+  '/api/poker/saved-hands',
 ];
 
 function isNativeAppApiPath(pathname: string): boolean {
@@ -338,8 +339,18 @@ export async function middleware(request: NextRequest) {
     && typeof auditWorkerHeader === 'string'
     && auditWorkerHeader.length > 20;
 
+  // Public CDN-cached endpoints under an otherwise-authenticated prefix.
+  // /api/bankroll/fx-rates serves identical public European Central Bank
+  // daily reference rates with Cache-Control: public, s-maxage=21600 and
+  // zero user data. Every other /api/bankroll/* route keeps the edge JWT gate.
+  const PUBLIC_AUTH_PREFIX_EXEMPT = new Set<string>([
+    '/api/bankroll/fx-rates',
+  ]);
+  const isPublicAuthExempt = PUBLIC_AUTH_PREFIX_EXEMPT.has(pathname);
+
   const needsAuth =
     !isTombstoned
+    && !isPublicAuthExempt
     && !hasInternalAuditCredential
     && requiresAuthPrefix.some((prefix) => pathname.startsWith(prefix));
 
@@ -393,6 +404,7 @@ export const config = {
     '/api/poy/:path*',
     '/api/avatars',
     '/api/auth/delete-account',
+    '/api/poker/saved-hands',
     // Admin guard routes
     '/api/admin/:path*',
     '/api/debug/:path*',

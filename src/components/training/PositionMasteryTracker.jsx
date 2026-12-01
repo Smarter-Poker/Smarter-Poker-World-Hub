@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const POSITIONS = ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'];
 
@@ -68,8 +69,8 @@ const POSITION_DATA = {
 
 function getMasteryColor(mastery) {
   if (mastery >= 80) return '#22c55e';
-  if (mastery >= 65) return '#f59e0b';
-  if (mastery >= 50) return '#f97316';
+  if (mastery >= 65) return '#38bdf8';
+  if (mastery >= 50) return '#38bdf8';
   return '#ef4444';
 }
 
@@ -139,7 +140,7 @@ export default function PositionMasteryTracker() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Position Mastery</h3>
@@ -195,7 +196,7 @@ export default function PositionMasteryTracker() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <span style={{ color: getMasteryColor(data.mastery), fontSize: 20, fontWeight: 800 }}>{selectedPos}</span>
             <span style={{ color: getMasteryColor(data.mastery), fontSize: 12, fontWeight: 600 }}>{getMasteryLabel(data.mastery)}</span>
-            <span style={{ color: '#64748b', fontSize: 12, marginLeft: 'auto' }}>{data.hands} Hands • {data.accuracy}% Accuracy</span>
+            <span style={{ color: '#64748b', fontSize: 12, marginLeft: 'auto' }}>{countLabel(data.hands, 'Hand')} • {data.accuracy}% Accuracy</span>
           </div>
 
           {/* Street accuracy */}
@@ -252,7 +253,7 @@ export default function PositionMasteryTracker() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Position Mastery</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

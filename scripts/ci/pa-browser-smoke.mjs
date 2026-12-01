@@ -38,6 +38,7 @@ export const VIEWPORTS = Object.freeze([
 
 export const ROUTES = Object.freeze([
   '/hub/personal-assistant',
+  '/hub/personal-assistant/review',
   '/hub/personal-assistant/leaks',
   '/hub/personal-assistant/leaks?format=tournament',
   '/hub/personal-assistant/leaks?tab=coaching',
@@ -55,6 +56,8 @@ export const PRIVATE_API_PATHS = Object.freeze([
   '/api/assistant/coaching',
   '/api/assistant/stats',
   '/api/sandbox/custom-drill',
+  '/api/sandbox/save-hand',
+  '/api/poker/saved-hands',
   '/api/assistant/leaks/claim-live-fix',
   '/api/assistant/maintenance-jobs',
   '/api/training/audit-hand-history',
@@ -62,7 +65,7 @@ export const PRIVATE_API_PATHS = Object.freeze([
 
 export const RETIRED_API_PATHS = Object.freeze([
   '/api/sandbox/equity-snapshot',
-  '/api/sandbox/save-hand',
+  '/api/assistant/sandbox/analyze',
 ]);
 
 export const REQUIRED_PRIVATE_HEADERS = Object.freeze({

@@ -40,11 +40,12 @@ const absolute = (path, site = SITE) => {
  * always starts at the site root, because a crawler that arrives on a deep
  * page from a sitemap has no other way to learn where it is.
  */
-export function breadcrumbSchema(trail, site = SITE) {
+export function breadcrumbSchema(trail, site = SITE, idPath = null) {
   const items = [['Smarter.Poker', '/'], ...trail];
+  const resolvedIdPath = idPath || items[items.length - 1][1];
   return {
     '@type': 'BreadcrumbList',
-    '@id': `${absolute(items[items.length - 1][1], site)}#breadcrumb`,
+    '@id': `${absolute(resolvedIdPath, site)}#breadcrumb`,
     itemListElement: items.map(([name, path], index) => ({
       '@type': 'ListItem',
       position: index + 1,
@@ -204,7 +205,7 @@ export function hubProductSchema({
       ...(resolvedSameAs.length > 0 ? { sameAs: resolvedSameAs } : {}),
     },
     imageNode,
-    ...(withBreadcrumb ? [breadcrumbSchema(trail)] : []),
+    ...(withBreadcrumb ? [breadcrumbSchema(trail, SITE, path)] : []),
   ];
 
   if (Array.isArray(faqs) && faqs.length > 0) {
@@ -277,7 +278,7 @@ export function hubCollectionSchema({
       breadcrumb: { '@id': `${url}#breadcrumb` },
     },
     imageNode,
-    breadcrumbSchema(trail),
+    breadcrumbSchema(trail, SITE, path),
   ];
 
   if (dataset || path === '/hub/events-calendar') {
@@ -338,8 +339,11 @@ export function datasetSchema({
     publisher: {
       '@id': ORGANIZATION_ID,
     },
-    isPartOf: {
-      '@id': WEBSITE_ID,
+    includedInDataCatalog: {
+      '@type': 'DataCatalog',
+      '@id': `${SITE}/research#datacatalog`,
+      name: 'Smarter.Poker Open Quantitative Poker & Live Cardroom Data Catalog',
+      url: `${SITE}/research`,
     },
   };
 }
@@ -436,12 +440,19 @@ export function freerollEventSchema({
   });
 
   const hhmm = (h, m) => `${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  const smarterOrg = {
+    '@type': 'Organization',
+    '@id': ORGANIZATION_ID,
+    name: 'Smarter.Poker',
+    url: SITE,
+  };
   const dailySubEvents = FREE_BUY_SCHEDULE.map((ev) => ({
     '@type': 'SportsEvent',
     '@id': `${url}#${ev.id}-free-buy`,
     name: `${ev.name} Daily Freeroll`,
     description: `Daily Free No-Limit Hold'em Tournament At ${ev.time}, Zero Buy-In, 3,000 Starting Chips. ${freeBuyPrizeLabel(ev)}.`,
     url,
+    image,
     sport: 'Poker',
     startDate: `2026-01-01T${hhmm(ev.hour, ev.minute)}:00-06:00`,
     endDate: `2026-12-31T${hhmm(ev.hour + 2, ev.minute)}:00-06:00`,
@@ -456,18 +467,15 @@ export function freerollEventSchema({
     eventStatus: 'https://schema.org/EventScheduled',
     inLanguage: 'en-US',
     isAccessibleForFree: true,
-    organizer: {
-      '@type': 'Organization',
-      '@id': ORGANIZATION_ID,
-      name: 'Smarter.Poker',
-      url: SITE,
-    },
+    organizer: smarterOrg,
+    performer: smarterOrg,
     offers: {
       '@type': 'Offer',
       price: '0',
       priceCurrency: 'USD',
       category: 'Free Entry',
       availability: 'https://schema.org/InStock',
+      validFrom: '2026-01-01T00:00:00-06:00',
       url,
     },
     location: {
@@ -483,6 +491,7 @@ export function freerollEventSchema({
     name: 'Smarter.Poker Daily Free Buy Tournament Series',
     description,
     url,
+    image,
     sport: 'Poker',
     startDate: '2026-01-01T00:30:00-06:00',
     endDate: '2026-12-31T23:59:59-06:00',
@@ -498,18 +507,15 @@ export function freerollEventSchema({
     eventStatus: 'https://schema.org/EventScheduled',
     inLanguage: 'en-US',
     sameAs: wikidataSameAs,
-    organizer: {
-      '@type': 'Organization',
-      '@id': ORGANIZATION_ID,
-      name: 'Smarter.Poker',
-      url: SITE,
-    },
+    organizer: smarterOrg,
+    performer: smarterOrg,
     offers: {
       '@type': 'Offer',
       price: '0',
       priceCurrency: 'USD',
       category: 'Free Entry',
       availability: 'https://schema.org/InStock',
+      validFrom: '2026-01-01T00:00:00-06:00',
       url,
     },
     location: {
@@ -542,7 +548,7 @@ export function freerollEventSchema({
     eventSeriesNode,
     webPageNode,
     imageNode,
-    breadcrumbSchema(trail),
+    breadcrumbSchema(trail, SITE, path),
   ];
 
   if (Array.isArray(faqs) && faqs.length > 0) {

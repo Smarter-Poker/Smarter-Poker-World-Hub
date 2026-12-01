@@ -39,7 +39,7 @@ export default function ZoomPokerGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Zoom / Fast-Fold Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Maximize Your Edge In Fast-Fold Poker.</p>
@@ -56,18 +56,18 @@ export default function ZoomPokerGuide() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: t.color, marginBottom: 8 }}>{t.icon} {t.title}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{t.detail}</p>
         <div style={{ background: `${t.color}08`, borderRadius: 8, padding: 10, marginBottom: 8, borderLeft: `3px solid ${t.color}` }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: t.color }}>STRATEGY</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{t.strategy}</div>
         </div>
-        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, marginBottom: 8, fontFamily: 'monospace' }}>
+        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, marginBottom: 8, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Key Stat</div>
           <div style={{ fontSize: 12, color: t.color }}>{t.stat}</div>
         </div>
-        <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+        <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>PRO TIP</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{t.tip}</div>
         </div>

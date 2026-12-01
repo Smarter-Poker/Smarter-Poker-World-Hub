@@ -163,7 +163,7 @@ export default function StackDepthAdvisor() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Stack Depth Advisor</h3>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>Adjust Your Strategy Based On Effective Stack Depth</div>
@@ -207,7 +207,7 @@ export default function StackDepthAdvisor() {
           <span style={{ padding: '3px 8px', borderRadius: 4, background: `${activeProfile.color}15`, color: activeProfile.color, fontSize: 12, fontWeight: 700 }}>
             {activeProfile.label}
           </span>
-          <span style={{ padding: '3px 8px', borderRadius: 4, background: 'rgba(139,92,246,0.1)', color: '#a78bfa', fontSize: 12, fontWeight: 600 }}>
+          <span style={{ padding: '3px 8px', borderRadius: 4, background: 'rgba(96, 165, 250,0.1)', color: '#60a5fa', fontSize: 12, fontWeight: 600 }}>
             SPR: {activeProfile.spr}
           </span>
         </div>
@@ -254,7 +254,7 @@ export default function StackDepthAdvisor() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Stack Depth Advisor</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

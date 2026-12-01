@@ -3,6 +3,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { idBatches } from '../../../src/lib/inBatches.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -15,6 +16,101 @@ function getSupabase() {
 }
 
 
+
+// Batched venue read (`venue_ids=`). The cap is explicit: a longer list is
+// refused rather than silently truncated, so a caller can never believe it
+// asked about a venue it did not.
+export const VENUE_IDS_MAX = 25;
+const VENUE_ROWS_MAX = 100; // the single-venue branch's per-venue ceiling
+const BATCH_PAGE = 1000; // PostgREST project row cap
+
+export function parseBatchVenueIds(raw) {
+  const parts = String(raw).split(',').map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 0) return { error: 'venue_ids must list at least one venue id' };
+  const ids = [];
+  for (const part of parts) {
+    if (!/^\d+$/.test(part) || Number(part) < 1) {
+      return { error: 'venue_ids must be positive integers' };
+    }
+    const id = Number(part);
+    if (!ids.includes(id)) ids.push(id);
+  }
+  if (ids.length > VENUE_IDS_MAX) {
+    return { error: `venue_ids accepts at most ${VENUE_IDS_MAX} venues` };
+  }
+  return { ids };
+}
+
+// The venue branches show at most the last 24 hours; `since` narrows that
+// window and can never widen it or point into the future.
+export function resolveVenueWindowStartMs(since, nowMs = Date.now()) {
+  const floorMs = nowMs - 24 * 60 * 60 * 1000;
+  if (!since) return floorMs;
+  const sinceMs = new Date(since).getTime();
+  if (isNaN(sinceMs)) return floorMs;
+  return Math.min(Math.max(sinceMs, floorMs), nowMs);
+}
+
+// Batched friends read (`friend_ids=`, 2026-11-28). The Social Feed asked
+// `?user_id=<friend>` once per friend (up to 50 requests per load). The cap
+// is explicit, like VENUE_IDS_MAX: a longer list is refused, never truncated.
+export const FRIEND_IDS_MAX = 50;
+const USER_ROWS_MAX = 100; // the single-user branch's per-user ceiling
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+export function parseBatchFriendIds(raw) {
+  const parts = String(raw).split(',').map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 0) return { error: 'friend_ids must list at least one user id' };
+  const ids = [];
+  for (const part of parts) {
+    if (!UUID_RE.test(part)) return { error: 'friend_ids must be valid UUIDs' };
+    const id = part.toLowerCase();
+    if (!ids.includes(id)) ids.push(id);
+  }
+  if (ids.length > FRIEND_IDS_MAX) {
+    return { error: `friend_ids accepts at most ${FRIEND_IDS_MAX} users` };
+  }
+  return { ids };
+}
+
+// Which of `ids` the caller may read: the caller themselves and every user
+// holding an ACCEPTED friendship with the caller, in either direction - the
+// same rule the single-user branch applies to one id. Ids come from the
+// query string, so they only ever NARROW what is read; authorization is the
+// friendships table checked against the JWT identity.
+async function authorizedCheckinReaders(db, callerId, ids) {
+  const allowed = new Set();
+  const caller = String(callerId).toLowerCase();
+  if (ids.includes(caller)) allowed.add(caller);
+  const others = ids.filter((id) => id !== caller);
+  for (const batch of idBatches(others)) {
+    const [outgoing, incoming] = await Promise.all([
+      db.from('friendships').select('user_id, friend_id').eq('status', 'accepted').eq('user_id', callerId).in('friend_id', batch),
+      db.from('friendships').select('user_id, friend_id').eq('status', 'accepted').eq('friend_id', callerId).in('user_id', batch),
+    ]);
+    if (outgoing.error || incoming.error) return { error: outgoing.error || incoming.error };
+    for (const row of outgoing.data || []) allowed.add(String(row.friend_id).toLowerCase());
+    for (const row of incoming.data || []) allowed.add(String(row.user_id).toLowerCase());
+  }
+  return { allowed: ids.filter((id) => allowed.has(id)) };
+}
+
+// Adds venue_name / venue_city / venue_state to check-in rows (both the
+// single-user and the batched friends branch).
+async function withVenueNames(db, rows) {
+  if (!rows || rows.length === 0) return rows || [];
+  const venueIds = [...new Set(rows.map((c) => parseInt(c.venue_id, 10)).filter((n) => !isNaN(n) && n > 0))];
+  const venueMap = {};
+  for (const batch of idBatches(venueIds)) {
+    const { data: venues } = await db.from('poker_venues').select('id, name, city, state').in('id', batch);
+    for (const v of venues || []) venueMap[String(v.id)] = v;
+  }
+  if (Object.keys(venueMap).length === 0) return rows;
+  return rows.map((c) => {
+    const venue = venueMap[String(c.venue_id)] || {};
+    return { ...c, venue_name: venue.name || null, venue_city: venue.city || null, venue_state: venue.state || null };
+  });
+}
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, PUT, DELETE, OPTIONS', headers: 'Content-Type, x-user-id, Authorization' })) return;
@@ -213,6 +309,122 @@ try {
           return res.status(200).json({ success: true, data: rows, counts, total: rows.length, truncated });
         }
 
+        // Batched venue check-ins (2026-11-28). The Near Me Now feed asked
+        // this route once PER nearby venue (up to 20 requests on every feed
+        // load, and the feed reloaded on every parent re-render), which is a
+        // large share of the request flood measured on /hub/poker-near-me/more.
+        // `venue_ids=1,2,3` answers the same question for every listed venue
+        // in ONE request. Visibility is exactly the single-venue branch's:
+        // public check-in rows, 24h ceiling, `since` honoured inside it, at
+        // most 100 rows per venue, newest first. The response carries one
+        // `{ checkins, count }` entry per requested venue - the single-venue
+        // body shape - keyed by venue id.
+        const venue_ids = safeQ(req.query.venue_ids);
+        if (venue_ids !== undefined && venue_ids !== null) {
+          const parsed = parseBatchVenueIds(venue_ids);
+          if (parsed.error) {
+            return res.status(400).json({ success: false, error: parsed.error });
+          }
+          const ids = parsed.ids;
+          const windowStart = new Date(resolveVenueWindowStartMs(since)).toISOString();
+          let rows = [];
+          // ids is capped at VENUE_IDS_MAX, so idBatches yields one
+          // request; it keeps the list bounded for the unbatched-in guard.
+          for (const batch of idBatches(ids.map(String))) {
+            const wanted = batch.length * VENUE_ROWS_MAX;
+            for (let offset = 0; offset < wanted; offset += BATCH_PAGE) {
+              const { data: pageRows, error } = await getSupabase()
+                .from('venue_checkins')
+                .select('*')
+                .in('venue_id', batch)
+                .gte('created_at', windowStart)
+                .order('created_at', { ascending: false })
+                .order('id', { ascending: false })
+                .range(offset, Math.min(offset + BATCH_PAGE, wanted) - 1);
+              if (error) {
+                console.warn('Error fetching batched checkins:', error);
+                return res.status(500).json({ success: false, error: 'Internal server error' });
+              }
+              if (!pageRows || pageRows.length === 0) break;
+              rows = rows.concat(pageRows);
+              if (pageRows.length < Math.min(BATCH_PAGE, wanted - offset)) break;
+            }
+          }
+          const venues = {};
+          for (const id of ids) venues[String(id)] = { checkins: [], count: 0 };
+          for (const row of rows) {
+            const entry = venues[String(row.venue_id)];
+            if (!entry || entry.checkins.length >= VENUE_ROWS_MAX) continue;
+            entry.checkins.push(row);
+            entry.count = entry.checkins.length;
+          }
+          res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+          return res.status(200).json({ success: true, venues });
+        }
+
+        // Batched friend check-ins (2026-11-28): one request for the Social
+        // Feed instead of one per friend. Every id gets the single-user
+        // branch's own check - the caller (from the JWT) or an accepted
+        // friend of the caller - and an id that fails it is simply absent
+        // from `users`: never a 403 that would confirm or deny a friendship
+        // by id, and never another user's location log. Each present entry
+        // is the single-user body: `{ checkins }`, newest first, at most 100,
+        // venue names attached, `since` honoured.
+        const friend_ids = safeQ(req.query.friend_ids);
+        if (friend_ids !== undefined && friend_ids !== null) {
+          const token = req.headers.authorization?.replace('Bearer ', '');
+          if (!token) return res.status(401).json({ success: false, error: 'Auth required to view check-in history' });
+          const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
+          if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
+          const parsed = parseBatchFriendIds(friend_ids);
+          if (parsed.error) return res.status(400).json({ success: false, error: parsed.error });
+
+          const db = getSupabase();
+          const auth = await authorizedCheckinReaders(db, authUser.id, parsed.ids);
+          if (auth.error) {
+            console.warn('Error checking friendships:', auth.error);
+            return res.status(500).json({ success: false, error: 'Internal server error' });
+          }
+          const users = {};
+          for (const id of auth.allowed) users[id] = { checkins: [] };
+          let sinceIso = null;
+          if (since) {
+            const sinceDate = new Date(since);
+            if (!isNaN(sinceDate.getTime())) sinceIso = sinceDate.toISOString();
+          }
+          let rows = [];
+          for (const batch of idBatches(auth.allowed)) {
+            const wanted = batch.length * USER_ROWS_MAX;
+            for (let offset = 0; offset < wanted; offset += BATCH_PAGE) {
+              let q = db.from('venue_checkins').select('*').in('user_id', batch);
+              if (sinceIso) q = q.gte('created_at', sinceIso);
+              const { data: pageRows, error } = await q
+                .order('created_at', { ascending: false })
+                .order('id', { ascending: false })
+                .range(offset, Math.min(offset + BATCH_PAGE, wanted) - 1);
+              if (error) {
+                console.warn('Error fetching friend checkins:', error);
+                return res.status(500).json({ success: false, error: 'Internal server error' });
+              }
+              if (!pageRows || pageRows.length === 0) break;
+              rows = rows.concat(pageRows);
+              if (pageRows.length < Math.min(BATCH_PAGE, wanted - offset)) break;
+            }
+          }
+          const kept = [];
+          for (const row of rows) {
+            const entry = users[String(row.user_id).toLowerCase()];
+            if (!entry || entry.checkins.length >= USER_ROWS_MAX) continue;
+            entry.checkins.push(row);
+            kept.push(row);
+          }
+          const enriched = await withVenueNames(db, kept);
+          for (const id of Object.keys(users)) users[id].checkins = [];
+          for (const row of enriched) users[String(row.user_id).toLowerCase()].checkins.push(row);
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(200).json({ success: true, users });
+        }
+
         // Venue check-ins (last 24 hours)
         if (venue_id) {
           const venueIdNum = parseInt(venue_id, 10);
@@ -225,15 +437,7 @@ try {
           // them as current activity — with the window hardcoded at 24h it was
           // showing day-old check-ins as "now". Honour it here, clamped to the
           // 24h ceiling this branch has always enforced.
-          const twentyFourHoursAgoMs = Date.now() - 24 * 60 * 60 * 1000;
-          let windowStartMs = twentyFourHoursAgoMs;
-          if (since) {
-            const sinceMs = new Date(since).getTime();
-            if (!isNaN(sinceMs)) {
-              windowStartMs = Math.min(Math.max(sinceMs, twentyFourHoursAgoMs), Date.now());
-            }
-          }
-          const twentyFourHoursAgo = new Date(windowStartMs).toISOString();
+          const twentyFourHoursAgo = new Date(resolveVenueWindowStartMs(since)).toISOString();
 
           if (count_only === 'true') {
             const { count, error } = await getSupabase()
@@ -324,29 +528,12 @@ try {
           }
 
           // Enrich with venue names from poker_venues
-          let enriched = data || [];
-          if (enriched.length > 0) {
-            const venueIds = [...new Set(enriched.map(c => parseInt(c.venue_id, 10)).filter(n => !isNaN(n) && n > 0))];
-            if (venueIds.length > 0) {
-              const { data: venues } = await getSupabase()
-                .from('poker_venues')
-                .select('id, name, city, state')
-                .in('id', venueIds);
-              if (venues) {
-                const venueMap = {};
-                for (const v of venues) { venueMap[String(v.id)] = v; }
-                enriched = enriched.map(c => {
-                  const venue = venueMap[String(c.venue_id)] || {};
-                  return { ...c, venue_name: venue.name || null, venue_city: venue.city || null, venue_state: venue.state || null };
-                });
-              }
-            }
-          }
+          const enriched = await withVenueNames(getSupabase(), data || []);
 
           return res.status(200).json({ success: true, checkins: enriched });
         }
 
-        return res.status(400).json({ success: false, error: 'venue_id or user_id is required' });
+        return res.status(400).json({ success: false, error: 'venue_id, venue_ids, user_id or friend_ids is required' });
       }
 
       return res.status(405).json({ success: false, error: `Method ${req.method} not allowed` });

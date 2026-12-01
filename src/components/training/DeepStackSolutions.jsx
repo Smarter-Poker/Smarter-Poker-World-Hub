@@ -54,7 +54,7 @@ export default function DeepStackSolutions() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #8b5cf6, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #60a5fa, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ▲ Deep Stack Solutions (200BB+)
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 16 }}>Solver Solutions Optimized For Deep-Stack Play.</p>
@@ -83,14 +83,14 @@ export default function DeepStackSolutions() {
             { label: 'SPR (3BP)', val: depth.spr_3bp },
           ].map((s, i) => (
             <div key={i} style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: depth.color, fontFamily: 'monospace' }}>{s.val}</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: depth.color, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{s.val}</div>
               <div style={{ fontSize: 12, color: '#64748b' }}>{s.label}</div>
             </div>
           ))}
         </div>
 
         {/* Adjustments */}
-        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 14, marginBottom: 14 }}>
+        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 14, marginBottom: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: depth.color, marginBottom: 10 }}>STRATEGY ADJUSTMENTS AT {depth.depth}</div>
           <div style={{ display: 'grid', gap: 8 }}>
             {depth.adjustments.map((a, i) => (

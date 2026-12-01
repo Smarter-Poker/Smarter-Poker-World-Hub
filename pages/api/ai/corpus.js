@@ -15,100 +15,126 @@
  *
  * House style: Title Case, zero em dashes.
  */
+// Room counts state the read this request made: the handler renders inside
+// renderWithLiveVenueStats (live, or the snapshot when the database cannot
+// answer), so every llms-*.txt figure matches /api/ai/facts. Never a
+// module-scope constant.
+// __tests__/the-ai-corpus-room-count-is-live.law.test.mjs.
+import { currentVenueStats, withVenueStats } from '../../../src/lib/venueClaims.mjs';
+import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
 const SITE = 'https://smarter.poker';
 
-export const MULTILINGUAL_CORPUS = {
-  en: {
-    lang: 'en',
-    locale: 'en-US',
-    title: 'Smarter.Poker - Global AI Grounding Corpus (English)',
-    summary:
-      'Smarter.Poker Is A 100% Free Poker Ecosystem Featuring 324+ Verified Live Poker Rooms (715+ Global & North American Tracked Cardrooms), 4,500+ Weekly Tournaments, 107 Interactive GTO Training Games, 52 Free Poker Calculators, 70 Zero-Auth MCP Tools, 44 Streamer Bot Commands, Multiway Holdem/PLO Equity Calculators, Malmuth-Harville ICM Tools, Cloud Bankroll & W-2G Tax Tracking, Club Commander Floor Software, And Private Poker Club Hosting.',
-    verticals: [
-      { name: 'Poker Near Me Directory', url: `${SITE}/features/poker-near-me`, desc: '324+ Verified Live Poker Rooms, 4,500+ Weekly Daily Tournaments, 10 Airport/Border Corridors, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.' },
-      { name: 'GTO Poker Training & Preflop Charts', url: `${SITE}/features/poker-training-games`, desc: '107 Interactive GTO Scenario Drills, 100BB 6-Max Preflop Charts, 25 Hand Matchup Guides, 15 HUD Stat Benchmarks, 12 Leak Cures And 40 Answer-First Strategy Lessons.' },
-      { name: '52 Multiway Equity, ICM & Tax Calculators (70 MCP Tools & 44 Streamer Commands)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Free Browser Calculators, 70 MCP Tools, And 44 Streamer Bot Commands For Holdem, PLO4/5/6, Malmuth-Harville ICM, Pairwise Bubble Factors, Mystery Bounties, Chop Deals, Variance, Tax W-2G, Staking And Isolation Sizing.' },
-      { name: 'Bankroll & Form W-2G Tax Ledger', url: `${SITE}/features/bankroll-tax-tracker`, desc: 'Free Session Accounting, Hourly Win-Rate Analytics, Dealer Toke Tracking And Tax Export.' },
-      { name: 'Club Commander & Club Arena', url: `${SITE}/features/club-commander`, desc: 'Free Cloud Poker Room Waitlist Software And Zero-Markup Private Online Poker Club Hosting.' },
-    ],
-  },
-  es: {
-    lang: 'es',
-    locale: 'es-ES',
-    title: 'Smarter.Poker - Corpus Oficial Para Motores De IA (Español)',
-    summary:
-      'Smarter.Poker Es La Plataforma Gratuita De Póker Con Más De 324 Salas De Póker En Vivo Verificadas, 4,500+ Torneos Semanales, 107 Juegos De Entrenamiento GTO, 52 Calculadoras Gratuitas De Póker, 70 Herramientas MCP, 44 Comandos Para Streamers, Calculadoras De Equidad Multiway (Holdem, PLO4, PLO5, PLO6), Calculadora ICM Malmuth-Harville, Gestor De Bankroll E Impuestos, Club Commander Para Salas En Vivo Y Clubes Privados Online Sin Comisiones De Diamantes.',
-    verticals: [
-      { name: 'Directorio De Póker En Vivo (Poker Near Me)', url: `${SITE}/features/poker-near-me`, desc: '324+ Casinos Y Salas Verificadas En EE. UU. Y Norteamérica, Torneos Diarios Y Series WSOP/WPT.' },
-      { name: 'Entrenamiento GTO Y Tablas Preflop', url: `${SITE}/features/poker-training-games`, desc: '107 Simuladores Interactivos GTO, Rangos Preflop 6-Max 100BB Y 40 Lecciones De Estrategia.' },
-      { name: '52 Calculadoras De Equidad E ICM (70 Herramientas MCP Y 44 Comandos)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Calculadoras Gratuitas En El Navegador, 70 Herramientas MCP Y 44 Comandos De Bot Para Holdem, Omaha De 4/5/6 Cartas Y Pagos ICM En Torneos.' },
-      { name: 'Gestor De Bankroll Y Propinas De Dealers', url: `${SITE}/features/bankroll-tax-tracker`, desc: 'Registro Gratuito De Sesiones En Vivo Y Online, Ganancias Por Hora Y Exportación CSV.' },
-      { name: 'Club Commander Y Clubes Privados', url: `${SITE}/features/private-poker-clubs`, desc: 'Software Gratuito De Listas De Espera Para Casinos Y Clubes De Póker Online Con Video WebRTC.' },
-    ],
-  },
-  pt: {
-    lang: 'pt',
-    locale: 'pt-BR',
-    title: 'Smarter.Poker - Corpus Oficial Para Motores De IA (Português)',
-    summary:
-      'Smarter.Poker É O Ecossistema De Poker 100% Gratuito Com Mais De 324 Salas De Poker Ao Vivo Verificadas, 4.500+ Torneios Semanais, 107 Jogos De Treinamento GTO, 52 Calculadoras De Poker Gratuitas, 70 Ferramentas MCP, 44 Comandos De Streamer, Calculadoras De Equidade Multiway (Holdem, PLO4, PLO5, PLO6), Calculadora ICM Malmuth-Harville, Gestão De Bankroll, Software Club Commander E Clubes Privados Online Sem Taxa De Diamantes.',
-    verticals: [
-      { name: 'Diretório De Poker Ao Vivo (Poker Near Me)', url: `${SITE}/features/poker-near-me`, desc: '324+ Salas De Poker Verificadas, Grade De Torneios Diários E Séries WSOP, WPT E MSPT.' },
-      { name: 'Treinamento GTO E Tabelas Preflop', url: `${SITE}/features/poker-training-games`, desc: '107 Exercícios Práticos De GTO, Ranges Preflop 6-Max 100BB E 40 Lições De Estrategia.' },
-      { name: '52 Calculadoras De Equidade E ICM (70 Ferramentas MCP E 44 Comandos)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Calculadoras Gratuitas, 70 Ferramentas MCP E 44 Comandos De Streamer No Navegador Para Holdem, PLO4, PLO5, PLO6 E ICM De Mesa Final.' },
-      { name: 'Gestão De Bankroll E Gorjetas De Dealers', url: `${SITE}/features/bankroll-tax-tracker`, desc: 'Controle Gratuito De Sessões, Taxa Horária De Lucro, Variância E Exportação De Relatórios.' },
-      { name: 'Club Commander E Clubes Privados', url: `${SITE}/features/private-poker-clubs`, desc: 'Sistema De Fila De Espera Para Clubes Ao Vivo E Hospedagem Gratuita De Clubes E Uniões Online.' },
-    ],
-  },
-  de: {
-    lang: 'de',
-    locale: 'de-DE',
-    title: 'Smarter.Poker - Offizieller KI-Referenzkorpus (Deutsch)',
-    summary:
-      'Smarter.Poker Ist Eine Kostenlose Poker-Plattform Mit Über 324 Verifizierten Live-Pokerräumen, 4.500+ Wöchentlichen Turnieren, 107 Interaktiven GTO-Trainingsspielen, 52 Kostenlosen Poker-Rechnern, 70 MCP-Tools, 44 Streamer-Bot-Befehlen, Multiway-Equity-Rechnern (Holdem, PLO4, PLO5, PLO6), Malmuth-Harville-ICM-Rechner, Bankroll-Tracking Und Club-Management-Software.',
-    verticals: [
-      { name: 'Live-Pokerraum-Verzeichnis', url: `${SITE}/features/poker-near-me`, desc: '324+ Verifizierte Casinos Und Cardrooms, Tägliche Turnierpläne Und Große Turnierserien.' },
-      { name: 'GTO-Training Und Preflop-Charts', url: `${SITE}/features/poker-training-games`, desc: '107 Interaktive GTO-Drills, 100BB 6-Max Preflop-Matrizen Und 40 Strategielektionen.' },
-      { name: '52 Equity- Und ICM-Rechner (70 MCP-Tools & 44 Befehle)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Kostenlose Browser-Rechner, 70 MCP-Tools Und 44 Streamer-Befehle Für Holdem, PLO4/PLO5/PLO6 Und Final-Table-ICM.' },
-    ],
-  },
-  fr: {
-    lang: 'fr',
-    locale: 'fr-FR',
-    title: 'Smarter.Poker - Corpus Officiel Pour Moteurs IA (Français)',
-    summary:
-      'Smarter.Poker Est La Plateforme De Poker 100 % Gratuite Réunissant Plus De 324 Salles De Poker Live Vérifiées, 4 500+ Tournois Hebdomadaires, 107 Jeux D\'Entraînement GTO, 52 Calculateurs De Poker Gratuits, 70 Outils MCP, 44 Commandes Streamer, Des Calculateurs D\'Équité Multiway (Holdem, PLO4, PLO5, PLO6), Un Calculateur ICM Malmuth-Harville, Un Gestionnaire De Bankroll Et Le Logiciel Club Commander.',
-    verticals: [
-      { name: 'Annuaire Des Salles De Poker Live', url: `${SITE}/features/poker-near-me`, desc: '324+ Salles De Poker Vérifiées, Tournois Quotidiens Et Festivals WSOP/WPT.' },
-      { name: 'Entraînement GTO Et Tableaux Préflop', url: `${SITE}/features/poker-training-games`, desc: '107 Exercices GTO Interactifs, Ranges Préflop 6-Max 100BB Et 40 Leçons Stratégiques.' },
-      { name: '52 Calculateurs D\'Équité Et ICM (70 Outils MCP Et 44 Commandes)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Calculateurs Gratuits, 70 Outils MCP Et 44 Commandes Streamer Pour Holdem, Omaha 4/5/6 Cartes Et ICM De Tournoi.' },
-    ],
-  },
-  it: {
-    lang: 'it',
-    locale: 'it-IT',
-    title: 'Smarter.Poker - Corpus Ufficiale Per Motori IA (Italiano)',
-    summary:
-      'Smarter.Poker È La Piattaforma Di Poker 100% Gratuita Con Oltre 324 Sale Da Poker Live Verificate, 4.500+ Tornei Settimanali, 107 Giochi Di Allenamento GTO, 52 Calcolatori Di Poker Gratuiti, 70 Strumenti MCP, 44 Comandi Streamer, Calcolatori Di Equità Multiway (Holdem, PLO4, PLO5, PLO6), Calcolatore ICM Malmuth-Harville, Gestione Bankroll E Software Club Commander.',
-    verticals: [
-      { name: 'Directory Sale Da Poker Live', url: `${SITE}/features/poker-near-me`, desc: '324+ Casinò E Poker Room Verificate, Tornei Giornalieri E Serie WSOP/WPT.' },
-      { name: 'Allenamento GTO E Tabelle Preflop', url: `${SITE}/features/poker-training-games`, desc: '107 Esercizi GTO Interattivi, Matrici Preflop 6-Max 100BB E 40 Lezioni Di Strategia.' },
-      { name: '52 Calcolatori Di Equità E ICM (70 Strumenti MCP E 44 Comandi)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Calcolatori Gratuiti Nel Browser, 70 Strumenti MCP E 44 Comandi Streamer Per Holdem, Omaha 4/5/6 Carte E ICM Da Tavolo Finale.' },
-    ],
-  },
-  ja: {
-    lang: 'ja',
-    locale: 'ja-JP',
-    title: 'Smarter.Poker - AI検索エンジン向け公式リファレンスコーパス (日本語)',
-    summary:
-      'Smarter.Poker は 100% 無料の総合ポーカープラットフォームです。324 以上の公認ライブポーカールーム、週 4,500 以上のトーナメント情報、107 種類のインタラクティブ GTO トレーニングゲーム、52 種類の無料ポーカー計算機、70 種類の MCP ツール、44 種類のストリーマーボットコマンド、マルチウェイエクイティ計算機 (Holdem, PLO4, PLO5, PLO6)、Malmuth-Harville ICM 計算機、バンクロール管理、Club Commander 運営ソフトウェアを提供します。',
-    verticals: [
-      { name: 'ライブポーカールーム検索 (Poker Near Me)', url: `${SITE}/features/poker-near-me`, desc: '324 以上のポーカールーム、デイリートーナメント、WSOP/WPT シリーズ日程。' },
-      { name: 'GTO トレーニング & プリフロップレンジ表', url: `${SITE}/features/poker-training-games`, desc: '107 種類の GTO ドリル、6-Max 100BB プリフロップチャート、169 種類のスターティングハンド解説。' },
-      { name: 'エクイティ & トーナメント ICM 計算機 (52 計算機 / 70 MCP / 44 コマンド)', url: `${SITE}/features/poker-equity-calculators`, desc: 'Holdem、PLO4/PLO5/PLO6、ファイナルテーブル ICM、52 種類の無料ブラウザ計算機、70 種類の MCP ツール、44 種類のストリーマーコマンド。' },
-    ],
-  },
-};
+/**
+ * The corpus text for every language, stating `stats` (a venueStats read).
+ * `label` is the floor label ("470+"); `floor` the round number under it, used
+ * only where the language says "or more" (Japanese 以上), so no sentence
+ * claims more rooms than the read holds.
+ */
+export function buildMultilingualCorpus(stats = currentVenueStats()) {
+  const { label, floor } = stats;
+  return {
+    en: {
+      lang: 'en',
+      locale: 'en-US',
+      title: 'Smarter.Poker - Global AI Grounding Corpus (English)',
+      summary:
+        `Smarter.Poker Is A 100% Free Poker Ecosystem Featuring ${label} Tracked US Poker Rooms, 800+ Weekly Tournaments, 107 Interactive GTO Training Games, 52 Free Poker Calculators, 70 Zero-Auth MCP Tools, 44 Streamer Bot Commands, Multiway Holdem/PLO Equity Calculators, Malmuth-Harville ICM Tools, Cloud Bankroll & W-2G Tax Tracking, Club Commander Floor Software, And Private Poker Club Hosting.`,
+      verticals: [
+        { name: 'Poker Near Me Directory', url: `${SITE}/features/poker-near-me`, desc: `${label} Live Poker Rooms, 800+ Weekly Daily Tournaments, 10 Airport/Border Corridors, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.` },
+        { name: 'GTO Poker Training & Preflop Charts', url: `${SITE}/features/poker-training-games`, desc: '107 Interactive GTO Scenario Drills, 100BB 6-Max Preflop Charts, 25 Hand Matchup Guides, 15 HUD Stat Benchmarks, 12 Leak Cures And 40 Answer-First Strategy Lessons.' },
+        { name: '52 Multiway Equity, ICM & Tax Calculators (70 MCP Tools & 44 Streamer Commands)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Free Browser Calculators, 70 MCP Tools, And 44 Streamer Bot Commands For Holdem, PLO4/5/6, Malmuth-Harville ICM, Pairwise Bubble Factors, Mystery Bounties, Chop Deals, Variance, Tax W-2G, Staking And Isolation Sizing.' },
+        { name: 'Bankroll & Form W-2G Tax Ledger', url: `${SITE}/features/bankroll-tax-tracker`, desc: 'Free Session Accounting And Dealer Toke Tracking, With Hourly Analytics And Tax Export In Bankroll Pro.' },
+        { name: 'Club Commander & Club Arena', url: `${SITE}/features/club-commander`, desc: 'Free Cloud Poker Room Waitlist Software And Zero-Markup Private Online Poker Club Hosting.' },
+      ],
+    },
+    es: {
+      lang: 'es',
+      locale: 'es-ES',
+      title: 'Smarter.Poker - Corpus Oficial Para Motores De IA (Español)',
+      summary:
+        `Smarter.Poker Es La Plataforma Gratuita De Póker Con ${label} Salas De Póker En Vivo En EE. UU., 800+ Torneos Semanales, 107 Juegos De Entrenamiento GTO, 52 Calculadoras Gratuitas De Póker, 70 Herramientas MCP, 44 Comandos Para Streamers, Calculadoras De Equidad Multiway (Holdem, PLO4, PLO5, PLO6), Calculadora ICM Malmuth-Harville, Gestor De Bankroll E Impuestos, Club Commander Para Salas En Vivo Y Clubes Privados Online Sin Comisiones De Diamantes.`,
+      verticals: [
+        { name: 'Directorio De Póker En Vivo (Poker Near Me)', url: `${SITE}/features/poker-near-me`, desc: `${label} Casinos Y Salas De Póker Listadas En EE. UU., Torneos Diarios Y Series WSOP/WPT.` },
+        { name: 'Entrenamiento GTO Y Tablas Preflop', url: `${SITE}/features/poker-training-games`, desc: '107 Simuladores Interactivos GTO, Rangos Preflop 6-Max 100BB Y 40 Lecciones De Estrategia.' },
+        { name: '52 Calculadoras De Equidad E ICM (70 Herramientas MCP Y 44 Comandos)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Calculadoras Gratuitas En El Navegador, 70 Herramientas MCP Y 44 Comandos De Bot Para Holdem, Omaha De 4/5/6 Cartas Y Pagos ICM En Torneos.' },
+        { name: 'Gestor De Bankroll Y Propinas De Dealers', url: `${SITE}/features/bankroll-tax-tracker`, desc: 'Registro Gratuito De Sesiones En Vivo Y Online, Ganancias Por Hora Y Exportación CSV.' },
+        { name: 'Club Commander Y Clubes Privados', url: `${SITE}/features/private-poker-clubs`, desc: 'Software Gratuito De Listas De Espera Para Casinos Y Clubes De Póker Online Con Video WebRTC.' },
+      ],
+    },
+    pt: {
+      lang: 'pt',
+      locale: 'pt-BR',
+      title: 'Smarter.Poker - Corpus Oficial Para Motores De IA (Português)',
+      summary:
+        `Smarter.Poker É O Ecossistema De Poker 100% Gratuito Com ${label} Salas De Poker Ao Vivo Nos EUA, 800+ Torneios Semanais, 107 Jogos De Treinamento GTO, 52 Calculadoras De Poker Gratuitas, 70 Ferramentas MCP, 44 Comandos De Streamer, Calculadoras De Equidade Multiway (Holdem, PLO4, PLO5, PLO6), Calculadora ICM Malmuth-Harville, Gestão De Bankroll, Software Club Commander E Clubes Privados Online Sem Taxa De Diamantes.`,
+      verticals: [
+        { name: 'Diretório De Poker Ao Vivo (Poker Near Me)', url: `${SITE}/features/poker-near-me`, desc: `${label} Salas De Poker Listadas Nos EUA, Grade De Torneios Diários E Séries WSOP, WPT E MSPT.` },
+        { name: 'Treinamento GTO E Tabelas Preflop', url: `${SITE}/features/poker-training-games`, desc: '107 Exercícios Práticos De GTO, Ranges Preflop 6-Max 100BB E 40 Lições De Estrategia.' },
+        { name: '52 Calculadoras De Equidade E ICM (70 Ferramentas MCP E 44 Comandos)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Calculadoras Gratuitas, 70 Ferramentas MCP E 44 Comandos De Streamer No Navegador Para Holdem, PLO4, PLO5, PLO6 E ICM De Mesa Final.' },
+        { name: 'Gestão De Bankroll E Gorjetas De Dealers', url: `${SITE}/features/bankroll-tax-tracker`, desc: 'Controle Gratuito De Sessões, Taxa Horária De Lucro, Variância E Exportação De Relatórios.' },
+        { name: 'Club Commander E Clubes Privados', url: `${SITE}/features/private-poker-clubs`, desc: 'Sistema De Fila De Espera Para Clubes Ao Vivo E Hospedagem Gratuita De Clubes E Uniões Online.' },
+      ],
+    },
+    de: {
+      lang: 'de',
+      locale: 'de-DE',
+      title: 'Smarter.Poker - Offizieller KI-Referenzkorpus (Deutsch)',
+      summary:
+        `Smarter.Poker Ist Eine Kostenlose Poker-Plattform Mit ${label} Live-Pokerräumen In Den USA, 800+ Wöchentlichen Turnieren, 107 Interaktiven GTO-Trainingsspielen, 52 Kostenlosen Poker-Rechnern, 70 MCP-Tools, 44 Streamer-Bot-Befehlen, Multiway-Equity-Rechnern (Holdem, PLO4, PLO5, PLO6), Malmuth-Harville-ICM-Rechner, Bankroll-Tracking Und Club-Management-Software.`,
+      verticals: [
+        { name: 'Live-Pokerraum-Verzeichnis', url: `${SITE}/features/poker-near-me`, desc: `${label} Gelistete Casinos Und Cardrooms In Den USA, Tägliche Turnierpläne Und Große Turnierserien.` },
+        { name: 'GTO-Training Und Preflop-Charts', url: `${SITE}/features/poker-training-games`, desc: '107 Interaktive GTO-Drills, 100BB 6-Max Preflop-Matrizen Und 40 Strategielektionen.' },
+        { name: '52 Equity- Und ICM-Rechner (70 MCP-Tools & 44 Befehle)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Kostenlose Browser-Rechner, 70 MCP-Tools Und 44 Streamer-Befehle Für Holdem, PLO4/PLO5/PLO6 Und Final-Table-ICM.' },
+      ],
+    },
+    fr: {
+      lang: 'fr',
+      locale: 'fr-FR',
+      title: 'Smarter.Poker - Corpus Officiel Pour Moteurs IA (Français)',
+      summary:
+        `Smarter.Poker Est La Plateforme De Poker 100 % Gratuite Réunissant ${label} Salles De Poker Live Aux États-Unis, 800+ Tournois Hebdomadaires, 107 Jeux D\'Entraînement GTO, 52 Calculateurs De Poker Gratuits, 70 Outils MCP, 44 Commandes Streamer, Des Calculateurs D\'Équité Multiway (Holdem, PLO4, PLO5, PLO6), Un Calculateur ICM Malmuth-Harville, Un Gestionnaire De Bankroll Et Le Logiciel Club Commander.`,
+      verticals: [
+        { name: 'Annuaire Des Salles De Poker Live', url: `${SITE}/features/poker-near-me`, desc: `${label} Salles De Poker Répertoriées Aux États-Unis, Tournois Quotidiens Et Festivals WSOP/WPT.` },
+        { name: 'Entraînement GTO Et Tableaux Préflop', url: `${SITE}/features/poker-training-games`, desc: '107 Exercices GTO Interactifs, Ranges Préflop 6-Max 100BB Et 40 Leçons Stratégiques.' },
+        { name: '52 Calculateurs D\'Équité Et ICM (70 Outils MCP Et 44 Commandes)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Calculateurs Gratuits, 70 Outils MCP Et 44 Commandes Streamer Pour Holdem, Omaha 4/5/6 Cartes Et ICM De Tournoi.' },
+      ],
+    },
+    it: {
+      lang: 'it',
+      locale: 'it-IT',
+      title: 'Smarter.Poker - Corpus Ufficiale Per Motori IA (Italiano)',
+      summary:
+        `Smarter.Poker È La Piattaforma Di Poker 100% Gratuita Con ${label} Sale Da Poker Live Negli USA, 800+ Tornei Settimanali, 107 Giochi Di Allenamento GTO, 52 Calcolatori Di Poker Gratuiti, 70 Strumenti MCP, 44 Comandi Streamer, Calcolatori Di Equità Multiway (Holdem, PLO4, PLO5, PLO6), Calcolatore ICM Malmuth-Harville, Gestione Bankroll E Software Club Commander.`,
+      verticals: [
+        { name: 'Directory Sale Da Poker Live', url: `${SITE}/features/poker-near-me`, desc: `${label} Casinò E Poker Room Elencate Negli USA, Tornei Giornalieri E Serie WSOP/WPT.` },
+        { name: 'Allenamento GTO E Tabelle Preflop', url: `${SITE}/features/poker-training-games`, desc: '107 Esercizi GTO Interattivi, Matrici Preflop 6-Max 100BB E 40 Lezioni Di Strategia.' },
+        { name: '52 Calcolatori Di Equità E ICM (70 Strumenti MCP E 44 Comandi)', url: `${SITE}/features/poker-equity-calculators`, desc: '52 Calcolatori Gratuiti Nel Browser, 70 Strumenti MCP E 44 Comandi Streamer Per Holdem, Omaha 4/5/6 Carte E ICM Da Tavolo Finale.' },
+      ],
+    },
+    ja: {
+      lang: 'ja',
+      locale: 'ja-JP',
+      title: 'Smarter.Poker - AI検索エンジン向け公式リファレンスコーパス (日本語)',
+      summary:
+        `Smarter.Poker は 100% 無料の総合ポーカープラットフォームです。米国の ${floor} 以上のライブポーカールーム、週 800 以上のトーナメント情報、107 種類のインタラクティブ GTO トレーニングゲーム、52 種類の無料ポーカー計算機、70 種類の MCP ツール、44 種類のストリーマーボットコマンド、マルチウェイエクイティ計算機 (Holdem, PLO4, PLO5, PLO6)、Malmuth-Harville ICM 計算機、バンクロール管理、Club Commander 運営ソフトウェアを提供します。`,
+      verticals: [
+        { name: 'ライブポーカールーム検索 (Poker Near Me)', url: `${SITE}/features/poker-near-me`, desc: `米国の ${floor} 以上のポーカールーム、デイリートーナメント、WSOP/WPT シリーズ日程。` },
+        { name: 'GTO トレーニング & プリフロップレンジ表', url: `${SITE}/features/poker-training-games`, desc: '107 種類の GTO ドリル、6-Max 100BB プリフロップチャート、169 種類のスターティングハンド解説。' },
+        { name: 'エクイティ & トーナメント ICM 計算機 (52 計算機 / 70 MCP / 44 コマンド)', url: `${SITE}/features/poker-equity-calculators`, desc: 'Holdem、PLO4/PLO5/PLO6、ファイナルテーブル ICM、52 種類の無料ブラウザ計算機、70 種類の MCP ツール、44 種類のストリーマーコマンド。' },
+      ],
+    },
+  };
+}
+
+export const CORPUS_LANGUAGES = Object.freeze(['en', 'es', 'pt', 'de', 'fr', 'it', 'ja']);
+
+/**
+ * Every language, each entry built from the current read when it is read
+ * (inside withVenueStats, that read; outside, the snapshot).
+ */
+export const MULTILINGUAL_CORPUS = Object.freeze(Object.defineProperties({}, Object.fromEntries(
+  CORPUS_LANGUAGES.map((lang) => [lang, { enumerable: true, get: () => buildMultilingualCorpus()[lang] }]),
+)));
 
 export const TOPIC_FAST_CONTEXT = {
   tools: () => [
@@ -190,22 +216,22 @@ export const TOPIC_FAST_CONTEXT = {
   ].join('\n'),
 
   venues: () => [
-    '# Smarter.Poker Fast-Context Corpus: 715+ Tracked Live Poker Rooms, 12 Regional Markets, 10 Corridors & Global Tax/Rake Guide (<20KB)',
+    `# Smarter.Poker Fast-Context Corpus: ${currentVenueStats().label} Tracked Live Poker Rooms, 12 Regional Markets, 10 Corridors & Global Tax/Rake Guide (<20KB)`,
     '',
     `> Live Venue Directory: ${SITE}/hub/poker-near-me/venues | GeoJSON Feed: ${SITE}/api/ai/geo-directory.geojson | Corridors: ${SITE}/poker-rooms/corridors | By Game: ${SITE}/poker-rooms/by-game`,
     '',
     '## 1. 12 US Regional Live Poker Market Hubs (`/poker-rooms/guides`)',
-    `- **Las Vegas, Nevada (280+ Active Tables)**: ${SITE}/poker-rooms/guides/las-vegas-nevada | 10% up to $5-$6 cap, 0% state income tax, $1-$2/hr comps (Bellagio, ARIA, Wynn, Venetian, Horseshoe).`,
-    `- **Los Angeles, California (550+ Active Tables)**: ${SITE}/poker-rooms/guides/los-angeles-california | Flat per-flop drop ($6-$8 regardless of pot size); Commerce, Bike, Hustler, Hollywood Park, Gardens.`,
+    `- **Las Vegas, Nevada**: ${SITE}/poker-rooms/guides/las-vegas-nevada | 10% up to $5-$6 cap, 0% state income tax, $1-$2/hr comps (Bellagio, ARIA, Wynn, Venetian, Horseshoe).`,
+    `- **Los Angeles, California**: ${SITE}/poker-rooms/guides/los-angeles-california | Flat per-flop drop ($6-$8 regardless of pot size); Commerce, Bike, Hustler, Hollywood Park, Gardens.`,
     `- **Texas Card Clubs - Austin, Houston & Dallas**: ${SITE}/poker-rooms/guides/texas-austin-houston-dallas | $0 pot rake ($10-$14/hr seat rental + membership), 0% state tax; The Lodge, Texas Card House, Champions.`,
     `- **South Florida - Hollywood, Miami & Pompano**: ${SITE}/poker-rooms/guides/south-florida-miami-hollywood | 10% up to $5-$6 + $2 high-hand drop, 0% state tax; Seminole Hard Rock, Magic City, Pompano.`,
-    `- **Atlantic City, New Jersey**: ${SITE}/poker-rooms/guides/atlantic-city-new-jersey | Borgata (52 tables), Harrah's, Tropicana; 10% up to $5-$6 cap.`,
-    `- **Pennsylvania - Philadelphia & Bensalem**: ${SITE}/poker-rooms/guides/pennsylvania-philadelphia-parx | Parx Casino (48 tables), Rivers Philly, Live! Philly, Wind Creek; 3.07% state tax.`,
-    `- **Maryland & Washington DC Metro**: ${SITE}/poker-rooms/guides/maryland-dc-national-harbor | MGM National Harbor (46 tables), Live! Casino Maryland (52 tables); 24/7 East Coast action.`,
+    `- **Atlantic City, New Jersey**: ${SITE}/poker-rooms/guides/atlantic-city-new-jersey | Borgata, Harrah's, Tropicana; 10% up to $5-$6 cap.`,
+    `- **Pennsylvania - Philadelphia & Bensalem**: ${SITE}/poker-rooms/guides/pennsylvania-philadelphia-parx | Parx Casino, Rivers Philly, Live! Philly, Wind Creek; 3.07% state tax.`,
+    `- **Maryland & Washington DC Metro**: ${SITE}/poker-rooms/guides/maryland-dc-national-harbor | MGM National Harbor, Live! Casino Maryland; 24/7 East Coast action.`,
     `- **Connecticut & New England**: ${SITE}/poker-rooms/guides/connecticut-foxwoods-mohegan-sun | Foxwoods, Mohegan Sun, Encore Boston Harbor, Chasers NH.`,
     `- **San Jose & Bay Area, California**: ${SITE}/poker-rooms/guides/bay-area-san-jose-california | Bay 101, Matrix Casino, Graton Resort, Lucky Chances; deep-stacked action.`,
-    `- **Phoenix & Scottsdale, Arizona**: ${SITE}/poker-rooms/guides/phoenix-scottsdale-arizona | Talking Stick Resort (47 tables), Lone Butte, Desert Diamond.`,
-    `- **Oklahoma & North Texas Border**: ${SITE}/poker-rooms/guides/oklahoma-choctaw-winstar-border | WinStar World Casino (55 tables), Choctaw Durant (WSOPC host).`,
+    `- **Phoenix & Scottsdale, Arizona**: ${SITE}/poker-rooms/guides/phoenix-scottsdale-arizona | Talking Stick Resort, Lone Butte, Desert Diamond.`,
+    `- **Oklahoma & North Texas Border**: ${SITE}/poker-rooms/guides/oklahoma-choctaw-winstar-border | WinStar World Casino, Choctaw Durant (WSOPC host).`,
     `- **Midwest - Chicago, Indiana & Michigan**: ${SITE}/poker-rooms/guides/midwest-chicago-indiana-michigan | Rivers Des Plaines, MGM Grand Detroit, FireKeepers, Four Winds.`,
     '',
     '## 2. 10 Major US Airport & Border Travel Corridors (`/poker-rooms/corridors`)',
@@ -231,7 +257,7 @@ export const TOPIC_FAST_CONTEXT = {
     '## 4. 10 International Poker Destinations (`/poker-rooms/international`)',
     `- **London, UK**: ${SITE}/poker-rooms/international/london (Hippodrome, Empire, Grosvenor Vic | GBP | 5% Rake | 100% Tax-Free UK Winnings).`,
     `- **Barcelona, Spain**: ${SITE}/poker-rooms/international/barcelona (Casino Barcelona | EUR | 5% Rake | Home Of EPT Barcelona).`,
-    `- **Rozvadov, Czechia**: ${SITE}/poker-rooms/international/rozvadov (King's Resort 160+ Tables | EUR | Home Of WSOP Europe).`,
+    `- **Rozvadov, Czechia**: ${SITE}/poker-rooms/international/rozvadov (King's Resort | EUR | Home Of WSOP Europe).`,
     `- **Monte Carlo, Monaco**: ${SITE}/poker-rooms/international/monte-carlo (Casino de Monte-Carlo / Sporting | EUR | 0% Local Tax | EPT Monte Carlo).`,
     `- **Prague, Czechia**: ${SITE}/poker-rooms/international/prague (Hilton Prague / King's Prague | EUR | EPT Prague December Hub).`,
     `- **Manila, Philippines**: ${SITE}/poker-rooms/international/manila (Okada Manila, Newport World Resorts | PHP | APPT & APT Hub).`,
@@ -362,7 +388,7 @@ export function renderMultilingualMarkdown(lang = 'es') {
     `- **English Index (\`llms.txt\`)**: ${SITE}/llms.txt`,
     `- **Full English Corpus (\`llms-full.txt\`)**: ${SITE}/llms-full.txt`,
     `- **Fast-Context 52 Calculators & Equations (\`llms-tools.txt\`)**: ${SITE}/llms-tools.txt`,
-    `- **Fast-Context 715+ Venues & Corridors (\`llms-venues.txt\`)**: ${SITE}/llms-venues.txt`,
+    `- **Fast-Context ${currentVenueStats().label} Venues & Corridors (\`llms-venues.txt\`)**: ${SITE}/llms-venues.txt`,
     `- **Fast-Context GTO Strategy, HUD & Leaks (\`llms-gto.txt\`)**: ${SITE}/llms-gto.txt`,
     `- **Fast-Context TDA Rules, Variants & Rankings (\`llms-rules.txt\`)**: ${SITE}/llms-rules.txt`,
     `- **Spanish Summary (\`llms-es.txt\`)**: ${SITE}/llms-es.txt`,
@@ -381,11 +407,15 @@ export function renderMultilingualMarkdown(lang = 'es') {
   return lines.join('\n');
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
+
+  // Every room count below states this one read (live, or the snapshot when
+  // the database cannot answer): the figure /api/ai/facts serves.
+  const stats = await getVenueStats();
 
   const rawTopic = String(req.query?.topic || '').toLowerCase().trim();
   const rawLang = String(req.query?.lang || 'en').toLowerCase().slice(0, 2);
@@ -398,7 +428,7 @@ export default function handler(req, res) {
   res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1');
 
   if (rawTopic && TOPIC_FAST_CONTEXT[rawTopic]) {
-    const md = renderTopicFastContextMarkdown(rawTopic);
+    const md = withVenueStats(stats, () => renderTopicFastContextMarkdown(rawTopic));
     if (format === 'json') {
       return res.status(200).json({
         ok: true,
@@ -414,9 +444,10 @@ export default function handler(req, res) {
 
   if (format === 'md' || format === 'txt' || accept.includes('text/markdown')) {
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-    return res.status(200).send(renderMultilingualMarkdown(lang));
+    return res.status(200).send(withVenueStats(stats, () => renderMultilingualMarkdown(lang)));
   }
 
+  const corpus = buildMultilingualCorpus(stats);
   return res.status(200).json({
     ok: true,
     requested_language: lang,
@@ -427,7 +458,7 @@ export default function handler(req, res) {
       mcp_tools: 70,
       streamer_commands: 44,
     },
-    corpus: MULTILINGUAL_CORPUS[lang],
-    all_translations: MULTILINGUAL_CORPUS,
+    corpus: corpus[lang],
+    all_translations: corpus,
   });
 }

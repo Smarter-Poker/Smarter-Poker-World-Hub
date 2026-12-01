@@ -44,7 +44,7 @@ export default function ICMDealMaker() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ICM Deal Maker
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Negotiate Final Table Deals With ICM Equity.</p>
@@ -61,7 +61,7 @@ export default function ICMDealMaker() {
       </div>
 
       <motion.div key={scenIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: scen.color, marginBottom: 8 }}>{scen.scenario}</div>
         <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
           {[
@@ -72,7 +72,7 @@ export default function ICMDealMaker() {
           ].map((r, i) => (
             <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.02)', borderRadius: 6, padding: '6px 10px' }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: '#64748b' }}>{r.label}</span>
-              <span style={{ fontSize: 12, color: '#cbd5e1', fontFamily: 'monospace' }}>{r.val}</span>
+              <span style={{ fontSize: 12, color: '#cbd5e1', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{r.val}</span>
             </div>
           ))}
         </div>

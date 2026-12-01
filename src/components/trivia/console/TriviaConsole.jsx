@@ -33,15 +33,21 @@ function resolveInk(action, fallback) {
  * Paired footer action button rendered with #SMARTERDESIGN steel/cobalt controls.
  * Primary actions receive cobalt chrome; secondary actions receive steel chrome.
  */
-export function TriviaPlateButton({ label, zone, className = '', children, tone, ink, ...buttonProps }) {
+export function TriviaPlateButton({ label, zone, className = '', children, tone, ink, borderTone, ...buttonProps }) {
     const text = String(label ?? children ?? '');
     const isPrimary = zone === ZONES.primary;
     const resolved = resolveInk({ tone, ink }, isPrimary ? 'white' : 'silver');
+    const borderClass = borderTone === 'green'
+        ? styles.plateBorderGreen
+        : borderTone === 'red'
+            ? styles.plateBorderRed
+            : '';
     return (
         <button
             type="button"
-            className={`sd-button ${isPrimary ? 'sd-primary ' : ''}${styles.plate} ${className}`.trim()}
+            className={`sd-button ${isPrimary && !borderClass ? `sd-primary ${styles.platePrimary} ` : ''}${styles.plate} ${borderClass} ${className}`.trim()}
             data-ink={resolved}
+            data-border-tone={borderTone || undefined}
             {...buttonProps}
         >
             <span className={styles.plateWell}>
@@ -86,9 +92,14 @@ export default function TriviaConsole({
     subtitle,
     pill,
     pillInk = 'blue',
+    onPillClick,
+    onClose,
+    closeLabel = 'Close And Return To Trivia Lobby',
+    headerAction,
     children,
     primaryAction,
     secondaryAction,
+    inlineFoot = false,
     className = '',
     ...rest
 }) {
@@ -97,7 +108,7 @@ export default function TriviaConsole({
     const soleAction = hasPlates ? null : (primaryAction || secondaryAction || null);
     const hasBody = (children !== undefined && children !== null && children !== false) || Boolean(soleAction);
     const pillTone = normalizeInk(pillInk, 'blue');
-    const hasHead = Boolean(eyebrow || title || subtitle || pill);
+    const hasHead = Boolean(eyebrow || title || subtitle || pill || headerAction || onClose);
 
     return (
         <Tag
@@ -117,10 +128,40 @@ export default function TriviaConsole({
                         ) : null}
                         {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
                     </div>
-                    {pill ? (
-                        <span className={`${styles.pill} ${styles[`ink_${pillTone}`]}`}>
-                            {pill}
-                        </span>
+                    {pill || headerAction || onClose ? (
+                        <div className={styles.headRight}>
+                            {typeof onClose === 'function' ? (
+                                <button
+                                    type="button"
+                                    className={styles.closeButton}
+                                    onClick={onClose}
+                                    aria-label={closeLabel}
+                                    title={closeLabel}
+                                >
+                                    <span aria-hidden="true">×</span>
+                                </button>
+                            ) : null}
+                            {pill || headerAction ? (
+                                <div className={styles.headActions}>
+                                    {pill ? (
+                                        typeof onPillClick === 'function' ? (
+                                            <button
+                                                type="button"
+                                                className={`${styles.pill} ${styles.pillButton} ${styles[`ink_${pillTone}`]}`}
+                                                onClick={onPillClick}
+                                            >
+                                                {pill}
+                                            </button>
+                                        ) : (
+                                            <span className={`${styles.pill} ${styles[`ink_${pillTone}`]}`}>
+                                                {pill}
+                                            </span>
+                                        )
+                                    ) : null}
+                                    {headerAction || null}
+                                </div>
+                            ) : null}
+                        </div>
                     ) : null}
                 </header>
             ) : null}
@@ -135,7 +176,7 @@ export default function TriviaConsole({
                 </div>
             ) : null}
             {hasPlates ? (
-                <div className={styles.foot}>
+                <div className={`${styles.foot} ${inlineFoot ? styles.footInline : ''}`.trim()}>
                     <TriviaPlateButton zone={ZONES.secondary} {...secondaryAction} />
                     <TriviaPlateButton zone={ZONES.primary} {...primaryAction} />
                 </div>

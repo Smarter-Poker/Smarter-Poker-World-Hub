@@ -39,7 +39,7 @@ export default function ShortHandedGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         6 6-Max Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master Short-Handed Play - The Most Popular Online Format.</p>
@@ -56,13 +56,13 @@ export default function ShortHandedGuide() {
       </div>
 
       <motion.div key={conceptIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 24 }}>{concept.icon}</span>
           <span style={{ fontSize: 15, fontWeight: 800, color: concept.color }}>{concept.concept}</span>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 8 }}>{concept.detail}</p>
-        <div style={{ background: `${concept.color}08`, borderRadius: 8, padding: 8, marginBottom: 8, fontFamily: 'monospace' }}>
+        <div style={{ background: `${concept.color}08`, borderRadius: 8, padding: 8, marginBottom: 8, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Key Numbers</div>
           <div style={{ fontSize: 12, color: concept.color }}>{concept.ranges}</div>
         </div>
@@ -71,7 +71,7 @@ export default function ShortHandedGuide() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>Vs Full Ring</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.keyDiff}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+          <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Pro Tip</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.tip}</div>
           </div>

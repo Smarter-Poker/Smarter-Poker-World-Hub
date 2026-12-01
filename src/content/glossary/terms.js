@@ -22,7 +22,7 @@
  *     the term is), Title Case (house rule), no em dashes, no ampersands.
  *   - related: slugs of other terms in this file, rendered as real links.
  *   - Accuracy: Smarter.Poker is play credit only. Club Chips have no cash
- *     value and Diamonds are a promotional rewards currency. Industry terms
+ *     value and Diamonds are play-money virtual currency with no cash value. Industry terms
  *     that involve real money are described neutrally, never as something
  *     the platform offers.
  *
@@ -555,7 +555,7 @@ export const GLOSSARY_TERMS = [
     term: 'Club Chips Versus Diamonds',
     category: 'Club Poker',
     definition:
-      'On Smarter.Poker, Club Chips And Diamonds Are Two Separate Currencies. Club Chips Are Play Credits A Club Issues For Its Own Tables, With No Cash Value. Diamonds Are A Promotional Rewards Currency Used Across The Platform. Neither Can Be Cashed Out, And There Is No Real-Money Gambling On The Platform.',
+      'On Smarter.Poker, Club Chips And Diamonds Are Two Separate Currencies. Club Chips Are Play Credits A Club Issues For Its Own Tables, With No Cash Value. Diamonds Are Play-Money Virtual Currency With No Cash Value, Used Across The Platform. Neither Can Be Cashed Out, And There Is No Real-Money Gambling On The Platform.',
     related: ['settlement', 'poker-union', 'rakeback', 'club-agent'],
   },
   {

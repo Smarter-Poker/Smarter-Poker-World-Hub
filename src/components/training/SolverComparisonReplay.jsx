@@ -121,7 +121,7 @@ const EVBar = memo(({ action, ev, frequency, bestEV, isPlayerAction, isOptimal }
             </div>
             <div style={{
                 width: 55, fontSize: 12, fontWeight: 700, textAlign: 'right',
-                fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 color: ev >= 0 ? '#22c55e' : '#ef4444',
             }}>
                 {ev >= 0 ? '+' : ''}{ev.toFixed(2)} BB
@@ -130,8 +130,8 @@ const EVBar = memo(({ action, ev, frequency, bestEV, isPlayerAction, isOptimal }
             {isPlayerAction && (
                 <div style={{
                     fontSize: 12, fontWeight: 700, color: '#86daff',
-                    background: 'rgba(245,158,11,0.1)', padding: '1px 4px',
-                    borderRadius: 3, border: '1px solid rgba(245,158,11,0.2)',
+                    background: 'rgba(56, 189, 248,0.1)', padding: '1px 4px',
+                    borderRadius: 3, border: '1px solid rgba(56, 189, 248,0.2)',
                 }}>YOU</div>
             )}
             {isOptimal && (
@@ -148,9 +148,9 @@ const EVBar = memo(({ action, ev, frequency, bestEV, isPlayerAction, isOptimal }
 // ●● Street Label ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 const StreetColors = {
-    preflop: { bg: 'rgba(167,139,250,0.12)', color: '#86daff', border: 'rgba(167,139,250,0.25)' },
+    preflop: { bg: 'rgba(96, 165, 250,0.12)', color: '#86daff', border: 'rgba(96, 165, 250,0.25)' },
     flop: { bg: 'rgba(74,222,128,0.12)', color: '#4ade80', border: 'rgba(74,222,128,0.25)' },
-    turn: { bg: 'rgba(251,146,60,0.12)', color: '#86daff', border: 'rgba(251,146,60,0.25)' },
+    turn: { bg: 'rgba(134, 218, 255,0.12)', color: '#86daff', border: 'rgba(134, 218, 255,0.25)' },
     river: { bg: 'rgba(248,113,113,0.12)', color: '#f87171', border: 'rgba(248,113,113,0.25)' },
 };
 
@@ -278,7 +278,7 @@ const DecisionNode = memo(({ hand, streetIndex, totalStreets }) => {
                 <div style={{
                     fontSize: 12, fontWeight: 700,
                     color: isCorrect ? '#22c55e' : '#ef4444',
-                    fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 }}>
                     {hand?.evLoss > 0 ? `-${hand.evLoss.toFixed(2)} BB` : '✓ 0.00 BB'}
                 </div>
@@ -307,7 +307,7 @@ const DecisionNode = memo(({ hand, streetIndex, totalStreets }) => {
                 {handData.potSize && (
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
                         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Pot</div>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: '#86daff', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: '#86daff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                             {handData.potSize} BB
                         </div>
                     </div>
@@ -470,7 +470,7 @@ export default function SolverComparisonReplay({ handHistory = [] }) {
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>

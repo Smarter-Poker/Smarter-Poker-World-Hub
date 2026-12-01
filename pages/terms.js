@@ -77,7 +77,7 @@ export default function TermsOfService() {
 
                         {/* Footer */}
                         <div style={styles.footer}>
-                            <p style={styles.lastUpdated}>Last Updated: October 5, 2026</p>
+                            <p style={styles.lastUpdated}>Last Updated: November 28, 2026</p>
                             <p style={styles.contact}>
                                 Questions? Contact Us at{' '}
                                 <a href="mailto:support@smarter.poker" style={styles.link}>
@@ -161,10 +161,13 @@ function TermsSection() {
 
             <h2 style={styles.heading}>5. Virtual Currency (Diamonds)</h2>
             <p style={styles.paragraph}>
-                The Platform Uses Virtual Currency Called "Diamonds" For In-Platform Activities. Diamonds Have No Direct
-                Cash Value And Cannot Be Exchanged For Cash. However, Diamonds Can Be Transferred Between Users And
-                Redeemed In Our Diamond Store For Merchandise, Gift Cards, Platform Upgrades, And Tournament Buy-Ins.
-                We Reserve The Right To Modify, Suspend, Or Discontinue Any Virtual Currency Features At Any Time.
+                The Platform Uses Virtual Currency Called "Diamonds" For In-Platform Activities. Diamonds Are
+                Play-Money. They Have No Cash Value. They Cannot Be Redeemed For Cash, Cash-Out Prizes, Retailer
+                Gift Cards, Or Tournament Buy-Ins. A User May Transfer Diamonds To Another User. That Transfer Is
+                Not A Sale And Cannot Be A Purchase For Cash. Users May Not Sell Or Buy Diamonds From Each Other
+                For Money. The Platform May Sell Diamond Packages For In-Platform Use, And That Purchase Does Not
+                Give The Diamonds Cash Value. We Reserve The Right To Modify, Suspend, Or Discontinue Any Virtual
+                Currency Features At Any Time.
             </p>
 
             <h2 style={styles.heading}>6. User Conduct</h2>
@@ -417,106 +420,38 @@ function GamingSection() {
         <div style={styles.section}>
             <h1 style={styles.title}>Gaming & Fair Play Policy</h1>
             <p style={styles.intro}>
-                Smarter.Poker Is Committed To Providing A Fair, Educational, And Enjoyable Experience For All Users.
-                This Policy Outlines Our "Skill-Access, Prize-Lock" Dual Infrastructure For Compliance Across All Jurisdictions.
+                Smarter.Poker Is A Training And Social Platform. Diamonds Are Play-Money Virtual Currency With
+                No Cash Value. This Policy Is The Same In Every State.
             </p>
 
             <h2 style={styles.heading}>1. Educational Purpose & Platform Nature</h2>
             <p style={styles.paragraph}>
-                Smarter.Poker Is An <strong>Educational Poker Training Platform</strong> (Also Known As A "Social Casino"
-                For Entertainment And Skill Development). All Games, Challenges, And Competitions On The Platform Are
-                For Entertainment And Educational Purposes Only. No Real Money Is Wagered, And No Real Money Can Be
-                Won Or Lost Through The Platform.
+                Smarter.Poker Is An <strong>Educational Poker Training Platform</strong>. All Games, Challenges,
+                And Competitions On The Platform Are For Entertainment And Educational Purposes Only. No Real
+                Money Is Wagered, And No Real Money Can Be Won Or Lost Through The Platform.
             </p>
             <p style={styles.paragraph}>
-                <strong>Train From Anywhere. Win Prizes Where Legal.</strong> Users In All 50 States Can Sign Up
-                And Access Our Training, Social, And AI-Powered Coaching Features. Real-World Prize Redemptions
-                Are Strictly Limited To Eligible Jurisdictions.
+                Users Can Sign Up And Use Training, Social, And Coaching Features. Diamonds Cannot Be Redeemed
+                For Cash, Gift Cards, Cash-Out Prizes, Or Tournament Buy-Ins.
             </p>
 
-            <h2 style={styles.heading}>2. Tiered Access System</h2>
+            <h2 style={styles.heading}>2. Virtual Currency Policy</h2>
             <p style={styles.paragraph}>
-                Smarter.Poker Operates A <strong>"Skill-Access, Prize-Lock"</strong> Infrastructure. Users In
-                Certain States Have Restricted Access To Prize Redemption Features While Maintaining Full Access
-                To All Training And Social Features.
-            </p>
-
-            <h3 style={styles.subheading}>Full Access States</h3>
-            <p style={styles.paragraph}>
-                Users In Unrestricted States Have Complete Access To All Platform Features, Including:
+                <strong>Diamonds</strong> Are Play-Money Used Within The Platform. They:
             </p>
             <ul style={styles.list}>
-                <li><strong>PokerIQ Hub:</strong> Full Access With Training And Rewards</li>
-                <li><strong>GTO Training:</strong> Skill Development With Diamond Rewards</li>
-                <li><strong>Social Media:</strong> Full Integration, Posting, And Sharing</li>
-                <li><strong>Diamond Arena Games In Poker Arena, When Offered:</strong> Prize Redemptions Enabled</li>
-                <li><strong>Cash Out Prizes:</strong> Eligible For Prizes Up To $1,100 Per Redemption</li>
-            </ul>
-
-            <h3 style={styles.subheading}>Restricted States (WA, ID, MI, NV, CA)</h3>
-            <p style={styles.paragraph}>
-                Users In Washington, Idaho, Michigan, Nevada, And California Maintain Full Access To Training
-                And Social Features But Are Restricted From Prize Redemption:
-            </p>
-            <ul style={styles.list}>
-                <li><strong>PokerIQ Hub:</strong> ✅ ENABLED (Training/Study Only)</li>
-                <li><strong>GTO Training:</strong> ✅ ENABLED (Skill Development)</li>
-                <li><strong>Social Media:</strong> ✅ ENABLED (Posting/Sharing)</li>
-                <li><strong>Diamond Arena Games In Poker Arena, When Offered:</strong> ❌ DISABLED (No Prize Entry)</li>
-                <li><strong>Cash Out Prizes:</strong> ❌ BLOCKED (Physical Lock)</li>
-            </ul>
-            <p style={styles.paragraph}>
-                <em>Diamond Redemptions Are Not Available In Your Region If You Reside In A Restricted State.
-                    Your Diamonds Remain Active For In-World Upgrades, Leaderboard Standing, And Platform Enhancements.</em>
-            </p>
-
-            <h2 style={styles.heading}>3. Virtual Currency Policy</h2>
-            <p style={styles.paragraph}>
-                <strong>Diamonds</strong> Are Virtual Tokens Used Within The Platform. They:
-            </p>
-            <ul style={styles.list}>
-                <li>Have No Direct Cash Value And Cannot Be Exchanged For Cash</li>
-                <li>Can Be Transferred Between Accounts With Other Users</li>
-                <li>Can Be Redeemed In The Diamond Store For Real-World Prizes And Rewards (Where Eligible)</li>
-                <li>Are Subject To Expiration As Outlined In Specific Promotions</li>
+                <li>Have No Cash Value And Cannot Be Exchanged For Cash</li>
+                <li>Cannot Be Redeemed For Retailer Gift Cards, Cash-Out Prizes, Tournament Buy-Ins, Or Physical Merchandise</li>
+                <li>Can Be Transferred Between Users. A Transfer Is Not A Sale And Is Not A Purchase For Cash</li>
+                <li>Cannot Be Sold Or Bought Between Users For Money</li>
                 <li>May Be Forfeited Upon Account Termination For Terms Violations</li>
             </ul>
-
-            <h3 style={styles.subheading}>Diamond Store Redemptions</h3>
             <p style={styles.paragraph}>
-                In Eligible Jurisdictions, Diamonds Can Be Redeemed In Our Diamond Store For A Variety Of Rewards, Including:
-            </p>
-            <ul style={styles.list}>
-                <li><strong>Merchandise:</strong> Official Smarter.Poker Branded Apparel And Accessories</li>
-                <li><strong>Gift Cards:</strong> Digital Gift Cards For Popular Retailers And Services</li>
-                <li><strong>Platform Upgrades:</strong> Premium Features, Cosmetics, And Enhancements Within PokerIQ</li>
-                <li><strong>Tournament Buy-Ins:</strong> Entry Into Live Poker Tournaments (Availability Varies By Region)</li>
-            </ul>
-            <p style={styles.paragraph}>
-                Redemption Options And Diamond Values Are Subject To Change. All Redemptions Are Final And Non-Refundable.
-                <strong> Redemptions Are VOID In WA, ID, MI, NV, And CA.</strong>
+                The Platform May Sell Diamond Packages For In-Platform Use. That Sale Does Not Give Diamonds
+                Cash Value. There Is No Mail-In Entry And No Prize Drawing.
             </p>
 
-            <h2 style={styles.heading}>4. No Purchase Necessary (AMOE)</h2>
-            <div style={styles.consentBox}>
-                <h3 style={styles.consentTitle}>⚖️ Alternative Method Of Entry</h3>
-                <p style={styles.consentText}>
-                    <strong>NO PURCHASE NECESSARY.</strong> A Purchase Of Upgrades, Premium Features, Or Any
-                    In-App Items Will NOT Improve Your Chances Of Winning Prizes Or Receiving Rewards.
-                </p>
-                <ul style={styles.consentList}>
-                    <li>Daily Login Streaks Generate "Entry Diamonds" For All Eligible Users</li>
-                    <li>Completing Training Modules And Social Tasks Earns Diamonds At No Cost</li>
-                    <li>XP Progression Is Based Solely On Skill And Activity, Not Purchases</li>
-                    <li>Leaderboard Rankings Are Determined By Performance, Not Spending</li>
-                </ul>
-                <p style={styles.consentText}>
-                    Free Methods Of Earning Diamonds Are Always Available To All Users. Premium Purchases
-                    Enhance Your Experience But Do Not Provide Competitive Advantages In Prize Eligibility.
-                </p>
-            </div>
-
-            <h2 style={styles.heading}>5. Fair Play Requirements</h2>
+            <h2 style={styles.heading}>3. Fair Play Requirements</h2>
             <p style={styles.paragraph}>
                 All Users Must Adhere To Fair Play Standards:
             </p>
@@ -527,7 +462,7 @@ function GamingSection() {
                 <li><strong>No Exploitation:</strong> Exploiting Bugs Or Glitches For Advantage Is Prohibited</li>
             </ul>
 
-            <h2 style={styles.heading}>6. Leaderboard Integrity</h2>
+            <h2 style={styles.heading}>4. Leaderboard Integrity</h2>
             <p style={styles.paragraph}>
                 We Actively Monitor Leaderboards And Competitive Features For Suspicious Activity. Violations May Result In:
             </p>
@@ -537,7 +472,7 @@ function GamingSection() {
                 <li>Temporary Or Permanent Account Suspension</li>
             </ul>
 
-            <h2 style={styles.heading}>7. Responsible Gaming</h2>
+            <h2 style={styles.heading}>5. Responsible Gaming</h2>
             <p style={styles.paragraph}>
                 While Smarter.Poker Does Not Involve Real-Money Gambling, We Encourage Responsible Use Of The Platform:
             </p>
@@ -548,23 +483,23 @@ function GamingSection() {
                 <li>Seek Help If You Feel Your Gaming Habits Are Becoming Problematic</li>
             </ul>
 
-            <h2 style={styles.heading}>8. Age Restriction</h2>
+            <h2 style={styles.heading}>6. Age Restriction</h2>
             <p style={styles.paragraph}>
                 You Must Be At Least <strong>18 Years Of Age</strong> To Use Smarter.Poker. We Reserve The Right To
                 Verify Your Age And May Terminate Accounts Of Users Who Do Not Meet This Requirement.
             </p>
 
-            <h2 style={styles.heading}>9. Legal Compliance</h2>
+            <h2 style={styles.heading}>7. Legal Compliance</h2>
             <p style={styles.paragraph}>
-                This Tiered Access Structure Ensures Compliance With State-Specific Regulations:
+                Diamonds Stay Play-Money In Every Jurisdiction:
             </p>
             <ul style={styles.list}>
-                <li><strong>Entertainment Shield:</strong> Training And Social Features Operate As A Social Casino Platform, Legal In All States</li>
-                <li><strong>Redemption Guard:</strong> Prize Redemptions Are Only Enabled In Jurisdictions Where Such Activities Are Permitted</li>
-                <li><strong>Skill-Based Classification:</strong> Smarter.Poker Operates As A Skill-Based Training Platform With An Optional Promotional Rewards Layer For Eligible Users</li>
+                <li>Training And Social Features Are Entertainment And Education</li>
+                <li>Diamonds Are Not Redeemable For Cash Or Cash Equivalents</li>
+                <li>Smarter.Poker Does Not Run A Sweepstakes Or A Cash Prize Program</li>
             </ul>
 
-            <h2 style={styles.heading}>10. Reporting Violations</h2>
+            <h2 style={styles.heading}>8. Reporting Violations</h2>
             <p style={styles.paragraph}>
                 If You Witness Or Suspect Any Violations Of This Policy, Please Report Them to{' '}
                 <a href="mailto:support@smarter.poker" style={styles.link}>Support@Smarter.Poker</a>

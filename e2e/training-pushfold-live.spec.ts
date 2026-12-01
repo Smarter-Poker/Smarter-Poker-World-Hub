@@ -1,0 +1,432 @@
+/**
+ * training-pushfold-live: signed-in check of the PUBLISHED push/fold training
+ * games on https://smarter.poker, at a 375px phone viewport.
+ *
+ * It signs in as the platform service account (TEST_USER_EMAIL, never Dan's
+ * account; the auth setup refuses to guess), pins the deployment it is looking
+ * at, and then:
+ *
+ *   1. opens /hub/training and checks the lobby names the "Computed Push/Fold"
+ *      question type on the push/fold game and offers the "Question Type"
+ *      filter;
+ *   2. opens /hub/training/arena/mtt-001, starts the game and, for the first
+ *      question, checks there are exactly two answers (fold plus all-in, or
+ *      fold plus call), no sizing preset row, no slider, and a hero stack of
+ *      8 to 13 BB; answers it and checks a Correct/Incorrect result with an
+ *      explanation appears;
+ *   3. does the same for one question of spins-004 (three-handed, 6 to 12 BB).
+ *
+ * READ-MOSTLY. Answering a question writes ordinary training progress for the
+ * test account and nothing else: e2e/fixtures/trainingPushfoldLiveGuard.mjs
+ * classifies every request, lets only the arena's own play routes write, and
+ * aborts and fails anything that would spend or claim diamonds or write
+ * anywhere else. The suite clicks one answer per game and no other control
+ * that saves anything.
+ *
+ * Written without a browser to run it in. Every check therefore reports what
+ * it actually found (buttons, stacks, headings, blocked requests), and a
+ * viewport screenshot of each question and each result is saved, so one CI
+ * run says what to fix.
+ *
+ * Run only through playwright.training-pushfold-live.config.ts (the
+ * `training-pushfold-live` suite of .github/workflows/e2e-tests.yml). The
+ * default config ignores it.
+ */
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import * as fs from 'fs';
+import * as path from 'path';
+import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+import {
+  APP_ORIGIN,
+  PUSHFOLD_GAMES,
+  classifyTrainingRequest,
+  describeRequest,
+  normaliseSha,
+  pushfoldAnswerKind,
+  pushfoldQuestionProblems,
+  pushfoldResultProblems,
+  pushfoldTableProblems,
+} from './fixtures/trainingPushfoldLiveGuard.mjs';
+
+const EXPECTED_SHA = normaliseSha(process.env.TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA);
+const OUTPUT_DIR = path.resolve(__dirname, '../test-results/training-pushfold-live');
+const SCREENSHOT_DIR = path.join(OUTPUT_DIR, 'screenshots');
+const RECEIPT_DIR = path.join(OUTPUT_DIR, 'receipts');
+
+type Guard = {
+  pageErrors: string[];
+  trainingPlay: string[];
+  spend: string[];
+  outsideWrites: string[];
+  shell: string[];
+  telemetry: number;
+  sessionRefreshes: number;
+};
+
+async function readHealth() {
+  const response = await fetch(`${APP_ORIGIN}/api/health`, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20_000) });
+  const body: any = await response.json();
+  return { ok: response.ok && body?.status === 'ok', sha: normaliseSha(body?.commitSha), deploymentId: String(body?.deploymentId || '') };
+}
+
+async function guardPage(page: Page): Promise<Guard> {
+  const guard: Guard = { pageErrors: [], trainingPlay: [], spend: [], outsideWrites: [], shell: [], telemetry: 0, sessionRefreshes: 0 };
+  await installRealtimeSessionGuard(page.context());
+  // The page tutorial prompt is a local-only first-visit card; mark it seen so
+  // it never covers a control. No server state is involved.
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('training_tutorial_seen_v1', '1');
+      localStorage.setItem('training_tutorial_seen_v1:prompt', '1');
+    } catch {}
+  });
+  await page.context().route('**/*', (route) => {
+    const request = route.request();
+    const kind = classifyTrainingRequest(request.method(), request.url(), request.headers());
+    if (kind === 'read') return route.continue();
+    if (kind === 'session') { guard.sessionRefreshes += 1; return route.continue(); }
+    const label = describeRequest(request.method(), request.url());
+    if (kind === 'training-play') { guard.trainingPlay.push(label); return route.continue(); }
+    if (kind === 'spend') guard.spend.push(label);
+    else if (kind === 'outside-write') guard.outsideWrites.push(label);
+    else if (kind === 'shell') guard.shell.push(label);
+    else guard.telemetry += 1;
+    return route.abort('blockedbyclient');
+  });
+  page.on('pageerror', (error) => guard.pageErrors.push(String(error?.message || error).slice(0, 300)));
+  return guard;
+}
+
+async function assertSignedIn(page: Page, expectedPath: string) {
+  const signedIn = await page.evaluate(() => {
+    try {
+      const session = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}');
+      const expiresAt = Number(session?.expires_at || 0);
+      return Boolean(session?.user?.id) && (!expiresAt || expiresAt * 1000 > Date.now());
+    } catch {
+      return false;
+    }
+  });
+  expect(signedIn, 'the service-account session is missing or expired: the page would be checked logged out').toBe(true);
+  expect(new URL(page.url()).pathname, `the page redirected away from ${expectedPath}`).toBe(expectedPath);
+}
+
+/** What is on the screen right now, for a failure message. No tokens: text and labels only. */
+async function describePage(page: Page): Promise<string> {
+  const seen = await page.evaluate(() => {
+    const visible = (el: Element) => {
+      const r = (el as HTMLElement).getBoundingClientRect();
+      const cs = getComputedStyle(el as HTMLElement);
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
+    };
+    const texts = (selector: string, limit: number) => Array.from(document.querySelectorAll(selector))
+      .filter(visible)
+      .map((el) => (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, limit);
+    const table = document.querySelector('[data-training-ui]');
+    return {
+      path: location.pathname + location.search,
+      title: document.title,
+      trainingUi: Array.from(document.querySelectorAll('[data-training-ui]')).map((el) => el.getAttribute('data-training-ui')),
+      visualState: table?.getAttribute('data-training-visual-state') || null,
+      headings: texts('h1, h2, h3', 8),
+      dialogs: texts('[role="dialog"], dialog[open]', 4),
+      alerts: texts('[role="alert"], [data-testid="training-answer-save-error"], [data-testid="training-transition-error"]', 4),
+      buttons: texts('button, [role="button"]', 24),
+    };
+  }).catch((error) => ({ unreadable: String(error?.message || error).slice(0, 200) }));
+  return JSON.stringify(seen);
+}
+
+function context(guard: Guard) {
+  return JSON.stringify({
+    trainingPlay: guard.trainingPlay,
+    blockedSpend: guard.spend,
+    blockedOutsideWrites: guard.outsideWrites,
+    blockedShell: guard.shell,
+    pageErrors: guard.pageErrors.slice(0, 5),
+  });
+}
+
+async function saveViewport(page: Page, testInfo: TestInfo, name: string) {
+  fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  const file = path.join(SCREENSHOT_DIR, `${name}.png`);
+  // The viewport, never a full-page capture: a fixed bar paints mid-page in one.
+  await page.screenshot({ path: file, fullPage: false });
+  await testInfo.attach(name, { path: file, contentType: 'image/png' });
+  return path.relative(OUTPUT_DIR, file);
+}
+
+function writeReceipt(name: string, receipt: Record<string, unknown>) {
+  fs.mkdirSync(RECEIPT_DIR, { recursive: true });
+  fs.writeFileSync(path.join(RECEIPT_DIR, `${name}.json`), `${JSON.stringify(receipt, null, 2)}\n`);
+}
+
+/** Everything the question checks read, in one pass over the live table. */
+async function readQuestion(page: Page) {
+  return page.evaluate(() => {
+    const visible = (el: Element) => {
+      const r = (el as HTMLElement).getBoundingClientRect();
+      const cs = getComputedStyle(el as HTMLElement);
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
+    };
+    const clean = (value: string | null | undefined) => String(value || '').replace(/\s+/g, ' ').trim();
+    const table = document.querySelector('[data-training-ui="club-arena-table"]');
+    const actionBar = document.querySelector('.sp-club-gto-actions');
+    // Not filtered by visibility: the index is used to click the same button.
+    const actions = Array.from(document.querySelectorAll('.sp-club-gto-actions [data-action]'))
+      .map((el) => ({
+        visible: visible(el),
+        action: el.getAttribute('data-action'),
+        label: clean(el.textContent).slice(0, 40),
+        disabled: (el as HTMLButtonElement).disabled === true,
+      }));
+    // The retired sizing bar: its markers, and any preset-looking control that
+    // is not one of the answer buttons.
+    const sizingPresets = [
+      ...Array.from(document.querySelectorAll(
+        '[data-club-arena-preset], [data-club-arena-raise-panel], [data-club-arena-raise-slider], [data-club-arena-raise-confirm]',
+      )).filter(visible).map((el) => `marker ${el.tagName.toLowerCase()} "${clean(el.textContent).slice(0, 30)}"`),
+      ...Array.from(document.querySelectorAll('button, [role="button"]'))
+        .filter((el) => visible(el) && !(actionBar && actionBar.contains(el)))
+        .map((el) => clean(el.textContent))
+        .filter((text) => /^(?:2x|2\.5x|3x|4x|1\/2 pot|half pot|pot|all[- ]?in|min)$/i.test(text))
+        .map((text) => `button "${text}"`),
+    ];
+    const stacks = Array.from(document.querySelectorAll('[data-seat-stack-display="true"]')).map((el) => ({
+      hero: el.getAttribute('data-seat-is-hero') === 'true',
+      bb: el.getAttribute('data-stack-bb'),
+      text: clean(el.textContent).slice(0, 24),
+      visible: visible(el),
+    }));
+    // Every seat on the felt: its position, plate, fold state and badge.
+    const seats = Array.from(document.querySelectorAll('[data-training-seat]')).map((el) => {
+      const plate = el.querySelector('[data-seat-stack-display="true"]');
+      const bubble = el.querySelector('[data-training-seat-action="true"]');
+      return {
+        position: el.getAttribute('data-training-seat-position') || '',
+        hero: el.getAttribute('data-training-seat') === 'hero',
+        folded: el.getAttribute('data-training-seat-folded') === 'true',
+        stackBb: plate ? Number(plate.getAttribute('data-stack-bb')) : NaN,
+        actionText: bubble && visible(bubble) ? clean(bubble.textContent) : '',
+      };
+    });
+    const hero = stacks.find((stack) => stack.hero) || null;
+    const heroAttribute = hero ? Number(hero.bb) : NaN;
+    const heroFromText = hero ? Number((hero.text.match(/(\d+(?:\.\d+)?)\s*BB/i) || [])[1]) : NaN;
+    return {
+      gameId: table?.getAttribute('data-training-game-id') || null,
+      street: table?.getAttribute('data-training-street') || null,
+      playerCount: Number(table?.getAttribute('data-training-player-count')),
+      visualState: table?.getAttribute('data-training-visual-state') || null,
+      pot: document.querySelector('.sp-club-gto-pot')?.getAttribute('data-training-pot') || null,
+      actions,
+      seats,
+      tableChip: clean(document.querySelector('[data-preset-active-summary="true"]')?.textContent),
+      prompt: clean(document.querySelector('[data-training-question-text="true"]')?.textContent),
+      subtitle: clean(document.querySelector('[data-training-question-context="true"]')?.textContent),
+      chartNode: table?.getAttribute('data-training-chart-node') || null,
+      chartDepth: Number(table?.getAttribute('data-training-chart-depth')),
+      chartOpener: table?.getAttribute('data-training-chart-opener') || null,
+      // The pot panel's own tags (ante, and formerly SPR and the ICM tag).
+      tableText: `${clean(document.querySelector('[data-club-arena-street-pot-pill="true"]')?.textContent)}${document.querySelector('[data-training-icm-badge="true"]') ? ' ICM' : ''}`,
+      rangeInputs: Array.from(document.querySelectorAll('input[type="range"]')).length,
+      sizingPresets,
+      heroStackBb: Number.isFinite(heroAttribute) ? heroAttribute : heroFromText,
+      heroStackAttribute: hero?.bb ?? null,
+      heroStackText: hero?.text ?? null,
+      heroStackVisible: hero?.visible ?? false,
+      stacks,
+      viewportWidth: window.innerWidth,
+    };
+  });
+}
+
+/** The graded result as the player sees it. */
+async function readResult(page: Page) {
+  return page.evaluate(() => {
+    const visible = (el: Element | null) => {
+      if (!el) return false;
+      const r = (el as HTMLElement).getBoundingClientRect();
+      const cs = getComputedStyle(el as HTMLElement);
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
+    };
+    const clean = (value: string | null | undefined) => String(value || '').replace(/\s+/g, ' ').trim();
+    const popup = document.querySelector('[data-training-result-popup][data-training-feedback="verdict"]');
+    const label = popup?.getAttribute('aria-label') || '';
+    const text = clean(popup?.textContent);
+    const fromLabel = (label.match(/^(Correct|Incorrect)\b/i) || [])[1];
+    const fromText = (text.match(/\b(Incorrect|Correct)\b/i) || [])[1];
+    const explanations = Array.from((popup || document).querySelectorAll('[data-training-feedback="explanation"]'));
+    const shown = explanations.find((el) => visible(el)) || explanations[0] || null;
+    return {
+      popup: popup?.getAttribute('data-training-result-popup') || null,
+      label,
+      verdict: fromLabel || fromText || '',
+      correctAction: popup?.getAttribute('data-correct-action') || null,
+      selectedAction: popup?.getAttribute('data-selected-action') || null,
+      explanation: clean(shown?.textContent).slice(0, 600),
+      explanationVisible: visible(shown),
+      text: text.slice(0, 300),
+    };
+  });
+}
+
+test.beforeAll(async () => {
+  expect(EXPECTED_SHA, 'TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA must be the full deployed commit SHA').not.toBeNull();
+  const health = await readHealth();
+  expect(health.ok, 'https://smarter.poker/api/health is not healthy').toBe(true);
+  expect(health.sha, `the published deployment is ${health.sha}, not the expected ${EXPECTED_SHA}`).toBe(EXPECTED_SHA);
+});
+
+test.afterAll(async () => {
+  const health = await readHealth();
+  expect(health.sha, `the deployment changed during the run: now ${health.sha}, expected ${EXPECTED_SHA}`).toBe(EXPECTED_SHA);
+});
+
+test('lobby: the push/fold game is labelled Computed Push/Fold and the Question Type filter is offered', async ({ page }, testInfo) => {
+  const guard = await guardPage(page);
+  const receipt: Record<string, unknown> = { check: 'lobby', expectedSha: EXPECTED_SHA, viewport: page.viewportSize() };
+  try {
+    await page.goto('/hub/training', { waitUntil: 'domcontentloaded' });
+    await assertSignedIn(page, '/hub/training');
+
+    const openFilters = page.locator('[data-open-filters-sheet="true"]').first();
+    await expect(openFilters, `the lobby has no Filters button. On screen: ${await describePage(page)}`).toBeVisible({ timeout: 90_000 });
+    await openFilters.scrollIntoViewIfNeeded();
+    await openFilters.click();
+
+    const sheet = page.locator('[data-training-filters-sheet="true"]');
+    await expect(sheet, `the filter sheet did not open. On screen: ${await describePage(page)}`).toBeVisible({ timeout: 30_000 });
+    const legends = (await sheet.locator('legend').allTextContents()).map((text) => text.trim());
+    receipt.filterGroups = legends;
+    expect(legends, `the filter sheet has no "Question Type" group. Groups found: ${legends.join(' | ')}`).toContain('Question Type');
+    const questionType = sheet.locator('fieldset', { has: page.locator('legend', { hasText: /^Question Type$/ }) });
+    const options = (await questionType.locator('button').allTextContents()).map((text) => text.trim());
+    receipt.questionTypeOptions = options;
+    expect(options, `the Question Type filter has no "Computed Push/Fold" option. Options found: ${options.join(' | ')}`).toContain('Computed Push/Fold');
+
+    // Narrow the lobby to that question type (page state only, nothing saved)
+    // so the push/fold game is on screen whatever the default ordering is.
+    const computed = questionType.getByRole('button', { name: 'Computed Push/Fold', exact: true });
+    await computed.scrollIntoViewIfNeeded();
+    await computed.click();
+    await expect(computed).toHaveAttribute('aria-pressed', 'true');
+    await sheet.getByRole('button', { name: /^Show \d+ Games?$/ }).click();
+    await expect(sheet).toBeHidden({ timeout: 15_000 });
+
+    const cards = page.locator('[data-training-game-card]');
+    await expect(cards.first(), `no game card after filtering by Computed Push/Fold. On screen: ${await describePage(page)}`).toBeVisible({ timeout: 30_000 });
+    const cardIds = await cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-training-game-card')));
+    const labels = await page.locator('[data-training-game-card] [data-training-answer-source]').evaluateAll((nodes) => nodes.map((node) => (
+      `${node.closest('[data-training-game-card]')?.getAttribute('data-training-game-card')}: ${node.getAttribute('data-training-answer-source')} "${(node.textContent || '').trim()}"`
+    )));
+    receipt.filteredCards = cardIds;
+    receipt.cardLabels = labels;
+    expect(cardIds, `mtt-001 is not among the Computed Push/Fold games. Cards found: ${cardIds.join(', ')}`).toContain('mtt-001');
+    const label = page.locator('[data-training-game-card="mtt-001"] [data-training-answer-source]').first();
+    await label.scrollIntoViewIfNeeded();
+    await expect(label, `mtt-001 shows no question-type label. Labels found: ${labels.join(' | ')}`).toBeVisible();
+    await expect(label, `Labels found: ${labels.join(' | ')}`).toHaveAttribute('data-training-answer-source', 'computed_charts');
+    await expect(label, `Labels found: ${labels.join(' | ')}`).toHaveText('Computed Push/Fold');
+    const everyLabel = labels.every((entry) => /computed_charts "Computed Push\/Fold"$/.test(entry));
+    expect(everyLabel, `a game in the filtered list is not labelled Computed Push/Fold: ${labels.join(' | ')}`).toBe(true);
+
+    receipt.screenshot = await saveViewport(page, testInfo, 'lobby-computed-pushfold');
+    expect(guard.pageErrors, `uncaught page errors on the lobby. ${context(guard)}`).toEqual([]);
+    expect(guard.spend, `the lobby attempted a diamond spend or claim (blocked). ${context(guard)}`).toEqual([]);
+    expect(guard.outsideWrites, `the lobby attempted a write outside training play (blocked). ${context(guard)}`).toEqual([]);
+    receipt.passed = true;
+  } finally {
+    writeReceipt('lobby', { ...receipt, requests: JSON.parse(context(guard)), telemetryBlocked: guard.telemetry, sessionRefreshes: guard.sessionRefreshes });
+  }
+});
+
+for (const game of PUSHFOLD_GAMES) {
+  test(`${game.gameId}: the first question is a two-answer push/fold decision and it is graded with an explanation`, async ({ page }, testInfo) => {
+    const guard = await guardPage(page);
+    const arenaPath = `/hub/training/arena/${game.gameId}`;
+    const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
+    try {
+      await page.goto(arenaPath, { waitUntil: 'domcontentloaded' });
+      await assertSignedIn(page, arenaPath);
+
+      // The arena either shows an intro with a start button or goes straight
+      // to the first question (it did on 2026-11-30). Take whichever comes.
+      const start = page.locator('.sp-arena-lobby__start');
+      const table = page.locator('[data-training-ui="club-arena-table"]');
+      await expect(start.or(table).first(), `neither the arena intro nor a question appeared. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 90_000 });
+      const introShown = !(await table.isVisible().catch(() => false)) && await start.isVisible().catch(() => false);
+      receipt.introShown = introShown;
+      if (introShown) {
+        // The intro names where this game's answers come from.
+        const answerSource = page.locator('.sp-arena-lobby__heading [data-training-answer-source]').first();
+        await expect(answerSource, `the arena intro shows no question-type label. On screen: ${await describePage(page)}`)
+          .toHaveAttribute('data-training-answer-source', 'computed_charts', { timeout: 30_000 });
+        await expect(answerSource).toHaveText('Computed Push/Fold');
+        await expect(start, `the start button never became ready. On screen: ${await describePage(page)}`).toBeEnabled({ timeout: 90_000 });
+        const startText = ((await start.textContent()) || '').replace(/\s+/g, ' ').trim();
+        receipt.startButton = startText;
+        expect(startText, `the game failed to load its questions: the start button reads "${startText}". ${context(guard)}`).not.toMatch(/retry|try again/i);
+        await start.click();
+      }
+
+      await expect(table, `the table did not appear after starting. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 90_000 });
+      const answers = page.locator('.sp-club-gto-actions [data-action]');
+      await expect(answers.first(), `the table shows no answer buttons. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 60_000 });
+      await expect(table, `the table is not waiting for an answer. On screen: ${await describePage(page)}`).toHaveAttribute('data-training-visual-state', 'action', { timeout: 30_000 });
+      // Let the deal-in settle so the screenshot and the read see the same table.
+      await page.waitForTimeout(1_500);
+
+      const question = await readQuestion(page);
+      receipt.question = question;
+      receipt.questionScreenshot = await saveViewport(page, testInfo, `${game.gameId}-question`);
+      expect(question.viewportWidth, 'the suite must run at a 375px-wide phone viewport').toBe(375);
+      expect(question.gameId, `the table is for ${question.gameId}, not ${game.gameId}`).toBe(game.gameId);
+      const questionProblems = [...pushfoldQuestionProblems(question, game), ...pushfoldTableProblems(question, game)];
+      expect(questionProblems, `${game.gameId} question. Found: ${JSON.stringify(question)}`).toEqual([]);
+
+      // Answer it. Fold (labelled No when the question is "Should you call?")
+      // is always one of the two answers and puts no chips in.
+      const foldIndex = question.actions.findIndex((action) => pushfoldAnswerKind(action.action, action.label) === 'fold');
+      expect(foldIndex, `no fold answer to click. Found: ${JSON.stringify(question.actions)}`).toBeGreaterThanOrEqual(0);
+      const fold = answers.nth(foldIndex);
+      await expect(fold, `the fold answer is not enabled. Found: ${JSON.stringify(question.actions)}`).toBeEnabled({ timeout: 15_000 });
+      await fold.click();
+
+      const result = page.locator('[data-training-result-popup][data-training-feedback="verdict"]').first();
+      const saveError = page.locator('[data-testid="training-answer-save-error"], [data-testid="training-transition-error"]').first();
+      await expect(result.or(saveError).first(), `no result appeared after answering. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 90_000 });
+      if (await saveError.isVisible().catch(() => false)) {
+        const errorText = ((await saveError.textContent()) || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+        receipt.saveError = errorText;
+        throw new Error(`${game.gameId}: the answer was not graded, the page shows "${errorText}". Requests: ${context(guard)}`);
+      }
+      // The explanation is filled in with the verdict; allow it a moment.
+      await expect.poll(async () => (await readResult(page)).explanation.length, {
+        timeout: 30_000,
+        message: `${game.gameId}: the result shows no explanation text`,
+      }).toBeGreaterThanOrEqual(20).catch(() => {});
+      await page.waitForTimeout(800);
+      const graded = await readResult(page);
+      receipt.result = graded;
+      receipt.resultScreenshot = await saveViewport(page, testInfo, `${game.gameId}-result`);
+      const resultProblems = pushfoldResultProblems(graded);
+      expect(resultProblems, `${game.gameId} result. Found: ${JSON.stringify(graded)} On screen: ${await describePage(page)}`).toEqual([]);
+      expect(String(graded.selectedAction || ''), `the result is for a different answer than the fold that was clicked: ${JSON.stringify(graded)}`).toMatch(/^(?:f|fold)$/i);
+
+      // Still no sizing controls once the answer is graded.
+      const after = await readQuestion(page);
+      expect(after.rangeInputs, 'a slider appeared with the result').toBe(0);
+      expect(after.sizingPresets, 'a sizing preset row appeared with the result').toEqual([]);
+
+      expect(guard.pageErrors, `uncaught page errors in ${game.gameId}. ${context(guard)}`).toEqual([]);
+      expect(guard.spend, `${game.gameId} attempted a diamond spend or claim (blocked). ${context(guard)}`).toEqual([]);
+      expect(guard.outsideWrites, `${game.gameId} attempted a write outside training play (blocked). ${context(guard)}`).toEqual([]);
+      receipt.passed = true;
+    } finally {
+      writeReceipt(game.gameId, { ...receipt, requests: JSON.parse(context(guard)), telemetryBlocked: guard.telemetry, sessionRefreshes: guard.sessionRefreshes });
+    }
+  });
+}

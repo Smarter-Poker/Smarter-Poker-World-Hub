@@ -1,7 +1,4 @@
-import { useId } from 'react';
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -14,7 +11,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { chartTicks } from '../../lib/bankroll/analyticsView.mjs';
+import { chartTicks, moneyChartTicks } from '../../lib/bankroll/analyticsView.mjs';
+import { formatCurrencyCompact } from '../../lib/bankroll/currencyUtils';
+import BankrollLinePlot from './BankrollLinePlot';
 import { money, periodDate } from './analyticsDisplay';
 import styles from './BankrollAnalytics.module.css';
 
@@ -22,8 +21,12 @@ const tick = { fill: '#b8cde1', fontSize: 12 };
 const stripe = '#304960';
 const labels = { cumulative: 'Running Net', cents: 'Net Result', count: 'Sessions' };
 
-export default function BankrollPlot({ mode, model, bins, displayEUR }) {
-  const gradient = 'bankroll-' + useId().replace(/:/g, '');
+export default function BankrollPlot({ mode, model, bins, displayEUR, lineAxis = 'date' }) {
+  if (mode === 'line') return <BankrollLinePlot model={model} axis={lineAxis} displayEUR={displayEUR} />;
+  return <ColumnPlot mode={mode} model={model} bins={bins} displayEUR={displayEUR} />;
+}
+
+function ColumnPlot({ mode, model, bins, displayEUR }) {
   const fmt = (value) => money(Number(value), displayEUR, true);
   const monthly = model.period === 'Month';
   const isDistribution = mode === 'histogram';
@@ -88,10 +91,10 @@ export default function BankrollPlot({ mode, model, bins, displayEUR }) {
         </div>
       </div>
     );
-  const isLine = mode === 'line';
-  const Chart = isLine ? AreaChart : BarChart;
   const rows = isDistribution ? bins : model.series;
-  const yFormat = (value) => (isDistribution ? String(value) : money(value, displayEUR, false, true));
+  // The money axis is labelled by currencyUtils, on a ruler that is round in
+  // the displayed currency (moneyChartTicks); counts stay plain integers.
+  const yFormat = (value) => (isDistribution ? String(value) : formatCurrencyCompact(Number(value) / 100, displayEUR));
   let minimum = 0;
   let maximum = 0;
   for (const row of rows) {
@@ -106,28 +109,22 @@ export default function BankrollPlot({ mode, model, bins, displayEUR }) {
       maximum = Math.max(positive, maximum);
       minimum = Math.min(negative, minimum);
     } else {
-      const amount = row[isLine ? 'cumulative' : isDistribution ? 'count' : 'cents'];
+      const amount = row[isDistribution ? 'count' : 'cents'];
       minimum = Math.min(minimum, amount);
       maximum = Math.max(maximum, amount);
     }
   }
-  const ticks = chartTicks(minimum, maximum);
+  const ticks = isDistribution ? chartTicks(minimum, maximum) : moneyChartTicks(minimum, maximum, displayEUR);
   const xFormatter = (v) => (isDistribution ? money(v, displayEUR, false, true) : dateLabel(v));
   return (
     <div className={styles.plot}>
       <ResponsiveContainer width="100%" height="100%">
-        <Chart
+        <BarChart
           data={rows}
           margin={{ top: 12, bottom: 2, left: 0, right: 14 }}
           stackOffset={mode === 'stacked' ? 'sign' : undefined}
           accessibilityLayer
         >
-          <defs>
-            <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#36baff" stopOpacity=".55" />
-              <stop offset="100%" stopColor="#085bb4" stopOpacity=".04" />
-            </linearGradient>
-          </defs>
           <CartesianGrid vertical={false} stroke={stripe} strokeDasharray="3 5" />
           <XAxis
             dataKey={isDistribution ? 'low' : 'date'}
@@ -153,21 +150,9 @@ export default function BankrollPlot({ mode, model, bins, displayEUR }) {
           />
           <Tooltip
             content={tip}
-            cursor={isLine ? { stroke: '#8edcff', strokeDasharray: '4 4' } : { fill: '#72aef318' }}
+            cursor={{ fill: '#72aef318' }}
           />
           {!isDistribution && <ReferenceLine y={0} stroke="#8aacc7" strokeWidth={1} />}
-          {isLine && (
-            <Area
-              type="linear"
-              dataKey="cumulative"
-              stroke="#68d6ff"
-              strokeWidth={3}
-              fill={'url(#' + gradient + ')'}
-              isAnimationActive={false}
-              dot={rows.length === 1 ? { r: 4 } : false}
-              activeDot={{ r: 4, fill: '#dbf6ff' }}
-            />
-          )}
           {mode === 'bar' && (
             <Bar dataKey="cents" maxBarSize={34} isAnimationActive={false}>
               {rows.map((row) => (
@@ -190,7 +175,7 @@ export default function BankrollPlot({ mode, model, bins, displayEUR }) {
           {isDistribution && (
             <Bar dataKey="count" fill="#4ea9f5" maxBarSize={52} isAnimationActive={false} />
           )}
-        </Chart>
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );

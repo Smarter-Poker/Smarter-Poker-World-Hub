@@ -43,14 +43,14 @@ export default function IsoRaiseStrategy() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
           <span style={{ fontSize: 14, fontWeight: 800, color: spot.color }}>{spot.limpers}</span>
           <span style={{ fontSize: 13, fontWeight: 700, color: '#86daff' }}>{spot.sizing}</span>
         </div>
         <div style={{ background: `${spot.color}08`, borderRadius: 8, padding: 10, marginBottom: 8, borderLeft: `3px solid ${spot.color}` }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: spot.color }}>Range</div>
-          <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'monospace' }}>{spot.range}</div>
+          <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{spot.range}</div>
         </div>
         <p style={{ fontSize: 12, color: '#cbd5e1' }}>{spot.reason}</p>
       </motion.div>

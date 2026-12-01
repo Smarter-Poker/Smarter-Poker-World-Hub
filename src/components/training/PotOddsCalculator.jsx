@@ -62,7 +62,7 @@ export default function PotOddsCalculator() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Pot Odds Calculator</h3>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>Calculate Pot Odds, Implied Odds, And Required Equity To Call</div>
@@ -88,7 +88,7 @@ export default function PotOddsCalculator() {
               <span style={{ color: '#86daff', fontSize: 12, fontWeight: 800 }}>{potSize}</span>
             </div>
             <input type="range" min={10} max={500} value={potSize} onChange={e => setPotSize(Number(e.target.value))}
-              style={{ width: '100%', accentColor: '#f59e0b', height: 4, cursor: 'pointer' }} />
+              style={{ width: '100%', accentColor: '#38bdf8', height: 4, cursor: 'pointer' }} />
           </div>
           <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 8, padding: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -107,7 +107,7 @@ export default function PotOddsCalculator() {
             <span style={{ color: '#86daff', fontSize: 12, fontWeight: 800 }}>+{impliedExtra}</span>
           </div>
           <input type="range" min={0} max={500} value={impliedExtra} onChange={e => setImpliedExtra(Number(e.target.value))}
-            style={{ width: '100%', accentColor: '#a78bfa', height: 4, cursor: 'pointer' }} />
+            style={{ width: '100%', accentColor: '#60a5fa', height: 4, cursor: 'pointer' }} />
         </div>
 
         {/* Results */}
@@ -171,7 +171,7 @@ export default function PotOddsCalculator() {
                 }}>
                   <span style={{
                     width: 8, height: 8, borderRadius: '50%',
-                    background: profitable ? '#22c55e' : withImplied ? '#f59e0b' : '#ef4444',
+                    background: profitable ? '#22c55e' : withImplied ? '#38bdf8' : '#ef4444',
                     flexShrink: 0,
                   }} />
                   <span style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 600, flex: 1 }}>{draw.name}</span>
@@ -181,7 +181,7 @@ export default function PotOddsCalculator() {
                   </span>
                   <span style={{
                     padding: '1px 5px', borderRadius: 3, fontSize: 12, fontWeight: 700,
-                    background: profitable ? 'rgba(34,197,94,0.1)' : withImplied ? 'rgba(245,158,11,0.1)' : 'rgba(239,68,68,0.1)',
+                    background: profitable ? 'rgba(34,197,94,0.1)' : withImplied ? 'rgba(56, 189, 248,0.1)' : 'rgba(239,68,68,0.1)',
                     color: profitable ? '#22c55e' : withImplied ? '#86daff' : '#ef4444',
                   }}>
                     {profitable ? 'CALL' : withImplied ? 'IMPLIED' : 'FOLD'}
@@ -196,7 +196,7 @@ export default function PotOddsCalculator() {
               <span style={{ color: '#94a3b8', fontSize: 12 }}>Profitable Call</span>
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-              <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#f59e0b' }} />
+              <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#38bdf8' }} />
               <span style={{ color: '#94a3b8', fontSize: 12 }}>Needs Implied Odds</span>
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
@@ -209,7 +209,7 @@ export default function PotOddsCalculator() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Pot Odds Calculator</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

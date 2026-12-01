@@ -28,8 +28,8 @@ import {
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const POSITION_COLORS = [
-    '#3b82f6', '#22c55e', '#f59e0b', '#ef4444',
-    '#a855f7', '#06b6d4', '#f97316', '#ec4899', '#84cc16',
+    '#3b82f6', '#22c55e', '#38bdf8', '#ef4444',
+    '#60a5fa', '#06b6d4', '#38bdf8', '#1d8fe0', '#84cc16',
 ];
 
 // ●● Stack Input Row ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -57,7 +57,7 @@ const StackInput = memo(({ index, stack, onUpdate, icmEquity, isHero, color }) =
                 width: 70, padding: '4px 6px', fontSize: 12,
                 background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(100,116,139,0.2)',
                 borderRadius: 4, color: '#e2e8f0', outline: 'none', textAlign: 'right',
-                fontFamily: "'Fira Code', monospace",
+                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
             }}
         />
         <div style={{ fontSize: 12, color: '#64748b', width: 20 }}>BB</div>
@@ -71,7 +71,7 @@ const StackInput = memo(({ index, stack, onUpdate, icmEquity, isHero, color }) =
         </div>
         <div style={{
             width: 50, fontSize: 12, fontWeight: 700, textAlign: 'right',
-            color: '#e2e8f0', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+            color: '#e2e8f0', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
         }}>
             {(icmEquity * 100).toFixed(1)}%
         </div>
@@ -123,7 +123,7 @@ const PushFoldGrid = memo(({ pushRange, callRange, mode = 'push' }) => {
 // ●● Pressure Gauge ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 const PressureGauge = memo(({ pressure, bubbleFactor, riskPremium }) => {
-    const gaugeColor = pressure >= 0.7 ? '#ef4444' : pressure >= 0.4 ? '#f59e0b' : '#22c55e';
+    const gaugeColor = pressure >= 0.7 ? '#ef4444' : pressure >= 0.4 ? '#38bdf8' : '#22c55e';
     const angle = -90 + pressure * 180; // -90 to 90 degrees
 
     return (
@@ -149,20 +149,20 @@ const PressureGauge = memo(({ pressure, bubbleFactor, riskPremium }) => {
                 {/* Labels */}
                 <text x="10" y="68" fontSize='12px' fill="#64748b" textAnchor="start">Low</text>
                 <text x="110" y="68" fontSize='12px' fill="#64748b" textAnchor="end">High</text>
-                <text x="60" y="55" fontSize="14" fill={gaugeColor} fontWeight="bold" textAnchor="middle" style={{ fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                <text x="60" y="55" fontSize="14" fill={gaugeColor} fontWeight="bold" textAnchor="middle" style={{ fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                     {(pressure * 100).toFixed(0)}
                 </text>
             </svg>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 4 }}>
                 <div>
                     <div style={{ fontSize: 12, color: '#64748b' }}>Bubble Factor</div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         {bubbleFactor.toFixed(2)}x
                     </div>
                 </div>
                 <div>
                     <div style={{ fontSize: 12, color: '#64748b' }}>Risk Premium</div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         {(riskPremium * 100).toFixed(1)}%
                     </div>
                 </div>
@@ -229,7 +229,7 @@ export default function ICMTournamentPanel() {
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>
@@ -399,7 +399,7 @@ export default function ICMTournamentPanel() {
                             <div style={{
                                 fontSize: 14, fontWeight: 700,
                                 color: rangeMode === 'push' ? '#22c55e' : '#3b82f6',
-                                fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                                fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                             }}>
                                 {(rangeMode === 'push' ? pushRange : callRange).handCount}
                             </div>
@@ -409,7 +409,7 @@ export default function ICMTournamentPanel() {
                             <div style={{
                                 fontSize: 14, fontWeight: 700,
                                 color: rangeMode === 'push' ? '#22c55e' : '#3b82f6',
-                                fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                                fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                             }}>
                                 {(rangeMode === 'push' ? pushRange : callRange).percentage.toFixed(1)}%
                             </div>
@@ -418,7 +418,7 @@ export default function ICMTournamentPanel() {
                             <div style={{ fontSize: 12, color: '#64748b' }}>Hero Stack</div>
                             <div style={{
                                 fontSize: 14, fontWeight: 700, color: '#86daff',
-                                fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                                fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                             }}>
                                 {activeStacks[heroIdx]}BB
                             </div>

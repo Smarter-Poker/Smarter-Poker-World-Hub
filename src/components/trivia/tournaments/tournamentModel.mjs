@@ -100,7 +100,13 @@ const ERROR_COPY = Object.freeze({
     no_live_seat: 'Your Next Tournament Seat Is Not Open Yet.',
     registration_closed: 'Registration Has Closed For This Tournament.',
     registration_not_open: 'Registration Is Not Open Yet.',
-    tournament_full: 'The Human Field Is Full.',
+    tournament_full: 'The Field Is Full For This Tournament.',
+    retryable_conflict: 'The Tournament Desk Was Busy. Try Again In A Moment.',
+    settlement_not_open: 'Entry Is Not Open For This Tournament Right Now.',
+    participant_already_entered: 'You Are Already Entered In This Tournament.',
+    wallet_refused: 'Your Diamond Wallet Could Not Pay This Entry.',
+    wallet_not_found: 'Your Diamond Wallet Could Not Be Found.',
+    reference_already_used_outside_ledger: 'This Entry Request Was Already Used. Refresh And Try Again.',
     round_not_open: 'Your Round Is Not Open Yet.',
     round_deadline_passed: 'The Server Round Deadline Has Passed.',
     position_out_of_order: 'The Previous Question Must Close Before The Next One Opens.',
@@ -140,6 +146,7 @@ export function tournamentErrorMessage(code) {
 
 const RETRYABLE_ENTRY_ERRORS = new Set([
     'internal_error',
+    'retryable_conflict',
     'rate_limited',
     'offline',
     'ledger_refused',
@@ -231,6 +238,33 @@ export function firstOpenQuestion(session) {
         && typeof question?.question === 'string'
         && Array.isArray(question?.options)
     )) || null;
+}
+
+/**
+ * True when the page should start the player's round questions by itself:
+ * the server says the round is open for this seat, nothing is in flight, no
+ * session is loaded yet and the player can see the page. Opening is the
+ * server's idempotent 'open' action, so a repeat never charges or restarts.
+ */
+export function shouldAutoOpenRound({ current, session, pending, pageVisible = true } = {}) {
+    if (!current?.matchupId || current.phase !== 'playing') return false;
+    if (session || pending || !pageVisible) return false;
+    const seatState = String(current?.seat?.state || '').toLowerCase();
+    if (['finished', 'no_show', 'bye'].includes(seatState)) return false;
+    return true;
+}
+
+/**
+ * Milliseconds to wait before re-reading the run so play begins at the
+ * server's round opening (plus a small margin), or null when there is
+ * nothing to wait for. Capped so a wrong clock never parks the page.
+ */
+export function msUntilRoundOpens(opensAt, nowMs, { marginMs = 400, maxMs = 120_000 } = {}) {
+    const target = asTime(opensAt);
+    if (target === null || !Number.isFinite(nowMs)) return null;
+    const wait = target - nowMs + marginMs;
+    if (wait <= 0) return 0;
+    return Math.min(wait, maxMs);
 }
 
 export function nextLockedPosition(session) {
@@ -699,4 +733,68 @@ export function buildNextWeekFreerollDraft(night) {
         entryFee: 0,
         questionCount,
     };
+}
+
+const TOURNAMENT_IMMINENT_START_WINDOW_MS = 180_000;
+
+/**
+ * Base poll interval for the Nightly Trivia Tournament console.
+ * Transitions to 3s polling during the final 3 minutes before 8 PM CT start
+ * (and while waiting for the PostgreSQL scheduler to flip registration -> live)
+ * so registered players enter Round 1 immediately at lock.
+ */
+export function tournamentPollDelay({
+    state = null,
+    activeRun = false,
+    startsAt = null,
+    nowMs = Date.now(),
+} = {}) {
+    if (activeRun) return 3_000;
+    const normalized = String(state || '').toLowerCase();
+    if (['held', 'live', 'settling'].includes(normalized)) return 5_000;
+    if (normalized === 'registration' && startsAt) {
+        const startMs = asTime(startsAt);
+        if (startMs !== null && Number.isFinite(nowMs) && (startMs - nowMs) <= TOURNAMENT_IMMINENT_START_WINDOW_MS) {
+            return 3_000;
+        }
+    }
+    return 45_000;
+}
+
+/**
+ * Safety-net poll interval when Supabase Realtime is connected.
+ * Because tournament start and round transitions are executed inside PostgreSQL
+ * by the fenced scheduler worker, polling must stay brisk near start time and
+ * while rounds are live instead of backing off to 135 seconds.
+ */
+export function tournamentConnectedPollDelay({
+    state = null,
+    activeRun = false,
+    startsAt = null,
+    nowMs = Date.now(),
+} = {}) {
+    const base = tournamentPollDelay({ state, activeRun, startsAt, nowMs });
+    if (activeRun) return 4_000;
+    const normalized = String(state || '').toLowerCase();
+    if (normalized === 'registration' && base <= 3_000) return 4_000;
+    if (['held', 'live', 'settling'].includes(normalized)) return 8_000;
+    return Math.max(base * 2, 15_000);
+}
+
+/**
+ * Formats the Smarter Horse count in the Event Ledger.
+ * Before start time, horses ramp toward `horseTarget` while leaving open seats
+ * for humans (`entered / target`). Once full-bracket fill admits horses past
+ * `horseTarget` (or once registration closes), displays the exact entered count
+ * so the UI never prints an overflow ratio like `256 / 97`.
+ */
+export function formatTournamentHorseCount(tournament) {
+    const entered = Math.max(0, Number(tournament?.horsesEntered) || 0);
+    const target = Math.max(0, Number(tournament?.horseTarget) || 0);
+    const state = String(tournament?.state || '').toLowerCase();
+    const isPreStart = state === 'registration' || state === 'scheduled' || state === 'upcoming';
+    if (isPreStart && target > 0 && entered <= target) {
+        return `${exactDiamonds(entered)} / ${exactDiamonds(target)}`;
+    }
+    return exactDiamonds(entered);
 }

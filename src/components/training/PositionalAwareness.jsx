@@ -56,12 +56,12 @@ export default function PositionalAwareness() {
       </div>
 
       <motion.div key={posIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 16, fontWeight: 800, color: pos.color }}>{pos.pos}</div>
           <div style={{ fontSize: 12, color: '#64748b' }}>{pos.seats}</div>
         </div>
-        <div style={{ background: `${pos.color}08`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'monospace' }}>
+        <div style={{ background: `${pos.color}08`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Open Range</div>
           <div style={{ fontSize: 12, color: pos.color }}>{pos.openRange}</div>
         </div>
@@ -74,7 +74,7 @@ export default function PositionalAwareness() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444' }}>Disadvantage</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{pos.disadvantage}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+          <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Key Tip</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{pos.keyTip}</div>
           </div>

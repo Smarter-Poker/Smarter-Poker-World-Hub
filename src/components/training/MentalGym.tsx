@@ -269,11 +269,11 @@ const MentalGym: React.FC<MentalGymProps> = ({
                                     ...styles.emotionalTag,
                                     background: choice.emotionalType === 'rational' ? 'rgba(0, 255, 136, 0.2)' :
                                         choice.emotionalType === 'impulsive' ? 'rgba(255, 68, 68, 0.2)' :
-                                            choice.emotionalType === 'aggressive' ? 'rgba(255, 170, 0, 0.2)' :
+                                            choice.emotionalType === 'aggressive' ? 'rgba(56, 189, 248, 0.2)' :
                                                 'rgba(100, 100, 100, 0.2)',
                                     color: choice.emotionalType === 'rational' ? '#00ff88' :
                                         choice.emotionalType === 'impulsive' ? '#ff4444' :
-                                            choice.emotionalType === 'aggressive' ? '#ffaa00' :
+                                            choice.emotionalType === 'aggressive' ? '#38bdf8' :
                                                 '#888',
                                 }}>
                                     {choice.emotionalType}
@@ -350,7 +350,7 @@ const styles: Record<string, React.CSSProperties> = {
         alignItems: 'center',
         gap: 8,
         padding: '10px 20px',
-        borderRadius: 24,
+        borderRadius: 0,
         fontSize: 14,
         fontWeight: 700,
         color: '#fff',
@@ -362,7 +362,7 @@ const styles: Record<string, React.CSSProperties> = {
         maxWidth: 600,
         padding: 32,
         background: 'rgba(255, 255, 255, 0.05)',
-        borderRadius: 16,
+        borderRadius: 0,
         border: '1px solid rgba(255, 255, 255, 0.1)',
         marginBottom: 24,
     },
@@ -430,7 +430,7 @@ const styles: Record<string, React.CSSProperties> = {
         padding: 16,
         background: 'rgba(255, 255, 255, 0.08)',
         border: '1px solid rgba(255, 255, 255, 0.15)',
-        borderRadius: 12,
+        borderRadius: 0,
         textAlign: 'left',
         transition: 'all 0.2s ease',
     },
@@ -474,7 +474,7 @@ const styles: Record<string, React.CSSProperties> = {
         maxWidth: 500,
         padding: 40,
         background: 'linear-gradient(135deg, #1a1a2e, #0d0d1a)',
-        borderRadius: 20,
+        borderRadius: 0,
         border: '2px solid',
         textAlign: 'center',
     },
@@ -486,9 +486,9 @@ const styles: Record<string, React.CSSProperties> = {
     },
     lessonBox: {
         padding: 16,
-        background: 'rgba(255, 215, 0, 0.1)',
-        borderRadius: 12,
-        border: '1px solid rgba(255, 215, 0, 0.3)',
+        background: 'rgba(134, 218, 255, 0.1)',
+        borderRadius: 0,
+        border: '1px solid rgba(134, 218, 255, 0.3)',
         fontSize: 14,
         color: '#86daff',
         fontStyle: 'italic',

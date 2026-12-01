@@ -134,7 +134,7 @@ export const LANDING_GUIDES = [
     id: 'research',
     name: 'Original Poker Research',
     href: '/research',
-    summary: 'First-Party Empirical Benchmarks On US Live Poker Room Rake, Tournament Buy-In Indexes, Population Leaks And Club Economics.',
+    summary: 'Exact Poker Math, US Poker Tax Rules, A Dated Tournament Buy-In Index, And Guides To Rake, Leaks And Club Economics.',
   },
   {
     id: 'tools-hub',
@@ -152,7 +152,7 @@ export const LANDING_GUIDES = [
     id: 'poker-tours',
     name: 'Traveling Poker Tours & Circuits',
     href: '/hub/poker-tours',
-    summary: 'Track Every Major Traveling Poker Tour Stop, Circuit Schedule, And Championship Main Event Across Verified US Card Rooms.',
+    summary: 'Track Every Major Traveling Poker Tour Stop, Circuit Schedule, And Championship Main Event Across US Card Rooms.',
   },
   {
     id: 'events-calendar',
@@ -250,7 +250,7 @@ export default function LandingProductSummary() {
         Smarter Poker Is A Free Online Poker Platform From Smarter Software Inc. That Combines GTO Training,
         Private Poker Clubs, A Live Poker Room Directory, Bankroll Tracking And Community Features In One
         World Hub. There Is No Real-Money Gambling: Club Chips Are Play Credits With No Cash Value, And
-        Diamonds Are A Promotional Rewards Currency.
+        Diamonds Are Play-Money Virtual Currency With No Cash Value.
       </p>
       <div style={styles.grid}>
         {LANDING_PRODUCTS.map((product) => (
@@ -357,13 +357,13 @@ const styles = {
   },
   grid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
     gap: 16,
   },
   card: {
-    background: 'rgba(255, 255, 255, 0.04)',
-    border: '1px solid rgba(0, 198, 255, 0.18)',
-    borderRadius: 12,
+    background: '#0d1f33',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '18px 18px 16px',
   },
   h2: {

@@ -1,0 +1,226 @@
+/**
+ * Request guard for the training-pushfold-live production suite.
+ *
+ * The suite signs in as the platform service account, opens the Training
+ * lobby and answers ONE question in each of two push/fold games on
+ * https://smarter.poker. Answering a training question writes ordinary
+ * training progress for that account, and that is all it may write. Every
+ * request is classified before it leaves the browser:
+ *
+ *   read          - GET / HEAD / OPTIONS and the reviewed read-only POSTs and
+ *                   RPCs of the bankroll-live guard. Continued.
+ *   session       - the Supabase refresh-token grant. Continued.
+ *   training-play - a non-GET to one of the Training arena's own play routes
+ *                   (listed below; read from the arena's fetch calls).
+ *                   Continued and listed in the receipt.
+ *   spend         - any non-GET whose path names diamonds, a purchase, a
+ *                   store, a gift, a bonus claim or a streak. ABORTED, and
+ *                   the run fails: this suite never spends or claims anything.
+ *   outside-write - any other non-GET to Supabase REST / RPC / Storage /
+ *                   Functions / Auth or to this site's /api/. ABORTED, and the
+ *                   run fails with the method and path: the suite touches
+ *                   nothing but training play.
+ *   shell         - a write the global signed-in shell makes on every page
+ *                   (presence, profile ensure, rewards evaluation). ABORTED,
+ *                   counted, and does not fail the run.
+ *   telemetry     - any other non-GET (analytics beacons). ABORTED, counted.
+ *
+ * Plain .mjs so __tests__/training-pushfold-live-suite.test.mjs can test it.
+ */
+import {
+  APP_ORIGIN,
+  classifyRequest as classifyReadOnlyRequest,
+  describeRequest,
+  normaliseSha,
+} from './bankrollLiveGuard.mjs';
+
+export { APP_ORIGIN, describeRequest, normaliseSha };
+
+// The non-GET routes the arena itself calls while a question is dealt and
+// answered (GodModeArena.jsx and its trainer hook, read 2026-11-29).
+export const TRAINING_PLAY_WRITES = Object.freeze([
+  '/api/training/get-question',
+  '/api/training/record-question',
+  '/api/training/reissue-questions',
+  '/api/training/next-street',
+  '/api/training/save-progress',
+  '/api/training/save-session',
+]);
+
+const SPEND_PATH = /diamond|purchase|checkout|stripe|payment|store|marketplace|unlock|redeem|gift|tip|boost|bonus|streak|freeze|wager|buy/i;
+
+// What each game must deal. mtt-001 is the nine-handed push/fold game,
+// spins-004 the three-handed one. `tableChip` is what the table-size chip
+// above the felt must say.
+export const PUSHFOLD_GAMES = Object.freeze([
+  Object.freeze({ gameId: 'mtt-001', minStackBb: 8, maxStackBb: 13, playerCount: 9, tableChip: '9-Max' }),
+  Object.freeze({ gameId: 'spins-004', minStackBb: 6, maxStackBb: 12, playerCount: 3, tableChip: '3-Max' }),
+]);
+
+const PROMPT_SEATS = Object.freeze([
+  ['under the gun', 'UTG'], ['utg+1', 'UTG+1'], ['mp+1', 'MP+1'], ['middle position', 'MP'],
+  ['hijack', 'HJ'], ['cutoff', 'CO'], ['small blind', 'SB'], ['button', 'BTN'], ['utg', 'UTG'],
+]);
+
+/** The seat the prompt says moved all-in, or '' when it names none. */
+export function promptOpenerSeat(prompt) {
+  const sentences = String(prompt || '').toLowerCase().split(/(?<=[.?!])\s+/);
+  const sentence = sentences.find((part) => /all[- ]?in/.test(part)) || '';
+  const lead = sentence.split(/all[- ]?in/)[0];
+  for (const [words, seat] of PROMPT_SEATS) {
+    if (lead.includes(words)) return seat;
+  }
+  return '';
+}
+
+/** The stack depth the prompt (or, failing that, the subtitle) states, in BB. */
+export function promptDepthBb(prompt, subtitle = '') {
+  const text = String(prompt || '');
+  const stated = text.match(/(\d+(?:\.\d+)?)\s*BB\s+(?:stacks|effective)/i)
+    || text.match(/(?:with|at)\s+(\d+(?:\.\d+)?)\s*BB/i);
+  if (stated) return { depth: Number(stated[1]), source: 'prompt' };
+  const fromSubtitle = String(subtitle || '').match(/(?:^|[•·\-])\s*(\d+(?:\.\d+)?)\s*BB\b/i);
+  if (fromSubtitle) return { depth: Number(fromSubtitle[1]), source: 'subtitle' };
+  return { depth: NaN, source: 'none' };
+}
+
+/**
+ * Judge the TABLE a push/fold question is drawn on: the right table size,
+ * every seat on the chart depth, the all-in seat the prompt names, a pot that
+ * holds the all-in, and no ICM tag. `facts` is what the spec read off the page.
+ */
+export function pushfoldTableProblems(facts, game) {
+  const problems = [];
+  const chip = String(facts?.tableChip || '');
+  if (!chip.includes(game.tableChip)) problems.push(`expected the table chip to say ${game.tableChip}, found "${chip}"`);
+  if (/heads[- ]?up/i.test(chip)) problems.push(`the table chip says heads-up for a ${game.playerCount}-handed game: "${chip}"`);
+  const seats = Array.isArray(facts?.seats) ? facts.seats : [];
+  if (seats.length !== game.playerCount) {
+    problems.push(`expected ${game.playerCount} seats on the felt, found ${seats.length}: ${seats.map((seat) => seat.position).join(', ')}`);
+  }
+  const { depth, source } = promptDepthBb(facts?.prompt, facts?.subtitle);
+  if (!Number.isFinite(depth)) {
+    problems.push(`neither the prompt nor the subtitle states the stack depth (prompt "${String(facts?.prompt || '').slice(0, 160)}", subtitle "${facts?.subtitle || ''}")`);
+    return problems;
+  }
+  if (source !== 'prompt') problems.push(`the prompt does not state the stack depth (it was read from the ${source}): "${String(facts?.prompt || '').slice(0, 160)}"`);
+  if (Number(facts?.chartDepth) !== depth) problems.push(`the table is drawn for ${facts?.chartDepth} BB but the prompt says ${depth} BB`);
+  // Every plate shows what the seat started the hand with: the chart depth.
+  const wrongStacks = seats.filter((seat) => Number(seat.stackBb) !== depth);
+  if (wrongStacks.length > 0) {
+    problems.push(`every seat must show ${depth} BB, found: ${wrongStacks.map((seat) => `${seat.position} ${seat.stackBb} BB`).join(', ')}`);
+  }
+  const actions = (Array.isArray(facts?.actions) ? facts.actions : []).filter((action) => action?.visible !== false);
+  const facingJam = actions.some((action) => pushfoldAnswerKind(action?.action, action?.label) === 'call');
+  const allInSeats = seats.filter((seat) => /all[- ]?in/i.test(String(seat.actionText || '')));
+  const pot = Number(facts?.pot);
+  if (facingJam) {
+    const named = promptOpenerSeat(facts?.prompt);
+    if (!named) problems.push(`the prompt does not say who moved all-in: "${String(facts?.prompt || '').slice(0, 160)}"`);
+    if (allInSeats.length !== 1) {
+      problems.push(`expected exactly one all-in seat, found ${allInSeats.length}: ${allInSeats.map((seat) => `${seat.position} "${seat.actionText}"`).join(', ') || 'none'}`);
+    } else {
+      const jammer = allInSeats[0];
+      if (named && jammer.position !== named) problems.push(`the prompt says ${named} moved all-in but the felt shows ${jammer.position} all-in`);
+      if (!new RegExp(`all[- ]?in\\s+${String(depth).replace('.', '\\.')}\\s*BB`, 'i').test(jammer.actionText)) {
+        problems.push(`the all-in badge must read ALL-IN ${depth} BB, found "${jammer.actionText}"`);
+      }
+      if (jammer.folded) problems.push(`the all-in seat ${jammer.position} is drawn folded`);
+    }
+    if (named && String(facts?.chartOpener || '') !== named) problems.push(`the table names ${facts?.chartOpener || 'nobody'} as the all-in seat, the prompt names ${named}`);
+    if (named && !String(facts?.subtitle || '').toLowerCase().includes('all-in')) problems.push(`the subtitle does not say an all-in is faced: "${facts?.subtitle || ''}"`);
+    if (!(pot >= depth + 2)) problems.push(`facing a ${depth} BB all-in the pot must be at least ${depth + 2} BB, found ${facts?.pot}`);
+  } else {
+    if (allInSeats.length > 0) problems.push(`first in, but ${allInSeats.map((seat) => seat.position).join(', ')} is shown all-in`);
+    if (pot !== 2.5) problems.push(`first in, the pot is the blinds plus the 1 BB ante (2.5 BB), found ${facts?.pot}`);
+  }
+  if (/\bICM\b/i.test(String(facts?.tableText || ''))) problems.push('the table shows an ICM tag on a chip-EV chart question');
+  if (/\bSPR\b/i.test(String(facts?.tableText || ''))) problems.push('the table shows an SPR number on an all-in-or-fold question');
+  const subtitle = String(facts?.subtitle || '');
+  if (subtitle.length > 80) problems.push(`the subtitle repeats the prompt (${subtitle.length} characters): "${subtitle.slice(0, 120)}"`);
+  return problems;
+}
+
+export function classifyTrainingRequest(method, rawUrl, headers = {}) {
+  const base = classifyReadOnlyRequest(method, rawUrl, headers);
+  if (base === 'read' || base === 'session' || base === 'shell' || base === 'telemetry') return base;
+  // 'data-write' and the Bankroll Manager's 'provision' are both writes here.
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return 'outside-write';
+  }
+  if (SPEND_PATH.test(url.pathname)) return 'spend';
+  if (url.origin === APP_ORIGIN && TRAINING_PLAY_WRITES.includes(url.pathname)) return 'training-play';
+  return 'outside-write';
+}
+
+/**
+ * Which of the two push/fold answers a button is. A first-in decision is
+ * labelled Fold and an all-in ("Push", "Raise All-In"); facing an all-in the
+ * product asks "Should you call?" and labels the same two answers Yes and No
+ * (questionContract.mjs), and those buttons carry a generic data-action. So
+ * the label decides, and data-action is only the fallback.
+ */
+export function pushfoldAnswerKind(dataAction, label) {
+  // The button text carries its keyboard-shortcut digit. The arena renders
+  // it AFTER the label ("Yes1", "No2", "All-In1", "Fold2", read from the
+  // live receipts of 2026-12-01); older markup put it first ("1Fold"). Strip
+  // either, or "yes1" never matches /^yes\b/ and the label is not read.
+  const text = String(label || '').trim().replace(/^\d\s*/, '').replace(/\s*\d$/, '').trim().toLowerCase();
+  if (/^no\b/.test(text) || /\bfold\b/.test(text)) return 'fold';
+  if (/^yes\b/.test(text) || /\bcall\b/.test(text)) return 'call';
+  if (/all[- ]?in|\bpush\b|\bjam\b|\bshove\b/.test(text)) return 'allin';
+  const action = String(dataAction || '').toLowerCase();
+  return ['fold', 'call', 'allin'].includes(action) ? action : 'other';
+}
+
+/**
+ * Judge what the table showed for one push/fold question. Returns the list of
+ * problems, each one naming what was actually found, so a single CI run says
+ * what to fix. `facts` is what the spec read off the page.
+ */
+export function pushfoldQuestionProblems(facts, game) {
+  const problems = [];
+  const actions = (Array.isArray(facts?.actions) ? facts.actions : []).filter((action) => action?.visible !== false);
+  const kinds = actions.map((action) => pushfoldAnswerKind(action?.action, action?.label));
+  const found = actions.map((action, index) => `${kinds[index]} (data-action ${action?.action || '?'}, "${action?.label || ''}")`).join(', ') || 'none';
+  if (actions.length !== 2) {
+    problems.push(`expected exactly two answer buttons, found ${actions.length}: ${found}`);
+  } else {
+    const other = kinds.filter((kind) => kind !== 'fold');
+    if (!kinds.includes('fold') || other.length !== 1 || !['allin', 'call'].includes(other[0])) {
+      problems.push(`expected fold plus all-in or fold plus call, found: ${found}`);
+    }
+  }
+  if (Number(facts?.rangeInputs) !== 0) problems.push(`expected no slider, found ${facts?.rangeInputs} input[type=range]`);
+  const presets = Array.isArray(facts?.sizingPresets) ? facts.sizingPresets : [];
+  if (presets.length > 0) problems.push(`expected no sizing preset row, found: ${presets.join(', ')}`);
+  const stack = Number(facts?.heroStackBb);
+  if (!Number.isFinite(stack)) {
+    problems.push(`could not read the hero stack (attribute "${facts?.heroStackAttribute ?? ''}", text "${facts?.heroStackText ?? ''}")`);
+  } else if (stack < game.minStackBb || stack > game.maxStackBb) {
+    problems.push(`expected a hero stack of ${game.minStackBb} to ${game.maxStackBb} BB, found ${stack} BB (text "${facts?.heroStackText ?? ''}")`);
+  }
+  if (game.playerCount !== null && Number(facts?.playerCount) !== game.playerCount) {
+    problems.push(`expected a ${game.playerCount}-handed table, found ${facts?.playerCount} players`);
+  }
+  if (String(facts?.street || '') !== 'preflop') problems.push(`expected a preflop decision, found street "${facts?.street ?? ''}"`);
+  return problems;
+}
+
+/** Judge the graded result shown after the answer. */
+export function pushfoldResultProblems(result) {
+  const problems = [];
+  const verdict = String(result?.verdict || '').trim();
+  if (!/^(correct|incorrect)$/i.test(verdict)) {
+    problems.push(`expected a Correct or Incorrect result, found "${verdict}" (popup "${result?.popup ?? ''}", label "${result?.label ?? ''}")`);
+  }
+  const explanation = String(result?.explanation || '').trim();
+  if (explanation.length < 20) {
+    problems.push(`expected an explanation, found ${explanation.length} characters: "${explanation.slice(0, 120)}"`);
+  }
+  if (result?.explanationVisible !== true) problems.push('the explanation is in the page but not visible');
+  return problems;
+}

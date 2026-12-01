@@ -17,9 +17,9 @@ const PERIODS = [
 ];
 
 const RANK_COLORS = {
-    1: '#ffd700', // Gold
+    1: '#56d8ff', // Gold
     2: '#c0c0c0', // Silver
-    3: '#cd7f32', // Bronze
+    3: '#38bdf8', // Bronze
 };
 
 function LeaderboardEntry({ entry, rank, isCurrentUser }) {
@@ -64,7 +64,7 @@ function LeaderboardEntry({ entry, rank, isCurrentUser }) {
                 background: rank <= 3 ? `${rankColor}20` : 'rgba(255,255,255,0.04)',
                 color: rank <= 3 ? rankColor : '#64748b',
                 fontSize: 12, fontWeight: 800,
-                fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
             }}>
                 {rank}
             </div>
@@ -89,7 +89,7 @@ function LeaderboardEntry({ entry, rank, isCurrentUser }) {
                 <div style={{
                     fontSize: 14, fontWeight: 800,
                     color: accuracy >= 80 ? '#22c55e' : accuracy >= 60 ? '#86daff' : '#ef4444',
-                    fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 }}>
                     {accuracy}%
                 </div>
@@ -197,9 +197,9 @@ export default function LeaderboardPanel({ userId, gameId }) {
 const styles = {
     container: {
         marginBottom: 16, padding: '14px',
-        background: 'linear-gradient(180deg, rgba(255,215,0,0.04) 0%, rgba(0,0,0,0.15) 100%)',
-        borderRadius: 14,
-        border: '1px solid rgba(255,215,0,0.1)',
+        background: 'linear-gradient(180deg, rgba(86, 216, 255,0.04) 0%, rgba(0,0,0,0.15) 100%)',
+        borderRadius: 0,
+        border: '1px solid rgba(86, 216, 255,0.1)',
     },
     header: {
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -221,8 +221,8 @@ const styles = {
         cursor: 'pointer', transition: 'all 0.15s',
     },
     periodBtnActive: {
-        background: 'rgba(255,215,0,0.1)',
-        borderColor: 'rgba(255,215,0,0.25)',
+        background: 'rgba(86, 216, 255,0.1)',
+        borderColor: 'rgba(86, 216, 255,0.25)',
         color: '#86daff',
     },
     loadingText: {

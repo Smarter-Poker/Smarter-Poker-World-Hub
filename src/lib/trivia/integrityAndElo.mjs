@@ -6,8 +6,10 @@
  * so API validation, UI display, and regression tests share one deterministic
  * source of truth.
  */
+import { UUID_SHAPE_RE } from './uuidShape.mjs';
 
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Any 8-4-4-4-12 hex id: see uuidShape.mjs for why the strict RFC-4122 shape is wrong here.
+export const UUID_RE = UUID_SHAPE_RE;
 export const MODE_RE = /^[a-z0-9_-]{1,64}$/i;
 
 export const DEFAULT_PVP_ELO = 1200;

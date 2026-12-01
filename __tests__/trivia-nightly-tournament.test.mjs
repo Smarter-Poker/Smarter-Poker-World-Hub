@@ -148,15 +148,12 @@ test('release gate runs before rate limit, identity and any RPC', () => {
     assert.match(handlerSrc, /res\.setHeader\('Cache-Control', 'private, no-store, max-age=0'\)/);
 });
 
-test('legacy entry route is the nightly engine behind the same fail-closed gate', () => {
+test('the uncalled legacy entry alias is a database-free 410 tombstone; entry is /api/trivia/nightly/enter', () => {
     const src = read('pages/api/trivia/tournament-enter.js');
-    assert.match(src, /if \(!areTriviaTournamentsReleased\(process\.env\)\)[\s\S]{0,180}rejectUnavailableTriviaTournament\(res\)/);
-    assert.ok(
-        src.indexOf('if (!areTriviaTournamentsReleased(process.env))') < src.indexOf('if (!applyRateLimit(req, res, LIMITS.write))'),
-        'disabled legacy aliases refuse before consuming a rate-limit slot',
-    );
-    assert.match(src, /runNightlyAction\('enter'/);
-    assert.doesNotMatch(src, /enter_trivia_tournament_v2/);
+    assert.match(src, /sendRetiredTriviaRoute\(req, res, \{/);
+    assert.match(src, /error: 'legacy_tournament_entry_retired'/);
+    assert.match(src, /replacement: '\/api\/trivia\/nightly\/enter'/);
+    assert.doesNotMatch(src, /runNightlyAction|serviceClient|createClient|\.rpc\(|enter_trivia_tournament_v2/);
     const route = read('pages/api/trivia/nightly/[action].js');
     assert.match(route, /createNightlyTournamentApi\(\{ serviceClient \}\)/);
 });

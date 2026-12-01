@@ -2,14 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
+import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import TriviaConsoleDialog from '../../../src/components/trivia/console/TriviaConsoleDialog';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TriviaGlassAction } from '../../../src/components/trivia/console/TriviaConsole';
 import useTriviaRealtimeSync from '../../../src/hooks/useTriviaRealtimeSync';
+import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
 import MonthlyChampionshipPanel from '../../../src/components/trivia/MonthlyChampionshipPanel';
@@ -41,13 +44,17 @@ import {
     createTournamentRequestAuthority,
     firstOpenQuestion,
     mergeOpenedQuestion,
+    msUntilRoundOpens,
     nextLockedPosition,
+    shouldAutoOpenRound,
     pendingAfterTournamentContextSupersession,
     isTournamentActionCurrent,
     secondsUntil,
     serverNowMs,
+    tournamentConnectedPollDelay,
     tournamentEntryDialogAction,
     tournamentErrorMessage,
+    tournamentPollDelay,
     tournamentViewState,
 } from '../../../src/components/trivia/tournaments/tournamentModel.mjs';
 
@@ -741,7 +748,18 @@ function TournamentPageExperience({ user, authLoading }) {
 
     const activeRun = Boolean(myRun?.current);
     const activeEvent = ['held', 'live', 'settling'].includes(tournament?.state);
-    const basePollDelay = activeRun ? 3000 : activeEvent ? 8000 : 45000;
+    const basePollDelay = tournamentPollDelay({
+        state: tournament?.state,
+        activeRun,
+        startsAt: tournament?.startsAt,
+        nowMs,
+    });
+    const connectedPollDelay = tournamentConnectedPollDelay({
+        state: tournament?.state,
+        activeRun,
+        startsAt: tournament?.startsAt,
+        nowMs,
+    });
 
     const handleRealtimePush = useCallback(() => {
         if (!tournamentId || !online) return;
@@ -759,7 +777,7 @@ function TournamentPageExperience({ user, authLoading }) {
         enabled: Boolean(tournamentId && pageState === 'ready' && online),
         broadcastEvents: ['tournament_update', 'bracket_update', 'round_update', 'settlement_update'],
         fallbackPollMs: basePollDelay,
-        connectedPollMs: Math.max(basePollDelay * 3, 15000),
+        connectedPollMs: connectedPollDelay,
         onSync: handleRealtimePush,
     });
 
@@ -831,50 +849,120 @@ function TournamentPageExperience({ user, authLoading }) {
         return true;
     }, [canAdoptTournamentAction, loadCore]);
 
-    const openOrResume = useCallback(async action => {
-        if (!tournamentId || pending) return;
+    // Returns 'opened' | 'finished' | 'retry' | 'stop'. The server 'open' action
+    // is idempotent: it starts the seat's questions the first time and returns
+    // the same server session on every later call, so it is also the resume
+    // path. (2026-11-28: auto-calling 'view' for a seat that had never opened
+    // answered no_session, the page showed a dead-end retry and the only human
+    // in the field was eliminated as a no-show without seeing a question.)
+    const openOrResume = useCallback(async (action, { auto = false } = {}) => {
+        if (!tournamentId || pending) return 'retry';
         const actionLease = beginTournamentAction();
         setPending(action === 'view' ? 'resume' : 'play');
-        setPlayError('');
+        if (!auto) setPlayError('');
         try {
             journeyTrackerRef.current.track('nightly_tournament', 'intent', {
                 source: 'nightly_tournament',
                 action: action === 'view' ? 'resume_play' : 'open_play',
                 state: action === 'view' ? 'resume' : 'ready',
             });
-            const payload = await nightlyRequest('play', {
-                method: 'POST',
-                body: { tournamentId: actionLease.tournamentId, action },
-            });
-            if (!canAdoptTournamentAction(actionLease)) return;
+            let payload;
+            try {
+                payload = await nightlyRequest('play', {
+                    method: 'POST',
+                    body: { tournamentId: actionLease.tournamentId, action },
+                });
+            } catch (error) {
+                // An unopened seat has no session to view: open it instead.
+                if (action !== 'view' || error?.code !== 'no_session') throw error;
+                payload = await nightlyRequest('play', {
+                    method: 'POST',
+                    body: { tournamentId: actionLease.tournamentId, action: 'open' },
+                });
+            }
+            if (!canAdoptTournamentAction(actionLease)) return 'stop';
+            setPlayError('');
             if (payload.seat_finished) {
                 setSession(null);
                 setActiveQuestion(null);
                 await loadCore(actionLease.tournamentId, { quiet: true });
-                return;
+                return 'finished';
             }
             const adopted = await hydrateSession(payload.session || payload, actionLease);
             if (adopted && canAdoptTournamentAction(actionLease)) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
+            return adopted ? 'opened' : 'stop';
         } catch (error) {
-            if (!canAdoptTournamentAction(actionLease)) return;
-            const message = displayError(error);
-            if (action === 'view' && error?.code === 'no_session') setPlayError('No Open Session Was Found. Open The Round To Begin.');
-            else if (error?.code === 'round_not_open' && error?.body?.opensAt) {
-                setPlayError(`The Server Round Opens In ${Math.max(0, secondsUntil(error.body.opensAt, nowMs) || 0)} Seconds.`);
-            } else setPlayError(message);
+            if (!canAdoptTournamentAction(actionLease)) return 'stop';
+            const code = error?.code;
+            if (code === 'round_not_open') {
+                // The countdown wake-up below retries at the server's opensAt.
+                return 'retry';
+            }
+            if (['round_deadline_passed', 'no_live_seat', 'not_entered'].includes(code)) {
+                setPlayError(code === 'round_deadline_passed'
+                    ? 'This Round Has Closed. The Server Is Deciding The Match.'
+                    : '');
+                await loadCore(actionLease.tournamentId, { quiet: true });
+                return 'stop';
+            }
+            setPlayError(displayError(error));
+            return 'retry';
         } finally {
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
-    }, [beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, nowMs, pending, tournamentId]);
+    }, [beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, pending, tournamentId]);
 
+    // Track whether the player is looking at the page. Questions are never
+    // started in a hidden tab; coming back to the page (for example from the
+    // round-live push) refreshes the run at once so play starts immediately.
+    const [pageVisible, setPageVisible] = useState(true);
+    const wasHiddenRef = useRef(false);
     useEffect(() => {
-        const matchupId = myRun?.current?.matchupId;
-        if (!matchupId || myRun.current.phase !== 'playing' || session || autoResumeRef.current.has(matchupId)) return;
+        if (typeof document === 'undefined') return undefined;
+        const update = () => {
+            const visible = document.visibilityState !== 'hidden';
+            if (!visible) wasHiddenRef.current = true;
+            setPageVisible(visible);
+        };
+        update();
+        document.addEventListener('visibilitychange', update);
+        return () => document.removeEventListener('visibilitychange', update);
+    }, []);
+    useEffect(() => {
+        if (!pageVisible || !wasHiddenRef.current || !tournamentId || pageState !== 'ready') return;
+        wasHiddenRef.current = false;
+        void loadCore(tournamentId, { quiet: true });
+    }, [loadCore, pageState, pageVisible, tournamentId]);
+
+    // Round live: start the player's questions automatically.
+    useEffect(() => {
+        const current = myRun?.current;
+        const matchupId = current?.matchupId;
+        if (!shouldAutoOpenRound({ current, session, pending, pageVisible })) return;
+        if (autoResumeRef.current.has(matchupId)) return;
         autoResumeRef.current.add(matchupId);
-        void openOrResume('view');
-    }, [myRun, openOrResume, session]);
+        void openOrResume('open', { auto: true }).then(outcome => {
+            // Transient failures may try again on the next run refresh.
+            if (outcome === 'retry') autoResumeRef.current.delete(matchupId);
+        });
+    }, [myRun, openOrResume, pageVisible, pending, session]);
+
+    // Countdown: wake exactly when the server opens the round instead of
+    // waiting for the next poll.
+    const countdownOpensAt = myRun?.current?.phase === 'countdown' ? myRun.current.opensAt : null;
+    useEffect(() => {
+        if (!countdownOpensAt || !tournamentId) return undefined;
+        const waitMs = msUntilRoundOpens(countdownOpensAt, nowMs);
+        if (waitMs === null) return undefined;
+        const timer = window.setTimeout(() => {
+            void loadCore(tournamentId, { quiet: true });
+        }, waitMs);
+        return () => window.clearTimeout(timer);
+        // nowMs is read once per opensAt; re-arming every tick would never fire.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [countdownOpensAt, loadCore, tournamentId]);
 
     const enterTournament = useCallback(async () => {
         if (!tournamentId || pending) return;
@@ -992,6 +1080,14 @@ function TournamentPageExperience({ user, authLoading }) {
         }
     }, [activeQuestion, beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, pending, tournamentId]);
 
+    useTriviaKeyboardControls({
+        enabled: Boolean(activeQuestion && session && pageState === 'ready'),
+        optionCount: Array.isArray(activeQuestion?.options) ? activeQuestion.options.length : 0,
+        canSelect: Boolean(activeQuestion && !pending && selectedAnswer === null),
+        canAdvance: false,
+        onSelectOption: submitAnswer,
+    });
+
     const finishRound = useCallback(async () => {
         if (!tournamentId || pending) return;
         const actionLease = beginTournamentAction();
@@ -1092,6 +1188,17 @@ function TournamentPageExperience({ user, authLoading }) {
         return <TournamentBracketViewport bracket={bracket} summary={summary} myRun={myRun} loading={loading.bracket} error={errors.bracket} round={bracketRound} query={bracketQuery} onQuery={setBracketQuery} onRound={selectRound} onPage={offset => loadBracket(offset)} onRetry={() => loadBracket(bracket?.offset || 0)} />;
     }
 
+    const tournamentHelpAction = (
+        <TriviaHelpButton
+            ariaLabel="Nightly Trivia Tournament Help"
+            eyebrow="8 PM CT Nightly"
+            title="About Nightly Trivia Tournaments"
+            subtitle="Server-Timed Single Elimination, Entry And Payouts"
+        >
+            <HubPageSummary page="trivia-tournaments" />
+        </TriviaHelpButton>
+    );
+
     return (
         <TriviaErrorBoundary pageName="Tournaments">
             <PageTransition>
@@ -1100,11 +1207,12 @@ function TournamentPageExperience({ user, authLoading }) {
                     description="The Smarter.Poker Nightly Trivia Tournament Starts At 8 PM Central With Server-Timed Rounds, Disclosed Smarter Horses, Exact Diamond Terms, And Verifiable Settlement Receipts."
                     canonical={PAGE_PATH}
                 />
+                <HubPageSummarySchema page="trivia-tournaments" />
                 <div className="smarterdesign trivia-console-standalone trivia-tournaments-page" data-trivia-surface="tournaments" data-game-state={activeQuestion ? 'playing' : viewState}>
                     <UniversalHeader pageDepth={2} />
                     <main className="tt-shell" aria-labelledby="trivia-tournaments-title">
                         {pageState === 'loading' ? (
-                            <TriviaConsole eyebrow="Nightly Bracket" title="Trivia Tournament" titleAs="h1" titleId="trivia-tournaments-title" subtitle="8 PM Central Every Night" pill="Loading" pillInk="muted">
+                            <TriviaConsole eyebrow="Nightly Bracket" title="Trivia Tournament" titleAs="h1" titleId="trivia-tournaments-title" subtitle="8 PM Central Every Night" pill="Loading" pillInk="muted" headerAction={tournamentHelpAction}>
                                 <TournamentStateBanner title="Opening Tournament Desk" message="Reading The Official Schedule And Your Active Run." tone="muted" />
                             </TriviaConsole>
                         ) : null}
@@ -1118,6 +1226,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                 subtitle="No Entry Was Changed"
                                 pill={online ? 'Retry' : 'Offline'}
                                 pillInk="red"
+                                headerAction={tournamentHelpAction}
                                 secondaryAction={{ label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') }}
                                 primaryAction={{ label: 'Retry', onClick: () => bootstrap() }}
                             >
@@ -1134,6 +1243,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                 subtitle="8 PM Central Every Night"
                                 pill="No Event"
                                 pillInk="muted"
+                                headerAction={tournamentHelpAction}
                                 primaryAction={{ label: 'Refresh Schedule', onClick: () => bootstrap() }}
                             >
                                 <ResponsiveModeArt art={TRIVIA_INTRO_ART_TOURNAMENTS} priority />
@@ -1151,6 +1261,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                 subtitle={`Question ${activeQuestion.position} Of ${session?.questionCount || tournament.format?.questionsPerRound || ''}`}
                                 pill={Number.isFinite(questionSeconds) ? `${questionSeconds} Sec` : 'Server Time'}
                                 pillInk={Number.isFinite(questionSeconds) && questionSeconds <= 5 ? 'red' : 'blue'}
+                                headerAction={tournamentHelpAction}
                             >
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Your Answer State Remains On The Server. Reconnect And Resume Before Sending Another Action." tone="red" role="alert" /> : null}
                                 <TournamentQuestionStage
@@ -1177,6 +1288,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                 subtitle="Server-Timed Single Elimination"
                                 pill={viewState.replace(/-/g, ' ')}
                                 pillInk={['open', 'entered', 'advance', 'champion', 'paid', 'refunded'].includes(viewState) ? 'green' : ['cancelled', 'refund', 'eliminated'].includes(viewState) ? 'red' : 'blue'}
+                                headerAction={tournamentHelpAction}
                             >
                                 {!myRun?.entered && !tournament.viewer?.entered ? <ResponsiveModeArt art={TRIVIA_INTRO_ART_TOURNAMENTS} priority /> : null}
                                 <NightlySpectatorBanner
@@ -1194,7 +1306,17 @@ function TournamentPageExperience({ user, authLoading }) {
                                 />
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Displayed Tournament Data May Be Stale. Reconnect Before Entering Or Playing." tone="red" role="alert" /> : null}
                                 {errors.core ? <TournamentStateBanner title="Run Refresh Delayed" message={errors.core} tone="red" role="alert" action={{ label: 'Retry Run', onClick: () => loadCore(tournamentId, { quiet: true }) }} /> : null}
-                                {playError ? <TournamentStateBanner title="Round Not Opened" message={playError} tone="red" role="alert" action={{ label: 'Retry From Server', onClick: refreshSession }} /> : null}
+                                {playError ? (
+                                    <TournamentStateBanner
+                                        title="Round Not Opened Yet"
+                                        message={playError}
+                                        tone="red"
+                                        role="alert"
+                                        action={myRun?.current?.phase === 'playing'
+                                            ? { label: pending === 'play' ? 'Opening Your Questions' : 'Play Round Now', onClick: () => { void openOrResume('open'); } }
+                                            : { label: 'Refresh From Server', onClick: () => loadCore(tournamentId, { quiet: true }) }}
+                                    />
+                                ) : null}
                                 <div className="tt-console-grid" data-active-tab={activeTab}>
                                     <TournamentEventLedger
                                         tournament={tournament}
@@ -1221,8 +1343,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                         pending={pending}
                                         onEnter={enterTournament}
                                         onSignIn={signIn}
-                                        onPlay={() => openOrResume('open')}
-                                        onResume={() => openOrResume('view')}
+                                        onPlay={() => { void openOrResume('open'); }}
                                     />
                                 </div>
                                 {signedIn && (canShareResult || reviewableHistoryRounds.length > 0) ? (
@@ -1281,7 +1402,6 @@ function TournamentPageExperience({ user, authLoading }) {
                     <p className="trivia-console-copy tc-ink--muted">A Failed Or Duplicate Request Never Creates A Second Tournament Charge.</p>
                 </TriviaConsoleDialog>
             </PageTransition>
-            <HubPageSummary page="trivia-tournaments" />
         </TriviaErrorBoundary>
     );
 }

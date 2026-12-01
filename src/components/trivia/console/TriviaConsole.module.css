@@ -24,9 +24,56 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px 16px;
-    padding-bottom: 14px;
+    gap: 8px 10px;
+    padding: 4px 2px 14px;
     border-bottom: 1px solid var(--sd-line, #445e77);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+.headRight {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.headActions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.closeButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1.5px solid #445e77;
+    border-radius: 10px;
+    background: #0e2236;
+    color: #f2f7ff;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, color 140ms ease;
+}
+
+.closeButton:active {
+    transform: scale(0.95);
+    border-color: #ff5b6e;
+    color: #ff5b6e;
+}
+
+.closeButton:focus-visible {
+    outline: 2px solid #86daff;
+    outline-offset: 2px;
 }
 
 .headCopy {
@@ -34,7 +81,7 @@
     flex-direction: column;
     gap: 4px;
     min-width: 0;
-    flex: 1 1 220px;
+    flex: 1 1 135px;
 }
 
 .eyebrow {
@@ -42,7 +89,7 @@
     color: var(--sd-ice, #86daff);
     font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     line-height: 1.2;
 }
 
@@ -50,10 +97,10 @@
     margin: 0;
     color: var(--sd-text, #f2f7ff);
     font-family: var(--sd-type, 'Arial Narrow', sans-serif);
-    font-size: clamp(1.45rem, 3.6vw, 2.25rem);
-    font-weight: 750;
-    line-height: 1.08;
-    letter-spacing: -0.015em;
+    font-size: clamp(1.55rem, 4vw, 2.35rem);
+    font-weight: 800;
+    line-height: 1.06;
+    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
     text-shadow: 0 2px 0 #243951, 0 3px 6px #020914;
 }
@@ -71,16 +118,35 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 34px;
+    min-height: 36px;
     padding: 4px 12px;
-    border: 1px solid var(--sd-line, #445e77);
-    background: var(--sd-surface, #0a1829);
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+    background: var(--sd-control, #0e2236);
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.03em;
     line-height: 1.2;
     text-align: center;
     white-space: nowrap;
+}
+
+.pillButton {
+    min-height: 44px;
+    min-width: 72px;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), filter 140ms ease;
+}
+
+.pillButton:active {
+    transform: scale(0.97);
+    filter: brightness(1.12);
+}
+
+.pillButton:focus-visible {
+    outline: 2px solid #86daff;
+    outline-offset: 2px;
 }
 
 .body {
@@ -120,6 +186,27 @@
 
 .plate:active:not(:disabled) {
     transform: scale(0.985);
+}
+
+.platePrimary {
+    background: linear-gradient(180deg, #1981ec 0%, #0c4ea9 100%);
+    box-shadow: inset 0 1px 0 rgb(242 247 255 / 35%), 0 2px 8px rgb(4 13 24 / 45%);
+}
+
+.plateBorderGreen {
+    border: 2px solid #4ade80;
+    border-image: none;
+    border-radius: 10px;
+    background: #0e2236;
+    box-shadow: 0 0 12px rgb(74 222 128 / 28%), inset 0 1px 0 rgb(242 247 255 / 20%);
+}
+
+.plateBorderRed {
+    border: 2px solid #ff5b6e;
+    border-image: none;
+    border-radius: 10px;
+    background: #0e2236;
+    box-shadow: 0 0 12px rgb(255 91 110 / 24%), inset 0 1px 0 rgb(242 247 255 / 15%);
 }
 
 .plateWell {
@@ -215,7 +302,7 @@
 }
 
 @media (max-width: 520px) {
-    .foot {
+    .foot:not(.footInline) {
         grid-template-columns: 1fr;
     }
 }

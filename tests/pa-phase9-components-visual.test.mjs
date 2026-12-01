@@ -284,8 +284,43 @@ test('3. [QuickSpotDrill] 4-color combo card parser & pill fallback, GPU timer &
     },
   });
 
-  const { parseDrillHeroHandCards } = drillMod;
+  const {
+    parseDrillHeroHandCards,
+    resolveDrillVisualCards,
+    resolveDrillBoardCards,
+    formatDrillScenarioText,
+  } = drillMod;
   assert.equal(typeof parseDrillHeroHandCards, 'function');
+  assert.equal(typeof resolveDrillVisualCards, 'function');
+  assert.equal(typeof resolveDrillBoardCards, 'function');
+  assert.equal(typeof formatDrillScenarioText, 'function');
+
+  // resolveDrillVisualCards renders real cards for concrete combos, pocket pairs, range notation, and prose hands
+  assert.equal(resolveDrillVisualCards('AhKd')?.map((c) => c.code).join(' '), 'Ah Kd');
+  assert.equal(resolveDrillVisualCards('66')?.map((c) => c.code).join(' '), '6s 6h');
+  assert.equal(resolveDrillVisualCards('AKs')?.map((c) => c.code).join(' '), 'As Ks');
+  assert.equal(resolveDrillVisualCards('QJo')?.map((c) => c.code).join(' '), 'Qs Jh');
+  assert.equal(resolveDrillVisualCards(null, 'CO opens. You Hold AhKd on the BTN.')?.map((c) => c.code).join(' '), 'Ah Kd');
+
+  // resolveDrillBoardCards extracts concrete board cards and excludes hero cards
+  assert.equal(
+    resolveDrillBoardCards('Kh 7c 2d', '', ['Ah', 'Kd']).map((c) => c.code).join(' '),
+    'Kh 7c 2d',
+  );
+  assert.equal(
+    resolveDrillBoardCards(null, 'Flop Is Qs 8h 3d. Villain bets half pot.', ['As', 'Qs']).map((c) => c.code).join(' '),
+    '8h 3d',
+  );
+
+  // formatDrillScenarioText strips redundant "You Hold AhKd." shorthand when visual cards are rendered
+  assert.equal(
+    formatDrillScenarioText('You Hold AhKd. Villain bets 75% pot on the flop.', true),
+    'Villain bets 75% pot on the flop.',
+  );
+  assert.equal(
+    formatDrillScenarioText('You Hold AhKd. Villain bets 75% pot.', false),
+    'You Hold AhKd. Villain bets 75% pot.',
+  );
 
   // Concrete 2-card combos parse to 4-color cards
   const asKd = parseDrillHeroHandCards('As Kd');
@@ -346,9 +381,12 @@ test('4. [LiveSpotQuickEntry] .pa-btn on all interactive buttons, GPU scaleX bul
     assert.match(btnTag, /className="pa-btn"/, `Button missing className="pa-btn": ${btnTag}`);
   }
 
-  // Action links (Sign In, Drill This Spot) also carry className="pa-btn"
+  // Sign In, Drill This Spot and both confirmed-save outcomes use action links.
   const linkTags = liveSpotSrc.match(/<a\b[\s\S]*?>/g) || [];
-  assert.equal(linkTags.length, 2, 'Expected Sign In and Drill This Spot action links');
+  assert.equal(linkTags.length, 4, 'Expected Sign In, Drill This Spot, Saved Review And Partial Saved Review Links');
+  for (const destination of ['href="/auth/login"', 'href={summary.drillHref}', 'href={summary.reviewHref}', 'href={result.summary.reviewHref}']) {
+    assert.ok(linkTags.some(tag => tag.includes(destination)), `Missing Action Destination ${destination}`);
+  }
   for (const linkTag of linkTags) {
     assert.match(linkTag, /className="pa-btn"/, `Link missing className="pa-btn": ${linkTag}`);
   }

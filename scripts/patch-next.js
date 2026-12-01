@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const {
+  patchNextGoogleFontFetchResourceSource,
   patchNextGoogleFontLoaderSource,
 } = require('./next-google-font-loader-patch.cjs');
 
@@ -260,6 +261,33 @@ for (const rel of [
     console.log(`   Patched next/font/google extension inference (${flavor}).`);
   } else {
     console.log(`   next/font/google ${flavor} loader status: ${result.status}.`);
+  }
+}
+
+// ── 7b. One Google Fonts answer per build (2026-12-01) ─────────────────────
+// Since #3339 each webpack compiler runs in its own build worker, and
+// next/font/google memoizes its downloads only in process memory, so the
+// server and client compilations each fetched Google Fonts. Google sometimes
+// answers Roboto Condensed with different files, which gave the server HTML
+// and the shipped CSS different `__variable_` classes and dropped
+// --font-roboto-condensed (Preflop Charts FAQ heading in Times New Roman).
+// Route every fetch through the build-scoped store next.config.js names, so
+// all workers of one build use the same bytes. A missing declaration fails
+// the build rather than silently restoring per-worker downloads.
+{
+  const fetchResourcePath = path.resolve(
+    __dirname,
+    '../node_modules/next/dist/compiled/@next/font/dist/google/fetch-resource.js'
+  );
+  if (!fs.existsSync(fetchResourcePath)) {
+    throw new Error(`next/font/google fetch-resource.js is missing at ${fetchResourcePath}; re-derive patch 7b.`);
+  }
+  const result = patchNextGoogleFontFetchResourceSource(fs.readFileSync(fetchResourcePath, 'utf8'));
+  if (result.changed) {
+    fs.writeFileSync(fetchResourcePath, result.source, 'utf8');
+    console.log('   Patched next/font/google to share one Google Fonts answer per build.');
+  } else {
+    console.log(`   next/font/google fetch store status: ${result.status}.`);
   }
 }
 

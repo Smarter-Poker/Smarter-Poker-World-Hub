@@ -60,7 +60,7 @@ export default function HUSNGSolver() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #ef4444, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         » HU SNG Solver
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 16 }}>Nash Equilibrium Push/Fold Charts For Heads-Up Sit & Go Tournaments.</p>
@@ -80,7 +80,7 @@ export default function HUSNGSolver() {
 
       <motion.div key={depthIdx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         {/* Strategy Overview */}
-        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 14, marginBottom: 14 }}>
+        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 14, marginBottom: 14 }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: depth.color, marginBottom: 8 }}>{depth.icon} {depth.phase} Phase ({depth.label})</div>
           <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{depth.strategy}</p>
           <div style={{ display: 'grid', gap: 8 }}>
@@ -110,9 +110,9 @@ export default function HUSNGSolver() {
           {NASH_CHART.map((row, i) => (
             <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr', padding: '5px 12px',
               borderBottom: '1px solid rgba(255,255,255,0.03)', background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
-              <span style={{ fontSize: 12, color: '#e2e8f0', fontFamily: 'monospace', fontWeight: 700 }}>{row.hand}</span>
+              <span style={{ fontSize: 12, color: '#e2e8f0', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontWeight: 700 }}>{row.hand}</span>
               {[row.sb10, row.bb10, row.sb7, row.bb7].map((v, j) => (
-                <span key={j} style={{ fontSize: 12, fontWeight: 700, fontFamily: 'monospace',
+                <span key={j} style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                   color: v === 'PUSH' ? '#ef4444' : v === 'CALL' ? '#22c55e' : '#64748b' }}>{v}</span>
               ))}
             </div>

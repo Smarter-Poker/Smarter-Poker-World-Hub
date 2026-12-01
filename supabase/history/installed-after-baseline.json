@@ -1,0 +1,726 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Hub migrations merged after the pinned shared baseline (Club Arena 672c582d, 2026-10-22) and recorded as installed in production supabase_migrations.schema_migrations (read 2026-11-28 by installed name). Each entry is immutable history from here on: check-shared-schema-lineage.py fails if its file is deleted or its bytes change. installedVersion is the version production recorded; it differs from the file prefix where the migration was installed through a tool that assigns its own version. A new migration is admitted only by appending its entry after it is installed; nothing here admits SQL that has not run.",
+  "files": [
+    {
+      "path": "supabase/migrations/20261112225638_daily_content_engine_i1.sql",
+      "sha256": "fe818210c9d5d76fea21be2a7ceb0355f553aa92609807283d92f11431c8394e",
+      "installedVersion": "20261112225638",
+      "installedName": "daily_content_engine_i1"
+    },
+    {
+      "path": "supabase/migrations/20261112232448_daily_content_least_privilege_grants.sql",
+      "sha256": "4a3735b055214ee2cd7c6d18b3c82a3b42a0c32b99499e0b08d350b8bb42a9ca",
+      "installedVersion": "20261112232448",
+      "installedName": "daily_content_least_privilege_grants"
+    },
+    {
+      "path": "supabase/migrations/20261114163409_digest_error_spike_counts_people_not_test_browsers.sql",
+      "sha256": "b9d35b09b0eb842ec77545a86feca55f3744ded288bc3098bf3d3a755baff3b5",
+      "installedVersion": "20261128170420",
+      "installedName": "digest_error_spike_counts_people_not_test_browsers"
+    },
+    {
+      "path": "supabase/migrations/20261117190500_messenger_saved_statements.sql",
+      "sha256": "9e43cfbdfce82639a681493e629d051e19cb488539de9cb7aa7e810492988783",
+      "installedVersion": "20261117192249",
+      "installedName": "messenger_saved_statements"
+    },
+    {
+      "path": "supabase/migrations/20261117190600_weekly_statement_messenger_delivery.sql",
+      "sha256": "01af816937b5f3dc029d9aa2ead3b13c26a1de318501e4f08adea358be6910c3",
+      "installedVersion": "20261117192255",
+      "installedName": "weekly_statement_messenger_delivery"
+    },
+    {
+      "path": "supabase/migrations/20261117190700_accounting_received_payments.sql",
+      "sha256": "2a2aba362c9a0c336dbfcc42745cf3003dee394e7aca9730a6fc05f1b4d4dd70",
+      "installedVersion": "20261117192300",
+      "installedName": "accounting_received_payments"
+    },
+    {
+      "path": "supabase/migrations/20261117190800_union_readers_include_received_payments.sql",
+      "sha256": "7c2799225db9112c0cae760198635978eb30dcf34f73cd1353fc3b7a97711ff6",
+      "installedVersion": "20261117192304",
+      "installedName": "union_readers_include_received_payments"
+    },
+    {
+      "path": "supabase/migrations/20261117203000_notice_board_staff_and_cashout_links.sql",
+      "sha256": "78a04191e493f8e301c77949ef1e391d45458804b60f05bfc13608b568fb6fe4",
+      "installedVersion": "20261117210315",
+      "installedName": "notice_board_staff_and_cashout_links"
+    },
+    {
+      "path": "supabase/migrations/20261117203100_escalated_cashouts_settle_to_club_bank.sql",
+      "sha256": "d5b304aa868684776037c840007846d6c9fedc30553d56c12b7b2d0b764e5d6b",
+      "installedVersion": "20261117210322",
+      "installedName": "escalated_cashouts_settle_to_club_bank"
+    },
+    {
+      "path": "supabase/migrations/20261117211500_schema_manifest_function_contracts.sql",
+      "sha256": "fcd82497b36b2aa76803e65ea39f7588d1ecece906bb294cb1896546f15dd8b6",
+      "installedVersion": "20261117211304",
+      "installedName": "schema_manifest_function_contracts"
+    },
+    {
+      "path": "supabase/migrations/20261117212500_weekly_club_statement_complete_details.sql",
+      "sha256": "6544f765a2e87c3c2e9915edc761df2031a8ff3cc06ef56faa127dfb5466fb2d",
+      "installedVersion": "20261117213721",
+      "installedName": "weekly_club_statement_complete_details"
+    },
+    {
+      "path": "supabase/migrations/20261123191000_fleet_content_cleanup_and_topics_sync.sql",
+      "sha256": "780fa1c7fb81767db5fbc45a220ad447e95002a849123c86a3d846184c029a58",
+      "installedVersion": "20261123191000",
+      "installedName": "fleet_content_cleanup_and_topics_sync"
+    },
+    {
+      "path": "supabase/migrations/20261124041500_trivia_pvp_horse_ready_subsidy_fix.sql",
+      "sha256": "48048df893182277fbbc70ce84d22216369bc9359865450e574fe70591fc0620",
+      "installedVersion": "20261124041500",
+      "installedName": "trivia_pvp_horse_ready_subsidy_fix"
+    },
+    {
+      "path": "supabase/migrations/20261124041600_trivia_p12_enable_competitive_certificates.sql",
+      "sha256": "cd7a03645b7d5daa8ace9a0f13d61b8333bcf3f96d3c6d394e8fd46d3c735d50",
+      "installedVersion": "20261124041600",
+      "installedName": "trivia_p12_enable_competitive_certificates"
+    },
+    {
+      "path": "supabase/migrations/20261124052600_trivia_tournament_health_activation_window.sql",
+      "sha256": "6d0922784de18e28fb03eb925d380e13875c89c258815621e2ac8b883f78cdaa",
+      "installedVersion": "20261124052600",
+      "installedName": "trivia_tournament_health_activation_window"
+    },
+    {
+      "path": "supabase/migrations/20261124060500_trivia_p3_v3_solo_hardening.sql",
+      "sha256": "441847d53bc1b9b2734164ea72ca14b2ed5dd2816e0eca70dd9fafe5be258bf4",
+      "installedVersion": "20261124060500",
+      "installedName": "trivia_p3_v3_solo_hardening"
+    },
+    {
+      "path": "supabase/migrations/20261124061800_trivia_finalize_question_lock_order.sql",
+      "sha256": "1ef78006a47febdd013db2ea39b4426f17247841053ece6746e37b9c37408b77",
+      "installedVersion": "20261124061800",
+      "installedName": "trivia_finalize_question_lock_order"
+    },
+    {
+      "path": "supabase/migrations/20261124142200_trivia_v3_survival_difficulty_and_treasury_ops.sql",
+      "sha256": "ae16369fe9173cbf1529109af91cc32fbd52c7dbb136b508b1d1fec52b0aad05",
+      "installedVersion": "20261124142200",
+      "installedName": "trivia_v3_survival_difficulty_and_treasury_ops"
+    },
+    {
+      "path": "supabase/migrations/20261124142400_trivia_integrity_elo_horse_tiers.sql",
+      "sha256": "975392e92d9ee7c6dc48a2c7c9a454d391accf2668ead490b0711e6b06ad6851",
+      "installedVersion": "20261124142400",
+      "installedName": "trivia_integrity_elo_horse_tiers"
+    },
+    {
+      "path": "supabase/migrations/20261124142600_trivia_friend_challenges_reminders_seasons.sql",
+      "sha256": "47a233899414a1646b29f8b4b3efd3aaa0c239770022bc945999e449a1bdd0af",
+      "installedVersion": "20261124142600",
+      "installedName": "trivia_friend_challenges_reminders_seasons"
+    },
+    {
+      "path": "supabase/migrations/20261124142800_trivia_study_deck_and_pool_curation.sql",
+      "sha256": "556c4dde01ee4078583b020802805ae7683db9d84c54e0508f98aed5478bd425",
+      "installedVersion": "20261124142800",
+      "installedName": "trivia_study_deck_and_pool_curation"
+    },
+    {
+      "path": "supabase/migrations/20261124150500_payout_overdue_owner_notify_and_telegram_notice_board.sql",
+      "sha256": "b077d586a69ed70c34045f3528e1192eb80b049be86bb4f3b687462ae5a1b051",
+      "installedVersion": "20261124150500",
+      "installedName": "payout_overdue_owner_notify_and_telegram_notice_board"
+    },
+    {
+      "path": "supabase/migrations/20261124173600_trivia_club_private_tournaments.sql",
+      "sha256": "e82cfa574e4bd51090118f064b4c6d00e61fea4af4b45251e8b66e79346aa85d",
+      "installedVersion": "20261124173600",
+      "installedName": "trivia_club_private_tournaments"
+    },
+    {
+      "path": "supabase/migrations/20261124173800_trivia_reminder_dispatch_and_funnel_metrics.sql",
+      "sha256": "c5b4db61ff4ee94ec03c494dd18afc43104cdef33d1a37d91f69564e8f3bc7fa",
+      "installedVersion": "20261124173800",
+      "installedName": "trivia_reminder_dispatch_and_funnel_metrics"
+    },
+    {
+      "path": "supabase/migrations/20261124180000_notice_board_phase2_reads_acks_media_mentions_and_overdue_config.sql",
+      "sha256": "e2ea481dfcb7d1e45055ef940fdd3dba9b6454c3d262cd764422584db48c30f5",
+      "installedVersion": "20261124180000",
+      "installedName": "notice_board_phase2_reads_acks_media_mentions_and_overdue_config"
+    },
+    {
+      "path": "supabase/migrations/20261124190000_notice_board_hardening_auto_escalate_realtime_and_parity.sql",
+      "sha256": "9aed85bc863f01cc2b79aa7eba163013ffae1e0887b9a781166c5c1c0fc370f0",
+      "installedVersion": "20261124190000",
+      "installedName": "notice_board_hardening_auto_escalate_realtime_and_parity"
+    },
+    {
+      "path": "supabase/migrations/20261124200800_trivia_elo_matchmaking_and_friend_duels.sql",
+      "sha256": "10810dc4bcba71a007ba7e91b2894fea55e103162abf9a511114f69caacdc49e",
+      "installedVersion": "20261124200800",
+      "installedName": "trivia_elo_matchmaking_and_friend_duels"
+    },
+    {
+      "path": "supabase/migrations/20261124201000_trivia_streak_consumption_milestones_championship.sql",
+      "sha256": "b91e2eb41392a70d347bb7d67d446ca6168c04346ee1b7caf4ba13d5d4ef35f1",
+      "installedVersion": "20261124201000",
+      "installedName": "trivia_streak_consumption_milestones_championship"
+    },
+    {
+      "path": "supabase/migrations/20261124201200_trivia_club_nights_gameplay_lifecycle.sql",
+      "sha256": "868cbff10ffc7c21140769d0b349c360e716cc2a673badf4113239c61314bfa6",
+      "installedVersion": "20261124201200",
+      "installedName": "trivia_club_nights_gameplay_lifecycle"
+    },
+    {
+      "path": "supabase/migrations/20261124202000_trivia_ops_funnel_solo_filter_fix.sql",
+      "sha256": "ea8b34359ce6cd49d4dbc2bbc15ed91775898a4bdd7a96ed6341c5fdb7aea59a",
+      "installedVersion": "20261124202000",
+      "installedName": "trivia_ops_funnel_solo_filter_fix"
+    },
+    {
+      "path": "supabase/migrations/20261124221500_pa_rls_lifecycle_and_lease_hardening.sql",
+      "sha256": "57865d3770e3ab7ce54d68c8e2cdd5ee8da56f29bb78c9ebf68937bbec8b4559",
+      "installedVersion": "20261124221500",
+      "installedName": "pa_rls_lifecycle_and_lease_hardening"
+    },
+    {
+      "path": "supabase/migrations/20261125020000_notice_board_phase4_full_upgrade_and_hardening.sql",
+      "sha256": "ca2d9bc65d07b7a2c0b9292d333a59cf35498ab8f9d68b84f8a21a1fca61fe8a",
+      "installedVersion": "20261125020000",
+      "installedName": "notice_board_phase4_full_upgrade_and_hardening"
+    },
+    {
+      "path": "supabase/migrations/20261125021500_pa_watermark_and_single_hand_rpc.sql",
+      "sha256": "99fb87d040db2801bba813d9d039af00f87e7efaacffe5056f48d5b5d30d6529",
+      "installedVersion": "20261125021500",
+      "installedName": "pa_watermark_and_single_hand_rpc"
+    },
+    {
+      "path": "supabase/migrations/20261125024500_trivia_reminder_push_outbox.sql",
+      "sha256": "c18147983d39c332193e60467938863bb78f8b0ac201daaf426f430af6d0e58b",
+      "installedVersion": "20261125024500",
+      "installedName": "trivia_reminder_push_outbox"
+    },
+    {
+      "path": "supabase/migrations/20261125024600_trivia_nightly_burnin_scorecard_rpc.sql",
+      "sha256": "ba1a05f00ee29997b9fa50c122ded33645011be39597c521c291c695e8686dca",
+      "installedVersion": "20261125024600",
+      "installedName": "trivia_nightly_burnin_scorecard_rpc"
+    },
+    {
+      "path": "supabase/migrations/20261125030000_notice_board_phase5_hardening_threads_audit_and_storage.sql",
+      "sha256": "8a7591863646e2f0715f0fe5f00aff4a80901b51670a3159cc9ed48ab4191190",
+      "installedVersion": "20261125030000",
+      "installedName": "notice_board_phase5_hardening_threads_audit_and_storage"
+    },
+    {
+      "path": "supabase/migrations/20261125033000_pa_commit_review_remediation_baseline.sql",
+      "sha256": "ceb403cc2deb8e2e37d0279b3fcf743f2530580493fbacd49c1b026466721830",
+      "installedVersion": "20261125033000",
+      "installedName": "pa_commit_review_remediation_baseline"
+    },
+    {
+      "path": "supabase/migrations/20261125042800_trivia_forensic_fortress_hardening.sql",
+      "sha256": "621047a038a91bba7d9ae25318341e8857af70e840d3cfc0f1206679726fb886",
+      "installedVersion": "20261125042800",
+      "installedName": "trivia_forensic_fortress_hardening"
+    },
+    {
+      "path": "supabase/migrations/20261125060000_pa_phase2_rpc_and_lifecycle_hardening.sql",
+      "sha256": "bf68362a7da141cd19c53e72a2e7e575e49071a70c78417ed4d120e7dbcfff39",
+      "installedVersion": "20261125060000",
+      "installedName": "pa_phase2_rpc_and_lifecycle_hardening"
+    },
+    {
+      "path": "supabase/migrations/20261125120000_pa_phase4_lease_renewal_and_deletion_hardening.sql",
+      "sha256": "79f3828bd9745a1ef138f1133faa87efc152240b5f7b84058d03078811334970",
+      "installedVersion": "20261125120000",
+      "installedName": "pa_phase4_lease_renewal_and_deletion_hardening"
+    },
+    {
+      "path": "supabase/migrations/20261125210000_pa_phase5_stack_depth_diamonds_and_recovery.sql",
+      "sha256": "38ee499e483a0244f474cc46b7da3724ceb8d88fc4a67701f538479320bd7d78",
+      "installedVersion": "20261125210000",
+      "installedName": "pa_phase5_stack_depth_diamonds_and_recovery"
+    },
+    {
+      "path": "supabase/migrations/20261126010500_trivia_launch_gateboard_and_legacy_observation.sql",
+      "sha256": "b19d677ee50c9dd0f7ff4de6d83f7faaf94ece2d46105dc656a930e4e6131d32",
+      "installedVersion": "20261126010500",
+      "installedName": "trivia_launch_gateboard_and_legacy_observation"
+    },
+    {
+      "path": "supabase/migrations/20261126053500_trivia_launch_gate_signoff_action.sql",
+      "sha256": "55f9a092b91ccdf8724b32f4435b4e25695b1f5ed556a857a87476c4fcd3a205",
+      "installedVersion": "20261126053500",
+      "installedName": "trivia_launch_gate_signoff_action"
+    },
+    {
+      "path": "supabase/migrations/20261126191500_training_game_favorites_hardened.sql",
+      "sha256": "4b9440e33a37ad3384b2143e00c1ba4383d959fd15fbf4b7cd43ea2cfca660b2",
+      "installedVersion": "20261126191500",
+      "installedName": "training_game_favorites_hardened"
+    },
+    {
+      "path": "supabase/migrations/20261127024200_trivia_ops_rpc_perf_and_indexes.sql",
+      "sha256": "ef5a3eea339173d96f3af2088c323454ed2604706cfcd9e681a92de3541e61f3",
+      "installedVersion": "20261127024200",
+      "installedName": "trivia_ops_rpc_perf_and_indexes"
+    },
+    {
+      "path": "supabase/migrations/20261127074620_vip_complimentary_term_does_not_block_card_subscription.sql",
+      "sha256": "b38897f84c12aec328d54720f20e39f4af9c622c5e15dc8b2e420df6a78e40f4",
+      "installedVersion": "20261127074620",
+      "installedName": "vip_complimentary_term_does_not_block_card_subscription"
+    },
+    {
+      "path": "supabase/migrations/20261127081342_vip_first_month_card_and_comeback_ledgers.sql",
+      "sha256": "1a6e3a4fdaeaa9b08c8b7f1051f295d449d2162eb1acd7e8cc905362ca838c06",
+      "installedVersion": "20261127081342",
+      "installedName": "vip_first_month_card_and_comeback_ledgers"
+    },
+    {
+      "path": "supabase/migrations/20261127171926_vip_failed_renewal_revokes_card_vip.sql",
+      "sha256": "a7ffa85f17782bc09580fcc8d32fc651b5b0fc61e0ebe1cd857e6ee12feec949",
+      "installedVersion": "20261127171926",
+      "installedName": "vip_failed_renewal_revokes_card_vip"
+    },
+    {
+      "path": "supabase/migrations/20261127230000_trivia_pvp_30s_horse_and_full_nightly_bracket.sql",
+      "sha256": "3fa2815397c9793a8a5a1429511d6fb6400e40eb867d6bc42a9332c005b99a8e",
+      "installedVersion": "20261127230000",
+      "installedName": "trivia_pvp_30s_horse_and_full_nightly_bracket"
+    },
+    {
+      "path": "supabase/migrations/20261128030000_video_chapters_placeholder_cleared.sql",
+      "sha256": "e143ddc269a176e324794ab2824ac52224044b062f49054442094c3c64524b78",
+      "installedVersion": "20261128030000",
+      "installedName": "video_chapters_placeholder_cleared"
+    },
+    {
+      "path": "supabase/migrations/20261128060000_training_leaderboard_minimum_sample.sql",
+      "sha256": "e39fa3816336a2d38725ec430b8f413559f901385542a67765383e5ff1241f86",
+      "installedVersion": "20261128101717",
+      "installedName": "training_leaderboard_minimum_sample"
+    },
+    {
+      "path": "supabase/migrations/20261128100327_staking_sessions_update_delete_grant.sql",
+      "sha256": "5ac953150320fd00b8a0bff82dd801249615214151275d2258fd02bfaeb9e9cf",
+      "installedVersion": "20261128100327",
+      "installedName": "staking_sessions_update_delete_grant"
+    },
+    {
+      "path": "supabase/migrations/20261128101052_pnm_missouri_listed_rooms.sql",
+      "sha256": "cfc8c042c193cc4600df9a295f57fb4b7293d8428469db90f190914a006716d5",
+      "installedVersion": "20261128101052",
+      "installedName": "pnm_missouri_listed_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261128101635_fn_profile_settings_set_key.sql",
+      "sha256": "7ec393b84a8063b8d6233549444449373d40e035fb3f266d93c272851acb2b69",
+      "installedVersion": "20261128101635",
+      "installedName": "fn_profile_settings_set_key"
+    },
+    {
+      "path": "supabase/migrations/20261128101707_fn_bankroll_totals.sql",
+      "sha256": "0bee2b82cc7cbc3aa103eef396dc1707ba8288aa95ff8b2d7d5c98d41f367cbb",
+      "installedVersion": "20261128101707",
+      "installedName": "fn_bankroll_totals"
+    },
+    {
+      "path": "supabase/migrations/20261128101805_bankroll_ledger_changes.sql",
+      "sha256": "73fdf7781387ce50c00b22c6c2cf433afa00557353db2d3a59dad8ed01cdd491",
+      "installedVersion": "20261128101805",
+      "installedName": "bankroll_ledger_changes"
+    },
+    {
+      "path": "supabase/migrations/20261128101825_bankroll_ledger_entry_currency.sql",
+      "sha256": "dadc98694fc880cdd38d2d2fc277a15e1e50ae881cac816426aa125a9c35aa70",
+      "installedVersion": "20261128101825",
+      "installedName": "bankroll_ledger_entry_currency"
+    },
+    {
+      "path": "supabase/migrations/20261128101849_staking_share_links.sql",
+      "sha256": "ab7a213faf18f398a979834bdceb89702dc7549c4a49df6b2f63572403c869ae",
+      "installedVersion": "20261128101849",
+      "installedName": "staking_share_links"
+    },
+    {
+      "path": "supabase/migrations/20261128101901_bankroll_ledger_external_ref.sql",
+      "sha256": "74013173859c2dd6dc92a5bf190057c7f656449b9069b80bd5b400850323ac73",
+      "installedVersion": "20261128101901",
+      "installedName": "bankroll_ledger_external_ref"
+    },
+    {
+      "path": "supabase/migrations/20261128102249_bankroll_new_tables_explicit_boundary.sql",
+      "sha256": "adf2b12391fc80f43942dcb3eb2dc7874efb8b1f018bd7f6322a234fbb7d16f0",
+      "installedVersion": "20261128102249",
+      "installedName": "bankroll_new_tables_explicit_boundary"
+    },
+    {
+      "path": "supabase/migrations/20261128102637_bankroll_new_tables_service_role_read.sql",
+      "sha256": "7467823ea39b507e0d6618605a9b53267f1474b5d81408cacf80a08d51ec2d8c",
+      "installedVersion": "20261128102637",
+      "installedName": "bankroll_new_tables_service_role_read"
+    },
+    {
+      "path": "supabase/migrations/20261128103322_fn_bankroll_totals_expense_rule.sql",
+      "sha256": "c3b7ebb910e0d9abeff160f961789c936956d45283abaa609c17c5e3319d31b8",
+      "installedVersion": "20261128103322",
+      "installedName": "fn_bankroll_totals_expense_rule"
+    },
+    {
+      "path": "supabase/migrations/20261128110431_bankroll_owner_delete_policies.sql",
+      "sha256": "4a47f95f3dafafbb5c1dc8d6416c23486ad908c47fbcb090dae73404cce91afa",
+      "installedVersion": "20261128110431",
+      "installedName": "bankroll_owner_delete_policies"
+    },
+    {
+      "path": "supabase/migrations/20261128112757_touring_series_rows_are_not_rooms.sql",
+      "sha256": "8d86f620b3fca72c2c65830e2cdc0cd1e5b834437f34d8e308f9c7c37483b532",
+      "installedVersion": "20261128112757",
+      "installedName": "touring_series_rows_are_not_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261128120608_fn_staking_link_is_active.sql",
+      "sha256": "0df60f06ff338da5b1e096e91e6550d1835d72a3d092dc8f681ce770c3bf0863",
+      "installedVersion": "20261128120608",
+      "installedName": "fn_staking_link_is_active"
+    },
+    {
+      "path": "supabase/migrations/20261128164243_venue_games_catalog_mapping_functions.sql",
+      "sha256": "6c330b4f8b40cb4be8ef8c0f351803a6100086817dfe4e145fc5f888feea93c6",
+      "installedVersion": "20261128164243",
+      "installedName": "venue_games_catalog_mapping_functions"
+    },
+    {
+      "path": "supabase/migrations/20261128164318_venue_games_catalog_fill_trigger.sql",
+      "sha256": "f49fa1cf06b33319aef2908058ca27ba508e7da12e14c95c570573e85e8bf7de",
+      "installedVersion": "20261128164318",
+      "installedName": "venue_games_catalog_fill_trigger"
+    },
+    {
+      "path": "supabase/migrations/20261128164501_venue_games_catalog_backfill.sql",
+      "sha256": "c64c2e7e8761969792040db9d072c98befaced2f3f6b2ad7b511b246984e97ff",
+      "installedVersion": "20261128164501",
+      "installedName": "venue_games_catalog_backfill"
+    },
+    {
+      "path": "supabase/migrations/20261128164646_pokeratlas_slugs_from_the_rooms_own_page.sql",
+      "sha256": "b18f9d1516542b83f809fa06d941002f9d6eba89963d0fbf19f9d021e112e014",
+      "installedVersion": "20261128164646",
+      "installedName": "pokeratlas_slugs_from_the_rooms_own_page"
+    },
+    {
+      "path": "supabase/migrations/20261128164731_duplicate_rooms_retired_into_their_canonical_row.sql",
+      "sha256": "bc515d268b68ed634055224981949077bd978c97602c176fd3c54517b85e0529",
+      "installedVersion": "20261128164731",
+      "installedName": "duplicate_rooms_retired_into_their_canonical_row"
+    },
+    {
+      "path": "supabase/migrations/20261128170421_pnm_missouri_room_coordinates.sql",
+      "sha256": "e9263695db2cb4abf8f269a8397b6f3682ddb670757c7018a02562f9419981fe",
+      "installedVersion": "20261128170421",
+      "installedName": "pnm_missouri_room_coordinates"
+    },
+    {
+      "path": "supabase/migrations/20261128170447_bankroll_restore_puts_links_back.sql",
+      "sha256": "7e7e4843354b9e5533616f6ab11b9ca9b78e4eda345e8ccc03b071fcb1e6dc45",
+      "installedVersion": "20261128170447",
+      "installedName": "bankroll_restore_puts_links_back"
+    },
+    {
+      "path": "supabase/migrations/20261128171031_pokeratlas_slug_fix_1_staging.sql",
+      "sha256": "1d54653ab0de92ca5474e85aa60ef841d7f5c8dc62b9a4d344a9f36947a5e411",
+      "installedVersion": "20261128171031",
+      "installedName": "pokeratlas_slug_fix_1_staging"
+    },
+    {
+      "path": "supabase/migrations/20261128171102_pokeratlas_slug_fix_2_corrections_a.sql",
+      "sha256": "214695180d021a8828b4ce2bc3acea01e6e6cf4c95758c1c7397b0ecf4e38f82",
+      "installedVersion": "20261128171102",
+      "installedName": "pokeratlas_slug_fix_2_corrections_a"
+    },
+    {
+      "path": "supabase/migrations/20261128171133_pokeratlas_slug_fix_3_corrections_b.sql",
+      "sha256": "89124913081096f8eb5232e7d09054cdea2dfbb12b3050e5cfb9fc6d6b6271c9",
+      "installedVersion": "20261128171133",
+      "installedName": "pokeratlas_slug_fix_3_corrections_b"
+    },
+    {
+      "path": "supabase/migrations/20261128171211_pokeratlas_slug_fix_4_retire_stubs.sql",
+      "sha256": "6427639c13f2da63a83d0fa56936ff9869069516fab8d867a7f409d8fffe5fc5",
+      "installedVersion": "20261128171211",
+      "installedName": "pokeratlas_slug_fix_4_retire_stubs"
+    },
+    {
+      "path": "supabase/migrations/20261128173000_trivia_question_bank_accuracy_cleanup.sql",
+      "sha256": "858db39bed012a4257a50eaf6dba545b2aee9849a7c941a87b0f7421074a7855",
+      "installedVersion": "20261128173000",
+      "installedName": "trivia_question_bank_accuracy_cleanup"
+    },
+    {
+      "path": "supabase/migrations/20261128182240_pokeratlas_slug_fix_5_slugs_and_games.sql",
+      "sha256": "4885f0d317c1041c0de75a61827482927a7ecc6dc1bb8f7122cdb3226956b315",
+      "installedVersion": "20261128182240",
+      "installedName": "pokeratlas_slug_fix_5_slugs_and_games"
+    },
+    {
+      "path": "supabase/migrations/20261128182358_pokeratlas_slug_fix_6_drop_staging.sql",
+      "sha256": "2aafa07da836be739764461e1644ee8b3ea720daa270e4443cebdd309d56377c",
+      "installedVersion": "20261128182358",
+      "installedName": "pokeratlas_slug_fix_6_drop_staging"
+    },
+    {
+      "path": "supabase/migrations/20261128182700_gto_chart_study_sessions.sql",
+      "sha256": "311805c33b2f0015280b43ac281c5cdd5b023153e25ded6e6acc4ec665d5e106",
+      "installedVersion": "20261128182700",
+      "installedName": "gto_chart_study_sessions"
+    },
+    {
+      "path": "supabase/migrations/20261128182701_gto_chart_study_is_awarded.sql",
+      "sha256": "324cb37275be36c1d2338ea456cbdbb0414f0fe8e746a15b5fe2b9ef04190c9e",
+      "installedVersion": "20261128182701",
+      "installedName": "gto_chart_study_is_awarded"
+    },
+    {
+      "path": "supabase/migrations/20261128191500_trivia_deep_poker_evaluator_audit.sql",
+      "sha256": "87d74032ec258c6c6f66c8349d0e7627a9a5804c645bd6343fa7fa281dbdb857",
+      "installedVersion": "20261128191500",
+      "installedName": "trivia_deep_poker_evaluator_audit"
+    },
+    {
+      "path": "supabase/migrations/20261128210000_trivia_phase7_final_bank_perfection.sql",
+      "sha256": "21241ab628001043c57b0c23e42f0c1d851d7845c3a754cd3e9af23a72789629",
+      "installedVersion": "20261128210000",
+      "installedName": "trivia_phase7_final_bank_perfection"
+    },
+    {
+      "path": "supabase/migrations/20261129204630_training_nash_charts_blind_vs_blind_bb_ante.sql",
+      "sha256": "31cbeaf2b3c57ba4bbe2984219a12613f875ba8f69af71c421cfd0836170689b",
+      "installedVersion": "20261129204630",
+      "installedName": "training_nash_charts_blind_vs_blind_bb_ante"
+    },
+    {
+      "path": "supabase/migrations/20261129211629_trivia_nightly_100_entry_mint_and_3_minute_push.sql",
+      "sha256": "38d7ba900e279a8df1f9159173f1da653334892f09f42245718e9a179b3987b9",
+      "installedVersion": "20261129211629",
+      "installedName": "trivia_nightly_100_entry_mint_and_3_minute_push"
+    },
+    {
+      "path": "supabase/migrations/20261129211833_trivia_nightly_recycle_and_round_live_triggers.sql",
+      "sha256": "00c2d10d94208804bbb4f5d5a09d009eabaa108bae7529e6646e0d9d7a4bfaa5",
+      "installedVersion": "20261129211833",
+      "installedName": "trivia_nightly_recycle_and_round_live_triggers"
+    },
+    {
+      "path": "supabase/migrations/20261129212432_trivia_quarantine_unverified_action_decisions.sql",
+      "sha256": "8b5f2e197d270410443df9d073fd5fd76ed2e7b60c32672991e5bf97feec07c5",
+      "installedVersion": "20261129212432",
+      "installedName": "trivia_quarantine_unverified_action_decisions"
+    },
+    {
+      "path": "supabase/migrations/20261129220522_pnm_venue_websites_names_and_closures.sql",
+      "sha256": "d16ab1ef8035cc4ef4a41d0e00a1e3def422a6dfeac49b92d61d0ba13ba3f5e0",
+      "installedVersion": "20261129220522",
+      "installedName": "pnm_venue_websites_names_and_closures"
+    },
+    {
+      "path": "supabase/migrations/20261129220507_training_nash_charts_9max_first_in_bb_ante.sql",
+      "sha256": "69edfdd403275b1ccdfe1e9cb1efe7ea8b4d16de3c38a2c85eba37439682dfb8",
+      "installedVersion": "20261129220507",
+      "installedName": "training_nash_charts_9max_first_in_bb_ante"
+    },
+    {
+      "path": "supabase/migrations/20261129231426_training_nash_charts_6max_3max_first_in_bb_ante.sql",
+      "sha256": "e0712d63f8b5c53c52b28756ae8cb3837866de013913201075d131b13d39b164",
+      "installedVersion": "20261129231426",
+      "installedName": "training_nash_charts_6max_3max_first_in_bb_ante"
+    },
+    {
+      "path": "supabase/migrations/20261129233234_trivia_chart_verified_pushfold_questions.sql",
+      "sha256": "2281d968c14033fa276cf2dc66268997372cc40d2fcf9337f363659c4cd3f9f6",
+      "installedVersion": "20261129233234",
+      "installedName": "trivia_chart_verified_pushfold_questions"
+    },
+    {
+      "path": "supabase/migrations/20261129231312_pnm_series_december_january_windows.sql",
+      "sha256": "eb3d5b3a5d92442977c6d27fe2371098ada4b792180f82ec1002341ccc93e76a",
+      "installedVersion": "20261129231312",
+      "installedName": "pnm_series_december_january_windows"
+    },
+    {
+      "path": "supabase/migrations/20261130001905_pnm_series_venetian_2017_and_rock_n_roll_duplicates.sql",
+      "sha256": "3e8774a35c540d96ae5b6b9b77db6f2f961947a278d59d158e204a339435f450",
+      "installedVersion": "20261130001905",
+      "installedName": "pnm_series_venetian_2017_and_rock_n_roll_duplicates"
+    },
+    {
+      "path": "supabase/migrations/20261129231638_trivia_question_audit_apply.sql",
+      "sha256": "13395aef01d31f682e2d6c95d73d5e34eeba58baf7afc70faeec3014696b34f5",
+      "installedVersion": "20261129231638",
+      "installedName": "trivia_question_audit_apply"
+    },
+    {
+      "path": "supabase/migrations/20261129232817_trivia_questions_never_repeat_within_60_days.sql",
+      "sha256": "431a3ee0e25f56d9909f25a3ef62d93ba1655bc73c7ef66205a847b136e774cb",
+      "installedVersion": "20261129232817",
+      "installedName": "trivia_questions_never_repeat_within_60_days"
+    },
+    {
+      "path": "supabase/migrations/20261129232951_trivia_question_bank_verified_math.sql",
+      "sha256": "215cbe6f392bbeda330852f37de52b2ad408a2fc0e8e2c27d0d9cbf26fcac59e",
+      "installedVersion": "20261129232951",
+      "installedName": "trivia_question_bank_verified_math"
+    },
+    {
+      "path": "supabase/migrations/20261130003701_trivia_question_bank_sourced_verified.sql",
+      "sha256": "68f3d006445690dcc6c7b7f54ccd974f2ead128c13db1ef84d96db617c5b3b98",
+      "installedVersion": "20261130003701",
+      "installedName": "trivia_question_bank_sourced_verified"
+    },
+    {
+      "path": "supabase/migrations/20261129214340_trivia_nightly_nov28_noshow_make_whole.sql",
+      "sha256": "31201c88e14a44027aa8a5bee3e4cf73d6e51ea980f12f2af85d596478586588",
+      "installedVersion": "20261129214340",
+      "installedName": "trivia_nightly_nov28_noshow_make_whole"
+    },
+    {
+      "path": "supabase/migrations/20261130001542_trivia_quarantine_last_kept_cash_action_questions.sql",
+      "sha256": "dc9258ef1e755f253b70a8c4cd7216c93dc1ebdd6e29aac489e9c554fe2dfeb6",
+      "installedVersion": "20261130001542",
+      "installedName": "trivia_quarantine_last_kept_cash_action_questions"
+    },
+    {
+      "path": "supabase/migrations/20261130004313_training_nash_charts_blinds_facing_first_in_jam.sql",
+      "sha256": "454edd7276bdd2b63426e50c84d227fc0c4e473f12142db01e5715752c31b442",
+      "installedVersion": "20261130004313",
+      "installedName": "training_nash_charts_blinds_facing_first_in_jam"
+    },
+    {
+      "path": "supabase/migrations/20261130020428_training_question_cache_quarantine_unbacked_answer_keys.sql",
+      "sha256": "1f5bfd6ec4a25b1db1d3ddebaab0d0a7898fb7d8f62055c0d2119d7f6c0ff94c",
+      "installedVersion": "20261130020428",
+      "installedName": "training_question_cache_quarantine_unbacked_answer_keys"
+    },
+    {
+      "path": "supabase/migrations/20261130021325_pnm_series_borgata_december_location.sql",
+      "sha256": "f268b549ba47fb4d31bdfd528b4e01ee27302808bf4d522c70aa22c7a3fb1cc0",
+      "installedVersion": "20261130021325",
+      "installedName": "pnm_series_borgata_december_location"
+    },
+    {
+      "path": "supabase/migrations/20261130030453_training_nash_charts_chip_and_chair_short_stacks.sql",
+      "sha256": "ff8beb495ab3aedefbf45b7251766f369506b9dcf39e54655dc8a47d35c348bc",
+      "installedVersion": "20261130030453",
+      "installedName": "training_nash_charts_chip_and_chair_short_stacks"
+    },
+    {
+      "path": "supabase/migrations/20261130040950_pnm_borrowed_addresses_stale_series_and_dead_tournament_rows.sql",
+      "sha256": "54f38e726ded7596356a1d0ea464de7871fceb1e90824e800ac30025eecdef5a",
+      "installedVersion": "20261130040950",
+      "installedName": "pnm_borrowed_addresses_stale_series_and_dead_tournament_rows"
+    },
+    {
+      "path": "supabase/migrations/20261130043705_pnm_unlisted_venues_cannot_list_tournaments.sql",
+      "sha256": "999b543de9f2256e48a08754c6c4131fa5e84b449b3f817ef1d535878c57726a",
+      "installedVersion": "20261130043705",
+      "installedName": "pnm_unlisted_venues_cannot_list_tournaments"
+    },
+    {
+      "path": "supabase/migrations/20261130043940_pnm_verified_venue_addresses_and_rooms_without_poker.sql",
+      "sha256": "447a44f51a763dda0110cedca9f8bd0e4a0a5ed41d3fdbeffd1beb54617ae66a",
+      "installedVersion": "20261130043940",
+      "installedName": "pnm_verified_venue_addresses_and_rooms_without_poker"
+    },
+    {
+      "path": "supabase/migrations/20261130134010_training_cache_quarantine_moves_in_bounded_batches.sql",
+      "sha256": "4e47706afa9f4cf1e8cfa96be3e5bd2f0a529056207995a79be5dbe223bf225f",
+      "installedVersion": "20261130134010",
+      "installedName": "training_cache_quarantine_moves_in_bounded_batches"
+    },
+    {
+      "path": "supabase/migrations/20261130040706_trivia_eligibility_requires_full_review.sql",
+      "sha256": "a2c21471526bc5f798a884f2a65c2292dfbccf9d2751c9c13948ee0d4db07bcf",
+      "installedVersion": "20261130040706",
+      "installedName": "trivia_eligibility_requires_full_review"
+    },
+    {
+      "path": "supabase/migrations/20261130040718_training_nash_charts_folded_cards_guard.sql",
+      "sha256": "8f4c3b683448b397c6600d1dc987ed6403896a05ccd54b071342e9a56889e489",
+      "installedVersion": "20261130040718",
+      "installedName": "training_nash_charts_folded_cards_guard"
+    },
+    {
+      "path": "supabase/migrations/20261130040805_trivia_quarantine_chart_questions_inside_folded_cards_margin.sql",
+      "sha256": "c48c52e33685a8eb076f146bfe722df9bafb4ad174dc06d4acb8a646b54f000e",
+      "installedVersion": "20261130040805",
+      "installedName": "trivia_quarantine_chart_questions_inside_folded_cards_margin"
+    },
+    {
+      "path": "supabase/migrations/20261130040904_trivia_daily_no_repeat_and_horse_parity.sql",
+      "sha256": "24462900502443bc4e1afde95addb7fe0a776624d418fd5c4b74f4a4835a56ef",
+      "installedVersion": "20261130040904",
+      "installedName": "trivia_daily_no_repeat_and_horse_parity"
+    },
+    {
+      "path": "supabase/migrations/20261130041232_trivia_health_sees_supply_and_repeats.sql",
+      "sha256": "b4ea93a25f4ee5301a17c4223d9e5fc2dd556e389d3ae4b9da7053419e991028",
+      "installedVersion": "20261130041232",
+      "installedName": "trivia_health_sees_supply_and_repeats"
+    },
+    {
+      "path": "supabase/migrations/20261130041358_trivia_fk_indexes.sql",
+      "sha256": "97fbcf3afde7c32930cdabbc3424e136349a2a52dcd3d2b038482345ec67e0df",
+      "installedVersion": "20261130041358",
+      "installedName": "trivia_fk_indexes"
+    },
+    {
+      "path": "supabase/migrations/20261130041730_trivia_nightly_reminder_lead_is_three_minutes.sql",
+      "sha256": "ec42d66b46bd787781c72fca6785c51ac5c62774c0af2550ecb71c5d1ac22e69",
+      "installedVersion": "20261130041730",
+      "installedName": "trivia_nightly_reminder_lead_is_three_minutes"
+    },
+    {
+      "path": "supabase/migrations/20261130042056_trivia_eligibility_view_explicit_access.sql",
+      "sha256": "aa666ab1c122916f0f1f917bcf1846d25f24a6ab4d62745f5baf1a0cfef76b9c",
+      "installedVersion": "20261130042056",
+      "installedName": "trivia_eligibility_view_explicit_access"
+    },
+    {
+      "path": "supabase/migrations/20261130042451_trivia_quarantine_icm_half_dollar_answers.sql",
+      "sha256": "aa0b5f0abc0775cffb911d69301ee76c1c569551d878e04eeb092385b69e42c2",
+      "installedVersion": "20261130042451",
+      "installedName": "trivia_quarantine_icm_half_dollar_answers"
+    },
+    {
+      "path": "supabase/migrations/20261130050334_trivia_icm_easy_medium_verified_backfill.sql",
+      "sha256": "3021a7b4c1e1bdaa124f2ccab4356eae4acead855a7ac2591debba7bb44e15ac",
+      "installedVersion": "20261130050334",
+      "installedName": "trivia_icm_easy_medium_verified_backfill"
+    },
+    {
+      "path": "supabase/migrations/20261130051253_trivia_thin_cells_verified_backfill.sql",
+      "sha256": "cbd96d49c90d17ab2e580d97ae760872a89b486aae7985c3295c1d404cfe68b3",
+      "installedVersion": "20261130051253",
+      "installedName": "trivia_thin_cells_verified_backfill"
+    },
+    {
+      "path": "supabase/migrations/20261130052617_trivia_operator_approval_is_a_full_review.sql",
+      "sha256": "10b8e8ed168812f67ecfe8d165104aceb6ecc4c0615d894342e21dcec6ef0daa",
+      "installedVersion": "20261130052617",
+      "installedName": "trivia_operator_approval_is_a_full_review"
+    },
+    {
+      "path": "supabase/migrations/20261201102212_training_nash_charts_early_seats_short_stacks.sql",
+      "sha256": "b84d626984aabc32567b27bbfb6800ab043e73eb7b7f768985889901d0eca361",
+      "installedVersion": "20261201102212",
+      "installedName": "training_nash_charts_early_seats_short_stacks"
+    }
+  ]
+}

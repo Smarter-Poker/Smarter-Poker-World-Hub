@@ -16,6 +16,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
+import { isExcludedVenueId } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'god'];
 const DEFAULT_CARDROOM_FROM = 'Smarter.Poker Magazine <news@smarter.poker>';
@@ -221,7 +222,7 @@ export async function resolveMatchingPokerVenueId(sb, record = {}) {
         const candidates = (Array.isArray(res?.data) ? res.data : []).filter((v) => {
             if (!v || v.id == null || !v.name) return false;
             if (v.is_active === false || v.is_suppressed === true) return false;
-            if (Number(v.id) === 3109) return false;
+            if (isExcludedVenueId(v.id)) return false;
             if (v.canonical_venue_id != null) return false;
             const venueType = String(v.venue_type || '').trim().toLowerCase();
             if (EXCLUDED_CARDROOM_VENUE_TYPES.includes(venueType)) return false;
@@ -656,7 +657,7 @@ export default async function handler(req, res) {
             const explicitVenueId = Number.parseInt(String(body.venue_id ?? body.venueId ?? ''), 10);
             const recordToSave = {
                 ...validation.record,
-                ...(Number.isInteger(explicitVenueId) && explicitVenueId > 0 && explicitVenueId !== 3109
+                ...(Number.isInteger(explicitVenueId) && explicitVenueId > 0 && !isExcludedVenueId(explicitVenueId)
                     ? { venue_id: explicitVenueId }
                     : {}),
             };

@@ -43,7 +43,7 @@ export default function CutoffStrategy() {
       </div>
 
       <motion.div key={sectionIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
           <span style={{ fontSize: 24 }}>{section.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: section.color }}>{section.title}</span>
@@ -53,7 +53,7 @@ export default function CutoffStrategy() {
         {Object.entries(section.range || {}).map(([key, val]) => (
           <div key={key} style={{ background: `${section.color}08`, borderRadius: 8, padding: 10, marginBottom: 6, borderLeft: `3px solid ${section.color}` }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: section.color, textTransform: 'uppercase' }}>{key}</div>
-            <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'monospace' }}>{val}</div>
+            <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{val}</div>
           </div>
         ))}
       </motion.div>

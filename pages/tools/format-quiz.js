@@ -16,11 +16,16 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderFormatQuizMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const FORMAT_PROFILES = {
   'live-cash': {
@@ -115,13 +120,15 @@ const FORMAT_QUIZ_FAQS = [
   },
 ];
 
-export default function FormatQuizPage({
+function FormatQuizPage({
   initialHours = '3-5h',
   initialBankroll = '50-100',
   initialVariance = 'balanced',
   initialFocus = 'postflop',
   initialEnv = 'live',
 }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const router = useRouter();
   const [hours, setHours] = useState(initialHours);
   const [bankroll, setBankroll] = useState(initialBankroll);
@@ -431,7 +438,7 @@ export default function FormatQuizPage({
                     borderRadius: '2px',
                     border: '1px solid #334155',
                     background: '#020608',
-                    color: '#f2b84b',
+                    color: '#38bdf8',
                     fontSize: 14,
                     fontWeight: 700,
                   }}
@@ -514,7 +521,7 @@ export default function FormatQuizPage({
             <p style={{ fontSize: 14, color: '#cbd5e1', margin: '12px 0 8px 0', lineHeight: 1.6 }}>
               {diagnosis.winner.profile.summary}
             </p>
-            <div style={{ fontSize: 13, color: '#f2b84b', fontWeight: 600 }}>
+            <div style={{ fontSize: 13, color: '#38bdf8', fontWeight: 600 }}>
               Target Winrate: {diagnosis.winner.profile.targetWinrate} | Secondary Format Match: {diagnosis.runnerUp.profile.name} ({diagnosis.runnerUp.matchPct}%)
             </div>
           </div>
@@ -565,6 +572,26 @@ export default function FormatQuizPage({
           </div>
         </section>
 
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="format-quiz"
+              toolName="Poker Format Selector & Study Plan Quiz"
+              eyebrow="Free Study Plan Cloud Sync"
+              title="Save Your Poker Format Match & Study Plan Free"
+              description="Keep Your Recommended Game Format, Bankroll Cushion & Weekly GTO Study Roadmap Synced Free."
+              ctaLabel="Save Study Plan Free"
+              summaryText={`Primary Match: ${diagnosis.winner.profile.name} (${diagnosis.winner.matchPct}% Match) | Bankroll Cushion: ${diagnosis.winner.profile.bankrollCushion}`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-format-quiz"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
+
         {/* All 4 Format Comparison Table */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
@@ -591,7 +618,7 @@ export default function FormatQuizPage({
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 800 }}>{item.matchPct}% Match</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{item.profile.bankrollCushion}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{item.profile.stdDevProfile}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 600 }}>{item.profile.targetWinrate}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 600 }}>{item.profile.targetWinrate}</td>
                   </tr>
                 ))}
               </tbody>
@@ -608,7 +635,7 @@ export default function FormatQuizPage({
             <Link href="/tools" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Explore All 52 Free Poker Calculators
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
             <Link href="/tools/variance-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -625,6 +652,17 @@ export default function FormatQuizPage({
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Start Your Personalized Poker Study Plan Free"
+              description={`Unlock 107 Free GTO Training Games, Track Sessions In Bankroll Manager, And Find ${roomLabel} Live Poker Rooms.`}
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/format-quiz&src=format-quiz"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/format-quiz"
+            />
+
             <FaqSection faqs={FORMAT_QUIZ_FAQS} />
 
             <CitationBacklinkBox
@@ -669,5 +707,8 @@ export async function getServerSideProps({ req, res, query }) {
     }
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(FormatQuizPage);

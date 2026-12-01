@@ -18,22 +18,18 @@ export function isSoloEngineV3Enabled(env = process.env) {
     return enabled(env?.TRIVIA_P3_SOLO_ENGINE_V3);
 }
 
-/** Free modes may use the relaxed legacy pool when the eligible pool cannot fill a roster. Default off. */
-export function isFreeLegacyFallbackEnabled(env = process.env) {
-    return enabled(env?.TRIVIA_FREE_LEGACY_FALLBACK_ENABLED);
-}
-
 /** v3 selector runs beside legacy selection and records a comparison row. Default ON (no player effect). */
 export function isShadowSelectorEnabled(env = process.env) {
     return env?.TRIVIA_P3_SHADOW_SELECTOR !== 'false';
 }
 
-export const FREE_MODES = Object.freeze(new Set(['daily', 'history', 'rules', 'pro']));
-
-/** Eligible serving pool (service-role view). Legacy selection reads ONLY this for paid play. */
+/**
+ * Eligible serving pool (service-role view). Legacy selection reads ONLY this,
+ * for every mode. The relaxed free-mode pool (trivia_free_fallback_questions_v1,
+ * behind TRIVIA_FREE_LEGACY_FALLBACK_ENABLED) was removed on 2026-11-30: it
+ * served questions that never passed verification.
+ */
 export const ELIGIBLE_SERVING_SOURCE = 'trivia_eligible_questions_serving_v1';
-/** Relaxed pool reachable only by free modes behind TRIVIA_FREE_LEGACY_FALLBACK_ENABLED. */
-export const FREE_FALLBACK_SOURCE = 'trivia_free_fallback_questions_v1';
 
 /** Client-supplied timing is never accepted: the server clock is the only clock. */
 export const CLIENT_TIMING_FIELDS = Object.freeze([

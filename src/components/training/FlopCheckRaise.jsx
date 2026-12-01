@@ -56,7 +56,7 @@ export default function FlopCheckRaise() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: spot.color }}>{spot.spot}</div>
           <div style={{ background: `${spot.color}20`, borderRadius: 6, padding: '3px 10px' }}>
@@ -66,11 +66,11 @@ export default function FlopCheckRaise() {
         <div style={{ display: 'flex', gap: 12, marginBottom: 10 }}>
           <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, textAlign: 'center', flex: 1 }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Board</div>
-            <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'monospace', color: '#e2e8f0' }}>{spot.board}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', color: '#e2e8f0' }}>{spot.board}</div>
           </div>
           <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, textAlign: 'center', flex: 1 }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Your Hand</div>
-            <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'monospace', color: spot.color }}>{spot.hand}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', color: spot.color }}>{spot.hand}</div>
           </div>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{spot.why}</p>

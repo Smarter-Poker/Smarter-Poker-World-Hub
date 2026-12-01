@@ -11,6 +11,9 @@ import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import { SITE_URL, ORGANIZATION_ID } from '../../src/lib/learn/learnSite.js';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
@@ -19,6 +22,8 @@ import {
   researchPath,
   renderResearchIndexMarkdown,
 } from '../../src/content/research/reports.js';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
   const acceptHeader = String(req?.headers?.accept || '');
@@ -37,19 +42,19 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
 
-function researchIndexJsonLd() {
+function researchIndexJsonLd(roomLabel) {
   const url = `${SITE_URL}${RESEARCH_BASE_PATH}`;
   return [
     schemas.organization,
     {
       '@type': 'CollectionPage',
       '@id': `${url}#collection`,
-      name: 'Smarter.Poker Original Poker Industry Research And Benchmark Reports',
+      name: 'Smarter.Poker Poker Research And Reference Pages',
       description:
-        'First-Party Statistical Studies And Structured Datasets Covering US Live Poker Room Rake Caps, Daily Tournament Buy-In Fee Ratios, GTO Vs. Population Leak Frequencies, And Club Software Economics.',
+        'Poker Research And Reference Pages: Computed Poker Math, Federal Tax Rules, Dated Tournament Directory Data, And Editorial Guides To Rake, Dealers, Waitlists And Clubs.',
       url,
       inLanguage: 'en-US',
       dateModified: '2026-11-09',
@@ -75,7 +80,7 @@ function researchIndexJsonLd() {
       '@id': `${url}#datacatalog`,
       name: 'Smarter.Poker Open Quantitative Poker & Live Cardroom Data Catalog',
       description:
-        'Public CC-BY 4.0 Catalog Of 15 Quantitative Poker Research Datasets, 169 Starting Hand Preflop Frequency Matrices, And 324+ US Live Cardroom Benchmarks.',
+        `Public CC-BY 4.0 Catalog Of Smarter.Poker Research Pages, 169 Starting Hand Guides, And The Directory Of ${roomLabel} Listed US Poker Rooms.`,
       url,
       inLanguage: 'en-US',
       license: 'https://creativecommons.org/licenses/by/4.0/',
@@ -137,15 +142,17 @@ function researchIndexJsonLd() {
   ];
 }
 
-export default function ResearchIndexPage() {
+function ResearchIndexPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const url = `${SITE_URL}${RESEARCH_BASE_PATH}`;
   return (
     <div style={{ minHeight: '100vh', background: '#070b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <SEOHead
         title="Poker Industry Research And Benchmarks"
-        description="Original Poker Industry Research And Statistical Benchmark Reports By Smarter.Poker: Live Room Rake Caps, Tournament Buy-In Indexes, And GTO Population Leak Studies."
+        description="Smarter.Poker Research Pages: Exact Poker Math, US Poker Tax Rules, A Dated Tournament Buy-In Index, And Guides To Rake, Dealers And Clubs."
         canonical={RESEARCH_BASE_PATH}
-        jsonLd={researchIndexJsonLd()}
+        jsonLd={researchIndexJsonLd(roomLabel)}
       >
         <meta key="citation-title" name="citation_title" content="Smarter.Poker Open Quantitative Poker & Live Cardroom Data Catalog" />
         <meta key="citation-author" name="citation_author" content="Smarter.Poker Research Division" />
@@ -163,12 +170,28 @@ export default function ResearchIndexPage() {
           <span>Poker Industry Research</span>
         </nav>
 
-        <h1 style={{ fontSize: 34, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Smarter.Poker Original Poker Industry Research And Data Benchmarks
-        </h1>
+        <div style={{ marginBottom: 22 }}>
+          <SmarterSeoMasthead
+            vertical="research"
+            eyebrow="Smarter.Poker Research"
+            title="Smarter.Poker Poker Research And Reference Pages"
+            lead="Computed Poker Math, Federal Tax Rules, Dated Directory Data And Editorial Guides, Each Labelled With The Basis Of Its Figures."
+            stats={[
+              { label: 'Research Pages', value: `${RESEARCH_REPORTS.length} Pages` },
+              { label: 'Zenodo Archives', value: '6 DOIs' },
+              { label: 'Open License', value: 'CC BY 4.0' },
+              { label: 'Raw Exports', value: 'CSV / JSON' },
+            ]}
+            redirectPath="/research"
+            unlockKey="masthead-research"
+            primaryCtaLabel="Create Free Account"
+            secondaryHref="/research/annual-state-of-poker-2026"
+            secondaryLabel="2026 Whitepaper"
+          />
+        </div>
 
         <p style={{ fontSize: 17, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-          First-Party Empirical Studies And Structured Datasets Compiled From Smarter.Poker&apos;S National Directory Of 324+ Verified US Poker Rooms, 4,500+ Weekly Tournament Schedules, And 100+ GTO Solver Training Baselines.
+          Every Page States The Basis Of Its Figures: Exact Mathematics Anyone Can Recompute, Federal Statute With Its Citation, A Dated Read Of The Smarter.Poker Directory Of {roomLabel} US Poker Rooms, Or An Editorial Guide That States No Measured Figures. No Page Reports A Survey, Because None Was Run.
         </p>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
@@ -176,7 +199,7 @@ export default function ResearchIndexPage() {
             href="/research/annual-state-of-poker-2026"
             style={{
               padding: '9px 15px',
-              borderRadius: 8,
+              borderRadius: 0,
               background: '#38bdf8',
               color: '#04131d',
               fontWeight: 700,
@@ -190,7 +213,7 @@ export default function ResearchIndexPage() {
             href="/research/benchmarks"
             style={{
               padding: '9px 15px',
-              borderRadius: 8,
+              borderRadius: 0,
               background: '#10b981',
               color: '#04131d',
               fontWeight: 700,
@@ -204,10 +227,10 @@ export default function ResearchIndexPage() {
             href="/facts"
             style={{
               padding: '9px 15px',
-              borderRadius: 8,
-              background: '#0f172a',
+              borderRadius: 0,
+              background: '#0d1f33',
               color: '#38bdf8',
-              border: '1px solid #334155',
+              border: '1px solid #304d6b',
               fontWeight: 700,
               fontSize: 13,
               textDecoration: 'none',
@@ -219,10 +242,10 @@ export default function ResearchIndexPage() {
             href="/api/datasets/citation?format=bibtex"
             style={{
               padding: '9px 15px',
-              borderRadius: 8,
-              background: '#0f172a',
+              borderRadius: 0,
+              background: '#0d1f33',
               color: '#34d399',
-              border: '1px solid #334155',
+              border: '1px solid #304d6b',
               fontWeight: 700,
               fontSize: 13,
               textDecoration: 'none',
@@ -236,9 +259,9 @@ export default function ResearchIndexPage() {
           aria-label="Open Datasets And Archival Registry"
           style={{
             padding: 20,
-            background: '#0f172a',
-            borderRadius: 12,
-            border: '1px solid #1e293b',
+            background: '#0d1f33',
+            borderRadius: 0,
+            border: '1px solid #2b4663',
             marginBottom: 28,
           }}
         >
@@ -292,8 +315,8 @@ export default function ResearchIndexPage() {
             </li>
             <li>
               <strong>Software Heritage SWHIDs:</strong>{' '}
-              <code>{'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f'}</code> (Open Datasets) &amp;{' '}
-              <code>{'swh:1:snp:02b8992833424620305edcfb730b3cf8add15747'}</code> (MCP Server)
+              <code style={{ overflowWrap: 'anywhere', wordBreak: 'break-all' }}>{'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f'}</code> (Open Datasets) &amp;{' '}
+              <code style={{ overflowWrap: 'anywhere', wordBreak: 'break-all' }}>{'swh:1:snp:02b8992833424620305edcfb730b3cf8add15747'}</code> (MCP Server)
             </li>
             <li>
               <strong>Executable Python &amp; Pandas Benchmark Notebook:</strong>{' '}
@@ -301,7 +324,7 @@ export default function ResearchIndexPage() {
                 href="https://colab.research.google.com/github/Smarter-Poker/smarter-poker-open-datasets/blob/main/notebooks/poker_math_benchmarks_2026.ipynb"
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: '#f59e0b', fontWeight: 700 }}
+                style={{ color: '#38bdf8', fontWeight: 700 }}
               >
                 Open Poker Math &amp; Rake Benchmarks Notebook In Google Colab
               </a>
@@ -309,15 +332,26 @@ export default function ResearchIndexPage() {
           </ul>
         </section>
 
-        <div style={{ display: 'grid', gap: 20, marginBottom: 36 }}>
+        <SmarterConversionCta
+          eyebrow="Free Poker Research & Training Account"
+          title="Apply Smarter.Poker Research With 107 Free GTO Games"
+          description="Combine Live Room Intelligence, Rake & Variance Calculators, And Solver-Backed Training Drills In One 100% Free Account."
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/hub/training&src=research-index"
+          secondaryLabel="Open Rake & Variance Tools"
+          secondaryHref="/tools"
+          compact
+        />
+
+        <div style={{ display: 'grid', gap: 20, marginTop: 28, marginBottom: 36 }}>
           {RESEARCH_REPORTS.map((r) => (
             <article
               key={r.slug}
               style={{
                 padding: 24,
-                background: '#0f172a',
-                borderRadius: 12,
-                border: '1px solid #1e293b',
+                background: '#0d1f33',
+                borderRadius: 0,
+                border: '1px solid #2b4663',
               }}
             >
               <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', marginBottom: 6 }}>
@@ -346,13 +380,21 @@ export default function ResearchIndexPage() {
           ))}
         </div>
 
+        <div style={{ margin: '28px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="dataset-export"
+            context="research-index"
+            redirectPath="/research"
+          />
+        </div>
+
         <CitationBacklinkBox
           title="Smarter.Poker Original Poker Industry Research Hub"
           canonicalUrl={url}
           badgeType="research"
-          badgeLabel="Empirical Data Source"
+          badgeLabel="Research Source"
           badgeValue="Smarter.Poker Research"
-          summary="15 First-Party Poker Industry Benchmarks Covering US Cardroom Rake, Tournament Guarantees, Waitlist Turnover, W-2G Tax Reporting, And Solver Frequencies."
+          summary="Smarter.Poker Research Pages Covering Exact Poker Math, W-2G Tax Rules, A Dated Tournament Buy-In Index, And Guides To Rake, Waitlists And Clubs."
           slug="smarter-poker-research-hub"
           doi="10.5281/zenodo.24115647"
         />
@@ -366,3 +408,6 @@ export default function ResearchIndexPage() {
     </div>
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(ResearchIndexPage);

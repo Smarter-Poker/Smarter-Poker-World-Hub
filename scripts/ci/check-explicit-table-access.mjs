@@ -50,24 +50,51 @@ function name(value) {
 }
 function same(a, b) { return a[0] === b[0] && a[1] === b[1]; }
 
-export function auditMigration(sql) {
+// `laterSql` is the SQL of the migrations that come after this one in the
+// same change. A table already installed by this file can complete its
+// boundary there (a creation migration is never edited after it is applied),
+// but row level security must still be enabled where the table is created.
+export function auditMigration(sql, { laterSql = '' } = {}) {
   const syntax = sqlSyntax(sql), issues = [];
+  const laterSyntax = laterSql ? sqlSyntax(laterSql) : '';
+  const grantSyntax = laterSyntax ? syntax + ' ; ' + laterSyntax : syntax;
   const tables = [...syntax.matchAll(new RegExp(`\\bCREATE\\s+(?:(TEMP(?:ORARY)?|UNLOGGED)\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(${relation})`, 'gi'))]
     .filter(m => !/^temp/i.test(m[1] || ''))
     .map(m => ({ parts: name(m[2]), rls: true }));
   const views = [...syntax.matchAll(new RegExp(`\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:(TEMP(?:ORARY)?)\\s+)?(?:MATERIALIZED\\s+)?VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(${relation})`, 'gi'))]
     .filter(m => !m[1]).map(m => ({ parts: name(m[2]), rls: false }));
-  for (const { parts: table, rls } of [...tables, ...views].filter(entry => entry.parts[0] === 'public')) {
-    const label = table.join('.');
-    const revokes = [...syntax.matchAll(/\bREVOKE\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+(?:TABLE\s+)?([^;]+?)\s+FROM\s+([^;]+);/gi)];
-    const revoked = new Set();
-    for (const revoke of revokes) {
-      if (revoke[1].split(',').some(item => same(name(item.trim()), table))) {
-        for (const role of revoke[2].split(',')) revoked.add(role.trim().replaceAll('"', '').toLowerCase());
+  // Track whether a transient staging table/view created in this migration is
+  // dropped by a later migration in the same change (and not recreated after).
+  const laterDropped = new Set();
+  if (laterSyntax) {
+    const events = [];
+    for (const m of laterSyntax.matchAll(new RegExp(`\\bDROP\\s+(?:TABLE|(?:MATERIALIZED\\s+)?VIEW)\\s+(?:IF\\s+EXISTS\\s+)?([^;]+);`, 'gi'))) {
+      for (const item of m[1].split(',')) {
+        const cleaned = item.replace(/\b(?:CASCADE|RESTRICT)\b/gi, '').trim();
+        if (cleaned) events.push({ idx: m.index, op: 'drop', key: name(cleaned).join('.') });
       }
     }
-    for (const role of ['public', 'anon', 'authenticated', 'service_role']) {
-      if (!revoked.has(role)) issues.push(`${label}: explicitly REVOKE ALL from ${role}, then grant only required operations`);
+    for (const m of laterSyntax.matchAll(new RegExp(`\\bCREATE\\s+(?:(?:TEMP(?:ORARY)?|UNLOGGED)\\s+)?(?:TABLE|(?:OR\\s+REPLACE\\s+)?(?:MATERIALIZED\\s+)?VIEW)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(${relation})`, 'gi'))) {
+      events.push({ idx: m.index, op: 'create', key: name(m[1]).join('.') });
+    }
+    events.sort((a, b) => a.idx - b.idx);
+    const finalOp = new Map();
+    for (const e of events) finalOp.set(e.key, e.op);
+    for (const [k, op] of finalOp) if (op === 'drop') laterDropped.add(k);
+  }
+  for (const { parts: table, rls } of [...tables, ...views].filter(entry => entry.parts[0] === 'public')) {
+    const label = table.join('.');
+    if (!laterDropped.has(label)) {
+      const revokes = [...grantSyntax.matchAll(/\bREVOKE\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+(?:TABLE\s+)?([^;]+?)\s+FROM\s+([^;]+);/gi)];
+      const revoked = new Set();
+      for (const revoke of revokes) {
+        if (revoke[1].split(',').some(item => same(name(item.trim()), table))) {
+          for (const role of revoke[2].split(',')) revoked.add(role.trim().replaceAll('"', '').toLowerCase());
+        }
+      }
+      for (const role of ['public', 'anon', 'authenticated', 'service_role']) {
+        if (!revoked.has(role)) issues.push(`${label}: explicitly REVOKE ALL from ${role}, then grant only required operations`);
+      }
     }
     const enabled = [...syntax.matchAll(new RegExp(`\\bALTER\\s+TABLE\\s+(?:ONLY\\s+)?(${relation})\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY`, 'gi'))]
       .some(m => same(name(m[1]), table));
@@ -79,10 +106,11 @@ export function auditMigration(sql) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const base = process.argv[2] || process.env.TABLE_ACCESS_BASE || 'origin/main';
   const paths = execFileSync('git', ['diff', '--name-only', '--diff-filter=ACMR', `${base}...HEAD`, '--', 'supabase/migrations'], { encoding: 'utf8' })
-    .trim().split('\n').filter(path => path.endsWith('.sql'));
+    .trim().split('\n').filter(path => path.endsWith('.sql')).sort();
   let failures = 0;
-  for (const path of paths) {
-    const issues = auditMigration(readFileSync(path, 'utf8'));
+  for (const [index, path] of paths.entries()) {
+    const laterSql = paths.slice(index + 1).map(later => readFileSync(later, 'utf8')).join('\n;\n');
+    const issues = auditMigration(readFileSync(path, 'utf8'), { laterSql });
     for (const issue of issues) { console.error(`${path}: ${issue}`); failures++; }
   }
   console.log(`Explicit table access: ${paths.length} changed migration(s), ${failures} finding(s).`);

@@ -291,7 +291,7 @@ const GridCell = memo(({ hand, handType, freqs, isSelected, isHero, onClick, siz
                     bottom: '110%', left: '50%', transform: 'translateX(-50%)',
                     background: 'linear-gradient(145deg, #1a1a2e 0%, #0f172a 100%)',
                     border: '1px solid rgba(0,212,255,0.3)',
-                    borderRadius: 8,
+                    borderRadius: 0,
                     padding: '8px 10px',
                     minWidth: 130,
                     zIndex: 100,
@@ -300,7 +300,7 @@ const GridCell = memo(({ hand, handType, freqs, isSelected, isHero, onClick, siz
                     whiteSpace: 'nowrap',
                 }}
                 >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--sp-accent-cyan)', marginBottom: 3, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--sp-accent-cyan)', marginBottom: 3, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         {hand}
                     </div>
                     {classificationInfo && (
@@ -348,7 +348,7 @@ function FrequencyBar({ action, frequency, actionPresentation }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
             <div style={{
                 width: 32, fontSize: 12, fontWeight: 700, color: display.color,
-                fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
             }}>
                 {display.short}
             </div>
@@ -403,7 +403,7 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
             style={{
                 background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
                 border: '1px solid rgba(0, 212, 255, 0.3)',
-                borderRadius: 12,
+                borderRadius: 0,
                 padding: 16,
                 minWidth: 260,
                 boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
@@ -414,15 +414,15 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{
                         fontSize: 22, fontWeight: 800, color: 'var(--sp-accent-cyan)',
-                        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                     }}>
                         {hand}
                     </span>
                     {isMixed && (
                         <span style={{
                             fontSize: 12, color: '#86daff',
-                            background: 'rgba(251, 191, 36, 0.15)',
-                            padding: '2px 8px', borderRadius: 20, fontWeight: 600,
+                            background: 'rgba(86, 216, 255, 0.15)',
+                            padding: '2px 8px', borderRadius: 0, fontWeight: 600,
                         }}>
                             MIXED
                         </span>
@@ -441,7 +441,7 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
             <div style={{
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 marginBottom: 10, padding: '6px 8px',
-                background: 'rgba(255,255,255,0.03)', borderRadius: 6,
+                background: 'rgba(255,255,255,0.03)', borderRadius: 0,
                 border: '1px solid rgba(255,255,255,0.06)',
             }}>
                 {classificationInfo ? (
@@ -457,7 +457,7 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
                 )}
                 {handEV !== undefined && handEV !== null && (
                     <span style={{
-                        fontSize: 12, fontWeight: 800, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontSize: 12, fontWeight: 800, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         color: handEV >= 0 ? 'var(--sp-accent-green)' : 'var(--sp-accent-red)',
                     }}>
                         {handEV >= 0 ? '+' : ''}{(typeof handEV === 'number' ? handEV.toFixed(2) : handEV)} BB
@@ -658,9 +658,10 @@ export default function RangeGrid({ gridData, actions = [], cellSize = 30, onHan
             {rangeStats && (
                 <div style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12,
-                    padding: '4px 8px', background: 'rgba(0,0,0,0.2)', borderRadius: 8,
+                    padding: '4px 8px', background: 'rgba(0,0,0,0.2)', borderRadius: 0,
+                    border: '1px solid rgba(198, 214, 232, 0.22)',
                 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-cyan)', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-accent-cyan)', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         Range: {rangeStats.rangePercent.toFixed(1)}%
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--sp-fg-dim)' }}>

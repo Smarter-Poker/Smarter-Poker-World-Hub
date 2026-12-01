@@ -206,7 +206,7 @@ test('shared Poker Near Me world supports WebKit masks and user contrast prefere
 
 test('mobile command controls use continuous contained frames', async () => {
   const [header, menu, navigation, world, app, menuCss, wellPng, platePng] = await Promise.all([
-    source('src/components/ui/UniversalHeader.js'),
+    source('src/components/ui/approvedHeaderSkin.js'),
     source('src/components/ui/HamburgerMenu.jsx'),
     source('src/config/worldMenuNavigation.js'),
     source('src/styles/worlds/poker-near-me.css'),
@@ -218,18 +218,18 @@ test('mobile command controls use continuous contained frames', async () => {
 
   // The approved chrome deliberately replaced the old rectangular cyan
   // pseudo-element with a soft, edge-free glow. Preserve keyboard visibility
-  // without reintroducing a box over the baked header artwork.
+  // without reintroducing a box over the approved header icons.
   assert.match(
     header,
-    /\.approved-global-header__button:focus,\s*\.approved-global-header__button:focus-visible\s*\{[\s\S]*?outline:\s*none;[\s\S]*?box-shadow:\s*none;/
+    /\.sp-header-frame \.sp-header-button:focus,\s*\.sp-header-frame \.sp-header-button:focus-visible\s*\{[\s\S]*?outline:\s*none;[\s\S]*?box-shadow:\s*none;/
   );
   assert.match(
     header,
-    /\.approved-global-header__button:focus-visible\s*\{[\s\S]*?background:\s*radial-gradient\(/
+    /\.sp-header-frame \.sp-header-button:focus-visible\s*\{[\s\S]*?background:\s*radial-gradient\(/
   );
   assert.doesNotMatch(
     header,
-    /\.approved-global-header__button:focus-visible::(?:before|after)\s*\{[\s\S]*?border:/
+    /\.sp-header-frame \.sp-header-button:focus-visible::(?:before|after)\s*\{[\s\S]*?border:/
   );
   assert.match(world, /:where\(:not\([\s\S]*?\.approved-global-header__button[\s\S]*?\.sp-grid-tile/);
   assert.match(navigation, /'poker-near-me':[\s\S]*?scheme:\s*'casino-realism'[\s\S]*?accent:\s*'#38bdf8'/);
@@ -292,44 +292,23 @@ test('mobile command controls use continuous contained frames', async () => {
     assert.ok(selector.startsWith('body.world-poker-near-me '), `unscoped menu rule: ${selector}`);
   }
 
-  // 5. One frame per control, and it is the painted art: every drawer control
-  // has its CSS border, radius and shadow zeroed, and nothing in the layer
-  // draws a border, radius, shadow, gradient or clip of its own.
-  assert.match(
-    css,
-    /:is\([^)]*\.sp-command-utility-rail[^)]*\.sp-command-search input[^)]*\.sp-menu-row,\s*\.sp-grid-tile,\s*\.sp-icon-btn\s*\)\s*\{\s*border:\s*0 !important;\s*border-radius:\s*0 !important;\s*box-shadow:\s*none !important;/
-  );
-  for (const [, property, value] of css.matchAll(/(?:^|[;{\s])(border(?:-radius)?|box-shadow)\s*:\s*([^;}]+)/g)) {
-    assert.match(value.trim(), property === 'box-shadow' ? /^none( !important)?$/ : /^0( !important)?$/, `${property}: ${value}`);
-  }
-  assert.doesNotMatch(css, /(?:linear|radial|conic)-gradient\(|clip-path|:hover/i);
-
-  // 6. The frames are complete: each well and plate keeps the art's native
-  // ratio (search-well.png 1829 x 313 with its painted band in the top 271
-  // rows, button-secondary.png 348 x 114), is anchored so no edge is cut,
-  // and is never stretched.
-  const pngSize = (png) => [png.readUInt32BE(16), png.readUInt32BE(20)];
-  assert.deepEqual(pngSize(wellPng), [1829, 313]);
-  assert.deepEqual(pngSize(platePng), [348, 114]);
+  // 5-6. One frame per control (#SMARTERDESIGN, Dan 2026-11-27, which retired
+  // the painted wells and plates): each drawer row, deck tile, search field and
+  // utility rail carries ONE chrome-row rim on its own rule, is a 44px+ target,
+  // and nothing in the layer adds a radius, a second border or a hover effect.
   const rule = (selector) => {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`))?.[1] || '';
   };
   const scope = "body.world-poker-near-me .sp-drawer[data-pnm-console='painted-command-drawer-v1']";
-  const row = rule(`${scope} .sp-menu-row`);
-  assert.match(row, /aspect-ratio:\s*1829 \/ 271;/);
-  assert.match(row, /min-height:\s*0 !important;/);
-  assert.match(row, /search-well\.webp/);
-  assert.match(row, /background-position:\s*center top !important;/);
-  assert.match(row, /background-size:\s*100% auto !important;/);
-  const tile = rule(`${scope} .sp-grid-tile`);
-  assert.match(tile, /aspect-ratio:\s*348 \/ 114;/);
-  assert.match(tile, /min-height:\s*0 !important;/);
-  assert.match(tile, /button-secondary\.png/);
-  assert.match(tile, /background-size:\s*100% auto !important;/);
-  assert.doesNotMatch(css, /100% 100%/);
-  assert.match(rule(`${scope} .sp-command-search input`), /height:\s*var\(--pnm-row-height\) !important;[\s\S]*background-position:\s*center top !important;/);
-  assert.match(css, /--pnm-row-height:\s*calc\(var\(--pnm-row-width\) \* 271 \/ 1829\);/);
+  for (const control of ['.sp-menu-row', '.sp-grid-tile', '.sp-command-search input', '.sp-command-utility-rail']) {
+    assert.match(rule(`${scope} ${control}`), /border-image: url\('\/images\/smarterdesign\/chrome-row\.webp'\) 13 \/ 4px stretch !important;/, control);
+  }
+  assert.match(rule(`${scope} .sp-menu-row`), /min-height: 48px !important;/);
+  assert.match(rule(`${scope} .sp-grid-tile`), /min-height: 48px !important;/);
+  for (const [, value] of css.matchAll(/(?:^|[;{\s])border-radius\s*:\s*([^;}]+)/g)) assert.match(value.trim(), /^0( !important)?$/);
+  assert.doesNotMatch(css, /:hover|painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/);
+  void wellPng; void platePng;
 
   // 7. No rail runs behind the controls to intersect their frames, and the
   // generic decorative fragments stay removed.
@@ -339,8 +318,8 @@ test('mobile command controls use continuous contained frames', async () => {
   assert.match(css, /\.sp-grid-tile::after\s*\{\s*content:\s*none !important;\s*\}/);
   assert.match(css, /\.sp-menu-row,\s*\.sp-grid-tile\s*\)::before/);
 
-  // 8. The current page keeps a distinct, painted state.
-  assert.match(rule(`${scope} .sp-grid-tile[aria-current='page']`), /button-primary\.png/);
+  // 8. The current page keeps a distinct cobalt state.
+  assert.match(rule(`${scope} .sp-grid-tile[aria-current='page']`), /chrome-active-v2\.webp/);
   assert.match(rule(`${scope} .sp-menu-row[aria-current='page']`), /color:\s*#45adff !important;[\s\S]*filter:/);
 });
 
@@ -434,37 +413,26 @@ test('Poker Near Me drawer rows are one glyph, one arrow and clear to assistive 
   assert.match(menu, /setQuery\(''\);\s*if \(isPokerNearMeMenu\) searchInputRef\.current\?\.focus\(\);/);
 });
 
-test('Poker Near Me header buttons get 44px touch targets without painting anything', async () => {
-  const [menuCss, header] = await Promise.all([
+test('Poker Near Me uses shared single-row header targets without invisible overlapping extensions', async () => {
+  const [menuCss, header, surface, skin] = await Promise.all([
     source('src/styles/worlds/poker-near-me-console-menu.css'),
     source('src/components/ui/UniversalHeader.js'),
+    source('src/components/ui/ApprovedHeaderSurface.jsx'),
+    source('src/components/ui/approvedHeaderSkin.js'),
   ]);
   const css = menuCss.replace(/\/\*[\s\S]*?\*\//g, '');
-
-  // The geometry this relies on is the header's own: buttons 13% down, 74% tall.
-  assert.match(header, /\.approved-global-header__button \{[^}]*top: 13%;[^}]*height: 74%;/);
-
-  const extension = css.match(/body\.world-poker-near-me \.approved-global-header :is\(([^)]*)\)::before \{([^}]*)\}/);
-  assert.ok(extension, 'the Poker Near Me header hit-area extension is missing');
-  const buttons = extension[1].split(',').map((name) => name.trim());
-  assert.deepEqual(buttons, [
-    '.approved-global-header__menu',
-    '.approved-global-header__back',
-    '.approved-global-header__hub',
-    '.approved-global-header__wallet',
-    '.approved-global-header__messenger',
-    '.approved-global-header__notifications',
-  ]);
-  const body = extension[2];
-  assert.match(body, /content: '';/);
-  assert.match(body, /top: calc\(-13% \/ 0\.74\);/);
-  assert.match(body, /height: max\(44px, calc\(100% \/ 0\.74\)\);/);
-  // Transparent: it paints nothing over the approved artwork.
-  assert.doesNotMatch(body, /background|border|outline|box-shadow|filter|opacity/);
-  // Profile and VIP clip their own content, so they are never extended here.
-  assert.doesNotMatch(css, /approved-global-header__(?:profile|vip)[^{]*::(?:before|after)/);
-  assert.match(css, /body\.world-poker-near-me \.approved-global-header \{\s*overflow: visible;\s*\}/);
-  // Scoped to Poker Near Me: no rule touches the header anywhere else.
+  assert.match(header, /<ApprovedHeaderSurface\b/);
+  assert.match(surface, /\$\{prefix\}__button \$\{prefix\}__\$\{name\} sp-header-button/);
+  assert.match(skin, /\.sp-header-frame \.sp-header-button\s*\{[^}]*min-height: 44px;[^}]*border: 0;[^}]*background: transparent;/);
+  assert.match(skin, /grid-template-rows:\s*minmax\(44px,\s*1fr\);/);
+  assert.doesNotMatch(skin, /grid-template-rows:\s*48px\s+48px|grid-row:\s*2\b/);
+  assert.match(skin, /@media \(max-width: 599px\)[\s\S]*?\.sp-header-frame \.sp-header-button\s*\{\s*min-width: 24px;\s*min-height: 44px;/);
+  // The old whole-picture percentage hit areas would overlap the native
+  // single-row controls. The world must not reintroduce them or paint over icons.
+  assert.doesNotMatch(css, /approved-global-header[^{}]*::(?:before|after)/);
+  assert.doesNotMatch(css, /approved-global-header[^{}]*\{[^}]*overflow:\s*visible/);
+  assert.doesNotMatch(css, /approved-global-header[^{}]*\{[^}]*(?:background|border|outline|box-shadow|filter|opacity)\s*:/);
+  // Any future local header rule stays confined to Poker Near Me.
   for (const [prelude] of css.matchAll(/[^{}]*approved-global-header[^{}]*(?=\{)/g)) {
     assert.match(prelude.trim(), /^body\.world-poker-near-me /);
   }

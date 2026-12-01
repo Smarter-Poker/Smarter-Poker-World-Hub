@@ -52,7 +52,7 @@ function FoldEquityCalc() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Fold Equity Calculator</h3>
 
         {/* Quick Scenarios */}
@@ -112,7 +112,7 @@ function FoldEquityCalc() {
         </div>
 
         {/* Fold % vs EV Visual */}
-        <div style={{ padding: 10, background: 'rgba(192,132,252,0.06)', borderRadius: 8, border: '1px solid rgba(192,132,252,0.12)' }}>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250, 0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>How It Works</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6 }}>
             When Villain Folds ({villainFoldPct}%), You Win The {potSize}bb Pot.

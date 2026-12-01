@@ -95,9 +95,10 @@ test('VIP headings no longer skip level two and store corners stay sharp without
 test('wide merchandise purchase controls preserve an accessibility-safe height', () => {
   const purchaseArea = MERCH.slice(
     MERCH.indexOf('{/* Purchase buttons */}'),
-    MERCH.indexOf('{/* Honest, specific reason instead of a silently dead button */}')
+    MERCH.indexOf('{/* Diamond merchandise purchases are closed. Card checkout remains. */}')
   );
-  assert.equal((purchaseArea.match(/merchStyles\.actionControl/g) || []).length, 4);
+  assert.equal((purchaseArea.match(/merchStyles\.actionControl/g) || []).length, 3);
+  assert.match(purchaseArea, /Diamonds Cannot Buy Merchandise/);
   assert.match(MERCH_CSS, /\.actionControl\s*\{[\s\S]*?min-height:\s*48px;/);
   const fallbackArea = MERCH.slice(
     MERCH.indexOf('{usingFallback && loadError && ('),

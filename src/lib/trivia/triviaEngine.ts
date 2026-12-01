@@ -186,7 +186,7 @@ export const TRIVIA_MODES = {
     gto: {
         id: 'gto',
         name: 'GTO Master',
-        description: '20 Questions • Solver-based scenarios',
+        description: '20 Questions • Game theory scenarios',
         questionsCount: 20,
         timeLimit: null,
         diamondCost: 10, // restored - gto pays via award_trivia_run now

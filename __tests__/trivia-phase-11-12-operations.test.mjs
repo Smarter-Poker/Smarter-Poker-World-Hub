@@ -15,7 +15,6 @@ const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 test('operations release controls are exact, server-only and dependency-aware', () => {
     assert.deepEqual(triviaOperationsControls({}), {
         solo_engine_v3: false,
-        free_legacy_fallback: false,
         shadow_selector: true,
         pvp_routes_and_engine: false,
         pvp_horses: false,
@@ -24,7 +23,6 @@ test('operations release controls are exact, server-only and dependency-aware', 
     });
     const controls = triviaOperationsControls({
         TRIVIA_P3_SOLO_ENGINE_V3: 'true',
-        TRIVIA_FREE_LEGACY_FALLBACK_ENABLED: 'true',
         TRIVIA_P3_SHADOW_SELECTOR: 'false',
         TRIVIA_PVP_ENABLED: 'true',
         TRIVIA_PVP_HORSES_ENABLED: 'true',
@@ -32,7 +30,7 @@ test('operations release controls are exact, server-only and dependency-aware', 
         TRIVIA_TOURNAMENT_HORSES_ENABLED: 'true',
     });
     assert.equal(controls.solo_engine_v3, true);
-    assert.equal(controls.free_legacy_fallback, true);
+    assert.equal('free_legacy_fallback' in controls, false, 'the retired relaxed-pool flag is not reported');
     assert.equal(controls.shadow_selector, false);
     assert.equal(controls.pvp_routes_and_engine, true);
     assert.equal(controls.pvp_horses, true);
@@ -48,7 +46,7 @@ test('operations snapshot turns domain outcomes and scheduler ownership into one
         tournamentHealth: { healthy: true, alerts: [], upcoming_public_instances: 7 },
         pvpMetrics: {
             fallback: { horse_before_deadline: 0 },
-            join_to_match_ms: { horse_p95: 44_999 },
+            join_to_match_ms: { horse_p95: 29_999 },
             settlement_latency_ms: { p95: 9_999 },
             matches: { settlement_failures: 0 },
             ledger_variance: { terminal_matches_with_open_settlement: 0, terminal_escrow_abs_total: 0 },
@@ -88,7 +86,7 @@ test('operations snapshot turns domain outcomes and scheduler ownership into one
         tournamentHealth: { healthy: false },
         pvpMetrics: {
             fallback: { horse_before_deadline: 1 },
-            join_to_match_ms: { horse_p95: 45_001 },
+            join_to_match_ms: { horse_p95: 30_001 },
             settlement_latency_ms: { p95: 10_000 },
             matches: { settlement_failures: 2 },
             ledger_variance: { terminal_matches_with_open_settlement: 1, terminal_escrow_abs_total: 5 },

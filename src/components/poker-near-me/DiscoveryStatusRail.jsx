@@ -8,11 +8,30 @@ function formatAge(minutes) {
 }
 
 function liveFeedLabel(mode) {
-  if (mode === 'live') return { label: 'Live observations', tone: 'live' };
-  if (mode === 'mixed') return { label: 'Observed + modeled', tone: 'modeled' };
-  if (mode === 'estimated') return { label: 'Modeled coverage', tone: 'modeled' };
-  if (mode === 'none') return { label: 'Feed offline', tone: 'offline' };
+  if (mode === 'live') return { label: 'Live Observations', tone: 'live' };
+  if (mode === 'mixed') return { label: 'Observed + Modeled', tone: 'modeled' };
+  if (mode === 'estimated') return { label: 'Modeled Coverage', tone: 'modeled' };
+  if (mode === 'none') return { label: 'Feed Offline', tone: 'offline' };
+  // The catalog mode (games each room lists, no live count) is what the feed
+  // reports while observed and modeled history are unavailable. It fell
+  // through to "Connecting", so the rail said Connecting forever above a
+  // zero table count (measured 2026-11-29, 12s after a 0.7s response).
+  if (mode === 'catalog') return { label: 'Games Listed', tone: 'neutral' };
   return { label: 'Connecting', tone: 'pending' };
+}
+
+/**
+ * The Schedule cell. "No events reported" is a claim that the schedule was
+ * read and is empty, so it is only said after a read answered with zero.
+ * Before that (server render, first paint) the cell is loading; after a
+ * failed read it is unavailable (2026-11-30: every tab's server HTML said
+ * "No events reported" while the schedule had not been asked for yet).
+ */
+function scheduleLabel({ tournamentCount, tournamentDay, tournamentsUnavailable }) {
+  if (tournamentsUnavailable) return 'Unavailable';
+  if (tournamentCount == null || !Number.isFinite(Number(tournamentCount))) return 'Loading';
+  const count = Number(tournamentCount);
+  return count > 0 ? `${count.toLocaleString()} ${tournamentDay || 'today'}` : 'No events reported';
 }
 
 export default function DiscoveryStatusRail({
@@ -21,8 +40,9 @@ export default function DiscoveryStatusRail({
   liveTableCount = 0,
   liveDataMode = null,
   liveDataAgeMinutes = null,
-  tournamentCount = 0,
+  tournamentCount = null,
   tournamentDay = null,
+  tournamentsUnavailable = false,
 }) {
   const feed = liveFeedLabel(liveDataMode);
   const age = formatAge(liveDataAgeMinutes);
@@ -48,16 +68,14 @@ export default function DiscoveryStatusRail({
             ? 'Pending'
             : liveDataMode === 'none'
               ? 'Unavailable'
-              : liveTableCount.toLocaleString()}
+              : liveDataMode === 'catalog'
+                ? 'Not Reported'
+                : liveTableCount.toLocaleString()}
         </dd>
       </div>
       <div className="pnm-status-rail__item">
         <dt>Schedule</dt>
-        <dd>
-          {tournamentCount > 0
-            ? `${tournamentCount.toLocaleString()} ${tournamentDay || 'today'}`
-            : 'No events reported'}
-        </dd>
+        <dd>{scheduleLabel({ tournamentCount, tournamentDay, tournamentsUnavailable })}</dd>
       </div>
       {age && (
         <div className="pnm-status-rail__item pnm-status-rail__item--age">
@@ -69,4 +87,4 @@ export default function DiscoveryStatusRail({
   );
 }
 
-export { formatAge, liveFeedLabel };
+export { formatAge, liveFeedLabel, scheduleLabel };

@@ -24,7 +24,9 @@
  * Author: redesign generated 2026-05-06
  */
 
+import Head from 'next/head';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -74,12 +76,24 @@ import {
   filterAndSortTrainingGames,
   buildLobbySections,
 } from '../../src/lib/training/trainingLobbyFilter.mjs';
+import { getGameAnswerSource } from '../../src/lib/training/gameAnswerSourceRegistry.mjs';
 import TrainingLobbyHeader from '../../src/components/training/lobby/TrainingLobbyHeader';
 import TrainingLobbyControls from '../../src/components/training/lobby/TrainingLobbyControls';
 import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
 import TrainingLobbyResults from '../../src/components/training/lobby/TrainingLobbyResults';
-import TrainingFiltersSheet from '../../src/components/training/lobby/TrainingFiltersSheet';
-import TrainingGamePreviewSheet from '../../src/components/training/lobby/TrainingGamePreviewSheet';
+const TrainingFiltersSheet = dynamic(
+  () => import('../../src/components/training/lobby/TrainingFiltersSheet'),
+  { ssr: false }
+);
+const TrainingGamePreviewSheet = dynamic(
+  () => import('../../src/components/training/lobby/TrainingGamePreviewSheet'),
+  { ssr: false }
+);
+const TrainingGameWizardModal = dynamic(
+  () => import('../../src/components/training/lobby/TrainingGameWizardModal'),
+  { ssr: false }
+);
+import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
 import { analyzeVerifiedTrainingWeaknesses } from '../../src/lib/training/weaknessAnalysis.mjs';
@@ -100,15 +114,6 @@ const CATEGORY_META = {
   PSYCHOLOGY: { label: 'Mental Game',  Icon: Brain,      color: '#86daff', glow: 'rgba(134,218,255,0.16)' },
   ADVANCED:   { label: 'Poker Strategy',     Icon: Atom,       color: '#60A5FA', glow: 'rgba(96,165,250,0.22)' },
 };
-
-const VARIANT_FILTERS = [
-  { id: 'ALL', label: 'All' },
-  { id: 'nlh', label: 'NLH' },
-  { id: 'plo4', label: 'PLO4' },
-  { id: 'plo5', label: 'PLO5' },
-  { id: 'plo6', label: 'PLO6' },
-  { id: 'plo8', label: 'PLO8' },
-];
 
 const CATEGORY_ORDER = ['MTT', 'CASH', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
@@ -169,7 +174,9 @@ export default function TrainingPage() {
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
 
   const [filters, setFilters] = useState(DEFAULT_LOBBY_FILTERS);
+  const [viewMode, setViewMode] = useState('grid');
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
   const libraryHeadingRef = useRef(null);
   const controlsRef = useRef(null);
@@ -254,6 +261,7 @@ export default function TrainingPage() {
       recommendedGameId: jarvisPick?.id || null,
       leakGameId: biggestLeak?.recommendedGame?.id || null,
       getProgress: (gameId) => progressById[gameId] ?? 0,
+      getAnswerSource: (gameId) => getGameAnswerSource(gameId).id,
     })
   ), [filters, metaMap, favoriteIds, jarvisPick?.id, biggestLeak?.recommendedGame?.id, progressById]);
 
@@ -575,6 +583,15 @@ export default function TrainingPage() {
         canonical="/hub/training"
         jsonLd={TRAINING_SCHEMA}
       />
+      <Head>
+        <link
+          rel="preload"
+          as="image"
+          type="image/avif"
+          imageSrcSet="/images/training/approved-chrome/640/mtt-001.avif 640w, /images/training/approved-chrome/960/mtt-001.avif 960w, /images/training/approved-chrome/mtt-001.avif 1440w"
+          imageSizes="(max-width: 600px) 88vw, (max-width: 1000px) 46vw, 400px"
+        />
+      </Head>
 
       <GlobalStyle />
 
@@ -583,8 +600,8 @@ export default function TrainingPage() {
 
           {/* Pull down at the top to re-read the dashboard. Off while a filter
               or preview sheet is open so a drag inside it cannot fire a reload. */}
-          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || Boolean(previewItem)}>
-          <main id="main" className="sp-main sp-arena-lobby-shell">
+          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || Boolean(previewItem)}>
+          <main id="main" className={`sp-main sp-arena-lobby-shell ${lobbyStyles.shell}`}>
 
             <TrainingLobbyHeader
               heroGame={heroGame}
@@ -593,7 +610,7 @@ export default function TrainingPage() {
               onPlayGame={playGame}
             />
 
-            <section id="training-library" className="sp-arena-lobby-section" aria-labelledby="lib-h" data-tutorial="library">
+            <section id="training-library" className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="lib-h" data-tutorial="library">
               <TrainingLobbyControls
                 filters={filters}
                 onUpdateFilters={updateFilters}
@@ -608,36 +625,18 @@ export default function TrainingPage() {
                 headingRef={libraryHeadingRef}
               />
 
-              <div className="sp-arena-variants" role="group" aria-label="Poker Variant" data-variant-filter-bar="true">
-                {VARIANT_FILTERS.map(({ id, label }) => (
-                  <button
-                    type="button"
-                    key={id}
-                    data-variant-filter={id.toLowerCase()}
-                    aria-pressed={filters.variant === id}
-                    aria-label={id === 'ALL' ? 'All Poker Variants' : VARIANT_METADATA[id].label}
-                    onClick={() => updateFilters({ variant: id })}
-                  >{label}</button>
-                ))}
-                {filters.variant.startsWith('plo') && (
-                  <button
-                    type="button"
-                    className="sp-arena-variants__play"
-                    data-quick-launch-omaha={filters.variant}
-                    onClick={() => playGame(TRAINING_LIBRARY.find((game) => game.id === 'cash-005'), {
-                      variant: filters.variant, bettingStructure: 'pot_limit', format: 'cash',
-                    })}
-                  >
-                    <Play size={14} aria-hidden="true" /> Play {filters.variant.toUpperCase()} Cash Now
-                  </button>
-                )}
-              </div>
-
               <TrainingSortBar
                 filters={filters}
+                filteredCount={filters.favoritesOnly && favoritesUnavailable ? null : filtered.length}
+                totalCount={TRAINING_LIBRARY.length}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                fiveMinuteLeakFix={fiveMinuteLeakFix}
+                onPlayGame={playGame}
                 onSortChange={(sortKey, sortDir) => updateFilters({ sortKey, sortDir })}
                 onToggleFavorites={() => updateFilters({ favoritesOnly: !filters.favoritesOnly })}
                 onOpenFilters={() => setFiltersSheetOpen(true)}
+                onOpenGameWizard={() => setWizardOpen(true)}
                 onJumpToControls={jumpToControls}
                 controlsRef={controlsRef}
                 favoriteCount={favoriteCount}
@@ -652,6 +651,9 @@ export default function TrainingPage() {
                 <TrainingLobbyResults
                   key={JSON.stringify(filters)}
                   sections={sections}
+                  filters={filters}
+                  viewMode={viewMode}
+                  onUpdateFilters={updateFilters}
                   onStart={handleRowStart}
                   favoritesUnavailable={favoritesUnavailable}
                   onToggleFavorite={toggleFavorite}
@@ -683,6 +685,17 @@ export default function TrainingPage() {
               onUpdateFilters={updateFilters}
               onResetFilters={resetBrowseFilters}
               matchingCount={filtered.length}
+            />
+
+            <TrainingGameWizardModal
+              isOpen={wizardOpen}
+              onClose={() => setWizardOpen(false)}
+              library={TRAINING_LIBRARY}
+              metaMap={metaMap}
+              getProgress={(gameId) => progressById[gameId] ?? 0}
+              favoriteIds={favoriteIds}
+              onPlayGame={handleRowStart}
+              onConfigureGame={setPreviewItem}
             />
 
             <TrainingGamePreviewSheet
@@ -1417,7 +1430,7 @@ function GlobalStyle() {
     <style jsx global>{`
       .sp-skip { position: absolute; left: -9999px; }
       .sp-skip:focus { left: 16px; top: 16px; padding: 10px 14px; background: var(--sp-primary); color: var(--sp-primary-ink); border-radius: var(--sp-r-md); z-index: 1000; }
-      .sp-num { font-family: var(--font-orbitron), 'Orbitron', ui-monospace, monospace; font-feature-settings: 'tnum'; letter-spacing: 0.5px; }
+      .sp-num { font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-feature-settings: 'tnum'; letter-spacing: 0.5px; }
       /* 2026-07-26 · VERIFIED ON SCREEN. Orbitron's zero is a squared glyph with
          a diagonal slash. At the 22px stat size it reads as a missing-glyph box,
          so a dashboard of zeroes looked like four broken tiles -- this was the
@@ -1440,7 +1453,7 @@ function GlobalStyle() {
         max-width: 1280px; margin: 0 auto; padding: 24px 20px 120px;
         background:
           radial-gradient(60% 60% at 80% -10%, rgba(0,212,255,0.10), transparent 60%),
-          radial-gradient(50% 50% at 0% 30%, rgba(192,132,252,0.08), transparent 60%);
+          radial-gradient(50% 50% at 0% 30%, rgba(134,218,255,0.08), transparent 60%);
       }
       @media (max-width: 768px) { .sp-main { padding: 16px 16px 110px; } }
       .sp-main > section + section { margin-top: 32px; }
@@ -1482,12 +1495,12 @@ function GlobalStyle() {
       .sp-cta-primary:hover { transform: translateY(-1px); }
       .sp-cta-secondary { background: rgba(255,255,255,0.04); color: var(--sp-ink-0); border: 1px solid var(--sp-line-2); }
       .sp-cta-secondary:hover { background: rgba(255,255,255,0.08); }
-      .sp-cta-warn { border-color: rgba(245,158,11,0.4); color: var(--sp-warn); }
+      .sp-cta-warn { border-color: rgba(86, 216, 255,0.4); color: var(--sp-warn); }
       .sp-cta:focus-visible { outline: 2px solid var(--sp-primary); outline-offset: 2px; }
 
       .sp-grade-card { background: rgba(255,255,255,0.03); border: 1px solid var(--sp-line); border-radius: var(--sp-r-md); padding: 18px; }
       .sp-grade-row { display: flex; align-items: center; gap: 18px; }
-      .sp-grade-letter { font-family: var(--font-orbitron), 'Orbitron', ui-monospace, monospace; font-weight: 800; font-size: 56px; line-height: 1; color: var(--sp-good); width: 72px; text-align: center; }
+      .sp-grade-letter { font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-weight: 800; font-size: 56px; line-height: 1; color: var(--sp-good); width: 72px; text-align: center; }
       .sp-grade-text { flex: 1; min-width: 0; }
       .sp-grade-label { font-size: 12px; color: var(--sp-ink-2); margin: 0 0 2px; }
       .sp-grade-value { font-size: 14px; color: var(--sp-ink-1); margin: 0 0 10px; }
@@ -1501,14 +1514,14 @@ function GlobalStyle() {
       .sp-skel-block { height: 6px; background: linear-gradient(90deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.10) 50%, rgba(255,255,255,0.04) 100%); background-size: 200% 100%; animation: sp-shimmer 1.4s ease-in-out infinite; border-radius: 999px; }
       @keyframes sp-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-      .sp-leak { border-radius: var(--sp-r-lg); border: 1px solid rgba(245,158,11,0.30); background: linear-gradient(180deg, rgba(245,158,11,0.06), rgba(245,158,11,0.02)); padding: 18px 20px; display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; }
+      .sp-leak { border-radius: var(--sp-r-lg); border: 1px solid rgba(86, 216, 255,0.30); background: linear-gradient(180deg, rgba(86, 216, 255,0.06), rgba(86, 216, 255,0.02)); padding: 18px 20px; display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; }
       @media (max-width: 768px) { .sp-leak { grid-template-columns: 1fr; } }
-      .sp-leak-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #86daff; padding: 4px 10px; border-radius: 9999px; background: rgba(245,158,11,0.10); border: 1px solid rgba(245,158,11,0.25); }
+      .sp-leak-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #86daff; padding: 4px 10px; border-radius: 9999px; background: rgba(86, 216, 255,0.10); border: 1px solid rgba(86, 216, 255,0.25); }
       .sp-leak-title { font-size: 17px; font-weight: 600; margin: 8px 0 6px; letter-spacing: -0.2px; color: var(--sp-ink-0); }
       .sp-leak-body { font-size: 14px; color: var(--sp-ink-1); margin: 0; line-height: 1.5; }
       .sp-leak-body b { color: #86daff; font-weight: 500; }
       .sp-spark { display: flex; align-items: flex-end; gap: 3px; height: 32px; margin-top: 8px; }
-      .sp-spark span { display: block; width: 10px; border-radius: 2px; background: rgba(245,158,11,0.4); }
+      .sp-spark span { display: block; width: 10px; border-radius: 2px; background: rgba(86, 216, 255,0.4); }
       .sp-spark span.sp-spark-miss { background: var(--sp-bad); }
 
       .sp-progress { background: rgba(255,255,255,0.03); border: 1px solid var(--sp-line); border-radius: var(--sp-r-md); padding: 16px; }
@@ -1547,8 +1560,8 @@ function GlobalStyle() {
 
       .sp-data-unavailable {
         display: flex; align-items: center; gap: 12px; min-height: 88px; padding: 16px;
-        border: 1px solid rgba(245,158,11,0.34); border-radius: var(--sp-r-md);
-        background: linear-gradient(180deg, rgba(245,158,11,0.08), rgba(245,158,11,0.025));
+        border: 1px solid rgba(86, 216, 255,0.34); border-radius: var(--sp-r-md);
+        background: linear-gradient(180deg, rgba(86, 216, 255,0.08), rgba(86, 216, 255,0.025));
         color: #86daff;
       }
       .sp-data-unavailable-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
@@ -1653,7 +1666,7 @@ function GlobalStyle() {
         box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 10px 24px rgba(0,0,0,.35);
       }
       .sp-section-title {
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 19px;
         font-weight: 600;
         letter-spacing: .02em;
@@ -1692,7 +1705,7 @@ function GlobalStyle() {
         width: fit-content;
         margin-bottom: 22px;
         color: #bcecff;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: .18em;
@@ -1702,7 +1715,7 @@ function GlobalStyle() {
       .sp-hero-title {
         max-width: 720px;
         margin-bottom: 16px;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: clamp(35px, 4.5vw, 66px);
         font-weight: 500;
         line-height: 1.08;
@@ -1744,7 +1757,7 @@ function GlobalStyle() {
         box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 20px rgba(0,0,0,.35);
       }
       .sp-preset-bar-label {
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: .12em;
@@ -1760,7 +1773,7 @@ function GlobalStyle() {
         font-size: 12px;
         color: #b7cede;
       }
-      .sp-cta { border-radius: 7px; font-family: var(--font-orbitron), 'Orbitron', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .025em; }
+      .sp-cta { border-radius: 7px; font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-size: 12px; font-weight: 700; letter-spacing: .025em; }
       .sp-cta-primary {
         color: #f4fbff;
         border: 1px solid #56d8ff;
@@ -1906,7 +1919,7 @@ function GlobalStyle() {
         justify-content: space-between;
         gap: 10px;
         color: #d9f7ff;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: .13em;
@@ -1924,9 +1937,9 @@ function GlobalStyle() {
           linear-gradient(180deg, rgba(27,61,80,.64), rgba(4,15,24,.98) 22%, #020910 100%);
         box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
       }
-      .sp-card-cat { color: #8bdfff; font-family: var(--font-orbitron), 'Orbitron', sans-serif; font-weight: 700; letter-spacing: .12em; }
+      .sp-card-cat { color: #8bdfff; font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-weight: 700; letter-spacing: .12em; }
       .sp-swatch { border-radius: 0; box-shadow: 0 0 10px var(--sector-accent, #32d6ff); }
-      .sp-card-title { color: #fff; font-family: var(--font-orbitron), 'Orbitron', sans-serif; font-size: 18px; line-height: 1.3; font-weight: 600; text-shadow: 0 2px 1px #000, 0 0 14px rgba(70,205,255,.12); }
+      .sp-card-title { color: #fff; font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-size: 18px; line-height: 1.3; font-weight: 600; text-shadow: 0 2px 1px #000, 0 0 14px rgba(70,205,255,.12); }
       .sp-card-focus {
         display: -webkit-box;
         min-height: 40px;
@@ -1946,7 +1959,7 @@ function GlobalStyle() {
         gap: 10px;
         margin-bottom: 6px;
         color: #93b8ca;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: .09em;
@@ -1961,7 +1974,7 @@ function GlobalStyle() {
         padding-top: 12px;
         border-top: 1px solid rgba(99,196,235,.2);
         color: #d7f5ff;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: .08em;

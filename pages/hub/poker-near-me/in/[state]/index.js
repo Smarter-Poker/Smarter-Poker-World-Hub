@@ -1,7 +1,12 @@
 import PokerNearMeLocationPage from '../../../../../src/components/poker-near-me/PokerNearMeLocationPage';
+import SmarterAccountUnlockGate from '../../../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterConversionCta from '../../../../../src/components/seo/SmarterConversionCta';
+import SmarterLocalGeoActionBar from '../../../../../src/components/seo/SmarterLocalGeoActionBar';
 import { aggregateVenueCities, fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
+import { useRoomLabel, withPageVenueStats } from '../../../../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../../../../src/lib/server/venueStats.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
 // longest live combination, "Poker Rooms in Multiple Locations, North
 // Carolina", rendered at 65 characters once SEOHead appends the brand, so
@@ -44,14 +49,17 @@ export async function getServerSideProps({ params, req, res, query }) {
       return { props: {} };
     }
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
-    return { props: { ...result, state, cities } };
+    return { props: { ...result, state, cities, venueStats: await getVenueStatsProps() } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');
-    return { props: { venues: [], state, cities: [], degraded: true, dataSource: 'unavailable', dataRevision: null, snapshot: null, fetchedAt: null } };
+    return { props: { venueStats: await getVenueStatsProps(), venues: [], state, cities: [], degraded: true, dataSource: 'unavailable', dataRevision: null, snapshot: null, fetchedAt: null } };
   }
 }
-export default function PokerStatePage({ state, ...props }) {
+function PokerStatePage({ state, venueStats: _venueStats, ...props }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const statePath = `/hub/poker-near-me/in/${state.slug}`;
   return (
     <PokerNearMeLocationPage
       {...props}
@@ -61,8 +69,38 @@ export default function PokerStatePage({ state, ...props }) {
         `Poker Rooms In ${state.name}`,
         `Poker Rooms In ${state.code}`,
       ])}
-      description={`Explore casino poker rooms and cardrooms across ${state.name}, with direct venue profiles, room details, schedules, and live discovery tools.`}
+      description={`Explore Casino Poker Rooms And Cardrooms Across ${state.name}, With Direct Venue Profiles, Room Details, Schedules, And Live Discovery Tools.`}
       canonical={venueLocationCanonical(state.code)}
+      conversionCta={(
+        <div style={{ display: 'grid', gap: 18 }}>
+          <SmarterLocalGeoActionBar
+            locationLabel={state.name}
+            slug={state.slug}
+            redirectPath={statePath}
+            venueCount={Array.isArray(props.venues) ? props.venues.length : 0}
+            vertical="pnm-state"
+          />
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context={`pnm-state-${state.slug}`}
+            title={`See Live ${state.name} Waitlists, Peak Hours & Seat Alerts Free`}
+            redirectPath={statePath}
+          />
+          <SmarterConversionCta
+            eyebrow={`Free ${state.name} Poker Directory Account`}
+            title={`Find Live Games & Track Sessions In ${state.name} Free`}
+            description={`Create A Free Smarter.Poker Account To Save Favorite ${state.name} Poker Rooms, Check In Live, And Track Your Cash Game Profit.`}
+            primaryLabel="Create Free Account"
+            primaryHref={`/auth/signup?redirect=${encodeURIComponent(statePath)}&src=pnm-state`}
+            secondaryLabel="Sign In"
+            secondaryHref={`/auth/login?redirect=${encodeURIComponent(statePath)}`}
+            highlights={['100% Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
+          />
+        </div>
+      )}
     />
   );
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerStatePage);

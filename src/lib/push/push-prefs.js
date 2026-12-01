@@ -279,13 +279,21 @@ const EVENT_ALIASES = {
 
     // ── TRIVIA NIGHTLY REMINDER (added 2026-11-25, Wave 3 Track 1) ─────────
     //
-    // Emitted by trivia_dispatch_nightly_reminders_v1 during the 7:45 PM CT
-    // pre-start reminder window for players who explicitly opted into Tonight
-    // at 8 Trivia Nightly reminders. Mapped to `tournament_starting` so it
+    // Emitted by trivia_dispatch_nightly_reminders_v1 at 7:57 PM CT, three
+    // minutes before the start, to every entrant and to players who opted into
+    // Tonight at 8 Trivia Nightly reminders. Mapped to `tournament_starting` so it
     // honors both push_type_prefs.tournament_starting and legacy
     // user_notification_preferences.tournament_reminders while piercing quiet
     // hours and daily caps as a time-critical pre-start warning.
     trivia_nightly_reminder: 'tournament_starting',
+
+    // ── TRIVIA ROUND LIVE (added 2026-11-29) ───────────────────────────────
+    //
+    // Emitted by trivia_tournament_round_live_push_v1 when a Nightly Trivia
+    // round opens for a human seat that has not started its questions. The
+    // player has five minutes before the server records a no-show, so this is
+    // as time-critical as the pre-start reminder and maps to the same key.
+    trivia_round_open: 'tournament_starting',
 };
 
 // Test pushes are never gated by per-type preferences -- if a user clicks

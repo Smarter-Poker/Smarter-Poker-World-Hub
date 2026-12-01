@@ -13,6 +13,8 @@
  * - value: Custom right-side value (optional)
  * - theme: 'dark' | 'blue' | 'emerald' | 'gold' (default: preset per type)
  */
+import { currentRoomLabel, withVenueStats } from '../../../src/lib/venueClaims.mjs';
+import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
 export const BADGE_PRESETS = {
   venue: {
@@ -467,7 +469,7 @@ export function renderOgCardSvg({
   const resolvedSubtitle =
     subtitle ||
     toolPreset?.subtitle ||
-    '52 Free Interactive Calculators • 169 Hand Guides • 500+ Live Rooms';
+    `52 Free Interactive Calculators • 169 Hand Guides • ${currentRoomLabel()} Poker Rooms`;
   const resolvedStat =
     metric ||
     stat ||
@@ -530,11 +532,17 @@ export function renderToolOgCard(req, res) {
   return svg;
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
+  // The default OG subtitle states one live room-count read (snapshot fallback), as /api/ai/facts does.
+  const venueStats = await getVenueStats();
+  return withVenueStats(venueStats, () => renderBadgeResponse(req, res));
+}
+
+function renderBadgeResponse(req, res) {
 
   const {
     type = 'venue',

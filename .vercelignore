@@ -17,6 +17,12 @@
 node_modules/
 # Keep Git history: the ignored-build decision compares deployed source.
 
+# ── Local caches & non-runtime scratch artifacts (622+ files) ─
+# Keep total Vercel upload files well below the 15,000 hard limit.
+/.npm-cache-temp/
+/.p3-shots/
+/solver-evidence/
+
 # ── DATA SCRAPING OUTPUT (11k+ files — scraper logs only) ─────
 # These subdirs contain scraper logs/evidence NOT imported by code
 data/scrape-output/
@@ -40,13 +46,19 @@ data/pokeratlas-logs/
 .vscode/
 
 # The production build runs the bounded-solver authority contract, which reads
-# this exact reviewed runbook. Re-include only that file while keeping every
-# other agent artifact out of the deployment upload.
+# this exact reviewed runbook, and store-header-art-manifest.test.mjs, which
+# hashes the 16 store-header master JPGs. Re-include only those files while
+# keeping every other agent artifact out of the deployment upload.
 !/.agent/
 /.agent/*
 !/.agent/audits/
 /.agent/audits/*
 !/.agent/audits/2026-09-07-training-solver-catalog-admission-runbook.md
+!/.agent/art/
+/.agent/art/*
+!/.agent/art/store-headers/
+/.agent/art/store-headers/*
+!/.agent/art/store-headers/*.jpg
 
 # ── Planning and memory (agent-only) ─────────────────────────
 .planning/
@@ -96,6 +108,8 @@ _legacy_sql/
 # every tracked Node contract test so new gate members cannot disappear from a
 # direct Vercel CLI upload while remaining present in Git and local CI.
 !/__tests__/*.test.mjs
+!/__tests__/helpers/
+!/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
 !/__tests__/marketplace-console-v1-foundation.test.mjs
 !/__tests__/marketplace-console-user-correction.test.mjs
@@ -113,6 +127,10 @@ _legacy_sql/
 !/__tests__/diamond-store-phase-5.test.mjs
 !/__tests__/diamond-store-phase-6.test.mjs
 !/__tests__/diamond-store-v3.test.mjs
+!/__tests__/diamond-store-smarterdesign.test.mjs
+!/__tests__/format-store-money.test.mjs
+!/__tests__/store-header-art-manifest.test.mjs
+!/__tests__/smarterdesign-standard.test.mjs
 !/__tests__/club-shop-atomic-commerce.test.mjs
 !/__tests__/club-shop-manage-tools.test.mjs
 !/__tests__/club-shop-operator-repairs.test.mjs
@@ -154,6 +172,8 @@ _legacy_sql/
 !/__tests__/printful-fulfillment.test.mjs
 !/__tests__/merch-catalog-admin.test.mjs
 !/__tests__/marketplace-operations.test.mjs
+!/__tests__/cash-value-diamond-redemption.test.mjs
+!/__tests__/meta-pixel-and-capi.test.mjs
 !/__tests__/marketplace-club-shop-signed-out-preview.test.mjs
 !/__tests__/marketplace-first-party-operations.test.mjs
 !/__tests__/marketplace-launch-migrations-postgres.test.mjs
@@ -189,5 +209,12 @@ _legacy_sql/
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs
 !/__tests__/vip-intro-knowledge.test.mjs
+!/__tests__/vip-complimentary-term-does-not-block-card.test.mjs
+!/supabase/migrations/20261127074620_vip_complimentary_term_does_not_block_card_subscription.sql
 !/__tests__/vip-lifecycle-notices.test.mjs
+!/__tests__/vip-failed-renewal-revokes.test.mjs
+!/supabase/migrations/20261127171926_vip_failed_renewal_revokes_card_vip.sql
 !/__tests__/vip-first-month-hardening.test.mjs
+!/__tests__/vip-one-first-month-per-card.test.mjs
+!/__tests__/vip-comeback-price.test.mjs
+!/__tests__/vip-phone-offer-first.test.mjs

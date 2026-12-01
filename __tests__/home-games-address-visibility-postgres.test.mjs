@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migration = join(root, 'supabase/migrations/20261010180000_home_games_address_visibility_contract.sql');
@@ -33,10 +34,10 @@ const stranger = '33333333-3333-4333-8333-333333333333';
 const group = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 test('Home Games visibility repair preserves the API and authorization on PostgreSQL 17', async () => {
-  const base = process.env.HOME_GAMES_ADDRESS_POSTGRES_ROOT;
+  const base = scratchRoot('HOME_GAMES_ADDRESS_POSTGRES_ROOT');
   const initdb = pgTool('initdb'); const pgCtl = pgTool('pg_ctl'); const psql = pgTool('psql');
   assert.ok(base && existsSync(base) && initdb && pgCtl && psql,
-    'Required PostgreSQL 17 tools and HOME_GAMES_ADDRESS_POSTGRES_ROOT must exist (no skipped qualification)');
+    'Required PostgreSQL 17 tools and a writable scratch root must exist (no skipped qualification)');
   assert.match(execFileSync(pgTool('postgres'), ['--version'], { encoding: 'utf8' }), /\b17\./);
   const scratch = mkdtempSync(join(base, 'run-'));
   const data = join(scratch, 'data'); const port = await reservePort(); let started = false;
@@ -47,7 +48,7 @@ test('Home Games visibility repair preserves the API and authorization on Postgr
   const create = (visibility) => `SELECT rpc_hg_create_tournament('${group}', 'Qualification', 0, 20000, 'standard', CURRENT_DATE+1, '18:00', 8, 'Fixture', 'private-sentinel', ${visibility === undefined ? "'rsvp'" : `'${visibility}'`});`;
   try {
     execFileSync(initdb, ['-D', data, '-U', 'postgres', '-A', 'trust', '--no-locale', '--encoding=UTF8'], { stdio: 'ignore' });
-    execFileSync(pgCtl, ['-D', data, '-l', join(scratch, 'postgres.log'), '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`, '-w', 'start'], { stdio: 'ignore' });
+    execFileSync(pgCtl, ['-D', data, '-l', join(scratch, 'postgres.log'), '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`, '-w', 'start'], { stdio: 'ignore', env: postgresEnv() });
     started = true;
     query(`
       CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE ROLE anon NOLOGIN;

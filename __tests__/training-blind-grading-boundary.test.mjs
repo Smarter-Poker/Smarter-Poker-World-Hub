@@ -822,12 +822,16 @@ test('the felt never invents a pre-answer mix or fallback answer key', () => {
   assert.match(table, /gradingPending: true/);
 });
 
-test('retained PLO5 hand grades each ungrouped raise by its exact id in every difficulty', async () => {
+test('the curated bank never serves a heuristic-keyed action drill in any variant', async () => {
+  // This test used to pin action drills whose answer key came from the horse
+  // brain (a playing heuristic). On 2026-11-29 that key graded a 20 BB button
+  // raise with AJo as wrong against an all-in. The curated bank now asks
+  // concept questions only, and the serving gate refuses any cached action
+  // drill that still carries a heuristic key.
   const { generateCuratedPokerConceptBatch } = await import('../src/lib/training/curatedPokerConcepts.js');
   const { sealCanonicalTrainingQuestion } = await import('../tests/helpers/canonicalTrainingPolicyFixture.mjs');
   const { gradeTrainingAnswer } = await import('../src/lib/training/answerGradingContract.mjs');
-  const { toPublicTrainingQuestion } = await import('../src/lib/training/gradingReceipt.mjs');
-  const { applyDifficultyToQuestion } = await import('../src/lib/training/difficultyQuestionContract.mjs');
+  const { trainingQuestionCampaignEligibility } = await import('../src/lib/training/trainingAttemptDelivery.mjs');
   for (const variant of ['nlh', 'plo4', 'plo5', 'plo6', 'plo8']) {
     const batch = generateCuratedPokerConceptBatch({
       gameId: 'cash-007', level: 1, count: 8, gameConfig: { variant, pioGameType: 'cash' },
@@ -835,33 +839,23 @@ test('retained PLO5 hand grades each ungrouped raise by its exact id in every di
     });
     assert.equal(batch.length, 8);
     for (const drill of batch) {
-      assert.match(drill.question, /which action/i);
-      assert.doesNotMatch(drill.explanation, /% frequency|highest-EV|BB EV/);
+      assert.equal(drill.scenario.isActionDrill, false);
+      assert.doesNotMatch(drill.question, /which action would you take/i);
+      assert.doesNotMatch(drill.explanation, /% frequency|highest-EV|BB EV|training model/i);
+      assert.equal(drill.structuredExplanation, undefined);
       const canonical = sealCanonicalTrainingQuestion(drill, { policyKind: 'curated' });
-      const shuffled = { ...canonical, options: [...canonical.options].reverse() };
       for (const mode of ['beginner', 'standard', 'expert']) {
-        const served = applyDifficultyToQuestion(shuffled, mode);
-        const owners = served.options.filter(option =>
-          (served._difficultyMembers?.[option.id] || [option.id]).includes(canonical.correctAnswer));
-        assert.equal(owners.length, 1, 'Each original action belongs to exactly one displayed option');
-        const expected = owners[0].id;
-        if (served.options.some(option => option.id === canonical.correctAnswer)) assert.equal(expected, canonical.correctAnswer);
-        const verdict = gradeTrainingAnswer({ canonicalQuestion: shuffled, selectedAnswer: expected, difficultyMode: mode });
+        const verdict = gradeTrainingAnswer({
+          canonicalQuestion: canonical, selectedAnswer: canonical.correctAnswer, difficultyMode: mode,
+        });
         assert.equal(verdict.grade.isCorrect, true);
         assert.equal(verdict.grade.solverVerified, false);
-        assert.equal(verdict.servedQuestion.correctAnswer, expected, `${variant} ${mode}: exact raised size must be preserved`);
-        const old = { ...verdict.servedQuestion,
-          explanation: 'Optimal play: wrong sizing (58% frequency, +2.38 BB EV)',
-          question: 'Which context is indispensable for a sound decision?' };
-        const blind = toPublicTrainingQuestion(old);
-        assert.match(blind.question, /which action/i);
-        assert.equal(blind.correctAnswer, undefined);
-        const mix = decisionCoaching.measuredActionFrequencies(old, verdict.grade.solverVerified);
-        assert.equal(mix, null);
-        const feedback = decisionCoaching.coachingForServedAnswer(old, false, mix);
-        assert.ok(feedback.explanation.includes(verdict.servedQuestion.correctAnswerText));
-        assert.doesNotMatch(feedback.explanation, /58%|frequency|BB EV|wrong sizing/);
       }
+      const forged = { ...canonical, scenario: { ...canonical.scenario, isActionDrill: true } };
+      assert.deepEqual(
+        { ...trainingQuestionCampaignEligibility(forged) },
+        { eligible: false, reason: 'heuristic_answer_key' },
+      );
     }
   }
 });
@@ -882,7 +876,8 @@ test('audited chart percentages bind to answer ids including a measured zero, an
     const mix = decisionCoaching.measuredActionFrequencies(chart, true);
     assert.equal(mix[chart.correctAnswer], push);
     assert.equal(mix.fold, fold);
-    assert.match(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation, /audited chart/);
+    assert.match(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation, /^The push\/fold chart gives /);
+    assert.doesNotMatch(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation, /audited/i);
     assert.ok(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation.includes(`${push}%`));
   }
   for (const absent of [undefined, null, '', false]) {

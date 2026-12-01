@@ -347,10 +347,24 @@ test('FORTRESS LAW 5: All Trivia, Trivia-Admin, and Push/Pool Cron API routes ob
         'pages/api/trivia/nightly/[action].js',
         'pages/api/trivia/submit.js',
         'pages/api/trivia/tournament-lifecycle.js',
+        // Database-free 410 tombstones (src/lib/trivia/retiredRoute.mjs).
+        'pages/api/trivia/daily.js',
+        'pages/api/trivia/tournament-enter.js',
+        'pages/api/trivia/tournament-round-questions.js',
+        'pages/api/trivia/tournament-submit-round.js',
     ]);
     const FACTORY_CACHE_CONTROL = new Set([
         'pages/api/trivia/nightly/[action].js',
+        // sendRetiredTriviaRoute sets private, no-store (asserted below).
+        'pages/api/trivia/daily.js',
+        'pages/api/trivia/tournament-enter.js',
+        'pages/api/trivia/tournament-round-questions.js',
+        'pages/api/trivia/tournament-submit-round.js',
     ]);
+    for (const rel of FACTORY_CACHE_CONTROL) {
+        if (rel.includes('nightly')) continue;
+        assert.match(read(rel), /sendRetiredTriviaRoute\(req, res, \{/, `${rel} must be a retired-route tombstone`);
+    }
 
     const RAW_500_ERR_RE = /status\s*\(\s*500\s*\)\s*\.json\s*\([^)]*(?:\b(?:err|error|e|runErr|claimErr)\??\.message\b|\bString\s*\(\s*(?:err|error|e)\b)/m;
 
@@ -387,12 +401,11 @@ test('FORTRESS LAW 5: All Trivia, Trivia-Admin, and Push/Pool Cron API routes ob
         assert.doesNotMatch(src, RAW_500_ERR_RE, `${cronRel} must return opaque error codes in 500 JSON`);
     }
 
-    // Daily fallback catch branch must explicitly set Cache-Control: no-store
+    // The retired daily.js no longer has a degraded fallback at all: it was a
+    // 200 with invented questions. Its tombstone is no-store and never 200.
     const dailySrc = read('pages/api/trivia/daily.js');
-    const catchIdx = dailySrc.indexOf("rosterSource: 'fallback'");
-    assert.ok(catchIdx > 0);
-    const beforeFallback = dailySrc.slice(Math.max(0, catchIdx - 400), catchIdx);
-    assert.match(beforeFallback, /Cache-Control['"],\s*['"]no-store['"]/, 'daily.js degraded catch fallback must set Cache-Control: no-store');
+    assert.doesNotMatch(dailySrc, /rosterSource|fb1|status\(200\)/, 'daily.js must not serve placeholder questions');
+    assert.match(read('src/lib/trivia/retiredRoute.mjs'), /Cache-Control['"],\s*['"]private, no-store/);
 
     // Club Nights API must never trust client elapsedMs
     const clubSrc = read('pages/api/trivia/club-nights.js');

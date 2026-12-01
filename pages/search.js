@@ -17,6 +17,7 @@ import SEOHead from '../src/components/seo/SEOHead';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../src/components/seo/AiPromptLauncher';
+import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
 import { HAND_MATCHUPS, matchupPath } from '../src/content/learn/matchups';
 import { POKER_RULES, rulePath } from '../src/content/rules/rules';
 import { POKER_VARIANTS, gameVariantPath } from '../src/content/games/variants';
@@ -35,6 +36,7 @@ import { US_POKER_STATES, stateGuidePath } from '../src/content/guides/states';
 import { PLAYER_ARCHETYPES, playerTypePath } from '../src/content/learn/playerTypes';
 import { BOARD_TEXTURES, boardTexturePath } from '../src/content/learn/boardTextures';
 import { INTERNATIONAL_POKER_GUIDES, internationalGuidePath } from '../src/content/guides/internationalMarkets';
+import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
 
 export const POKER_GAMES = POKER_VARIANTS;
 export const POKER_MARKETS = POKER_MARKET_GUIDES;
@@ -243,6 +245,12 @@ const CALCULATOR_ITEMS = [
     href: '/tools/poker-iq-test',
     badge: '100-200 IQ Test',
     summary: 'Ten-Question Quantitative Poker Assessment Grading Pot Odds, MDF, ICM, Bounties, Board Textures, And TDA Floor Rules.',
+  },
+  {
+    title: '60-Second GTO Poker Leak Finder Diagnostic',
+    href: '/tools/gto-leak-finder',
+    badge: '5-Hand Solver Test',
+    summary: 'Five-Hand 100BB Cash And MTT ICM Diagnostic Measuring GTO Accuracy, Estimated BB/100 Leak Rate, And Primary Strategy Leaks Free.',
   },
   {
     title: 'PLO Wrap, Redraw & Nut-Out Probability Analyzer',
@@ -556,7 +564,7 @@ const AUTHORITY_HUB_ITEMS = [
     title: 'Best Live Poker Rooms By Game Variant (PLO, Big O, Mixed, Stud & High-Stakes)',
     href: '/poker-rooms/by-game',
     badge: '6 Variant Directories',
-    summary: 'Curated Directory Grouping 715+ North American Poker Rooms By PLO, Big O, Mixed Games, 7-Card Stud, High-Stakes NLH, And Daily MTTs.',
+    summary: `Curated Directory Grouping ${VENUE_COUNT_LABEL} US Poker Rooms By PLO, Big O, Mixed Games, 7-Card Stud, High-Stakes NLH, And Daily MTTs.`,
   },
   {
     category: 'Regional Poker Markets',
@@ -577,7 +585,7 @@ const AUTHORITY_HUB_ITEMS = [
     title: '2026 Annual State Of Live & Online Poker Industry Whitepaper',
     href: '/research/annual-state-of-poker-2026',
     badge: '2026 Flagship Whitepaper',
-    summary: 'Flagship 2026 Quantitative Industry Report Synthesizing 715+ Venues, 4,500+ Weekly Tournaments, And 10M+ Simulated GTO Hands.',
+    summary: `The 2026 Smarter.Poker Whitepaper: Exact Poker Math, US Poker Tax Rules, And Dated Directory Data, Each Figure Labelled With Its Basis.`,
   },
   {
     category: 'Research Studies',
@@ -1195,7 +1203,7 @@ export default function UniversalPokerSearchPage() {
           </h1>
 
           <p style={styles.lead}>
-            Instantly Search Across <strong>52 Interactive Poker Calculators</strong>, <strong>70 Zero-Auth MCP Tools</strong>, <strong>169 GTO Starting Hands</strong>, <strong>25 Head-To-Head Matchups</strong>, <strong>30 Official TDA &amp; RROP Rules</strong>, <strong>15 Game Variants</strong>, <strong>12 US Regional Markets</strong>, <strong>10 Major Series Guides</strong>, And <strong>15 Empirical Research Studies</strong>.
+            Instantly Search Across <strong>52 Interactive Poker Calculators</strong>, <strong>70 Zero-Auth MCP Tools</strong>, <strong>169 GTO Starting Hands</strong>, <strong>25 Head-To-Head Matchups</strong>, <strong>30 Official TDA &amp; RROP Rules</strong>, <strong>15 Game Variants</strong>, <strong>12 US Regional Markets</strong>, <strong>10 Major Series Guides</strong>, And <strong>15 Research Pages</strong>.
           </p>
 
           <div style={styles.searchBoxWrap}>
@@ -1299,6 +1307,14 @@ export default function UniversalPokerSearchPage() {
             </div>
           </section>
         ))}
+
+        <div style={{ margin: '28px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="dataset-export"
+            context="universal-search"
+            redirectPath="/search"
+          />
+        </div>
 
         <CitationBacklinkBox
           title="Smarter.Poker Universal Poker Search & Command Directory"

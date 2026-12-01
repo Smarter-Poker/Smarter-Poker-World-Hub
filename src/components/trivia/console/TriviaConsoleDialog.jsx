@@ -23,10 +23,12 @@ export default function TriviaConsoleDialog({
     children,
     primaryAction,
     secondaryAction,
+    inlineFoot = false,
     closeOnBackdrop = true,
 }) {
     const generatedId = useId();
     const titleId = `trivia-console-dialog-${generatedId.replace(/:/g, '')}`;
+    const backdropRef = useRef(null);
     const dialogRef = useRef(null);
     const returnFocusRef = useRef(null);
     const onCloseRef = useRef(onClose);
@@ -38,11 +40,22 @@ export default function TriviaConsoleDialog({
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
 
+        const backdrop = backdropRef.current;
         const dialog = dialogRef.current;
+        if (backdrop) backdrop.scrollTop = 0;
+        if (dialog) dialog.scrollTop = 0;
+
         const focusables = () => Array.from(dialog?.querySelectorAll(FOCUSABLE) || []);
         const rafId = window.requestAnimationFrame(() => {
+            if (backdrop) backdrop.scrollTop = 0;
+            if (dialog) dialog.scrollTop = 0;
+            // Keyboard contract: the last control (the primary action, such as
+            // Close Help) takes focus on open, so Enter or Space acts on it at
+            // once. preventScroll keeps the top of a tall modal in view: a plain
+            // focus() scrolled the reveal popup past its verdict (#3388). Only a
+            // dialog with no control falls back to focusing its own container.
             const nodes = focusables();
-            (nodes[nodes.length - 1] || dialog)?.focus();
+            (nodes[nodes.length - 1] || dialog)?.focus({ preventScroll: true });
         });
 
         const onKeyDown = event => {
@@ -55,12 +68,12 @@ export default function TriviaConsoleDialog({
             const nodes = focusables();
             if (nodes.length === 0) {
                 event.preventDefault();
-                dialog?.focus();
+                dialog?.focus({ preventScroll: true });
                 return;
             }
             const first = nodes[0];
             const last = nodes[nodes.length - 1];
-            if (event.shiftKey && document.activeElement === first) {
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
                 event.preventDefault();
                 last.focus();
             } else if (!event.shiftKey && document.activeElement === last) {
@@ -81,6 +94,7 @@ export default function TriviaConsoleDialog({
 
     return (
         <div
+            ref={backdropRef}
             className={styles.backdrop}
             onPointerDown={event => {
                 if (closeOnBackdrop && event.target === event.currentTarget) onClose?.();
@@ -103,6 +117,7 @@ export default function TriviaConsoleDialog({
                     pillInk={pillInk}
                     primaryAction={primaryAction}
                     secondaryAction={secondaryAction}
+                    inlineFoot={inlineFoot}
                 >
                     {children}
                 </TriviaConsole>

@@ -29,7 +29,7 @@ export default function MultiWayCheckGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Multi-Way Pot Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>More Players = Tighter Play. Here's How To Adjust.</p>
@@ -46,7 +46,7 @@ export default function MultiWayCheckGuide() {
       </div>
 
       <motion.div key={ruleIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: `${rule.color}08`, border: `1px solid ${rule.color}25`, borderRadius: 12, padding: 16 }}>
+        style={{ background: `${rule.color}08`, border: `1px solid ${rule.color}25`, borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 24 }}>{rule.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: rule.color }}>{rule.rule}</span>

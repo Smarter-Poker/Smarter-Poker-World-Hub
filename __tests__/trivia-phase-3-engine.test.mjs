@@ -4,7 +4,10 @@
  * 1. 1,000 golden seeds exported from the database engine (docs/trivia/evidence/
  *    phase3-golden-seeds.json, produced by scripts/trivia/phase3-replica-tests.cjs on two
  *    independently built replicas) replay identically in the JS reference: roster,
- *    per-player permutation, grading and score.
+ *    per-player permutation, grading and score. The 100 seeds that carry a player history
+ *    were exported before 20261129232817_trivia_questions_never_repeat_within_60_days.sql,
+ *    when a question the player saw (tier 2) was still offered; they now prove the
+ *    never-repeat rule instead of the old digest.
  * 2. Request guards and DTO sanitization.
  * 3. Source contracts: paid/competitive selection reads only the eligibility definition,
  *    grading is database-owned for engine v3, report intake is the rate-limited function,
@@ -16,9 +19,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { gradeRun, optionPermutation, selectRoster, sha256Hex } from '../src/lib/trivia/deterministicEngine.mjs';
 import {
-    CLIENT_TIMING_FIELDS, SELF_GRADED_FIELDS, findForbiddenFields, isFreeLegacyFallbackEnabled,
+    InsufficientEligiblePoolError, gradeRun, optionPermutation, selectRoster, sha256Hex,
+} from '../src/lib/trivia/deterministicEngine.mjs';
+import {
+    CLIENT_TIMING_FIELDS, SELF_GRADED_FIELDS, findForbiddenFields,
     isShadowSelectorEnabled, isSoloEngineV3Enabled, phase3HealthFailureEvent, stripKeyBearing, toSoloStartResponse,
     v3ErrorStatus,
 } from '../src/lib/trivia/phase3Engine.mjs';
@@ -50,6 +55,12 @@ test('1,000 golden seeds replay identically (roster, permutation, grading, score
         const roster = selectRoster({ secret, label: `golden:${seed}`, profile, candidates });
         assert.equal(roster.length, profile.questionCount, `seed ${seed} size`);
         assert.equal(new Set(roster.map(q => q.id)).size, roster.length, `seed ${seed} unique`);
+        if (withPlayer) {
+            // Pre-never-repeat golden: the database no longer offers a seen question.
+            assert.ok(roster.every(q => q.tier === 0 && index.get(q.id) % 5 !== 0), `seed ${seed} serves no repeat`);
+            rows.push([seed, digestPrefix, expectedCorrect]);
+            continue;
+        }
         const session = md5uuid(`p3-golden-session-${seed}`);
         const perms = roster.map(q => optionPermutation(secret, session, q.id, 4));
         const permutations = Object.fromEntries(roster.map((q, i) => [q.id, perms[i]]));
@@ -65,7 +76,29 @@ test('1,000 golden seeds replay identically (roster, permutation, grading, score
     assert.equal(sha256Hex(JSON.stringify(rows)), golden.aggregate);
 });
 
-test('player history is avoided first and categories/difficulty stay balanced', () => {
+test('a question the player saw is never served; a pool that cannot fill without repeats is refused', () => {
+    const secret = Buffer.from('never-repeat-probe', 'utf8');
+    const profile = golden.profiles['tournament.nightly/roster@1'];
+    const cats = golden.pool.categories;
+    const fresh = [];
+    const seen = [];
+    for (let i = 0; i < 9; i++) fresh.push({ id: md5uuid(`f-${i}`), category: cats[i], difficulty: 'medium', tier: 0 });
+    for (let i = 0; i < 40; i++) seen.push({ id: md5uuid(`s-${i}`), category: cats[i % 10], difficulty: 'medium', tier: 2 });
+    // 9 fresh + 40 seen for a 10-question round: the old mirror filled slot 10 with a repeat.
+    assert.throws(
+        () => selectRoster({ secret, label: 'short', profile, candidates: [...fresh, ...seen] }),
+        (e) => e instanceof InsufficientEligiblePoolError && e.code === 'insufficient_eligible_pool'
+            && e.required === 10 && e.available === 9,
+    );
+    // Global-cooldown questions (tier 1) are soft: still offered, after fresh ones.
+    const cooled = { id: md5uuid('c-0'), category: cats[9], difficulty: 'hard', tier: 1 };
+    const roster = selectRoster({ secret, label: 'cooled', profile, candidates: [...fresh, cooled, ...seen] });
+    assert.equal(roster.length, 10);
+    assert.ok(roster.every(q => q.tier !== 2), 'no repeat inside the exposure window');
+    assert.ok(roster.some(q => q.id === cooled.id), 'a cooled question may fill the round');
+});
+
+test('player history is never served and categories/difficulty stay balanced', () => {
     const secret = Buffer.from('balance-probe', 'utf8');
     const profile = golden.profiles['tournament.nightly/roster@1'];
     const cats = golden.pool.categories;
@@ -74,7 +107,7 @@ test('player history is avoided first and categories/difficulty stay balanced', 
         difficulty: ['easy', 'medium', 'hard'][Math.floor(i / 10) % 3], tier: Math.floor(i / 10) % 2 === 0 ? 2 : 0 });
     const roster = selectRoster({ secret, label: 'probe', profile, candidates });
     assert.equal(roster.length, 10);
-    assert.ok(roster.every(q => q.tier === 0), 'fresh questions are preferred over a player\'s history');
+    assert.ok(roster.every(q => q.tier === 0), 'a player\'s history is never served');
     assert.equal(new Set(roster.map(q => q.category)).size, 10, 'one per category for a 10-question round');
     const diff = roster.reduce((m, q) => ({ ...m, [q.difficulty]: (m[q.difficulty] || 0) + 1 }), {});
     assert.deepEqual(diff, { easy: 2, medium: 5, hard: 3 });
@@ -83,7 +116,6 @@ test('player history is avoided first and categories/difficulty stay balanced', 
 test('release controls: only exact lowercase true enables; shadow selector defaults on', () => {
     for (const v of [undefined, '', 'TRUE', 'True', '1', 'yes', ' true']) {
         assert.equal(isSoloEngineV3Enabled({ TRIVIA_P3_SOLO_ENGINE_V3: v }), false);
-        assert.equal(isFreeLegacyFallbackEnabled({ TRIVIA_FREE_LEGACY_FALLBACK_ENABLED: v }), false);
     }
     assert.equal(isSoloEngineV3Enabled({ TRIVIA_P3_SOLO_ENGINE_V3: 'true' }), true);
     assert.equal(isShadowSelectorEnabled({}), true);
@@ -130,7 +162,8 @@ test('routes: paid/competitive selection reads only the eligibility definition; 
     assert.match(start, /source: ELIGIBLE_SERVING_SOURCE,\s*mode: 'pvp'/);
     assert.match(start, /source: ELIGIBLE_SERVING_SOURCE,\s*mode,/);
     assert.match(start, /\.from\(ELIGIBLE_SERVING_SOURCE\)\s*\.select\('id, question, options, category, difficulty'\)\s*\.eq\('daily_date'/);
-    assert.match(start, /FREE_MODES\.has\(mode\) && isFreeLegacyFallbackEnabled\(process\.env\)/);
+    // No relaxed pool: every mode draws only from the verified serving source.
+    assert.doesNotMatch(start, /FREE_FALLBACK_SOURCE|isFreeLegacyFallbackEnabled|trivia_free_fallback_questions_v1/);
     assert.match(start, /trivia_start_solo_session_v3/);
     assert.match(start, /trivia_shadow_compare_v1/);
     const answer = read('pages/api/trivia/session-answer.js');

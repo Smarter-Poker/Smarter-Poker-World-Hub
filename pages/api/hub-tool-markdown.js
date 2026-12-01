@@ -123,6 +123,10 @@ import {
   renderResearchBenchmarksMarkdown,
   renderFactsLedgerMarkdown,
 } from '../../src/lib/seo/markdownIngestion.mjs';
+// Room counts state the read this request made: the handler renders inside
+// renderWithLiveVenueStats (live, or the snapshot when the database cannot answer).
+import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
+import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -630,7 +634,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
         heading: 'Diamond Currency Rules & Compliance',
         bullets: [
           '**Zero Real-Money Gambling**: Smarter.Poker Operates Zero Real-Money Gambling. Club Chips Are Free Play Credits With No Cash Value.',
-          '**Ways To Earn Free Diamonds**: Daily Login Streaks, Training Simulator Milestones, Trivia Leaderboards, Daily Freerolls, And Mail-In AMOE (`/legal/official-rules`).',
+          '**Ways To Earn Free Diamonds**: Daily Login Streaks, Training Simulator Milestones, Trivia Leaderboards, And Daily Freerolls. Diamonds Are Play-Money With No Cash Value (`/legal/official-rules`).',
         ],
       },
     ],
@@ -652,7 +656,9 @@ const CUSTOM_SURFACE_MARKDOWN = {
   },
   '/hub/tournaments/this-weekend': {
     title: 'Poker Tournaments This Weekend (Friday, Saturday & Sunday Schedule)',
-    lead: 'Aggregate Directory Of Live Casino And Cardroom Poker Tournaments Running Friday, Saturday, And Sunday Across North America. Compare Buy-Ins, Guaranteed Prize Pools (GTD), Starting Stacks, And Blind Structures Across 324+ Verified Venues.',
+    get lead() {
+      return `Aggregate Directory Of Live Casino And Cardroom Poker Tournaments Running Friday, Saturday, And Sunday Across The United States. Compare Buy-Ins, Guaranteed Prize Pools (GTD), Starting Stacks, And Blind Structures Across ${currentRoomLabel()} Venues.`;
+    },
     sections: [
       {
         heading: 'Weekend Tournament Discovery Features',
@@ -739,14 +745,14 @@ const CUSTOM_SURFACE_MARKDOWN = {
     ],
   },
   '/legal/official-rules': {
-    title: 'Official Sweepstakes & Promotional Contest Rules (AMOE) | Smarter.Poker',
-    lead: 'Official Rules, Eligibility Requirements, Odds Disclosure, And No-Purchase-Necessary Alternative Method Of Entry (AMOE) Instructions For Smarter.Poker Promotional Contests And Diamond Freerolls.',
+    title: 'Official Rules For Diamonds | Smarter.Poker',
+    lead: 'Diamonds Are Play-Money Virtual Currency With No Cash Value. They Cannot Be Redeemed For Cash, Gift Cards, Cash-Out Prizes, Or Tournament Buy-Ins. Users May Transfer Diamonds To Each Other. A Transfer Is Not A Sale For Cash.',
     sections: [
       {
-        heading: 'No Purchase Necessary (AMOE)',
+        heading: 'Play-Money, Not A Sweepstakes',
         bullets: [
-          '**Free Entry**: No Purchase Or Payment Of Any Kind Is Necessary To Enter Or Win Smarter.Poker Promotional Contests Or Freerolls. A Purchase Will Not Increase Your Chances Of Winning.',
-          '**Online & Mail-In Entry**: Players May Enter Free Daily Tournaments At `/freerolls` Or Request Promotional Diamonds Via The Mail-In Alternative Method Of Entry Detailed On `/legal/official-rules`.',
+          '**No Cash Value**: Diamonds Cannot Be Redeemed For Cash, Retailer Gift Cards, Cash-Out Prizes, Or Live Tournament Buy-Ins.',
+          '**Transfers**: A User May Transfer Diamonds To Another User. That Transfer Is Not A Purchase Or Sale For Cash. There Is No Mail-In Entry.',
         ],
       },
     ],
@@ -1009,6 +1015,26 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
   }
   if (cleanPath === '/tools/poker-iq-test') {
     return withLiveScenario(renderPokerIqTestMarkdown(query));
+  }
+  if (cleanPath === '/tools/gto-leak-finder') {
+    const url = `${SITE}/tools/gto-leak-finder`;
+    return withLiveScenario([
+      '# 60-Second GTO Poker Leak Finder Diagnostic | Smarter.Poker',
+      '',
+      `> Source: [60-Second GTO Poker Leak Finder on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'The Smarter.Poker 60-Second GTO Poker Leak Finder Grades Players Across 5 Realistic 100BB 6-Max Cash And MTT Final-Table ICM Decision Spots Spanning Preflop 3-Bet Defense, Flop C-Bet Discipline, Turn Barrel Selection, River Bluff-Catching, And Short-Stack ICM Shove/Fold. Each Spot Measures Solver Frequencies And Estimated BB/100 EV Loss, Linking Directly To Targeted Free Drills Inside Smarter.Poker.',
+      '',
+      '## Five Diagnostic Leak Pillars',
+      '| Pillar | Format | Core GTO Principle | Targeted Smarter.Poker Tool |',
+      '| :--- | :--- | :--- | :--- |',
+      '| Preflop 3-Bet Defense | 100BB 6-Max Cash | Polarized BTN 3-Betting & Blocker Selection | /tools/preflop-ranges |',
+      '| Flop C-Bet Discipline | 100BB 6-Max Cash | Range Advantage Vs Connected Wet Textures | /tools/board-texture-analyzer |',
+      '| Turn Barrel Selection | 100BB 6-Max Cash | Nut Advantage & Equity Deniability | /hub/training |',
+      '| River Bluff-Catching | 100BB 6-Max Cash | Minimum Defense Frequency & Removal Blockers | /tools/bluff-catching-calculator |',
+      '| MTT ICM Shove/Fold | Final Table Bubble | Risk Premium & Bubble Factor Equity Shifts | /tools/icm-calculator |',
+    ].join('\n'));
   }
   if (cleanPath === '/tools/plo-outs-calculator') {
     const url = `${SITE}/tools/plo-outs-calculator`;
@@ -1417,7 +1443,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [Live Poker Room Guides & Travel Corridors Hub on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Central Geographic And Economic Intelligence Directory Covering 715+ Verified Live Poker Venues Across North America And Global Destinations: 10 Border-State & Airport Travel Corridors, 6 Game-Format Venue Directories, 12 US Regional Metro Guides, 51 US State & DC Legality & Tax Profiles, 10 International Destination Guides, A 12-Month Seasonal Migration Calendar, And Live Floor Security & Dispute Protocols.',
+      `Central Geographic And Economic Intelligence Directory Covering ${currentRoomLabel()} Listed US Live Poker Venues Plus Global Destination Guides: 10 Border-State & Airport Travel Corridors, 6 Game-Format Venue Directories, 12 US Regional Metro Guides, 51 US State & DC Legality & Tax Profiles, 10 International Destination Guides, A 12-Month Seasonal Migration Calendar, And Live Floor Security & Dispute Protocols.`,
       '',
       '## Core Geographic & Cardroom Authority Hubs',
       `- **[Live Poker Travel & Airport Corridors Directory (${SITE}/poker-rooms/corridors)](${SITE}/poker-rooms/corridors)**: 10 Border-State & Airport Travel Corridors.`,
@@ -1755,7 +1781,7 @@ export function buildOpenSearchXml() {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/" xmlns:moz="http://www.mozilla.org/2006/browser/search/">',
     '  <ShortName>Smarter.Poker</ShortName>',
-    '  <Description>Search 52 Free Poker Calculators, 70 MCP Tools, 169 Starting Hands, 25 Matchups, 30 TDA Rules, 15 Game Variants &amp; 715+ Live Rooms</Description>',
+    `  <Description>Search 52 Free Poker Calculators, 70 MCP Tools, 169 Starting Hands, 25 Matchups, 30 TDA Rules, 15 Game Variants &amp; ${currentRoomLabel()} Poker Rooms</Description>`,
     '  <InputEncoding>UTF-8</InputEncoding>',
     '  <Image width="192" height="192" type="image/png">https://smarter.poker/icons/icon-192x192.png</Image>',
     '  <Url type="text/html" method="get" template="https://smarter.poker/search?q={searchTerms}" />',
@@ -1818,7 +1844,7 @@ export function buildHumansTxt() {
     'Official Floor Rulings: 30 TDA & RROP Rulings (https://smarter.poker/rules)',
     'Poker Game Variants: 15 Rules & Mixed-Game Guides (https://smarter.poker/games)',
     'US Regional Market Guides: 12 Major Poker Destinations (https://smarter.poker/poker-rooms/guides)',
-    'US State Poker Legality & Tax Directory: 15 States (https://smarter.poker/poker-rooms/states)',
+    'US State Poker Legality & Tax Directory: All 50 States & DC (https://smarter.poker/poker-rooms/states)',
     'International Poker Destinations: 10 Global Cities (https://smarter.poker/poker-rooms/international)',
     'Airport & Border Travel Corridors: 10 Routes (https://smarter.poker/poker-rooms/corridors)',
     'Live Poker Rooms By Game Variant: 6 Directories (https://smarter.poker/poker-rooms/by-game)',
@@ -1840,7 +1866,7 @@ export function buildHumansTxt() {
   ].join('\n');
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   const { path: queryPath, section, slug } = req.query;
   let targetPath = '';
 
@@ -1855,7 +1881,7 @@ export default function handler(req, res) {
   if (targetPath === '/opensearch.xml') {
     res.setHeader('Content-Type', 'application/opensearchdescription+xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.status(200).send(buildOpenSearchXml());
+    return res.status(200).send(await renderWithLiveVenueStats(buildOpenSearchXml));
   }
   if (targetPath === '/feeds.opml') {
     res.setHeader('Content-Type', 'text/x-opml; charset=utf-8');
@@ -1868,7 +1894,9 @@ export default function handler(req, res) {
     return res.status(200).send(buildHumansTxt());
   }
 
-  const md = renderHubToolMarkdown(targetPath, req.query);
+  // Every room count in the Markdown states one read (live, or the snapshot
+  // when the database cannot answer): the figure /api/ai/facts serves.
+  const md = await renderWithLiveVenueStats(() => renderHubToolMarkdown(targetPath, req.query));
   if (!md) {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.status(404).send('World Hub tool Markdown representation not found');

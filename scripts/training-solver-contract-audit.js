@@ -81,7 +81,9 @@ function staticAudit() {
 
   const counts = { PioSOLVER: 0, ICMIZER: 0, SCENARIO: 0 };
   for (const config of runtime.values()) counts[config.sourceOfTruth] = (counts[config.sourceOfTruth] || 0) + 1;
-  if (counts.PioSOLVER !== 84 || counts.ICMIZER !== 2 || counts.SCENARIO !== 21) {
+  // 2026-11-29: mtt-008, spins-004 and spins-007 moved from solver families
+  // that have no admitted rows to the computed push/fold charts.
+  if (counts.PioSOLVER !== 81 || counts.ICMIZER !== 5 || counts.SCENARIO !== 21) {
     failures.push(`Unexpected engine split: ${JSON.stringify(counts)}.`);
   }
 

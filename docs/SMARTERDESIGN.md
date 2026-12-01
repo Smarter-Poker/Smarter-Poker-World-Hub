@@ -16,6 +16,20 @@ The Cashier header is the visual reference for every #SMARTERDESIGN page image h
 - Set the page name beside the icon in bold, solid white or silver type. Keep lettering live and selectable, with a uniform fill through the middle of each letter. Keep any existing meaningful club name above the title.
 - Transition the dark title area smoothly into a realistic scene on the right. Give each page its own icon, subject and composition. The vault belongs to Cashier. Carry the framing and typography across pages while choosing artwork that identifies each destination.
 - Anchor a working question-mark button in the upper-right corner. Give it a page-specific accessible name, visible keyboard focus and at least a 44px touch target. It opens that page’s help, FAQs or tutorial. Keep both the title and the help control clear when the title wraps or the artwork crops.
+- Never put Back To Dashboard, or any other return link, inside the image header. It sits directly above the header, left aligned. In World Hub pass it through `BankrollImageHeader`'s `back` prop, which renders the row above the frame.
+
+### The image-header question mark (standard, Dan 2026-11-27)
+
+Every image header uses the same painted chrome question mark as the Club Arena Cashier header, and never any other. That means no text "?", no CSS circle, no icon-font glyph and no per-page variant.
+
+- **Asset.** World Hub: `SD_HEADER_HELP_ICON` (`src/components/smarterdesign/headerHelp.js`, `/images/smarterdesign/header-help.webp`, derived from the full-size `public/images/header-help-v4.png`). Club Arena: `PageHelp` (`images/header-help-v4.png`). Both are the same art.
+- **Control.** Render it inside `.sd-header-help` from `styles/smarterdesign.css`: a 44px transparent touch target with the icon at 36px, a page-specific accessible name and a visible focus ring.
+- **Position.** Tuck it into the upper-right corner as close to the edges as it can sit without touching the frame. Place the icon's top and right edges 3px clear of the painted rim's inner edge. The rim is the opaque chrome, not the border-image box: `chrome-readout.webp` paints 9 of its 21px slice, so at 8px the chrome is 3.5px wide. The offset is arithmetic, not eyeballed: painted rim, minus the header's CSS border, plus 3px, minus the 4px between the icon and its touch target. A header with a different rim declares `--sd-help-rim` and/or `--sd-help-border`. The VIP frame's 6px border is the worked example.
+- **Frames that are not the steel rim.** A page that repaints the header frame sets the frame's numbers on the control rather than moving it by hand: `--sd-help-border` (the CSS border width) and `--sd-help-rim` (how much of it is painted). VIP: 6px border. Dealer Reference: the rim belongs to its panel. Training (`src/styles/worlds/training.css`, 2px brushed-chrome border): `--sd-help-border: 2px; --sd-help-rim: 2px`.
+- **No page skins it.** The control's border, radius, background, shadow, outline, filter and transform are guarded as `!important` inside `@layer sd-header-help` in `styles/smarterdesign.css`. Layered important declarations beat every unlayered page rule whatever its specificity, so a page-wide button skin (Training's chrome layer, the store's square focus outline) can never box the icon again. Do not restyle the control from a page; change the frame numbers instead.
+- **Clearance.** Reserve right padding on the header copy so a wrapped title never runs under the icon.
+
+`__tests__/image-header-help-icon.law.test.mjs` refuses a different icon, a text "?", a hand-placed offset and a return link inside the header.
 
 ![Cashier reference showing the circular chip emblem, title, vault scene and help button](../.agent/skills/smarterdesign/references/cashier-header.webp)
 
@@ -27,6 +41,26 @@ Use white for primary text, silver for secondary text, and ice blue or cyan for 
 
 Never use yellow, gold, amber, purple, violet, lavender, pink or magenta text anywhere. Apply the rule to headings, values, links, badges, chart labels, legends, tooltips, input placeholders, disabled controls, print and export previews. Set the color at its source. Leave uploaded photographs and original records intact.
 
+### Cross-repo palette (2026-11-28)
+
+Club Arena defines the table palette as `--sd-ice` #86daff, `--sd-ice-strong` #74dfff, `--sd-silver` #bdd0e2, `--sd-silver-dim` #9fbacc, `--sd-white` #f4f8ff, `--sd-cobalt-top` #087cfa, `--sd-cobalt-mid` #0044ac, `--sd-cobalt-deep` #002b68, `--sd-green` #4dc660 and `--sd-red` #ff8a93 (its `docs/SMARTERDESIGN-TABLE-PALETTE.md`). World Hub declares the same names with the same values on `:root` in `styles/smarterdesign.css`. One name differs in meaning: Club Arena's `--sd-ink` is body text (#f1f5fc); World Hub's scoped `--sd-ink` is the navy ground, so World Hub code uses `--sd-white-ink` for body text. Change a shared value in both repos in the same piece of work.
+
+World Hub and Club Arena use the same custom-property names for the #SmarterDesign inks, so a colour is read by name in both repos instead of being copied as a literal. World Hub declares them in `styles/smarterdesign.css`: the new names on `:root`, and `--sd-ice`, `--sd-silver` and `--sd-text` in the `.smarterdesign` scope, where they already were.
+
+| Token | Value | Job |
+| --- | --- | --- |
+| `--sd-ice` | `#86daff` | Emphasis, links, focus (scoped to `.smarterdesign`) |
+| `--sd-ice-strong` | `#74dfff` | Live values, chevrons, timestamps, the strongest emphasis |
+| `--sd-silver` | `#bdd0e2` | Secondary text (scoped to `.smarterdesign`) |
+| `--sd-silver-dim` | `#9fbacc` | Labels, counts, meta |
+| `--sd-white-ink` | `#f2f7ff` | Titles and values (the same ink as the scoped `--sd-text`) |
+| `--sd-cobalt-1` to `--sd-cobalt-4` | `#1981ec`, `#0c55c0`, `#07377e`, `#125bba` | Stops of the selected/primary cobalt: `linear-gradient(180deg, var(--sd-cobalt-1), var(--sd-cobalt-2) 26%, var(--sd-cobalt-3) 76%, var(--sd-cobalt-4))`, inside `chrome-active-v2.webp` |
+| `--sd-house-green` | `#4dc660` | Real wins, gains and success only |
+| `--sd-error-red` | `#ff5b6e` | Error ink and real losses only |
+| `--sd-error-rule` | `#f02849` | Error rule or border |
+
+New work reads these names. Changing a value is a change to both repos, made in the same round. Poker Near Me is guarded at source by `scripts/ci/check-pnm-smarterdesign-css.mjs` (CHECK 30: no `text-transform: uppercase`, no colour literal in the 20-70 or 260-345 degree hue bands outside its reasoned exemptions, no new painted-chassis reference) and on rendered pages by `e2e/pnm-smarterdesign-render.spec.ts`.
+
 ## Controls and responsive layout
 
 Use one frame per surface. Group related information with spacing, dividers and headings. Keep the primary action visible and subordinate secondary actions. Mark selection visually and expose it to assistive technology. Give buttons a visible keyboard focus, pressed and disabled state and a comfortable touch target. Use one simple view with authorized tools available in context.
@@ -35,7 +69,15 @@ Allow long lists, ledgers and dialogs to scroll vertically. Keep amounts and act
 
 Apply the treatment to every control and display in a workflow, including the working form, its close button, selected filters, chart annotations, readouts and empty states. Use a clear, labeled close control with a 44px touch target. Center adjustment dialogs in the viewport and keep fields and dismissal reachable with the keyboard and on small screens.
 
-In Bankroll Manager, open the dashboard on a normal entry. Show the launcher there and place Jarvis Insights at the bottom. Each destination has a Back To Dashboard control. A header Add + opens the existing entry flow wherever the user can create records. Place contextual descriptions, FAQs and tutorials behind the upper-right question mark on the product header. Keep required field labels, form feedback and units visible.
+**Whole-card and image clickability.** Whenever a destination card, feature panel, or illustrated tile pairs artwork with a CTA button or link, clicking anywhere on the artwork or card surface must open that destination — never only the button. Keep the primary semantic link or button inside the card for keyboard and screen-reader navigation, guard nested interactive targets so navigation triggers once, and provide pointer cursor and hover feedback across the whole card.
+
+**Subpages, popups, and Poker Arena table parity.** Carry the authentic nine-slice metallic chrome rims (`chrome-readout.webp`, `chrome-row.webp`, `chrome-active.webp`, `chrome-stat.webp`), cobalt active controls, and ink-navy surfaces through every subpage, bottom sheet, settings drawer, popup, tab, filter chip, and button, never leaving child routes or modals in flat legacy borders. Any poker table workspace (including Virtual Sandbox and Training tables) must render the authentic Club Arena / Poker Arena table skin, room background, 4-color Arena playing cards (`/hub/club-arena/cards/4color/*.webp`), Arena card backs, and Arena dealer button via `clubArenaTheme`.
+
+**Crisp playing cards & zero global `crisp-edges` degradation.** Never apply `image-rendering: crisp-edges`, `pixelated`, or `-webkit-optimize-contrast` globally to `img`, `svg`, or playing card renderers because browsers switch to nearest-neighbor downscaling and shred high-resolution `360x504` cards. Always use smooth `image-rendering: auto`, `object-fit: contain`, crisp white card stock, and exact `5:7` card proportions. Interactive poker drill modals must open centered in the middle of the viewport (never pinned to the bottom) and render real 4-color playing cards rather than raw shorthand like `"You Hold AhKd"`.
+
+**Zero approximation tilde (`~`) in UI copy.** Never render the tilde (`~`) character in player-facing UI text, metrics, odds, or EV totals anywhere (e.g. write `157.5 BB` or `35% By River`, never `~157.5 BB` or `~35%`). Guarded permanently in `copyPolicy.mjs` and `__tests__/no-tilde-in-ui-copy.law.test.mjs`.
+
+In Bankroll Manager, open the dashboard on a normal entry. Show the launcher there and place Jarvis Insights at the bottom. Each destination has a Back To Dashboard control directly above its image header, never inside it. A header Add + opens the existing entry flow wherever the user can create records. Place contextual descriptions, FAQs and tutorials behind the upper-right question mark on the product header. Keep required field labels, form feedback and units visible.
 
 Size each data table to the space inside its frame. For short statistics such as Position, Hands, VPIP and PFR, show the row label and every value together on first view. Let the content determine column widths, reduce unused cell padding and allow headings to wrap. For dense records on narrow screens, use a stacked layout that keeps each value paired with its heading. Preserve all fields, readable type, touch targets and the relationship between the row and its values. Reserve sideways scrolling for content whose meaning depends on a wider surface and genuinely cannot reflow.
 

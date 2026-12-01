@@ -96,14 +96,14 @@ export default function SessionCoachingEngine() {
           { label: 'EV Lost', value: `${SESSION_STATS.evLostTotal}bb`, color: '#dc2626' },
         ].map((s, i) => (
           <div key={i} style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: s.color, fontFamily: 'monospace' }}>{s.value}</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: s.color, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{s.value}</div>
             <div style={{ fontSize: 12, color: '#64748b' }}>{s.label}</div>
           </div>
         ))}
       </div>
 
       {/* Coaching Focus Areas */}
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 14, marginBottom: 14 }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 14, marginBottom: 14 }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 10 }}>FOCUS AREAS</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {COACHING_FOCUS.map((f, i) => (
@@ -127,10 +127,10 @@ export default function SessionCoachingEngine() {
         {(showAllTips ? RECENT_TIPS : RECENT_TIPS.slice(0, 3)).map((tip, i) => (
           <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1 }}
             style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: 12,
-              borderLeft: `3px solid ${tip.type === 'mistake' ? '#ef4444' : tip.type === 'good' ? '#22c55e' : tip.type === 'warning' ? '#f59e0b' : '#3b82f6'}` }}>
+              borderLeft: `3px solid ${tip.type === 'mistake' ? '#ef4444' : tip.type === 'good' ? '#22c55e' : tip.type === 'warning' ? '#38bdf8' : '#3b82f6'}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{tip.icon} {tip.hand} - {tip.street}</span>
-              <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'monospace',
+              <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                 color: tip.evImpact.startsWith('-') ? '#ef4444' : tip.evImpact === '0' ? '#64748b' : '#22c55e' }}>{tip.evImpact}</span>
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 4 }}>{tip.message}</div>

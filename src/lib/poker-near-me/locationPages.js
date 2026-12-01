@@ -8,10 +8,18 @@ import {
 import { createClient } from '../supabaseServerClient';
 import { fetchVenueDirectoryResilient } from './venueDirectoryServer';
 import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.json';
+import { hostedImageUrl } from './hostedVenueImage.mjs';
+import { NEARBY_ROOM_MAX_MILES, nearbyRoomsForCity } from './nearbyRooms.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
 const LOCATION_CACHE_TTL_MS = 5 * 60 * 1000;
 const locationRequestCache = new Map();
+
+function finiteOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
 
 function normalizeVenue(row) {
   if (!row || !row.id || !row.name || ['series', 'tour', 'home_game'].includes(row.venue_type)) return null;
@@ -22,8 +30,13 @@ function normalizeVenue(row) {
     state: String(row.state || '').toUpperCase().slice(0, 2),
     venue_type: row.venue_type || 'poker_room',
     address: row.address || row.street_address || '',
-    profile_photo_url: row.profile_photo_url || row.logo_url || '',
-    cover_photo_url: row.cover_photo_url || row.image_url || '',
+    // Images we serve only (hostedVenueImage.mjs). The mirrored logo comes
+    // first; a third-party profile photo is dropped, never republished.
+    logo_url: hostedImageUrl(row.logo_url) || '',
+    profile_photo_url: hostedImageUrl(row.logo_url) || hostedImageUrl(row.profile_photo_url) || '',
+    cover_photo_url: hostedImageUrl(row.cover_photo_url || row.image_url) || '',
+    latitude: finiteOrNull(row.latitude ?? row.lat),
+    longitude: finiteOrNull(row.longitude ?? row.lng),
     trust_score: Number(row.trust_score) || 0,
     is_featured: !!row.is_featured,
     location_quality: row.location_quality || null,
@@ -60,18 +73,24 @@ export async function fetchPokerVenueLocation({ state, city }) {
       .filter((venue) => !city || cityTitleToSlug(venue.city) === cityTitleToSlug(city))
       .sort((a, b) => Number(b.is_featured) - Number(a.is_featured) || b.trust_score - a.trust_score || a.name.localeCompare(b.name));
 
-    // Thin content & soft-404 defense: if city has fewer than 3 venues,
-    // surface nearby active cardrooms in the wider state so Google never flags thin content.
+    // Thin-content defense for a small city: rooms elsewhere in the state
+    // that are genuinely near, nearest first (nearbyRooms.mjs). This used to
+    // take the state's featured and most trusted rooms whatever the distance,
+    // so Lake Tahoe's "within easy driving distance" listed the Las Vegas
+    // Strip, 400 miles away. Nothing near means nothing listed.
     const nearbyVenues = (city && venues.length < 3)
-      ? allStateVenues
-          .filter((v) => cityTitleToSlug(v.city) !== cityTitleToSlug(city))
-          .sort((a, b) => Number(b.is_featured) - Number(a.is_featured) || b.trust_score - a.trust_score || a.name.localeCompare(b.name))
-          .slice(0, 6)
+      ? nearbyRoomsForCity({
+          cityVenues: venues,
+          otherVenues: allStateVenues.filter((v) => cityTitleToSlug(v.city) !== cityTitleToSlug(city)),
+        })
       : [];
 
     return {
       venues,
       nearbyVenues,
+      // Set when the page looked for nearby rooms, so it can say "none within
+      // N miles" rather than show nothing or a far-away list.
+      nearbyRadiusMiles: city && venues.length < 3 ? NEARBY_ROOM_MAX_MILES : null,
       degraded: payload.degraded === true,
       dataSource: payload.data_source || 'unavailable',
       dataRevision: payload.data_revision || null,

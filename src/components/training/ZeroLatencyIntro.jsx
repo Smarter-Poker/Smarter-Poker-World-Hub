@@ -228,13 +228,13 @@ export default function ZeroLatencyIntro({ isVisible, game, onComplete, onLevelR
 
 function getCategoryColor(category) {
     const colors = {
-        MTT: '#FF6B35',
+        MTT: '#1d8fe0',
         CASH: '#4CAF50',
-        SPINS: '#FFD700',
-        PSYCHOLOGY: '#9C27B0',
-        ADVANCED: '#2196F3',
+        SPINS: '#38bdf8',
+        PSYCHOLOGY: '#60a5fa',
+        ADVANCED: '#0c4ea9',
     };
-    return colors[category] || '#FF6B35';
+    return colors[category] || '#1d8fe0';
 }
 
 const styles = {
@@ -281,7 +281,7 @@ const styles = {
         borderRadius: 4,
         color: '#86daff',
         fontSize: 12,
-        fontFamily: 'monospace',
+        fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     },
     readyFullScreen: {
         width: '100%',
@@ -299,7 +299,7 @@ const styles = {
     categoryBadge: {
         display: 'inline-block',
         padding: '8px 20px',
-        borderRadius: 20,
+        borderRadius: 0,
         fontSize: 12,
         fontWeight: 700,
         letterSpacing: 2,
@@ -379,7 +379,7 @@ const styles = {
         alignItems: 'center',
         padding: '16px 12px',
         background: 'rgba(255, 255, 255, 0.04)',
-        borderRadius: 12,
+        borderRadius: 0,
         gap: 4,
     },
     statValue: {
@@ -399,7 +399,7 @@ const styles = {
         padding: '18px 32px',
         background: '#fff',
         border: 'none',
-        borderRadius: 30,
+        borderRadius: 0,
         color: '#0a0a0a',
         fontSize: 16,
         fontWeight: 700,

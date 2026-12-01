@@ -57,11 +57,11 @@ const SIZE_COLORS = {
     s50: '#06b6d4',
     s75: '#2563eb',
     s100: '#ef4444',
-    s125: '#f97316',
-    s150: '#f59e0b',
+    s125: '#38bdf8',
+    s150: '#38bdf8',
     fold: '#64748b',
     call: '#22c55e',
-    raise: '#a855f7',
+    raise: '#60a5fa',
 };
 
 const SIZE_LABELS = {
@@ -291,7 +291,7 @@ const PostflopCell = memo(({ hand, freqs, isSelected, onClick, actionFilter, han
                 <div style={{
                     position: 'absolute', bottom: 1, right: 1,
                     width: 4, height: 4, borderRadius: '50%',
-                    backgroundColor: '#fbbf24',
+                    backgroundColor: '#86daff',
                 }} />
             )}
 
@@ -310,7 +310,7 @@ const PostflopCell = memo(({ hand, freqs, isSelected, onClick, actionFilter, han
                     pointerEvents: 'none',
                     whiteSpace: 'nowrap',
                 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#00d4ff', marginBottom: 2, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#00d4ff', marginBottom: 2, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         {hand}
                     </div>
                     {handClass && (
@@ -360,7 +360,7 @@ function PostflopHandDetail({ hand, freqs, handClass, onClose }) {
             style={{
                 background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
                 border: '1px solid rgba(0, 212, 255, 0.3)',
-                borderRadius: 12,
+                borderRadius: 0,
                 padding: 16,
                 minWidth: 240,
                 boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
@@ -369,14 +369,14 @@ function PostflopHandDetail({ hand, freqs, handClass, onClose }) {
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 22, fontWeight: 800, color: '#00d4ff', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                    <span style={{ fontSize: 22, fontWeight: 800, color: '#00d4ff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                         {hand}
                     </span>
                     {isMixed && (
                         <span style={{
                             fontSize: 12, color: '#86daff',
-                            background: 'rgba(251, 191, 36, 0.15)',
-                            padding: '2px 8px', borderRadius: 20, fontWeight: 600,
+                            background: 'rgba(134, 218, 255, 0.15)',
+                            padding: '2px 8px', borderRadius: 0, fontWeight: 600,
                         }}>
                             MIXED
                         </span>
@@ -409,7 +409,7 @@ function PostflopHandDetail({ hand, freqs, handClass, onClose }) {
                     const label = SIZE_LABELS[action] || action;
                     return (
                         <div key={action} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div style={{ width: 55, fontSize: 12, fontWeight: 700, color, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace", textAlign: 'right' }}>
+                            <div style={{ width: 55, fontSize: 12, fontWeight: 700, color, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", textAlign: 'right' }}>
                                 {label.length > 8 ? label.slice(0, 7) : label}
                             </div>
                             <div style={{
@@ -500,7 +500,7 @@ function BoardSelector({ board, onChange }) {
                     style={{
                         padding: '4px 10px', borderRadius: 6, fontSize: 12,
                         background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(0,212,255,0.3)',
-                        color: '#e2e8f0', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        color: '#e2e8f0', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         width: 160,
                     }}
                 />
@@ -542,7 +542,7 @@ function BoardSelector({ board, onChange }) {
                 return (
                     <span key={i} style={{
                         fontSize: 14, fontWeight: 800,
-                        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         color: suitInfo.color,
                         textShadow: '0 1px 4px rgba(0,0,0,0.5)',
                     }}>
@@ -812,7 +812,7 @@ export default function PostflopRangeViewer({
                         {boardTexture.replace(/_/g, ' ')}
                     </span>
                 </div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#00d4ff', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#00d4ff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                     Betting: {rangeStats.bettingPct.toFixed(1)}%
                 </div>
                 <div style={{ fontSize: 12, color: '#64748b' }}>

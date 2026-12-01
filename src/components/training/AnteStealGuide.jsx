@@ -22,7 +22,7 @@ export default function AnteStealGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         □‍▼ Ante Steal Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Antes Change Everything - Steal Wider When There's Dead Money.</p>
@@ -38,7 +38,7 @@ export default function AnteStealGuide() {
       </div>
 
       <motion.div key={scenIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
           {[
             { label: 'Dead Money', val: scen.deadMoney, color: '#22c55e' },
@@ -54,7 +54,7 @@ export default function AnteStealGuide() {
         <p style={{ fontSize: 13, color: '#cbd5e1' }}>{scen.explain}</p>
       </motion.div>
 
-      <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 10, padding: 12, textAlign: 'center' }}>
+      <div style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 10, padding: 12, textAlign: 'center' }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Rule Of Thumb</div>
         <div style={{ fontSize: 12, color: '#94a3b8' }}>For Every 1 BB Of Extra Dead Money, Widen Your CO Open Range By ~5-7%.</div>
       </div>

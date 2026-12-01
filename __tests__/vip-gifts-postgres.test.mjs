@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { join } from 'node:path';
 import net from 'node:net';
 import pg from 'pg';
+import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 const root = new URL('../', import.meta.url);
 const migration = readFileSync(new URL('supabase/migrations/20261017002000_vip_friend_gifts.sql', root), 'utf8');
 const fixture = `
@@ -35,8 +36,8 @@ test('VIP gift transactions: real PostgreSQL wallet, friendship, payments, redem
   const bin = process.env.PG17_BINDIR || ['/opt/homebrew/opt/postgresql@17/bin','/usr/lib/postgresql/17/bin'].find(p => existsSync(join(p,'initdb')));
   assert.ok(bin, 'PostgreSQL 17 is required; do not skip financial qualification');
   assert.match(execFileSync(join(bin,'postgres'),['--version'],{encoding:'utf8'}), /PostgreSQL\) 17\./);
-  const base = process.env.VIP_GIFT_POSTGRES_ROOT || process.env.MARKETPLACE_POSTGRES_ROOT;
-  assert.ok(base && existsSync(base), 'Provide a task-owned PostgreSQL scratch directory');
+  const base = scratchRoot('VIP_GIFT_POSTGRES_ROOT', 'MARKETPLACE_POSTGRES_ROOT');
+  assert.ok(base && existsSync(base), 'A writable PostgreSQL scratch directory is required');
   const dir=mkdtempSync(join(base,'vip-gifts-')); const data=join(dir,'db');
   const server=net.createServer(); await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve)); const port=server.address().port;
   await new Promise(resolve=>server.close(resolve));
@@ -50,7 +51,7 @@ test('VIP gift transactions: real PostgreSQL wallet, friendship, payments, redem
     rpc('send_vip_gift_atomic',[ids[0],recipient,request,plan,method,amount],connection);
   try {
     execFileSync(join(bin,'initdb'),['-D',data,'-U','postgres','--no-locale','--encoding=UTF8','--wal-segsize=1'],{stdio:'ignore'});
-    execFileSync(join(bin,'pg_ctl'),['-D',data,'-l',join(dir,'pg.log'),'-o',`-F -p ${port} -k '' -c listen_addresses=127.0.0.1 -c timezone=UTC`,'-w','start'],{stdio:'ignore'}); started=true;
+    execFileSync(join(bin,'pg_ctl'),['-D',data,'-l',join(dir,'pg.log'),'-o',`-F -p ${port} -k '' -c listen_addresses=127.0.0.1 -c timezone=UTC`,'-w','start'],{stdio:'ignore',env:postgresEnv()}); started=true;
     await client.connect(); await client.query(fixture);
     await client.query(readFileSync(new URL('__tests__/fixtures/vip-gift-wallet.sql',root),'utf8'));
     await assert.rejects(send('before-migration'),/does not exist/);

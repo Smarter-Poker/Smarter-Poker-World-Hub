@@ -132,7 +132,7 @@ test('assistantDefaults: classifyFindingHonesty distinguishes all 5 required hon
   );
 });
 
-test('Personal Assistant surfaces align to approved MTT lobby design tokens, optional disclosures, and reload-safe autorun', () => {
+test('Personal Assistant preserves its approved landing composition, optional disclosures, and reload-safe autorun', () => {
   const hubCss = fs.readFileSync(path.resolve('src/styles/worlds/PersonalAssistantHub.module.css'), 'utf8');
   const toolsCss = fs.readFileSync(path.resolve('src/styles/worlds/PersonalAssistantTools.module.css'), 'utf8');
   const coachCss = fs.readFileSync(path.resolve('src/components/personal-assistant/CoachingWorkspace.module.css'), 'utf8');
@@ -141,17 +141,20 @@ test('Personal Assistant surfaces align to approved MTT lobby design tokens, opt
   const sandboxSrc = fs.readFileSync(path.resolve('pages/hub/personal-assistant/sandbox.js'), 'utf8');
   const paKitSrc = fs.readFileSync(path.resolve('src/components/sandbox/paKit.jsx'), 'utf8');
 
-  // Approved MTT lobby palette & 600px interior
-  for (const [name, css] of [['hub', hubCss], ['tools', toolsCss], ['sandbox', sandboxSrc]]) {
+  // The user-approved illustrated home replaces the former compact MTT interior.
+  // Existing tools and the native Sandbox keep their established palette.
+  for (const [name, css] of [['tools', toolsCss], ['sandbox', sandboxSrc]]) {
     assert.match(css, /#040d18/i, `${name} must use approved #040d18 MTT lobby canvas`);
   }
-  assert.match(hubCss, /min\(600px/, 'Home must use 600px MTT lobby interior');
-  assert.match(sandboxSrc, /min\(100% - 12px, 600px\)/, 'Sandbox boundary must use 600px MTT lobby interior');
-  assert.match(hubCss, /#087cfa/, 'Home primary CTA / active tab must use MTT lobby royal blue');
+  assert.match(homeSrc, /<HubPageShell\b/, 'Home keeps the app-owned responsive shell');
+  const homeArt = fs.readFileSync(path.resolve('src/components/personal-assistant/ApprovedLandingArt.jsx'), 'utf8');
+  assert.match(homeArt, /preserveAspectRatio="xMidYMid meet"/, 'Home artwork must remain complete and proportional');
+  assert.match(sandboxSrc, /className="sandbox-workspace"/, 'Sandbox workspace must frame the native table');
+  assert.match(hubCss, /\.featureCtaPrimary\s*\{[^}]*background:\s*linear-gradient\(180deg,\s*#08a6ff 0%,\s*#0051fa 18%,\s*#0020c8 47%,\s*#00053d 83%,\s*#093477 100%\)/, 'Home primary CTA must retain the exact approved royal-blue emphasis');
   assert.match(coachCss, /#087cfa/, 'Coaching Workspace primary CTA / active tab must use MTT lobby royal blue');
 
-  // WCAG 1.4.1 non-color active tab underline indicator
-  assert.match(hubCss, /border-block-end:\s*3px solid/, 'Home active tab needs non-color underline');
+  // Home has direct destinations, while the retained tabbed tools need a non-color indicator.
+  assert.match(hubCss, /:focus-visible\s*\{[^}]*outline:/, 'Home controls retain visible keyboard focus');
   assert.match(coachCss, /border-block-end:\s*3px solid/, 'Coaching active view tab needs non-color underline');
   assert.match(paKitSrc, /border-block-end:\s*3px solid/, 'Segmented active button needs non-color underline');
 
@@ -160,8 +163,8 @@ test('Personal Assistant surfaces align to approved MTT lobby design tokens, opt
   assert.match(leaksSrc, /Analysis Settings/, 'Leak Finder must expose Analysis Settings');
   assert.match(leaksSrc, /Reset To Defaults/, 'Leak Finder must provide Reset To Defaults');
   assert.match(leaksSrc, /autorunTriggeredRef/, 'autorun handoff must clear query param and guard against reload duplicates');
-  assert.match(homeSrc, /resolveHomePrimaryState/, 'Home must use centralized state resolver');
-  assert.match(homeSrc, /<details className=\{styles\.disclosure\}>/, 'Home must tuck secondary sections behind native details');
+  assert.match(homeSrc, /\/hub\/personal-assistant\/review/, 'Home must lead with Review My Play');
+  assert.match(homeSrc, /\/hub\/personal-assistant\/sandbox/, 'Home must open Virtual Sandbox');
 
   // Swarm audit hardening: zero display:none, >= 12px range font, opt-in reduced motion, strict format separation, no legacy neon grid/banner
   assert.doesNotMatch(paKitSrc, /::-webkit-details-marker\s*\{\s*display:\s*none/, 'paKit disclosure marker must not use display: none');
@@ -273,9 +276,9 @@ test('Phase 3 anti-regression fortress: every audited bug is hard-coded fixed an
   assert.match(useAssistantSrc, /formatScope:\s*inferLeakFormatScope/, 'formatLeak must classify formatScope');
 
   const homeSrc = fs.readFileSync(path.resolve('pages/hub/personal-assistant/index.js'), 'utf8');
-  assert.match(homeSrc, /coachingSnapshot\?\.summary\?\.due/, 'Home must read summary.due (not non-existent reviewsDue)');
   assert.doesNotMatch(homeSrc, /reviewsDue/, 'Home must not read dead reviewsDue field');
   assert.doesNotMatch(homeSrc, /dailyHand\.position \|\| 'BTN'/, 'Home must not fabricate BTN when daily hand position is missing');
+  assert.doesNotMatch(homeSrc, /\/hub\/training/, 'Home landing body must not redirect to Training Games');
 
   const leaksSrc = fs.readFileSync(path.resolve('pages/hub/personal-assistant/leaks.js'), 'utf8');
   assert.match(leaksSrc, /if \(!hasExplicitUrlFmt\)/, 'leaks.js must not let localStorage overwrite explicit URL ?format=');

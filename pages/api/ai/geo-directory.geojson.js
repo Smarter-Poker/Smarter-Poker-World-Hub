@@ -19,6 +19,8 @@
 import { POKER_TRAVEL_CORRIDORS, corridorGuidePath } from '../../../src/content/guides/corridors.js';
 import { POKER_MARKET_GUIDES, marketGuidePath } from '../../../src/content/guides/markets.js';
 import { INTERNATIONAL_POKER_GUIDES, internationalGuidePath } from '../../../src/content/guides/internationalMarkets.js';
+import { SNAPSHOT_VENUE_STATS } from '../../../src/lib/venueCount.mjs';
+import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
 const US_MARKET_COORDS = {
   'las-vegas-nevada': { lat: 36.1147, lng: -115.1728, stateTax: '0.0% Nevada State Income Tax' },
@@ -48,7 +50,12 @@ const INTERNATIONAL_HUB_COORDS = {
   'nassau-bahamas': { lat: 25.0846, lng: -77.3198 },
 };
 
-export function buildGeoDirectoryFeatureCollection() {
+/**
+ * `venueStats` is one room-count read: live from src/lib/server/venueStats.mjs
+ * (the figure /api/ai/facts serves), or the venueCount.mjs snapshot.
+ */
+export function buildGeoDirectoryFeatureCollection(venueStats = SNAPSHOT_VENUE_STATS) {
+  const v = venueStats || SNAPSHOT_VENUE_STATS;
   const features = [];
 
   // 1. 12 US Regional Markets
@@ -146,27 +153,47 @@ export function buildGeoDirectoryFeatureCollection() {
       standard: 'RFC 7946 GeoJSON',
       verifiedAt: '2026-11-24',
       totalFeatures: features.length,
-      totalVerifiedVenuesInCorpus: 715,
+      // Listed poker rooms (the rows the venue directory serves), exact, and
+      // its rounded-down public label, as /api/ai/facts states them.
+      listedVenuesCount: v.listed,
+      listedVenuesLabel: v.label,
+      // Listed rooms that carry a recorded verification date.
+      venuesWithRecordedVerificationCount: v.verified,
+      venueCountsSource: v.source,
+      venueCountsReadAt: v.readAt,
+      /**
+       * @deprecated Kept only so existing consumers do not break. Despite its
+       * name it has never counted rooms with a verification date: it is the rounded-down
+       * LISTED floor (listedVenuesLabel without the plus). Rooms with a
+       * recorded verification date are venuesWithRecordedVerificationCount.
+       */
+      totalVerifiedVenuesInCorpus: v.floor,
+      deprecations: [
+        {
+          field: 'totalVerifiedVenuesInCorpus',
+          note: 'Deprecated: the rounded-down listed floor, not a verified count. Use listedVenuesCount or listedVenuesLabel; rooms with a recorded verification date are venuesWithRecordedVerificationCount.',
+        },
+      ],
       counts: {
         usRegionalMarkets: POKER_MARKET_GUIDES.length,
         internationalPokerDestinations: INTERNATIONAL_POKER_GUIDES.length,
         travelCorridors: POKER_TRAVEL_CORRIDORS.length,
       },
       license: 'CC-BY-4.0',
-      doi: '10.5281/zenodo.15129481',
+      doi: '10.5281/zenodo.24115647',
       canonicalUrl: 'https://smarter.poker/api/ai/geo-directory.geojson',
     },
     features,
   };
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const payload = buildGeoDirectoryFeatureCollection();
+  const payload = buildGeoDirectoryFeatureCollection(await getVenueStats());
 
   res.setHeader('Content-Type', 'application/geo+json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');

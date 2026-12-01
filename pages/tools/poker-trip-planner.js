@@ -16,10 +16,15 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const TRIP_PRESETS = [
   {
@@ -125,7 +130,9 @@ const TRIP_PLANNER_FAQS = [
   },
 ];
 
-export default function PokerTripPlannerPage() {
+function PokerTripPlannerPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const router = useRouter();
   const [tripDays, setTripDays] = useState(10);
   const [flightCost, setFlightCost] = useState(480);
@@ -319,7 +326,7 @@ export default function PokerTripPlannerPage() {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: '#f2b84b',
+              color: '#38bdf8',
               background: '#101a20',
               border: '1px solid #334155',
               borderRadius: '2px',
@@ -369,7 +376,7 @@ export default function PokerTripPlannerPage() {
               { label: 'Hotel Rate Per Night ($)', val: hotelPerNight, set: setHotelPerNight, step: 15, color: '#f8fafc' },
               { label: 'Daily Food / Uber Per Diem ($)', val: dailyPerDiem, set: setDailyPerDiem, step: 10, color: '#f8fafc' },
               { label: 'Base Tournament Buy-Ins ($)', val: plannedBuyInsTotal, set: setPlannedBuyInsTotal, step: 500, color: '#34d399' },
-              { label: 'Expected Bullets Multiplier (1.0-2.5x)', val: expectedBulletsMultiplier, set: setExpectedBulletsMultiplier, step: 0.05, color: '#f2b84b' },
+              { label: 'Expected Bullets Multiplier (1.0-2.5x)', val: expectedBulletsMultiplier, set: setExpectedBulletsMultiplier, step: 0.05, color: '#38bdf8' },
               { label: 'Expected Pre-Expense MTT ROI (%)', val: expectedRoiPct, set: setExpectedRoiPct, step: 1, color: '#34d399' },
               { label: 'Side Cash Game Hours / Day', val: cashHoursPerDay, set: setCashHoursPerDay, step: 1, color: '#25c8ff' },
               { label: 'Cash Game Hourly Rate ($/Hr)', val: cashHourlyRate, set: setCashHourlyRate, step: 5, color: '#34d399' },
@@ -450,11 +457,11 @@ export default function PokerTripPlannerPage() {
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Recommended Trip Bankroll To Bring
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 ${metrics.recommendedTripBankroll.toLocaleString('en-US')}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -463,6 +470,24 @@ export default function PokerTripPlannerPage() {
             </div>
           </div>
         </section>
+
+        <div style={{ marginBottom: 32 }}>
+          <SmarterCalculatorSaveBar
+            toolSlug="poker-trip-planner"
+            toolName="Poker Trip & Series Budget Planner"
+            eyebrow="Free Trip Budget Cloud Sync"
+            title="Save This Poker Trip & Series Budget Free"
+            description="Sync Buy-In Allocations, Travel Overhead & Required ROI Targets For Your Next Series Free."
+            ctaLabel="Save Trip Plan Free"
+            summaryText={summaryText}
+            redirectPath={canonicalPath}
+          />
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context="tools-poker-trip-planner"
+            redirectPath={canonicalPath}
+          />
+        </div>
 
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
@@ -496,6 +521,17 @@ export default function PokerTripPlannerPage() {
             </table>
           </div>
         </section>
+
+        <SmarterConversionCta
+          compact
+          eyebrow="Free Smarter.Poker Account"
+          title="Save Your Poker Trip Budget & Track Live Series Free"
+          description={`Plan Festival Travel Costs, Browse ${roomLabel} Poker Rooms, And Track Series Results In Bankroll Manager.`}
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/tools/poker-trip-planner&src=trip-planner"
+          secondaryLabel="Sign In"
+          secondaryHref="/auth/login?redirect=/tools/poker-trip-planner"
+        />
 
         <FaqSection faqs={TRIP_PLANNER_FAQS} />
 
@@ -538,5 +574,8 @@ export async function getServerSideProps({ req, res, query }) {
     }
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerTripPlannerPage);

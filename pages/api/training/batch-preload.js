@@ -18,6 +18,7 @@ import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameConfig as getGameCfg } from '../../../src/config/gameConfigs';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
 import { filterCachedRowsForGame } from '../../../src/lib/training/cacheContract.mjs';
+import { capHandsPerSolvedSpot } from '../../../src/lib/training/solverSpotTypes.mjs';
 import { streetOfCachedRow } from '../../../src/lib/training/declaredStreet';
 import { enforceTrainingQuestionContract, isTrainingQuestionValid } from '../../../src/lib/training/questionContract.mjs';
 import { enforceSolverClaimHonesty, normalizeAuditedChartQuestion } from '../../../src/lib/training/solverDecisionEvidence';
@@ -749,6 +750,13 @@ export default async function handler(req, res) {
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
+                      } else if (pioQueryService.getGameConfig(gameId)?.sourceOfTruth === 'ICMIZER') {
+                          // A push/fold game keeps hundreds of rows per level
+                          // from charts it no longer deals (no ante, legacy
+                          // archive). Unordered, this bounded read could
+                          // return only those, and the rows from today's
+                          // charts would never be found again. Newest first.
+                          query = query.order('generated_at', { ascending: false });
                       }
                       return query.limit(Math.max(100, candidateQuestionCount * 3));
                   },
@@ -843,6 +851,15 @@ export default async function handler(req, res) {
                       if (targetVariantFilter === 'plo8' && !q.scenario?.hiLo && q.scenario?.variant !== 'plo8') return false;
                       if (targetVariantFilter === 'plo4' && (q.scenario?.hiLo || q.scenario?.variant === 'plo8')) return false;
                   }
+                  // A tournament push/fold game serves only charts solved
+                  // with the big-blind ante it displays. Rows cached from the
+                  // older no-ante charts stay in the table but are not dealt.
+                  if (declaredCfg?.sourceOfTruth === 'ICMIZER'
+                      && /^(mtt|sng|spins?)-/i.test(String(gameId))
+                      && String(q.type || '').toUpperCase() === 'CHART'
+                      && !/^chart\|Tournament_(?:\d+max_)?bba\|/.test(String(q.scenario?.chartScenarioHash || ''))) {
+                      return false;
+                  }
                   if (requiresPkoScenarioTelemetry && (!Number.isFinite(Number(q.scenario?.bountyBb)) || !q.scenario?.brainEvaluation?.engineModule)) {
                       return false;
                   }
@@ -885,7 +902,40 @@ export default async function handler(req, res) {
           // pool before slicing. Sampling four arbitrary rows for a one-hand
           // close-spot recovery can otherwise miss a valid fifth row and claim
           // a false shortfall without ever reaching generation.
-          const cachedQuestions = usable.slice(0, candidateQuestionCount);
+          // One solved spot gives a batch at most a few hands, however many
+          // of its hands the shared cache has collected across sessions. A
+          // fixed selection (duel, synced hand, one-hand recovery, attestation
+          // cohort) is served exactly as it was fixed.
+          const boundsSolvedSpotRepeats = !duelPayload
+              && !isSingleHandRecovery
+              && !attestationContinuationPrecommit
+              && !syncedResolution?.questions?.length;
+          const cachedQuestions = (boundsSolvedSpotRepeats
+              ? capHandsPerSolvedSpot(usable, { questionOf: (row) => row?.question_data })
+              : usable
+          ).slice(0, candidateQuestionCount);
+          const isChartGame = declaredCfg?.sourceOfTruth === 'ICMIZER';
+          const isAggressiveAnswer = (q) => {
+              const ca = q?.question_data?.correctAnswer || '';
+              // A push/fold chart has two classes: put the chips in, or fold.
+              // Calling a shove is the first, not a second kind of fold.
+              if (isChartGame) return String(ca).toLowerCase() !== 'fold';
+              return /^b|^r|all[_-]?in|jam|push/i.test(String(ca));
+          };
+          const cachedAggressiveCount = cachedQuestions.filter(isAggressiveAnswer).length;
+          const cachedPassiveCount = cachedQuestions.length - cachedAggressiveCount;
+          const minMinorityNeeded = Math.max(2, Math.floor(questionCount * 0.35));
+          const cachedNeedsClassBalance = !isSingleHandRecovery
+              && !syncedResolution?.questions?.length
+              && isChartGame
+              && (cachedAggressiveCount < minMinorityNeeded || cachedPassiveCount < minMinorityNeeded);
+          // Ask for one class only when the cached questions actually lean
+          // the other way. With nothing cached (0 and 0) this used to resolve
+          // to "no folds", so a chart game's whole first batch was all-in or
+          // call and never a fold; the engine alternates when left alone.
+          const preferFoldBalanceFill = cachedNeedsClassBalance && cachedPassiveCount !== cachedAggressiveCount
+              ? (cachedPassiveCount < cachedAggressiveCount)
+              : undefined;
           let solverQuestions = [];
           // Server-only count of engine-built parents before the four-choice
           // and campaign-eligibility contracts filtered them. It lets the
@@ -894,6 +944,7 @@ export default async function handler(req, res) {
           let generatedParentCandidates = 0;
 
           if (cachedQuestions.length < candidateQuestionCount
+              || cachedNeedsClassBalance
               || attestationContinuationPrecommit) {
               const pioConfig = effectiveVariant && declaredCfg
                   ? { ...declaredCfg, variant: effectiveVariant }
@@ -909,12 +960,13 @@ export default async function handler(req, res) {
                   deterministicEngine.setSupabaseClient(getSupabase());
                   try {
                       // A warm mutable cache can hold a full browsing pool
-                      // while containing zero exact continuation parents. The
-                      // audit cohort therefore performs one bounded, read-only
-                      // solver-catalog fetch even when cache capacity is full.
+                      // while containing zero exact continuation parents or
+                      // zero fold hands from legacy sparse-chart caching.
                       const needed = attestationContinuationPrecommit
                           ? 25
-                          : candidateQuestionCount - cachedQuestions.length;
+                          : cachedNeedsClassBalance
+                              ? Math.max(candidateQuestionCount - cachedQuestions.length, Math.ceil(questionCount * 0.75))
+                              : candidateQuestionCount - cachedQuestions.length;
                       const generationSeenIds = Array.from(new Set([
                           ...seenIds,
                           ...cachedQuestions.flatMap((row) => [row?.id, row?.question_data?.id]).filter(Boolean),
@@ -948,6 +1000,7 @@ export default async function handler(req, res) {
                               spotTypes: scenarioConfig?.spotTypes || undefined,
                               stackDepths: scenarioConfig?.stackDepths || undefined,
                               seenIds: generationSeenIds,
+                              ...(typeof preferFoldBalanceFill === 'boolean' ? { preferFold: preferFoldBalanceFill } : {}),
                               // Campaign attempts admit only progress-bearing
                               // authority; the engine uses this to choose its
                               // honest fallback instead of rows this route
@@ -1025,7 +1078,14 @@ export default async function handler(req, res) {
                       question_data: normalizeCampaignQuestionWithoutFabrication(question),
                   }))
                   .filter((row) => row.question_data)
-              : [...cachedQuestions, ...solverQuestions];
+              : boundsSolvedSpotRepeats
+                  // Cached hands come first, so a freshly generated hand of a
+                  // spot the cache already supplied is the one left out.
+                  ? capHandsPerSolvedSpot(
+                      [...cachedQuestions, ...solverQuestions],
+                      { questionOf: (row) => row?.question_data },
+                  )
+                  : [...cachedQuestions, ...solverQuestions];
 
           if (allQuestions.length === 0) {
               // ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●
@@ -1053,14 +1113,8 @@ export default async function handler(req, res) {
               }
 
               // ●●● 2026-07-19 ENGINE AUDIT FIX — ANSWER-CLASS BALANCE ●●●
-              // Live sampling showed 73% of served questions graded "Check" as
-              // correct — a user who always checks passes levels. When the pool
-              // allows it, interleave passive-answer and aggressive-answer
-              // questions so no single action dominates the answer key.
-              const isAggressiveAnswer = (q) => {
-                  const ca = q?.question_data?.correctAnswer || '';
-                  return /^b|^r|allin|jam|push/i.test(String(ca));
-              };
+              // Interleave passive-answer (fold/check/call) and aggressive-answer
+              // (bet/raise/all_in/push/jam) questions so no single action dominates.
               const aggressive = shuffled.filter(isAggressiveAnswer);
               const passive = shuffled.filter(q => !isAggressiveAnswer(q));
               if (aggressive.length > 0 && passive.length > 0) {

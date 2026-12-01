@@ -59,7 +59,7 @@ export default function GameLane({
                     <span style={styles.chevron}>&gt;&gt;</span>
                     <h2 style={{
                         ...styles.title,
-                        color: isUrgent ? '#FF6B35' : '#fff',
+                        color: isUrgent ? '#38bdf8' : '#fff',
                     }}>
                         {title.toUpperCase()}
                     </h2>
@@ -133,7 +133,7 @@ const styles = {
     },
 
     chevron: {
-        color: '#FF6B35',
+        color: '#38bdf8',
         fontSize: 14,
         fontWeight: 700,
     },
@@ -147,7 +147,7 @@ const styles = {
 
     urgencyBadge: {
         padding: '4px 10px',
-        background: 'linear-gradient(135deg, #FF6B35, #E53935)',
+        background: 'linear-gradient(135deg, #38bdf8, #E53935)',
         borderRadius: 10,
         fontSize: 12,
         fontWeight: 800,

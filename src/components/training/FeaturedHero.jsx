@@ -74,7 +74,7 @@ export default function FeaturedHero({ onPlayNow, userStreak = 5, diamondMultipl
                             ...styles.playButton,
                             transform: isHovered ? 'scale(1.05)' : 'scale(1)',
                             boxShadow: isHovered
-                                ? '0 0 30px rgba(255, 107, 53, 0.6), 0 8px 25px rgba(0,0,0,0.4)'
+                                ? '0 0 30px rgba(56, 189, 248, 0.6), 0 8px 25px rgba(0,0,0,0.4)'
                                 : '0 4px 15px rgba(0,0,0,0.3)',
                         }}
                     >
@@ -111,7 +111,7 @@ const styles = {
     backgroundImage: {
         position: 'absolute',
         inset: 0,
-        backgroundImage: 'url("/cards/training.webp")',
+        backgroundImage: 'url("/cards/training.webp?v=approved-v4-20261129")',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         opacity: 0.4,
@@ -129,7 +129,7 @@ const styles = {
         left: 0,
         right: 0,
         height: 3,
-        background: 'linear-gradient(90deg, #FF6B35, #FFD700, #FF6B35)',
+        background: 'linear-gradient(90deg, #1d8fe0, #86daff, #1d8fe0)',
     },
 
     content: {
@@ -209,7 +209,7 @@ const styles = {
         fontWeight: 800,
         fontFamily: 'Arial, sans-serif',
         color: '#fff',
-        background: 'linear-gradient(180deg, #FF6B35 0%, #E55A2B 100%)',
+        background: 'linear-gradient(180deg, #1d8fe0 0%, #0c4ea9 100%)',
         border: '2px solid rgba(255,255,255,0.2)',
         borderRadius: 6,
         cursor: 'pointer',
@@ -242,7 +242,7 @@ const styles = {
     },
 
     cardOverlay1: {
-        background: 'linear-gradient(135deg, #ffebee 0%, #fff 100%)',
+        background: 'linear-gradient(135deg, #e0f2fe 0%, #fff 100%)',
     },
 
     cardOverlay2: {
@@ -250,7 +250,7 @@ const styles = {
     },
 
     cardOverlay3: {
-        background: 'linear-gradient(135deg, #fff8e1 0%, #fff 100%)',
+        background: 'linear-gradient(135deg, #f0f9ff 0%, #fff 100%)',
     },
 
     bottomGlow: {
@@ -259,6 +259,6 @@ const styles = {
         left: 0,
         right: 0,
         height: 2,
-        background: 'linear-gradient(90deg, transparent 0%, #FF6B35 20%, #FFD700 50%, #FF6B35 80%, transparent 100%)',
+        background: 'linear-gradient(90deg, transparent 0%, #1d8fe0 20%, #86daff 50%, #1d8fe0 80%, transparent 100%)',
     },
 };

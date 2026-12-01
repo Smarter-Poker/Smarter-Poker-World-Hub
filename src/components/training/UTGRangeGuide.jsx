@@ -35,7 +35,7 @@ export default function UTGRangeGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ▲ UTG Range Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Tight Is Right - The Tightest Position Demands Discipline.</p>
@@ -55,7 +55,7 @@ export default function UTGRangeGuide() {
         {format.hands.map((tier, i) => (
           <div key={i} style={{ background: `${tier.color}08`, borderLeft: `3px solid ${tier.color}`, borderRadius: 8, padding: 10, marginBottom: 8 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: tier.color }}>{tier.tier}</div>
-            <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'monospace' }}>{tier.cards}</div>
+            <div style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{tier.cards}</div>
           </div>
         ))}
 

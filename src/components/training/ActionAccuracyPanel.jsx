@@ -122,9 +122,9 @@ export default function ActionAccuracyPanel({ actionAccuracy }) {
                             {action.avgEvLoss > 0 && (
                                 <div style={{
                                     ...styles.evBadge,
-                                    background: action.avgEvLoss > 0.5 ? 'rgba(239,68,68,0.15)' : 'rgba(251,191,36,0.1)',
+                                    background: action.avgEvLoss > 0.5 ? 'rgba(239,68,68,0.15)' : 'rgba(134, 218, 255, 0.1)',
                                     color: action.avgEvLoss > 0.5 ? '#ef4444' : '#86daff',
-                                    borderColor: action.avgEvLoss > 0.5 ? 'rgba(239,68,68,0.3)' : 'rgba(251,191,36,0.2)',
+                                    borderColor: action.avgEvLoss > 0.5 ? 'rgba(239,68,68,0.3)' : 'rgba(134, 218, 255, 0.2)',
                                 }}>
                                     -{action.avgEvLoss.toFixed(2)} EV
                                 </div>
@@ -162,7 +162,7 @@ export default function ActionAccuracyPanel({ actionAccuracy }) {
                     {actions.map(a => (
                         <span key={a.key} style={{ fontSize: 12, color: '#64748b', display: 'flex', alignItems: 'center', gap: 3 }}>
                             <div style={{ width: 5, height: 5, borderRadius: 1, background: a.config.color }} />
-                            {a.config.label} {Math.round((a.total / totalHands) * 100)}%
+                            {a.config.label} {totalHands > 0 ? Math.round((a.total / totalHands) * 100) : 0}%
                         </span>
                     ))}
                 </div>
@@ -186,7 +186,7 @@ const styles = {
         marginBottom: 16,
         padding: '12px 14px',
         background: 'rgba(0,0,0,0.2)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.04)',
     },
     title: {
@@ -223,7 +223,7 @@ const styles = {
         fontSize: 12, fontWeight: 600,
         padding: '2px 6px', borderRadius: 4,
         border: '1px solid',
-        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
     },
     usageSection: { marginBottom: 8 },
     usageLabel: {

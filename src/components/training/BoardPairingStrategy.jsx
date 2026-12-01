@@ -29,7 +29,7 @@ export default function BoardPairingStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #d97706)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #0c4ea9)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Board Pairing Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Paired Boards Are Gold For The PFR - Learn To Exploit Them.</p>
@@ -39,7 +39,7 @@ export default function BoardPairingStrategy() {
         {PAIRED_BOARDS.map((b, i) => (
           <button key={i} onClick={() => setBoardIdx(i)}
             style={{ padding: '6px 12px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: boardIdx === i ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'rgba(255,255,255,0.06)',
+              background: boardIdx === i ? 'linear-gradient(135deg, #38bdf8, #0c4ea9)' : 'rgba(255,255,255,0.06)',
               color: boardIdx === i ? '#000' : '#94a3b8' }}>
             {b.type}
           </button>
@@ -48,7 +48,7 @@ export default function BoardPairingStrategy() {
 
       {/* Board display */}
       <motion.div key={boardIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ textAlign: 'center', marginBottom: 12 }}>
           <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: 4 }}>{board.board}</div>
           <div style={{ fontSize: 12, color: '#86daff', fontWeight: 600, marginTop: 4 }}>{board.type}</div>
@@ -62,12 +62,12 @@ export default function BoardPairingStrategy() {
           <div style={{ height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4 }}>
             <motion.div initial={{ width: 0 }} animate={{ width: `${board.pfr_adv}%` }}
               transition={{ duration: 0.8 }}
-              style={{ height: '100%', background: 'linear-gradient(90deg, #64748b, #f59e0b)', borderRadius: 4 }} />
+              style={{ height: '100%', background: 'linear-gradient(90deg, #64748b, #38bdf8)', borderRadius: 4 }} />
           </div>
         </div>
 
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 8 }}>{board.strategy}</p>
-        <div style={{ background: 'rgba(245,158,11,0.08)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+        <div style={{ background: 'rgba(56, 189, 248, 0.08)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Key Insight</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.key}</div>
         </div>

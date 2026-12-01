@@ -56,9 +56,9 @@ export default function BoardCoverageMap() {
       </div>
 
       <motion.div key={boardIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: board.color, fontFamily: 'monospace' }}>{board.board}</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: board.color, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{board.board}</div>
           <div style={{ background: `${board.color}20`, borderRadius: 6, padding: '3px 10px' }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: board.color }}>{board.type}</span>
           </div>
@@ -76,7 +76,7 @@ export default function BoardCoverageMap() {
             <div style={{ fontSize: 12, fontWeight: 700, color: board.color }}>Strategy</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.strategy}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+          <div style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Adjustment</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.adjustment}</div>
           </div>

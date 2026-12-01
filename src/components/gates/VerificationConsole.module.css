@@ -4,30 +4,49 @@
 .hitbox { position: absolute; display: grid; place-items: center; background: transparent; border: 0; padding: 0; cursor: pointer; color: #e4e7ec; }
 .hitbox:focus-visible, .input:focus-visible { outline: 2px solid #45adff; outline-offset: -3px; }
 .hitbox:disabled { cursor: not-allowed; }
+/* THE ARTWORK OWNS THE GEOMETRY, NOT THE GLOBAL TOUCH FLOOR. src/index.css gives every phone
+   button and link a 44px min-height and a 16px font from a (0,3,1) selector. Every control here
+   is sized in container units against the artwork, so that floor inflated the code-step panel
+   until it rose over the Verify plate and pushed Skip For Now onto Hub / Help (Dan, 2026-11-29).
+   Same reset the approved header and .sp-icon-btn use. */
+.console button, .console a { min-height: 0 !important; }
 .close { left: 80.5%; top: 7.5%; width: 8%; height: 5.5%; }
 .console .input { box-sizing: border-box; position: absolute; left: 27.8%; top: 57.9%; width: 54%; height: 4.7%; min-height: 0; margin: 0; padding: 0 2%; text-align: center; line-height: normal; appearance: none; background: transparent; border: 0; color: #f4f7fb; font-size: clamp(16px, 3.1cqw, 21px); min-width: 0; }
 .input::placeholder { color: #9aa5b3; }
-.send { left: 18.5%; top: 64.7%; width: 62%; height: 5.4%; font-size: 3.9cqw; font-weight: 700; }
+.send { left: 18.5%; top: 64.3%; width: 62%; height: 6.8%; font-weight: 700; }
 .send:disabled .liveAction { color: #9aa5b3; }
-.liveAction { width: 88%; background: #05213e; padding: 1.1cqw 0; }
-.skip { left: 41%; top: 77.3%; width: 18%; height: 3%; }
-.liveSkip { width: 130%; background: #020c14; font-size: 2.7cqw; color: #00d4ff; }
+/* Covers only the plate's printed label (its chevron stays) with the plate's own gradient. */
+.liveAction { box-sizing: border-box; width: 77%; height: 49%; display: grid; place-items: center; font-size: 3.9cqw; color: #eef3fa;
+  text-shadow: 0 0.2cqw 0.6cqw #001433; background: linear-gradient(180deg, #0054b6 0%, #00489f 12%, #003984 29%, #003070 45%, #002b64 61%, #002961 78%, #002963 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.skip { left: 40%; top: 76.4%; width: 20%; height: 4.4%; }
 .hub { left: 42%; top: 86%; width: 7%; height: 3%; }
 .help { left: 51%; top: 86%; width: 7%; height: 3%; }
 .liveLabel { position: absolute; left: 17.5%; top: 54.8%; width: 65%; height: 2.5%; background: #020b12; font-size: 2.9cqw; }
 .codePrefix { position: absolute; left: 18%; top: 58.4%; width: 8%; height: 3.5%; display: grid; place-items: center; background: #131b25; font-size: 2.7cqw; }
-.codeActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1cqw 3cqw; background: #020b12; font-size: 2.4cqw; text-align: center; }
-.codeActions span { width: 100%; }
-.codeActions button { background: transparent; color: #00d4ff; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; min-height: 24px; }
-.codeActions button:disabled { opacity: 0.5; cursor: not-allowed; }
 .rewardStatus { position: absolute; left: 20%; top: 46.8%; width: 60%; height: 5.5%; display: flex; align-items: center; justify-content: space-around; gap: 3%; font-size: 2.7cqw; text-align: center; }
 .rewardStatus span { width: 46%; background: #020b12; padding: 1cqw 0; }
 .completion { position: absolute; left: 17.5%; top: 57.3%; width: 65%; height: 5.7%; box-sizing: border-box; margin: 0; padding: 0.5cqw; background: #020b12; font-size: 2.6cqw; text-align: center; overflow-y: auto; }
 .error { width: min(500px, 88%); margin: 8px 0; color: #ff5b6e; text-align: center; font-size: 14px; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
-.stateFooter { position: absolute; top: 72%; left: 20%; width: 60%; height: 12.5%; background: #020b12; display: flex; flex-direction: column; justify-content: center; gap: 1cqw; text-align: center; }
-.stateFooter > button { color: #00d4ff; background: transparent; border: 0; font-size: 2.7cqw; text-decoration: underline; cursor: pointer; min-height: 24px; }
+/* Code step: the instruction replaces the artwork's subtitle, on the subtitle's own background. */
+.codeHeadline { position: absolute; left: 23%; top: 24.9%; width: 54%; height: 4.9%; margin: 0; display: grid; place-items: center;
+  background: #020b16; box-shadow: 0 0 1.2cqw 0.6cqw #020b16; font-size: 2.5cqw; line-height: 1.3; text-align: center; color: #d3dbe6; }
+.codeHeadline strong { font-weight: 600; }
+
+/* Everything under the submit plate is ONE panel over the artwork's small print, from just below
+   the plate to just above the Hub / Help rule. Fixed rows in container units: it scales with the
+   artwork at every width and can never grow up over the plate or down onto Hub / Help. */
+.stateFooter { position: absolute; top: 72.2%; left: 23%; width: 54%; height: 13%; box-sizing: border-box;
+  display: grid; grid-template-rows: 3.6cqw 6.6cqw 6.6cqw; row-gap: 0.4cqw; align-content: center; justify-items: center;
+  background: #00070f; box-shadow: 0 0 1cqw 0.4cqw #00070f; text-align: center; }
+.footerNote { align-self: center; font-size: 2.6cqw; color: #a9b6c6; white-space: nowrap; }
+.footerActions { display: flex; justify-content: center; align-items: stretch; gap: 7cqw; height: 100%; }
+.stateFooter button { height: 100%; padding: 0 1.5cqw; background: transparent; border: 0; color: #00c8ff; font-family: inherit;
+  font-size: 2.8cqw !important; line-height: 1; text-decoration: underline; text-underline-offset: 0.5cqw; cursor: pointer; white-space: nowrap; }
+.stateFooter button:disabled { color: #6f8396; text-decoration: none; cursor: not-allowed; }
+.stateFooter .footerSkip { grid-row: 3; font-size: 3cqw !important; }
 
 .confirmationPage { min-height: calc(100dvh - 120px); display: grid; place-items: center; padding: 24px 16px; background: #000; box-sizing: border-box; }
 .confirmationToast { box-sizing: border-box; width: min(420px, 100%); padding: 28px 24px; text-align: center; color: #edf5ff; font-family: 'Inter', sans-serif; background: linear-gradient(145deg, #1c2732, #050a10 25%, #070e17 75%, #263645); border: 1px solid #567087; border-top: 2px solid #49bcff; border-radius: 10px; box-shadow: inset 0 0 0 3px #080d14, 0 0 24px #008cff26; }

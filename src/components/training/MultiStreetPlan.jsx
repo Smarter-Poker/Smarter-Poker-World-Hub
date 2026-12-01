@@ -39,7 +39,7 @@ export default function MultiStreetPlan() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         · Multi-Street Planner
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Plan All Three Streets Before Acting On The Flop.</p>
@@ -56,9 +56,9 @@ export default function MultiStreetPlan() {
       </div>
 
       <motion.div key={planIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: plan.color, marginBottom: 4 }}>{plan.hand}</div>
-        <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10, fontFamily: 'monospace' }}>{plan.example}</div>
+        <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{plan.example}</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {[
             { label: 'Flop Plan', text: plan.flop, color: '#22c55e' },

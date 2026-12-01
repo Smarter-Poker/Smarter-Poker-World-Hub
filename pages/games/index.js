@@ -6,8 +6,8 @@
  * 15 poker variants across Community Card, Stud, Draw & Lowball, and Mixed
  * Rotations.
  *
- * Design: #SmarterCasinoRealism (#020608 obsidian, #101a20 gunmetal, #25c8ff cyan,
- * #f2b84b vault gold, borderRadius: '2px').
+ * Design: #SMARTERDESIGN (#060d1a ink-navy, #081121 panel, #38bdf8 ice-blue,
+ * #1d4ed8 cobalt primary CTA, 1px steel rim rgba(148, 184, 224, 0.28)).
  * House style: Title Case, zero em dashes.
  */
 
@@ -19,6 +19,9 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import {
   GAME_CATEGORIES,
   GAMES_AS_OF,
@@ -27,6 +30,7 @@ import {
   POKER_VARIANTS,
   gameVariantPath,
 } from '../../src/content/games/variants';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const GAMES_INDEX_FAQS = [
   {
@@ -136,18 +140,33 @@ export default function PokerGamesIndexPage() {
           <span style={styles.crumbCurrent}>Poker Variants &amp; Mixed Games Encyclopedia</span>
         </nav>
 
-        <header style={styles.heroPlate}>
+        <div style={{ marginBottom: 20 }}>
+          <SmarterSeoMasthead
+            vertical="games"
+            eyebrow="Smarter.Poker Mixed Games Encyclopedia"
+            title="Poker Variants & Mixed Games Encyclopedia: Official Rules, Hand Rankings & Starting Hand Strategy"
+            lead="Master All 15 Major Live, Tournament & Private Club Poker Formats From Texas Hold Em To PLO5, Short Deck & H.O.R.S.E."
+            stats={[
+              { label: 'Poker Formats', value: `${POKER_VARIANTS.length} Variants` },
+              { label: 'Game Families', value: `${GAME_CATEGORIES.length} Families` },
+              { label: 'GTO Drills', value: '107 Games' },
+              { label: 'Account Tier', value: '100% Free' },
+            ]}
+            redirectPath="/games"
+            unlockKey="masthead-games"
+            primaryCtaLabel="Create Free Account"
+            secondaryHref="/tools/poker-odds-calculator"
+            secondaryLabel="6-Game Odds Calc"
+          />
+        </div>
+
+        <section aria-label="Poker Variants Quick Reference" style={styles.heroPlate}>
           <div style={styles.badgeRow}>
-            <span style={styles.goldBadge}>15 COMPLETE VARIANT RULEBOOKS</span>
             <span style={styles.cyanBadge}>HOLD&apos;EM · PLO · STUD · LOWBALL · MIXED</span>
             <a href="/games.md" style={styles.mdBadge}>
               RAW MARKDOWN (/GAMES.MD)
             </a>
           </div>
-
-          <h1 style={styles.h1}>
-            Poker Variants &amp; Mixed Games Encyclopedia: Official Rules, Hand Rankings &amp; Starting Hand Strategy
-          </h1>
 
           <p style={styles.lead}>
             Master All 15 Major Live, Tournament, And Private Club Poker Formats. Compare Hole Card Counts, Must-Use-Two
@@ -156,7 +175,7 @@ export default function PokerGamesIndexPage() {
           </p>
 
           <div style={styles.quickCrossLinks}>
-            <Link href="/learn/poker-hand-rankings" style={styles.crossBtnGold}>
+            <Link href="/learn/poker-hand-rankings" style={styles.crossBtnPrimary}>
               Poker Hand Rankings &amp; Lowball Cheat Sheet
             </Link>
             <Link href="/rules" style={styles.crossBtnCyan}>
@@ -169,7 +188,7 @@ export default function PokerGamesIndexPage() {
               PLO Pot-Limit Bet Calculator
             </Link>
           </div>
-        </header>
+        </section>
 
         <section aria-label="Filter Variants By Category" style={styles.filterBar}>
           <button
@@ -279,6 +298,16 @@ export default function PokerGamesIndexPage() {
           );
         })}
 
+        <SmarterConversionCta
+          eyebrow="Free Multi-Variant Poker Account"
+          title="Master Hold'em, PLO & Mixed Games With Free Smarter.Poker Tools"
+          description={`Access 107 Free GTO Training Games, Multi-Variant Equity Calculators, And ${VENUE_COUNT_LABEL} Live Poker Room Schedules In One Account.`}
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/hub/training&src=games-index"
+          secondaryLabel="Find Live Poker Rooms"
+          secondaryHref="/hub/poker-near-me/lobby"
+        />
+
         <section style={styles.crossHubPlate}>
           <h2 style={styles.h2}>Interactive Equity Calculators, Hand Rankings &amp; Official Rules</h2>
           <p style={styles.bodyText}>
@@ -333,7 +362,7 @@ export default function PokerGamesIndexPage() {
           ifThenBecause="If Transitioning From Texas Holdem To Any Omaha Or Mixed-Game Variant -> Then Verify The Exact Hole-Card Usage Mandate And Lowball Qualifier (8-Or-Better A-5 vs 2-7 Kansas City) -> Because Misreading Single-Card Flushes Or Aces-High Lowball Rules Costs Entire Stacks."
           quoteText="Mastering Mixed Games And PLO Variants Unlocks The Highest-EV Live Cash Games And Championship Bracelet Fields Because Most Holdem Specialists Never Study Non-Holdem Combinatorics."
           quoteAuthor="Smarter.Poker Quantitative Solver Desk"
-          doi="10.5281/zenodo.15129481"
+          doi="10.5281/zenodo.24115647"
           canonicalPath="/games"
         />
 
@@ -377,6 +406,14 @@ export default function PokerGamesIndexPage() {
           slug="poker-variants-encyclopedia"
         />
 
+        <div style={{ margin: '28px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="study-deck"
+            context="games-index"
+            redirectPath="/games"
+          />
+        </div>
+
         <AiPromptLauncher
           title="Poker Variants & Mixed Games Encyclopedia (15 Complete Rulebooks)"
           canonicalUrl={GAMES_URL}
@@ -396,7 +433,7 @@ export default function PokerGamesIndexPage() {
 const styles = {
   page: {
     minHeight: '100vh',
-    backgroundColor: '#020608',
+    backgroundColor: '#060d1a',
     color: '#e2e8f0',
     fontFamily: 'var(--font-inter), Inter, system-ui, -apple-system, sans-serif',
   },
@@ -439,10 +476,10 @@ const styles = {
     gap: '10px',
     marginBottom: '14px',
   },
-  goldBadge: {
-    backgroundColor: 'rgba(242, 184, 75, 0.14)',
-    border: '1px solid #f2b84b',
-    color: '#f2b84b',
+  primaryBadge: {
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     letterSpacing: '0.08em',
@@ -491,9 +528,12 @@ const styles = {
     flexWrap: 'wrap',
     gap: '10px',
   },
-  crossBtnGold: {
-    backgroundColor: '#f2b84b',
-    color: '#020608',
+  crossBtnPrimary: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: '44px',
+    backgroundColor: '#1d4ed8',
+    color: '#ffffff',
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 14px',
@@ -570,7 +610,7 @@ const styles = {
   },
   asOfText: {
     fontSize: '12px',
-    color: '#f2b84b',
+    color: '#38bdf8',
     fontWeight: 600,
   },
   table: {
@@ -606,7 +646,7 @@ const styles = {
   },
   tdCat: {
     padding: '12px',
-    color: '#f2b84b',
+    color: '#38bdf8',
     fontWeight: 700,
     verticalAlign: 'top',
     whiteSpace: 'nowrap',
@@ -643,7 +683,7 @@ const styles = {
   },
   cardGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))',
     gap: '14px',
   },
   cardPlate: {
@@ -665,7 +705,7 @@ const styles = {
   cardCatTag: {
     fontSize: '11px',
     fontWeight: 700,
-    color: '#f2b84b',
+    color: '#38bdf8',
     letterSpacing: '0.04em',
   },
   cardMdLink: {
@@ -702,7 +742,7 @@ const styles = {
     gap: '4px',
   },
   specLabel: {
-    color: '#f2b84b',
+    color: '#38bdf8',
     fontWeight: 700,
   },
   specVal: {
@@ -716,7 +756,7 @@ const styles = {
   },
   crossHubPlate: {
     backgroundColor: '#101a20',
-    border: '1px solid rgba(242, 184, 75, 0.35)',
+    border: '1px solid rgba(148, 184, 224, 0.28)',
     borderRadius: '2px',
     padding: '24px',
     marginBottom: '30px',
@@ -729,7 +769,7 @@ const styles = {
   },
   hubLinkGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
     gap: '12px',
   },
   hubCard: {
@@ -745,7 +785,7 @@ const styles = {
   hubCardLabel: {
     fontSize: '11px',
     fontWeight: 700,
-    color: '#f2b84b',
+    color: '#38bdf8',
     letterSpacing: '0.07em',
   },
   hubCardTitle: {

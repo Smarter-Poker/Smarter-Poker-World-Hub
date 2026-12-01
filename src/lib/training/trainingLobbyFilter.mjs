@@ -22,7 +22,48 @@ export const LOBBY_CATEGORY_META = Object.freeze({
   PSYCHOLOGY: Object.freeze({ id: 'PSYCHOLOGY', label: 'Mental Game', shortLabel: 'Mental Game', group: 'LABS', ledTone: 'steel' }),
 });
 
-export const LOBBY_CATEGORY_ORDER = Object.freeze(['MTT', 'CASH', 'SPINS', 'ADVANCED', 'PSYCHOLOGY']);
+export const LOBBY_CATEGORY_ORDER = Object.freeze(['CASH', 'MTT', 'SPINS', 'ADVANCED', 'PSYCHOLOGY']);
+
+/**
+ * Curated EV-impact & spot-frequency priority across all 107 games.
+ * Replaces raw catalog creation order (mtt-001, mtt-002, ...) so the highest-value,
+ * most practical everyday winning poker drills appear first globally and inside
+ * every category shelf.
+ */
+export const CURATED_VALUE_ORDER = Object.freeze([
+  // Top Cross-Format Essentials (highest real-table EV impact)
+  'cash-001', 'cash-002', 'mtt-001', 'cash-007', 'mtt-018', 'mtt-002',
+  'cash-003', 'mtt-003', 'cash-006', 'mtt-017', 'cash-005', 'psy-001',
+  // Cash Games — ranked by real win-rate impact
+  'cash-018', 'cash-004', 'cash-012', 'cash-022', 'cash-014', 'cash-024',
+  'cash-016', 'cash-008', 'cash-015', 'cash-023', 'cash-013', 'cash-011',
+  'cash-009', 'cash-017', 'cash-020', 'cash-021', 'cash-019', 'cash-010', 'cash-025',
+  // Tournaments (MTT) — ranked by ROI & spot frequency
+  'mtt-008', 'mtt-004', 'mtt-005', 'mtt-012', 'mtt-007', 'mtt-009',
+  'mtt-010', 'mtt-011', 'final-table-sim', 'mtt-014', 'mtt-015', 'mtt-021',
+  'mtt-024', 'mtt-013', 'mtt-006', 'mtt-020', 'mtt-016', 'mtt-019',
+  'tournament-prep', 'mtt-023', 'mtt-022', 'mtt-025',
+  // Spins & SNGs — ranked by 3-max & HU endgame EV
+  'spins-001', 'spins-004', 'spins-003', 'spins-005', 'spins-008',
+  'spins-009', 'spins-006', 'spins-007', 'spins-002', 'spins-010',
+  // Poker Strategy (Advanced) — ranked by practical solver leverage
+  'adv-011', 'adv-013', 'adv-008', 'adv-012', 'adv-004', 'adv-014',
+  'adv-002', 'adv-006', 'adv-009', 'adv-015', 'adv-016', 'bluff-catcher',
+  'adv-010', 'adv-017', 'adv-001', 'adv-005', 'hand-lab', 'quiz-gauntlet',
+  'mixed-strategy-lab', 'study-group', 'adv-003', 'adv-007', 'adv-018',
+  'adv-019', 'adv-020',
+  // Mental Game (Psychology) — ranked by bankroll-saving impact
+  'psy-014', 'psy-003', 'psy-007', 'psy-006', 'psy-005', 'psy-019',
+  'psy-004', 'psy-009', 'psy-016', 'psy-008', 'psy-015', 'psy-010',
+  'psy-011', 'psy-012', 'psy-002', 'psy-018', 'psy-013', 'psy-017', 'psy-020',
+]);
+
+const VALUE_RANK_INDEX = new Map(CURATED_VALUE_ORDER.map((id, idx) => [id, idx]));
+
+export function getCuratedGameValueRank(gameId) {
+  const rank = VALUE_RANK_INDEX.get(gameId);
+  return rank !== undefined ? rank : CURATED_VALUE_ORDER.length + 100;
+}
 
 export const QUICK_FILTER_PILLS = Object.freeze([
   { id: 'ALL', label: 'All' },
@@ -41,6 +82,7 @@ export const DEFAULT_LOBBY_FILTERS = Object.freeze({
   styleTag: 'ALL',
   statusFilter: 'ALL',
   accessFilter: 'ALL',
+  answerSource: 'ALL',
   variant: 'ALL',
   query: '',
   sortKey: 'recommended',
@@ -158,6 +200,7 @@ export function countAdvancedFilters(filters) {
   if (filters.styleTag && filters.styleTag !== 'ALL') count += 1;
   if (filters.statusFilter && filters.statusFilter !== 'ALL') count += 1;
   if (filters.accessFilter && filters.accessFilter !== 'ALL') count += 1;
+  if (filters.answerSource && filters.answerSource !== 'ALL') count += 1;
   if (filters.variant && filters.variant !== 'ALL') count += 1;
   if (filters.sortKey && filters.sortKey !== 'recommended') count += 1;
   return count;
@@ -229,6 +272,11 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
     if (f.accessFilter === 'FREE' && meta.vipOnly) continue;
     if (f.accessFilter === 'VIP' && !meta.vipOnly) continue;
 
+    // Where the game's answers come from (gameAnswerSource.mjs). The caller
+    // supplies the resolver; without one this filter cannot be applied.
+    const answerSource = typeof ctx.getAnswerSource === 'function' ? ctx.getAnswerSource(game.id) : null;
+    if (f.answerSource !== 'ALL' && answerSource && answerSource !== f.answerSource) continue;
+
     if (f.variant !== 'ALL') {
       const omahaPreset = meta.preset?.variant.startsWith('plo');
       if (f.variant === 'nlh' && omahaPreset) continue;
@@ -246,6 +294,7 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
       isFavorite,
       isRecommended,
       isLeakTarget,
+      answerSource,
       catalogIndex: index,
     });
   }
@@ -276,7 +325,7 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
     // 1) Active Leak target & Jarvis recommendation first
     // 2) Starred favorites next when not already isolated
     // 3) In-progress drills
-    // 4) Original curated library order
+    // 4) Curated EV-impact & spot-frequency value rank (never raw creation order)
     const rank = (item) => {
       if (item.isLeakTarget) return 0;
       if (item.isRecommended) return 1;
@@ -285,7 +334,9 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
       return 4;
     };
     const rDiff = rank(a) - rank(b);
-    return rDiff !== 0 ? rDiff : a.catalogIndex - b.catalogIndex;
+    if (rDiff !== 0) return rDiff;
+    const vDiff = getCuratedGameValueRank(a.game.id) - getCuratedGameValueRank(b.game.id);
+    return vDiff !== 0 ? vDiff : a.catalogIndex - b.catalogIndex;
   });
 
   return enriched;

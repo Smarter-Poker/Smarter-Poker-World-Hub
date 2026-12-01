@@ -1,7 +1,7 @@
 /**
  * Daily Tournaments API
  *
- * Source: venue_daily_tournaments table (324+ venues, 4,500+ records)
+ * Source: venue_daily_tournaments table (several hundred venues, several thousand served rows)
  * Live-scraped data by tournament-schedule-daemon (72h cycle)
  *
  * Endpoints:
@@ -9,6 +9,16 @@
  *   GET /api/poker/daily-tournaments?day=Monday - Filter by day
  *   GET /api/poker/daily-tournaments?state=TX - Filter by state
  *   GET /api/poker/daily-tournaments?venue=Lodge - Search by venue name
+ *   GET /api/poker/daily-tournaments?exact_date=2026-11-29 - The viewer's own date
+ *   GET /api/poker/daily-tournaments?venue_ids=1,2&starts_after_min=-30&starts_before_min=360
+ *       - Starts at these venues from 30 minutes ago to 6 hours ahead, each
+ *         read on the venue's own clock (the Near Me Now feed)
+ *
+ * WHICH DAY (2026-11-29): a browser sends the viewer's date as exact_date.
+ * Without one, "today" and a weekday name are read per venue in the venue's
+ * own zone (src/lib/poker-near-me/dailyTournamentServing.mjs). This used to
+ * be New York's clock for every viewer and venue, so after 9 PM Pacific a
+ * West Coast "today" was tomorrow, and on Saturday "Friday" meant next week.
  */
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -18,7 +28,6 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import {
   combineDailyTournamentQueryResults,
   decodeScrapedTournamentText,
-  dailyTournamentDedupKey,
   fetchAllRows,
   fetchAllDailyTournamentRows,
   formatStoredTournamentStartTime,
@@ -26,8 +35,19 @@ import {
   isServableDailyTournamentRow,
   isServableDailyTournamentStartTime,
   matchesHomeGameTournamentFilters,
-  projectDailyTournamentDate,
 } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import {
+  anchorDateForTimeZone,
+  candidateAnchorDates,
+  candidateAnchorWeekdays,
+  collapseDuplicateDailyTournaments,
+  homeGameServesAnchor,
+  parseStartWindow,
+  qualifyDailyTournamentRows,
+  resolveDailyTournamentAnchor,
+} from '../../../src/lib/poker-near-me/dailyTournamentServing.mjs';
+import { PNM_DEFAULT_TIME_ZONE, weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -37,13 +57,6 @@ function getSupabase() {
         _supabase = createClient(url, key);
     }
     return _supabase;
-}
-
-// Get current day of week
-function getCurrentDay() {
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const localCurrentTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-    return days[new Date(localCurrentTime).getDay()];
 }
 
 function parseTime(timeStr) {
@@ -74,42 +87,6 @@ function parseTime(timeStr) {
         return h * 60;
     }
     return -1;
-}
-
-// Map an exact YYYY-MM-DD date to its weekday name (timezone-safe: noon UTC anchor)
-function getDayNameForDate(dateStr) {
-    if (!dateStr || typeof dateStr !== 'string') return null;
-    const clean = dateStr.trim().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
-    const d = new Date(`${clean}T12:00:00Z`);
-    if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== clean) return null;
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    return days[d.getUTCDay()];
-}
-
-// Map day string "Monday" to "2026-04-13" upcoming date
-function getNextDateForDay(targetDay) {
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const targetIdx = days.findIndex(d => d.toLowerCase() === (targetDay || '').toLowerCase());
-    if (targetIdx === -1) return null;
-    
-    // Use target local timezone identical to the db's logic
-    const str = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-    const now = new Date(str);
-    const currentIdx = now.getDay();
-    
-    let daysToAdd = targetIdx - currentIdx;
-    if (daysToAdd < 0) {
-        daysToAdd += 7; // Get next occurrence within the 7-day future window
-    }
-    
-    now.setDate(now.getDate() + daysToAdd);
-    
-    // Output precisely YYYY-MM-DD
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
 }
 
 async function handler(req, res) {
@@ -148,6 +125,9 @@ async function handler(req, res) {
               minGuaranteed: _minGuaranteed,
               sort: _sort = 'time',
               venue_id: _venue_id,
+              venue_ids: _venue_ids,
+              starts_after_min: _starts_after_min,
+              starts_before_min: _starts_before_min,
               limit: _limit = 999
           } = req.query;
 
@@ -165,9 +145,45 @@ async function handler(req, res) {
           const minGuaranteed = safeStr(_minGuaranteed);
           const sort = safeStr(_sort) || 'time';
           const venue_id = safeStr(_venue_id);
+          const venue_ids = safeStr(_venue_ids);
           const limit = safeStr(_limit) || 999;
           const sourceWarnings = [];
           const safeStateParam = state ? state.replace(/[()'",.;%_\\]/g, '').trim().slice(0, 50) : null;
+          const now = new Date();
+
+          // WHICH DAY. exact_date is the viewer's own date and binds every venue
+          // to it. Otherwise "today" (no day) and a weekday name are read per
+          // venue in the venue's own zone; day=all serves every current date.
+          const cleanExactDate = exact_date ? String(exact_date).trim() : null;
+          const startWindow = parseStartWindow(safeStr(_starts_after_min), safeStr(_starts_before_min));
+          if (startWindow.error) {
+              return res.status(400).json({ success: false, error: startWindow.error });
+          }
+          const anchor = resolveDailyTournamentAnchor({
+              day: day == null ? null : String(day),
+              exactDate: cleanExactDate,
+              window: startWindow.window,
+          });
+          if (anchor.error) {
+              return res.status(400).json({ success: false, error: anchor.error });
+          }
+          const isSpecificDay = anchor.kind !== 'all';
+          // The single date reported back (and the platform-zone reading when
+          // venues differ). Per-venue dates come from candidateDates below.
+          const targetDateStr = anchorDateForTimeZone(anchor, PNM_DEFAULT_TIME_ZONE, now);
+          const targetDay = targetDateStr ? weekdayOfIsoDate(targetDateStr) : 'all';
+          const candidateDates = candidateAnchorDates(anchor, now);
+          const candidateWeekdays = candidateAnchorWeekdays(anchor, now);
+
+          // venue_ids scopes the read to the caller's nearby rooms (Near Me Now).
+          let requestedVenueIds = null;
+          if (venue_ids != null && String(venue_ids).trim() !== '') {
+              const parts = String(venue_ids).split(',').map(part => part.trim()).filter(Boolean);
+              if (parts.length === 0 || parts.length > 300 || parts.some(part => !/^\d{1,9}$/.test(part))) {
+                  return res.status(400).json({ success: false, error: 'venue_ids must be 1 to 300 numeric venue ids' });
+              }
+              requestedVenueIds = [...new Set(parts.map(part => Number.parseInt(part, 10)))].filter(id => id > 0);
+          }
 
           let stateVenueIds = safeStateParam ? [] : null;
 
@@ -176,9 +192,9 @@ async function handler(req, res) {
           // schedule and filtering in JS was both slow and prone to DB timeouts.
           if (safeStateParam) {
               const stateVenueResult = await fetchAllRows(
-                  () => getSupabase()
+                  () => applyListedRoomFilter(getSupabase()
                       .from('poker_venues')
-                      .select('id')
+                      .select('id'))
                       .eq('state', safeStateParam.toUpperCase())
                       .order('id', { ascending: true }),
               );
@@ -208,32 +224,6 @@ async function handler(req, res) {
                   .filter(Number.isFinite);
           }
 
-          // Filter by day — use ilike for case-insensitive matching
-          // (DB has mixed-case day_of_week values: 'saturday', 'MONDAY', 'Daily', etc.)
-          let targetDay = getCurrentDay();
-          // [B6 FIX] When exact_date is provided (calendar mode), skip day_of_week filter
-          // on venue_daily_tournaments — we want ALL recurring ('Daily') events plus any
-          // matching date-specific records. Day filter would incorrectly exclude 'Daily' rows.
-          const cleanExactDate = exact_date ? exact_date.trim() : null;
-          const exactDateDay = cleanExactDate ? getDayNameForDate(cleanExactDate) : null;
-          if (cleanExactDate && (!/^\d{4}-\d{2}-\d{2}$/.test(cleanExactDate) || !exactDateDay)) {
-              return res.status(400).json({ success: false, error: 'exact_date must be a valid YYYY-MM-DD date' });
-          }
-          const hasExactDate = Boolean(cleanExactDate);
-          // [DT-1 FIX] Strip PostgREST injection chars from targetDay including [ ] ' " ; before
-          // interpolating it into the .or() filter string. PostgREST uses [ in operator syntax.
-          if (!hasExactDate && day !== 'all') {
-              targetDay = (day || getCurrentDay()).replace(/[%_\\,().\[\]'"`;]/g, '').trim().slice(0, 20);
-              if (!targetDay) targetDay = getCurrentDay();
-          } else if (hasExactDate) {
-              // [B6 FIX v2] Calendar mode: the weekday must come from the REQUESTED date,
-              // not from today — otherwise 2026-08-01 (a Saturday) was filtered with
-              // today's weekday and showed the wrong recurring tournaments.
-              targetDay = exactDateDay;
-          } else {
-              targetDay = 'all';
-          }
-
           const rawLimit = parseInt(limit, 10);
           const parsedLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 999, 1), 5000);
           const requestedVenueId = venue_id ? String(venue_id).trim() : null;
@@ -253,14 +243,6 @@ async function handler(req, res) {
           const safeGameType = game_type && game_type !== 'all'
               ? game_type.replace(/[()'",.;%_\\]/g, '').trim().slice(0, 50)
               : null;
-          const targetDateStr = cleanExactDate || getNextDateForDay(targetDay);
-          const isSpecificDay = hasExactDate || day !== 'all';
-          if (isSpecificDay && !targetDateStr) {
-              return res.status(400).json({
-                  success: false,
-                  error: 'day must be Sunday through Saturday, all, or paired with exact_date',
-              });
-          }
 
           // Supabase/PostgREST caps responses at 1,000 rows. Build a fresh,
           // deterministically ordered query for every page so no venue or buy-in
@@ -312,14 +294,27 @@ async function handler(req, res) {
               // This keeps the exact-date predicate strict while preserving
               // the small set of fresh schedules written as templates by
               // non-daemon sources.
+              //
+              // A day request reads every date the anchor can mean at some US
+              // venue right now (one date, or two around midnight); each row is
+              // then bound to its own venue's date by qualifyDailyTournamentRows.
               if (rowMode === 'dated') {
-                  query = query.eq('event_date', targetDateStr);
+                  query = candidateDates.length === 1
+                      ? query.eq('event_date', candidateDates[0])
+                      // in-list: bounded one date per US zone (US_SCHEDULE_TIME_ZONES, 8; 2 in practice)
+                      : query.in('event_date', candidateDates);
               } else if (rowMode === 'recurring') {
+                  const weekdayFilter = candidateWeekdays
+                      .map(weekday => `day_of_week.ilike.${weekday}`)
+                      .concat('day_of_week.ilike.daily')
+                      .join(',');
                   query = query
                       .or('event_date.is.null,event_date.eq.1970-01-01')
                       .eq('is_recurring', true)
-                      .or(`day_of_week.ilike.${targetDay},day_of_week.ilike.daily`);
+                      .or(weekdayFilter);
               }
+              // in-list: bounded venue_ids is validated to at most 300 ids above
+              if (requestedVenueIds) query = query.in('venue_id', requestedVenueIds);
               if (Number.isInteger(parsedVenueId) && parsedVenueId > 0) {
                   query = query.eq('venue_id', parsedVenueId);
               } else if (requestedHomeVenueId) {
@@ -383,12 +378,57 @@ async function handler(req, res) {
               !isSafeScrapedTournamentText(row.tournament_name)
               || !isSafeScrapedTournamentText(row.venue_name)
           )).length;
-          const dbTournaments = servableScheduleRows
+          const textSafeRows = servableScheduleRows
               .filter(row => isSafeScrapedTournamentText(row.tournament_name)
-                  && isSafeScrapedTournamentText(row.venue_name))
-              .map(row => isSpecificDay
-                  ? projectDailyTournamentDate(row, targetDateStr)
-                  : row);
+                  && isSafeScrapedTournamentText(row.venue_name));
+
+          // A row is served only when its venue is a LISTED room: active, not
+          // suppressed, not retired into a canonical row, not excluded. The same
+          // read gives each venue's zone (for its date) and its state and city.
+          // Closed rooms kept serving their schedule (Roundtree, retired
+          // 2026-11-29, still had 11 tournaments in the national feed) because
+          // this read was a best-effort enrichment that never filtered.
+          const dbVenueInfoById = new Map();
+          const scheduleVenueIds = [...new Set(
+              textSafeRows
+                  .map(row => Number(row.venue_id))
+                  .filter(vid => Number.isInteger(vid) && vid > 0)
+          )];
+          try {
+              const CHUNK = 300;
+              for (let i = 0; i < scheduleVenueIds.length; i += CHUNK) {
+                  const { data: pvRows, error: pvError } = await applyListedRoomFilter(getSupabase()
+                      .from('poker_venues')
+                      .select('id, state, city, timezone'))
+                      .in('id', scheduleVenueIds.slice(i, i + CHUNK));
+                  if (pvError) throw pvError;
+                  (pvRows || []).forEach(v => dbVenueInfoById.set(Number(v.id), v));
+              }
+          } catch (pvErr) {
+              console.warn('[daily-tournaments] listed venue lookup failed:', pvErr?.message || pvErr);
+              res.setHeader('Cache-Control', 'private, no-store');
+              return res.status(503).json({
+                  success: false,
+                  error: 'Venue lookup unavailable',
+                  meta: {
+                      generatedAt: new Date().toISOString(),
+                      degraded: true,
+                      source: 'unavailable',
+                      warnings: ['listed_venue_lookup_unavailable'],
+                  },
+                  tournaments: [],
+                  byTimeSlot: { morning: [], afternoon: [], evening: [], tbd: [] },
+                  byState: {},
+                  stats: { total: 0 },
+              });
+          }
+          const qualified = qualifyDailyTournamentRows(textSafeRows, {
+              anchor,
+              venuesById: dbVenueInfoById,
+              now,
+              window: startWindow.window,
+          });
+          const dbTournaments = qualified.rows;
           const error = scheduleResult.error;
           if (scheduleResult.truncated) sourceWarnings.push('daily_tournament_scan_truncated');
           if (staleRecurringCount > 0) sourceWarnings.push('stale_recurring_schedules_suppressed');
@@ -424,24 +464,17 @@ async function handler(req, res) {
               rawCount = dbTournaments.length;
               
               // ═══════════════════════════════════════════════════════════
-              // DEDUP LAYER: Remove duplicate tournaments from multiple scrape runs
-              // Key includes schedule identity so a recurring row and a one-off
-              // event on another date cannot erase each other.
-              // First occurrence wins (ordered by buy_in ascending from query)
+              // DEDUP LAYER: one row per real tournament. Two collectors often
+              // write the same event ("12:00PM" from PokerAtlas, "12:00 PM" from
+              // the room's own site) and one collector can write a renamed
+              // venue's schedule twice. The higher-quality row is kept
+              // (scraped_verified over scraped_inferred), and a recurring row and
+              // a one-off event on another date never erase each other.
               // ═══════════════════════════════════════════════════════════
-              const seenKeys = new Set();
-              const dedupedTournaments = [];
-              for (const t of dbTournaments) {
-                  const key = dailyTournamentDedupKey(t);
-                  
-                  if (!seenKeys.has(key)) {
-                      seenKeys.add(key);
-                      dedupedTournaments.push(t);
-                  } else {
-                      dedupedCount++;
-                  }
-              }
-              
+              const collapsed = collapseDuplicateDailyTournaments(dbTournaments);
+              const dedupedTournaments = collapsed.rows;
+              dedupedCount = collapsed.removed;
+
               // ═══════════════════════════════════════════════════════════
               // FLIGHT CLUSTERING LAYER: Group multi-flights / recurring days
               // ═══════════════════════════════════════════════════════════
@@ -487,7 +520,7 @@ async function handler(req, res) {
               // Enrich with venue data.
               //
               // data/tournament-venues.json only carries ~206 venues while
-              // venue_daily_tournaments spans 324+, so every tournament whose
+              // venue_daily_tournaments spans far more venues, so every tournament whose
               // venue_name was not an exact lowercase match in that file got
               // state:null — and the ?state= filter further down then deleted it.
               // State-filtered queries silently omitted venues that exist in the
@@ -500,30 +533,6 @@ async function handler(req, res) {
               tournamentVenues.venues.forEach(v => {
                   venueMap.set(v.name.toLowerCase(), v);
               });
-
-              const dbVenueInfoById = new Map();
-              const clusterVenueIds = [...new Set(
-                  clusteredTournaments
-                      .map(t => t.venue_id)
-                      .filter(vid => vid != null && !isNaN(Number(vid)) && Number(vid) > 0)
-                      .map(vid => Number(vid))
-              )];
-              if (clusterVenueIds.length > 0) {
-                  try {
-                      const CHUNK = 300;
-                      for (let i = 0; i < clusterVenueIds.length; i += CHUNK) {
-                          const { data: pvRows, error: pvError } = await getSupabase()
-                              .from('poker_venues')
-                              .select('id, state, city, timezone')
-                              .in('id', clusterVenueIds.slice(i, i + CHUNK));
-                          if (pvError) throw pvError;
-                          (pvRows || []).forEach(v => dbVenueInfoById.set(Number(v.id), v));
-                      }
-                  } catch (pvErr) {
-                      sourceWarnings.push('venue_location_enrichment_unavailable');
-                      console.warn('[daily-tournaments] poker_venues state/city resolve failed (non-fatal):', pvErr?.message || pvErr);
-                  }
-              }
 
               tournaments = clusteredTournaments.map(t => {
                   const tournamentName = decodeScrapedTournamentText(t.tournament_name);
@@ -687,7 +696,8 @@ async function handler(req, res) {
                   // `day=all` means all scheduled dates. A concrete weekday or
                   // exact_date remains bound to its single resolved date.
                   if (isSpecificDay && targetDateStr) {
-                      query = query.eq('scheduled_date', targetDateStr);
+                      // in-list: bounded one date per US zone (US_SCHEDULE_TIME_ZONES, 8; 2 in practice)
+                      query = query.in('scheduled_date', candidateDates);
                   }
                   return query.order('id', { ascending: true });
               };
@@ -716,13 +726,19 @@ async function handler(req, res) {
                       return lastActivityMs >= cutoffMs
                           || createdAtMs    >= cutoffMs
                           || overrideMs     >  nowMs;
-                  }).filter(hg => matchesHomeGameTournamentFilters(hg, {
+                  }).filter(hg => !requestedVenueIds && matchesHomeGameTournamentFilters(hg, {
                       venueId: requestedVenueId,
                       venue: safeVenue,
                       gameType: safeGameType,
                       minBuyin,
                       maxBuyin,
-                      targetDate: isSpecificDay ? targetDateStr : null,
+                      targetDate: null,
+                  }) && homeGameServesAnchor(hg, {
+                      // The group's own date for this anchor, in its state's
+                      // zone; a game whose date has passed is never served.
+                      anchor,
+                      now,
+                      window: startWindow.window,
                   }));
 
                   // Optional state filter (applied the same way charity/
@@ -928,6 +944,10 @@ async function handler(req, res) {
                   truncated: scheduleResult.truncated,
               },
               day: targetDay,
+              // Which clock decided the date: the viewer's own (exact_date) or
+              // each venue's own zone. `date` is the platform-zone reading.
+              date: targetDateStr,
+              dateBasis: anchor.kind === 'date' ? 'viewer_date' : anchor.kind === 'all' ? 'all_current_dates' : 'venue_local',
               totalVenues: distinctVenues,
               lastUpdated,
               tournaments,
@@ -944,6 +964,9 @@ async function handler(req, res) {
                   dedup: {
                       raw_db_rows: rawCount,
                       duplicates_removed: dedupedCount,
+                      unlisted_venue_suppressed: qualified.dropped.unlisted_venue,
+                      past_date_suppressed: qualified.dropped.past_date,
+                      outside_start_window: qualified.dropped.outside_window,
                       suspicious_pre10am_suppressed: unverifiedMorningCount,
                       stale_recurring_suppressed: staleRecurringCount,
                       unsafe_text_suppressed: unsafeTextCount,

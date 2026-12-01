@@ -49,6 +49,7 @@ const SOLVED_SPOT_QUERY_SCHEMAS = {
   'hand-converter': ['stakes', 'stack', 'hero', 'villain', 'cards', 'flop'],
   'mixed-game-placards': ['preset', 'orbit', 'hand'],
   'poker-iq-test': ['score', 'ans'],
+  'gto-leak-finder': ['score', 'leak'],
   'format-quiz': ['hours', 'br', 'var', 'focus', 'env'],
   'preflop-ranges': ['pos', 'action', 'depth'],
   'geometric-bet-calculator': ['pot', 'stack', 'mode'],
@@ -190,15 +191,15 @@ export function normalizeJsonLdGraph(jsonLd) {
       '@graph': normalizeJsonLdGraph(jsonLd['@graph']),
     };
   }
-  if (!Array.isArray(jsonLd)) return jsonLd;
+  if (!Array.isArray(jsonLd)) return normalizeEventStructuredData(jsonLd);
   const cleaned = jsonLd
     .filter(Boolean)
     .map((node) => {
       if (node && typeof node === 'object' && !Array.isArray(node) && '@context' in node) {
         const { '@context': _removedContext, ...rest } = node;
-        return rest;
+        return normalizeEventStructuredData(rest);
       }
-      return node;
+      return normalizeEventStructuredData(node);
     });
   const serialized = JSON.stringify(cleaned);
   const hasOrgNode = cleaned.some((n) => n && n['@id'] === 'https://smarter.poker/#organization');
@@ -227,7 +228,8 @@ function usePathname() {
 }
 
 import Head from 'next/head';
-import { shareImageMetadata } from '../../lib/seo/shareImageMetadata.mjs';
+import { absoluteShareImage, shareImageMetadata } from '../../lib/seo/shareImageMetadata.mjs';
+import { normalizeEventStructuredData } from '../../lib/seo/eventSchemaHelpers.mjs';
 
 export default function SEOHead(props) {
   const pathname = usePathname();
@@ -262,7 +264,7 @@ export default function SEOHead(props) {
     }
   }
   const baseOgImage = props.ogImage || productOgImage(pathname);
-  const ogImage = solvedSpotOgImage || baseOgImage;
+  const ogImage = absoluteShareImage(solvedSpotOgImage || baseOgImage);
   const imageMetadata = shareImageMetadata(ogImage);
   const { geoRegion, geoPlacename, geoPosition, markdownUrl, calendarUrl } = props;
 
@@ -329,6 +331,7 @@ export default function SEOHead(props) {
       pathname === '/tools/who-wins-calculator' ||
       pathname === '/tools/mixed-game-placards' ||
       pathname === '/tools/poker-iq-test' ||
+      pathname === '/tools/gto-leak-finder' ||
       pathname === '/tools/geometric-bet-calculator' ||
       pathname === '/tools/late-reg-calculator' ||
       pathname === '/tools/mtt-grind-planner' ||

@@ -49,6 +49,7 @@ import { SERIES_GUIDES, getSeriesGuideBySlug } from '../../content/guides/series
 import { PLAYER_ARCHETYPES, findPlayerArchetype } from '../../content/learn/playerTypes.js';
 import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextures.js';
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
+import { venueStatsOr } from '../venueClaims.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -95,7 +96,7 @@ export const MCP_INSTRUCTIONS = [
 export const MCP_TOOLS = [
   {
     name: 'search_poker_venues',
-    description: 'Search verified poker rooms and casinos by name, city, state, or venue type across North America.',
+    description: 'Search listed poker rooms and casinos by name, city, state, or venue type across the United States.',
     annotations: {
       title: 'Search Live Poker Venues',
       readOnlyHint: true,
@@ -450,9 +451,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'get_research_report',
-    description: 'Retrieve first-party empirical poker industry research reports and dataset benchmarks across all 15 Smarter.Poker studies (US Live Poker Room Rake & Jackpot Benchmark, Daily Tournament Buy-In Index, GTO vs Population Leak Study, Private Club Software Economics, Poker Dealer Toke & Hourly Rate Benchmark, Tournament ICM Bubble Factor & Risk Premium Study, PLO4/PLO5/PLO6 Equity & Variance Study, US Poker Tax W-2G & Session Accounting Benchmark, Cardroom Waitlist Turnover & Table Utilization Benchmark, Private Poker Club Markup & Union Settlement Study, Mystery Bounty vs PKO EV Study, Short Deck 6+ Equity Benchmark, Double-Board PLO Bomb Pot Study, Live Low-Stakes Population Tendencies, Satellite Bubble Survival Math Study).',
+    description: 'Retrieve Smarter.Poker research pages (computed poker math, US tax rules, dated directory data, editorial guides; each states the basis of its figures) across all 15 pages (US Live Poker Room Rake & Jackpot Benchmark, Daily Tournament Buy-In Index, GTO vs Population Leak Study, Private Club Software Economics, Poker Dealer Toke & Hourly Rate Benchmark, Tournament ICM Bubble Factor & Risk Premium Study, PLO4/PLO5/PLO6 Equity & Variance Study, US Poker Tax W-2G & Session Accounting Benchmark, Cardroom Waitlist Turnover & Table Utilization Benchmark, Private Poker Club Markup & Union Settlement Study, Mystery Bounty vs PKO EV Study, Short Deck 6+ Equity Benchmark, Double-Board PLO Bomb Pot Study, Live Low-Stakes Population Tendencies, Satellite Bubble Survival Math Study).',
     annotations: {
-      title: 'Get Empirical Poker Research Report',
+      title: 'Get Poker Research Report',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -2351,7 +2352,7 @@ export const MCP_TOOLS = [
 export const MCP_PROMPTS = [
   {
     name: 'find_live_poker_near_city',
-    description: 'Search verified live poker rooms, cash game stakes, and daily tournament schedules in a target city or state.',
+    description: 'Search listed live poker rooms, cash game stakes, and daily tournament schedules in a target city or state.',
     arguments: [
       { name: 'city', description: 'City name (e.g. "Las Vegas", "Austin")', required: false },
       { name: 'state', description: 'Two-letter state code (e.g. "NV", "TX")', required: true },
@@ -2502,8 +2503,8 @@ export const MCP_RESOURCE_TEMPLATES = [
   },
   {
     uriTemplate: 'https://smarter.poker/research/{slug}.md',
-    name: 'Smarter.Poker Empirical Research Report Markdown',
-    description: 'Raw Markdown empirical poker industry benchmark study and dataset summary.',
+    name: 'Smarter.Poker Research Report Markdown',
+    description: 'Raw Markdown research page with the basis of its figures.',
     mimeType: 'text/markdown',
   },
   {
@@ -3273,12 +3274,17 @@ export const ROOMS_BY_GAME_CATALOG = [
   },
 ];
 
-export function buildA2AAgentCard(origin = SITE_ORIGIN) {
+/**
+ * `venueStats` (optional) is one room-count read from src/lib/server/venueStats.mjs,
+ * passed by pages/api/mcp; without it the current scope (or the snapshot) answers.
+ */
+export function buildA2AAgentCard(origin = SITE_ORIGIN, venueStats = null) {
   const base = origin || 'https://smarter.poker';
+  const roomLabel = venueStatsOr(venueStats).label;
   return {
     schemaVersion: '1.0',
     name: 'Smarter.Poker Quantitative Poker & GTO Intelligence Agent',
-    description: 'Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/Chop solver, 169-hand GTO preflop range engine, 52 interactive calculators, 70 MCP tools, 44 streamer bot commands, 324+ live cardroom directory, and TDA floor rules agent.',
+    description: `Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/Chop solver, 169-hand GTO preflop range engine, 52 interactive calculators, 70 MCP tools, 44 streamer bot commands, ${roomLabel} live cardroom directory, and TDA floor rules agent.`,
     url: `${base}/api/mcp`,
     documentationUrl: `${base}/llms.txt`,
     provider: {
@@ -3321,16 +3327,18 @@ export function buildA2AAgentCard(origin = SITE_ORIGIN) {
       },
       {
         id: 'live-poker-venues-and-series',
-        name: 'North American & International Live Cardroom, Travel Corridors, US State Law, Player Archetypes & Series Intelligence',
-        description: 'Search 324+ verified live poker rooms, 10 US airport/border travel corridors, 10 international poker destinations, US state legal/tax/rake guides, 8 player archetype exploits, 15 HUD stat benchmarks, 12 leak cures, and 10 major tournament series strategy guides.',
+        name: 'US Live Cardroom & International Destination Guides, Travel Corridors, US State Law, Player Archetypes & Series Intelligence',
+        description: `Search ${roomLabel} live poker rooms, 10 US airport/border travel corridors, 10 international poker destinations, US state legal/tax/rake guides, 8 player archetype exploits, 15 HUD stat benchmarks, 12 leak cures, and 10 major tournament series strategy guides.`,
         tags: ['venues', 'wsop', 'wpt', 'mspt', 'cardrooms', 'positions', 'states', 'international', 'corridors'],
       },
     ],
   };
 }
 
-export async function readMcpResource(uri, { origin = SITE_ORIGIN } = {}) {
+export async function readMcpResource(uri, { origin = SITE_ORIGIN, venueStats = null } = {}) {
   const base = origin || 'https://smarter.poker';
+  // Read before any await: the room-count read this request carries.
+  const roomLabel = venueStatsOr(venueStats).label;
   const rawUri = String(uri || '').trim();
 
   if (rawUri.startsWith('smarter-poker://formulas/')) {
@@ -3523,7 +3531,7 @@ export async function readMcpResource(uri, { origin = SITE_ORIGIN } = {}) {
               datasets_catalog_url: `${base}/api/datasets/catalog`,
               license: 'Creative Commons Attribution 4.0 International (CC-BY 4.0)',
               verified_2026_benchmarks: {
-                tracked_north_american_poker_rooms: '324+',
+                tracked_north_american_poker_rooms: `${roomLabel}`,
                 interactive_calculators: 52,
                 streamer_bot_commands: 44,
                 mcp_zero_auth_tools: 70,
@@ -3590,7 +3598,7 @@ export function getMcpPrompt(promptName = '', promptArgs = {}) {
     case 'find_live_poker_near_city': {
       const city = promptArgs?.city || 'Las Vegas';
       const state = promptArgs?.state ? `, ${promptArgs.state}` : '';
-      text = `Use search_poker_venues and search_daily_tournaments to list verified live poker rooms and daily tournament schedules in ${city}${state}. Include venue URLs and buy-ins.`;
+      text = `Use search_poker_venues and search_daily_tournaments to list live poker rooms and daily tournament schedules in ${city}${state}. Include venue URLs and buy-ins.`;
       break;
     }
     case 'analyze_icm_final_table': {
@@ -3713,9 +3721,11 @@ export const TOOL_NAME_ALIASES = {
   calculate_poker_outs: 'calculate_draw_outs',
 };
 
-export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN } = {}) {
+export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venueStats = null } = {}) {
   const name = TOOL_NAME_ALIASES[rawName] || rawName;
   const base = origin || 'https://smarter.poker';
+  // Read before any await: the room-count read this request carries.
+  const roomLabel = venueStatsOr(venueStats).label;
 
   switch (name) {
     case 'search_poker_venues': {
@@ -4219,7 +4229,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN } = {
           name: 'Live Poker Near Me & Cardroom Directory',
           pricing: '100% Free For Players & Rooms',
           alternative_to: ['PokerAtlas', 'Bravo Poker Live'],
-          capabilities: '324+ Verified Venues, 4,500+ Weekly Tournaments, WSOP/WPT Series, Waitlists, And GPS Routing',
+          capabilities: `${roomLabel} Venues, 800+ Weekly Tournaments, WSOP/WPT Series, Waitlists, And GPS Routing`,
           feature_url: `${base}/features/poker-near-me`,
           markdown_url: `${base}/features/poker-near-me.md`,
           app_url: `${base}/hub/poker-near-me/lobby`,
@@ -8004,7 +8014,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN } = {
         else if (toolSlug.includes('iso')) mcpToolName = 'calculate_preflop_isolation_raise';
         else if (MCP_TOOLS.some((t) => t.name === toolSlug)) mcpToolName = toolSlug;
 
-        const subRes = await executeMcpTool(mcpToolName, p, { origin: base });
+        const subRes = await executeMcpTool(mcpToolName, p, { origin: base, venueStats });
         let parsed = {};
         try {
           parsed = JSON.parse(subRes?.content?.[0]?.text || '{}');
@@ -8047,7 +8057,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN } = {
 /**
  * Handles incoming JSON-RPC 2.0 messages for Model Context Protocol.
  */
-export async function handleMcpRpc(requestBody, { origin = SITE_ORIGIN } = {}) {
+export async function handleMcpRpc(requestBody, { origin = SITE_ORIGIN, venueStats = null } = {}) {
   const isArray = Array.isArray(requestBody);
   const requests = isArray ? requestBody : [requestBody];
   const responses = [];
@@ -8130,7 +8140,7 @@ export async function handleMcpRpc(requestBody, { origin = SITE_ORIGIN } = {}) {
 
       case 'resources/read': {
         const uri = params?.uri || '';
-        const resourceResult = await readMcpResource(uri, { origin });
+        const resourceResult = await readMcpResource(uri, { origin, venueStats });
         responses.push({
           jsonrpc: '2.0',
           id,
@@ -8161,7 +8171,7 @@ export async function handleMcpRpc(requestBody, { origin = SITE_ORIGIN } = {}) {
         const toolName = params?.name;
         const toolArgs = params?.arguments || {};
         try {
-          const toolResult = await executeMcpTool(toolName, toolArgs, { origin });
+          const toolResult = await executeMcpTool(toolName, toolArgs, { origin, venueStats });
           responses.push({
             jsonrpc: '2.0',
             id,

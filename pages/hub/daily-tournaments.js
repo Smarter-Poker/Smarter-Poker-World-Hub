@@ -1,6 +1,6 @@
 /**
  * DAILY TOURNAMENTS - Find poker tournaments happening today
- * Live data from venue_daily_tournaments — 324+ venues, 4,500+ records
+ * Live data from venue_daily_tournaments — VENUE_COUNT_LABEL venues, several thousand served rows
  */
 
 import SEOHead, { normalizeJsonLdGraph } from '../../src/components/seo/SEOHead';
@@ -14,9 +14,11 @@ import {
 import { useRouter } from 'next/router';
 import useSWR from 'swr';
 import { sourceVerificationTime } from '../../src/lib/poker-near-me/scheduleTemporal.mjs';
+
 import useVenueRealtime from '../../src/hooks/useVenueRealtime';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import { PokerNearMeConsoleIcon } from '../../src/components/poker-near-me/PokerNearMeConsole';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
@@ -25,11 +27,16 @@ import { homeGameUrl } from '../../src/lib/home-games/urls';
 import { buildDailyTournamentSchema, serializePokerJsonLd } from '../../src/lib/poker-near-me/structuredData';
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hubPageSchema';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { US_STATES_BY_CODE } from '../../src/lib/home-games/locationUtils';
+
+const SCHEDULE_OVERDUE_MS = 36 * 60 * 60 * 1000;
 
 const DAILY_TOURNAMENTS_FAQS = [
     {
         question: 'How Many Daily Poker Tournaments Are Tracked On Smarter.Poker?',
-        answer: 'Smarter.Poker Tracks Over 4,500 Recurring Weekly Live Poker Tournaments Across 324+ Verified Casino Poker Rooms And Licensed Cardrooms In North America.',
+        answer: `Smarter.Poker Tracks 800+ Live Poker Tournaments A Week Across ${VENUE_COUNT_LABEL} Casino Poker Rooms And Licensed Cardrooms In The United States.`,
     },
     {
         question: 'Can I Filter Daily Poker Tournaments By Day Of Week And Buy-In?',
@@ -43,22 +50,49 @@ const DAILY_TOURNAMENTS_FAQS = [
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const POPULAR_STATES = [
-    { name: 'Texas', abbr: 'TX' },
-    { name: 'California', abbr: 'CA' },
-    { name: 'Florida', abbr: 'FL' },
-    { name: 'Nevada', abbr: 'NV' },
-];
+/**
+ * The viewer's own date for the next `dayName` (today included). The page
+ * sends it as exact_date so the API never has to guess the viewer's day: it
+ * used New York's clock, so a West Coast player's "today" after 9 PM was
+ * tomorrow's schedule.
+ */
+export function viewerDateForWeekday(dayName, now) {
+    const index = DAYS.indexOf(dayName);
+    if (index < 0 || !now || !Number.isFinite(now.getTime?.())) return null;
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+    d.setDate(d.getDate() + ((index - d.getDay() + 7) % 7));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * State filter options from the schedules actually served. This was four
+ * hard-coded states while tournaments run in about 35. Codes seen in earlier
+ * responses stay listed, so choosing a state never hides the others.
+ */
+export function mergeStateOptions(previous, byState, selected) {
+    const codes = new Set((previous || []).map(option => option.abbr));
+    for (const code of Object.keys(byState || {})) {
+        const clean = String(code || '').trim().toUpperCase();
+        if (US_STATES_BY_CODE[clean]) codes.add(clean);
+    }
+    if (selected?.abbr && US_STATES_BY_CODE[selected.abbr]) codes.add(selected.abbr);
+    const next = [...codes]
+        .map(abbr => ({ abbr, name: US_STATES_BY_CODE[abbr] }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    const unchanged = previous && previous.length === next.length
+        && previous.every((option, i) => option.abbr === next[i].abbr);
+    return unchanged ? previous : next;
+}
 
 const VENUE_TYPES = [
-    { label: 'All venues', value: '' },
+    { label: 'All Venues', value: '' },
     { label: 'Casinos', value: 'Casino' },
-    { label: 'Card rooms', value: 'Card Room' },
+    { label: 'Card Rooms', value: 'Card Room' },
     { label: 'Charity', value: 'Charity' },
 ];
 
 const BUYIN_RANGES = [
-    { label: 'All buy-ins', min: null, max: null },
+    { label: 'All Buy-Ins', min: null, max: null },
     { label: 'Under $50', min: null, max: 50 },
     { label: '$50 - $100', min: 50, max: 100 },
     { label: '$100 - $200', min: 100, max: 200 },
@@ -203,9 +237,14 @@ export default function DailyTournaments() {
         if (selectedDate) {
             p.set('day', DAYS[new Date(selectedDate + 'T12:00:00').getDay()]);
             p.set('exact_date', selectedDate);
+        } else {
+            // A weekday tab is the viewer's next such date, read on the
+            // viewer's own clock, never the server's.
+            const tabDate = viewerDateForWeekday(selectedDay, viewerNow);
+            if (tabDate) p.set('exact_date', tabDate);
         }
         return p;
-    }, [selectedDay, selectedState, selectedType, selectedBuyin, debouncedSearch, selectedDate]);
+    }, [selectedDay, selectedState, selectedType, selectedBuyin, debouncedSearch, selectedDate, viewerNow]);
 
     const { data: swrData, error, isLoading: scheduleLoading, isValidating, mutate: refreshTournaments } = useSWR(
         selectedDay ? `/api/poker/daily-tournaments?${swrParams}` : null,
@@ -255,16 +294,40 @@ export default function DailyTournaments() {
     });
     const tournaments = swrData?.tournaments || [];
     const stats = swrData?.stats || {};
+    const [stateOptions, setStateOptions] = useState([]);
+    useEffect(() => {
+        if (!swrData?.byState) return;
+        setStateOptions(previous => mergeStateOptions(previous, swrData.byState, selectedState));
+    }, [swrData, selectedState]);
+    // Server HTML and the first paint have no schedule yet: say it is loading
+    // instead of publishing "0 Tournaments" to crawlers and first paint.
+    const scheduleCountLabel = swrData
+        ? `${stats.total || 0} Tournaments At ${swrData.totalVenues ?? stats.venueCount ?? 0} Venues`
+        : error ? 'Schedules Unavailable' : 'Loading Tournament Schedules';
     const scheduleMeta = swrData?.meta || null;
-    const scheduleState = error ? 'error' : scheduleMeta?.degraded ? 'degraded' : isValidating ? 'syncing' : 'live';
-    const scheduleStatusLabel = scheduleState === 'error'
-        ? 'Schedule connection unavailable'
-        : scheduleState === 'degraded'
-            ? 'Partial schedule coverage · supplemental sources remain available'
-            : scheduleState === 'syncing'
-                ? 'Refreshing schedules'
-                : 'Schedule feed synchronized';
     const scheduleFreshness = sourceVerificationTime(swrData?.lastUpdated);
+    // The collectors refresh once a day. A schedule older than a day and a
+    // half means a run was missed, and the page must not call that current.
+    const scheduleOverdue = Boolean(scheduleFreshness)
+        && Date.now() - Date.parse(scheduleFreshness) > SCHEDULE_OVERDUE_MS;
+    const scheduleState = error ? 'error'
+        : scheduleMeta?.degraded ? 'degraded'
+            : isValidating ? 'syncing'
+                : scheduleOverdue ? 'overdue' : 'live';
+    const scheduleStatusLabel = scheduleState === 'error'
+        ? 'Schedules Unavailable'
+        : scheduleState === 'degraded'
+            ? 'Some Schedules Unavailable'
+            : scheduleState === 'syncing'
+                ? 'Refreshing'
+                : scheduleState === 'overdue'
+                    ? 'Update Overdue'
+                    : 'Up To Date';
+    // Schedules only arrive after mount (SWR, no server fallback), so the
+    // reader's own clock and time zone are safe to use here.
+    const scheduleUpdatedLabel = scheduleFreshness
+        ? new Date(scheduleFreshness).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : '';
 
     // ── GPS / Distance Filter ─────────────────────────────────────────────
     // [P1-B FIX] Moved above clearFilters — useState setters must be declared before
@@ -413,7 +476,7 @@ export default function DailyTournaments() {
         <>
             <SEOHead
                 title="Daily Poker Tournaments - Compete Every Day"
-                description="Join daily poker tournaments on Smarter.Poker. Compete against players worldwide with daily challenges and prize pools."
+                description="Live poker tournaments running today at US casino poker rooms and card rooms. Compare start times, buy-ins and guarantees, and browse each day's schedule by state."
                 canonical="/hub/daily-tournaments"
             >
 
@@ -425,7 +488,7 @@ export default function DailyTournaments() {
                         datasetSchema({
                             path: '/hub/daily-tournaments',
                             name: 'Smarter.Poker Daily Live Poker Tournaments Directory Dataset',
-                            description: 'Recurring Weekly Live Poker Tournament Schedules Across 324+ North American Cardrooms Including Buy-Ins, Starting Stacks, Blind Levels, And Guarantees.',
+                            description: `Recurring Weekly Live Poker Tournament Schedules Across ${VENUE_COUNT_LABEL} US Cardrooms Including Buy-Ins, Starting Stacks, Blind Levels, And Guarantees.`,
                             keywords: ['Daily Poker Tournaments', 'Live Poker Schedules', 'Casino Poker Tournaments', 'Guaranteed Poker Prize Pools'],
                             variableMeasured: ['Tournament Buy-In', 'Guaranteed Prize Pool', 'Starting Chip Stack', 'Blind Level Duration'],
                         }),
@@ -460,19 +523,20 @@ export default function DailyTournaments() {
 
                 {/* Page Header — Title left, Search right */}
                 <main aria-labelledby="daily-tournaments-heading">
+                <div className="smarterdesign pnm-sd-top">
+                    <PnmImageHeader route="daily-tournaments" titleId="daily-tournaments-heading" />
+                </div>
                 <div className="dt-header">
                     <div className="dt-header-left">
-                        <h1 id="daily-tournaments-heading"><span className="white">DAILY</span> <span className="gold">TOURNAMENTS</span></h1>
-                        <span className="subtitle">{stats.total || 0} TOURNAMENTS AT {stats.venueCount || new Set((swrData?.tournaments || []).map(t => t.venue_name)).size || '...'} VENUES</span>
+                        <span className="subtitle">{scheduleCountLabel}</span>
                         <div className={`dt-source-state dt-source-state--${scheduleState}`} role="status" aria-live="polite" data-source-state={scheduleState}>
                             <span className="dt-source-state__signal" aria-hidden="true" />
                             <span>{scheduleStatusLabel}</span>
                             {scheduleFreshness && (
                                 <time dateTime={scheduleFreshness}>
-                                    Latest Source Verification: {scheduleFreshness.slice(0, 10)} {scheduleFreshness.slice(11, 16)} UTC
+                                    Updated {scheduleUpdatedLabel}
                                 </time>
                             )}
-                            {!scheduleFreshness && <span>Source Verification Time Unavailable</span>}
                         </div>
                     </div>
                     <div className="dt-header-right">
@@ -605,11 +669,11 @@ export default function DailyTournaments() {
                     <div className="filters-dropdown-group">
                         <label htmlFor="dt-state-filter" className="dt-sr-only">State</label>
                         <select id="dt-state-filter" className="pnm-filter-select" value={selectedState ? selectedState.abbr : ''} onChange={(e) => {
-                            const st = POPULAR_STATES.find(s => s.abbr === e.target.value);
+                            const st = stateOptions.find(s => s.abbr === e.target.value);
                             setSelectedState(st || null);
                         }}>
                             <option value="">All States</option>
-                            {POPULAR_STATES.map(state => (
+                            {stateOptions.map(state => (
                                 <option key={state.abbr} value={state.abbr}>{state.name}</option>
                             ))}
                         </select>
@@ -689,6 +753,13 @@ export default function DailyTournaments() {
                     </div>
 
                     
+                </div>
+                <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+                    <SmarterAccountUnlockGate
+                        variant="live-venue-intel"
+                        context="daily-tournaments"
+                        redirectPath="/hub/daily-tournaments"
+                    />
                 </div>
                 <FaqSection faqs={DAILY_TOURNAMENTS_FAQS} />
                 </main>
@@ -811,7 +882,7 @@ export default function DailyTournaments() {
                         inset: 0;
                         background:
                             radial-gradient(ellipse at 20% 20%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
-                            radial-gradient(ellipse at 80% 80%, rgba(139, 92, 246, 0.1) 0%, transparent 50%),
+                            radial-gradient(ellipse at 80% 80%, rgba(79,156,255, 0.1) 0%, transparent 50%),
                             radial-gradient(ellipse at 50% 50%, rgba(6, 182, 212, 0.08) 0%, transparent 60%),
                             linear-gradient(180deg, #030712 0%, #0a1628 30%, #0f172a 50%, #0a1628 70%, #030712 100%);
                         z-index: -2;
@@ -871,7 +942,6 @@ export default function DailyTournaments() {
                         font-weight: 700;
                         margin: 0;
                         letter-spacing: 2px;
-                        text-transform: uppercase;
                         text-shadow: 0 0 20px rgba(0,212,255,0.3);
                     }
                     .dt-header .white { color: #fff; }
@@ -895,7 +965,6 @@ export default function DailyTournaments() {
                         font-size: 12px;
                         font-weight: 700;
                         letter-spacing: 0.055em;
-                        text-transform: uppercase;
                     }
                     .dt-source-state__signal {
                         width: 7px;
@@ -909,9 +978,10 @@ export default function DailyTournaments() {
                         box-shadow: 0 0 10px rgba(96, 165, 250, 0.65);
                     }
                     .dt-source-state--degraded .dt-source-state__signal,
+                    .dt-source-state--overdue .dt-source-state__signal,
                     .dt-source-state--error .dt-source-state__signal {
-                        background: #f4b942;
-                        box-shadow: 0 0 10px rgba(244, 185, 66, 0.62);
+                        background: #46b7f0;
+                        box-shadow: 0 0 10px rgba(70, 183, 240, 0.62);
                     }
                     .dt-source-state time {
                         color: #aeb9c8;
@@ -950,7 +1020,6 @@ export default function DailyTournaments() {
                         cursor: pointer;
                         transition: all 0.2s;
                         white-space: nowrap;
-                        text-transform: uppercase;
                         letter-spacing: 0.5px;
                     }
                     .day-today-dot {
@@ -1124,7 +1193,6 @@ export default function DailyTournaments() {
                         font-weight: 600;
                         color: #aeb9c8;
                         padding: 4px 0;
-                        text-transform: uppercase;
                     }
                     .cal-grid {
                         display: grid;
@@ -1235,14 +1303,14 @@ export default function DailyTournaments() {
                         color: #3b82f6;
                     }
                     .time-icon.afternoon {
-                        background: rgba(245,158,11,0.2);
-                        border-color: rgba(245,158,11,0.4);
-                        color: #f59e0b;
+                        background: rgba(159,216,255,0.2);
+                        border-color: rgba(159,216,255,0.4);
+                        color: #38bdf8;
                     }
                     .time-icon.evening {
-                        background: rgba(139,92,246,0.2);
-                        border-color: rgba(139,92,246,0.4);
-                        color: #8b5cf6;
+                        background: rgba(79,156,255,0.2);
+                        border-color: rgba(79,156,255,0.4);
+                        color: #4f9cff;
                     }
                     .time-count {
                         margin-left: auto;
@@ -1458,8 +1526,8 @@ function TournamentCard({ tournament }) {
                     color: #f87171;
                 }
                 .tag.format {
-                    background: rgba(139, 92, 246, 0.2);
-                    color: #a78bfa;
+                    background: rgba(79,156,255, 0.2);
+                    color: #9fd3ff;
                 }
                 .tag.guaranteed {
                     background: rgba(34, 197, 94, 0.2);

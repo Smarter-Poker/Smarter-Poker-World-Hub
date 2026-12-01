@@ -5,6 +5,7 @@ import SEOHead from '../seo/SEOHead';
 import UniversalHeader from '../ui/UniversalHeader';
 import HamburgerMenu from '../ui/HamburgerMenu';
 import PokerNearMeFamilyNav from './PokerNearMeFamilyNav';
+import PnmImageHeader from './PnmImageHeader';
 import DeepRouteSignalDeck from './DeepRouteSignalDeck';
 import PokerNearMeRecentRail from './PokerNearMeRecentRail';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
@@ -12,6 +13,7 @@ import { rememberPokerPlace, capturePokerNearMeEvent } from '../../lib/poker-nea
 import { buildLocationDirectorySchema, serializePokerJsonLd } from '../../lib/poker-near-me/structuredData';
 import { buildLocationFaqJsonLd, buildLocationPaaQuestions } from '../../lib/seo/locationAeo.mjs';
 import { venueMarkUrl } from './venueMarks';
+import { venuePlateUrl } from './venuePlates';
 import {
   buildLiveCashGameIndex,
   cashGameCountLabel,
@@ -98,6 +100,12 @@ function VenueCard({ venue }) {
   // Only the marks that exist are asked for: venueMarkUrl returns '' for a
   // venue with no checked-in file, so the <img> is never rendered and the
   // browser never spends a 404 that onError would only hide afterwards.
+  //
+  // THE PLATE BEFORE THE SEAL (2026-11-29). A venue logo plate
+  // (scripts/build_venue_logo_plates.py) is the room's own logo built at
+  // 640x400 on a background it reads on, so it is set on the band as a tile
+  // at a size a player can read. The 54px mark remains the fallback.
+  const [plate, setPlate] = useState(venuePlateUrl(venue.id));
   const [mark, setMark] = useState(venueMarkUrl(venue.id));
   const updatedLabel = formatUtcDate(venue.updated_at);
   const cashGameLabel = cashGameCountLabel(venue.live_data);
@@ -127,7 +135,18 @@ function VenueCard({ venue }) {
               }}
             />
           ) : null}
-          {mark ? (
+          {plate ? (
+            <img
+              className="pnm-location-card__plate"
+              src={plate}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              width="640"
+              height="400"
+              onError={() => setPlate('')}
+            />
+          ) : mark ? (
             <img
               className="pnm-location-card__mark"
               src={mark}
@@ -200,6 +219,7 @@ export default function PokerNearMeLocationPage({
   city,
   venues = [],
   nearbyVenues = [],
+  nearbyRadiusMiles = null,
   resultCount,
   states = [],
   unplacedVenues = [],
@@ -209,6 +229,7 @@ export default function PokerNearMeLocationPage({
   dataRevision,
   snapshot,
   fetchedAt,
+  conversionCta = null,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [liveCashIndex, setLiveCashIndex] = useState({});
@@ -319,6 +340,9 @@ export default function PokerNearMeLocationPage({
       <UniversalHeader pageDepth={2} onMenuClick={() => setMenuOpen(true)} />
       <PokerNearMeFamilyNav />
       <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
+      <div className="smarterdesign pnm-sd-top">
+        <PnmImageHeader route="locations" heading="p" />
+      </div>
 
       {/* ONE FRAME, AND IT FITS WHAT IS IN IT (2026-09-30).
           The painted chassis is the hero's frame. A shared command-surface
@@ -330,7 +354,7 @@ export default function PokerNearMeLocationPage({
       <div className="pnm-location-hero">
         <DeepRouteSignalDeck
           kind="location"
-          eyebrow="Regional poker network"
+          eyebrow="Regional Poker Network"
           title={title}
           headTitle={placeLabel}
           description={description}
@@ -348,7 +372,7 @@ export default function PokerNearMeLocationPage({
           statusTone={degraded ? 'modeled' : 'live'}
           freshness={{ label: sourceLabel, dateTime: sourceTimestamp || undefined }}
           metrics={[
-            { label: 'Poker venues', value: directoryCount },
+            { label: 'Poker Venues', value: directoryCount },
             { label: stateCode ? 'Cities represented' : 'States represented', value: stateCode ? new Set(venues.map((venue) => venue.city).filter(Boolean)).size : states.length },
             { label: degraded ? 'Snapshot date' : 'Directory check', value: sourceDateLabel || 'Current request' },
           ]}
@@ -466,20 +490,40 @@ export default function PokerNearMeLocationPage({
           </section>
         )}
 
-        {/* Nearby Regional Venues (Thin Content & Soft-404 Defense) */}
+        {/* Nearby rooms, measured from this city (src/lib/poker-near-me/nearbyRooms.mjs).
+            Only rooms within the radius are listed, nearest first; when none
+            is that close the page says so instead of listing far-away rooms. */}
         {nearbyVenues.length > 0 && (
           <section aria-labelledby="pnm-nearby-venues-heading">
             <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
               <span>Regional Coverage</span>
               <h2 id="pnm-nearby-venues-heading">Nearby Poker Rooms In {stateName || stateCode}</h2>
-              <p>Explore Highly Active Cardrooms And Gaming Venues Across {stateName || stateCode} Within Easy Driving Distance.</p>
+              <p>Rooms Within {nearbyRadiusMiles || 60} Miles Of {city}, Nearest First.</p>
             </PokerNearMePanelShell>
             <div className="pnm-location-listing__grid">
               {nearbyVenues.map((venue) => <VenueCard key={venue.id} venue={venue} />)}
             </div>
           </section>
         )}
+        {city && nearbyRadiusMiles && nearbyVenues.length === 0 && (
+          <section aria-labelledby="pnm-nearby-venues-heading">
+            <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
+              <span>Regional Coverage</span>
+              <h2 id="pnm-nearby-venues-heading">No Other Poker Rooms Within {nearbyRadiusMiles} Miles</h2>
+              <p>
+                No Other Listed Room Is Within {nearbyRadiusMiles} Miles Of {city}.{' '}
+                <Link href={stateCanonical.replace('https://smarter.poker', '')}>Browse Every Room In {stateName || stateCode}</Link>.
+              </p>
+            </PokerNearMePanelShell>
+          </section>
+        )}
 
+
+        {conversionCta && (
+          <div style={{ margin: '20px 0' }}>
+            {conversionCta}
+          </div>
+        )}
 
         {/* Conversational Search & People Also Ask Enrichment */}
         {locationFaqJsonLd?.mainEntity?.length > 0 && (
@@ -492,8 +536,8 @@ export default function PokerNearMeLocationPage({
             <div className="pnm-location-faq__list" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '16px' }}>
               {locationFaqJsonLd.mainEntity.map((item, idx) => (
                 <PokerNearMePanelShell key={idx} className="pnm-location-faq__item" style={{ padding: '16px 20px' }}>
-                  <h3 style={{ margin: '0 0 8px 0', fontSize: '1.05rem', color: '#fff', fontWeight: 600 }}>{item.name}</h3>
-                  <p style={{ margin: 0, fontSize: '0.92rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5 }}>{item.acceptedAnswer.text}</p>
+                  <h3 style={{ margin: '0 0 8px 0', fontSize: '1.05rem', color: '#ffffff', fontWeight: 600 }}>{item.name}</h3>
+                  <p style={{ margin: 0, fontSize: '0.92rem', color: '#cbd5e1', lineHeight: 1.5 }}>{item.acceptedAnswer.text}</p>
                 </PokerNearMePanelShell>
               ))}
             </div>
@@ -509,52 +553,52 @@ export default function PokerNearMeLocationPage({
           </PokerNearMePanelShell>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginTop: '16px' }}>
             <PokerNearMePanelShell style={{ padding: '20px' }}>
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#fff' }}>
-                <Link href="/compare/bellagio-vs-aria-poker" style={{ color: '#60a5fa', textDecoration: 'none' }}>
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#ffffff' }}>
+                <Link href="/compare/bellagio-vs-aria-poker" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
                   Bellagio Vs Aria Poker Room
                 </Link>
               </h3>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5 }}>
-                Compare Las Vegas Strip Heavyweights On Tables, Bobby\'S Room, High Roller Tournaments And Amenities.
+              <p style={{ margin: 0, fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.5 }}>
+                Compare Las Vegas Strip Heavyweights On Tables, {"Bobby's"} Room, High Roller Tournaments And Amenities.
               </p>
             </PokerNearMePanelShell>
             <PokerNearMePanelShell style={{ padding: '20px' }}>
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#fff' }}>
-                <Link href="/compare/commerce-casino-vs-the-bicycle-hotel-poker" style={{ color: '#60a5fa', textDecoration: 'none' }}>
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#ffffff' }}>
+                <Link href="/compare/commerce-casino-vs-the-bicycle-hotel-poker" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
                   Commerce Casino Vs The Bicycle Hotel Poker
                 </Link>
               </h3>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.5 }}>
                 Los Angeles Cardroom Giants Analyzed By Table Count, Collection Structure, And Livestreaming.
               </p>
             </PokerNearMePanelShell>
             <PokerNearMePanelShell style={{ padding: '20px' }}>
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#fff' }}>
-                <Link href="/compare/best-poker-rooms-in-las-vegas" style={{ color: '#60a5fa', textDecoration: 'none' }}>
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#ffffff' }}>
+                <Link href="/compare/best-poker-rooms-in-las-vegas" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
                   Best Poker Rooms In Las Vegas
                 </Link>
               </h3>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.5 }}>
                 Nevada Cash Game Action, Comps, Daily Tournaments And Room Selections Across The Strip.
               </p>
             </PokerNearMePanelShell>
             <PokerNearMePanelShell style={{ padding: '20px' }}>
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#fff' }}>
-                <Link href="/compare/best-poker-rooms-in-texas" style={{ color: '#60a5fa', textDecoration: 'none' }}>
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#ffffff' }}>
+                <Link href="/compare/best-poker-rooms-in-texas" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
                   Best Poker Rooms In Texas
                 </Link>
               </h3>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.5 }}>
                 Rake-Free Social Clubs In Austin, Dallas, And Houston: Membership Models And Hourly Seat Rentals.
               </p>
             </PokerNearMePanelShell>
             <PokerNearMePanelShell style={{ padding: '20px' }}>
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#fff' }}>
-                <Link href="/compare/best-poker-rooms-near-major-airports" style={{ color: '#60a5fa', textDecoration: 'none' }}>
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#ffffff' }}>
+                <Link href="/compare/best-poker-rooms-near-major-airports" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
                   Best Poker Rooms Near Major Airports
                 </Link>
               </h3>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.5 }}>
                 Top Airport Cardrooms Near Las Vegas (LAS) And Baltimore-Washington (BWI) For Traveling Players.
               </p>
             </PokerNearMePanelShell>

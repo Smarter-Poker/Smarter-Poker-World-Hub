@@ -263,11 +263,21 @@ export const SOURCES = {
     title: 'Casino Miami Jai-Alai Official Site',
     kind: 'maker',
   },
+  pokeratlasSite: {
+    url: 'https://www.pokeratlas.com/',
+    title: 'PokerAtlas Official Site',
+    kind: 'maker',
+  },
   pokeratlasDirectory: {
     url: 'https://www.pokeratlas.com/poker-rooms/united-states',
     title: 'PokerAtlas United States Poker Room Directory',
     kind: 'press',
     published: '2026-08',
+  },
+  hendonMobSite: {
+    url: 'https://www.thehendonmob.com/',
+    title: 'The Hendon Mob Official Site',
+    kind: 'maker',
   },
   runItOnceSite: {
     url: 'https://www.runitonce.com/',
@@ -307,6 +317,16 @@ export const SOURCES = {
   flopzillaSite: {
     url: 'https://www.flopzilla.com/',
     title: 'Flopzilla Range Analysis Software Official Site',
+    kind: 'maker',
+  },
+  pokercodeSite: {
+    url: 'https://www.pokercode.com/',
+    title: 'PokerCode Official Site',
+    kind: 'maker',
+  },
+  cardschatSite: {
+    url: 'https://www.cardschat.com/',
+    title: 'CardsChat Official Site',
     kind: 'maker',
   },
   wynnSite: {
@@ -381,6 +401,26 @@ export const SOURCES = {
     title: 'Smarter.Poker Tournament ICM Calculator',
     kind: 'own',
   },
+  spPreflopRanges: {
+    url: 'https://smarter.poker/tools/preflop-ranges',
+    title: 'Smarter.Poker GTO Preflop Range Matrix',
+    kind: 'own',
+  },
+  spPokerSeries: {
+    url: 'https://smarter.poker/hub/poker-near-me/series',
+    title: 'Smarter.Poker Live Tournament Series Directory',
+    kind: 'own',
+  },
+  spEventsCalendar: {
+    url: 'https://smarter.poker/hub/events-calendar',
+    title: 'Smarter.Poker Live Events Calendar',
+    kind: 'own',
+  },
+  spPloStudy: {
+    url: 'https://smarter.poker/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study',
+    title: 'Smarter.Poker PLO4, PLO5 And PLO6 Equity And Variance Study',
+    kind: 'own',
+  },
 };
 
 /**
@@ -404,7 +444,7 @@ function notPublished(why) {
  * it is stated in these words. Every club and app page prints it.
  */
 export const PLAY_CREDIT_DISCLOSURE = fact(
-  'There Is No Real-Money Gambling On Smarter.Poker: Club Chips Are Play Credits With No Cash Value, And Diamonds Are A Promotional Rewards Currency.',
+  'There Is No Real-Money Gambling On Smarter.Poker: Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.',
   'spHome'
 );
 
@@ -422,7 +462,7 @@ export const PRODUCTS = {
     facts: {
       maker: fact('Smarter.Poker', 'spPokerArena'),
       price: fact('Free To Play', 'spHome'),
-      purchases: notPublished('The Poker Arena Page Lists No Purchases, And The Site States Diamonds Are A Promotional Rewards Currency.'),
+      purchases: notPublished('The Poker Arena Page Lists No Purchases, And The Site States Diamonds Are Play-Money Virtual Currency With No Cash Value.'),
       games: fact("Hold'em, Omaha, Short Deck And Pineapple, With Multi Table Tournaments (Custom Blinds, Rebuys, Bounties)", 'spPokerArena'),
       tableOptions: fact('Straddles, Bomb Pots, Run It Twice And Insurance', 'spPokerArena'),
       clubs: fact('Private Clubs With Your Own Stakes And Rules, Unions For Shared Player Pools, And An Agent System', 'spPokerArena'),
@@ -601,6 +641,53 @@ export const PRODUCTS = {
       reporting: fact('Point Tracking, Table Drop Analysis, Room Statistics And Player Session History', 'bravoGenesis'),
       extras: fact('Covers Operations, Marketing And Payments', 'bravoGenesis'),
       network: notPublished('Genesis Gaming Publishes No Room Count On The Page We Read.'),
+      venues: fact('BravoPokerLive App Shows Live Cash Tables And Waitlists Only For Participating Bravo Rooms', ['bravoAppStore', 'bravoGenesis']),
+      series: fact('Tournament Registration And Online Seat Purchase For Participating Bravo Rooms', 'bravoGenesis'),
+      roomSoftware: fact('Bravo Poker Operations, Marketing And Payments Suite For Casinos', 'bravoGenesis'),
+      gtoTraining: notPublished('The Genesis Gaming And BravoPokerLive Pages We Read Do Not List GTO Training Games Or Odds Calculators.'),
+      bankroll: notPublished('The Genesis Gaming And BravoPokerLive Pages We Read Do Not List A Player Bankroll Manager.'),
+      platforms: fact('BravoPokerLive Free App On The Apple App Store And Venue Lobby Systems', ['bravoAppStore', 'bravoGenesis']),
+    },
+  },
+  smarterLiveHub: {
+    name: 'Smarter.Poker Live Poker Hub',
+    own: true,
+    href: '/hub/poker-near-me/lobby',
+    facts: {
+      maker: fact('Smarter.Poker', 'spHome'),
+      pricing: fact('Free Forever For Players And Free Club Commander For Live Venues', ['spHome', 'spCommander']),
+      venues: fact('Verified Live Cardroom Directory, Active Cash Games, Digital Waitlists And Local Home Games', ['spPokerNearMe', 'spCommander']),
+      series: fact('Major Poker Tours, Daily Tournaments And Live Series Schedules With Calendar Export', ['spPokerSeries', 'spEventsCalendar']),
+      roomSoftware: fact('Club Commander Room Management With Digital Waitlists, SMS Seat Alerts And Tournament Clocks', ['spCommander', 'spHome']),
+      gtoTraining: fact('107 Interactive GTO Training Games, Free Preflop Range Matrix, Odds And ICM Calculators', ['spTraining', 'spPreflopRanges', 'spOddsCalculator', 'spIcmCalculator']),
+      bankroll: fact('Free Cloud Bankroll Manager With Trips, Series, Receipt Scanning And Tax Reports', 'spBankroll'),
+      platforms: fact('Web Browser On Desktop And Mobile With Zero App Store Paywalls', ['spPokerNearMe', 'spHome']),
+    },
+  },
+  pokeratlas: {
+    name: 'PokerAtlas',
+    facts: {
+      maker: fact('PokerAtlas (Overlay Gaming Corp.)', 'tablecaptainPokerAtlas'),
+      pricing: fact('Free Player Directory; TableCaptain Venue Software Quoted On Request', ['pokeratlasSite', 'tablecaptainPokerAtlas']),
+      venues: fact('United States And International Poker Room Directory With Live Waitlist Feeds From Participating Rooms', ['pokeratlasSite', 'pokeratlasDirectory']),
+      series: fact('Casino Tournament Series Schedules, Daily Tournament Listings And Event Guides', ['pokeratlasSite', 'pokeratlasDirectory']),
+      roomSoftware: fact('TableCaptain Poker Room Management System Quoted On Request For Rooms From 2 To 200 Tables', 'tablecaptainPokerAtlas'),
+      gtoTraining: notPublished('The PokerAtlas Pages We Read Focus On Live Room Directories And Waitlists, Not Interactive GTO Trainers Or Equity Calculators.'),
+      bankroll: notPublished('The PokerAtlas Pages We Read Do Not List An Integrated Bankroll Or Tax Ledger.'),
+      platforms: fact('Web Site And Mobile Directory Experience', 'pokeratlasSite'),
+    },
+  },
+  hendonMob: {
+    name: 'The Hendon Mob',
+    facts: {
+      maker: fact('The Hendon Mob And Global Poker Index (GPI)', 'hendonMobSite'),
+      pricing: fact('Free Public Historical Live Tournament Results Database And Leaderboards', 'hendonMobSite'),
+      venues: fact('Global Archive Of Live Poker Venues And Historical Festival Locations Rather Than Digital Cash Waitlists', 'hendonMobSite'),
+      series: fact('Historical Live Tournament Results, Player Career Cashes, All-Time Money Lists, FlagHunter Leaderboards And Festival Schedules', 'hendonMobSite'),
+      roomSoftware: notPublished('The Hendon Mob Site We Read Publishes Historical Tournament Results And Festivals, Not Poker Room Waitlist Management Software.'),
+      gtoTraining: notPublished('The Hendon Mob Site We Read Does Not List Interactive GTO Training Games, Preflop Range Matrices Or Odds Calculators.'),
+      bankroll: notPublished('The Hendon Mob Tracks Public Live Tournament Cashes Rather Than Private Cash Sessions, Expenses Or Tax Ledgers.'),
+      platforms: fact('Web Browser Database And Leaderboards', 'hendonMobSite'),
     },
   },
   tablesready: {
@@ -669,8 +756,9 @@ export const PRODUCTS = {
       pricing: fact('Free To Play', 'spHome'),
       freeTier: fact('The Solutions Library Is Free To Read And Hand History Review Is Free To Use', ['spSolutions', 'spHandHistory']),
       training: fact('107 Games Across Tournaments, Cash Games, Spins And SNGs, Mental Game And Advanced, Coached By Jarvis', 'spTraining'),
-      solver: fact('A Browsable Library Of Solver Baselines For Opening, Three Betting And Defending By Position And Stack Depth', 'spSolutions'),
+      solver: fact('A Browsable Library Of Solver Baselines For Opening, Three Betting And Defending By Position And Stack Depth', ['spSolutions', 'spPreflopRanges']),
       handReview: fact('Upload TXT Hand Histories From PokerStars, GGPoker, 888 And ACR To Replay And Grade', 'spHandHistory'),
+      ecosystem: fact('Includes Live Poker Near Me Venue Directory, Cloud Bankroll Manager, And Free Odds And ICM Calculators', ['spPokerNearMe', 'spBankroll', 'spOddsCalculator', 'spIcmCalculator']),
       platforms: fact('Web', 'spTraining'),
     },
   },
@@ -682,6 +770,7 @@ export const PRODUCTS = {
       training: fact('Practice Any Spot Preflop To River With Instant GTO And EV Feedback', 'gtowizardSite'),
       solver: fact('GTO Wizard AI Solver For Custom Spots', 'gtowizardSite'),
       handReview: fact('Upload Hand Histories To Find Leaks And Track Progress', 'gtowizardSite'),
+      ecosystem: notPublished('The GTO Wizard Pages We Read Focus On Solver And Training Tools, Not Live Room Directories Or Bankroll Tracking.'),
       platforms: fact('Web App', 'gtowizardSite'),
     },
   },
@@ -740,6 +829,7 @@ export const PRODUCTS = {
       training: fact('Interactive Hand Quizzes, Video Courses, Webinars And Coaching Homework By Jonathan Little And Pros', 'pokercoachingSite'),
       solver: fact('Preflop And Postflop GTO Charts And Range Viewer', 'pokercoachingSite'),
       handReview: fact('Community And Coach Hand History Review Webinars', 'pokercoachingSite'),
+      ecosystem: notPublished('The PokerCoaching Site Focuses On Video Courses, Quizzes And Coaching Memberships, Not Live Poker Room Directories Or Bankroll Tracking.'),
       platforms: fact('Web Browser And Mobile App', 'pokercoachingSite'),
     },
   },
@@ -751,6 +841,7 @@ export const PRODUCTS = {
       training: fact('SNG Coach Push Or Fold Quiz Trainer For Tournament Spots', 'icmizerSite'),
       solver: fact('Preflop ICM, Chip EV And FGS (Future Game Simulation) Nash Equilibrium Calculator', 'icmizerSite'),
       handReview: fact('Automated Tournament Hand History Review And Push Or Fold Spot Analysis', 'icmizerSite'),
+      ecosystem: notPublished('The ICMIZER Site Focuses On Tournament Push-Fold And ICM Calculation, Not Live Poker Room Directories Or Bankroll Tracking.'),
       platforms: fact('Web Browser And Desktop Application', 'icmizerSite'),
     },
   },
@@ -773,6 +864,7 @@ export const PRODUCTS = {
       training: fact('Over 8,000 Strategy Videos From Touring Professionals Across NLH, PLO And Mixed Games', 'runItOnceSite'),
       solver: fact('Vision GTO Trainer Add-On For Pot-Limit Omaha And No-Limit Hold\'em Study', 'runItOnceSite'),
       handReview: fact('Community Hand Discussion Forums And Coach Hand History Breakdowns', 'runItOnceSite'),
+      ecosystem: notPublished('The Run It Once Site Focuses On Strategy Videos, Courses And Vision GTO Training, Not Live Poker Room Directories Or Bankroll Tracking.'),
       platforms: fact('Web Browser', 'runItOnceSite'),
     },
   },
@@ -784,6 +876,7 @@ export const PRODUCTS = {
       training: fact('Upswing Lab Core Strategy Modules, Play And Explain Videos And Quiz Drills', 'upswingSite'),
       solver: fact('Lucid GTO Postflop Trainer And Advanced Solver Range Modules', 'upswingSite'),
       handReview: fact('Member Group Hand Analysis And Instructor Session Reviews', 'upswingSite'),
+      ecosystem: notPublished('The Upswing Poker Site Focuses On Video Courses And Training Modules, Not Live Venue Directories Or Bankroll Tracking.'),
       platforms: fact('Web Browser And Mobile App', 'upswingSite'),
     },
   },
@@ -817,6 +910,7 @@ export const PRODUCTS = {
       training: fact('PioViewer Node-Locking Interface And Trainer Drill Mode', 'piosolverSite'),
       solver: fact('Custom Postflop Game Tree Equilibrium Solver For Heads-Up No-Limit Hold\'em', 'piosolverSite'),
       handReview: fact('Custom Scripted Game Tree Solving For Individual Hand Spots', 'piosolverSite'),
+      ecosystem: notPublished('The PioSolver Site Focuses On Standalone Windows Postflop Game Tree Solving, Not Live Poker Room Directories Or Bankroll Tracking.'),
       platforms: fact('Windows Desktop Software (High-RAM Multi-Core CPU Required)', 'piosolverSite'),
     },
   },
@@ -850,7 +944,32 @@ export const PRODUCTS = {
       training: fact('Interactive Board Texture Hit-Frequency And Range Filtering Explorer', 'flopzillaSite'),
       solver: fact('Range-Versus-Board And Multiway Range-Versus-Range Combinatorial Equity Matrix', 'flopzillaSite'),
       handReview: fact('Custom Hand-Versus-Range Street-By-Street Equity Breakdown And Pie Charts', 'flopzillaSite'),
+      ecosystem: notPublished('The Flopzilla Site Focuses On Windows Range-Versus-Board Equity Analysis, Not Live Poker Room Directories Or Bankroll Tracking.'),
       platforms: fact('Windows Desktop Software', 'flopzillaSite'),
+    },
+  },
+  pokercode: {
+    name: 'PokerCode',
+    facts: {
+      pricing: fact('Paid Annual And Quarterly Coaching Memberships Plus Standalone Masterclasses On PokerCode.com', 'pokercodeSite'),
+      freeTier: fact('Free Online Poker Equity And Variance Calculators Plus Introductory Challenge Material', 'pokercodeSite'),
+      training: fact('MTT And Cash Game Video Masterclasses Co-Founded By Fedor Holz With Live Coaching Sessions And Quizzes', 'pokercodeSite'),
+      solver: fact('PokerCode Rangeviewer For Autonomous Preflop And Postflop Range Studying', 'pokercodeSite'),
+      handReview: fact('Private Member Discord Community Hand Reviews And Live Coach Feedback Sessions', 'pokercodeSite'),
+      ecosystem: notPublished('The PokerCode Site Focuses On Paid Coaching Courses, Rangeviewer And Community Access, Not Live Poker Room Directories Or Bankroll Tracking.'),
+      platforms: fact('Web Browser And Private Discord Community', 'pokercodeSite'),
+    },
+  },
+  cardschat: {
+    name: 'CardsChat',
+    facts: {
+      pricing: fact('Free Community Poker Forum, Strategy Guides And Online Poker Room Reviews', 'cardschatSite'),
+      freeTier: fact('Free Account Registration With Forum Access, Strategy School Articles And Community Freeroll Listings', 'cardschatSite'),
+      training: fact('Static Strategy Articles, Beginner Poker School Modules And Community Forum Hand Threads', 'cardschatSite'),
+      solver: fact('Browser Poker Odds Calculator And Written Hand Strategy Guides; No Interactive GTO Solver Trainer Published', 'cardschatSite'),
+      handReview: fact('Peer-Driven Forum Discussions Where Community Members Critique Posted Hand Histories', 'cardschatSite'),
+      ecosystem: notPublished('The CardsChat Site Focuses On Community Forums, Static Guides And Online Room Reviews, Not Live Poker Room Directories Or Cloud Bankroll Tracking.'),
+      platforms: fact('Web Browser Forum And Resource Site', 'cardschatSite'),
     },
   },
 
@@ -861,11 +980,12 @@ export const PRODUCTS = {
     href: '/hub/bankroll-manager',
     facts: {
       maker: fact('Smarter.Poker', 'spBankroll'),
-      pricing: fact('Free To Play', 'spBankroll'),
+      pricing: fact('Free Session Logging; Pro Tools With VIP Or A 24-Hour Pass For 25 Diamonds', 'spBankroll'),
       sessions: fact('Cash Game And Tournament Sessions With Stakes, Venue, Duration And Result, Grouped Into Trips And Series', 'spBankroll'),
       analysis: fact('Win Rate, Hourly, Variance And Bankroll Over Time, Plus Projections And Tax Reports', 'spBankroll'),
-      export: fact('CSV Export', 'spBankroll'),
+      export: fact('CSV Export With Bankroll Pro', 'spBankroll'),
       extras: fact('Receipt Scanning, Staking Tracker, Toke Tracker, Player Notes And A Tournament Calendar', 'spBankroll'),
+      ecosystem: fact('Integrated With 107 Free GTO Training Games, Live Venue Directory, Series Calendar And Free Odds Calculators', ['spTraining', 'spPokerNearMe', 'spPokerSeries', 'spOddsCalculator']),
       platforms: fact('Web', 'spBankroll'),
     },
   },
@@ -878,6 +998,7 @@ export const PRODUCTS = {
       analysis: fact('Chip Graphs, Statistics And Variance, With Player Stats Such As VPIP And PFR', 'pbtAppStore'),
       export: fact('CSV Import; The App Store Listing Places CSV Export In Pro', 'pbtAppStore'),
       extras: fact('Cloud Sync, Odds And ICM Calculators, 40 Currencies And A Public API', 'pbtSite'),
+      ecosystem: fact('Standalone Bankroll App With Built-In Hand Replayer And Calculators; No GTO Trainer Or Live Venue Directory Published', ['pbtSite', 'pbtAppStore']),
       platforms: fact('Apple App Store, Google Play And Desktop', 'pbtSite'),
     },
   },
@@ -1099,6 +1220,41 @@ export const PRODUCTS = {
       feeModel: fact('Florida Cardroom Pot Rake With Jackpot And High Hand Promotions', 'bestbetJaxSite'),
       hours: fact('Open 24 Hours Daily', 'bestbetJaxSite'),
       amenities: fact('Broadcast Studio, Sushi Bar, Full Restaurant And Simulcast Racing', 'bestbetJaxSite'),
+    },
+  },
+
+  // ─── Poker Tools And Omaha Formats ───────────────────────────────────────
+  smarterOddsCalculator: {
+    name: 'Smarter.Poker Multi-Variant Odds Calculator',
+    own: true,
+    href: '/tools/poker-odds-calculator',
+    facts: {
+      pricing: fact('100% Free Browser-Native Equity Engine', 'spOddsCalculator'),
+      games: fact("Hold'em, PLO4, PLO5, PLO6, 7-Card Stud And Razz", 'spOddsCalculator'),
+    },
+  },
+  plo4Format: {
+    name: '4-Card Pot-Limit Omaha (PLO4)',
+    facts: {
+      holeCards: fact('4 Hole Cards (Must Use Exactly Two With Three Board Cards)', 'spPloStudy'),
+      twoCardCombos: fact('6 Two-Card Combinations Per Starting Hand', 'spPloStudy'),
+      startingHands: fact('270,725 Total Starting Hands (16,432 Strategically Distinct)', 'spPloStudy'),
+      topHandVsRandom: fact('68.8% Equity (AAKK Double-Suited Vs Random Hand)', ['spPloStudy', 'spOddsCalculator']),
+      aaVsRundown: fact('53.6% Vs 46.4% (AAxx Vs Prime Double-Suited Rundown)', ['spPloStudy', 'spOddsCalculator']),
+      stdDev: fact('120 To 145 BB/100 Hands', 'spPloStudy'),
+      bankroll: fact('65 To 85 Buy-Ins For Sub-5% Risk Of Ruin', 'spPloStudy'),
+    },
+  },
+  plo5Format: {
+    name: '5-Card Pot-Limit Omaha (PLO5)',
+    facts: {
+      holeCards: fact('5 Hole Cards (Must Use Exactly Two With Three Board Cards)', 'spPloStudy'),
+      twoCardCombos: fact('10 Two-Card Combinations Per Starting Hand (+67% Over PLO4)', 'spPloStudy'),
+      startingHands: fact('2,598,960 Total Starting Hands (134,459 Strategically Distinct)', 'spPloStudy'),
+      topHandVsRandom: fact('64.2% Equity (AAKKQ Double-Suited Vs Random Hand)', ['spPloStudy', 'spOddsCalculator']),
+      aaVsRundown: fact('51.4% Vs 48.6% (AAxxx Vs Prime Double-Suited Rundown)', ['spPloStudy', 'spOddsCalculator']),
+      stdDev: fact('155 To 185 BB/100 Hands', 'spPloStudy'),
+      bankroll: fact('100 To 130 Buy-Ins For Sub-5% Risk Of Ruin', 'spPloStudy'),
     },
   },
 };

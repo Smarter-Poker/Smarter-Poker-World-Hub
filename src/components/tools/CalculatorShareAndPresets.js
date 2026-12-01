@@ -14,8 +14,32 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { openQuickSignup } from '../seo/SmarterQuickSignupSheet';
 
 const SAVED_SPOTS_STORAGE_KEY = 'sp_saved_spots_v1';
+
+function hasLocalAuthSession() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem('smarter-poker-auth');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && (parsed.access_token || parsed.user)) return true;
+    }
+  } catch (_) {
+    return false;
+  }
+  return false;
+}
+
+function notifyToolEngaged(toolSlug) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('sp:seo-tool-engaged', { detail: { toolSlug } }));
+  } catch (_) {
+    /* non-blocking */
+  }
+}
 
 export default function CalculatorShareAndPresets({
   toolTitle,
@@ -46,9 +70,11 @@ export default function CalculatorShareAndPresets({
   const [baselineSpotA, setBaselineSpotA] = useState(null);
   const [showQrCard, setShowQrCard] = useState(false);
   const [currentPath, setCurrentPath] = useState(resolvedToolPath);
+  const [isSignedIn, setIsSignedIn] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    setIsSignedIn(hasLocalAuthSession());
     setCurrentPath(`${window.location.pathname || resolvedToolPath}${window.location.search || ''}`);
     try {
       const rawSaved = window.localStorage.getItem(SAVED_SPOTS_STORAGE_KEY);
@@ -122,6 +148,7 @@ export default function CalculatorShareAndPresets({
       // Ignore quota errors
     }
     setPinnedFeedback(true);
+    notifyToolEngaged(resolvedToolSlug);
     setTimeout(() => setPinnedFeedback(false), 2000);
   };
 
@@ -239,7 +266,10 @@ export default function CalculatorShareAndPresets({
                 <button
                   key={preset.id || preset.label}
                   type="button"
-                  onClick={() => presetHandler && presetHandler(preset)}
+                  onClick={() => {
+                    notifyToolEngaged(resolvedToolSlug);
+                    if (presetHandler) presetHandler(preset);
+                  }}
                   style={{
                     padding: '6px 12px',
                     borderRadius: '2px',
@@ -302,7 +332,7 @@ export default function CalculatorShareAndPresets({
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
             <div style={{ background: '#020608', padding: 10, borderRadius: '2px', border: '1px solid #334155' }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#f2b84b', marginBottom: 4 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 4 }}>
                 Baseline Spot A
               </div>
               <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.45 }}>
@@ -371,8 +401,8 @@ export default function CalculatorShareAndPresets({
             style={{
               padding: '7px 12px',
               background: pinnedFeedback ? '#059669' : '#101a20',
-              color: pinnedFeedback ? '#020608' : '#f2b84b',
-              border: '1px solid #f2b84b',
+              color: pinnedFeedback ? '#ffffff' : '#38bdf8',
+              border: '1px solid rgba(56, 189, 248, 0.5)',
               borderRadius: '2px',
               fontSize: 12,
               fontWeight: 700,
@@ -387,8 +417,8 @@ export default function CalculatorShareAndPresets({
             onClick={() => setShowSavedDrawer((prev) => !prev)}
             style={{
               padding: '7px 12px',
-              background: showSavedDrawer ? 'rgba(242, 184, 75, 0.16)' : '#101a20',
-              color: '#f2b84b',
+              background: showSavedDrawer ? 'rgba(56, 189, 248, 0.16)' : '#101a20',
+              color: '#38bdf8',
               border: '1px solid #334155',
               borderRadius: '2px',
               fontSize: 12,
@@ -449,6 +479,37 @@ export default function CalculatorShareAndPresets({
           >
             Show QR Cheat-Card
           </button>
+
+          {!isSignedIn && (
+            <button
+              type="button"
+              data-testid="calculator-cloud-save-cta"
+              onClick={() =>
+                openQuickSignup({
+                  unlockKey: `tool-${resolvedToolSlug}`,
+                  eyebrow: 'Free Cloud Workspace',
+                  title: `Save Your ${resolvedToolName} Scenarios Free`,
+                  subtitle:
+                    summaryText ||
+                    'Create Your Free Smarter.Poker Account To Sync Saved Scenarios, Export CSVs & Train 107 GTO Games.',
+                  redirectPath: currentPath || resolvedToolPath,
+                  source: `calc-toolbar-${resolvedToolSlug}`,
+                })
+              }
+              style={{
+                padding: '7px 13px',
+                background: 'linear-gradient(180deg, #1f6feb 0%, #11449e 100%)',
+                color: '#ffffff',
+                border: '1px solid #5bc0ff',
+                borderRadius: 0,
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Save To Free Cloud Account
+            </button>
+          )}
         </div>
 
         <Link
@@ -458,7 +519,7 @@ export default function CalculatorShareAndPresets({
             background: '#101a20',
             border: '1px solid #334155',
             borderRadius: '2px',
-            color: '#f2b84b',
+            color: '#38bdf8',
             fontSize: 12,
             fontWeight: 700,
             textDecoration: 'none',
@@ -489,7 +550,7 @@ export default function CalculatorShareAndPresets({
               marginBottom: 10,
             }}
           >
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#f2b84b', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
               Pinned Favorite Spots ({savedSpots.length})
             </span>
             <div style={{ display: 'flex', gap: 8 }}>

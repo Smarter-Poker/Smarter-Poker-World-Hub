@@ -3,9 +3,9 @@
  * Smarter.Poker Hub
  * ═══════════════════════════════════════════════════════
  * Matches Poker Tours page layout: sidebar + map + 2-col card grid
- * Shows currently running + upcoming (≤60 days) series by default
+ * Shows currently running and upcoming series by default, soonest first
  */
-import React, { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue, memo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -13,6 +13,7 @@ import dynamic from 'next/dynamic';
 import FullScreenPageOverlay from '../../src/components/ui/FullScreenPageOverlay';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
@@ -21,6 +22,17 @@ import { resolveEntityCoordinates, haversineDistance } from '../../src/lib/geoUt
 import useSWR from 'swr';
 import PokerIdentityMark from '../../src/components/poker-near-me/PokerIdentityMark';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../src/components/poker-near-me/PokerNearMeConsole';
+import {
+    DEFAULT_SERIES_STATUS_FILTER,
+    SERIES_STATUS_FILTERS,
+    SERIES_STATUS_LABELS,
+    compareSeriesSoonestFirst,
+    localCalendarDay,
+    matchesSeriesStatusFilter,
+    seriesDirectoryToday,
+    seriesFilterIncludesPast,
+    seriesStatus,
+} from '../../src/lib/poker-near-me/seriesDirectory.mjs';
 
 /**
  * How many series get a full painted panel before the rest become an index.
@@ -32,6 +44,7 @@ import { buildSeriesDirectorySchema, serializePokerJsonLd } from '../../src/lib/
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hubPageSchema';
 import { normalizeJsonLdGraph } from '../../src/components/seo/SEOHead';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 
 const POKER_SERIES_FAQS = [
     {
@@ -54,16 +67,16 @@ const MapErrorBoundary = dynamic(() => import('../../src/components/poker-near-m
 
 // ─── Tour Colors ───
 const TOUR_COLORS = {
-    'WSOP':    { bg: 'linear-gradient(135deg, #c9a227, #8b6914)', text: '#000', border: '#c9a227', fill: '#c9a227' },
+    'WSOP':    { bg: 'linear-gradient(135deg, #38bdf8, #14638b)', text: '#000', border: '#38bdf8', fill: '#38bdf8' },
     'WPT':     { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626', fill: '#dc2626' },
-    'WSOPC':   { bg: 'linear-gradient(135deg, #c9a227, #8b6914)', text: '#000', border: '#c9a227', fill: '#c9a227' },
+    'WSOPC':   { bg: 'linear-gradient(135deg, #38bdf8, #14638b)', text: '#000', border: '#38bdf8', fill: '#38bdf8' },
     'MSPT':    { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6', fill: '#3b82f6' },
     'RGPS':    { bg: 'linear-gradient(135deg, #059669, #047857)', text: '#fff', border: '#10b981', fill: '#10b981' },
-    'PGT':     { bg: 'linear-gradient(135deg, #7c3aed, #5b21b6)', text: '#fff', border: '#8b5cf6', fill: '#8b5cf6' },
+    'PGT':     { bg: 'linear-gradient(135deg, #2f7fe0, #2184b6)', text: '#fff', border: '#4f9cff', fill: '#4f9cff' },
     'DSE':     { bg: 'linear-gradient(135deg, #0891b2, #0e7490)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'MPT':     { bg: 'linear-gradient(135deg, #4338ca, #312e81)', text: '#fff', border: '#818cf8', fill: '#818cf8' },
-    'LIPS':    { bg: 'linear-gradient(135deg, #be185d, #831843)', text: '#fff', border: '#ec4899', fill: '#ec4899' },
-    'VENETIAN':{ bg: 'linear-gradient(135deg, #854d0e, #713f12)', text: '#fff', border: '#d97706', fill: '#d97706' },
+    'LIPS':    { bg: 'linear-gradient(135deg, #1887be, #185f83)', text: '#fff', border: '#5aa9ff', fill: '#5aa9ff' },
+    'VENETIAN':{ bg: 'linear-gradient(135deg, #075985, #0c4a6e)', text: '#fff', border: '#38bdf8', fill: '#0284c7' },
     'default': { bg: 'linear-gradient(135deg, #374151, #1f2937)', text: '#fff', border: '#4b5563', fill: '#6b7280' }
 };
 
@@ -87,12 +100,12 @@ const TOUR_LOGO_MAP = {
 };
 
 const SERIES_TYPE_INFO = {
-    major:      { label: 'Major', color: '#c9a227' },
+    major:      { label: 'Major', color: '#38bdf8' },
     circuit:    { label: 'Circuit', color: '#3b82f6' },
-    high_roller:{ label: 'High Roller', color: '#8b5cf6' },
+    high_roller:{ label: 'High Roller', color: '#4f9cff' },
     regional:   { label: 'Regional', color: '#10b981' },
-    grassroots: { label: 'Grassroots', color: '#f59e0b' },
-    charity:    { label: 'Charity', color: '#ec4899' },
+    grassroots: { label: 'Grassroots', color: '#38bdf8' },
+    charity:    { label: 'Charity', color: '#5aa9ff' },
 };
 
 // ─── Helpers ───
@@ -202,38 +215,28 @@ function deriveVenueBadge(series, seriesName) {
 function deriveSeriesCategory(seriesName, city) {
     const n = ((seriesName || '') + ' ' + (city || '')).toLowerCase();
     if (/\b(card house|card room|cardroom|lounge|poker room|poker lounge|tcl\b|tch\b|lodge|hustler|bay 101|kings|lucky hearts|peppermill|bicycle|commerce|garden|rivers casino|harlow|foxhole|bestbet|parx|prime social|social poker|elite poker|live poker classic)\b/.test(n))
-        return { label: 'Card Room', color: '#8b5cf6' };
+        return { label: 'Card Room', color: '#4f9cff' };
     if (/\b(park|downs|kennel|track|meadow|racing|fairground)\b/.test(n))
-        return { label: 'Card Room', color: '#8b5cf6' };
+        return { label: 'Card Room', color: '#4f9cff' };
     if (/\b(charity|benefit|foundation)\b/.test(n))
-        return { label: 'Charity', color: '#ec4899' };
+        return { label: 'Charity', color: '#5aa9ff' };
     if (/\b(online|social club)\b/.test(n))
         return { label: 'Poker Club', color: '#06b6d4' };
     // Everything else is hosted by a casino
-    return { label: 'Casino', color: '#f59e0b' };
+    return { label: 'Casino', color: '#38bdf8' };
 }
 
-function isSeriesLive(start, end, now) {
-    if (!start || !now) return false;
-    const startMs = Date.parse(start + 'T00:00:00');
-    if (isNaN(startMs)) return false;
-    const s = new Date(startMs);
-    const endMs = end ? Date.parse(end + 'T23:59:59') : startMs;
-    const e = new Date(isNaN(endMs) ? startMs : endMs);
-    return now >= s && now <= e;
-}
-
-function isSeriesUpcoming(start, daysAhead = 60, browserNow) {
-    if (!start || !browserNow) return false;
-    const startMs = Date.parse(start + 'T00:00:00');
-    if (isNaN(startMs)) return false;
-    const now = new Date(browserNow);
-    now.setHours(0, 0, 0, 0);
-    const s = new Date(startMs);
-    const cutoff = new Date(now);
-    cutoff.setDate(cutoff.getDate() + daysAhead);
-    return s > now && s <= cutoff;
-}
+/**
+ * The colour each status label prints in. The label text itself comes from
+ * SERIES_STATUS_LABELS, so a finished series says "Completed" and never
+ * falls through to a label that reads as if it were still to come.
+ */
+const SERIES_STATUS_INK = {
+    live: { color: '#22c55e', fontWeight: 700 },
+    upcoming: { color: '#60a5fa', fontWeight: 700 },
+    completed: { color: '#9aa8b5', fontWeight: 600 },
+    undated: { color: '#9aa8b5', fontWeight: 600 },
+};
 
 // Geographic logic has been centralized to src/lib/geoUtils.js
 
@@ -252,7 +255,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     );
     const [loading, setLoading] = useState(initialSeries.length === 0);
     const [allVenues, setAllVenues] = useState([]);
-    const [lastSuccessfulSync, setLastSuccessfulSync] = useState(initialSeriesMeta?.generatedAt || null);
+    // When the series data was last read at its source, never the time this
+    // page happened to fetch it. No recorded time, no stamp.
+    const [lastSuccessfulSync, setLastSuccessfulSync] = useState(initialSeriesMeta?.lastUpdated || null);
     const refreshSeriesRef = useRef(() => {});
 
     // The shared poll/recovery hook now revalidates the canonical API resource.
@@ -269,7 +274,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     // ─── Filter State ───
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedTour, setSelectedTour] = useState('all');
-    const [selectedStatus, setSelectedStatus] = useState('all');
+    // The default view is what a reader can still go to: running and
+    // upcoming series. Finished ones appear only when a past filter is picked.
+    const [selectedStatus, setSelectedStatus] = useState(DEFAULT_SERIES_STATUS_FILTER);
     const [selectedState, setSelectedState] = useState('all');
     const [sortBy, setSortBy] = useState('date');
     const [dateRange, setDateRange] = useState('all'); // BUG FIX: default 'all' not '60d'
@@ -307,6 +314,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         const tour = safeString(router.query.tour);
         const distance = safeString(router.query.distance);
         const sort = safeString(router.query.sort);
+        const status = safeString(router.query.status);
 
         if (q) {
             setSearchQuery(q);
@@ -316,6 +324,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (tour) setSelectedTour(tour);
         if (distance && ['50','100','250','500','1000'].includes(distance)) setDistanceFilter(distance);
         if (sort) setSortBy(sort);
+        if (status && SERIES_STATUS_FILTERS.includes(status)) setSelectedStatus(status);
         setIsInitialized(true);
     }, [router.isReady, router.query, isInitialized]);
 
@@ -328,6 +337,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (selectedTour !== 'all') params.tour = selectedTour;
         if (distanceFilter !== 'all') params.distance = distanceFilter;
         if (sortBy !== 'date') params.sort = sortBy;
+        if (selectedStatus !== DEFAULT_SERIES_STATUS_FILTER) params.status = selectedStatus;
         
         // Use clean Next.js object syntax to avoid DOM URL serialization bugs
         router.replace(
@@ -335,7 +345,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
             undefined, 
             { shallow: true }
         );
-    }, [searchQuery, dateRange, selectedTour, distanceFilter, sortBy, isInitialized, router.isReady]);
+    }, [searchQuery, dateRange, selectedTour, distanceFilter, sortBy, selectedStatus, isInitialized, router.isReady]);
 
     // ─── Keyboard shortcut ─── (stable ref: no re-register on every searchQuery change)
     const searchQueryRef = useRef(searchQuery);
@@ -408,7 +418,12 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (!Array.isArray(data)) throw new Error('Series directory returned an invalid payload');
         return Array.isArray(payload) ? { data, total: data.length, meta: null } : payload;
     };
-    const { data: seriesPayload, error: swrError, isValidating, mutate: refreshSeries } = useSWR('/api/poker/series?limit=999', fetcher, {
+    // Current and upcoming series unless the reader asked for finished ones:
+    // the full catalog is 361 rows, 295 of them over.
+    const seriesKey = seriesFilterIncludesPast(selectedStatus)
+        ? '/api/poker/series?limit=999'
+        : '/api/poker/series?upcoming=true&limit=999';
+    const { data: seriesPayload, error: swrError, isValidating, mutate: refreshSeries } = useSWR(seriesKey, fetcher, {
         fallbackData: {
             success: true,
             data: initialSeries,
@@ -425,9 +440,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (Array.isArray(liveSeries)) {
             setAllSeries(liveSeries);
             setLoading(false);
-            if (!swrError) setLastSuccessfulSync(seriesPayload?.meta?.lastUpdated || seriesPayload?.meta?.generatedAt || new Date().toISOString());
+            if (!swrError) setLastSuccessfulSync(seriesPayload?.meta?.lastUpdated || null);
         }
-    }, [liveSeries, seriesPayload?.meta?.generatedAt, swrError]);
+    }, [liveSeries, seriesPayload?.meta?.lastUpdated, swrError]);
 
     const syncState = swrError
         ? (allSeries.length > 0 ? 'cached' : 'error')
@@ -511,6 +526,16 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         scheduleMidnightRefresh();
         return () => clearTimeout(timer);
     }, []);
+    // One calendar day for every label, filter, count and sort on the page.
+    // Before hydration it is the (America/Chicago) day the server snapshot was
+    // taken, so the server HTML and the first browser render agree; after it,
+    // the reader's own day, refreshed at their midnight.
+    const directoryToday = useMemo(
+        () => (browserNow
+            ? localCalendarDay(browserNow)
+            : seriesDirectoryToday(initialSeriesMeta?.generatedAt || new Date())),
+        [browserNow, initialSeriesMeta?.generatedAt],
+    );
     const dateRangeCutoff = useMemo(() => {
         if (dateRange === 'all' || !browserNow) return null;
         const now = new Date(browserNow);
@@ -552,15 +577,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         }
 
         // Status filter
-        if (selectedStatus !== 'all') {
-            result = result.filter(s => {
-                const live = isSeriesLive(s.start_date, s.end_date, browserNow);
-                const upcoming = !live && isSeriesUpcoming(s.start_date, 60, browserNow);
-                if (selectedStatus === 'live') return live;
-                if (selectedStatus === 'upcoming') return upcoming;
-                return true;
-            });
-        }
+        result = result.filter(s => matchesSeriesStatusFilter(s, selectedStatus, directoryToday));
 
         // Tour filter
         if (selectedTour !== 'all') {
@@ -610,7 +627,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         // Sort
         switch (sortBy) {
             case 'date':
-                result.sort((a, b) => (a.start_date || 'z').localeCompare(b.start_date || 'z'));
+                result.sort((a, b) => compareSeriesSoonestFirst(a, b, directoryToday));
                 break;
             case 'name':
                 result.sort((a, b) => cleanHtml(a.name || a.series_name || '').localeCompare(cleanHtml(b.name || b.series_name || '')));
@@ -636,10 +653,10 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         }
 
         return result;
-    }, [allSeries, selectedTour, selectedStatus, selectedState, deferredSearchQuery, sortBy, dateRangeCutoff, distanceFilter, userLocation, findVenueCoords, browserNow]);
+    }, [allSeries, selectedTour, selectedStatus, selectedState, deferredSearchQuery, sortBy, dateRangeCutoff, distanceFilter, userLocation, findVenueCoords, browserNow, directoryToday]);
 
     // ─── Stats ───
-    const liveCount = useMemo(() => browserNow ? filteredSeries.filter(s => isSeriesLive(s.start_date, s.end_date, browserNow)).length : null, [filteredSeries, browserNow]);
+    const liveCount = useMemo(() => directoryToday ? filteredSeries.filter(s => seriesStatus(s, directoryToday) === 'live').length : null, [filteredSeries, directoryToday]);
     const totalEvents = useMemo(() => filteredSeries.reduce((acc, s) => acc + (s.events_count || s.total_events || 0), 0), [filteredSeries]);
 
     // ─── Build map markers ───
@@ -663,7 +680,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
             renderLng += (shiftPattern[shiftIndex % shiftPattern.length] || 0);
             coordsOffsetMap[offsetKey]++;
 
-            const live = isSeriesLive(series.start_date, series.end_date, browserNow);
+            const live = seriesStatus(series, directoryToday) === 'live';
             const seriesName = cleanHtml(series.name || series.series_name || 'Poker Series');
             const rawTourString = String(series.tour || series.tour_code || series.short_name || series.series_name || series.name || '').toUpperCase();
             
@@ -711,7 +728,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         });
 
         return markers;
-    }, [filteredSeries, findVenueCoords, browserNow]);
+    }, [filteredSeries, findVenueCoords, directoryToday]);
 
     // ─── Active filter count ───
     // Bug #10 Fix: baseline is 'all' (matching initial state), not '60d'.
@@ -721,7 +738,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (searchQuery) count++;
         if (dateRange !== 'all') count++; // baseline is 'all', not '60d'
         if (selectedTour !== 'all') count++;
-        if (selectedStatus !== 'all') count++;
+        if (selectedStatus !== DEFAULT_SERIES_STATUS_FILTER) count++;
         if (selectedState !== 'all') count++;
         if (distanceFilter !== 'all') count++;
         return count;
@@ -759,7 +776,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         setSearchQuery('');
         setDateRange('all'); // matches useState default on line 252
         setSelectedTour('all');
-        setSelectedStatus('all');
+        setSelectedStatus(DEFAULT_SERIES_STATUS_FILTER);
         setSelectedState('all');
         setDistanceFilter('all');
         setSortBy('date');
@@ -823,8 +840,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 <main data-pnm-secondary-foundation="interaction-v1">
 
                 {/* ═══ PAGE TITLE ═══ */}
-                <div className="pnm-title-bar">
-                    <h1 className="pnm-title">POKER SERIES</h1>
+                <div className="pnm-title-bar pnm-sd-titlebar">
+                    <div className="smarterdesign"><PnmImageHeader route="series" /></div>
                     <p className="pnm-subtitle">
                         {filteredSeries.length} Series &bull; {liveCount == null ? 'Status Updating' : `${liveCount} Live Now`} &bull; {totalEvents} Events
                     </p>
@@ -837,7 +854,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 ref={searchInputRef}
                                 type="text"
                                 className="tours-search-bar-input outline-none focus:outline-none focus:ring-0"
-                                placeholder="Search Series, Venues, Cities, States... (Ctrl+K)"
+                                placeholder="Search Series, Venues Or Cities"
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
                                 onFocus={() => setSearchFocused(true)}
@@ -866,9 +883,11 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 <div className="pnm-top-filters">
                     <div className="pnm-top-filters-inner">
                         <select className="pnm-filter-select" value={selectedStatus} onChange={e => setSelectedStatus(e.target.value)} aria-label="Filter by status">
-                            <option value="all">Status: All</option>
+                            <option value="current">Status: Live And Upcoming</option>
                             <option value="live">Status: Live Now</option>
                             <option value="upcoming">Status: Upcoming</option>
+                            <option value="completed">Status: Completed</option>
+                            <option value="all">Status: All, Including Completed</option>
                         </select>
 
                         <select className="pnm-filter-select" value={selectedTour} onChange={e => setSelectedTour(e.target.value)} aria-label="Filter by tour">
@@ -935,7 +954,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             uniformColor="#ffffff"
                             clusterTourStops={true}
                             mapEyebrow="Series circuit map"
-                            mapTitle="Poker series destinations"
+                            mapTitle="Poker Series Destinations"
                             mapDetail={`${seriesVenuesForMap.length} series locations · select a marker for schedules`}
                             onOpenIframeModal={(url, title) => setIframeModal({ isOpen: true, url: safeHref(url), title })}
                         />
@@ -948,7 +967,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 <strong>{filteredSeries.length}</strong> {filteredSeries.length === 1 ? 'Series' : 'Series Found'}
                                 {liveCount > 0 && <span className="tours-stops-count"> &bull; {liveCount} Live Now</span>}
                                 {totalEvents > 0 && <span className="tours-stops-count"> &bull; {totalEvents} Events</span>}
-                                {searchQuery && <span className="tours-results-query"> &mdash; &ldquo;{searchQuery}&rdquo;</span>}
+                                {searchQuery && <span className="tours-results-query"> &bull; Matching &ldquo;{searchQuery}&rdquo;</span>}
                                 {dateRange !== 'all' && <span className="tours-results-query"> &bull; {{
                                     '7d': 'Next 7 Days', '14d': 'Next 2 Weeks', '30d': 'Next 30 Days',
                                     '60d': 'Next 2 Months', '90d': 'Next 3 Months', '6m': 'Next 6 Months', '1y': 'Next Year'
@@ -959,7 +978,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 <span className="pnm-source-state__signal" aria-hidden="true" />
                                 <span>{syncLabel}</span>
                                 {freshnessLabel && (
-                                    <time dateTime={lastSuccessfulSync}>Snapshot {freshnessLabel}</time>
+                                    <time dateTime={lastSuccessfulSync}>Data Updated {freshnessLabel}</time>
                                 )}
                                 <button type="button" onClick={() => refreshSeries()} disabled={isValidating}>
                                     {syncState === 'cached' || syncState === 'error' ? 'Retry' : isValidating ? 'Syncing…' : 'Refresh'}
@@ -989,7 +1008,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             <div className="tours-empty">
                                 <PokerNearMeConsoleIcon name="info" className="tours-glyph" />
                                 <h3>No Matching Series</h3>
-                                <p>No Series Match Your Current filters{searchQuery ? ` for "${searchQuery}"` : ''}{dateRange !== 'all' ? ` within ${{'7d':'7 days','14d':'2 weeks','30d':'30 days','60d':'2 months','90d':'3 months','6m':'6 months','1y':'1 year'}[dateRange]}` : ''}.</p>
+                                <p>No Series Match Your Current Filters{searchQuery ? ` for "${searchQuery}"` : ''}{dateRange !== 'all' ? ` within ${{'7d':'7 days','14d':'2 weeks','30d':'30 days','60d':'2 months','90d':'3 months','6m':'6 months','1y':'1 year'}[dateRange]}` : ''}.</p>
                                 <button className="tours-empty-reset" onClick={resetFilters}>
                                     Reset All Filters
                                 </button>
@@ -1003,8 +1022,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                     const colors = TOUR_COLORS[rawTourCode] || TOUR_COLORS.default;
                                     const seriesName = cleanHtml(series.name || series.series_name || 'Poker Series');
                                     const venueName = cleanHtml(series.venue || series.venue_name || '');
-                                    const live = isSeriesLive(series.start_date, series.end_date, browserNow);
-                                    const upcoming = !live && isSeriesUpcoming(series.start_date, 60, browserNow);
+                                    const status = seriesStatus(series, directoryToday);
                                     const seriesType = series.series_type || 'regional';
                                     // Only use SERIES_TYPE_INFO for non-regional known types
                                     const typeInfo = (seriesType !== 'regional' && SERIES_TYPE_INFO[seriesType])
@@ -1080,21 +1098,12 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                             <div className="tour-card-location-live">
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                                     <PokerNearMeConsoleIcon name="location" className="tour-card-glyph" />
-                                                    {live && (
-                                                        <span style={{ color: '#22c55e', fontWeight: 700, fontSize: 12, letterSpacing: '0.3px' }}>
-                                                            LIVE NOW
-                                                        </span>
-                                                    )}
-                                                    {upcoming && !live && (
-                                                        <span style={{ color: '#60a5fa', fontWeight: 700, fontSize: 12, letterSpacing: '0.3px' }}>
-                                                            UPCOMING
-                                                        </span>
-                                                    )}
-                                                    {!live && !upcoming && (
-                                                        <span style={{ color: '#9aa8b5', fontWeight: 600, fontSize: 12 }}>
-                                                            SCHEDULED
-                                                        </span>
-                                                    )}
+                                                    <span
+                                                        data-series-status={status}
+                                                        style={{ ...SERIES_STATUS_INK[status], fontSize: 12, letterSpacing: '0.3px' }}
+                                                    >
+                                                        {SERIES_STATUS_LABELS[status]}
+                                                    </span>
                                                 </div>
                                                 {venueName && <span className="tour-stop-venue">{venueName}</span>}
                                                 {location && <span className="tour-stop-location">{location}</span>}
@@ -1274,6 +1283,13 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             </section>
                         )}
 
+                        <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+                            <SmarterAccountUnlockGate
+                                variant="live-venue-intel"
+                                context="hub-poker-series"
+                                redirectPath="/hub/poker-series"
+                            />
+                        </div>
                         <FaqSection faqs={POKER_SERIES_FAQS} />
                         <HubPageSummary page="poker-series" />
                 </main>
@@ -1484,6 +1500,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     }
                     .tours-search-bar-input {
                         flex: 1;
+                        padding-left: 10px;
                         background: transparent;
                         border: none !important;
                         color: #e2e8f0;
@@ -1511,7 +1528,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         border-radius: 50%;
                         border: none;
                         background: rgba(255,255,255,0.08);
-                        color: rgba(148,163,184,0.6);
+                        color: #9fbacc;
                         display: flex;
                         align-items: center;
                         justify-content: center;
@@ -1599,7 +1616,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         border: 1.5px solid transparent;
                         cursor: pointer;
                         transition: all 0.2s;
-                        color: rgba(148,163,184,0.65);
+                        color: #9fbacc;
                         position: relative;
                         text-align: left;
                     }
@@ -1662,7 +1679,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         color: rgba(255,255,255,0.5);
                         margin-bottom: 4px;
                         padding: 0 2px;
-                        text-transform: uppercase;
                         letter-spacing: 0.5px;
                     }
                     .sidebar-select {
@@ -1740,7 +1756,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     }
                     .tours-results-count {
                         font-size: 14px;
-                        color: rgba(148,163,184,0.7);
+                        color: #9fbacc;
                     }
                     .tours-results-count strong {
                         color: #ffffff;
@@ -1756,7 +1772,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-size: 12px;
                         font-weight: 700;
                         letter-spacing: 0.035em;
-                        text-transform: uppercase;
                     }
                     .pnm-source-state__signal {
                         width: 7px;
@@ -1772,8 +1787,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     .pnm-source-state--cached .pnm-source-state__signal,
                     .pnm-source-state--error .pnm-source-state__signal,
                     .pnm-source-state--degraded .pnm-source-state__signal {
-                        background: #f4b942;
-                        box-shadow: 0 0 10px rgba(244, 185, 66, 0.62);
+                        background: #46b7f0;
+                        box-shadow: 0 0 10px rgba(70, 183, 240, 0.62);
                     }
                     .pnm-source-state time {
                         color: #aeb9c8;
@@ -1783,10 +1798,10 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     .pnm-source-state button {
                         min-height: 32px;
                         padding: 5px 10px;
-                        border: 1px solid rgba(244, 185, 66, 0.42);
+                        border: 1px solid rgba(70, 183, 240, 0.42);
                         border-radius: 5px;
-                        background: rgba(244, 185, 66, 0.08);
-                        color: #f6cf7b;
+                        background: rgba(70, 183, 240, 0.08);
+                        color: #7dccf4;
                         font: inherit;
                         cursor: pointer;
                     }
@@ -1887,7 +1902,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-weight: 700;
                         letter-spacing: 0.14em;
                         text-shadow: 0 0 6px rgba(49,168,255,0.55), 0 1px 2px rgba(0,0,0,0.85);
-                        text-transform: uppercase;
                     }
                     .series-more__list {
                         display: grid;
@@ -1925,7 +1939,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-weight: 600;
                         letter-spacing: 0.08em;
                         text-align: right;
-                        text-transform: uppercase;
                         white-space: nowrap;
                     }
                     a.series-more__link:active .series-more__name {
@@ -2019,7 +2032,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         text-shadow:
                             0 0 6px rgba(49,168,255,0.55),
                             0 1px 2px rgba(0,0,0,0.85);
-                        text-transform: uppercase;
                     }
                     .tour-code-badge[data-known='true'] span {
                         font-size: 14px;
@@ -2087,7 +2099,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-size: 12px;
                         font-weight: 700;
                         letter-spacing: 0.08em;
-                        text-transform: uppercase;
                     }
                     .tour-card-tags .tour-region-tag:first-child {
                         padding-left: 0;
@@ -2121,7 +2132,6 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         font-size: 12px;
                         font-weight: 700;
                         color: #9aa8b5;
-                        text-transform: uppercase;
                         letter-spacing: 0.5px;
                         margin-bottom: 8px;
                     }
@@ -2186,22 +2196,28 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         align-items: center;
                         justify-content: center;
                         padding: 0 18px;
-                        border: 0;
-                        border-radius: 0;
-                        background: transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center / 100% 100% no-repeat;
-                        box-shadow: none;
                         color: #e4e7ec;
                         font-size: 12px;
                         font-weight: 800;
                         letter-spacing: 0.1em;
                         text-decoration: none;
                         text-shadow: 0 1px 0 #050607, 0 2px 4px rgba(0,0,0,0.85);
-                        text-transform: uppercase;
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+                        background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box;
+                        border-radius: 0;
+                        box-shadow: none;
+                        color: #f2f7ff;
                     }
                     .tour-action-btn.primary {
-                        background-image: url('/images/pnm-console/painted-controls-v1/button-primary.png');
                         color: #f4f7fb;
                         text-shadow: 0 0 8px rgba(140,210,255,0.85), 0 2px 4px rgba(0,0,0,0.7);
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;
+                        background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box;
+                        border-radius: 0;
+                        box-shadow: none;
+                        color: #ffffff;
                     }
                     .tour-action-btn:active {
                         filter: brightness(1.2);
@@ -2314,7 +2330,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         inset: 0;
                         background:
                             radial-gradient(ellipse at 20% 20%, rgba(59, 130, 246, 0.12) 0%, transparent 50%),
-                            radial-gradient(ellipse at 80% 80%, rgba(139, 92, 246, 0.08) 0%, transparent 50%),
+                            radial-gradient(ellipse at 80% 80%, rgba(79,156,255, 0.08) 0%, transparent 50%),
                             radial-gradient(ellipse at 50% 50%, rgba(6, 182, 212, 0.06) 0%, transparent 60%),
                             linear-gradient(180deg, #020408 0%, #0a1628 30%, #0d1b2a 50%, #0a1628 70%, #020408 100%);
                         z-index: -2;
@@ -2472,6 +2488,7 @@ import {
     reconcileTournamentSeriesEvidence,
     toPokerSeriesRouteId,
 } from '../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import { latestSeriesDataTimestamp, orderSeriesSoonestFirst } from '../../src/lib/poker-near-me/seriesDirectory.mjs';
 
 
 // ─── Build-time safety valve ────────────────────────────────────────────────
@@ -2496,13 +2513,9 @@ function withBuildTimeout(promise, label) {
 }
 
 function buildSeriesPreview(rows, generatedAt) {
-    const today = generatedAt.slice(0, 10);
-    const priority = (series) => {
-        if (series.start_date && series.end_date && series.start_date <= today && series.end_date >= today) return 0;
-        if (series.start_date && series.start_date >= today) return 1;
-        if (!series.start_date) return 2;
-        return 3;
-    };
+    // The same order and the same calendar day the page itself uses, so the
+    // server HTML opens on what is running and starting soonest.
+    const today = seriesDirectoryToday(generatedAt);
     const compact = (series) => {
         const allowed = [
             'id', 'name', 'series_name', 'short_name', 'series_uid', 'tour', 'tour_code',
@@ -2515,13 +2528,7 @@ function buildSeriesPreview(rows, generatedAt) {
             .map((key) => [key, series[key]]));
     };
 
-    return [...rows]
-        .sort((a, b) => {
-            const rankDiff = priority(a) - priority(b);
-            if (rankDiff) return rankDiff;
-            if (priority(a) === 3) return (b.end_date || b.start_date || '').localeCompare(a.end_date || a.start_date || '');
-            return (a.start_date || '9999-12-31').localeCompare(b.start_date || '9999-12-31');
-        })
+    return orderSeriesSoonestFirst(rows, today)
         .slice(0, SSR_SERIES_PREVIEW_LIMIT)
         .map(compact);
 }
@@ -2567,8 +2574,8 @@ export async function getStaticProps() {
         // tournament_series uses 'name' (not 'series_name'), and lacks venue_id/logo_url/latitude/longitude/country
         // Each table gets its own column list to avoid "column does not exist" ISR errors.
         const evidenceColumns = 'data_quality, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id';
-        const psColumns = `id, series_name, start_date, end_date, city, state, logo_url, series_uid, is_suppressed, venue_id, created_at, updated_at, tour_code, main_event_buyin, total_guaranteed, events_count, is_featured, short_name, ${evidenceColumns}`;
-        const tsColumns = `id, name, start_date, end_date, venue, venue_name, city, state, series_uid, is_suppressed, tour_code, main_event_buyin, main_event_guaranteed, events_count, is_featured, short_name, ${evidenceColumns}`;
+        const psColumns = `id, series_name, start_date, end_date, city, state, logo_url, series_uid, is_suppressed, venue_id, created_at, updated_at, last_scraped, tour_code, main_event_buyin, total_guaranteed, events_count, is_featured, short_name, ${evidenceColumns}`;
+        const tsColumns = `id, name, start_date, end_date, venue, venue_name, city, state, series_uid, is_suppressed, tour_code, main_event_buyin, main_event_guaranteed, events_count, is_featured, short_name, last_scraped, ${evidenceColumns}`;
         const servableQualities = ['scraped_verified', 'scraped_inferred', 'manual_research'];
 
         const raced = await withBuildTimeout(Promise.all([
@@ -2632,6 +2639,7 @@ export async function getStaticProps() {
                 seriesIndex,
                 initialSeriesMeta: {
                     generatedAt,
+                    lastUpdated: latestSeriesDataTimestamp(allData),
                     previewCount: initialSeries.length,
                     totalCount: allData.length,
                     degraded: false,

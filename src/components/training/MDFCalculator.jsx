@@ -47,7 +47,7 @@ function MDFCalculator() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>MDF Calculator</h3>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
@@ -65,7 +65,7 @@ function MDFCalculator() {
 
         {/* Results */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 16 }}>
-          <div style={{ padding: 12, background: 'rgba(139,92,246,0.08)', borderRadius: 10, textAlign: 'center', border: '1px solid rgba(139,92,246,0.2)' }}>
+          <div style={{ padding: 12, background: 'rgba(96, 165, 250, 0.08)', borderRadius: 10, textAlign: 'center', border: '1px solid rgba(96, 165, 250, 0.2)' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>MDF</div>
             <div style={{ fontSize: 28, fontWeight: 900, color: '#86daff' }}>{calc.mdf}%</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>Must Defend</div>
@@ -85,7 +85,7 @@ function MDFCalculator() {
         {/* Visual bar */}
         <div style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', height: 24, borderRadius: 6, overflow: 'hidden' }}>
-            <div style={{ width: `${calc.mdf}%`, background: '#8b5cf6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: `${calc.mdf}%`, background: '#60a5fa', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>Defend {calc.mdf}%</span>
             </div>
             <div style={{ width: `${calc.foldPct}%`, background: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -95,7 +95,7 @@ function MDFCalculator() {
         </div>
 
         {/* Reference table */}
-        <div style={{ padding: 10, background: 'rgba(139,92,246,0.06)', borderRadius: 8, border: '1px solid rgba(139,92,246,0.12)' }}>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250, 0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>Quick Reference</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.4)', padding: 3 }}>Size</div>

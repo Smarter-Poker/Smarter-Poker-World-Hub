@@ -56,10 +56,10 @@ export default function RiverBluffCatcher() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: spot.color }}>{spot.spot}</div>
-          <div style={{ background: spot.decision === 'CALL' ? 'rgba(34,197,94,0.2)' : spot.decision === 'FOLD' ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.2)',
+          <div style={{ background: spot.decision === 'CALL' ? 'rgba(34,197,94,0.2)' : spot.decision === 'FOLD' ? 'rgba(239,68,68,0.2)' : 'rgba(56, 189, 248,0.2)',
             borderRadius: 6, padding: '3px 10px' }}>
             <span style={{ fontSize: 13, fontWeight: 800, color: spot.decision === 'CALL' ? '#22c55e' : spot.decision === 'FOLD' ? '#ef4444' : '#86daff' }}>{spot.decision}</span>
           </div>
@@ -67,7 +67,7 @@ export default function RiverBluffCatcher() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
           <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, textAlign: 'center', flex: 2 }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Board</div>
-            <div style={{ fontSize: 13, fontWeight: 700, fontFamily: 'monospace', color: '#e2e8f0' }}>{spot.board}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', color: '#e2e8f0' }}>{spot.board}</div>
           </div>
           <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, textAlign: 'center', flex: 1 }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Bet Size</div>
@@ -75,7 +75,7 @@ export default function RiverBluffCatcher() {
           </div>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{spot.reason}</p>
-        <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+        <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Decision Checklist</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.checklist}</div>
         </div>

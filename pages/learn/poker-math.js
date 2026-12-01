@@ -17,6 +17,8 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 
 const POKER_FORMULAS = [
   {
@@ -38,8 +40,8 @@ const POKER_FORMULAS = [
     shortcut: 'A 9-Out Flush Draw Holds ~35% Equity On The Flop (9 x 4 - 1) And 19.6% On The Turn (9 / 46). An 8-Out Open-Ended Straight Draw Holds ~31.5% On The Flop And 17.4% On The Turn.',
     workedExample:
       'You Hold As Ks On A Qs 7s 2d Flop (9 Remaining Spades Out Of 47 Unseen Cards). Using The Rule Of 4: 9 x 4 = 36% Approximate Equity (Exact Combinatoric Equity Is 34.97%). On The Turn With One Card Left: 9 x 2 = 18% (Exact Is 19.57%).',
-    toolHref: '/tools/out-to-equity-calculator',
-    toolLabel: 'Open Out-To-Equity Calculator',
+    toolHref: '/tools/outs-calculator',
+    toolLabel: 'Open Outs & Equity Calculator',
   },
   {
     id: 'expected-value-ev',
@@ -49,8 +51,8 @@ const POKER_FORMULAS = [
     shortcut: 'Whenever EV > $0.00, The Action Generates Long-Term Profit Regardless Of Single-Hand Variance.',
     workedExample:
       'Your Opponent Shoves $100 Into A $100 Pot On The River (Total Pot $200, Costs $100 To Call). You Estimate Your Bluff-Catcher Wins 40% Of The Time And Loses 60% Of The Time: EV = (0.40 x $200) - (0.60 x $100) = $80 - $60 = +$20.00 Per Call.',
-    toolHref: '/tools/ev-calculator',
-    toolLabel: 'Open EV Calculator',
+    toolHref: '/tools/pot-odds-calculator',
+    toolLabel: 'Open Pot Odds & EV Calculator',
   },
   {
     id: 'fold-equity-semi-bluff',
@@ -60,8 +62,8 @@ const POKER_FORMULAS = [
     shortcut: 'Combining 35% Fold Equity With 35% Draw Equity When Called Turns Almost Any Semi-Bluff Shove Into A Massive +EV Play.',
     workedExample:
       'There Is $90 In The Pot And You Shove $100 With A Flush Draw (35% Equity When Called). If Villain Folds 45% Of The Time: EV = (0.45 x $90) + 0.55 x [(0.35 x $290) - $100] = $40.50 + 0.55 x ($1.50) = +$41.33.',
-    toolHref: '/tools/fold-equity-calculator',
-    toolLabel: 'Open Fold Equity Calculator',
+    toolHref: '/tools/multi-street-ev-calculator',
+    toolLabel: 'Open Multi-Street EV Calculator',
   },
   {
     id: 'alpha-bluff-breakeven',
@@ -93,7 +95,7 @@ const POKER_FORMULAS = [
     shortcut: 'At 50% Pot Sizing: 25% Bluffs / 75% Value (1:3 Ratio). At 75% Pot Sizing: 30% Bluffs / 70% Value. At 100% Pot Sizing: 33.3% Bluffs / 66.7% Value (1:2 Ratio).',
     workedExample:
       'You Bet Full Pot ($100 Into $100) On The River With A Polarized Range. Because Villain Gets 2-To-1 Pot Odds (Needs 33.3% Equity), Your Betting Range Should Contain 1 Bluff Combination For Every 2 Value Combinations (33.3% Bluffs, 66.7% Value) To Make Villain Indifferent.',
-    toolHref: '/tools/ev-calculator',
+    toolHref: '/tools/bluff-catching-calculator',
     toolLabel: 'Test Polarized Ranges',
   },
   {
@@ -414,6 +416,23 @@ export default function PokerMathReferencePage() {
           </div>
         </section>
 
+        <SmarterConversionCta
+          eyebrow="Free Poker Math & GTO Drills"
+          title="Practice Pot Odds, MDF & ICM In 107 Free GTO Games"
+          description="Apply Every Poker Math Formula At Real Table Speed With Instant Solver Feedback, Free Equity Calculators, And Personal Bankroll Tracking."
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/hub/training&src=poker-math"
+          secondaryLabel="Open Pot Odds Calculator"
+          secondaryHref="/tools/pot-odds-calculator"
+        />
+        <SmarterAccountUnlockGate
+          variant="study-deck"
+          context="learn-poker-math"
+          title="Save Poker Math Formulas, Unlock Quizzes & Practice Live EV Spots Free"
+          redirectPath={canonicalPath}
+        />
+
+
         {/* FAQs */}
         <section aria-label="Frequently Asked Questions" style={styles.sectionPlate}>
           <h2 style={styles.h2}>Frequently Asked Questions On Poker Mathematics</h2>
@@ -452,8 +471,8 @@ export default function PokerMathReferencePage() {
 const styles = {
   page: {
     minHeight: '100vh',
-    backgroundColor: '#0a0f18',
-    color: '#e2e8f0',
+    backgroundColor: '#071321',
+    color: '#f2f7ff',
     fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
   },
   container: {
@@ -467,25 +486,25 @@ const styles = {
     flexWrap: 'wrap',
     gap: '8px',
     fontSize: '13px',
-    color: '#94a3b8',
+    color: '#bdd0e2',
     marginBottom: '20px',
   },
   crumbLink: {
-    color: '#00d4ff',
+    color: '#38bdf8',
     textDecoration: 'none',
     fontWeight: 600,
   },
   crumbSep: {
-    color: '#475569',
+    color: '#2b4663',
   },
   crumbCurrent: {
-    color: '#e2e8f0',
+    color: '#f2f7ff',
     fontWeight: 600,
   },
   heroPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '28px',
     marginBottom: '24px',
   },
@@ -497,12 +516,12 @@ const styles = {
   },
   cyanBadge: {
     backgroundColor: 'rgba(0, 212, 255, 0.12)',
-    border: '1px solid #00d4ff',
-    color: '#00d4ff',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
@@ -512,20 +531,20 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   h1: {
     fontSize: '31px',
     fontWeight: 800,
-    color: '#f8fafc',
+    color: '#f2f7ff',
     margin: '0 0 14px',
     lineHeight: 1.2,
   },
   lead: {
     fontSize: '15.5px',
     lineHeight: 1.65,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: '0 0 22px',
   },
   quickCrossLinks: {
@@ -534,37 +553,37 @@ const styles = {
     gap: '10px',
   },
   crossBtnCyan: {
-    backgroundColor: '#00d4ff',
-    color: '#0a0f18',
+    backgroundColor: '#38bdf8',
+    color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnEmerald: {
     backgroundColor: '#10b981',
-    color: '#0a0f18',
+    color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnOutline: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    color: '#e2e8f0',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    color: '#f2f7ff',
     fontWeight: 600,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   sectionPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '24px',
     marginBottom: '26px',
   },
@@ -579,7 +598,7 @@ const styles = {
   h2: {
     fontSize: '21px',
     fontWeight: 800,
-    color: '#f8fafc',
+    color: '#f2f7ff',
     margin: 0,
   },
   calcBadge: {
@@ -588,7 +607,7 @@ const styles = {
     color: '#10b981',
     border: '1px solid #10b981',
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
   },
   calcInputGrid: {
     display: 'grid',
@@ -604,14 +623,14 @@ const styles = {
   inputLabel: {
     fontSize: '12px',
     fontWeight: 700,
-    color: '#00d4ff',
+    color: '#38bdf8',
   },
   numInput: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '10px 12px',
-    color: '#f8fafc',
+    color: '#f2f7ff',
     fontSize: '15px',
     fontWeight: 700,
   },
@@ -621,22 +640,22 @@ const styles = {
     gap: '14px',
   },
   outputCard: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   outputLabel: {
     fontSize: '12px',
     fontWeight: 700,
-    color: '#94a3b8',
+    color: '#bdd0e2',
     textTransform: 'uppercase',
     marginBottom: '6px',
   },
   outputValueCyan: {
     fontSize: '23px',
     fontWeight: 800,
-    color: '#00d4ff',
+    color: '#38bdf8',
   },
   outputValueEmerald: {
     fontSize: '23px',
@@ -645,7 +664,7 @@ const styles = {
   },
   outputSub: {
     fontSize: '12px',
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     marginTop: '4px',
   },
   formulaGrid: {
@@ -654,9 +673,9 @@ const styles = {
     marginTop: '16px',
   },
   formulaCard: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '20px',
   },
   formulaTop: {
@@ -670,7 +689,7 @@ const styles = {
   formulaCat: {
     fontSize: '11px',
     fontWeight: 700,
-    color: '#00d4ff',
+    color: '#38bdf8',
     letterSpacing: '0.05em',
     textTransform: 'uppercase',
   },
@@ -681,20 +700,20 @@ const styles = {
     textDecoration: 'none',
     border: '1px solid #10b981',
     padding: '5px 12px',
-    borderRadius: '4px',
+    borderRadius: 0,
   },
   h3: {
     fontSize: '18px',
     fontWeight: 700,
-    color: '#f8fafc',
+    color: '#f2f7ff',
     margin: '0 0 10px',
   },
   equationBox: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #00d4ff',
-    borderRadius: '6px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #38bdf8',
+    borderRadius: 0,
     padding: '12px 14px',
-    color: '#00d4ff',
+    color: '#38bdf8',
     fontWeight: 700,
     fontSize: '14px',
     marginBottom: '12px',
@@ -709,7 +728,7 @@ const styles = {
   exampleText: {
     fontSize: '13.5px',
     lineHeight: 1.6,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: 0,
   },
   faqList: {
@@ -718,21 +737,21 @@ const styles = {
     marginTop: '14px',
   },
   faqItem: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   faqQ: {
     fontSize: '15.5px',
     fontWeight: 700,
-    color: '#00d4ff',
+    color: '#38bdf8',
     margin: '0 0 8px',
   },
   faqA: {
     fontSize: '14px',
     lineHeight: 1.6,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: 0,
   },
 };

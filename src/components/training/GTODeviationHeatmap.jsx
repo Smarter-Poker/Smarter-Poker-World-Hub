@@ -37,7 +37,7 @@ export default function GTODeviationHeatmap({ label, actualPct = 0, gtoPct = 0, 
         <div style={{
             background: 'rgba(15, 23, 42, 0.4)',
             border: '1px solid rgba(255,255,255,0.05)',
-            borderRadius: 12,
+            borderRadius: 0,
             padding: '16px 20px',
             marginBottom: 12,
             width: '100%'
@@ -51,7 +51,7 @@ export default function GTODeviationHeatmap({ label, actualPct = 0, gtoPct = 0, 
                 <div style={{ textAlign: 'right' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <span style={{ fontSize: 12, color: '#94a3b8' }}>GTO: <strong style={{ color: '#00d4ff' }}>{safeGto.toFixed(1)}%</strong></span>
-                        <span style={{ fontSize: 18, fontWeight: 800, color: '#fff', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>{safeActual.toFixed(1)}%</span>
+                        <span style={{ fontSize: 18, fontWeight: 800, color: '#fff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>{safeActual.toFixed(1)}%</span>
                     </div>
                 </div>
             </div>

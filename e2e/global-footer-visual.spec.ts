@@ -346,22 +346,42 @@ const EXPECTED_ROUTES = documentedTotal - arenaRoutesExcluded;
 test('Training header stays above scrolling content and keeps the mobile portrait square', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await visit(page, '/hub/training');
-  const header = page.locator('body > .approved-global-header');
+  const header = page.locator('#__next > .approved-global-header');
   await expect(header).toBeVisible();
   await expect(header).toHaveCSS('position', 'fixed');
-  await expect(header).toHaveCSS('background-color', 'rgb(7, 20, 31)');
+  await expect(header).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 
+  // Since the approved header (#3443, restated by #3466 on 2026-11-30) the
+  // profile control is a header button like the wallet and messages: it
+  // keeps the 44px vertical touch target every header button has, and the
+  // portrait is the circle inside it, not the button. The old 0px pinned the
+  // pre-#3443 header, whose profile element was the portrait itself.
   const profile = header.locator('.approved-global-header__profile');
-  await expect(profile).toHaveCSS('min-height', '0px');
-  const portrait = profile.locator('img');
+  await expect(profile).toHaveCSS('min-height', '44px');
+  const circle = profile.locator('.approved-global-header__avatar-slot');
+  await expect(circle).toHaveCSS('border-radius', '50%');
+  const portrait = circle.locator('img');
   await expect(portrait).toHaveCSS('object-fit', 'cover');
   await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  // The default avatar is 360x378, so this also proves the photo takes the
+  // circle's square and not its own natural ratio.
   const portraitBox = await portrait.boundingBox();
   expect(portraitBox).not.toBeNull();
   expect(Math.abs(portraitBox!.width - portraitBox!.height)).toBeLessThan(1);
+  const circleBox = await circle.boundingBox();
+  expect(circleBox).not.toBeNull();
+  expect(Math.abs(circleBox!.width - circleBox!.height)).toBeLessThan(1);
+  // Inside its 1px rim, the photo fills the circle exactly.
+  expect(Math.abs(portraitBox!.width - (circleBox!.width - 2))).toBeLessThan(1);
+  expect(Math.abs(portraitBox!.y - (circleBox!.y + 1))).toBeLessThan(1);
+  // The touch target holds the whole circle; enlarging it never distorts it.
   const profileBox = await profile.boundingBox();
   expect(profileBox).not.toBeNull();
-  expect(Math.abs(profileBox!.width - profileBox!.height)).toBeLessThan(1);
+  expect(profileBox!.height).toBeGreaterThanOrEqual(44);
+  expect(circleBox!.x).toBeGreaterThanOrEqual(profileBox!.x - 0.5);
+  expect(circleBox!.y).toBeGreaterThanOrEqual(profileBox!.y - 0.5);
+  expect(circleBox!.x + circleBox!.width).toBeLessThanOrEqual(profileBox!.x + profileBox!.width + 0.5);
+  expect(circleBox!.y + circleBox!.height).toBeLessThanOrEqual(profileBox!.y + profileBox!.height + 0.5);
 
   await page.evaluate(() => window.scrollTo(0, 400));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

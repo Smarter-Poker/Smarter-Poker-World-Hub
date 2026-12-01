@@ -44,7 +44,7 @@ export default function EVCalculatorGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         EV Calculator Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Calculate Expected Value For Any Decision.</p>
@@ -61,7 +61,7 @@ export default function EVCalculatorGuide() {
       </div>
 
       <motion.div key={exIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 24 }}>{ex.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: ex.color }}>{ex.scenario}</span>
@@ -69,18 +69,18 @@ export default function EVCalculatorGuide() {
         <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 8, padding: 8, marginBottom: 8 }}>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{ex.setup}</div>
         </div>
-        <div style={{ background: `${ex.color}08`, borderRadius: 8, padding: 8, marginBottom: 8, fontFamily: 'monospace' }}>
+        <div style={{ background: `${ex.color}08`, borderRadius: 8, padding: 8, marginBottom: 8, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Formula</div>
           <div style={{ fontSize: 12, color: ex.color }}>{ex.formula}</div>
         </div>
-        <div style={{ background: 'rgba(59,130,246,0.05)', borderRadius: 8, padding: 8, marginBottom: 8, fontFamily: 'monospace' }}>
+        <div style={{ background: 'rgba(59,130,246,0.05)', borderRadius: 8, padding: 8, marginBottom: 8, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Calculation</div>
           <div style={{ fontSize: 12, color: '#3b82f6' }}>{ex.calc}</div>
         </div>
         <div style={{ background: 'rgba(34,197,94,0.1)', borderRadius: 8, padding: 10, marginBottom: 8 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#22c55e' }}>{ex.result}</div>
         </div>
-        <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+        <div style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Lesson</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{ex.lesson}</div>
         </div>

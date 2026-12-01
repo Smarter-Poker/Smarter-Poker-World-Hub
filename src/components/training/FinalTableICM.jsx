@@ -65,7 +65,7 @@ function StackBar({ stack, maxStack, label, color, equity, isHero }) {
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
       <div style={{ width: 40, fontSize: 12, fontWeight: isHero ? 800 : 600, color: isHero ? '#86daff' : '#fff', textAlign: 'right' }}>{label}</div>
       <div style={{ flex: 1, height: 20, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
-        <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 4, border: isHero ? '1px solid #f59e0b' : 'none' }} />
+        <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 4, border: isHero ? '1px solid #38bdf8' : 'none' }} />
         <span style={{ position: 'absolute', left: 8, top: 2, fontSize: 12, fontWeight: 700, color: '#fff' }}>
           {(stack / 1000).toFixed(0)}K
         </span>
@@ -99,15 +99,15 @@ function FinalTableICM() {
     return heroEq > 0 ? (heroEq / chipEV) : 1;
   }, [equities, scenario, totalChips, totalPrizePool]);
 
-  const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#06b6d4'];
+  const colors = ['#3b82f6', '#10b981', '#38bdf8', '#ef4444', '#60a5fa', '#1d8fe0', '#14b8a6', '#38bdf8', '#6366f1', '#06b6d4'];
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Final Table ICM</h3>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(255,255,255,0.6)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={showEquity} onChange={e => setShowEquity(e.target.checked)} style={{ accentColor: '#f97316' }} />
+            <input type="checkbox" checked={showEquity} onChange={e => setShowEquity(e.target.checked)} style={{ accentColor: '#38bdf8' }} />
             Show $EV
           </label>
         </div>
@@ -117,14 +117,14 @@ function FinalTableICM() {
           {SCENARIOS.map(s => (
             <button key={s.id} onClick={() => setSelectedId(s.id)} style={{
               padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedId === s.id ? '#f97316' : 'rgba(255,255,255,0.06)',
+              background: selectedId === s.id ? '#38bdf8' : 'rgba(255,255,255,0.06)',
               color: selectedId === s.id ? '#000' : 'rgba(255,255,255,0.7)', border: 'none',
             }}>{s.name}</button>
           ))}
         </div>
 
         {/* Description */}
-        <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 12, padding: 10, background: 'rgba(249,115,22,0.06)', borderRadius: 6, border: '1px solid rgba(249,115,22,0.1)' }}>
+        <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 12, padding: 10, background: 'rgba(56, 189, 248, 0.06)', borderRadius: 6, border: '1px solid rgba(56, 189, 248, 0.1)' }}>
           {scenario.description} - Blinds: {scenario.blinds}
         </div>
 

@@ -465,7 +465,8 @@ test('every public tournament reader applies the shared text decoder', () => {
   assert.match(dailyApi, /scheduleResult\.readErrorCount > 0/);
   assert.match(dailyApi, /res\.status\(503\)/);
   assert.match(dailyApi, /event_date\.is\.null,event_date\.eq\.1970-01-01/);
-  assert.match(dailyApi, /projectDailyTournamentDate\(row, targetDateStr\)/);
+  // 2026-11-29: templates are projected per venue date in dailyTournamentServing.mjs.
+  assert.match(dailyApi, /qualifyDailyTournamentRows\(textSafeRows, \{/);
   assert.match(dailyApi, /formatStoredTournamentStartTime\(hg\.start_time\)/);
   assert.doesNotMatch(dailyApi, /hg\.start_time\s*\|\|\s*['"]7:00 PM['"]/);
   assert.match(calendarApi, /const tName = decodeScrapedTournamentText\(t\.tournament_name\)/);

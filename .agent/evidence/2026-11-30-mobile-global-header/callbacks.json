@@ -1,0 +1,34 @@
+[
+  {
+    "label": "Open Menu",
+    "result": "Menu: 1"
+  },
+  {
+    "label": "Go Back",
+    "result": "Back: 2"
+  },
+  {
+    "label": "Go To The Hub",
+    "result": "Hub: 3"
+  },
+  {
+    "label": "My Profile",
+    "result": "Profile: 4"
+  },
+  {
+    "label": "Diamond Wallet",
+    "result": "Wallet: 5"
+  },
+  {
+    "label": "VIP Membership Active",
+    "result": "VIP: 6"
+  },
+  {
+    "label": "Messages",
+    "result": "Messages: 7"
+  },
+  {
+    "label": "Notifications",
+    "result": "Notifications: 8"
+  }
+]

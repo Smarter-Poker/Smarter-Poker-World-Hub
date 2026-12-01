@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { ArrowLeft, Atom, DollarSign, Rocket, Trophy, Brain, Search, X, SlidersHorizontal, Star } from 'lucide-react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -10,11 +11,18 @@ import TrainingFavoritesNotice from '../../../../src/components/training/lobby/T
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import PageTransition from '../../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
-import TrainingGameArt from '../../../../src/components/training/TrainingGameArt';
+import TrainingImageHeader from '../../../../src/components/training/TrainingImageHeader';
 import TrainingLobbyResults from '../../../../src/components/training/lobby/TrainingLobbyResults';
-import TrainingFiltersSheet from '../../../../src/components/training/lobby/TrainingFiltersSheet';
+const TrainingFiltersSheet = dynamic(
+  () => import('../../../../src/components/training/lobby/TrainingFiltersSheet'),
+  { ssr: false }
+);
 import TrainingSortBar from '../../../../src/components/training/lobby/TrainingSortBar';
-import TrainingGamePreviewSheet from '../../../../src/components/training/lobby/TrainingGamePreviewSheet';
+const TrainingGamePreviewSheet = dynamic(
+  () => import('../../../../src/components/training/lobby/TrainingGamePreviewSheet'),
+  { ssr: false }
+);
+import lobbyStyles from '../../../../src/components/training/lobby/TrainingLobby.module.css';
 import { resolvePresetForGame, VARIANT_METADATA } from '../../../../src/lib/training/trainingPresets.mjs';
 import {
   DEFAULT_LOBBY_FILTERS,
@@ -22,6 +30,7 @@ import {
   countAdvancedFilters,
   filterAndSortTrainingGames,
 } from '../../../../src/lib/training/trainingLobbyFilter.mjs';
+import { getGameAnswerSource } from '../../../../src/lib/training/gameAnswerSourceRegistry.mjs';
 
 const CATEGORY_META = {
   MTT: {
@@ -70,6 +79,7 @@ export default function CategoryPage() {
     useTrainingFavorites(authUser, initializing);
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
   const [categoryFilters, setCategoryFilters] = useState(DEFAULT_LOBBY_FILTERS);
+  const [viewMode, setViewMode] = useState('grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const { query, favoritesOnly, variant } = categoryFilters;
   const advancedCount = countAdvancedFilters(categoryFilters);
@@ -101,12 +111,12 @@ export default function CategoryPage() {
       metaMap,
       favoriteIds,
       getProgress: (id) => getGameProgress?.(id)?.completionPercent ?? 0,
+      getAnswerSource: (id) => getGameAnswerSource(id).id,
     })
   ), [games, categoryFilters, metaMap, favoriteIds, getGameProgress]);
 
   if (!router.isReady) return pageHead;
 
-  const heroArtId = games[0]?.id || 'quiz-gauntlet';
   const featuredGame = games[0] || null;
   const featuredPreset = featuredGame ? resolvePresetForGame(featuredGame) : null;
 
@@ -124,7 +134,6 @@ export default function CategoryPage() {
     );
   }
 
-  const Icon = category.Icon;
   const playGame = (game, overrides = variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
     : null) => {
@@ -152,61 +161,52 @@ export default function CategoryPage() {
       <div className="sp-training-category" style={{ '--category-accent': 'var(--sd-ice)' }}>
         <UniversalHeader pageDepth={2} />
 
-        <main className="sp-arena-lobby-shell">
-          <section className="sp-arena-masthead sp-category-hero sd-masthead">
-            <div className="sp-category-hero-art" aria-hidden="true">
-              <TrainingGameArt
-                gameId={heroArtId}
-                sizes="(max-width: 700px) 100vw, 1000px"
-                loading="eager"
-              />
-            </div>
-            <div className="sp-category-hero-shade" aria-hidden="true" />
-
-            <div className="sp-cat-topbar">
+        <main className={`sp-arena-lobby-shell ${lobbyStyles.shell}`}>
+          <div className="sp-training-head">
+            <div className="sd-back-row">
               <button
-                className="sd-button sp-cat-back-btn"
+                className={`sd-button sp-cat-back-btn ${lobbyStyles.chromeButton}`}
                 type="button"
                 onClick={() => router.push('/hub/training')}
               >
-                <ArrowLeft size={15} aria-hidden="true" />
+                <ArrowLeft size={16} aria-hidden="true" />
                 <span>All Training Games</span>
               </button>
-              <span className="sp-arena-deck__count sp-num">{games.length} Games</span>
             </div>
+            <TrainingImageHeader slug={`training-category-${String(categoryId).toLowerCase()}`} title={category.title} help={category.description}>
+              <p className="sp-head-note"><strong className="sp-num">{games.length}</strong> Games</p>
+            </TrainingImageHeader>
+          </div>
 
-            <div className="sp-cat-banner">
-              <div className="sp-cat-banner__copy">
-                <div className="sp-cat-banner__title-row">
-                  <Icon size={18} aria-hidden="true" />
-                  <h1>{category.title}</h1>
-                </div>
-                <p>{category.description}</p>
+          {featuredGame && (
+            <section
+              className="sp-category-hero-launch sp-arena-quickbar sp-cat-quickbar"
+              data-category-preset-summary="true"
+              data-category-hero-launch={featuredGame.id}
+              onClick={(event) => {
+                if (event.target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
+                playGame(featuredGame);
+              }}
+            >
+              <div className="sp-arena-quickbar__copy">
+                <span className="sp-arena-quickbar__tag">Top Drill</span>
+                <span className="sp-arena-quickbar__text">
+                  {featuredGame.name} · {featuredPreset?.summary || 'Preset Ready'}
+                </span>
               </div>
-            </div>
+              <button
+                type="button"
+                data-category-quick-start="true"
+                className={`sp-arena-quickbar__cta sd-button sd-primary ${lobbyStyles.chromeButton} ${lobbyStyles.primaryButton}`}
+                onClick={() => playGame(featuredGame)}
+              >
+                Play Now
+              </button>
+            </section>
+          )}
 
-            {featuredGame && (
-              <div className="sp-arena-quickbar sp-cat-quickbar" data-category-preset-summary="true">
-                <div className="sp-arena-quickbar__copy">
-                  <span className="sp-arena-quickbar__tag">Top Drill</span>
-                  <span className="sp-arena-quickbar__text">
-                    {featuredGame.name} · {featuredPreset?.summary || 'Preset Ready'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  data-category-quick-start="true"
-                  className="sp-arena-quickbar__cta sd-button sd-primary"
-                  onClick={() => playGame(featuredGame)}
-                >
-                  Play Now
-                </button>
-              </div>
-            )}
-          </section>
-
-          <section className="sp-arena-lobby-section" aria-labelledby="category-library-title">
-            <div className="sp-arena-deck" ref={controlsRef}>
+          <section className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="category-library-title">
+            <div className={`sp-arena-deck ${lobbyStyles.controls}`} ref={controlsRef}>
               <div className="sp-arena-deck__heading-row">
                 <h2 id="category-library-title" className="sp-arena-deck__heading">
                   Choose A Game
@@ -216,9 +216,9 @@ export default function CategoryPage() {
                 </span>
               </div>
 
-              <div className="sp-toolbar sp-arena-search-row">
-                <label className="sp-search sp-arena-search">
-                  <Search size={16} aria-hidden="true" />
+              <div className={lobbyStyles.searchRow}>
+                <label className={lobbyStyles.searchWell}>
+                  <Search size={18} aria-hidden="true" />
                   <input
                     ref={searchRef}
                     type="search"
@@ -230,25 +230,54 @@ export default function CategoryPage() {
                   {query && (
                     <button
                       type="button"
-                      className="sp-arena-search__clear"
+                      className={lobbyStyles.clearSearch}
                       aria-label="Clear Search"
                       onClick={() => updateFilters({ query: '' })}
                     >
-                      <X size={15} aria-hidden="true" />
+                      <X size={16} aria-hidden="true" />
                     </button>
                   )}
                 </label>
-                <button type="button" className="sp-arena-pill sd-button" aria-label="Favorite Games" aria-pressed={favoritesOnly} onClick={() => updateFilters({ favoritesOnly: !favoritesOnly })}>
-                  <Star size={16} aria-hidden="true" fill={favoritesOnly ? 'currentColor' : 'none'} />
-                </button>
-                <button type="button" className="sp-arena-pill sd-button" aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
-                  <SlidersHorizontal size={16} aria-hidden="true" /> Filters{advancedCount > 0 ? ` (${advancedCount})` : ''}
-                </button>
+                <div className="sp-cat-filter-actions">
+                  <button
+                    type="button"
+                    className={`sp-arena-pill sd-button ${lobbyStyles.chromeButton} ${lobbyStyles.iconButton}`}
+                    aria-label="Favorite Games"
+                    aria-pressed={favoritesOnly}
+                    onClick={() => updateFilters({ favoritesOnly: !favoritesOnly })}
+                  >
+                    <Star size={18} aria-hidden="true" fill={favoritesOnly ? 'currentColor' : 'none'} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`sp-arena-pill sd-button ${lobbyStyles.chromeButton} ${lobbyStyles.filtersButton}`}
+                    aria-haspopup="dialog"
+                    onClick={() => setFiltersOpen(true)}
+                  >
+                    <SlidersHorizontal size={18} aria-hidden="true" /> Filters{advancedCount > 0 ? ` (${advancedCount})` : ''}
+                  </button>
+                </div>
               </div>
             </div>
 
             <TrainingSortBar
               filters={categoryFilters}
+              filteredCount={favoritesOnly && favoritesUnavailable ? null : items.length}
+              totalCount={games.length}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              fiveMinuteLeakFix={featuredGame ? {
+                game: featuredGame,
+                basis: 'daily-warmup',
+                title: `10-Hand Warmup: ${featuredGame.name}`,
+                overrides: {
+                  ...(variant !== 'ALL' && featuredGame.category !== 'PSYCHOLOGY'
+                    ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
+                    : {}),
+                  questionsCount: 10,
+                },
+              } : null}
+              onPlayGame={playGame}
               onSortChange={(sortKey, sortDir) => updateFilters({ sortKey, sortDir })}
               onToggleFavorites={() => updateFilters({ favoritesOnly: !favoritesOnly })}
               onOpenFilters={() => setFiltersOpen(true)}
@@ -268,7 +297,9 @@ export default function CategoryPage() {
             {favoritesOnly && favoritesUnavailable ? null : items.length > 0 ? (
               <TrainingLobbyResults
                 key={JSON.stringify([categoryId, categoryFilters])}
-                sections={[{ id: categoryId, items }]}
+                sections={[{ id: categoryId, label: category.title, items }]}
+                filters={{ ...categoryFilters, category: categoryId }}
+                viewMode={viewMode}
                 onStart={playGame}
                 favoritesUnavailable={favoritesUnavailable}
                 onToggleFavorite={toggleFavorite}
@@ -282,7 +313,7 @@ export default function CategoryPage() {
                   : `No ${category.title} Drills Match Your Filter.`}</p>
                 <button
                   type="button"
-                  className="sd-button"
+                  className={`sd-button ${lobbyStyles.chromeButton}`}
                   onClick={resetFilters}
                 >
                   Reset Filters
@@ -318,31 +349,18 @@ export default function CategoryPage() {
           color: #f2f7ff;
           background: #040d18;
         }
-        .sp-category-hero {
-          position: relative;
-          overflow: hidden;
-        }
-        .sp-category-hero-art { position: absolute; inset: 0; overflow: hidden; }
-        .sp-category-hero-art :global(picture),
-        .sp-category-hero-art :global(img) { display: block; width: 100%; height: 100%; }
-        .sp-category-hero-art :global(img) { object-fit: cover; object-position: center; filter: saturate(1.02) contrast(1.08) brightness(0.45); }
-        .sp-category-hero-shade {
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(180deg, rgba(4, 13, 24, 0.72) 0%, rgba(4, 13, 24, 0.92) 100%);
-          pointer-events: none;
-        }
-        .sp-cat-topbar,
-        .sp-cat-banner,
-        .sp-cat-quickbar {
-          position: relative;
-          z-index: 2;
-        }
-        .sp-cat-topbar {
-          display: flex;
+        .sp-cat-filter-actions {
+          display: inline-flex;
           align-items: center;
-          justify-content: space-between;
-          gap: 10px;
+          gap: 8px;
+          flex-shrink: 0;
+        }
+        .sp-cat-quickbar {
+          margin-top: 10px;
+          cursor: pointer;
+        }
+        .sp-cat-quickbar__text {
+          min-width: 0;
         }
         .sp-cat-back-btn {
           display: inline-flex;
@@ -352,36 +370,6 @@ export default function CategoryPage() {
           padding: 0 12px;
           font-size: 13px;
           font-weight: 800;
-          text-transform: uppercase;
-        }
-        .sp-cat-banner {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-        .sp-cat-banner__copy {
-          min-width: 0;
-          flex: 1;
-        }
-        .sp-cat-banner__title-row {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          color: #86daff;
-        }
-        .sp-cat-banner__title-row h1 {
-          margin: 0;
-          font-family: var(--font-orbitron, 'Orbitron'), var(--font-rajdhani, sans-serif);
-          font-size: clamp(20px, 4.5vw, 28px);
-          font-weight: 800;
-          color: #f2f7ff;
-          text-transform: uppercase;
-        }
-        .sp-cat-banner__copy p {
-          margin: 4px 0 0;
-          font-size: 13px;
-          line-height: 1.4;
-          color: #bdd0e2;
         }
         .sp-category-missing {
           min-height: calc(100dvh - 60px);

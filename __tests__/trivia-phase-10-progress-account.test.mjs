@@ -209,7 +209,7 @@ test('every native settings toggle has a unique accessible name', () => {
   const labels = [...source.matchAll(/<NativeToggle\s+id="[^"]+"\s+label="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(labels, [
     'Timer Visibility',
-    'Question Hints',
+    'Auto-Advance On Correct',
     'Sound Effects',
     'Haptic Vibration',
     'Screen Shake',

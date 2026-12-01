@@ -14,7 +14,7 @@
  *  4. Fresh V3 solo starts feed the 60-day no-repeat window via `recordQuestionsSeen`
  *     (matching legacy `session-start.js`).
  *  5. `submitV3` (`session-submit.js`) includes `servedTotal` parity with legacy settlement.
- *  6. `.env.example` documents `TRIVIA_P3_SOLO_ENGINE_V3`, `TRIVIA_FREE_LEGACY_FALLBACK_ENABLED`,
+ *  6. `.env.example` documents `TRIVIA_P3_SOLO_ENGINE_V3` (the retired `TRIVIA_FREE_LEGACY_FALLBACK_ENABLED` is gone),
  *     and `TRIVIA_P3_SHADOW_SELECTOR` with fail-closed defaults.
  */
 import assert from 'node:assert/strict';
@@ -141,6 +141,7 @@ test('submitV3 returns servedTotal for response parity with legacy settlement', 
 test('.env.example documents Phase 3 solo release controls with fail-closed defaults', () => {
     const envExample = read('.env.example');
     assert.match(envExample, /^TRIVIA_P3_SOLO_ENGINE_V3=false$/m);
-    assert.match(envExample, /^TRIVIA_FREE_LEGACY_FALLBACK_ENABLED=false$/m);
+    // The relaxed free-mode pool and its flag were removed on 2026-11-30.
+    assert.doesNotMatch(envExample, /TRIVIA_FREE_LEGACY_FALLBACK_ENABLED/);
     assert.match(envExample, /^TRIVIA_P3_SHADOW_SELECTOR=true$/m);
 });

@@ -14,6 +14,7 @@ import * as wireCatalog from '../../../src/lib/newsletter/weeklyWireCatalog.mjs'
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaLobby from '../../../src/components/trivia/TriviaLobby';
+import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMasteryBar';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
 import { getTriviaPreferences, updateTriviaPreferences } from '../../../src/services/triviaPreferences';
@@ -29,6 +30,7 @@ import {
     resolveTriviaModeAvailability,
 } from '../../../src/config/triviaModeRegistry.mjs';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
 import {
     createTriviaLobbyAccountRequestGuard,
@@ -263,7 +265,6 @@ export default function TriviaHubPage({ modeAvailability }) {
     const [preferences, setPreferences] = useState({
         soundEffects: true,
         timerEnabled: true,
-        hintsEnabled: false,
     });
 
     useEffect(() => {
@@ -302,11 +303,8 @@ export default function TriviaHubPage({ modeAvailability }) {
     const menuConfig = getMenuConfig('trivia', user, {
         ...preferences,
         timerEnabled: preferences.timerEnabled,
-        hintsEnabled: preferences.hintsEnabled,
     }, {
         setSoundEffects: (val) => updatePreference('soundEffects', val),
-        setShowHints: (val) => updatePreference('hintsEnabled', val),
-        setHintsEnabled: (val) => updatePreference('hintsEnabled', val),
         setTimerEnabled: (val) => updatePreference('timerEnabled', val),
     });
 
@@ -449,9 +447,10 @@ export default function TriviaHubPage({ modeAvailability }) {
         <PageTransition>
             <SEOHead
                 title="Poker Trivia - Test Your Knowledge"
-                description="Put Your Poker Knowledge To The Test With Multiple Game Modes: Endless, Survival, Time Attack, Mixed, PvP, And Tournaments."
+                description="Explore 12 Poker Trivia Games, Starting With 1v1 Battle And Daily Tournament. Play Free Daily Trivia, Strategy Challenges, Poker History, And More."
                 canonical="/hub/trivia"
             />
+            <HubPageSummarySchema page="trivia" />
 
             <div className={`${styles.page} smarterdesign`} style={{ background: 'var(--tc-black, #040d18)' }}>
                 <UniversalHeader
@@ -487,13 +486,11 @@ export default function TriviaHubPage({ modeAvailability }) {
                         playerDataStatus={playerDataStatus}
                         onRetryPlayerData={() => loadUserData({ force: true })}
                         onDiamondsChange={(delta) => setUserDiamonds(prev => prev + delta)}
+                        helpSummary={<HubPageSummary page="trivia" />}
                     />
+                    <TriviaLobbyMasteryBar userId={userId} authLoading={authLoading} />
                 </main>
             </div>
-
-            {/* Server rendered: measured on production this page returned
-                only chrome to a crawler (AEO phase 3, 2026-09-17). */}
-            <HubPageSummary page="trivia" />
         </PageTransition>
     );
 }

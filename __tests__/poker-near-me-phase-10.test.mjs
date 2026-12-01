@@ -41,7 +41,10 @@ test('directory view uses an explicit projection and excludes retired aliases', 
   assert.equal(result.data[0].location_quality.mappable, true);
   assert.ok(!VENUE_DIRECTORY_FIELDS.includes('*'));
   assert.ok(calls.some((call) => call[0] === 'is' && call[1] === 'canonical_venue_id' && call[2] === null));
-  assert.ok(calls.some((call) => call[0] === 'neq' && call[1] === 'id' && call[2] === 3109));
+  // The exclusion list is empty since 2026-11-30 (3109 is the real Grand
+  // Victoria); unverified self-registrations are left out instead.
+  assert.equal(calls.some((call) => call[0] === 'neq' && call[1] === 'id'), false);
+  assert.ok(calls.some((call) => call[0] === 'or' && /source\.neq\.self_registration/.test(call[1])));
   assert.ok(calls.some((call) => call[0] === 'range' && call[1] === 0 && call[2] === 23));
 });
 

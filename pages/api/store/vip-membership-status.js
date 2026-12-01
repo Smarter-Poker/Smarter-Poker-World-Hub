@@ -13,6 +13,9 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipIntroOfferPublicTerms } from '../../../src/lib/store/vipIntroOffer.mjs';
 import { resolveVipIntroOffer } from '../../../src/lib/store/vipIntroEligibility';
+import { VIP_COMEBACK_OFFER } from '../../../src/lib/store/vipComebackOffer.mjs';
+import { resolveVipComebackOffer } from '../../../src/lib/store/vipComebackEligibility';
+import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOffer';
 
 let _supabase = null;
 function getSupabase() {
@@ -58,7 +61,7 @@ export default async function handler(req, res) {
     const [profileResult, subscriptionResult] = await Promise.all([
       getSupabase()
         .from('profiles')
-        .select('is_vip, vip_tier, vip_expires_at')
+        .select('is_vip, vip_tier, vip_expires_at, phone_verified, created_at')
         .eq('id', user.id)
         .maybeSingle(),
       getSupabase()
@@ -100,18 +103,49 @@ export default async function handler(req, res) {
     const introDecision = isLifetime
       ? { eligible: false, reason: 'lifetime' }
       : await resolveVipIntroOffer(getSupabase(), user);
+    /* The comeback price for a lapsed Card member, from the same decision
+       Checkout charges from (resolveVipComebackOffer). Never alongside the $1
+       month: it is only decided once that offer is ruled out, exactly as
+       Checkout decides it. `eligible` null is unknown (show the regular
+       price). Additive field; no existing display reads it. */
+    const comebackDecision = isLifetime
+      ? { eligible: false, reason: 'lifetime' }
+      : introDecision.eligible === true
+        ? { eligible: false, reason: 'first_month_offer' }
+        : introDecision.eligible === null
+          ? { eligible: null, reason: 'eligibility_unknown' }
+          : await resolveVipComebackOffer(getSupabase(), user);
     const checkoutOpensAt =
       !isLifetime && !isCardSubscription && entitlementIsActive(profile)
         ? profile.vip_expires_at
         : null;
 
+    /* The phone verification welcome offer (free VIP month + welcome
+       diamonds), shown BEFORE any VIP or Diamond prompt to an account that
+       has not claimed it (Dan, 2026-11-27). Mirrors what verify-otp pays.
+       Fails closed: unknown is `eligible: false`, so the existing prompt
+       shows and nothing stands in front of a purchase. Additive field. */
+    let phoneOffer;
+    try {
+      phoneOffer = await resolvePhoneWelcomeOffer(getSupabase(), user, profile);
+    } catch (_phoneOfferError) {
+      phoneOffer = { eligible: false, reason: 'unknown' };
+    }
+
     return res.status(200).json({
       success: true,
+      phoneOffer,
       introOffer: {
         ...vipIntroOfferPublicTerms(),
         eligible: introDecision.eligible,
         reason: introDecision.reason,
         checkoutOpensAt,
+      },
+      comebackOffer: {
+        eligible: comebackDecision.eligible,
+        firstPeriodCents: VIP_COMEBACK_OFFER.firstPeriodCents,
+        regularCents: VIP_COMEBACK_OFFER.regularCents,
+        reason: comebackDecision.reason,
       },
       membership: {
         isVip: entitlementIsActive(profile),

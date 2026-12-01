@@ -175,10 +175,12 @@ test('TriviaGame, StrategyTrivia, TimeAttackGame mount TriviaNetworkBanner with 
         assert.match(src, /<TriviaNetworkBanner\b/, `${name} must render <TriviaNetworkBanner`);
         assert.match(src, /onReconnect=/, `${name} must wire onReconnect idempotent retry`);
         assert.match(src, /answerLockRef/, `${name} must preserve answerLockRef double-tap safety`);
-        assert.match(src, /triggerTriviaHaptic\('tap'\)/, `${name} must wire tap haptic`);
+        assert.match(src, /triggerTriviaHaptic\('(?:tap|lock)'\)/, `${name} must wire answer-select/lock haptic`);
         assert.match(src, /triggerTriviaHaptic\((?:'correct'|[^)]*'correct')/, `${name} must wire correct haptic`);
         assert.match(src, /triggerTriviaHaptic\((?:'wrong'|[^)]*'wrong')/, `${name} must wire wrong haptic`);
     }
+    assert.match(triviaGame, /triggerTriviaHaptic\('lock'\)/, 'TriviaGame.jsx must wire Millionaire lock haptic');
+    assert.match(triviaGame, /triggerTriviaHaptic\('deal'\)/, 'TriviaGame.jsx must wire question spotlight deal haptic');
 
     assert.match(prizeWheel, /import \{ triggerTriviaHaptic \} from '\.\.\/\.\.\/lib\/trivia\/triviaHaptics'/);
     assert.match(prizeWheel, /triggerTriviaHaptic\('wheel'\)/);
