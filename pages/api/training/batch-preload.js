@@ -89,13 +89,17 @@ export function buildWarmCacheKey({
     variant = null,
     bettingStructure = null,
     format = null,
+    // Only set when it changes the read (a catalog game reading the harder
+    // levels too); every other key is unchanged.
+    readScope = null,
 } = {}) {
     if (!gameId) return '';
     const normLevel = Math.min(12, Math.max(1, parseInt(level, 10) || 1));
     const normVariant = variant ? String(variant).trim().toLowerCase() : 'default';
     const normBetting = bettingStructure ? String(bettingStructure).trim().toLowerCase() : 'default';
     const normFormat = format ? String(format).trim().toLowerCase() : 'default';
-    return `${gameId}:L${normLevel}:v=${normVariant}:bs=${normBetting}:fmt=${normFormat}`;
+    const base = `${gameId}:L${normLevel}:v=${normVariant}:bs=${normBetting}:fmt=${normFormat}`;
+    return readScope ? `${base}:read=${String(readScope).trim().toLowerCase()}` : base;
 }
 
 const PLO8_CURATED_HANDS = [
@@ -732,6 +736,9 @@ export default async function handler(req, res) {
                   variant: effectiveVariant,
                   bettingStructure: effectiveBettingStructure,
                   format: effectiveFormat,
+                  readScope: pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true && handSelection !== 'all'
+                      ? 'levels-at-or-above'
+                      : null,
               })
               : '';
           const warmCachedRows = warmCacheKey ? getWarmCachedQuestions(warmCacheKey) : null;
@@ -742,11 +749,20 @@ export default async function handler(req, res) {
               ? Promise.resolve({ data: getWarmCachedQuestions(warmCacheKey), error: null })
               : runTrainingPersistenceQuery(
                   () => {
+                      // Catalog levels run from the clearest decisions up. A
+                      // round that excludes clear decisions ("no-trivial",
+                      // "close") draws from this level and every harder one,
+                      // or the first levels could never fill it.
+                      const catalogLevelsAtOrAbove = pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true
+                          && normalizeTrainingHandSelection(handSelection) !== 'all';
                       let query = getSupabase()
                           .from('training_question_cache')
                           .select('id, question_id, question_data, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at')
-                          .eq('game_id', gameId)
-                          .eq('level', gameLevel)
+                          .eq('game_id', gameId);
+                      query = (catalogLevelsAtOrAbove
+                          // Hardest first: those levels hold the close decisions.
+                          ? query.gte('level', gameLevel).order('level', { ascending: false })
+                          : query.eq('level', gameLevel))
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
@@ -853,6 +869,14 @@ export default async function handler(req, res) {
                   if (expectedHoleCardCount !== null) {
                       const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
                       if (cards.length !== expectedHoleCardCount) return false;
+                      // A sealed exact solver question states its own variant
+                      // in its decision key; it has no horse-brain module to
+                      // name, and needs none.
+                      if (declaredCfg?.validatedPioCatalog === true
+                          && q.solverPolicy?.kind === 'exact'
+                          && q.solverPolicy?.key?.variant === targetVariantFilter) {
+                          return true;
+                      }
                       const rowEngine = String(q.scenario?.brainEvaluation?.engineModule || '');
                       if (!rowEngine) return false;
                       if (expectedEngineModule && rowEngine !== expectedEngineModule) return false;
