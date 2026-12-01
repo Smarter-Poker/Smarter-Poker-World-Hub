@@ -805,6 +805,30 @@
       "installedVersion": "20261201160557",
       "path": "supabase/migrations/20261201160557_pnm_follow_alerts_per_recipient.sql",
       "sha256": "192c3819b199a3336f233aae52ac2cee5d97bd47cacde8069ac6a4088e6cf03f"
+    },
+    {
+      "path": "supabase/migrations/20261201190637_trivia_nightly_first_entry_grants_table.sql",
+      "sha256": "e7b545603e5029c5088c75da2a6cf43448b3d3e5f85c336d8e76859a4126aabc",
+      "installedVersion": "20261201190637",
+      "installedName": "trivia_nightly_first_entry_grants_table"
+    },
+    {
+      "path": "supabase/migrations/20261201190639_trivia_nightly_projected_pool_and_first_entry_free.sql",
+      "sha256": "25a77f440d2623786982e264e995bf17377656aaa2f7d6fede5992512ff16b85",
+      "installedVersion": "20261201190639",
+      "installedName": "trivia_nightly_projected_pool_and_first_entry_free"
+    },
+    {
+      "path": "supabase/migrations/20261201190641_trivia_nightly_invite_once_per_night_index.sql",
+      "sha256": "7ff6fce0120ff274a2a13b2813ef8c784f7f21f28222f57a1e0223fb7c25f015",
+      "installedVersion": "20261201190641",
+      "installedName": "trivia_nightly_invite_once_per_night_index"
+    },
+    {
+      "path": "supabase/migrations/20261201190642_trivia_nightly_acquisition_invites.sql",
+      "sha256": "58d74b6972074cdc5a543f13d5821a64c434dc686879c733ef74c20a8e407c4f",
+      "installedVersion": "20261201190642",
+      "installedName": "trivia_nightly_acquisition_invites"
     }
   ]
 }

@@ -41,7 +41,7 @@ const ERROR_STATUS = Object.freeze({
     tournament_not_found: 404, matchup_not_found: 404, not_entered: 404, no_session: 404, no_live_seat: 404,
     profile_not_found: 404,
     registration_closed: 409, registration_not_open: 409, tournament_full: 409, horse_target_reached: 409,
-    round_not_open: 409,
+    round_not_open: 409, first_nightly_free_not_eligible: 409,
     // Ledger refusals that reach the browser through trivia_tournament_enter ->
     // trivia_tournament_admit -> trivia_ledger_hold (trivia_ledger_entry_settlement
     // and trivia_ledger_platform_move). seats_full / field_full are normalised to
@@ -220,7 +220,8 @@ function projectFormat(value) {
 }
 
 function projectViewer(value) {
-    return value == null ? null : pick(value, ['entered', 'entrantId', 'entryReference', 'entryState']);
+    return value == null ? null : pick(value, ['entered', 'entrantId', 'entryReference', 'entryState',
+        'freeEntry', 'firstNightlyFree']);
 }
 
 function projectTournament(value) {
@@ -228,7 +229,7 @@ function projectTournament(value) {
         'localStartTime', 'startsAt', 'plannedEndAt', 'registrationOpensAt', 'registrationClosesAt',
         'state', 'rulesVersionId', 'rulesProvisional', 'currency', 'entryFee', 'rakePerEntry',
         'bracketCapacity', 'horseTarget', 'horsesEntered', 'humansEntered', 'humanSeatsRemaining',
-        'estimatedPrizePool', 'terminalReason']);
+        'estimatedPrizePool', 'projectedEntrants', 'projectedPrizePool', 'prizePoolBasis', 'terminalReason']);
     if (own(value, 'format')) out.format = projectFormat(value.format);
     if (own(value, 'viewer')) out.viewer = projectViewer(value.viewer);
     return out;
@@ -339,7 +340,7 @@ export function projectNightlyDto(action, value) {
             return out;
         }
         case 'enter':
-            return pick(d, ['success', 'duplicate', 'entrant_id', 'entry_reference', 'entry_fee', 'journal_id']);
+            return pick(d, ['success', 'duplicate', 'entrant_id', 'entry_reference', 'entry_fee', 'journal_id', 'free_entry']);
         case 'field': {
             const out = pick(d, ['success', 'total', 'offset', 'limit']);
             out.items = list(d.items, projectEntrant);
