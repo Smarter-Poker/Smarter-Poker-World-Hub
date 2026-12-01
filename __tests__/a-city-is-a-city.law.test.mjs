@@ -56,6 +56,12 @@ test('a venue name on the front of a city comes off', () => {
   assert.equal(cleanScrapedCity('Thunder Valley Casino Lincoln', index), 'Lincoln');
 });
 
+test('a room named after its city keeps only the city, even after the room leaves the directory', () => {
+  assert.equal(cleanScrapedCity('Ameristar Casino East Chicago East Chicago', index), 'East Chicago');
+  assert.equal(cleanScrapedCity('Some Closed Room Smallville Smallville', index), 'Smallville');
+  assert.equal(cleanScrapedCity('Walla Walla', index), 'Walla Walla', 'a city that repeats a word is not a room');
+});
+
 test('a city the directory knows is returned exactly as it came', () => {
   for (const city of ['Las Vegas', 'Tampa', 'Atlantic City', 'Lincoln']) {
     assert.equal(cleanScrapedCity(city, index), city);
