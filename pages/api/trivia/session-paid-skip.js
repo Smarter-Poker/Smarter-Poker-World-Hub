@@ -2,9 +2,9 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { validatePaidSkipReceipt } from '../../../src/lib/trivia/paidSkipPolicy.mjs';
+import { isUuidShape } from '../../../src/lib/trivia/uuidShape.mjs';
 import { serviceClient } from './tournament-lifecycle';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED_FIELDS = new Set(['sessionId', 'questionId', 'clientNonce']);
 
 function errorStatus(code) {
@@ -47,13 +47,13 @@ export default async function handler(req, res) {
             return res.status(400).json({ success: false, error: 'unexpected_field', fields: unexpected });
         }
         const { sessionId, questionId, clientNonce } = body;
-        if (typeof sessionId !== 'string' || !UUID_RE.test(sessionId)) {
+        if (typeof sessionId !== 'string' || !isUuidShape(sessionId)) {
             return res.status(400).json({ success: false, error: 'invalid_session_id' });
         }
-        if (typeof questionId !== 'string' || !UUID_RE.test(questionId)) {
+        if (typeof questionId !== 'string' || !isUuidShape(questionId)) {
             return res.status(400).json({ success: false, error: 'invalid_question_id' });
         }
-        if (clientNonce != null && (typeof clientNonce !== 'string' || !UUID_RE.test(clientNonce))) {
+        if (clientNonce != null && (typeof clientNonce !== 'string' || !isUuidShape(clientNonce))) {
             return res.status(400).json({ success: false, error: 'invalid_client_nonce' });
         }
 
@@ -90,7 +90,7 @@ export default async function handler(req, res) {
                 ...(Number.isInteger(data?.expectedPosition) && data.expectedPosition >= 1
                     ? { expectedPosition: data.expectedPosition }
                     : {}),
-                ...(typeof data?.priorQuestionId === 'string' && UUID_RE.test(data.priorQuestionId)
+                ...(typeof data?.priorQuestionId === 'string' && isUuidShape(data.priorQuestionId)
                     ? { priorQuestionId: data.priorQuestionId }
                     : {}),
                 ...(Number.isInteger(data?.newBalance) ? { newBalance: data.newBalance } : {}),
