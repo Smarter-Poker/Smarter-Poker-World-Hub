@@ -333,7 +333,7 @@ export default function TimeAttackPage() {
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(error)) return;
             console.warn('[TimeAttack] Recovery failed:', error?.message || error);
-            setStartError('Could Not Recover This Account-Scoped Run. Check Your Connection And Try Again.');
+            setStartError(startErrorMessage(error, 'Could Not Recover This Account-Scoped Run. Check Your Connection And Try Again.'));
             setGameState('lobby');
         } finally {
             if (startOperationRef.current === startOperation) {

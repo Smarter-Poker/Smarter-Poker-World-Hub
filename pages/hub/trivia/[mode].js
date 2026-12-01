@@ -6,7 +6,7 @@
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
 import { authedFetch, getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
@@ -1452,7 +1452,7 @@ export default function TriviaModePage() {
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(resumeError)) return;
             resumeRetryRef.current = true;
-            setError(`Could Not Resume The ${mode === 'daily' ? 'Daily' : modeName} Run. Verify Your Connection And Try Again.`);
+            setError(startErrorMessage(resumeError, `Could Not Resume The ${mode === 'daily' ? 'Daily' : modeName} Run. Verify Your Connection And Try Again.`));
             setGameState('error');
         } finally {
             if (startOperationRef.current === startOperation) {

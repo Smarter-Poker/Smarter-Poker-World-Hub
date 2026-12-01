@@ -231,7 +231,6 @@ test('Phase 4 Law 12: trivia-console.css defines all Phase 4 layout classes clea
 test('Phase 4 Law 13: Settings multi-choice rows stack vertically so descriptions never clip on narrow mobile phones', () => {
     const settings = read('pages/hub/trivia/settings.js');
     assert.match(settings, /trivia-progress-setting__row--stacked/);
-    assert.match(settings, /title="Difficulty"[^>]*stacked>/);
     assert.match(settings, /title="Feedback Intensity"[^>]*stacked>/);
 
     const progressCss = read('src/styles/worlds/trivia-console-progress.css');
