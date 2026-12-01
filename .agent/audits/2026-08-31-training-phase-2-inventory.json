@@ -18,7 +18,7 @@
     "dialogs": 31,
     "persistenceFiles": 107,
     "realtimeFiles": 7,
-    "tests": 246,
+    "tests": 247,
     "markerCandidates": 422,
     "possibleUnwiredFunctions": 619,
     "routeStateCells": 792,
@@ -68179,7 +68179,7 @@
       "functions": [
         {
           "name": "selectExactContinuationBetSourceAction",
-          "line": 143,
+          "line": 145,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -68187,7 +68187,7 @@
         },
         {
           "name": "parseHandToCards",
-          "line": 204,
+          "line": 206,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -68195,7 +68195,7 @@
         },
         {
           "name": "parseBoardFromHash",
-          "line": 248,
+          "line": 250,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -68203,7 +68203,7 @@
         },
         {
           "name": "getMaxFrequency",
-          "line": 281,
+          "line": 283,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -68211,7 +68211,7 @@
         },
         {
           "name": "extractPositionFromHash",
-          "line": 322,
+          "line": 324,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68219,7 +68219,7 @@
         },
         {
           "name": "extractScenarioContext",
-          "line": 345,
+          "line": 347,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -68227,7 +68227,7 @@
         },
         {
           "name": "hashSeed",
-          "line": 443,
+          "line": 445,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -68235,7 +68235,7 @@
         },
         {
           "name": "matchesHandClass",
-          "line": 455,
+          "line": 457,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -68243,7 +68243,7 @@
         },
         {
           "name": "cardAvailable",
-          "line": 214,
+          "line": 216,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -68251,7 +68251,7 @@
         },
         {
           "name": "commitTo",
-          "line": 859,
+          "line": 861,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -68259,7 +68259,7 @@
         },
         {
           "name": "idx",
-          "line": 952,
+          "line": 954,
           "references": 26,
           "exported": false,
           "defaultExport": false,
@@ -68267,7 +68267,7 @@
         },
         {
           "name": "curatedFallback",
-          "line": 1260,
+          "line": 1262,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -68275,7 +68275,7 @@
         },
         {
           "name": "shouldStretch",
-          "line": 1421,
+          "line": 1423,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -68283,7 +68283,7 @@
         },
         {
           "name": "chartIdOf",
-          "line": 2150,
+          "line": 2156,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68291,7 +68291,7 @@
         },
         {
           "name": "spotOf",
-          "line": 2151,
+          "line": 2157,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68299,7 +68299,7 @@
         },
         {
           "name": "drawsOf",
-          "line": 2154,
+          "line": 2160,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -68307,7 +68307,7 @@
         },
         {
           "name": "isFacingEarlierJam",
-          "line": 2172,
+          "line": 2178,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -68315,7 +68315,7 @@
         },
         {
           "name": "withFacingJamShare",
-          "line": 2174,
+          "line": 2180,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -68323,7 +68323,7 @@
         },
         {
           "name": "readYesFreq",
-          "line": 2286,
+          "line": 2296,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -68331,7 +68331,7 @@
         },
         {
           "name": "isPureFrequency",
-          "line": 2323,
+          "line": 2333,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68339,7 +68339,7 @@
         },
         {
           "name": "withoutAvoided",
-          "line": 2324,
+          "line": 2334,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -68347,7 +68347,7 @@
         },
         {
           "name": "getActionSortKey",
-          "line": 3234,
+          "line": 3262,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68355,7 +68355,7 @@
         },
         {
           "name": "describeKey",
-          "line": 7334,
+          "line": 7372,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68363,7 +68363,7 @@
         },
         {
           "name": "calcAcc",
-          "line": 14222,
+          "line": 14260,
           "references": 15,
           "exported": false,
           "defaultExport": false,
@@ -68371,7 +68371,7 @@
         },
         {
           "name": "calcDeviation",
-          "line": 15517,
+          "line": 15555,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68379,7 +68379,7 @@
         },
         {
           "name": "getProfile",
-          "line": 16619,
+          "line": 16657,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68387,7 +68387,7 @@
         },
         {
           "name": "bucketOf",
-          "line": 17334,
+          "line": 17372,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -68395,7 +68395,7 @@
         },
         {
           "name": "bad",
-          "line": 17389,
+          "line": 17427,
           "references": 11,
           "exported": false,
           "defaultExport": false,
@@ -68403,7 +68403,7 @@
         },
         {
           "name": "acc",
-          "line": 17475,
+          "line": 17513,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -68411,7 +68411,7 @@
         },
         {
           "name": "rankVal",
-          "line": 4219,
+          "line": 4247,
           "references": 25,
           "exported": false,
           "defaultExport": false,
@@ -68419,7 +68419,7 @@
         },
         {
           "name": "isAggressive",
-          "line": 13977,
+          "line": 14015,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -68430,7 +68430,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 307,
+          "line": 309,
           "excerpt": "// Flat frequencies fallback (action → freq, no per-hand data)",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -68438,7 +68438,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 539,
+          "line": 541,
           "excerpt": "// preflop spots, FIRST, not as a fallback ═══",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -68446,7 +68446,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 544,
+          "line": 546,
           "excerpt": "// unreachable: the only call site was the fallback below, gated on",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -68454,7 +68454,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 552,
+          "line": 554,
           "excerpt": "// hu_cash has plenty of postflop rows, so the fallback could never",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -68462,7 +68462,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 561,
+          "line": 563,
           "excerpt": "// old `!question && pioStreet === 'preflop'` fallback here could",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -68470,7 +68470,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 567,
+          "line": 569,
           "excerpt": "// SCENARIO games (psychology) — handled by solver data pool, no AI fallback",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -68478,7 +68478,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 573,
+          "line": 575,
           "excerpt": "* Used as fallback when PIO database has no preflop spots for this config.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -68486,7 +68486,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 777,
+          "line": 779,
           "excerpt": "// and let the caller's fallback surface it instead.",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -68495,7 +68495,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 918,
+          "line": 920,
           "excerpt": "console.warn('[DeterministicEngine] Local solver ranges fallback error:', err.message);",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -68503,7 +68503,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1257,
+          "line": 1259,
           "excerpt": "// The authored concept bank is the honest fallback for a solver family",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -68512,7 +68512,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1318,
+          "line": 1320,
           "excerpt": "// spots pass it, the game takes the same authored-concept fallback",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -68521,7 +68521,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2170,
+          "line": 2176,
           "excerpt": "// that were always here; the other group is only the fallback. With",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -68530,7 +68530,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2185,
+          "line": 2191,
           "excerpt": "let fallback = null;",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -68538,7 +68538,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2213,
+          "line": 2219,
           "excerpt": "fallback = { q, chart };",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -68546,7 +68546,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2217,
+          "line": 2223,
           "excerpt": "chosen = chosen || fallback;",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -68555,7 +68555,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2236,
+          "line": 2242,
           "excerpt": "// service. Its chart-id fallback and scenario hash are the",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -68564,7 +68564,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2601,
+          "line": 2629,
           "excerpt": "// Fallback: infer from presence of check vs fold",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -68573,7 +68573,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 5355,
+          "line": 5383,
           "excerpt": "// Fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -68582,7 +68582,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 6591,
+          "line": 6629,
           "excerpt": "// Fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -68591,7 +68591,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 10512,
+          "line": 10550,
           "excerpt": "// Fallback to frequency-based",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -68600,7 +68600,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 12124,
+          "line": 12162,
           "excerpt": "// PHASE 229: BOARD RUNOUT SIMULATION",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -68608,7 +68608,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 12128,
+          "line": 12166,
           "excerpt": "* Phase 229: Simulate possible runouts and their strategic implications.",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -68616,7 +68616,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 14215,
+          "line": 14253,
           "excerpt": "// Simulate time via hand index proximity (we don't track real time)",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -68624,7 +68624,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 14593,
+          "line": 14631,
           "excerpt": "// Simulate binomial variance for given accuracy rate",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -68632,7 +68632,7 @@
         },
         {
           "kind": "SIMULATE",
-          "line": 14608,
+          "line": 14646,
           "excerpt": "// Simulate 5 \"runs\" of n hands",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -68640,7 +68640,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 16010,
+          "line": 16048,
           "excerpt": "else frequencyScore = accuracyScore; // Fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -84472,15 +84472,15 @@
       "functions": [
         {
           "name": "clean",
-          "line": 52,
-          "references": 9,
+          "line": 53,
+          "references": 10,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "round1",
-          "line": 56,
+          "line": 57,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84488,7 +84488,7 @@
         },
         {
           "name": "normalizeChartSeat",
-          "line": 60,
+          "line": 61,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -84496,7 +84496,7 @@
         },
         {
           "name": "feltSeatName",
-          "line": 70,
+          "line": 71,
           "references": 5,
           "exported": true,
           "defaultExport": false,
@@ -84504,7 +84504,7 @@
         },
         {
           "name": "chartSeatWords",
-          "line": 74,
+          "line": 75,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -84512,7 +84512,7 @@
         },
         {
           "name": "isChartScenario",
-          "line": 79,
+          "line": 80,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -84520,7 +84520,7 @@
         },
         {
           "name": "chartTableSize",
-          "line": 84,
+          "line": 85,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -84528,7 +84528,7 @@
         },
         {
           "name": "facesAJam",
-          "line": 93,
+          "line": 94,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -84536,7 +84536,7 @@
         },
         {
           "name": "deriveChartTable",
-          "line": 108,
+          "line": 109,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -84544,7 +84544,7 @@
         },
         {
           "name": "chartScenarioFields",
-          "line": 172,
+          "line": 182,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -84552,7 +84552,7 @@
         },
         {
           "name": "posted",
-          "line": 134,
+          "line": 138,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -93036,7 +93036,7 @@
       "functions": [
         {
           "name": "assertValidChartPolicyRow",
-          "line": 320,
+          "line": 336,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -93044,7 +93044,7 @@
         },
         {
           "name": "inferVariant",
-          "line": 386,
+          "line": 410,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93052,7 +93052,7 @@
         },
         {
           "name": "inferTableSize",
-          "line": 397,
+          "line": 421,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93060,7 +93060,7 @@
         },
         {
           "name": "inferTournamentMode",
-          "line": 406,
+          "line": 430,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93068,7 +93068,7 @@
         },
         {
           "name": "cardIndex",
-          "line": 413,
+          "line": 437,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93076,7 +93076,7 @@
         },
         {
           "name": "comboIndex",
-          "line": 421,
+          "line": 445,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -93084,7 +93084,7 @@
         },
         {
           "name": "holdingClass",
-          "line": 429,
+          "line": 453,
           "references": 16,
           "exported": true,
           "defaultExport": false,
@@ -93092,7 +93092,7 @@
         },
         {
           "name": "boardStringVariants",
-          "line": 448,
+          "line": 472,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -93100,7 +93100,7 @@
         },
         {
           "name": "canonicalBoardStringVariants",
-          "line": 460,
+          "line": 484,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93108,30 +93108,6 @@
         },
         {
           "name": "exactScenarioHashesForKey",
-          "line": 468,
-          "references": 2,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "solverIdentityFromHash",
-          "line": 483,
-          "references": 3,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "solverBoardFromHash",
-          "line": 488,
-          "references": 3,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "boardMatchesRecord",
           "line": 492,
           "references": 2,
           "exported": false,
@@ -93139,8 +93115,32 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "solverIdentityFromHash",
+          "line": 507,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "solverBoardFromHash",
+          "line": 512,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "boardMatchesRecord",
+          "line": 516,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "flopMatchesRecord",
-          "line": 498,
+          "line": 522,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93148,7 +93148,7 @@
         },
         {
           "name": "sourceActionEntries",
-          "line": 504,
+          "line": 528,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -93156,7 +93156,7 @@
         },
         {
           "name": "inferNodeSemantics",
-          "line": 518,
+          "line": 542,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93164,7 +93164,7 @@
         },
         {
           "name": "v2ActionTarget",
-          "line": 540,
+          "line": 564,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -93172,7 +93172,7 @@
         },
         {
           "name": "actionFamily",
-          "line": 593,
+          "line": 617,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -93180,7 +93180,7 @@
         },
         {
           "name": "actionSize",
-          "line": 614,
+          "line": 638,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -93188,7 +93188,7 @@
         },
         {
           "name": "actionId",
-          "line": 662,
+          "line": 686,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -93196,7 +93196,7 @@
         },
         {
           "name": "actionLabel",
-          "line": 672,
+          "line": 696,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -93204,7 +93204,7 @@
         },
         {
           "name": "completeProvenance",
-          "line": 686,
+          "line": 710,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93212,7 +93212,7 @@
         },
         {
           "name": "sourceArtifact",
-          "line": 690,
+          "line": 714,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -93220,7 +93220,7 @@
         },
         {
           "name": "actionFrequencyFromV2",
-          "line": 709,
+          "line": 733,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93228,7 +93228,7 @@
         },
         {
           "name": "actionFrequencyFromClass",
-          "line": 716,
+          "line": 740,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -93236,7 +93236,7 @@
         },
         {
           "name": "classEv",
-          "line": 721,
+          "line": 745,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93244,7 +93244,7 @@
         },
         {
           "name": "comboEv",
-          "line": 725,
+          "line": 749,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93252,7 +93252,7 @@
         },
         {
           "name": "actionsForHolding",
-          "line": 730,
+          "line": 754,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93260,7 +93260,7 @@
         },
         {
           "name": "keyFromRow",
-          "line": 820,
+          "line": 844,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -93268,7 +93268,7 @@
         },
         {
           "name": "normalizeSolvedPolicyRecord",
-          "line": 859,
+          "line": 883,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -93276,7 +93276,7 @@
         },
         {
           "name": "chartKey",
-          "line": 887,
+          "line": 911,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93284,7 +93284,7 @@
         },
         {
           "name": "chartScenarioHash",
-          "line": 927,
+          "line": 952,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -93292,7 +93292,7 @@
         },
         {
           "name": "chartVillainActionForKey",
-          "line": 941,
+          "line": 966,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93300,7 +93300,7 @@
         },
         {
           "name": "chartDepthForKey",
-          "line": 975,
+          "line": 1000,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93308,7 +93308,7 @@
         },
         {
           "name": "chartActions",
-          "line": 991,
+          "line": 1016,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93316,7 +93316,7 @@
         },
         {
           "name": "normalizeFilters",
-          "line": 1045,
+          "line": 1070,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93324,7 +93324,7 @@
         },
         {
           "name": "sqlLikePattern",
-          "line": 1064,
+          "line": 1089,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -93332,7 +93332,7 @@
         },
         {
           "name": "catalogFamilyStacks",
-          "line": 1069,
+          "line": 1094,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93340,7 +93340,7 @@
         },
         {
           "name": "catalogRowMatchesRead",
-          "line": 1109,
+          "line": 1134,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93348,7 +93348,7 @@
         },
         {
           "name": "catalogRowMatchesLocalFilters",
-          "line": 1122,
+          "line": 1147,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93356,7 +93356,7 @@
         },
         {
           "name": "solverMetadataRow",
-          "line": 1137,
+          "line": 1162,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -93387,8 +93387,24 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "chartFacingRaiseNode",
+          "line": 292,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "chartRaiseOpenerSeat",
+          "line": 298,
+          "references": 5,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "finite",
-          "line": 300,
+          "line": 316,
           "references": 44,
           "exported": false,
           "defaultExport": false,
@@ -93396,7 +93412,7 @@
         },
         {
           "name": "clean",
-          "line": 306,
+          "line": 322,
           "references": 37,
           "exported": false,
           "defaultExport": false,
@@ -93404,7 +93420,7 @@
         },
         {
           "name": "lower",
-          "line": 307,
+          "line": 323,
           "references": 26,
           "exported": false,
           "defaultExport": false,
@@ -93412,7 +93428,7 @@
         },
         {
           "name": "upper",
-          "line": 308,
+          "line": 324,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -93420,7 +93436,7 @@
         },
         {
           "name": "plainRecord",
-          "line": 309,
+          "line": 325,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -93431,7 +93447,7 @@
       "markers": [
         {
           "kind": "SIMULATED",
-          "line": 1493,
+          "line": 1523,
           "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -101165,6 +101181,7 @@
     "__tests__/training-reference-is-public-c.test.mjs",
     "__tests__/training-reissue-authority.test.mjs",
     "__tests__/training-request-deadline.test.mjs",
+    "__tests__/training-resteal-wars-charts.test.mjs",
     "__tests__/training-retired-achievement-challenge-authority.test.mjs",
     "__tests__/training-retired-analysis-authority.test.mjs",
     "__tests__/training-retired-client-mutations.test.mjs",
@@ -138196,6 +138213,7 @@
         "__tests__/training-multistreet-hand-manager.test.mjs",
         "__tests__/training-phase-4-question-truth.test.mjs",
         "__tests__/training-postflop-heuristic-provenance.test.mjs",
+        "__tests__/training-resteal-wars-charts.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/training-simplification-mtt-design.test.mjs",
         "__tests__/training-solved-spots-are-reachable.test.mjs",
@@ -138420,6 +138438,7 @@
         "__tests__/training-folded-cards-guard.test.mjs",
         "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-next-street-authority.test.mjs",
+        "__tests__/training-resteal-wars-charts.test.mjs",
         "__tests__/training-solved-spots-are-reachable.test.mjs",
         "__tests__/training-solved-spots-warehouse-audit.test.mjs",
         "__tests__/training-solver-contract.test.mjs"
@@ -141597,7 +141616,8 @@
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/training-chart-table-view.test.mjs"
+        "__tests__/training-chart-table-view.test.mjs",
+        "__tests__/training-resteal-wars-charts.test.mjs"
       ]
     },
     {
@@ -143047,6 +143067,7 @@
         "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-pio-v31-serving.test.mjs",
         "__tests__/training-production-delivery-attestation.test.mjs",
+        "__tests__/training-resteal-wars-charts.test.mjs",
         "__tests__/training-retired-legacy-solver-surfaces.test.mjs",
         "__tests__/training-solved-spots-are-reachable.test.mjs",
         "__tests__/training-solver-contract.test.mjs"
@@ -143087,6 +143108,7 @@
         "__tests__/training-folded-cards-guard.test.mjs",
         "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-next-street-authority.test.mjs",
+        "__tests__/training-resteal-wars-charts.test.mjs",
         "__tests__/training-retired-analysis-authority.test.mjs",
         "__tests__/training-runtime-wiring.test.mjs",
         "__tests__/training-spot-study-authority.test.mjs"
@@ -145243,7 +145265,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 307,
+        "line": 309,
         "excerpt": "// Flat frequencies fallback (action → freq, no per-hand data)",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145252,7 +145274,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 539,
+        "line": 541,
         "excerpt": "// preflop spots, FIRST, not as a fallback ═══",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145261,7 +145283,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 544,
+        "line": 546,
         "excerpt": "// unreachable: the only call site was the fallback below, gated on",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145270,7 +145292,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 552,
+        "line": 554,
         "excerpt": "// hu_cash has plenty of postflop rows, so the fallback could never",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145279,7 +145301,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 561,
+        "line": 563,
         "excerpt": "// old `!question && pioStreet === 'preflop'` fallback here could",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145288,7 +145310,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 567,
+        "line": 569,
         "excerpt": "// SCENARIO games (psychology) — handled by solver data pool, no AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145297,7 +145319,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 573,
+        "line": 575,
         "excerpt": "* Used as fallback when PIO database has no preflop spots for this config.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -145306,7 +145328,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 777,
+        "line": 779,
         "excerpt": "// and let the caller's fallback surface it instead.",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145316,7 +145338,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 918,
+        "line": 920,
         "excerpt": "console.warn('[DeterministicEngine] Local solver ranges fallback error:', err.message);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -145325,7 +145347,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1257,
+        "line": 1259,
         "excerpt": "// The authored concept bank is the honest fallback for a solver family",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -145335,7 +145357,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1318,
+        "line": 1320,
         "excerpt": "// spots pass it, the game takes the same authored-concept fallback",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -145345,7 +145367,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2170,
+        "line": 2176,
         "excerpt": "// that were always here; the other group is only the fallback. With",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145355,7 +145377,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2185,
+        "line": 2191,
         "excerpt": "let fallback = null;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -145364,7 +145386,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2213,
+        "line": 2219,
         "excerpt": "fallback = { q, chart };",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -145373,7 +145395,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2217,
+        "line": 2223,
         "excerpt": "chosen = chosen || fallback;",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145383,7 +145405,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2236,
+        "line": 2242,
         "excerpt": "// service. Its chart-id fallback and scenario hash are the",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145393,7 +145415,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2601,
+        "line": 2629,
         "excerpt": "// Fallback: infer from presence of check vs fold",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145403,7 +145425,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 5355,
+        "line": 5383,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145413,7 +145435,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 6591,
+        "line": 6629,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145423,7 +145445,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 10512,
+        "line": 10550,
         "excerpt": "// Fallback to frequency-based",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -145433,7 +145455,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATION",
-        "line": 12124,
+        "line": 12162,
         "excerpt": "// PHASE 229: BOARD RUNOUT SIMULATION",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145442,7 +145464,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 12128,
+        "line": 12166,
         "excerpt": "* Phase 229: Simulate possible runouts and their strategic implications.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145451,7 +145473,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14215,
+        "line": 14253,
         "excerpt": "// Simulate time via hand index proximity (we don't track real time)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145460,7 +145482,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14593,
+        "line": 14631,
         "excerpt": "// Simulate binomial variance for given accuracy rate",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145469,7 +145491,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14608,
+        "line": 14646,
         "excerpt": "// Simulate 5 \"runs\" of n hands",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -145478,7 +145500,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 16010,
+        "line": 16048,
         "excerpt": "else frequencyScore = accuracyScore; // Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -147290,7 +147312,7 @@
       {
         "file": "src/services/SolverPolicyService.js",
         "kind": "SIMULATED",
-        "line": 1493,
+        "line": 1523,
         "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -154841,7 +154863,7 @@
       {
         "file": "src/lib/training/chartTableView.mjs",
         "name": "deriveChartTable",
-        "line": 108,
+        "line": 109,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -154859,7 +154881,7 @@
       {
         "file": "src/lib/training/chartTableView.mjs",
         "name": "chartScenarioFields",
-        "line": 172,
+        "line": 182,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -159689,7 +159711,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 307,
+        "line": 309,
         "excerpt": "// Flat frequencies fallback (action → freq, no per-hand data)",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -159698,7 +159720,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 539,
+        "line": 541,
         "excerpt": "// preflop spots, FIRST, not as a fallback ═══",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -159707,7 +159729,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 544,
+        "line": 546,
         "excerpt": "// unreachable: the only call site was the fallback below, gated on",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -159716,7 +159738,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 552,
+        "line": 554,
         "excerpt": "// hu_cash has plenty of postflop rows, so the fallback could never",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -159725,7 +159747,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 561,
+        "line": 563,
         "excerpt": "// old `!question && pioStreet === 'preflop'` fallback here could",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -159734,7 +159756,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 567,
+        "line": 569,
         "excerpt": "// SCENARIO games (psychology) — handled by solver data pool, no AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -159743,7 +159765,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 573,
+        "line": 575,
         "excerpt": "* Used as fallback when PIO database has no preflop spots for this config.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -159752,7 +159774,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 777,
+        "line": 779,
         "excerpt": "// and let the caller's fallback surface it instead.",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -159762,7 +159784,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 918,
+        "line": 920,
         "excerpt": "console.warn('[DeterministicEngine] Local solver ranges fallback error:', err.message);",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -159771,7 +159793,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1257,
+        "line": 1259,
         "excerpt": "// The authored concept bank is the honest fallback for a solver family",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -159781,7 +159803,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 1318,
+        "line": 1320,
         "excerpt": "// spots pass it, the game takes the same authored-concept fallback",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -159791,7 +159813,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2170,
+        "line": 2176,
         "excerpt": "// that were always here; the other group is only the fallback. With",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -159801,7 +159823,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2185,
+        "line": 2191,
         "excerpt": "let fallback = null;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -159810,7 +159832,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2213,
+        "line": 2219,
         "excerpt": "fallback = { q, chart };",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -159819,7 +159841,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2217,
+        "line": 2223,
         "excerpt": "chosen = chosen || fallback;",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -159829,7 +159851,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2236,
+        "line": 2242,
         "excerpt": "// service. Its chart-id fallback and scenario hash are the",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -159839,7 +159861,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 2601,
+        "line": 2629,
         "excerpt": "// Fallback: infer from presence of check vs fold",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -159849,7 +159871,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 5355,
+        "line": 5383,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -159859,7 +159881,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 6591,
+        "line": 6629,
         "excerpt": "// Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -159869,7 +159891,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 10512,
+        "line": 10550,
         "excerpt": "// Fallback to frequency-based",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -159879,7 +159901,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATION",
-        "line": 12124,
+        "line": 12162,
         "excerpt": "// PHASE 229: BOARD RUNOUT SIMULATION",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -159888,7 +159910,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 12128,
+        "line": 12166,
         "excerpt": "* Phase 229: Simulate possible runouts and their strategic implications.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -159897,7 +159919,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14215,
+        "line": 14253,
         "excerpt": "// Simulate time via hand index proximity (we don't track real time)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -159906,7 +159928,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14593,
+        "line": 14631,
         "excerpt": "// Simulate binomial variance for given accuracy rate",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -159915,7 +159937,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "SIMULATE",
-        "line": 14608,
+        "line": 14646,
         "excerpt": "// Simulate 5 \"runs\" of n hands",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -159924,7 +159946,7 @@
       {
         "file": "src/engines/DeterministicGTOEngine.js",
         "kind": "FALLBACK",
-        "line": 16010,
+        "line": 16048,
         "excerpt": "else frequencyScore = accuracyScore; // Fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -161736,7 +161758,7 @@
       {
         "file": "src/services/SolverPolicyService.js",
         "kind": "SIMULATED",
-        "line": 1493,
+        "line": 1523,
         "excerpt": "const isHeuristic = qualityName === 'SIMULATED'",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -169287,7 +169309,7 @@
       {
         "file": "src/lib/training/chartTableView.mjs",
         "name": "deriveChartTable",
-        "line": 108,
+        "line": 109,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -169305,7 +169327,7 @@
       {
         "file": "src/lib/training/chartTableView.mjs",
         "name": "chartScenarioFields",
-        "line": 172,
+        "line": 182,
         "references": 1,
         "exported": true,
         "defaultExport": false,

@@ -877,6 +877,12 @@
       "installedVersion": "20261201120100",
       "path": "supabase/migrations/20261201120100_training_poker_academy_rewards.sql",
       "sha256": "80097f672c262f801acb22d30d28ef044952c5ac1dffcb5c90211ce1df814751"
+    },
+    {
+      "path": "supabase/migrations/20261201210610_training_nash_charts_resteal_wars.sql",
+      "sha256": "9f6e54cbaf4e47c1fa007f6b2ffa4c39c8dbd0c2266c8e694c1814bc535d9f39",
+      "installedVersion": "20261201210610",
+      "installedName": "training_nash_charts_resteal_wars"
     }
   ]
 }

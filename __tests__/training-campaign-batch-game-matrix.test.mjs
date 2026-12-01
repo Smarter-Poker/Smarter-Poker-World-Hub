@@ -114,7 +114,7 @@ test('cash-001 Level 1 (the production smoke request) delivers a full honest cam
   // returned empty" and answered 404: the preflop branch of generateBatch
   // returned forty local static range spots that the Phase 6 authority
   // contract refuses for progress-bearing attempts, and never reached the
-  // authored-concept fallback the other 79 solver games take.
+  // authored-concept fallback the other 78 solver games take.
   const result = await requestCampaignBatch('cash-001', 1);
   assertHonestCuratedBatch(result, 'cash-001', { street: 'preflop' });
 });
@@ -199,7 +199,7 @@ test('every SCENARIO game delivers 20 unique valid authored questions and persis
 
 test('every other PioSOLVER game takes the same honest authored fallback with an empty catalog', async () => {
   const solverGames = GAME_IDS.filter((gameId) => classify(gameId) === 'solver_catalog_required');
-  assert.equal(solverGames.length, 79, solverGames.join(','));
+  assert.equal(solverGames.length, 78, solverGames.join(','));
   for (const gameId of solverGames) {
     const result = await requestCampaignBatch(gameId, 1);
     assertHonestCuratedBatch(result, gameId);
@@ -209,7 +209,7 @@ test('every other PioSOLVER game takes the same honest authored fallback with an
 
 test('chart games fail closed without audited chart rows and never 500', async () => {
   const chartGames = GAME_IDS.filter((gameId) => classify(gameId) === 'chart_rows_required');
-  assert.deepEqual(chartGames, ['mtt-001', 'mtt-008', 'mtt-016', 'spins-004', 'spins-007']);
+  assert.deepEqual(chartGames, ['mtt-001', 'mtt-008', 'mtt-009', 'mtt-016', 'spins-004', 'spins-007']);
   for (const gameId of chartGames) {
     const { response, refusalLine, db } = await requestCampaignBatch(gameId, 1);
     assert.equal(response.statusCode, 404, `${gameId}: ${JSON.stringify(response.body).slice(0, 160)}`);

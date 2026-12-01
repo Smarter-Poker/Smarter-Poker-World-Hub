@@ -50,11 +50,14 @@ export const TRAINING_PLAY_WRITES = Object.freeze([
 const SPEND_PATH = /diamond|purchase|checkout|stripe|payment|store|marketplace|unlock|redeem|gift|tip|boost|bonus|streak|freeze|wager|buy/i;
 
 // What each game must deal. mtt-001 is the nine-handed push/fold game,
-// spins-004 the three-handed one. `tableChip` is what the table-size chip
-// above the felt must say.
+// spins-004 the three-handed one, mtt-009 (Resteal Wars) the six-handed
+// re-jam game: an earlier seat raised to 2 BB and the hero re-jams or folds
+// (`facingRaise`). `tableChip` is what the table-size chip above the felt
+// must say.
 export const PUSHFOLD_GAMES = Object.freeze([
   Object.freeze({ gameId: 'mtt-001', minStackBb: 8, maxStackBb: 13, playerCount: 9, tableChip: '9-Max' }),
   Object.freeze({ gameId: 'spins-004', minStackBb: 6, maxStackBb: 12, playerCount: 3, tableChip: '3-Max' }),
+  Object.freeze({ gameId: 'mtt-009', minStackBb: 12, maxStackBb: 25, playerCount: 6, tableChip: '6-Max', facingRaise: true, raiseToBb: 2 }),
 ]);
 
 const PROMPT_SEATS = Object.freeze([
@@ -67,6 +70,17 @@ export function promptOpenerSeat(prompt) {
   const sentences = String(prompt || '').toLowerCase().split(/(?<=[.?!])\s+/);
   const sentence = sentences.find((part) => /all[- ]?in/.test(part)) || '';
   const lead = sentence.split(/all[- ]?in/)[0];
+  for (const [words, seat] of PROMPT_SEATS) {
+    if (lead.includes(words)) return seat;
+  }
+  return '';
+}
+
+/** The seat the prompt says raised, or '' when it names none. */
+export function promptRaiserSeat(prompt) {
+  const sentences = String(prompt || '').toLowerCase().split(/(?<=[.?!])\s+/);
+  const sentence = sentences.find((part) => /\braises to\b/.test(part)) || '';
+  const lead = sentence.split(/\braises to\b/)[0];
   for (const [words, seat] of PROMPT_SEATS) {
     if (lead.includes(words)) return seat;
   }
@@ -114,7 +128,31 @@ export function pushfoldTableProblems(facts, game) {
   const facingJam = actions.some((action) => pushfoldAnswerKind(action?.action, action?.label) === 'call');
   const allInSeats = seats.filter((seat) => /all[- ]?in/i.test(String(seat.actionText || '')));
   const pot = Number(facts?.pot);
-  if (facingJam) {
+  if (game?.facingRaise) {
+    // Resteal Wars: an earlier seat raised, nobody is all-in yet, and the
+    // hero's two answers are the re-jam and the fold.
+    const named = promptRaiserSeat(facts?.prompt);
+    if (!named) problems.push(`the prompt does not say who raised: "${String(facts?.prompt || '').slice(0, 160)}"`);
+    if (String(facts?.chartNode || '') !== 'facing_raise') problems.push(`the table is drawn as "${facts?.chartNode || 'nothing'}", not facing a raise`);
+    if (facingJam) problems.push('facing a raise, but the answers are labelled as facing an all-in');
+    if (allInSeats.length > 0) problems.push(`facing a raise, but ${allInSeats.map((seat) => seat.position).join(', ')} is shown all-in`);
+    const raisers = seats.filter((seat) => /\braise\b/i.test(String(seat.actionText || '')));
+    if (raisers.length !== 1) {
+      problems.push(`expected exactly one raising seat, found ${raisers.length}: ${raisers.map((seat) => `${seat.position} "${seat.actionText}"`).join(', ') || 'none'}`);
+    } else {
+      const raiser = raisers[0];
+      if (named && raiser.position !== named) problems.push(`the prompt says ${named} raised but the felt shows ${raiser.position} raising`);
+      if (!new RegExp(`raise\\s+${String(game.raiseToBb).replace('.', '\\.')}\\s*BB`, 'i').test(raiser.actionText)) {
+        problems.push(`the raise badge must read RAISE ${game.raiseToBb} BB, found "${raiser.actionText}"`);
+      }
+      if (raiser.folded) problems.push(`the raising seat ${raiser.position} is drawn folded`);
+    }
+    if (named && String(facts?.chartOpener || '') !== named) problems.push(`the table names ${facts?.chartOpener || 'nobody'} as the raiser, the prompt names ${named}`);
+    if (named && !/raise to/i.test(String(facts?.subtitle || ''))) problems.push(`the subtitle does not say a raise is faced: "${facts?.subtitle || ''}"`);
+    // Blinds 1.5 and the 1 BB ante, plus the raise less the blind the raiser had posted.
+    const expectedPot = Math.round((2.5 + game.raiseToBb - (named === 'SB' ? 0.5 : 0)) * 100) / 100;
+    if (named && Math.abs(pot - expectedPot) > 0.001) problems.push(`facing ${named}'s raise to ${game.raiseToBb} BB the pot must be ${expectedPot} BB, found ${facts?.pot}`);
+  } else if (facingJam) {
     const named = promptOpenerSeat(facts?.prompt);
     if (!named) problems.push(`the prompt does not say who moved all-in: "${String(facts?.prompt || '').slice(0, 160)}"`);
     if (allInSeats.length !== 1) {

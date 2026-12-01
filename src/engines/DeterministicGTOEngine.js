@@ -47,8 +47,10 @@ import {
 } from '../lib/training/solverSpotTypes.mjs';
 import { SolverPolicyService } from '../services/SolverPolicyService';
 import {
+    CHART_RAISE_OPEN_BB,
     TOURNAMENT_ANTE_CHART_GAME_TYPE,
     TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE,
+    chartRaiseOpenerSeat,
 } from '../services/SolverPolicyService';
 import { getPlayerCount } from '../data/PLAYER_COUNT_MAP';
 
@@ -2124,7 +2126,11 @@ export class DeterministicGTOEngine {
             });
             charts.push(...rows);
         }
-        return { charts, isTournamentGame, tableSize };
+        // Re-jam-over-a-raise charts belong to the games that teach them
+        // (config chartNodes: ['facing_raise']) and to no push/fold drill.
+        const wantsRaise = Array.isArray(gameConfig?.chartNodes) && gameConfig.chartNodes.includes('facing_raise');
+        const served = charts.filter((row) => Boolean(chartRaiseOpenerSeat(row?.villain_action)) === wantsRaise);
+        return { charts: served, isTournamentGame, tableSize };
     }
 
     /** Per-batch memory of what has been asked, so a batch never repeats itself. */
@@ -2282,6 +2288,10 @@ export class DeterministicGTOEngine {
             return null;
         }
         if (jamOpener && (!jamTableSize || !['SB', 'BB'].includes(jamHero))) return null;
+        // A fourth: an earlier seat raised to 2 BB and the hero re-jams or
+        // folds ('<seat>_raise', solver_resteal.py, six-handed with the ante).
+        const raiseOpener = chartRaiseOpenerSeat(chart.villain_action);
+        if (raiseOpener && chart.game_type !== 'Tournament_6max_bba') return null;
 
         const readYesFreq = (entry) => {
             if (!entry || typeof entry !== 'object') return NaN;
@@ -2440,6 +2450,19 @@ export class DeterministicGTOEngine {
             // read on a 375px phone.
             villainActionText = `${jamTableSize}-handed, 1 BB ante, ${chart.stack_depth} BB stacks. `
                 + `${opening}. ${heroLine}`;
+        } else if (raiseOpener) {
+            const SEAT_NAMES = {
+                UTG: 'Under The Gun', HJ: 'the Hijack', CO: 'the Cutoff', BTN: 'the Button', SB: 'the Small Blind',
+            };
+            const openerName = SEAT_NAMES[raiseOpener];
+            const opening = raiseOpener === 'UTG'
+                ? `Under The Gun raises to ${CHART_RAISE_OPEN_BB} BB first to act`
+                : `Folds to ${openerName}, who raises to ${CHART_RAISE_OPEN_BB} BB`;
+            const HERO_SEATS = {
+                HJ: 'the Hijack', CO: 'the Cutoff', BTN: 'the Button', SB: 'the Small Blind', BB: 'the Big Blind',
+            };
+            villainActionText = `6-handed, 1 BB ante, ${chart.stack_depth} BB stacks. ${opening}. `
+                + `You are in ${HERO_SEATS[jamHero] || jamHero}`;
         } else if (isCallNode && isTournamentChart && [2, 3, 6, 9].includes(Number(chartOptions.tableSize))) {
             // Blind against blind. The same rule: the line the question is
             // rebuilt from names the table, the ante and the depth, which the
@@ -2459,10 +2482,11 @@ export class DeterministicGTOEngine {
             tableSize: Number(chartOptions.tableSize) || 6,
             stackDepth: chart.stack_depth,
             heroPosition,
-            villainPosition: jamOpener || (isCallNode ? 'SB' : 'BB'),
+            villainPosition: raiseOpener || jamOpener || (isCallNode ? 'SB' : 'BB'),
             ante: tournamentAnte,
             anteIncluded: isTournamentChart,
-            chartNode: isCallNode || jamOpener ? 'facing_jam' : 'first_in',
+            chartNode: raiseOpener ? 'facing_raise' : isCallNode || jamOpener ? 'facing_jam' : 'first_in',
+            ...(raiseOpener ? { openerSeat: raiseOpener, raiseToBb: CHART_RAISE_OPEN_BB } : {}),
         };
         const chartTable = deriveChartTable(chartScenarioBase, { optionIds: [isCallNode ? 'call' : 'all_in'] });
         const chartPromptLead = villainActionText.includes('BB stacks.') ? villainActionText : null;
@@ -2487,7 +2511,7 @@ export class DeterministicGTOEngine {
                 chartGameType: chart.game_type,
                 heroPosition,
                 heroStack: chart.stack_depth || 15,
-                villainPosition: jamOpener || (isCallNode ? 'SB' : 'BB'),
+                villainPosition: raiseOpener || jamOpener || (isCallNode ? 'SB' : 'BB'),
                 villainStack: chart.stack_depth || 15,
                 // Blinds, the ante and, facing a jam, the all-in itself.
                 pot: chartTable ? chartTable.potBb : (isTournamentChart ? 2.5 : 1.5),
@@ -2500,7 +2524,9 @@ export class DeterministicGTOEngine {
             },
             heroCards: parseHandToCards(heroHand),
             boardCards: [],  // Push/fold games are preflop — no board
-            question: chartPromptLead
+            question: raiseOpener
+                ? `${villainActionText}. You hold ${heroHand}. Every reply to the raise is all-in or fold: Push or Fold?`
+                : chartPromptLead
                 ? `${chartPromptLead}. You hold ${heroHand}. Should you call?`
                 : isCallNode
                 ? `Action folds to the Small Blind, who raises all-in. You are in the Big Blind with ${heroHand} at ${chart.stack_depth} BB effective. Should you call?`
@@ -2523,7 +2549,9 @@ export class DeterministicGTOEngine {
             frequencies: { [yesId]: yesFreq, fold: 1 - yesFreq },
             gtoFrequencies,
             evidenceDisclosure: 'Computed push/fold Nash equilibrium (chip EV) for this table size and ante; no per-action EV is claimed.',
-            explanation: this.buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode),
+            explanation: raiseOpener
+                ? this.buildRaiseChartExplanation(heroHand, chart, raiseOpener, yesFreq, correctAction)
+                : this.buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode),
             difficulty: level,
             heroHand,
         };
@@ -5411,6 +5439,16 @@ export class DeterministicGTOEngine {
             case 'BB': return 'BB checking option - you already have money invested and close the action.';
             default: return '';
         }
+    }
+
+    /** The re-jam-or-fold chart, in the terms of the model that solved it. */
+    buildRaiseChartExplanation(heroHand, chart, opener, yesFreq, correctAction) {
+        const verdict = correctAction === 'fold' ? 'folds' : 're-jams all-in with';
+        return `Computed chip-EV equilibrium for a six-handed table with the big-blind ante at ${chart.stack_depth} BB, `
+            + `in a game where the opener may fold, raise to ${CHART_RAISE_OPEN_BB} BB or jam, and every reply to the raise `
+            + `is all-in or fold (flat calls and small re-raises are not part of this model). Against the ${opener} raise, `
+            + `the equilibrium ${verdict} ${heroHand} ${Math.round((correctAction === 'fold' ? 1 - yesFreq : yesFreq) * 100)}% of the time. `
+            + 'Only hands the model plays one way are asked.';
     }
 
     buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode = false) {
