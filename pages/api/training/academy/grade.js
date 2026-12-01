@@ -183,12 +183,11 @@ export default async function handler(req, res) {
     if (attemptErr) throw attemptErr;
 
     // 2. Update Adaptive Spaced-Repetition Mistake Vault (academy_review_queue)
-    const gradedIds = graded.results.map((r) => r.questionId);
     const { data: existingQueueRows } = await supabase
       .from('academy_review_queue')
       .select('question_id, leitner_box, miss_count')
       .eq('user_id', user.id)
-      .in('question_id', gradedIds);
+      .limit(400);
 
     const queueMap = new Map((existingQueueRows || []).map((row) => [row.question_id, row]));
     const queueUpserts = [];

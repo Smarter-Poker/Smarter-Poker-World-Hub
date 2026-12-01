@@ -805,6 +805,18 @@
       "installedVersion": "20261201160557",
       "path": "supabase/migrations/20261201160557_pnm_follow_alerts_per_recipient.sql",
       "sha256": "192c3819b199a3336f233aae52ac2cee5d97bd47cacde8069ac6a4088e6cf03f"
+    },
+    {
+      "installedName": "training_poker_academy_tables",
+      "installedVersion": "20261201120000",
+      "path": "supabase/migrations/20261201120000_training_poker_academy_tables.sql",
+      "sha256": "5b9dbb52612a566e9ec115fb45a44e7ed89eacfad86aaf6227483fd160163446"
+    },
+    {
+      "installedName": "training_poker_academy_rewards",
+      "installedVersion": "20261201120100",
+      "path": "supabase/migrations/20261201120100_training_poker_academy_rewards.sql",
+      "sha256": "80097f672c262f801acb22d30d28ef044952c5ac1dffcb5c90211ce1df814751"
     }
   ]
 }
