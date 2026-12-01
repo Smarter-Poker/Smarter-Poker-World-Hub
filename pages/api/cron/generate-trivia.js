@@ -1677,7 +1677,16 @@ async function handler(req, res) {
         // Today first (self-heals a missed run), then the lead day.
         const daysToTag = explicitDay ? [explicitDay] : [...new Set([todayCST, leadDay])];
 
-        const skipGeneration = req.query.skipGeneration === '1' || req.query.rosterOnly === '1';
+        // Model-written questions cannot enter play without a person's full review
+        // (20261130040706), and nobody works that queue on a schedule: the scheduled run
+        // wrote ~50 a day into a backlog that reached 3,302 and could never be served.
+        // Supply comes from the verified-math refill (Phase V). The scheduled run
+        // therefore writes no model questions; an operator who will review a batch asks
+        // for one explicitly with ?generate=N.
+        const modelGenerationRequested = typeof req.query.generate === 'string'
+            && (parseInt(req.query.generate, 10) || 0) > 0;
+        const skipGeneration = !modelGenerationRequested
+            || req.query.skipGeneration === '1' || req.query.rosterOnly === '1';
         const perCategoryQuota = Math.max(
             0,
             Math.min(30, parseInt(req.query.generate, 10) || GENERATE_PER_CATEGORY)
@@ -1705,6 +1714,7 @@ async function handler(req, res) {
             timedOut: false,
             generation: {
                 skipped: skipGeneration,
+                reason: modelGenerationRequested ? null : 'scheduled runs write no model questions (supply is the verified refill); ?generate=N for an operator batch',
                 requestedPerCategory: perCategoryQuota,
                 inserted: 0,
                 rejectedQuality: 0,
