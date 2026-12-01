@@ -4922,6 +4922,13 @@ function UniversalDynamicTable({
     const playerCount = useMemo(() => {
         // A chart question is solved for one table size; that is its table.
         if (chartTable) return chartTable.tableSize;
+        // A solver question that states the table it was solved at (heads-up,
+        // 6-handed, 9-handed) is drawn at that table, whatever the game's
+        // default format is.
+        const solvedTableSize = Number(question?.scenario?.tableSize);
+        if (question?.scenario?.solverTableExplicit === true && SEAT_CONFIGS[solvedTableSize]) {
+            return solvedTableSize;
+        }
         if (activeGameFormat === 'hu') return 2;
         if (activeGameFormat === 'spins') return 3;
         if (activeGameFormat === '9max') return 9;
@@ -4930,7 +4937,7 @@ function UniversalDynamicTable({
         if (gameType === 'heads-up' || gameType === 'hu') return 2;
         if (gameType === '6max' || gameType === 'cash') return 6;
         return 9; // Default to 9-max for MTT
-    }, [activeGameFormat, gameType, chartTable]);
+    }, [activeGameFormat, gameType, chartTable, question?.scenario?.tableSize, question?.scenario?.solverTableExplicit]);
 
     // Get seat configuration
     const seats = SEAT_CONFIGS[playerCount] || SEAT_CONFIGS[9];

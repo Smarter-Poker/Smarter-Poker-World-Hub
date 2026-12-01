@@ -15,6 +15,55 @@
 import { evaluateTrainingSpotWithHorseBrain, validateDealAndPotLimitBounds } from './horseBrainTrainingAdapter.js';
 import { generateCuratedPokerConceptBatch } from './curatedPokerConcepts.js';
 import { parseStakesToBlinds, convertBbToTableChips } from './clubArenaTableParity.js';
+import { isPioV31CatalogGame } from './pioV31GameIds.mjs';
+import { cacheQuestionFromRow } from './cacheTruthPersistence.mjs';
+
+const SIMILAR_SOLVER_SPOT_COUNT = 10;
+
+/**
+ * Solved spots like the synced hand, from the drill game's own validated Pio
+ * catalog at the drill's own level: same street first, then the same hero
+ * seat, then the same opponent. Rows are read, never rewritten, and stay in
+ * the game and level they belong to, so serving them changes no pool.
+ */
+async function similarCatalogSolverQuestions({ supabase, gameId, level, hand }) {
+  if (!supabase || !isPioV31CatalogGame(gameId) || hand.variant !== 'nlh' || hand.street === 'preflop') return [];
+  // A failed lookup leaves the drill to its concept companions; it never
+  // fails the drill.
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabase
+    .from('training_question_cache')
+    .select('id, question_id, question_data, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, engine_type')
+    .eq('game_id', gameId)
+    .eq('level', level)
+    .eq('source_classification', 'SOLVER_EXACT')
+    .eq('quality_status', 'active')
+    .like('question_id', 'pio31:%')
+    .limit(200));
+  } catch {
+    return [];
+  }
+  if (error || !Array.isArray(data)) return [];
+  const score = (question) => {
+    const scenario = question?.scenario || {};
+    return (scenario.street === hand.street ? 4 : 0)
+      + (String(scenario.heroPosition || '').toUpperCase() === hand.heroPosition ? 2 : 0)
+      + (String(scenario.villainPosition || '').toUpperCase() === hand.villainPosition ? 1 : 0);
+  };
+  return data
+    .map((row) => {
+      const question = cacheQuestionFromRow(row);
+      if (question && row?.question_id) question.id = String(row.question_id);
+      return question;
+    })
+    .filter(Boolean)
+    .map((question, index) => ({ question, index, score: score(question) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, SIMILAR_SOLVER_SPOT_COUNT)
+    .map((entry) => entry.question);
+}
 
 let _defaultSolverPolicyService = null;
 async function getDefaultSolverPolicyService() {
@@ -448,10 +497,13 @@ export async function resolveSyncedHandForTrainingDrill({
     level,
   };
 
-  const companionsRaw = generateCuratedPokerConceptBatch({
+  // Solved spots like this hand come first; concept questions only fill what
+  // the drill game's catalog cannot.
+  const solverCompanions = await similarCatalogSolverQuestions({ supabase, gameId, level, hand });
+  const companionsRaw = solverCompanions.length >= 9 ? [] : generateCuratedPokerConceptBatch({
     gameId,
     level,
-    count: 9,
+    count: 9 - solverCompanions.length,
     gameConfig: {
       pioGameType: isPlo ? 'plo_high' : 'postflop_complete',
       pioStackDepth: hand.stackDepth,
@@ -466,7 +518,12 @@ export async function resolveSyncedHandForTrainingDrill({
 
   const allRaw = [primaryQuestionRaw, ...companionsRaw].slice(0, 10);
   const policySvc = solverPolicyService || (await getDefaultSolverPolicyService());
-  const questions = allRaw.map((q) => policySvc.attachToQuestion(q, 'get-question'));
+  // Catalog questions already carry their sealed policy; only authored
+  // questions are given one here.
+  const questions = [
+    ...allRaw.map((q) => policySvc.attachToQuestion(q, 'get-question')),
+    ...solverCompanions,
+  ].slice(0, 1 + Math.max(9, solverCompanions.length));
 
   return {
     ok: true,

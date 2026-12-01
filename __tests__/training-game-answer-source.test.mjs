@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { PIO_V31_CATALOG_GAME_IDS } from '../src/lib/training/pioV31GameIds.mjs';
 import test from 'node:test';
 
 import {
@@ -98,12 +99,14 @@ test('every library game is classified and the classes add up', async () => {
     assert.equal(resolve(id).startNote, null, id);
   }
 
-  // The two verified catalog spots are a flop continuation-bet decision and a
-  // turn barrel decision for the button against the big blind at 100 BB. The games whose
-  // scenario map names those spot types reach them; two spots cannot fill a
-  // round, so those games are mixed and nothing is a full solver game yet.
-  assert.deepEqual(byClass.solver_spots, []);
-  assert.deepEqual(byClass.solver_mixed.sort(), ['cash-002', 'cash-004', 'cash-011', 'cash-013']);
+  // The postflop cash games declared on the validated V31 Pio catalog serve
+  // those solver spots at every level (600 per game): they are solver games.
+  assert.deepEqual(byClass.solver_spots.sort(), [...PIO_V31_CATALOG_GAME_IDS].sort());
+  // The two hu_cash 100 BB catalog spots are a flop continuation-bet decision
+  // and a turn barrel decision for the button against the big blind. Of the
+  // games that reach them only Value Extraction is not a V31 catalog game; two
+  // spots cannot fill a round, so it stays mixed.
+  assert.deepEqual(byClass.solver_mixed.sort(), ['cash-004']);
   const reached = (id) => reachableVerifiedSolverSpots(pioQueryService.getGameConfig(id), {
     scenarioConfig: scenarioMap.get(id),
   }).map((spot) => spot.scenarioHash);
@@ -111,8 +114,9 @@ test('every library game is classified and the classes add up', async () => {
   assert.deepEqual(reached('cash-011'), ['hu_cash_BTN_100bb_2c4c7c']);
   assert.deepEqual(reached('cash-004'), ['turn_hu_cash_BTN_100bb_2c4c7c2d']);
   assert.deepEqual(reached('cash-013'), ['turn_hu_cash_BTN_100bb_2c4c7c2d']);
-  // Same family and stack, but a subject the two spots are not: still concepts.
-  for (const id of ['cash-003', 'cash-006', 'cash-007', 'cash-014', 'cash-021']) {
+  // Same family and stack, but a subject the two spots are not, and not on
+  // the V31 catalog: still concepts.
+  for (const id of ['cash-007', 'cash-009', 'cash-019', 'cash-023', 'cash-024']) {
     assert.equal(resolve(id).id, ANSWER_SOURCE.CONCEPTS_ONLY, id);
     assert.deepEqual(reached(id), [], id);
   }
@@ -123,6 +127,9 @@ test('a game is solver_spots only when every serving gate admits a catalog spot'
   for (const game of TRAINING_LIBRARY) {
     if (![ANSWER_SOURCE.SOLVER_SPOTS, ANSWER_SOURCE.SOLVER_MIXED].includes(resolve(game.id).id)) continue;
     const config = pioQueryService.getGameConfig(game.id);
+    // A V31 catalog game is admitted by its declaration; the catalog rows
+    // themselves pass every serving gate (training-pio-v31-serving.test.mjs).
+    if (config.validatedPioCatalog === true) continue;
     const spots = reachableVerifiedSolverSpots(config, { scenarioConfig: scenarioMap.get(game.id), familyStacks });
     assert.ok(spots.length > 0, game.id);
     assert.ok(VERIFIED_SOLVER_CATALOG_SPOTS.some((spot) => (

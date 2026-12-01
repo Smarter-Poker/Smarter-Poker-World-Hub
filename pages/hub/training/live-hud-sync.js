@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
+import { trainThisHandHref } from '../../../src/lib/training/pioV31GameIds.mjs';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
@@ -351,7 +352,7 @@ export default function LiveHudSyncPage() {
                       data-train-top-imported-leak={hand.leakPriorityRank === 1 ? "true" : undefined}
                       data-drill-similar-spot-cta="true"
                       data-hand-id={hand.id}
-                      href={hand.drillHref || `/hub/training/arena/cash-002?level=1&syncedHandId=${encodeURIComponent(hand.id)}`}
+                      href={hand.drillHref || trainThisHandHref(hand)}
                       className={`sd-button sd-primary ${s.button}`}
                     >
                       Train This Hand →

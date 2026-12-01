@@ -233,7 +233,12 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
   assert.match(spec, /TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA/);
   // One answer per game, and nothing that moves on, buys or claims.
   assert.equal((spec.match(/await fold\.click\(\)/g) || []).length, 1);
-  assert.equal((spec.match(/\.click\(\)/g) || []).length, 5, 'filters, option, show games, start, fold');
+  assert.equal((spec.match(/\.click\(\)/g) || []).length, 7, 'filters, option, show games, start, fold, then start and one answer per Pio game');
+  // The Pio games answer exactly one question each, the first answer shown.
+  assert.equal((spec.match(/await first\.click\(\)/g) || []).length, 1);
+  assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\];/);
+  assert.match(spec, /toHaveText\('Solver Spots'\)/);
+  assert.match(spec, /toMatch\(\/PioSOLVER strategy for\/\)/);
   // The intro is optional: the arena may go straight to the first question.
   assert.match(spec, /await expect\(start\.or\(table\)\.first\(\)/);
   assert.match(spec, /if \(introShown\) \{/);

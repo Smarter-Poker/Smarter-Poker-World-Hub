@@ -1160,6 +1160,8 @@ import './trivia-server-hardening-20261130.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';
+import './pio-v31-spot-reader.test.mjs';
+import './training-pio-v31-serving.test.mjs';
 import './training-folded-cards-guard.test.mjs';
 import './verification-console-layout.law.test.mjs';
 // 2026-11-29: Poker Near Me reads "today" from the viewer's date or each
