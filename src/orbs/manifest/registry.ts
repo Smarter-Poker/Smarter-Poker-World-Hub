@@ -20,15 +20,15 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#ff9900',
     label: 'Poker Arena',
     gradient: ['#ffb347', '#cc7722'],
-    imageUrl: '/cards/poker-arena.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/poker-arena.webp?v=approved-v5-20261201',
     description: 'KINGS CLUB, DIAMOND ARENA AND YOUR JOINED CLUBS',
   },
   {
     id: 'bankroll-manager',
-    color: '#ff00ff',
+    color: '#1b5e3b',
     label: 'Bankroll Manager',
-    gradient: ['#f48fb1', '#c2185b'],
-    imageUrl: '/cards/bankroll-manager.webp?v=approved-v4-20261129',
+    gradient: ['#2e8b57', '#0b3d2e'],
+    imageUrl: '/cards/bankroll-manager.webp?v=approved-v5-20261201',
     description: 'PROFESSIONAL TRACKING - MANAGE AND GROW YOUR POKER BANKROLL',
   },
   {
@@ -36,7 +36,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#00ffff',
     label: 'Preflop Charts',
     gradient: ['#84ffff', '#00bcd4'],
-    imageUrl: '/cards/preflop-charts.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/preflop-charts.webp?v=approved-v5-20261201',
     description: 'MASTER GTO RANGES - TRAIN PREFLOP DECISIONS UNDER PRESSURE',
   },
   {
@@ -44,7 +44,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#ffffff',
     label: 'Poker Near Me',
     gradient: ['#e0e0e0', '#9e9e9e'],
-    imageUrl: '/cards/poker-near-me.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/poker-near-me.webp?v=approved-v5-20261201',
     description: '680 VENUES  ALL TOURNAMENTS REAL TIME DATA',
   },
   {
@@ -52,7 +52,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#ffd700',
     label: 'Marketplace',
     gradient: ['#ffe066', '#ccaa00'],
-    imageUrl: '/cards/marketplace.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/marketplace.webp?v=approved-v5-20261201',
     description: 'PREMIUM POKER GEAR - CARDS, CHIPS, AND EXCLUSIVE MERCH',
   },
   {
@@ -60,7 +60,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#0088ff',
     label: 'Personal Assistant',
     gradient: ['#64b5f6', '#1565c0'],
-    imageUrl: '/cards/personal-assistant.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/personal-assistant.webp?v=approved-v5-20261201',
     description: 'YOUR AI COACH - FINDS YOUR LEAKS AND LEVELS UP YOUR GAME',
   },
   {
@@ -68,7 +68,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#00ff66',
     label: 'Training',
     gradient: ['#69f0ae', '#00c853'],
-    imageUrl: '/cards/training.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/training.webp?v=approved-v5-20261201',
     description: '100 GAMES TO MASTER - LEVEL UP YOUR POKER IQ ONE DRILL AT A TIME',
   },
   {
@@ -76,7 +76,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#ff6600',
     label: 'News',
     gradient: ['#ff8c42', '#e55812'],
-    imageUrl: '/cards/news.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/news.webp?v=approved-v5-20261201',
     description: 'BREAKING POKER NEWS - TOURNAMENTS, DRAMA, AND LEGEND STORIES',
   },
   {
@@ -84,7 +84,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#00ccff',
     label: 'Trivia',
     gradient: ['#4dd0e1', '#0097a7'],
-    imageUrl: '/cards/trivia.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/trivia.webp?v=approved-v5-20261201',
     description: 'TEST YOUR KNOWLEDGE - POKER HISTORY, STRATEGY, AND FUN FACTS',
   },
   {
@@ -92,7 +92,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#ff4d4d',
     label: 'Social Media',
     gradient: ['#ff6b6b', '#c73d3d'],
-    imageUrl: '/cards/social-media.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/social-media.webp?v=approved-v5-20261201',
     description: 'STAY CONNECTED TO THE POKER WORLD - SHARE YOUR WINS, FOLLOW YOUR HEROES',
   },
   {
@@ -100,7 +100,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#ff4444',
     label: 'Video Library',
     gradient: ['#ff6666', '#cc3333'],
-    imageUrl: '/cards/video-library.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/video-library.webp?v=approved-v5-20261201',
     description: 'ENDLESS CONTENT - THOUSANDS OF HOURS OF CASH AND TOURNAMENT PLAY',
   },
   {
@@ -108,7 +108,7 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     color: '#1877F2',
     label: 'Odds Calculator',
     gradient: ['#4299E1', '#1A56DB'],
-    imageUrl: '/cards/poker-tools.webp?v=approved-v4-20261129',
+    imageUrl: '/cards/poker-tools.webp?v=approved-v5-20261201',
     description: "CALCULATE YOUR EDGE - INSTANT EQUITY FOR HOLD'EM, OMAHA, PLO5, PLO6",
   },
 ];
@@ -119,7 +119,7 @@ export const COMMANDER_ORB: OrbConfig = {
   color: '#cc0000',
   label: 'Club Commander',
   gradient: ['#991111', '#440000'],
-  imageUrl: '/cards/club-commander.webp?v=approved-v4-20261129',
+  imageUrl: '/cards/club-commander.webp?v=approved-v5-20261201',
   description: 'MANAGE YOUR POKER ROOM - FULL COMMAND CENTER FOR YOUR VENUE',
 };
 
@@ -139,7 +139,7 @@ export const TOKE_TRACKER_ORB: OrbConfig = {
   color: '#f59e0b',
   label: 'Toke Tracker',
   gradient: ['#f59e0b', '#b45309'],
-  imageUrl: '/cards/toke-tracker.webp?v=approved-v4-20261129',
+  imageUrl: '/cards/toke-tracker.webp?v=approved-v5-20261201',
   description: 'DEALER INCOME ENGINE - TRACK TOKES, DOWNS, EXPENSES & CAREER STATS',
 };
 
