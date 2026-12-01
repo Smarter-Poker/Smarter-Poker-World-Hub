@@ -31198,7 +31198,7 @@
         },
         {
           "name": "cachedQuestions",
-          "line": 945,
+          "line": 954,
           "references": 15,
           "exported": false,
           "defaultExport": false,
@@ -31206,7 +31206,7 @@
         },
         {
           "name": "isAggressiveAnswer",
-          "line": 950,
+          "line": 959,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -31226,7 +31226,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1044,
+          "line": 1053,
           "excerpt": "// honest fallback instead of rows this route",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -31234,7 +31234,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1077,
+          "line": 1086,
           "excerpt": "// No AI fallback — engines handle all question generation",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -31242,7 +31242,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1129,
+          "line": 1138,
           "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -31250,7 +31250,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 1241,
+          "line": 1250,
           "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -31258,7 +31258,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1253,
+          "line": 1262,
           "excerpt": "* \"fallback\" called this same route (see the note in",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -130877,7 +130877,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1044,
+        "line": 1053,
         "excerpt": "// honest fallback instead of rows this route",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130886,7 +130886,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1077,
+        "line": 1086,
         "excerpt": "// No AI fallback — engines handle all question generation",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130895,7 +130895,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1129,
+        "line": 1138,
         "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -130904,7 +130904,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "SIMULATED",
-        "line": 1241,
+        "line": 1250,
         "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -130913,7 +130913,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1253,
+        "line": 1262,
         "excerpt": "* \"fallback\" called this same route (see the note in",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -139396,6 +139396,8 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/assistant/leaks/detect.js",
+          "pages/api/poker/venue-notes.js",
+          "pages/api/poker/venue-reports.js",
           "pages/api/training/spot-drill.js"
         ]
       },
@@ -144256,7 +144258,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1044,
+        "line": 1053,
         "excerpt": "// honest fallback instead of rows this route",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144265,7 +144267,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1077,
+        "line": 1086,
         "excerpt": "// No AI fallback — engines handle all question generation",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144274,7 +144276,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1129,
+        "line": 1138,
         "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -144283,7 +144285,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "SIMULATED",
-        "line": 1241,
+        "line": 1250,
         "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -144292,7 +144294,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1253,
+        "line": 1262,
         "excerpt": "* \"fallback\" called this same route (see the note in",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -152775,6 +152777,8 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/assistant/leaks/detect.js",
+          "pages/api/poker/venue-notes.js",
+          "pages/api/poker/venue-reports.js",
           "pages/api/training/spot-drill.js"
         ]
       },
