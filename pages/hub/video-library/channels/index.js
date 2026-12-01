@@ -51,12 +51,13 @@ export default function VideoLibraryChannelsDirectory({ channels = [] }) {
         ['Video Library', '/hub/video-library'],
         ['Poker Channels', '/hub/video-library/channels'],
     ]);
+    const indexableChannels = channels.filter(ch => !ch?.topic || ch.topic === 'poker');
     const itemList = {
         '@context': 'https://schema.org',
         '@type': 'ItemList',
         name: 'Verified Poker Channels In The Smarter.Poker Video Library',
-        numberOfItems: channels.length,
-        itemListElement: channels.map((ch, idx) => ({
+        numberOfItems: indexableChannels.length,
+        itemListElement: indexableChannels.map((ch, idx) => ({
             '@type': 'ListItem',
             position: idx + 1,
             name: ch.name,
@@ -88,8 +89,9 @@ export default function VideoLibraryChannelsDirectory({ channels = [] }) {
                                 <nav className="vl-channel-directory-links" aria-label="Poker Channels">
                                     {channels.map(ch => {
                                         const initials = (ch.name || ch.id || '').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+                                        const isPokerChannel = !ch?.topic || ch.topic === 'poker';
                                         return (
-                                            <Link key={ch.id} className="vl-channel-directory-card" href={ch.path}>
+                                            <Link key={ch.id} className="vl-channel-directory-card" href={ch.path} rel={isPokerChannel ? undefined : 'nofollow'} prefetch={isPokerChannel ? undefined : false}>
                                                 <span className="vl-channel-directory-logo" aria-hidden="true">
                                                     {ch.logo ? (
                                                         <img src={ch.logo} alt="" width={96} height={96} loading="lazy" decoding="async" />

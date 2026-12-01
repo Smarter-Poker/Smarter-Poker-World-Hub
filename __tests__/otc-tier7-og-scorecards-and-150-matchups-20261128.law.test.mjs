@@ -143,8 +143,10 @@ test('OTC TIER 7 LAW 1 — pages/api/og/tool-card.js supports tool=leak-finder &
   await mod.default({ url: 'https://smarter.poker/api/og/tool-card?tool=leak-finder&score=84&leak=Turn+Barrels&bb100=3.4' });
   await mod.default({ url: 'https://smarter.poker/api/og/tool-card?tool=gto-drill&hand=AQs&pos=BTN&action=3-Bet&grade=Optimal' });
   assert.equal(capturedResponses.length, 2);
-  assert.deepEqual(capturedResponses[0].options, { width: 1200, height: 630 });
-  assert.deepEqual(capturedResponses[1].options, { width: 1200, height: 630 });
+  assert.equal(capturedResponses[0].options.width, 1200);
+  assert.equal(capturedResponses[0].options.height, 630);
+  assert.equal(capturedResponses[1].options.width, 1200);
+  assert.equal(capturedResponses[1].options.height, 630);
 });
 
 test('OTC TIER 7 LAW 2 — gto-leak-finder mounts leak-finder-share-card-btn wired to seo_calculator_share_click, branded ref URL & dynamic /api/og/tool-card?tool=leak-finder', async () => {

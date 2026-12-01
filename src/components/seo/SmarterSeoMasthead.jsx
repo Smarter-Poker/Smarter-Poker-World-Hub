@@ -162,11 +162,16 @@ export default function SmarterSeoMasthead({
           Free Smarter.Poker Account: Save Ranges, Track Live Venues &amp; Drill 107 GTO Games
         </span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <a href={signupHref} onClick={handlePrimaryClick} className={styles.btnSharpPrimary}>
+          <a href={signupHref} rel="nofollow" onClick={handlePrimaryClick} className={styles.btnSharpPrimary}>
             {primaryCtaLabel}
           </a>
           {secondaryHref && secondaryLabel && (
-            <Link href={secondaryHref} className={styles.btnSharpSecondary}>
+            <Link
+              href={secondaryHref}
+              rel={String(secondaryHref).startsWith('/auth/') || String(secondaryHref).startsWith('/tools/poker-odds-calculator?') ? 'nofollow' : undefined}
+              prefetch={String(secondaryHref).startsWith('/auth/') || String(secondaryHref).startsWith('/tools/poker-odds-calculator?') ? false : undefined}
+              className={styles.btnSharpSecondary}
+            >
               {secondaryLabel}
             </Link>
           )}
