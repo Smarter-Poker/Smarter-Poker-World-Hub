@@ -781,6 +781,12 @@
       "installedVersion": "20261201152400",
       "path": "supabase/migrations/20261201152400_pnm_one_tournament_start_time_spelling.sql",
       "sha256": "4909f9c55b19e8ad423d9d78209fca5ba0a017618ce37a0515d562a6d1472867"
+    },
+    {
+      "installedName": "pnm_listed_rooms_carry_their_pokeratlas_slugs",
+      "installedVersion": "20261201153750",
+      "path": "supabase/migrations/20261201153750_pnm_listed_rooms_carry_their_pokeratlas_slugs.sql",
+      "sha256": "2866eba95b63563b1cc98f359df5543ffc61237314e8c587ab24593690202cf8"
     }
   ]
 }
