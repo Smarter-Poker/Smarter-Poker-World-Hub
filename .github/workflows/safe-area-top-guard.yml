@@ -26,6 +26,13 @@ on:
     # NEVER add paths-ignore to `pull_request`. This is a REQUIRED check:
     # a PR that never reports this context is a PR that never merges.
     # (Same reasoning as .github/workflows/audit-marker-guard.yml.)
+  # MERGE QUEUE (2026-12-01): main is guarded by a merge queue, so every
+  # required check here must also run on the queue's combined commit
+  # (gh-readonly-queue/main/...). A required check that never reports on
+  # merge_group stalls the queue. Guarded by
+  # __tests__/required-checks-run-in-the-merge-queue.law.test.mjs.
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
   group: safe-area-top-guard-${{ github.ref }}
