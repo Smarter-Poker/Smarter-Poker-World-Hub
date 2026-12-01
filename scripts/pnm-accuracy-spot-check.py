@@ -90,7 +90,7 @@ def main(argv=None) -> int:
     daemon = _load_daemon()
     import poker_series_scraper as fetcher  # PokerAtlas blocks plain HTTP clients
 
-    listed = daemon.sb_get("pnm_listed_room_pokeratlas_slugs", "select=venue_id,slug&limit=2000")
+    listed = daemon.sb_get("pnm_listed_room_pokeratlas_slugs", "?select=venue_id,slug&limit=2000")
     if not listed:
         print("no listed rooms readable (credentials?)", file=sys.stderr)
         return 2
@@ -112,7 +112,7 @@ def main(argv=None) -> int:
         parsed = daemon.parse_pa_html(html, slug, vid, "spot-check", url)
         served = daemon.sb_get(
             "venue_daily_tournaments",
-            f"select=event_date,start_time,buy_in&venue_id=eq.{vid}&is_active=eq.true"
+            f"?select=event_date,start_time,buy_in&venue_id=eq.{vid}&is_active=eq.true"
             f"&event_date=gte.{today.isoformat()}&event_date=lt.{until.isoformat()}&limit=1000")
         result = compare(source_events(parsed, daemon.canonical_start_time),
                          served_events(served or [], daemon.canonical_start_time))
