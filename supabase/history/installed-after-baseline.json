@@ -765,6 +765,12 @@
       "installedName": "pnm_directory_lists_the_remaining_pokeratlas_rooms"
     },
     {
+      "path": "supabase/migrations/20261201154929_trivia_gto_scenarios_solved_spot_questions.sql",
+      "sha256": "4d3afa0aa522cc762f010afbe6e6e24159610940c045d38b5d9461de7bdebd8c",
+      "installedVersion": "20261201154929",
+      "installedName": "trivia_gto_scenarios_solved_spot_questions"
+    },
+    {
       "path": "supabase/migrations/20261201152044_pnm_venue_reports_and_player_notes.sql",
       "sha256": "65734ba6cf7e07ab1c578c5d55126659fcdf5d4ab35938858bc10817cd4fc182",
       "installedVersion": "20261201152044",

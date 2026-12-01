@@ -1164,6 +1164,9 @@ import './training-early-seat-short-stack-charts.test.mjs';
 import './pio-v31-spot-reader.test.mjs';
 import './training-pio-v31-serving.test.mjs';
 import './training-folded-cards-guard.test.mjs';
+// 2026-12-01: gto_scenarios is filled only from pure cells of solved push/fold
+// charts (source chart-solved-spot-v1), checked by an independent text-reading verifier.
+import './trivia-gto-scenarios-solved-spots.test.mjs';
 import './verification-console-layout.law.test.mjs';
 // 2026-11-29: Poker Near Me reads "today" from the viewer's date or each
 // venue's own zone, serves only listed rooms and current dates, asks for each
@@ -1171,6 +1174,7 @@ import './verification-console-layout.law.test.mjs';
 import './pnm-dates-and-tournament-feeds.test.mjs';
 import './pnm-dates-client-surfaces.test.mjs';
 import './pnm-venue-page-reports-live-notes.test.mjs';
+import './gsc-video-and-page-indexing-fortress-20261201.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
