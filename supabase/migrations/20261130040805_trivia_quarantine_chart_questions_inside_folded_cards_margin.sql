@@ -9,8 +9,8 @@
 -- margin as never asked (stored 0.89). A trivia question on such a hand no
 -- longer has a pure chart answer, so it goes through the bank's own
 -- quarantine function. Nothing is deleted; releasing the quarantine restores
--- it. Installed 2026-11-30: 56 questions quarantined; the mtt_situations
--- pool read 627 in the rolled-back probe immediately before.
+-- it. Read in a rolled-back probe immediately before install: 56 questions,
+-- mtt_situations pool 627 afterwards.
 
 DO $$
 DECLARE r record; v jsonb; n int := 0;
@@ -34,8 +34,7 @@ BEGIN
     END IF;
     n := n + 1;
   END LOOP;
-  -- 56 at install; a second run finds none and is a no-op.
-  IF n NOT IN (0) AND n NOT BETWEEN 50 AND 60 THEN
+  IF n NOT BETWEEN 50 AND 60 THEN
     RAISE EXCEPTION 'unexpected number of chart questions inside the margin: %', n;
   END IF;
 END $$;

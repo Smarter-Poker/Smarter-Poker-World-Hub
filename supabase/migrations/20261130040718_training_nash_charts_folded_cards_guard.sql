@@ -1,97 +1,264 @@
--- The folded-cards guard for the push/fold chart rows already installed
--- (2026-11-30 training answer audit). Data only: no row is added or removed,
--- 223 rows have 3092 hand cells changed from a pure answer to the
--- family's never-asked encoding (3092 jams/calls 1.0 -> 0.89, 0 folds
--- 0.0 -> 0.11; the drill asks only cells at 0.9 and above or 0.1 and below).
---
--- Why. Every chart of this family was solved as if the hands of players who
--- folded did not matter. At a real table the seats in front fold hands their
--- own charts fold, and the players behind draw from what is left. A real-card
--- simulation (scripts/nash-pushfold/folded_cards_measure.py,
--- folded_cards_shortfall.json: 169 table/seat/depth cells, 100,000 deals
--- per hand) shows the answers near the threshold move: a marginal jam or
--- call is worth up to 0.75 BB LESS than the chart says. The loss
--- grows with the number of seats that folded in front: nine-handed it is at
--- most about 0.1 BB under the gun and 0.3 to 0.75 BB on the button and in
--- the blinds; three-handed it is at most about 0.1 BB, 0.3 BB at one deep
--- blind-versus-blind spot. No fold was measured to be worth more than the
--- chart says beyond noise (largest 0.12 BB, under 3 standard errors),
--- so folds are left as they are.
--- A jam/call is left pure only when its solver margin clears the measured
--- loss for its hand type (pair / suited / offsuit) at that table size, seat
--- and depth plus 3 standard errors (0.03 to 0.08 BB each). Depths between
--- measured ones are interpolated; nothing is extrapolated.
---
--- Per game type (rows changed / jams and calls guarded, share of the pure
--- ones / folds guarded):
---   Tournament_3max_bba   28 of  35 rows /   209 of  3272 (6%) /    0 of 1204
---   Tournament_6max_bba   34 of  34 rows /   570 of  2352 (24%) /    0 of 1200
---   Tournament_9max_bba  123 of 153 rows /  1298 of  8052 (16%) /    0 of 3972
---   Tournament_bba        38 of  40 rows /  1015 of  4738 (21%) /    0 of 1211
---
--- Tournament_bba (blind versus blind) is one row for every table size, so it
--- takes the largest of the nine-, six- and three-handed measurements.
--- NOT touched: the cutoff rows at 2 to 8 BB and 'co_push' at 2 to 8 BB (their
--- own solve, guarded when built): 20 rows, listed in
--- folded_cards_guard.json under not_measured.
--- Below about 8 BB the folding ranges of the seats in front are the older
--- model's and only approximate.
---
--- Run ONCE, after the short-stack rows (build_chip_chair_migration.py) are
--- installed. It first counts: every listed row must exist and every listed
--- cell must still be pure, otherwise it raises and changes nothing. Run again
--- after it has been applied, it finds every cell already guarded and does
--- nothing. Built by scripts/nash-pushfold/build_folded_cards_guard_migration.py.
 DO $guard$
 DECLARE
-  spec jsonb := '[{"g":"Tournament_3max_bba","d":2,"h":"BTN","v":"fold_to_hero","c":"push","p":["96o"],"f":[]},{"g":"Tournament_3max_bba","d":3,"h":"BTN","v":"fold_to_hero","c":"push","p":["J2s","T5s","T4s","97o","95s"],"f":[]},{"g":"Tournament_3max_bba","d":4,"h":"BTN","v":"fold_to_hero","c":"push","p":["J3s","86s","76s"],"f":[]},{"g":"Tournament_3max_bba","d":5,"h":"BTN","v":"fold_to_hero","c":"push","p":["K2o","Q5o","J7o","J4s","T6s","98o","96s"],"f":[]},{"g":"Tournament_3max_bba","d":6,"h":"BB","v":"btn_push","c":"call","p":["J6o","J5o","J4o","T6o","T2s","96o","94s","93s","92s","86o","75o","73s","65o","54o","52s","42s"],"f":[]},{"g":"Tournament_3max_bba","d":6,"h":"BTN","v":"fold_to_hero","c":"push","p":["K2o","Q6o","Q2s","J6s","J5s","T8o","T6s","76s"],"f":[]},{"g":"Tournament_3max_bba","d":6,"h":"SB","v":"btn_push","c":"call","p":["K5o","Q8o","Q5s","J7s","T9o","97s","87s"],"f":[]},{"g":"Tournament_3max_bba","d":7,"h":"BB","v":"btn_push","c":"call","p":["Q5o","Q4o","J7o","J3s","J2s","T5s","T4s","95s","87o","85s","64s"],"f":[]},{"g":"Tournament_3max_bba","d":7,"h":"BTN","v":"fold_to_hero","c":"push","p":["K2o","Q3s","Q2s","J8o","J6s","J5s","T6s","96s","86s","76s","65s"],"f":[]},{"g":"Tournament_3max_bba","d":7,"h":"SB","v":"btn_push","c":"call","p":["K6o","Q7s","Q6s","T8s","98s"],"f":[]},{"g":"Tournament_3max_bba","d":8,"h":"BB","v":"btn_push","c":"call","p":["Q7o","Q2s","J8o","J6s","J5s","T6s","96s","86s","65s"],"f":[]},{"g":"Tournament_3max_bba","d":8,"h":"BTN","v":"fold_to_hero","c":"push","p":["K3o","Q4s","Q3s","J6s","T6s","96s","86s","75s","65s"],"f":[]},{"g":"Tournament_3max_bba","d":8,"h":"SB","v":"btn_push","c":"call","p":["K7o"],"f":[]},{"g":"Tournament_3max_bba","d":9,"h":"BB","v":"btn_push","c":"call","p":["K4o","Q8o","Q5s","J9o","J7s","T9o","T7s","97s","87s"],"f":[]},{"g":"Tournament_3max_bba","d":9,"h":"BTN","v":"fold_to_hero","c":"push","p":["K4o","Q8o","Q5s","Q4s","96s","86s","75s","65s","54s"],"f":[]},{"g":"Tournament_3max_bba","d":9,"h":"SB","v":"btn_push","c":"call","p":["K8o","K5s","Q8s","JTo","T9s"],"f":[]},{"g":"Tournament_3max_bba","d":10,"h":"BB","v":"btn_push","c":"call","p":["Q6s","98s"],"f":[]},{"g":"Tournament_3max_bba","d":10,"h":"BTN","v":"fold_to_hero","c":"push","p":["K5o","Q5s","Q4s","J9o","J7s","T6s","96s","75s","54s"],"f":[]},{"g":"Tournament_3max_bba","d":10,"h":"SB","v":"btn_push","c":"call","p":["J9s"],"f":[]},{"g":"Tournament_3max_bba","d":11,"h":"BB","v":"btn_push","c":"call","p":["K3s","K2s","Q9o","J8s"],"f":[]},{"g":"Tournament_3max_bba","d":11,"h":"BTN","v":"fold_to_hero","c":"push","p":["K7o","K6o","K2s","Q9o","Q7s","Q6s","Q5s","J9o","J7s","T9o","T7s","96s","86s","75s","65s","54s"],"f":[]},{"g":"Tournament_3max_bba","d":11,"h":"SB","v":"btn_push","c":"call","p":["A2o","QTo"],"f":[]},{"g":"Tournament_3max_bba","d":12,"h":"BB","v":"btn_push","c":"call","p":["K8o","K4s","Q8s","JTo","T9s"],"f":[]},{"g":"Tournament_3max_bba","d":12,"h":"BTN","v":"fold_to_hero","c":"push","p":["K8o","K3s","K2s","Q9o","Q7s","Q6s","Q5s","J7s","T9o","T7s","96s","86s","75s","65s","54s"],"f":[]},{"g":"Tournament_3max_bba","d":12,"h":"SB","v":"btn_push","c":"call","p":["A3o","K8s","Q9s","22"],"f":[]},{"g":"Tournament_3max_bba","d":13,"h":"BTN","v":"fold_to_hero","c":"push","p":["K8o","K3s","K2s","Q7s","Q6s","J7s","T9o","T7s","96s","86s","75s","65s","54s"],"f":[]},{"g":"Tournament_3max_bba","d":14,"h":"BTN","v":"fold_to_hero","c":"push","p":["K4s","K3s","Q7s","Q6s","J7s","T9o","T7s","96s","86s","75s","65s"],"f":[]},{"g":"Tournament_3max_bba","d":15,"h":"BTN","v":"fold_to_hero","c":"push","p":["K9o","K5s","K4s","Q7s","Q6s","J7s","T9o","T7s","96s","86s","65s"],"f":[]},{"g":"Tournament_6max_bba","d":2,"h":"BTN","v":"fold_to_hero","c":"push","p":["Q2o","J5o","J4o","J2s","T6o","T5s","T4s","T3s","T2s","97o","96o","95s","87o","86s","85s","76s","75s","65s","22"],"f":[]},{"g":"Tournament_6max_bba","d":3,"h":"BTN","v":"fold_to_hero","c":"push","p":["Q5o","Q4o","J7o","J4s","J3s","J2s","T7o","T5s","T4s","98o","97o","96s","95s","86s","76s","22"],"f":[]},{"g":"Tournament_6max_bba","d":4,"h":"BTN","v":"fold_to_hero","c":"push","p":["K2o","Q6o","Q5o","Q3s","Q2s","J7o","J6s","J5s","J4s","J3s","T6s","98o","96s","87s","86s","76s"],"f":[]},{"g":"Tournament_6max_bba","d":5,"h":"BTN","v":"fold_to_hero","c":"push","p":["K3o","K2o","Q7o","Q6o","Q5o","Q4s","Q3s","Q2s","J8o","J7o","J6s","J5s","J4s","T8o","T7s","T6s","98o","97s","96s","87s"],"f":[]},{"g":"Tournament_6max_bba","d":6,"h":"BTN","v":"fold_to_hero","c":"push","p":["K4o","K3o","K2o","Q7o","Q6o","Q5s","Q4s","Q3s","Q2s","J8o","J7s","J6s","J5s","T9o","T8o","T7s","T6s","98s","97s","87s","76s"],"f":[]},{"g":"Tournament_6max_bba","d":7,"h":"BTN","v":"fold_to_hero","c":"push","p":["K5o","K4o","K3o","K2o","Q8o","Q6s","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J7s","J6s","J5s","T9o","T8s","T7s","T6s","98s","97s","96s","87s","86s","76s","65s"],"f":[]},{"g":"Tournament_6max_bba","d":8,"h":"BTN","v":"fold_to_hero","c":"push","p":["K5o","K4o","K3o","K2s","Q8o","Q7s","Q6s","Q5s","Q4s","Q3s","J9o","J8s","J7s","J6s","T9o","T8s","T7s","T6s","98s","97s","96s","87s","86s","76s","75s","65s"],"f":[]},{"g":"Tournament_6max_bba","d":9,"h":"BTN","v":"fold_to_hero","c":"push","p":["K6o","K5o","K4o","K3s","K2s","Q9o","Q8o","Q7s","Q6s","Q5s","Q4s","J9o","J8s","J7s","T9o","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_6max_bba","d":9,"h":"CO","v":"fold_to_hero","c":"push","p":["K9o","K7s","K6s","K5s","K4s","K3s","Q8s","Q7s","JTo","J8s","T8s","T7s","98s","97s","87s","86s","76s","65s"],"f":[]},{"g":"Tournament_6max_bba","d":9,"h":"UTG","v":"fold_to_hero","c":"push","p":["A7o","A5o","KTo","K8s","QJo","Q9s","J8s","T8s","98s","87s"],"f":[]},{"g":"Tournament_6max_bba","d":10,"h":"BTN","v":"fold_to_hero","c":"push","p":["K7o","K6o","K5o","K4s","K3s","K2s","Q9o","Q8s","Q7s","Q6s","Q5s","Q4s","J9o","J8s","J7s","T9o","T8s","T7s","T6s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_6max_bba","d":10,"h":"CO","v":"fold_to_hero","c":"push","p":["K9o","K8s","K7s","K6s","K5s","K4s","QTo","Q8s","JTo","J8s","T8s","T7s","98s","97s","87s","86s","76s","65s"],"f":[]},{"g":"Tournament_6max_bba","d":10,"h":"MP","v":"fold_to_hero","c":"push","p":["A6o","A4o","KTo","K8s","K7s","QJo","QTo","Q9s","JTo","J9s","J8s","T8s","98s","87s"],"f":[]},{"g":"Tournament_6max_bba","d":10,"h":"UTG","v":"fold_to_hero","c":"push","p":["A7o","QJo","Q9s","T8s","98s"],"f":[]},{"g":"Tournament_6max_bba","d":11,"h":"BTN","v":"fold_to_hero","c":"push","p":["K8o","K7o","K6o","K5s","K4s","K3s","K2s","Q9o","Q8s","Q7s","Q6s","Q5s","JTo","J9o","J8s","J7s","T9o","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_6max_bba","d":11,"h":"CO","v":"fold_to_hero","c":"push","p":["K8s","K7s","K6s","K5s","QTo","Q9s","Q8s","JTo","J9s","J8s","T8s","T7s","98s","97s","87s","76s"],"f":[]},{"g":"Tournament_6max_bba","d":11,"h":"MP","v":"fold_to_hero","c":"push","p":["A6o","A5o","A4o","KTo","K9s","K8s","QJo","Q9s","JTo","J9s","J8s","T8s","98s","87s"],"f":[]},{"g":"Tournament_6max_bba","d":11,"h":"UTG","v":"fold_to_hero","c":"push","p":["A8o","KJo","K8s","QJo","J8s","T8s","98s"],"f":[]},{"g":"Tournament_6max_bba","d":12,"h":"BTN","v":"fold_to_hero","c":"push","p":["K8o","K6s","K5s","K4s","K3s","K2s","Q9o","Q8s","Q7s","Q6s","Q5s","JTo","J8s","J7s","T9o","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_6max_bba","d":12,"h":"CO","v":"fold_to_hero","c":"push","p":["A2o","K8s","K7s","K6s","K5s","QTo","Q9s","Q8s","JTo","J9s","J8s","T8s","T7s","98s","97s","87s","76s"],"f":[]},{"g":"Tournament_6max_bba","d":12,"h":"MP","v":"fold_to_hero","c":"push","p":["A7o","A5o","KTo","K9s","QJo","Q9s","JTo","J9s","J8s","T8s","98s","87s"],"f":[]},{"g":"Tournament_6max_bba","d":12,"h":"UTG","v":"fold_to_hero","c":"push","p":["A9o","A3s","A2s","KJo","QJo","T8s","98s","22"],"f":[]},{"g":"Tournament_6max_bba","d":13,"h":"BTN","v":"fold_to_hero","c":"push","p":["K9o","K8o","K7s","K6s","K5s","K4s","K3s","K2s","Q8s","Q7s","Q6s","JTo","J8s","J7s","T9o","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_6max_bba","d":13,"h":"CO","v":"fold_to_hero","c":"push","p":["A4o","A3o","A2o","KTo","K8s","K7s","K6s","QJo","QTo","Q9s","Q8s","JTo","J8s","T8s","98s","97s","87s","76s"],"f":[]},{"g":"Tournament_6max_bba","d":13,"h":"MP","v":"fold_to_hero","c":"push","p":["A7o","A5o","K9s","QJo","Q9s","J9s","J8s","T8s","98s"],"f":[]},{"g":"Tournament_6max_bba","d":13,"h":"UTG","v":"fold_to_hero","c":"push","p":["A9o","A6s","A4s","A3s","KJo","QJo","T8s","98s","33","22"],"f":[]},{"g":"Tournament_6max_bba","d":14,"h":"BTN","v":"fold_to_hero","c":"push","p":["K9o","K8s","K7s","K6s","K5s","K4s","K3s","QTo","Q8s","Q7s","Q6s","JTo","J8s","J7s","T9o","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s"],"f":[]},{"g":"Tournament_6max_bba","d":14,"h":"CO","v":"fold_to_hero","c":"push","p":["A6o","A4o","A3o","KTo","K9s","K8s","K7s","QJo","QTo","Q9s","Q8s","JTo","J8s","T8s","98s","97s","87s"],"f":[]},{"g":"Tournament_6max_bba","d":14,"h":"MP","v":"fold_to_hero","c":"push","p":["A8o","A2s","K9s","K8s","QJo","Q9s","J9s","J8s","T8s","98s","87s","22"],"f":[]},{"g":"Tournament_6max_bba","d":14,"h":"UTG","v":"fold_to_hero","c":"push","p":["A6s","A4s","A3s","KJo","98s","33","22"],"f":[]},{"g":"Tournament_6max_bba","d":15,"h":"BTN","v":"fold_to_hero","c":"push","p":["K9o","K8s","K7s","K6s","K5s","K4s","QTo","Q8s","Q7s","Q6s","JTo","J8s","J7s","T9o","T8s","T7s","97s","96s","87s","86s","76s","65s"],"f":[]},{"g":"Tournament_6max_bba","d":15,"h":"CO","v":"fold_to_hero","c":"push","p":["A6o","A5o","A4o","KTo","K9s","K8s","QJo","QTo","Q9s","Q8s","JTo","J8s","T8s","98s","87s"],"f":[]},{"g":"Tournament_6max_bba","d":15,"h":"MP","v":"fold_to_hero","c":"push","p":["A8o","A4s","A3s","A2s","KJo","K9s","K8s","QJo","Q9s","J8s","T8s","98s","22"],"f":[]},{"g":"Tournament_6max_bba","d":15,"h":"UTG","v":"fold_to_hero","c":"push","p":["A6s","A4s","KJo","98s","44","33"],"f":[]},{"g":"Tournament_9max_bba","d":2,"h":"BTN","v":"fold_to_hero","c":"push","p":["K3o","K2o","Q6o","Q5o","Q4o","Q4s","Q3o","Q3s","Q2o","Q2s","J7o","J6o","J6s","J5o","J5s","J4o","J4s","J3s","J2s","T8o","T7o","T7s","T6o","T6s","T5s","T4s","T3s","T2s","98o","97o","97s","96o","96s","95s","87o","87s","86s","85s","76s","75s","65s","44","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":3,"h":"BTN","v":"fold_to_hero","c":"push","p":["K3o","K2o","Q7o","Q6o","Q5o","Q4o","Q3s","Q2s","J7o","J6s","J5s","J4s","J3s","J2s","T8o","T7o","T6s","T5s","T4s","98o","97o","97s","96s","95s","87s","86s","76s","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":3,"h":"SB","v":"btn_push","c":"call","p":["K4o"],"f":[]},{"g":"Tournament_9max_bba","d":4,"h":"BB","v":"btn_push","c":"call","p":["T2o","94o","93o","84o","63o"],"f":[]},{"g":"Tournament_9max_bba","d":4,"h":"BTN","v":"fold_to_hero","c":"push","p":["K4o","K3o","K2o","Q7o","Q6o","Q5o","Q5s","Q4s","Q3s","Q2s","J8o","J7o","J7s","J6s","J5s","J4s","J3s","T8o","T7s","T6s","98o","97s","96s","87s","86s","76s","22"],"f":[]},{"g":"Tournament_9max_bba","d":4,"h":"SB","v":"btn_push","c":"call","p":["Q5s","J7s","T7s","97s","87s","22"],"f":[]},{"g":"Tournament_9max_bba","d":5,"h":"BB","v":"btn_push","c":"call","p":["J5o","76o"],"f":[]},{"g":"Tournament_9max_bba","d":5,"h":"BTN","v":"fold_to_hero","c":"push","p":["K4o","K3o","K2o","K2s","Q7o","Q6o","Q5o","Q5s","Q4s","Q3s","Q2s","J8o","J7o","J7s","J6s","J5s","J4s","T9o","T8o","T7s","T6s","98o","98s","97s","96s","87s","22"],"f":[]},{"g":"Tournament_9max_bba","d":5,"h":"SB","v":"btn_push","c":"call","p":["K2s","Q7s","T8s","98s"],"f":[]},{"g":"Tournament_9max_bba","d":6,"h":"BTN","v":"fold_to_hero","c":"push","p":["K5o","K4o","K3o","K2o","K2s","Q8o","Q7o","Q7s","Q6o","Q6s","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J8s","J7s","J6s","J5s","T9o","T8o","T8s","T7s","T6s","98s","97s","87s","76s"],"f":[]},{"g":"Tournament_9max_bba","d":7,"h":"BTN","v":"fold_to_hero","c":"push","p":["K6o","K5o","K4o","K3o","K3s","K2o","K2s","Q8o","Q7s","Q6s","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J8s","J7s","J6s","J5s","T9o","T8s","T7s","T6s","98s","97s","96s","87s","86s","76s","65s"],"f":[]},{"g":"Tournament_9max_bba","d":8,"h":"BB","v":"btn_push","c":"call","p":["K4o","K3o","K2o","Q8o","Q7o","Q7s","Q6s","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J8s","J7s","J6s","J5s","T9o","T8s","T7s","T6s","98s","97s","96s","87s","86s","76s","65s"],"f":[]},{"g":"Tournament_9max_bba","d":8,"h":"BTN","v":"fold_to_hero","c":"push","p":["K6o","K5o","K4o","K4s","K3o","K3s","K2s","Q9o","Q8o","Q8s","Q7s","Q6s","Q5s","Q4s","Q3s","J9o","J8s","J7s","J6s","T9o","T9s","T8s","T7s","T6s","98s","97s","96s","87s","86s","76s","75s","65s"],"f":[]},{"g":"Tournament_9max_bba","d":8,"h":"SB","v":"btn_push","c":"call","p":["K8o","K7o","K5s","K4s","Q8s","JTo","T9s","22"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"BB","v":"btn_push","c":"call","p":["K5o","K4o","K2s","Q8o","Q7s","Q6s","Q5s","J9o","J8s","J7s","T9o","T8s","T7s","98s","97s","87s"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"BB","v":"co_push","c":"call","p":["K8o","K7o","K6s","K5s","K4s","K3s","Q8s","Q7s","JTo","J9s","J8s","T9s","T8s","98s","87s"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"BB","v":"mp_push","c":"call","p":["A6o","A4o","QJo"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"BB","v":"mpp1_push","c":"call","p":["A3o","A2o","K8s","Q9s","J9s","T9s"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"BB","v":"utg_push","c":"call","p":["A8o","A3s","KJo","33"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"BTN","v":"fold_to_hero","c":"push","p":["K7o","K6o","K5o","K5s","K4o","K4s","K3s","K2s","Q9o","Q8o","Q8s","Q7s","Q6s","Q5s","Q4s","J9o","J9s","J8s","J7s","T9o","T9s","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"CO","v":"fold_to_hero","c":"push","p":["A2o","K9o","K8s","K7s","K6s","K5s","K4s","K3s","QTo","Q9s","Q8s","Q7s","JTo","J9s","J8s","T9s","T8s","T7s","98s","97s","87s","86s","76s","65s"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"MP","v":"fold_to_hero","c":"push","p":["A8o","A6s","A4s","A3s","A2s","KJo","K9s","QJo","Q9s","J9s","T9s","T8s","98s","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"MP+1","v":"fold_to_hero","c":"push","p":["A7o","A5o","A3s","A2s","KTo","K9s","K8s","QJo","Q9s","J9s","J8s","T9s","T8s","98s","87s","22"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"SB","v":"btn_push","c":"call","p":["K8o","K6s","K5s","Q8s","JTo","J9s","T9s","22"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"SB","v":"co_push","c":"call","p":["K8s","Q9s","JTs","22"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"SB","v":"mp_push","c":"call","p":["A6s","A4s","33"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"SB","v":"mpp1_push","c":"call","p":["A3s","A2s","QTs","33"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"SB","v":"utg_push","c":"call","p":["KQo"],"f":[]},{"g":"Tournament_9max_bba","d":9,"h":"UTG","v":"fold_to_hero","c":"push","p":["A8s","A7s","A5s","A4s","K9s","Q9s","J9s","T9s","44","33"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"BB","v":"btn_push","c":"call","p":["K6o","K3s","K2s","Q9o","Q7s","Q6s","J8s","T9s","T8s","98s"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"BB","v":"co_push","c":"call","p":["K9o","K7s","K6s","K5s","QTo","Q9s","Q8s","JTo","J9s","T9s"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"BB","v":"hj_push","c":"call","p":["K8s","K7s","QTo","Q9s"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"BB","v":"mp_push","c":"call","p":["K9s","JTs","22"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"BB","v":"mpp1_push","c":"call","p":["A6o","A5o","KTo","K9s","JTs","22"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"BB","v":"utg_push","c":"call","p":["A7s","A5s","44"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"BB","v":"utgp1_push","c":"call","p":["A3s","33"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"BTN","v":"fold_to_hero","c":"push","p":["K8o","K7o","K6o","K6s","K5o","K5s","K4s","K3s","K2s","Q9o","Q9s","Q8s","Q7s","Q6s","Q5s","Q4s","JTo","J9o","J9s","J8s","J7s","T9o","T9s","T8s","T7s","T6s","98s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"CO","v":"fold_to_hero","c":"push","p":["A2o","K9o","K9s","K8s","K7s","K6s","K5s","K4s","QTo","Q9s","Q8s","JTo","J9s","J8s","T9s","T8s","T7s","98s","97s","87s","86s","76s","65s"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"HJ","v":"fold_to_hero","c":"push","p":["A6o","A5o","A4o","A2s","KTo","K9s","K8s","K7s","QJo","QTo","Q9s","JTo","J9s","J8s","T9s","T8s","98s","87s","22"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"MP","v":"fold_to_hero","c":"push","p":["A9o","A7s","A6s","A5s","A4s","A3s","A2s","KJo","K9s","Q9s","J9s","T9s","98s","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"MP+1","v":"fold_to_hero","c":"push","p":["A7o","A3s","A2s","K9s","QJo","Q9s","J9s","T9s","T8s","98s","22"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"SB","v":"btn_push","c":"call","p":["K7s","K6s","Q9s","J9s","22"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"SB","v":"co_push","c":"call","p":["A4o","QJo","JTs","22"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"SB","v":"hj_push","c":"call","p":["A2s","K9s","QTs","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"SB","v":"mp_push","c":"call","p":["A5s","KTs","44"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"SB","v":"mpp1_push","c":"call","p":["A6s","A4s","KJo","QJs","33"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"SB","v":"utg_push","c":"call","p":["55"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"SB","v":"utgp1_push","c":"call","p":["KQo","KJs"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"UTG","v":"fold_to_hero","c":"push","p":["A8s","A5s","K9s","Q9s","T9s","55","44"],"f":[]},{"g":"Tournament_9max_bba","d":10,"h":"UTG+1","v":"fold_to_hero","c":"push","p":["A7s","A6s","A5s","A4s","KJo","K9s","Q9s","J9s","44","33"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"BB","v":"btn_push","c":"call","p":["K8o","K7o","K4s","K3s","K2s","Q9o","Q8s","JTo","J9s","J8s","T9s"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"BB","v":"co_push","c":"call","p":["A2o","K9o","K8s","K7s","K6s","QTo","Q9s","J9s","T9s"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"BB","v":"hj_push","c":"call","p":["A4o","K9s","QJo","JTs"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"BB","v":"mp_push","c":"call","p":["A8o","A3s","33"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"BB","v":"mpp1_push","c":"call","p":["A7o","A2s","K9s","QTs","22"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"BB","v":"utg_push","c":"call","p":["A8s"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"BB","v":"utgp1_push","c":"call","p":["A9o","A5s","44"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"BTN","v":"fold_to_hero","c":"push","p":["K8o","K7o","K7s","K6o","K6s","K5s","K4s","K3s","K2s","Q9o","Q9s","Q8s","Q7s","Q6s","Q5s","JTo","J9o","J9s","J8s","J7s","T9o","T9s","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"CO","v":"fold_to_hero","c":"push","p":["A2o","K9s","K8s","K7s","K6s","K5s","QJo","QTo","Q9s","Q8s","JTo","J9s","J8s","T9s","T8s","T7s","98s","97s","87s","76s"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"HJ","v":"fold_to_hero","c":"push","p":["A7o","A6o","A5o","A4o","A3s","A2s","KTo","K9s","K8s","QJo","Q9s","JTo","J9s","J8s","T9s","T8s","98s","87s","22"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"MP","v":"fold_to_hero","c":"push","p":["A7s","A6s","A5s","A4s","A3s","KJo","K9s","Q9s","J9s","T9s","98s","44","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"MP+1","v":"fold_to_hero","c":"push","p":["A8o","A4s","A3s","A2s","K9s","K8s","QJo","Q9s","J9s","J8s","T9s","T8s","98s","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"SB","v":"btn_push","c":"call","p":["A2o","K8s","K7s","QTo","Q9s","22"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"SB","v":"co_push","c":"call","p":["A6o","A2s","KTo","K9s","QTs","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"SB","v":"hj_push","c":"call","p":["A7o","A4s","A3s","33"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"SB","v":"mp_push","c":"call","p":["44"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"SB","v":"mpp1_push","c":"call","p":["A5s","KTs","44"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"SB","v":"utgp1_push","c":"call","p":["55"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"UTG","v":"fold_to_hero","c":"push","p":["A9s","A8s","A5s","K9s","Q9s","T9s","55","44"],"f":[]},{"g":"Tournament_9max_bba","d":11,"h":"UTG+1","v":"fold_to_hero","c":"push","p":["A8s","A7s","A5s","A4s","K9s","Q9s","J9s","T9s","44","33"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"BB","v":"btn_push","c":"call","p":["K8o","K5s","K4s","Q8s","JTo","J9s","T9s"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"BB","v":"co_push","c":"call","p":["A2o","K8s","K7s","Q9s"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"BB","v":"hj_push","c":"call","p":["A5o","KTo","K9s","22"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"BB","v":"mp_push","c":"call","p":["44"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"BB","v":"mpp1_push","c":"call","p":["A3s","33"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"BTN","v":"fold_to_hero","c":"push","p":["K9o","K8o","K8s","K7s","K6s","K5s","K4s","K3s","K2s","QTo","Q9o","Q9s","Q8s","Q7s","Q6s","Q5s","JTo","J9s","J8s","J7s","T9o","T9s","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"CO","v":"fold_to_hero","c":"push","p":["A3o","A2o","K9s","K8s","K7s","K6s","K5s","QJo","QTo","Q9s","Q8s","JTo","J9s","J8s","T9s","T8s","T7s","98s","97s","87s","76s"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"HJ","v":"fold_to_hero","c":"push","p":["A7o","A5o","A3s","A2s","KJo","KTo","K9s","QJo","Q9s","JTo","J9s","J8s","T9s","T8s","98s","87s","22"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"MP","v":"fold_to_hero","c":"push","p":["A8s","A7s","A6s","A5s","A4s","A3s","KJo","K9s","Q9s","J9s","T9s","44","33"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"MP+1","v":"fold_to_hero","c":"push","p":["A6s","A4s","A3s","A2s","KJo","K9s","QJo","Q9s","J9s","T9s","T8s","98s","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"SB","v":"btn_push","c":"call","p":["A3o","K9o","K8s","Q9s","JTs","22"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"SB","v":"co_push","c":"call","p":["A2s","K9s","QTs","33"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"SB","v":"hj_push","c":"call","p":["A6s","KJo","QJs","44","33"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"SB","v":"mp_push","c":"call","p":["A8s","55"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"SB","v":"mpp1_push","c":"call","p":["A9o","A7s","44"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"SB","v":"utg_push","c":"call","p":["66"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"UTG","v":"fold_to_hero","c":"push","p":["A9s","A8s","KQo","K9s","T9s","66","55"],"f":[]},{"g":"Tournament_9max_bba","d":12,"h":"UTG+1","v":"fold_to_hero","c":"push","p":["ATo","A9s","A8s","A5s","K9s","Q9s","J9s","T9s","55","44"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"BB","v":"btn_push","c":"call","p":["K6s","K5s","J9s"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"BB","v":"co_push","c":"call","p":["A3o","JTs","22"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"BB","v":"hj_push","c":"call","p":["A2s","QTs","22"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"BB","v":"mp_push","c":"call","p":["44"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"BB","v":"mpp1_push","c":"call","p":["A4s","33"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"BB","v":"utg_push","c":"call","p":["66"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"BB","v":"utgp1_push","c":"call","p":["55"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"BTN","v":"fold_to_hero","c":"push","p":["K9o","K8o","K8s","K7s","K6s","K5s","K4s","K3s","K2s","QTo","Q9s","Q8s","Q7s","Q6s","JTo","J9s","J8s","J7s","T9o","T9s","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s","54s"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"CO","v":"fold_to_hero","c":"push","p":["A4o","A3o","A2o","KTo","K9s","K8s","K7s","K6s","QJo","QTo","Q9s","Q8s","JTo","J9s","J8s","T9s","T8s","98s","97s","87s","76s"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"HJ","v":"fold_to_hero","c":"push","p":["A8o","A7o","A6s","A5o","A4s","A3s","A2s","KJo","K9s","QJo","Q9s","J9s","J8s","T9s","T8s","98s","22"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"MP","v":"fold_to_hero","c":"push","p":["A8s","A7s","A5s","A4s","KJo","K9s","Q9s","J9s","T9s","44","33"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"MP+1","v":"fold_to_hero","c":"push","p":["A9o","A7s","A6s","A5s","A4s","A3s","KJo","K9s","QJo","Q9s","J9s","T9s","T8s","98s","44","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"SB","v":"btn_push","c":"call","p":["A4o","K8s","QJo","JTs","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"SB","v":"co_push","c":"call","p":["A3s","33"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"SB","v":"hj_push","c":"call","p":["A8o","A5s","44"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"SB","v":"mp_push","c":"call","p":["A9s","55"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"SB","v":"mpp1_push","c":"call","p":["44"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"SB","v":"utg_push","c":"call","p":["77"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"SB","v":"utgp1_push","c":"call","p":["66"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"UTG","v":"fold_to_hero","c":"push","p":["A9s","A5s","KQo","K9s","66","55"],"f":[]},{"g":"Tournament_9max_bba","d":13,"h":"UTG+1","v":"fold_to_hero","c":"push","p":["A9s","A8s","A5s","K9s","Q9s","J9s","T9s","55","44"],"f":[]},{"g":"Tournament_9max_bba","d":14,"h":"BTN","v":"fold_to_hero","c":"push","p":["K9o","K8s","K7s","K6s","K5s","K4s","K3s","QTo","Q9s","Q8s","Q7s","Q6s","JTo","J9s","J8s","J7s","T9o","T9s","T8s","T7s","98s","97s","96s","87s","86s","76s","75s","65s"],"f":[]},{"g":"Tournament_9max_bba","d":14,"h":"CO","v":"fold_to_hero","c":"push","p":["A6o","A5o","A4o","A3o","A2s","KTo","K9s","K8s","K7s","QJo","QTo","Q9s","Q8s","JTo","J9s","J8s","T9s","T8s","98s","97s","87s"],"f":[]},{"g":"Tournament_9max_bba","d":14,"h":"HJ","v":"fold_to_hero","c":"push","p":["A8o","A6s","A4s","A3s","A2s","KJo","K9s","K8s","QJo","Q9s","J9s","J8s","T9s","T8s","98s","87s","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":14,"h":"MP","v":"fold_to_hero","c":"push","p":["ATo","A9s","A8s","A7s","A5s","K9s","Q9s","J9s","T9s","55","44","33"],"f":[]},{"g":"Tournament_9max_bba","d":14,"h":"MP+1","v":"fold_to_hero","c":"push","p":["A7s","A6s","A5s","A4s","A3s","KJo","K9s","Q9s","J9s","T9s","98s","44","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":14,"h":"UTG","v":"fold_to_hero","c":"push","p":["AJo","A9s","A5s","KQo","77","66","55"],"f":[]},{"g":"Tournament_9max_bba","d":14,"h":"UTG+1","v":"fold_to_hero","c":"push","p":["A9s","A8s","A5s","KQo","K9s","T9s","66","55"],"f":[]},{"g":"Tournament_9max_bba","d":15,"h":"BTN","v":"fold_to_hero","c":"push","p":["K9o","K9s","K8s","K7s","K6s","K5s","K4s","QJo","QTo","Q9s","Q8s","Q7s","Q6s","JTo","J9s","J8s","J7s","T9o","T9s","T8s","T7s","98s","97s","96s","87s","86s","76s","65s"],"f":[]},{"g":"Tournament_9max_bba","d":15,"h":"CO","v":"fold_to_hero","c":"push","p":["A6o","A5o","A4o","KTo","K9s","K8s","QJo","QTo","Q9s","Q8s","JTo","J9s","J8s","T9s","T8s","98s","87s"],"f":[]},{"g":"Tournament_9max_bba","d":15,"h":"HJ","v":"fold_to_hero","c":"push","p":["A8o","A7s","A6s","A5s","A4s","A3s","A2s","KJo","K9s","K8s","QJo","Q9s","J9s","J8s","T9s","T8s","98s","33","22"],"f":[]},{"g":"Tournament_9max_bba","d":15,"h":"MP","v":"fold_to_hero","c":"push","p":["ATo","A9s","A8s","KQo","K9s","Q9s","J9s","T9s","66","55","44"],"f":[]},{"g":"Tournament_9max_bba","d":15,"h":"MP+1","v":"fold_to_hero","c":"push","p":["A8s","A7s","A6s","A5s","A4s","KJo","K9s","Q9s","J9s","T9s","98s","44","33"],"f":[]},{"g":"Tournament_9max_bba","d":15,"h":"UTG","v":"fold_to_hero","c":"push","p":["AJo","A9s","A5s","77","66"],"f":[]},{"g":"Tournament_9max_bba","d":15,"h":"UTG+1","v":"fold_to_hero","c":"push","p":["A9s","A5s","KQo","K9s","77","66","55"],"f":[]},{"g":"Tournament_bba","d":2,"h":"SB","v":"fold_to_hero","c":"push","p":["42o","32o"],"f":[]},{"g":"Tournament_bba","d":3,"h":"SB","v":"fold_to_hero","c":"push","p":["82o","73o","72o","63o","62o","53o","52o","43o","42o","42s","32o","32s"],"f":[]},{"g":"Tournament_bba","d":4,"h":"BB","v":"sb_push","c":"call","p":["72o","62o","52o","42o","32o"],"f":[]},{"g":"Tournament_bba","d":4,"h":"SB","v":"fold_to_hero","c":"push","p":["94o","93o","92o","85o","84o","83o","82o","82s","75o","74o","73o","73s","72s","65o","64o","63o","63s","62s","54o","53o","53s","52s","43s","42s","32s"],"f":[]},{"g":"Tournament_bba","d":5,"h":"BB","v":"sb_push","c":"call","p":["94o","93o","92o","85o","84o","83o","83s","82o","82s","75o","74o","73o","73s","72s","65o","64o","63o","63s","62s","54o","53o","52s","43o","43s","42s","32s"],"f":[]},{"g":"Tournament_bba","d":5,"h":"SB","v":"fold_to_hero","c":"push","p":["J2o","T4o","T3o","T2o","95o","94o","93o","93s","92o","92s","86o","85o","84o","84s","83s","82s","76o","75o","74s","73s","65o","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":6,"h":"BB","v":"sb_push","c":"call","p":["J3o","J2o","T5o","T4o","T3o","T2o","96o","95o","94s","93s","92s","87o","86o","85o","84s","83s","82s","76o","75o","75s","74s","73s","65o","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":6,"h":"SB","v":"fold_to_hero","c":"push","p":["J4o","J3o","J2o","T6o","T5o","T4o","T3o","T2o","T2s","97o","96o","95o","94s","93s","92s","87o","86o","85o","85s","84s","83s","82s","76o","75o","75s","74s","73s","65o","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":7,"h":"BB","v":"sb_push","c":"call","p":["J4o","J3o","J2o","T6o","T5o","T4o","T4s","T3s","T2s","97o","96o","95s","94s","93s","92s","87o","86o","86s","85s","84s","76o","76s","75s","74s","65s","64s","54s"],"f":[]},{"g":"Tournament_bba","d":7,"h":"SB","v":"fold_to_hero","c":"push","p":["J5o","J4o","J3o","J2o","T6o","T5o","T5s","T4o","T4s","T3o","T3s","T2s","97o","96o","95o","95s","94s","93s","92s","87o","86o","86s","85o","85s","84s","83s","76o","76s","75o","75s","74s","73s","65o","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":8,"h":"BB","v":"sb_push","c":"call","p":["Q2o","J6o","J5o","J4o","J3s","J2s","T7o","T6o","T6s","T5s","T4s","T3s","98o","97o","96s","95s","87o","87s","86s","85s","76s","75s","65s"],"f":[]},{"g":"Tournament_bba","d":8,"h":"SB","v":"fold_to_hero","c":"push","p":["Q2o","J6o","J5o","J4o","J3o","J3s","J2o","J2s","T7o","T6o","T6s","T5o","T5s","T4s","T3s","T2s","98o","97o","96o","96s","95s","94s","93s","92s","87o","86o","86s","85s","84s","76o","76s","75o","75s","74s","73s","65o","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":9,"h":"BB","v":"sb_push","c":"call","p":["Q3o","Q2o","J6o","J5o","J4s","J3s","J2s","T7o","T6s","T5s","T4s","98o","97s","96s","87s","86s","76s"],"f":[]},{"g":"Tournament_bba","d":9,"h":"SB","v":"fold_to_hero","c":"push","p":["Q4o","Q3o","Q2o","J7o","J6o","J5o","J4o","J4s","J3o","J3s","J2o","J2s","T8o","T7o","T6o","T6s","T5s","T4s","T3s","T2s","98o","97o","96o","96s","95s","94s","93s","92s","87o","86o","86s","85s","84s","76o","76s","75s","74s","73s","65o","65s","64s","63s","54s","53s","52s","43s"],"f":[]},{"g":"Tournament_bba","d":10,"h":"BB","v":"sb_push","c":"call","p":["Q4o","Q3o","J7o","J5s","J4s","J3s","T8o","T6s","98o","97s","96s","87s"],"f":[]},{"g":"Tournament_bba","d":10,"h":"SB","v":"fold_to_hero","c":"push","p":["Q5o","Q4o","Q3o","Q2o","J7o","J6o","J6s","J5o","J5s","J4o","J4s","J3s","J2s","T8o","T7o","T6o","T6s","T5s","T4s","T3s","T2s","98o","97o","96o","96s","95s","94s","93s","92s","87o","86o","86s","85s","84s","76o","76s","75s","74s","73s","65o","65s","64s","63s","54s","53s","52s","43s"],"f":[]},{"g":"Tournament_bba","d":11,"h":"BB","v":"sb_push","c":"call","p":["Q5o","Q4o","Q2s","J7o","J6s","J5s","T8o","T7s","T6s","97s","87s"],"f":[]},{"g":"Tournament_bba","d":11,"h":"SB","v":"fold_to_hero","c":"push","p":["Q6o","Q5o","Q4o","Q3o","Q2o","Q2s","J8o","J7o","J6o","J6s","J5o","J5s","J4s","J3s","J2s","T8o","T7o","T7s","T6s","T5s","T4s","T3s","T2s","98o","97o","97s","96o","96s","95s","94s","93s","87o","87s","86o","86s","85s","84s","76o","76s","75s","74s","65o","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":12,"h":"BB","v":"sb_push","c":"call","p":["Q6o","Q5o","Q3s","Q2s","J8o","J6s","T7s","98s","97s"],"f":[]},{"g":"Tournament_bba","d":12,"h":"SB","v":"fold_to_hero","c":"push","p":["Q7o","Q6o","Q5o","Q4o","Q3o","Q3s","Q2o","Q2s","J8o","J7o","J7s","J6o","J6s","J5s","J4s","J3s","J2s","T9o","T8o","T7o","T7s","T6s","T5s","T4s","T3s","T2s","98o","97o","97s","96s","95s","94s","93s","87o","87s","86o","86s","85s","84s","76o","76s","75s","74s","65o","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":13,"h":"BB","v":"sb_push","c":"call","p":["K2o","Q7o","Q5s","Q4s","Q3s","J8o","J7s","T9o","T8s","T7s","98s"],"f":[]},{"g":"Tournament_bba","d":13,"h":"SB","v":"fold_to_hero","c":"push","p":["Q7o","Q6o","Q5o","Q5s","Q4o","Q4s","Q3o","Q3s","Q2s","J8o","J7o","J7s","J6s","J5s","J4s","J3s","J2s","T9o","T8o","T7o","T7s","T6s","T5s","T4s","T3s","98o","97o","97s","96s","95s","94s","87o","87s","86o","86s","85s","84s","76o","76s","75s","74s","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":14,"h":"BB","v":"sb_push","c":"call","p":["K3o","Q7o","Q5s","Q4s","J7s","T9o","T8s","98s"],"f":[]},{"g":"Tournament_bba","d":14,"h":"SB","v":"fold_to_hero","c":"push","p":["K2o","Q8o","Q7o","Q6o","Q6s","Q5o","Q5s","Q4o","Q4s","Q3s","Q2s","J9o","J8o","J7o","J7s","J6s","J5s","J4s","J3s","J2s","T9o","T8o","T7o","T7s","T6s","T5s","T4s","T3s","98o","97o","97s","96s","95s","87o","87s","86s","85s","84s","76o","76s","75s","74s","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":15,"h":"BB","v":"sb_push","c":"call","p":["K4o","K3o","Q6s","Q5s","J9o","J7s","T8s"],"f":[]},{"g":"Tournament_bba","d":15,"h":"SB","v":"fold_to_hero","c":"push","p":["K3o","K2o","Q8o","Q7o","Q6o","Q6s","Q5o","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J7o","J7s","J6s","J5s","J4s","J3s","J2s","T9o","T8o","T7o","T7s","T6s","T5s","T4s","T3s","98o","97o","97s","96s","95s","87o","87s","86o","86s","85s","84s","76o","76s","75s","74s","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":16,"h":"BB","v":"sb_push","c":"call","p":["K5o","K4o","Q8o","Q7s","Q6s","J9o","J8s"],"f":[]},{"g":"Tournament_bba","d":16,"h":"SB","v":"fold_to_hero","c":"push","p":["K4o","K3o","K2o","Q8o","Q7o","Q7s","Q6o","Q6s","Q5o","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J8s","J7s","J6s","J5s","J4s","J3s","J2s","T9o","T8o","T8s","T7o","T7s","T6s","T5s","T4s","98o","97o","97s","96s","95s","87o","87s","86s","85s","84s","76o","76s","75s","74s","65s","64s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":17,"h":"BB","v":"sb_push","c":"call","p":["K5o","K2s","Q8o","Q7s","J8s"],"f":[]},{"g":"Tournament_bba","d":17,"h":"SB","v":"fold_to_hero","c":"push","p":["K5o","K4o","K3o","K2o","Q8o","Q7o","Q7s","Q6o","Q6s","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J8s","J7s","J6s","J5s","J4s","J3s","T9o","T8o","T7o","T7s","T6s","T5s","T4s","98o","97o","97s","96s","95s","87o","87s","86s","85s","84s","76o","76s","75s","74s","65s","64s","63s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":18,"h":"BB","v":"sb_push","c":"call","p":["K6o","K3s","K2s","Q7s","J8s","T9s"],"f":[]},{"g":"Tournament_bba","d":18,"h":"SB","v":"fold_to_hero","c":"push","p":["K6o","K5o","K4o","K3o","K2o","Q9o","Q8o","Q7o","Q7s","Q6s","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J8s","J7s","J6s","J5s","J4s","J3s","T9o","T8o","T7o","T7s","T6s","T5s","T4s","98o","97o","97s","96s","95s","87o","87s","86s","85s","84s","76o","76s","75s","74s","65s","64s","54s","53s","43s"],"f":[]},{"g":"Tournament_bba","d":19,"h":"BB","v":"sb_push","c":"call","p":["K6o","K4s","K3s","Q9o","Q8s","T9s","22"],"f":[]},{"g":"Tournament_bba","d":19,"h":"SB","v":"fold_to_hero","c":"push","p":["K6o","K5o","K4o","K3o","K2o","K2s","Q9o","Q8o","Q8s","Q7s","Q6s","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J8s","J7s","J6s","J5s","J4s","J3s","T9o","T8o","T8s","T7s","T6s","T5s","T4s","98o","97o","97s","96s","95s","87o","87s","86s","85s","76o","76s","75s","74s","65s","64s","54s","53s"],"f":[]},{"g":"Tournament_bba","d":20,"h":"BB","v":"sb_push","c":"call","p":["K7o","K4s","Q8s","JTo","J9s","22"],"f":[]},{"g":"Tournament_bba","d":20,"h":"SB","v":"fold_to_hero","c":"push","p":["K7o","K6o","K5o","K4o","K3o","K3s","K2o","K2s","Q9o","Q8o","Q8s","Q7s","Q6s","Q5s","Q4s","Q3s","Q2s","J9o","J8o","J8s","J7s","J6s","J5s","J4s","T9o","T8o","T8s","T7s","T6s","T5s","98o","97s","96s","95s","87o","87s","86s","85s","76o","76s","75s","74s","65s","64s","54s","53s"],"f":[]},{"g":"Tournament_bba","d":25,"h":"BB","v":"sb_push","c":"call","p":["A2o","K7s","QTo","Q9s","33"],"f":[]},{"g":"Tournament_bba","d":25,"h":"SB","v":"fold_to_hero","c":"push","p":["K9o","K8o","K7o","K6o","K5o","K5s","K4s","K3s","K2s","QTo","Q9o","Q8s","Q7s","Q6s","Q5s","Q4s","JTo","J9o","J8s","J7s","J6s","J5s","T9o","T8o","T8s","T7s","T6s","98o","97s","96s","95s","87o","87s","86s","85s","76s","75s","65s","64s","54s"],"f":[]}]'::jsonb;
+  spec_text text := $spec$3|2|BTN|fold_to_hero|p|96o
+3|3|BTN|fold_to_hero|p|J2s T5s T4s 97o 95s
+3|4|BTN|fold_to_hero|p|J3s 86s 76s
+3|5|BTN|fold_to_hero|p|K2o Q5o J7o J4s T6s 98o 96s
+3|6|BB|btn_push|c|J6o J5o J4o T6o T2s 96o 94s 93s 92s 86o 75o 73s 65o 54o 52s 42s
+3|6|BTN|fold_to_hero|p|K2o Q6o Q2s J6s J5s T8o T6s 76s
+3|6|SB|btn_push|c|K5o Q8o Q5s J7s T9o 97s 87s
+3|7|BB|btn_push|c|Q5o Q4o J7o J3s J2s T5s T4s 95s 87o 85s 64s
+3|7|BTN|fold_to_hero|p|K2o Q3s Q2s J8o J6s J5s T6s 96s 86s 76s 65s
+3|7|SB|btn_push|c|K6o Q7s Q6s T8s 98s
+3|8|BB|btn_push|c|Q7o Q2s J8o J6s J5s T6s 96s 86s 65s
+3|8|BTN|fold_to_hero|p|K3o Q4s Q3s J6s T6s 96s 86s 75s 65s
+3|8|SB|btn_push|c|K7o
+3|9|BB|btn_push|c|K4o Q8o Q5s J9o J7s T9o T7s 97s 87s
+3|9|BTN|fold_to_hero|p|K4o Q8o Q5s Q4s 96s 86s 75s 65s 54s
+3|9|SB|btn_push|c|K8o K5s Q8s JTo T9s
+3|10|BB|btn_push|c|Q6s 98s
+3|10|BTN|fold_to_hero|p|K5o Q5s Q4s J9o J7s T6s 96s 75s 54s
+3|10|SB|btn_push|c|J9s
+3|11|BB|btn_push|c|K3s K2s Q9o J8s
+3|11|BTN|fold_to_hero|p|K7o K6o K2s Q9o Q7s Q6s Q5s J9o J7s T9o T7s 96s 86s 75s 65s 54s
+3|11|SB|btn_push|c|A2o QTo
+3|12|BB|btn_push|c|K8o K4s Q8s JTo T9s
+3|12|BTN|fold_to_hero|p|K8o K3s K2s Q9o Q7s Q6s Q5s J7s T9o T7s 96s 86s 75s 65s 54s
+3|12|SB|btn_push|c|A3o K8s Q9s 22
+3|13|BTN|fold_to_hero|p|K8o K3s K2s Q7s Q6s J7s T9o T7s 96s 86s 75s 65s 54s
+3|14|BTN|fold_to_hero|p|K4s K3s Q7s Q6s J7s T9o T7s 96s 86s 75s 65s
+3|15|BTN|fold_to_hero|p|K9o K5s K4s Q7s Q6s J7s T9o T7s 96s 86s 65s
+6|2|BTN|fold_to_hero|p|Q2o J5o J4o J2s T6o T5s T4s T3s T2s 97o 96o 95s 87o 86s 85s 76s 75s 65s 22
+6|3|BTN|fold_to_hero|p|Q5o Q4o J7o J4s J3s J2s T7o T5s T4s 98o 97o 96s 95s 86s 76s 22
+6|4|BTN|fold_to_hero|p|K2o Q6o Q5o Q3s Q2s J7o J6s J5s J4s J3s T6s 98o 96s 87s 86s 76s
+6|5|BTN|fold_to_hero|p|K3o K2o Q7o Q6o Q5o Q4s Q3s Q2s J8o J7o J6s J5s J4s T8o T7s T6s 98o 97s 96s 87s
+6|6|BTN|fold_to_hero|p|K4o K3o K2o Q7o Q6o Q5s Q4s Q3s Q2s J8o J7s J6s J5s T9o T8o T7s T6s 98s 97s 87s 76s
+6|7|BTN|fold_to_hero|p|K5o K4o K3o K2o Q8o Q6s Q5s Q4s Q3s Q2s J9o J8o J7s J6s J5s T9o T8s T7s T6s 98s 97s 96s 87s 86s 76s 65s
+6|8|BTN|fold_to_hero|p|K5o K4o K3o K2s Q8o Q7s Q6s Q5s Q4s Q3s J9o J8s J7s J6s T9o T8s T7s T6s 98s 97s 96s 87s 86s 76s 75s 65s
+6|9|BTN|fold_to_hero|p|K6o K5o K4o K3s K2s Q9o Q8o Q7s Q6s Q5s Q4s J9o J8s J7s T9o T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s 54s
+6|9|CO|fold_to_hero|p|K9o K7s K6s K5s K4s K3s Q8s Q7s JTo J8s T8s T7s 98s 97s 87s 86s 76s 65s
+6|9|UTG|fold_to_hero|p|A7o A5o KTo K8s QJo Q9s J8s T8s 98s 87s
+6|10|BTN|fold_to_hero|p|K7o K6o K5o K4s K3s K2s Q9o Q8s Q7s Q6s Q5s Q4s J9o J8s J7s T9o T8s T7s T6s 97s 96s 87s 86s 76s 75s 65s 54s
+6|10|CO|fold_to_hero|p|K9o K8s K7s K6s K5s K4s QTo Q8s JTo J8s T8s T7s 98s 97s 87s 86s 76s 65s
+6|10|MP|fold_to_hero|p|A6o A4o KTo K8s K7s QJo QTo Q9s JTo J9s J8s T8s 98s 87s
+6|10|UTG|fold_to_hero|p|A7o QJo Q9s T8s 98s
+6|11|BTN|fold_to_hero|p|K8o K7o K6o K5s K4s K3s K2s Q9o Q8s Q7s Q6s Q5s JTo J9o J8s J7s T9o T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s 54s
+6|11|CO|fold_to_hero|p|K8s K7s K6s K5s QTo Q9s Q8s JTo J9s J8s T8s T7s 98s 97s 87s 76s
+6|11|MP|fold_to_hero|p|A6o A5o A4o KTo K9s K8s QJo Q9s JTo J9s J8s T8s 98s 87s
+6|11|UTG|fold_to_hero|p|A8o KJo K8s QJo J8s T8s 98s
+6|12|BTN|fold_to_hero|p|K8o K6s K5s K4s K3s K2s Q9o Q8s Q7s Q6s Q5s JTo J8s J7s T9o T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s 54s
+6|12|CO|fold_to_hero|p|A2o K8s K7s K6s K5s QTo Q9s Q8s JTo J9s J8s T8s T7s 98s 97s 87s 76s
+6|12|MP|fold_to_hero|p|A7o A5o KTo K9s QJo Q9s JTo J9s J8s T8s 98s 87s
+6|12|UTG|fold_to_hero|p|A9o A3s A2s KJo QJo T8s 98s 22
+6|13|BTN|fold_to_hero|p|K9o K8o K7s K6s K5s K4s K3s K2s Q8s Q7s Q6s JTo J8s J7s T9o T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s 54s
+6|13|CO|fold_to_hero|p|A4o A3o A2o KTo K8s K7s K6s QJo QTo Q9s Q8s JTo J8s T8s 98s 97s 87s 76s
+6|13|MP|fold_to_hero|p|A7o A5o K9s QJo Q9s J9s J8s T8s 98s
+6|13|UTG|fold_to_hero|p|A9o A6s A4s A3s KJo QJo T8s 98s 33 22
+6|14|BTN|fold_to_hero|p|K9o K8s K7s K6s K5s K4s K3s QTo Q8s Q7s Q6s JTo J8s J7s T9o T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s
+6|14|CO|fold_to_hero|p|A6o A4o A3o KTo K9s K8s K7s QJo QTo Q9s Q8s JTo J8s T8s 98s 97s 87s
+6|14|MP|fold_to_hero|p|A8o A2s K9s K8s QJo Q9s J9s J8s T8s 98s 87s 22
+6|14|UTG|fold_to_hero|p|A6s A4s A3s KJo 98s 33 22
+6|15|BTN|fold_to_hero|p|K9o K8s K7s K6s K5s K4s QTo Q8s Q7s Q6s JTo J8s J7s T9o T8s T7s 97s 96s 87s 86s 76s 65s
+6|15|CO|fold_to_hero|p|A6o A5o A4o KTo K9s K8s QJo QTo Q9s Q8s JTo J8s T8s 98s 87s
+6|15|MP|fold_to_hero|p|A8o A4s A3s A2s KJo K9s K8s QJo Q9s J8s T8s 98s 22
+6|15|UTG|fold_to_hero|p|A6s A4s KJo 98s 44 33
+9|2|BTN|fold_to_hero|p|K3o K2o Q6o Q5o Q4o Q4s Q3o Q3s Q2o Q2s J7o J6o J6s J5o J5s J4o J4s J3s J2s T8o T7o T7s T6o T6s T5s T4s T3s T2s 98o 97o 97s 96o 96s 95s 87o 87s 86s 85s 76s 75s 65s 44 33 22
+9|3|BTN|fold_to_hero|p|K3o K2o Q7o Q6o Q5o Q4o Q3s Q2s J7o J6s J5s J4s J3s J2s T8o T7o T6s T5s T4s 98o 97o 97s 96s 95s 87s 86s 76s 33 22
+9|3|SB|btn_push|c|K4o
+9|4|BB|btn_push|c|T2o 94o 93o 84o 63o
+9|4|BTN|fold_to_hero|p|K4o K3o K2o Q7o Q6o Q5o Q5s Q4s Q3s Q2s J8o J7o J7s J6s J5s J4s J3s T8o T7s T6s 98o 97s 96s 87s 86s 76s 22
+9|4|SB|btn_push|c|Q5s J7s T7s 97s 87s 22
+9|5|BB|btn_push|c|J5o 76o
+9|5|BTN|fold_to_hero|p|K4o K3o K2o K2s Q7o Q6o Q5o Q5s Q4s Q3s Q2s J8o J7o J7s J6s J5s J4s T9o T8o T7s T6s 98o 98s 97s 96s 87s 22
+9|5|SB|btn_push|c|K2s Q7s T8s 98s
+9|6|BTN|fold_to_hero|p|K5o K4o K3o K2o K2s Q8o Q7o Q7s Q6o Q6s Q5s Q4s Q3s Q2s J9o J8o J8s J7s J6s J5s T9o T8o T8s T7s T6s 98s 97s 87s 76s
+9|7|BTN|fold_to_hero|p|K6o K5o K4o K3o K3s K2o K2s Q8o Q7s Q6s Q5s Q4s Q3s Q2s J9o J8o J8s J7s J6s J5s T9o T8s T7s T6s 98s 97s 96s 87s 86s 76s 65s
+9|8|BB|btn_push|c|K4o K3o K2o Q8o Q7o Q7s Q6s Q5s Q4s Q3s Q2s J9o J8o J8s J7s J6s J5s T9o T8s T7s T6s 98s 97s 96s 87s 86s 76s 65s
+9|8|BTN|fold_to_hero|p|K6o K5o K4o K4s K3o K3s K2s Q9o Q8o Q8s Q7s Q6s Q5s Q4s Q3s J9o J8s J7s J6s T9o T9s T8s T7s T6s 98s 97s 96s 87s 86s 76s 75s 65s
+9|8|SB|btn_push|c|K8o K7o K5s K4s Q8s JTo T9s 22
+9|9|BB|btn_push|c|K5o K4o K2s Q8o Q7s Q6s Q5s J9o J8s J7s T9o T8s T7s 98s 97s 87s
+9|9|BB|co_push|c|K8o K7o K6s K5s K4s K3s Q8s Q7s JTo J9s J8s T9s T8s 98s 87s
+9|9|BB|mp_push|c|A6o A4o QJo
+9|9|BB|mpp1_push|c|A3o A2o K8s Q9s J9s T9s
+9|9|BB|utg_push|c|A8o A3s KJo 33
+9|9|BTN|fold_to_hero|p|K7o K6o K5o K5s K4o K4s K3s K2s Q9o Q8o Q8s Q7s Q6s Q5s Q4s J9o J9s J8s J7s T9o T9s T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s 54s
+9|9|CO|fold_to_hero|p|A2o K9o K8s K7s K6s K5s K4s K3s QTo Q9s Q8s Q7s JTo J9s J8s T9s T8s T7s 98s 97s 87s 86s 76s 65s
+9|9|MP|fold_to_hero|p|A8o A6s A4s A3s A2s KJo K9s QJo Q9s J9s T9s T8s 98s 33 22
+9|9|MP+1|fold_to_hero|p|A7o A5o A3s A2s KTo K9s K8s QJo Q9s J9s J8s T9s T8s 98s 87s 22
+9|9|SB|btn_push|c|K8o K6s K5s Q8s JTo J9s T9s 22
+9|9|SB|co_push|c|K8s Q9s JTs 22
+9|9|SB|mp_push|c|A6s A4s 33
+9|9|SB|mpp1_push|c|A3s A2s QTs 33
+9|9|SB|utg_push|c|KQo
+9|9|UTG|fold_to_hero|p|A8s A7s A5s A4s K9s Q9s J9s T9s 44 33
+9|10|BB|btn_push|c|K6o K3s K2s Q9o Q7s Q6s J8s T9s T8s 98s
+9|10|BB|co_push|c|K9o K7s K6s K5s QTo Q9s Q8s JTo J9s T9s
+9|10|BB|hj_push|c|K8s K7s QTo Q9s
+9|10|BB|mp_push|c|K9s JTs 22
+9|10|BB|mpp1_push|c|A6o A5o KTo K9s JTs 22
+9|10|BB|utg_push|c|A7s A5s 44
+9|10|BB|utgp1_push|c|A3s 33
+9|10|BTN|fold_to_hero|p|K8o K7o K6o K6s K5o K5s K4s K3s K2s Q9o Q9s Q8s Q7s Q6s Q5s Q4s JTo J9o J9s J8s J7s T9o T9s T8s T7s T6s 98s 97s 96s 87s 86s 76s 75s 65s 54s
+9|10|CO|fold_to_hero|p|A2o K9o K9s K8s K7s K6s K5s K4s QTo Q9s Q8s JTo J9s J8s T9s T8s T7s 98s 97s 87s 86s 76s 65s
+9|10|HJ|fold_to_hero|p|A6o A5o A4o A2s KTo K9s K8s K7s QJo QTo Q9s JTo J9s J8s T9s T8s 98s 87s 22
+9|10|MP|fold_to_hero|p|A9o A7s A6s A5s A4s A3s A2s KJo K9s Q9s J9s T9s 98s 33 22
+9|10|MP+1|fold_to_hero|p|A7o A3s A2s K9s QJo Q9s J9s T9s T8s 98s 22
+9|10|SB|btn_push|c|K7s K6s Q9s J9s 22
+9|10|SB|co_push|c|A4o QJo JTs 22
+9|10|SB|hj_push|c|A2s K9s QTs 33 22
+9|10|SB|mp_push|c|A5s KTs 44
+9|10|SB|mpp1_push|c|A6s A4s KJo QJs 33
+9|10|SB|utg_push|c|55
+9|10|SB|utgp1_push|c|KQo KJs
+9|10|UTG|fold_to_hero|p|A8s A5s K9s Q9s T9s 55 44
+9|10|UTG+1|fold_to_hero|p|A7s A6s A5s A4s KJo K9s Q9s J9s 44 33
+9|11|BB|btn_push|c|K8o K7o K4s K3s K2s Q9o Q8s JTo J9s J8s T9s
+9|11|BB|co_push|c|A2o K9o K8s K7s K6s QTo Q9s J9s T9s
+9|11|BB|hj_push|c|A4o K9s QJo JTs
+9|11|BB|mp_push|c|A8o A3s 33
+9|11|BB|mpp1_push|c|A7o A2s K9s QTs 22
+9|11|BB|utg_push|c|A8s
+9|11|BB|utgp1_push|c|A9o A5s 44
+9|11|BTN|fold_to_hero|p|K8o K7o K7s K6o K6s K5s K4s K3s K2s Q9o Q9s Q8s Q7s Q6s Q5s JTo J9o J9s J8s J7s T9o T9s T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s 54s
+9|11|CO|fold_to_hero|p|A2o K9s K8s K7s K6s K5s QJo QTo Q9s Q8s JTo J9s J8s T9s T8s T7s 98s 97s 87s 76s
+9|11|HJ|fold_to_hero|p|A7o A6o A5o A4o A3s A2s KTo K9s K8s QJo Q9s JTo J9s J8s T9s T8s 98s 87s 22
+9|11|MP|fold_to_hero|p|A7s A6s A5s A4s A3s KJo K9s Q9s J9s T9s 98s 44 33 22
+9|11|MP+1|fold_to_hero|p|A8o A4s A3s A2s K9s K8s QJo Q9s J9s J8s T9s T8s 98s 33 22
+9|11|SB|btn_push|c|A2o K8s K7s QTo Q9s 22
+9|11|SB|co_push|c|A6o A2s KTo K9s QTs 33 22
+9|11|SB|hj_push|c|A7o A4s A3s 33
+9|11|SB|mp_push|c|44
+9|11|SB|mpp1_push|c|A5s KTs 44
+9|11|SB|utgp1_push|c|55
+9|11|UTG|fold_to_hero|p|A9s A8s A5s K9s Q9s T9s 55 44
+9|11|UTG+1|fold_to_hero|p|A8s A7s A5s A4s K9s Q9s J9s T9s 44 33
+9|12|BB|btn_push|c|K8o K5s K4s Q8s JTo J9s T9s
+9|12|BB|co_push|c|A2o K8s K7s Q9s
+9|12|BB|hj_push|c|A5o KTo K9s 22
+9|12|BB|mp_push|c|44
+9|12|BB|mpp1_push|c|A3s 33
+9|12|BTN|fold_to_hero|p|K9o K8o K8s K7s K6s K5s K4s K3s K2s QTo Q9o Q9s Q8s Q7s Q6s Q5s JTo J9s J8s J7s T9o T9s T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s 54s
+9|12|CO|fold_to_hero|p|A3o A2o K9s K8s K7s K6s K5s QJo QTo Q9s Q8s JTo J9s J8s T9s T8s T7s 98s 97s 87s 76s
+9|12|HJ|fold_to_hero|p|A7o A5o A3s A2s KJo KTo K9s QJo Q9s JTo J9s J8s T9s T8s 98s 87s 22
+9|12|MP|fold_to_hero|p|A8s A7s A6s A5s A4s A3s KJo K9s Q9s J9s T9s 44 33
+9|12|MP+1|fold_to_hero|p|A6s A4s A3s A2s KJo K9s QJo Q9s J9s T9s T8s 98s 33 22
+9|12|SB|btn_push|c|A3o K9o K8s Q9s JTs 22
+9|12|SB|co_push|c|A2s K9s QTs 33
+9|12|SB|hj_push|c|A6s KJo QJs 44 33
+9|12|SB|mp_push|c|A8s 55
+9|12|SB|mpp1_push|c|A9o A7s 44
+9|12|SB|utg_push|c|66
+9|12|UTG|fold_to_hero|p|A9s A8s KQo K9s T9s 66 55
+9|12|UTG+1|fold_to_hero|p|ATo A9s A8s A5s K9s Q9s J9s T9s 55 44
+9|13|BB|btn_push|c|K6s K5s J9s
+9|13|BB|co_push|c|A3o JTs 22
+9|13|BB|hj_push|c|A2s QTs 22
+9|13|BB|mp_push|c|44
+9|13|BB|mpp1_push|c|A4s 33
+9|13|BB|utg_push|c|66
+9|13|BB|utgp1_push|c|55
+9|13|BTN|fold_to_hero|p|K9o K8o K8s K7s K6s K5s K4s K3s K2s QTo Q9s Q8s Q7s Q6s JTo J9s J8s J7s T9o T9s T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s 54s
+9|13|CO|fold_to_hero|p|A4o A3o A2o KTo K9s K8s K7s K6s QJo QTo Q9s Q8s JTo J9s J8s T9s T8s 98s 97s 87s 76s
+9|13|HJ|fold_to_hero|p|A8o A7o A6s A5o A4s A3s A2s KJo K9s QJo Q9s J9s J8s T9s T8s 98s 22
+9|13|MP|fold_to_hero|p|A8s A7s A5s A4s KJo K9s Q9s J9s T9s 44 33
+9|13|MP+1|fold_to_hero|p|A9o A7s A6s A5s A4s A3s KJo K9s QJo Q9s J9s T9s T8s 98s 44 33 22
+9|13|SB|btn_push|c|A4o K8s QJo JTs 33 22
+9|13|SB|co_push|c|A3s 33
+9|13|SB|hj_push|c|A8o A5s 44
+9|13|SB|mp_push|c|A9s 55
+9|13|SB|mpp1_push|c|44
+9|13|SB|utg_push|c|77
+9|13|SB|utgp1_push|c|66
+9|13|UTG|fold_to_hero|p|A9s A5s KQo K9s 66 55
+9|13|UTG+1|fold_to_hero|p|A9s A8s A5s K9s Q9s J9s T9s 55 44
+9|14|BTN|fold_to_hero|p|K9o K8s K7s K6s K5s K4s K3s QTo Q9s Q8s Q7s Q6s JTo J9s J8s J7s T9o T9s T8s T7s 98s 97s 96s 87s 86s 76s 75s 65s
+9|14|CO|fold_to_hero|p|A6o A5o A4o A3o A2s KTo K9s K8s K7s QJo QTo Q9s Q8s JTo J9s J8s T9s T8s 98s 97s 87s
+9|14|HJ|fold_to_hero|p|A8o A6s A4s A3s A2s KJo K9s K8s QJo Q9s J9s J8s T9s T8s 98s 87s 33 22
+9|14|MP|fold_to_hero|p|ATo A9s A8s A7s A5s K9s Q9s J9s T9s 55 44 33
+9|14|MP+1|fold_to_hero|p|A7s A6s A5s A4s A3s KJo K9s Q9s J9s T9s 98s 44 33 22
+9|14|UTG|fold_to_hero|p|AJo A9s A5s KQo 77 66 55
+9|14|UTG+1|fold_to_hero|p|A9s A8s A5s KQo K9s T9s 66 55
+9|15|BTN|fold_to_hero|p|K9o K9s K8s K7s K6s K5s K4s QJo QTo Q9s Q8s Q7s Q6s JTo J9s J8s J7s T9o T9s T8s T7s 98s 97s 96s 87s 86s 76s 65s
+9|15|CO|fold_to_hero|p|A6o A5o A4o KTo K9s K8s QJo QTo Q9s Q8s JTo J9s J8s T9s T8s 98s 87s
+9|15|HJ|fold_to_hero|p|A8o A7s A6s A5s A4s A3s A2s KJo K9s K8s QJo Q9s J9s J8s T9s T8s 98s 33 22
+9|15|MP|fold_to_hero|p|ATo A9s A8s KQo K9s Q9s J9s T9s 66 55 44
+9|15|MP+1|fold_to_hero|p|A8s A7s A6s A5s A4s KJo K9s Q9s J9s T9s 98s 44 33
+9|15|UTG|fold_to_hero|p|AJo A9s A5s 77 66
+9|15|UTG+1|fold_to_hero|p|A9s A5s KQo K9s 77 66 55
+b|2|SB|fold_to_hero|p|42o 32o
+b|3|SB|fold_to_hero|p|82o 73o 72o 63o 62o 53o 52o 43o 42o 42s 32o 32s
+b|4|BB|sb_push|c|72o 62o 52o 42o 32o
+b|4|SB|fold_to_hero|p|94o 93o 92o 85o 84o 83o 82o 82s 75o 74o 73o 73s 72s 65o 64o 63o 63s 62s 54o 53o 53s 52s 43s 42s 32s
+b|5|BB|sb_push|c|94o 93o 92o 85o 84o 83o 83s 82o 82s 75o 74o 73o 73s 72s 65o 64o 63o 63s 62s 54o 53o 52s 43o 43s 42s 32s
+b|5|SB|fold_to_hero|p|J2o T4o T3o T2o 95o 94o 93o 93s 92o 92s 86o 85o 84o 84s 83s 82s 76o 75o 74s 73s 65o 65s 64s 63s 54s 53s 43s
+b|6|BB|sb_push|c|J3o J2o T5o T4o T3o T2o 96o 95o 94s 93s 92s 87o 86o 85o 84s 83s 82s 76o 75o 75s 74s 73s 65o 65s 64s 63s 54s 53s 43s
+b|6|SB|fold_to_hero|p|J4o J3o J2o T6o T5o T4o T3o T2o T2s 97o 96o 95o 94s 93s 92s 87o 86o 85o 85s 84s 83s 82s 76o 75o 75s 74s 73s 65o 65s 64s 63s 54s 53s 43s
+b|7|BB|sb_push|c|J4o J3o J2o T6o T5o T4o T4s T3s T2s 97o 96o 95s 94s 93s 92s 87o 86o 86s 85s 84s 76o 76s 75s 74s 65s 64s 54s
+b|7|SB|fold_to_hero|p|J5o J4o J3o J2o T6o T5o T5s T4o T4s T3o T3s T2s 97o 96o 95o 95s 94s 93s 92s 87o 86o 86s 85o 85s 84s 83s 76o 76s 75o 75s 74s 73s 65o 65s 64s 63s 54s 53s 43s
+b|8|BB|sb_push|c|Q2o J6o J5o J4o J3s J2s T7o T6o T6s T5s T4s T3s 98o 97o 96s 95s 87o 87s 86s 85s 76s 75s 65s
+b|8|SB|fold_to_hero|p|Q2o J6o J5o J4o J3o J3s J2o J2s T7o T6o T6s T5o T5s T4s T3s T2s 98o 97o 96o 96s 95s 94s 93s 92s 87o 86o 86s 85s 84s 76o 76s 75o 75s 74s 73s 65o 65s 64s 63s 54s 53s 43s
+b|9|BB|sb_push|c|Q3o Q2o J6o J5o J4s J3s J2s T7o T6s T5s T4s 98o 97s 96s 87s 86s 76s
+b|9|SB|fold_to_hero|p|Q4o Q3o Q2o J7o J6o J5o J4o J4s J3o J3s J2o J2s T8o T7o T6o T6s T5s T4s T3s T2s 98o 97o 96o 96s 95s 94s 93s 92s 87o 86o 86s 85s 84s 76o 76s 75s 74s 73s 65o 65s 64s 63s 54s 53s 52s 43s
+b|10|BB|sb_push|c|Q4o Q3o J7o J5s J4s J3s T8o T6s 98o 97s 96s 87s
+b|10|SB|fold_to_hero|p|Q5o Q4o Q3o Q2o J7o J6o J6s J5o J5s J4o J4s J3s J2s T8o T7o T6o T6s T5s T4s T3s T2s 98o 97o 96o 96s 95s 94s 93s 92s 87o 86o 86s 85s 84s 76o 76s 75s 74s 73s 65o 65s 64s 63s 54s 53s 52s 43s
+b|11|BB|sb_push|c|Q5o Q4o Q2s J7o J6s J5s T8o T7s T6s 97s 87s
+b|11|SB|fold_to_hero|p|Q6o Q5o Q4o Q3o Q2o Q2s J8o J7o J6o J6s J5o J5s J4s J3s J2s T8o T7o T7s T6s T5s T4s T3s T2s 98o 97o 97s 96o 96s 95s 94s 93s 87o 87s 86o 86s 85s 84s 76o 76s 75s 74s 65o 65s 64s 63s 54s 53s 43s
+b|12|BB|sb_push|c|Q6o Q5o Q3s Q2s J8o J6s T7s 98s 97s
+b|12|SB|fold_to_hero|p|Q7o Q6o Q5o Q4o Q3o Q3s Q2o Q2s J8o J7o J7s J6o J6s J5s J4s J3s J2s T9o T8o T7o T7s T6s T5s T4s T3s T2s 98o 97o 97s 96s 95s 94s 93s 87o 87s 86o 86s 85s 84s 76o 76s 75s 74s 65o 65s 64s 63s 54s 53s 43s
+b|13|BB|sb_push|c|K2o Q7o Q5s Q4s Q3s J8o J7s T9o T8s T7s 98s
+b|13|SB|fold_to_hero|p|Q7o Q6o Q5o Q5s Q4o Q4s Q3o Q3s Q2s J8o J7o J7s J6s J5s J4s J3s J2s T9o T8o T7o T7s T6s T5s T4s T3s 98o 97o 97s 96s 95s 94s 87o 87s 86o 86s 85s 84s 76o 76s 75s 74s 65s 64s 63s 54s 53s 43s
+b|14|BB|sb_push|c|K3o Q7o Q5s Q4s J7s T9o T8s 98s
+b|14|SB|fold_to_hero|p|K2o Q8o Q7o Q6o Q6s Q5o Q5s Q4o Q4s Q3s Q2s J9o J8o J7o J7s J6s J5s J4s J3s J2s T9o T8o T7o T7s T6s T5s T4s T3s 98o 97o 97s 96s 95s 87o 87s 86s 85s 84s 76o 76s 75s 74s 65s 64s 63s 54s 53s 43s
+b|15|BB|sb_push|c|K4o K3o Q6s Q5s J9o J7s T8s
+b|15|SB|fold_to_hero|p|K3o K2o Q8o Q7o Q6o Q6s Q5o Q5s Q4s Q3s Q2s J9o J8o J7o J7s J6s J5s J4s J3s J2s T9o T8o T7o T7s T6s T5s T4s T3s 98o 97o 97s 96s 95s 87o 87s 86o 86s 85s 84s 76o 76s 75s 74s 65s 64s 63s 54s 53s 43s
+b|16|BB|sb_push|c|K5o K4o Q8o Q7s Q6s J9o J8s
+b|16|SB|fold_to_hero|p|K4o K3o K2o Q8o Q7o Q7s Q6o Q6s Q5o Q5s Q4s Q3s Q2s J9o J8o J8s J7s J6s J5s J4s J3s J2s T9o T8o T8s T7o T7s T6s T5s T4s 98o 97o 97s 96s 95s 87o 87s 86s 85s 84s 76o 76s 75s 74s 65s 64s 54s 53s 43s
+b|17|BB|sb_push|c|K5o K2s Q8o Q7s J8s
+b|17|SB|fold_to_hero|p|K5o K4o K3o K2o Q8o Q7o Q7s Q6o Q6s Q5s Q4s Q3s Q2s J9o J8o J8s J7s J6s J5s J4s J3s T9o T8o T7o T7s T6s T5s T4s 98o 97o 97s 96s 95s 87o 87s 86s 85s 84s 76o 76s 75s 74s 65s 64s 63s 54s 53s 43s
+b|18|BB|sb_push|c|K6o K3s K2s Q7s J8s T9s
+b|18|SB|fold_to_hero|p|K6o K5o K4o K3o K2o Q9o Q8o Q7o Q7s Q6s Q5s Q4s Q3s Q2s J9o J8o J8s J7s J6s J5s J4s J3s T9o T8o T7o T7s T6s T5s T4s 98o 97o 97s 96s 95s 87o 87s 86s 85s 84s 76o 76s 75s 74s 65s 64s 54s 53s 43s
+b|19|BB|sb_push|c|K6o K4s K3s Q9o Q8s T9s 22
+b|19|SB|fold_to_hero|p|K6o K5o K4o K3o K2o K2s Q9o Q8o Q8s Q7s Q6s Q5s Q4s Q3s Q2s J9o J8o J8s J7s J6s J5s J4s J3s T9o T8o T8s T7s T6s T5s T4s 98o 97o 97s 96s 95s 87o 87s 86s 85s 76o 76s 75s 74s 65s 64s 54s 53s
+b|20|BB|sb_push|c|K7o K4s Q8s JTo J9s 22
+b|20|SB|fold_to_hero|p|K7o K6o K5o K4o K3o K3s K2o K2s Q9o Q8o Q8s Q7s Q6s Q5s Q4s Q3s Q2s J9o J8o J8s J7s J6s J5s J4s T9o T8o T8s T7s T6s T5s 98o 97s 96s 95s 87o 87s 86s 85s 76o 76s 75s 74s 65s 64s 54s 53s
+b|25|BB|sb_push|c|A2o K7s QTo Q9s 33
+b|25|SB|fold_to_hero|p|K9o K8o K7o K6o K5o K5s K4s K3s K2s QTo Q9o Q8s Q7s Q6s Q5s Q4s JTo J9o J8s J7s J6s J5s T9o T8o T8s T7s T6s 98o 97s 96s 95s 87o 87s 86s 85s 76s 75s 65s 64s 54s$spec$;
+  want_md5 text := '16b2fc86b26361ac853e956a749b6ee2';
   want_rows int := 223;
   want_cells int := 3092;
   have_rows int;
   pure_cells int;
-  done_cells int;
+  n_cells int;
   touched int;
 BEGIN
-  WITH cells AS (
-    SELECT s.g, s.d, s.h, s.v, s.c, e.hand, e.yes
-    FROM jsonb_to_recordset(spec) AS s(g text, d int, h text, v text, c text, p jsonb, f jsonb)
-    CROSS JOIN LATERAL (
-      SELECT jsonb_array_elements_text(s.p) AS hand, 1::numeric AS yes
-      UNION ALL
-      SELECT jsonb_array_elements_text(s.f), 0::numeric
-    ) e
-  ), cur AS (
-    SELECT cells.*, m.game_type IS NOT NULL AS row_exists, (m.hand_matrix -> cells.hand ->> cells.c)::numeric AS stored
-    FROM cells
-    LEFT JOIN public.memory_charts_gold m
-      ON m.game_type = cells.g AND m.stack_depth = cells.d AND m.hero_position = cells.h AND m.villain_action = cells.v
-  )
-  SELECT count(DISTINCT (g, d, h, v)) FILTER (WHERE row_exists),
-         count(*) FILTER (WHERE stored = yes),
-         count(*) FILTER (WHERE stored = CASE WHEN yes = 1 THEN 0.89 ELSE 0.11 END)
-    INTO have_rows, pure_cells, done_cells
-  FROM cur;
-
-  IF have_rows = want_rows AND done_cells = want_cells THEN
-    RAISE NOTICE 'folded-cards guard: already applied (% cells), nothing to do', done_cells;
-    RETURN;
+  IF md5(spec_text) <> want_md5 THEN
+    RAISE EXCEPTION 'folded-cards guard refused: guard list fingerprint % does not match the generated list', md5(spec_text);
   END IF;
-  IF have_rows <> want_rows OR pure_cells <> want_cells THEN
-    RAISE EXCEPTION 'folded-cards guard refused: expected % rows and % pure cells, found % rows, % pure and % already guarded',
-      want_rows, want_cells, have_rows, pure_cells, done_cells;
+
+  CREATE TEMP TABLE _guard ON COMMIT DROP AS
+  SELECT CASE split_part(l, '|', 1) WHEN 'b' THEN 'Tournament_bba' ELSE 'Tournament_' || split_part(l, '|', 1) || 'max_bba' END AS g,
+         split_part(l, '|', 2)::int AS d, split_part(l, '|', 3) AS h, split_part(l, '|', 4) AS v,
+         CASE split_part(l, '|', 5) WHEN 'p' THEN 'push' ELSE 'call' END AS c,
+         string_to_array(split_part(l, '|', 6), ' ') AS hands
+  FROM unnest(string_to_array(spec_text, E'\n')) AS l;
+
+  SELECT count(*) FILTER (WHERE m.game_type IS NOT NULL),
+         coalesce(sum((SELECT count(*) FROM unnest(s.hands) hh WHERE (m.hand_matrix -> hh ->> s.c)::numeric = 1)), 0),
+         sum(cardinality(s.hands))
+    INTO have_rows, pure_cells, n_cells
+  FROM _guard s
+  LEFT JOIN public.memory_charts_gold m
+    ON m.game_type = s.g AND m.stack_depth = s.d AND m.hero_position = s.h AND m.villain_action = s.v;
+
+  IF have_rows <> want_rows OR pure_cells <> want_cells OR n_cells <> want_cells THEN
+    RAISE EXCEPTION 'folded-cards guard refused: expected % rows and % pure cells, found % rows, % pure of % listed',
+      want_rows, want_cells, have_rows, pure_cells, n_cells;
   END IF;
 
   UPDATE public.memory_charts_gold m
-     SET hand_matrix = m.hand_matrix || patch.cells
-  FROM (
-    SELECT s.g, s.d, s.h, s.v,
-           coalesce((SELECT jsonb_object_agg(hand, jsonb_build_object(s.c, 0.89, 'fold', 0.11))
-                     FROM jsonb_array_elements_text(s.p) AS hand), '{}'::jsonb)
-           || coalesce((SELECT jsonb_object_agg(hand, jsonb_build_object(s.c, 0.11, 'fold', 0.89))
-                        FROM jsonb_array_elements_text(s.f) AS hand), '{}'::jsonb) AS cells
-    FROM jsonb_to_recordset(spec) AS s(g text, d int, h text, v text, c text, p jsonb, f jsonb)
-  ) patch
-  WHERE m.game_type = patch.g AND m.stack_depth = patch.d AND m.hero_position = patch.h AND m.villain_action = patch.v;
+     SET hand_matrix = m.hand_matrix || (SELECT jsonb_object_agg(hh, jsonb_build_object(s.c, 0.89, 'fold', 0.11)) FROM unnest(s.hands) hh)
+  FROM _guard s
+  WHERE m.game_type = s.g AND m.stack_depth = s.d AND m.hero_position = s.h AND m.villain_action = s.v;
   GET DIAGNOSTICS touched = ROW_COUNT;
   IF touched <> want_rows THEN
     RAISE EXCEPTION 'folded-cards guard refused: updated % rows, expected %', touched, want_rows;

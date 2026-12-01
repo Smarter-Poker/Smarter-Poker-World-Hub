@@ -55,6 +55,7 @@ import {
   findLiveCashGameEntry,
 } from '../../../src/lib/poker-near-me/liveCashGameData';
 import { normalizeVenueName } from '../../../src/lib/poker-near-me/venueMatching';
+import { homeGameWeekSchedule, weekdayKeyInZone } from '../../../src/lib/poker-near-me/homeGameWeekSchedule.mjs';
 import { isPublishableStreetAddress } from '../../../src/lib/poker-near-me/structuredData';
 import { venueTitle } from '../../../src/lib/seo/venueTitle';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
@@ -1354,24 +1355,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var fetchGameSchedule = async function () {
     if (venue?.venue_type === 'home_game') {
-      if (venue.settings?.tables?.length > 0) {
-        // Map settings to the structure expected by the UI (grouped by today's day)
-        var todayKey = SCHEDULE_DAYS[(new Date().getDay() + 6) % 7];
-        var scheduleObj = {};
-        SCHEDULE_DAYS.forEach(d => { scheduleObj[d] = []; });
-        venue.settings.tables.forEach((t, i) => {
-           scheduleObj[todayKey].push({
-              id: 'hg-' + i,
-              game_name: (t.game_type ? t.game_type.toUpperCase() : 'Poker') + ' ' + (t.stakes || ''),
-              start_time: venue.typical_time || '',
-              end_time: '',
-              notes: venue.settings.schedule_summary || '',
-           });
-        });
-        setGameSchedule(scheduleObj);
-      } else {
-        setGameSchedule(null);
-      }
+      // Each table sits on the days the group actually plays (typical_day,
+      // else its schedule summary). Filing them all under today's weekday
+      // badged every table "Today" on every day of the week.
+      setGameSchedule(homeGameWeekSchedule(venue));
       return;
     }
     
@@ -1439,7 +1426,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var SCHEDULE_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   var SCHEDULE_DAY_LABELS = { monday: 'Monday', tuesday: 'Tuesday', wednesday: 'Wednesday', thursday: 'Thursday', friday: 'Friday', saturday: 'Saturday', sunday: 'Sunday' };
-  var todayScheduleKey = SCHEDULE_DAYS[(new Date().getDay() + 6) % 7];
+  // Today in the venue's own time zone, so a late-evening viewer two zones
+  // away is not shown the next day's games as today's.
+  var todayScheduleKey = weekdayKeyInZone(new Date(), resolveVenueTimeZone(venue));
 
   // Fetch venue promotions
   useEffect(function () {
@@ -1470,34 +1459,25 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
   }, [venue, id, locationConflict]);
 
-  // Fetch related series (match by venue name)
+  // Fetch related series: the running and upcoming series at THIS room.
+  // The page used to ask /api/poker/series for its default list, which is
+  // the 70 earliest-starting series of all time, and then kept the ones here
+  // that had not finished. All 70 were long over, so the block never showed
+  // anything. The API now scopes to the room (seriesBelongsToVenue, the
+  // same name rule this page used) over the current-and-upcoming window,
+  // anchored to the Central calendar day rather than the UTC one.
   useEffect(function () {
-    if (!venue || !venue.name) return;
-    fetch('/api/poker/series')
-      .then(function (r) { return r.json(); })
+    if (!venue || !/^\d+$/.test(String(venue.id || ''))) return;
+    var cancelled = false;
+    fetch('/api/poker/series?upcoming=true&limit=5&venue_id=' + encodeURIComponent(String(venue.id)))
+      .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (json) {
-        if (json.success) {
-          var allSeries = json.series || json.data || [];
-          // A series belongs here only when it names this venue. The old test
-          // ("venue name contains the series venue") was true for every series
-          // with a blank venue, since every string contains '', so 22 unrelated
-          // series (RGPS Iowa, WSOPC France) were listed on every room page.
-          var venueKey = normalizeVenueName(venue.name);
-          var venueState = String(venue.state || '').trim().toUpperCase();
-          var matched = venueKey.length < 4 ? [] : allSeries.filter(function (s) {
-            var seriesKey = normalizeVenueName(s.venue || s.venue_name || '');
-            if (seriesKey.length < 4) return false;
-            var seriesState = String(s.state || '').trim().toUpperCase();
-            if (venueState && seriesState && venueState !== seriesState) return false;
-            if (!(seriesKey === venueKey || seriesKey.indexOf(venueKey) !== -1 || venueKey.indexOf(seriesKey) !== -1)) return false;
-            // Finished series are history, not something to plan around.
-            var last = String(s.end_date || s.start_date || '').slice(0, 10);
-            return !last || last >= new Date().toISOString().slice(0, 10);
-          });
-          setRelatedSeries(matched.slice(0, 5));
-        }
+        if (cancelled || !json || !json.success) return;
+        var rows = Array.isArray(json.data) ? json.data : [];
+        setRelatedSeries(rows.slice(0, 5));
       })
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+    return function () { cancelled = true; };
   }, [venue]);
 
   // Handle ?action= and ?tab= query parameters from external navigation
