@@ -21,9 +21,11 @@ import { buildTrainingCacheRow } from '../../src/lib/training/cacheTruthPersiste
 import { enforceTrainingQuestionContract } from '../../src/lib/training/questionContract.mjs';
 import { trainingQuestionCampaignEligibility } from '../../src/lib/training/trainingAttemptDelivery.mjs';
 import { readPioV31Spot } from '../../src/lib/training/pioV31Spot.mjs';
+import { pioV31HoldingEquity } from '../../src/lib/training/pioV31Equity.mjs';
 import {
   PIO_V31_SERVABLE_DATASETS,
   buildPioV31Question,
+  pioV31ServableFamily,
   pioV31Easiness,
   pioV31ReachedHoldings,
 } from '../../src/lib/training/pioV31Question.mjs';
@@ -40,7 +42,7 @@ import {
 
 const args = new Set(process.argv.slice(2));
 const WRITE = args.has('--write');
-const ONLY = [...args].find((arg) => arg.startsWith('--game='))?.split('=')[1] || null;
+const ONLY = new Set(([...args].find((arg) => arg.startsWith('--game='))?.split('=')[1] || '').split(',').filter(Boolean));
 const SUMMARY = [...args].find((arg) => arg.startsWith('--summary='))?.split('=')[1] || null;
 if (!WRITE && !args.has('--dry-run')) {
   console.error('Pass --dry-run or --write.');
@@ -72,8 +74,10 @@ async function sql(query, attempt = 1) {
 }
 
 const DATASETS = Object.keys(PIO_V31_SERVABLE_DATASETS).map((key) => `'${key}'`).join(',');
+const FAMILIES = [...new Set(Object.values(PIO_V31_SERVABLE_DATASETS).flatMap((entry) => Object.keys(entry.families)))]
+  .map((key) => `'${key}'`).join(',');
 const SERVABLE_WHERE = `quality_status = 'validated'
-  AND game_type = 'gto_v31_cash'
+  AND game_type IN (${FAMILIES})
   AND split_part(scenario_hash, ':', 2) IN (${DATASETS})
   AND strategy_matrix_v2 ->> 'schema' = 'smarter-poker.pio-artifact.v31.1'`;
 const PROVENANCE = `id, scenario_hash, game_type, stack_depth, street, solver_version,
@@ -89,10 +93,10 @@ const lite = await sql(`SELECT ${PROVENANCE},
 const eligibleByGame = new Map(Object.keys(PIO_V31_GAME_CATALOG).map((gameId) => [gameId, []]));
 for (const row of lite) {
   const meta = pioV31SpotMeta(row);
-  const allowed = PIO_V31_SERVABLE_DATASETS[meta?.dataset]?.tableSizes || [];
-  if (!meta || !allowed.includes(meta.tableSize)) continue;
+  const family = pioV31ServableFamily(row.scenario_hash, row.game_type);
+  if (!meta || !family || !family.tableSizes.includes(meta.tableSize) || meta.objective !== family.objective) continue;
   for (const gameId of pioV31GamesForSpot(meta)) {
-    if (!ONLY || ONLY === gameId) eligibleByGame.get(gameId).push(row.id);
+    if (ONLY.size === 0 || ONLY.has(gameId)) eligibleByGame.get(gameId).push(row.id);
   }
 }
 
@@ -103,10 +107,13 @@ for (const [gameId, ids] of eligibleByGame) {
   const game = PIO_V31_GAME_CATALOG[gameId];
   // A lesson that filters on the dealt hand (a mixed strategy) needs more
   // draws to fill; every other lesson deals 25% spare for contract refusals.
-  const want = game.acceptsAnswer ? TARGET * 4 : Math.ceil(TARGET * 1.25);
+  const filtersHand = Boolean(game.acceptsAnswer || game.acceptsStrength);
+  const want = filtersHand ? TARGET * 4 : Math.ceil(TARGET * 1.25);
   const ordered = [...ids].sort((a, b) => seedHash(`${gameId}:${a}`) - seedHash(`${gameId}:${b}`));
-  const rows = ordered.slice(0, Math.min(ordered.length, game.acceptsAnswer ? TARGET * 3 : want));
-  const perRow = Math.min(6, Math.max(game.acceptsAnswer ? 4 : 1, Math.ceil(want / rows.length)));
+  const rows = ordered.slice(0, Math.min(ordered.length, filtersHand ? TARGET * 3 : want));
+  // Small pools deal more hands per spot; a lesson that filters on the
+  // dealt hand needs several draws per spot to find it.
+  const perRow = Math.min(12, Math.max(filtersHand ? 4 : 1, Math.ceil(want / rows.length)));
   for (const rowId of rows) {
     if (!plan.has(rowId)) plan.set(rowId, []);
     plan.get(rowId).push({ gameId, holdings: perRow });
@@ -132,6 +139,16 @@ for (let at = 0; at < rowIds.length; at += 40) {
         const built = buildPioV31Question(row, holding, { gameId });
         if (!built.ok) { refuse(built.reason); continue; }
         if (game.acceptsAnswer && !game.acceptsAnswer(built.difficulty)) { refuse(`${gameId}_answer_not_in_lesson`); continue; }
+        if (game.acceptsStrength) {
+          const strength = pioV31HoldingEquity(read, holding);
+          if (!strength || !game.acceptsStrength(strength)) { refuse(`${gameId}_hand_not_in_lesson`); continue; }
+          built.question.scenario.handStrength = {
+            equityVsRange: +strength.equity.toFixed(4),
+            ...(strength.street === 'turn' ? { equityAsItStands: +strength.nowEquity.toFixed(4) } : {}),
+            measuredAgainst: 'opponent_solved_range_at_node',
+          };
+          built.question.explanation = `${built.question.explanation} Against the opponent's solved range here this hand wins ${Math.round(strength.equity * 100)}% at showdown${strength.street === 'turn' ? ` with the river to come (${Math.round(strength.nowEquity * 100)}% as it stands)` : ''}.`;
+        }
         const question = enforceTrainingQuestionContract(built.question);
         const eligibility = trainingQuestionCampaignEligibility(question);
         if (!question.questionContract?.valid || !eligibility.eligible) {
@@ -170,7 +187,8 @@ for (const [gameId, list] of candidates) {
       questionId: entry.questionId,
       gameId,
       questionKind: 'PIO',
-      gameType: 'cash',
+      // The same game type batch-preload persists for this game id.
+      gameType: gameId.startsWith('mtt-') ? 'tournament' : gameId.startsWith('spins-') ? 'sng' : 'cash',
       level: entry.level,
     }));
   }
