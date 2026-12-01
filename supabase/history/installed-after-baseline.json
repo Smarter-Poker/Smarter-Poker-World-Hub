@@ -763,6 +763,12 @@
       "sha256": "bfd7fbfa2e4c617383c9f4693058ad441abea2a731d02ca7c36ccc8f2a2249a3",
       "installedVersion": "20261201130400",
       "installedName": "pnm_directory_lists_the_remaining_pokeratlas_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261201154614_pnm_venue_logos_for_every_listed_room.sql",
+      "sha256": "d062d9f756b7892320f82b90554e0f87880839932b503d6b338bd119fe61a210",
+      "installedVersion": "20261201154614",
+      "installedName": "pnm_venue_logos_for_every_listed_room"
     }
   ]
 }
