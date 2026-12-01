@@ -18,7 +18,7 @@
     "dialogs": 28,
     "persistenceFiles": 103,
     "realtimeFiles": 7,
-    "tests": 243,
+    "tests": 244,
     "markerCandidates": 418,
     "possibleUnwiredFunctions": 559,
     "routeStateCells": 752,
@@ -7925,6 +7925,7 @@
             "src/lib/training/pioV31GameIds.mjs"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -7964,6 +7965,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8006,6 +8008,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8033,6 +8036,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8068,6 +8072,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8108,6 +8113,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8126,6 +8132,7 @@
             "src/data/trainingImageHeaders.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8150,6 +8157,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8162,6 +8170,7 @@
         }
       },
       "existingTests": [
+        "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
         "__tests__/training-arena-lobby-ui.test.mjs",
         "__tests__/training-card-visual-contract.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
@@ -93495,6 +93504,7 @@
     "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
     "__tests__/phase23-calculator-schema.test.mjs",
     "__tests__/phases-35-50-aeo.test.mjs",
+    "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
     "__tests__/poker-near-me-phase-6.test.mjs",
     "__tests__/preflop-accessibility-phase7.test.mjs",
     "__tests__/preflop-charts-smarterdesign.law.test.mjs",
@@ -107859,6 +107869,7 @@
         }
       ],
       "tests": [
+        "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
         "__tests__/training-arena-lobby-ui.test.mjs",
         "__tests__/training-card-visual-contract.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
@@ -130604,6 +130615,7 @@
         "__tests__/gsc-series2-phase2.test.mjs",
         "__tests__/no-slide-to-see.law.test.mjs",
         "__tests__/page-tutorials.test.mjs",
+        "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
         "__tests__/the-home-page-title-and-share-image-are-honest.law.test.mjs"
       ]
     },

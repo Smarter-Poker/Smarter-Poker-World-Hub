@@ -89,10 +89,10 @@ export default async function handler(req, res) {
     }
     const [venueRead, seriesRead] = await Promise.all([
       venueIds.length
-        ? sb.from('poker_venues').select('id, name, city, state, is_active, is_suppressed, canonical_venue_id').in('id', venueIds)
+        ? sb.from('poker_venues').select('id, name, city, state, is_active, is_suppressed, canonical_venue_id').in('id', venueIds.slice(0, MAX_IDS))
         : Promise.resolve({ data: [], error: null }),
       seriesIds.length
-        ? sb.from('poker_series').select('id, series_name, city, state, start_date, end_date, is_suppressed').in('id', seriesIds)
+        ? sb.from('poker_series').select('id, series_name, city, state, start_date, end_date, is_suppressed').in('id', seriesIds.slice(0, MAX_IDS))
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (venueRead.error) throw venueRead.error;
