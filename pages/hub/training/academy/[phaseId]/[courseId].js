@@ -1,5 +1,5 @@
 /**
- * ZERO-TO-HERO POKER ACADEMY — INTERACTIVE COURSE & LESSON PLAYER
+ * ZERO-TO-HERO POKER ACADEMY - INTERACTIVE COURSE & LESSON PLAYER
  * ═══════════════════════════════════════════════════════════════════════════
  * Route: /hub/training/academy/[phaseId]/[courseId]
  *
@@ -89,7 +89,7 @@ export default function AcademyCoursePlayerPage() {
   if (!router.isReady) {
     return (
       <HubPageShell className="training" maxWidth={1120} header={<UniversalHeader />}>
-        <main style={{ padding: 32, color: '#94A3B8' }}>Loading course...</main>
+        <main style={{ padding: 32, color: '#94A3B8' }}>Loading Course...</main>
       </HubPageShell>
     );
   }
@@ -153,7 +153,7 @@ export default function AcademyCoursePlayerPage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title={`Course ${course.number}: ${course.title} — Zero-To-Hero Poker Academy`}
+        title={`Course ${course.number}: ${course.title} - Zero-To-Hero Poker Academy`}
         description={`Interactive Beginner Poker Course: ${course.title}. Part of ${phase.title} inside Smarter.Poker Training Games.`}
         canonical={`/hub/training/academy/${phase.id}/${course.id}`}
       />
@@ -231,7 +231,7 @@ export default function AcademyCoursePlayerPage() {
             }}
           >
             <div style={{ fontSize: 11.5, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-              {phase.title} · Course {course.number} · Day {course.days.join('–')}
+              {phase.title} · Course {course.number} · Day {course.days.join('-')}
             </div>
             <h1 style={{ margin: '6px 0 10px', fontSize: 'clamp(21px, 3vw, 28px)', fontWeight: 900 }}>
               {course.title}
@@ -288,7 +288,7 @@ export default function AcademyCoursePlayerPage() {
                 <span>Phase {phase.number} Is Currently Locked</span>
               </div>
               <p style={{ margin: '8px 0 14px', fontSize: 14, color: '#E2E8F0' }}>
-                Pass Phase {phase.number - 1} Boss Exam (≥85%) — or take the 60-Second Placement Check — to unlock this course.
+                Pass Phase {phase.number - 1} Boss Exam (≥85%) - Or Take The 60-Second Placement Check - To Unlock This Course.
               </p>
               <Link
                 href={`/hub/training/academy/exam/phase-${phase.number - 1}`}
@@ -390,7 +390,7 @@ export default function AcademyCoursePlayerPage() {
                           textDecoration: 'none',
                         }}
                       >
-                        {g.name} — {g.focus} →
+                        {g.name} - {g.focus} →
                       </Link>
                     ))}
                   </div>
@@ -411,8 +411,8 @@ export default function AcademyCoursePlayerPage() {
                   <div style={{ padding: 24, borderRadius: 14, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
                     <h2 style={{ margin: '0 0 8px' }}>Sign In Free To Continue</h2>
                     <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
-                      You&apos;ve previewed the opening lessons! Sign in free to unlock all 100 lessons, 8 interactive labs,
-                      server-graded Boss Exams, and up to 300 Diamonds in lifetime Academy milestones.
+                      You&apos;Ve Previewed The Opening Lessons! Sign In Free To Unlock All 100 Lessons, 8 Interactive Labs,
+                      Server-Graded Boss Exams, And Up To 300 Diamonds In Lifetime Academy Milestones.
                     </p>
                     <Link
                       href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}

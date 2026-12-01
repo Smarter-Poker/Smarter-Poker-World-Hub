@@ -68,7 +68,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
         { onConflict: 'user_id' }
       )
       .select('*')
-      .single();
+      .maybeSingle();
     if (insertErr) throw insertErr;
     enrollment = inserted;
   }

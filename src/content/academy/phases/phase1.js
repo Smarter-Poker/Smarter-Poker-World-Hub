@@ -1,8 +1,8 @@
 /**
- * ZERO-TO-HERO POKER ACADEMY — PHASE 1 LESSONS (THE ABSOLUTE BASICS)
+ * ZERO-TO-HERO POKER ACADEMY - PHASE 1 LESSONS (THE ABSOLUTE BASICS)
  * ═══════════════════════════════════════════════════════════════════════════
  * All 20 lessons (lesson-1-1-1 through lesson-1-4-5) covering Courses 1.1–1.4.
- * Plain JS, NO JSX — safe to import from Next.js pages, API routes, and Node.
+ * Plain JS, NO JSX - safe to import from Next.js pages, API routes, and Node.
  *
  * Smarter.Poker is play-credit only with no real-money gambling.
  * ═══════════════════════════════════════════════════════════════════════════
@@ -15,18 +15,18 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'The 52-Card Deck & Why All 4 Suits Are Equal',
     summary:
-      'Texas Holdem uses one standard 52-card deck (no Jokers) split into 13 ranks across 4 completely equal suits — Spades never beat Hearts in a showdown.',
+      'Texas Holdem uses one standard 52-card deck (no Jokers) split into 13 ranks across 4 completely equal suits - Spades never beat Hearts in a showdown.',
     durationMin: 4,
     sections: [
       {
         heading: 'Meet The 52-Card Poker Deck',
         paragraphs: [
-          'Every game of Texas Holdem begins with a single standard 52-card deck with both Jokers removed. The deck is divided evenly into 4 suits — Spades (♠), Hearts (♥), Diamonds (♦), and Clubs (♣) — and each suit contains 13 ranks.',
+          'Every game of Texas Holdem begins with a single standard 52-card deck with both Jokers removed. The deck is divided evenly into 4 suits - Spades (♠), Hearts (♥), Diamonds (♦), and Clubs (♣) - and each suit contains 13 ranks.',
           'From lowest to highest, the 13 ranks are: 2, 3, 4, 5, 6, 7, 8, 9, Ten (T), Jack (J), Queen (Q), King (K), and Ace (A). Notice that poker players write Ten as "T" (never "10") so every single card fits cleanly into two characters: rank first, suit second (for example, As = Ace of Spades, Th = Ten of Hearts).',
         ],
         bullets: [
           '52 total cards = 13 ranks × 4 suits (zero Jokers, zero wild cards).',
-          'Ace is the highest card in the deck — and can also act as a "1" only in the low A-2-3-4-5 straight.',
+          'Ace is the highest card in the deck - and can also act as a "1" only in the low A-2-3-4-5 straight.',
           'Card shorthand uses rank + lowercase suit letter: s = Spades, h = Hearts, d = Diamonds, c = Clubs.',
         ],
         cards: {
@@ -51,21 +51,21 @@ export const PHASE_1_LESSONS = Object.freeze({
     keyTakeaways: [
       'Texas Holdem uses 52 cards: 13 ranks (2 through A) across 4 suits with no Jokers.',
       'Ten is written as "T" in poker shorthand so every card is two characters (e.g., Ts, Kh, 9d).',
-      'All four suits have identical strength at showdown — a Spade never beats a Heart.',
+      'All four suits have identical strength at showdown - a Spade never beats a Heart.',
     ],
     mythBuster: {
       myth: 'A Spade flush beats a Heart flush, or an Ace of Spades beats an Ace of Clubs.',
       truth: 'In Texas Holdem, suits never break ties. Two identical five-card hands in different suits always split the pot.',
     },
     beginnerTrap:
-      'Overvaluing a hand just because it contains Spades or misreading a four-color online deck — learn the four suit icons cleanly and treat all four suits equally.',
+      'Overvaluing a hand just because it contains Spades or misreading a four-color online deck - learn the four suit icons cleanly and treat all four suits equally.',
     proTip:
       'Turn on the 4-Color Deck option whenever you practice online in Smarter.Poker Club Arena (Spades black, Hearts red, Diamonds blue, Clubs green) so you never misread a flush.',
     lingoSlugs: ['suited', 'offsuit', 'broadway', 'split-pot'],
     quickCheck: {
       prompt: 'Player A holds A♠ K♠ and Player B holds A♣ K♣ on a 9♦ 7♥ 4♦ 2♥ 3♣ board. Who wins the pot?',
       options: [
-        'They split the pot equally — all four suits have equal rank in Holdem.',
+        'They split the pot equally - all four suits have equal rank in Holdem.',
         'Player A wins because Spades outrank Clubs.',
         'Player B wins because the river is a Club.',
       ],
@@ -85,7 +85,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'How Chips Enter The Pot',
         paragraphs: [
-          'Every hand of Texas Holdem revolves around the "pot" — the central pile of chips contributed by forced starting bets (blinds/antes) and voluntary wagers across four betting rounds.',
+          'Every hand of Texas Holdem revolves around the "pot" - the central pile of chips contributed by forced starting bets (blinds/antes) and voluntary wagers across four betting rounds.',
           'Each player receives two private face-down cards ("hole cards"), and up to five shared face-up "community cards" are dealt to the middle of the table. You combine your two private cards with the five community cards to make the strongest five-card poker hand possible.',
         ],
         bullets: [
@@ -101,10 +101,10 @@ export const PHASE_1_LESSONS = Object.freeze({
         },
       },
       {
-        heading: 'Way #1: Win At Showdown — Way #2: Win Without Showdown',
+        heading: 'Way #1: Win At Showdown - Way #2: Win Without Showdown',
         paragraphs: [
           'Way #1 (Showdown): If two or more players remain after the final river betting round, they flip their hole cards face-up. Whoever makes the strongest five-card poker hand collects the entire pot.',
-          'Way #2 (Uncontested Fold): Most hands in poker NEVER even reach the river! Whenever you bet or raise and every other player folds, the hand ends immediately and the dealer pushes you the pot — you do NOT even have to show your cards. That is why poker is a game of incomplete information, pressure, and math rather than pure luck.',
+          'Way #2 (Uncontested Fold): Most hands in poker NEVER even reach the river! Whenever you bet or raise and every other player folds, the hand ends immediately and the dealer pushes you the pot - you do NOT even have to show your cards. That is why poker is a game of incomplete information, pressure, and math rather than pure luck.',
         ],
         bullets: [
           'Showdown wins reward making strong hands and getting called by worse hands (value betting).',
@@ -119,13 +119,13 @@ export const PHASE_1_LESSONS = Object.freeze({
       'If everyone folds to you, you win the pot right away without showing your hole cards.',
     ],
     mythBuster: {
-      myth: 'You have to bluff constantly to win at poker — or you can only win when you hold the best cards.',
+      myth: 'You have to bluff constantly to win at poker - or you can only win when you hold the best cards.',
       truth: 'Winning poker blends BOTH paths: you extract chips with strong hands at showdown AND pick up uncontested pots when nobody else connects.',
     },
     beginnerTrap:
       'Thinking you "wasted" a good hand like Pocket Aces when everyone folds to your preflop raise. Winning uncontested blinds and dead money with zero risk is ALWAYS a great outcome.',
     proTip:
-      'Never show your cards for free after everyone folds — giving away free information helps observant opponents read your range later.',
+      'Never show your cards for free after everyone folds - giving away free information helps observant opponents read your range later.',
     lingoSlugs: ['showdown', 'value-bet', 'bluff', 'muck'],
     quickCheck: {
       prompt: 'You bet on the flop and both of your opponents fold. What happens next?',
@@ -151,13 +151,13 @@ export const PHASE_1_LESSONS = Object.freeze({
         heading: 'Standard Casino & Club Chip Colors',
         paragraphs: [
           'Poker tables use color-coded chips instead of loose bills so dealers can verify pots in a split second. While exact colors can vary slightly by cardroom or tournament set, most North American poker rooms follow one standard cash-game palette.',
-          'Always glance at the printed number on the chip face when you sit at a new table — especially in tournaments, where a green chip might be 25 and a yellow chip might be 1,000.',
+          'Always glance at the printed number on the chip face when you sit at a new table - especially in tournaments, where a green chip might be 25 and a yellow chip might be 1,000.',
         ],
         bullets: [
-          'White (or Blue) = 1 unit — used for Small Blinds, tipping, and odd change.',
-          'Red = 5 units — the workhorse chip of low-stakes cash games.',
-          'Green = 25 units — used for larger pots and quick stack counting.',
-          'Black = 100 units — high-value chip that MUST sit visibly at the front of your stack.',
+          'White (or Blue) = 1 unit - used for Small Blinds, tipping, and odd change.',
+          'Red = 5 units - the workhorse chip of low-stakes cash games.',
+          'Green = 25 units - used for larger pots and quick stack counting.',
+          'Black = 100 units - high-value chip that MUST sit visibly at the front of your stack.',
         ],
         chips: [
           { denomination: 1, count: 5, label: 'White (1)' },
@@ -170,7 +170,7 @@ export const PHASE_1_LESSONS = Object.freeze({
         heading: 'Why Pros Think In Big Blinds (BB), Not Raw Numbers',
         paragraphs: [
           'Suppose you have 200 chips in a 1/2 game (Small Blind = 1, Big Blind = 2). Divide your stack by the Big Blind: 200 ÷ 2 = 100 BB. Now suppose you play a tournament at 500/1,000 blinds with 100,000 chips: 100,000 ÷ 1,000 = 100 BB.',
-          'Even though 100,000 sounds gigantic compared to 200, both situations are mathematically IDENTICAL — a 100 BB deep stack! Thinking in Big Blinds lets every single strategy rule you learn in this Academy work seamlessly whether you are playing 1/2 play-credits in Club Arena or a 10,000/20,000 tournament final table.',
+          'Even though 100,000 sounds gigantic compared to 200, both situations are mathematically IDENTICAL - a 100 BB deep stack! Thinking in Big Blinds lets every single strategy rule you learn in this Academy work seamlessly whether you are playing 1/2 play-credits in Club Arena or a 10,000/20,000 tournament final table.',
         ],
         bullets: [
           'Formula: Stack Depth in BB = Total Chips ÷ Current Big Blind.',
@@ -180,7 +180,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Standard chip colors are White (1), Red (5), Green (25), and Black (100) — always verify printed values at a new table.',
+      'Standard chip colors are White (1), Red (5), Green (25), and Black (100) - always verify printed values at a new table.',
       'Convert any stack into Big Blinds by dividing your chip total by the Big Blind.',
       'Thinking in Big Blinds removes emotional intimidation and keeps your strategy consistent across every game size.',
     ],
@@ -189,7 +189,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       truth: 'Raw chip totals mean nothing without knowing the Big Blind. If blinds are 2,500/5,000, a 50,000-chip stack is actually a short 10 BB stack!',
     },
     beginnerTrap:
-      'Forgetting to update your mental Big Blind count when tournament blinds double — suddenly your "comfortable" stack is only 12 BB deep and needs urgent push/fold play.',
+      'Forgetting to update your mental Big Blind count when tournament blinds double - suddenly your "comfortable" stack is only 12 BB deep and needs urgent push/fold play.',
     proTip:
       'In Smarter.Poker Club Arena settings, toggle "Display Stacks In Big Blinds" during training sessions until dividing by the Big Blind becomes automatic.',
     lingoSlugs: ['big-blind', 'small-blind', 'effective-stack', 'buy-in'],
@@ -216,16 +216,16 @@ export const PHASE_1_LESSONS = Object.freeze({
         ],
         bullets: [
           'Cash Games (Ring Games): Blinds NEVER increase. You can sit down, top off your stack between hands, or stand up and leave at any exact minute.',
-          'Multi-Table Tournaments (MTTs): Everyone starts with the exact same chip stack for one fixed entry. Blinds climb on a timer (e.g., every 15–30 minutes) until one player holds all the chips; top finishers split prizes.',
-          'Sit & Gos (SNGs): Mini one-table tournaments (usually 6 or 9 seats) that kick off immediately once the seats fill and finish in 30–60 minutes.',
-          'Play-Credit Club Poker (Smarter.Poker Club Arena): Private club ring tables, SNGs, and MTTs run on virtual club play-credits — Smarter.Poker is play-credit only with no real-money gambling, giving you authentic table mechanics with zero financial risk.',
+          'Multi-Table Tournaments (MTTs): Everyone starts with the exact same chip stack for one fixed entry. Blinds climb on a timer (e.g., every 15-30 minutes) until one player holds all the chips; top finishers split prizes.',
+          'Sit & Gos (SNGs): Mini one-table tournaments (usually 6 or 9 seats) that kick off immediately once the seats fill and finish in 30-60 minutes.',
+          'Play-Credit Club Poker (Smarter.Poker Club Arena): Private club ring tables, SNGs, and MTTs run on virtual club play-credits - Smarter.Poker is play-credit only with no real-money gambling, giving you authentic table mechanics with zero financial risk.',
         ],
       },
       {
         heading: 'Why Strategy Shifts Between Cash And Tournaments',
         paragraphs: [
           'In a Cash Game, stacks stay deep (often 100 BB or more) and every chip won is worth the exact same amount as every chip lost. You can reload immediately if you run into a cooler.',
-          'In a Tournament or SNG, once your last chip is gone, you are eliminated! Because blinds escalate rapidly, stack depths shrink into 15–30 BB territory, and surviving near the money bubble becomes hugely valuable — a concept you will master in Phase 5.',
+          'In a Tournament or SNG, once your last chip is gone, you are eliminated! Because blinds escalate rapidly, stack depths shrink into 15-30 BB territory, and surviving near the money bubble becomes hugely valuable - a concept you will master in Phase 5.',
         ],
         bullets: [
           'Cash Games reward deep-stack postflop mastery and flexible session lengths.',
@@ -237,14 +237,14 @@ export const PHASE_1_LESSONS = Object.freeze({
     keyTakeaways: [
       'Cash games have fixed blinds and let you join, reload, or leave anytime.',
       'MTTs and SNGs have escalating blinds and play until elimination.',
-      'Smarter.Poker is play-credit only with no real-money gambling — Club Arena lets you master all three formats safely.',
+      'Smarter.Poker is play-credit only with no real-money gambling - Club Arena lets you master all three formats safely.',
     ],
     mythBuster: {
       myth: 'Good cash-game strategy and good tournament strategy are identical.',
       truth: 'Core hand rankings and pot odds are identical, but escalating blinds and elimination risk make short-stack survival much more critical in tournaments.',
     },
     beginnerTrap:
-      'Entering a 6-hour Multi-Table Tournament when you only have 45 minutes free — if you need a short session, choose a Cash Game or a single-table SNG.',
+      'Entering a 6-hour Multi-Table Tournament when you only have 45 minutes free - if you need a short session, choose a Cash Game or a single-table SNG.',
     proTip:
       'Start your first 500 practice hands in play-credit 6-Max Cash tables inside Smarter.Poker Club Arena so you can pause, review hands, and learn deep-stack habits without a ticking blind clock.',
     lingoSlugs: ['cash-game', 'mtt', 'sng', 'play-credit'],
@@ -265,7 +265,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'Reading Live Stacks Quickly & Play-Credit Practice Safety',
     summary:
-      'Live players stack chips in neat vertical barrels of 20 so anyone can read a stack in two seconds — and play-credit rehearsal lets you build those instincts with zero financial risk.',
+      'Live players stack chips in neat vertical barrels of 20 so anyone can read a stack in two seconds - and play-credit rehearsal lets you build those instincts with zero financial risk.',
     durationMin: 4,
     sections: [
       {
@@ -292,7 +292,7 @@ export const PHASE_1_LESSONS = Object.freeze({
           'When you eventually choose to visit a friendly neighborhood home game or licensed local poker room, your eyes will already recognize 20-chip stacks, Big Blind depths, and hand rankings automatically.',
         ],
         bullets: [
-          'Smarter.Poker is play-credit only with no real-money gambling — ideal for disciplined learning.',
+          'Smarter.Poker is play-credit only with no real-money gambling - ideal for disciplined learning.',
           'Always estimate your opponent\'s stack BEFORE choosing your preflop or flop bet size.',
           'Keep your highest-value chips clearly visible in front of your stack whenever you play live.',
         ],
@@ -300,7 +300,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     ],
     keyTakeaways: [
       'Live stacks are built in barrels of 20 chips: 20 reds = 100, 20 greens = 500, 20 blacks = 2,000.',
-      'Checking opponent stacks before acting reveals the Effective Stack — the maximum chips at risk.',
+      'Checking opponent stacks before acting reveals the Effective Stack - the maximum chips at risk.',
       'Practice freely on Smarter.Poker (play-credit only, no real-money gambling) until reading stacks feels automatic.',
     ],
     mythBuster: {
@@ -308,7 +308,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       truth: 'Structured play-credit drills and Club Arena games build rock-solid fundamentals, hand reading, and etiquette with zero financial stress.',
     },
     beginnerTrap:
-      'Building messy 13-chip or 17-chip towers at a live table — it makes counting your own stack slow and annoys dealers and opponents trying to gauge your stack.',
+      'Building messy 13-chip or 17-chip towers at a live table - it makes counting your own stack slow and annoys dealers and opponents trying to gauge your stack.',
     proTip:
       'Practice stacking 20-chip barrels at home with a cheap chip set while watching poker hands so your fingers build muscle memory before your first live room.',
     lingoSlugs: ['buy-in', 'effective-stack', 'big-chips-in-front', 'play-credit'],
@@ -326,17 +326,17 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'The Foundation Tier: High Card, One Pair, Two Pair & Trips',
     summary:
-      'Over 90% of Texas Holdem showdowns are decided in the bottom four hand ranks — mastering High Card, One Pair, Two Pair, and Three of a Kind immediately unlocks most pots.',
+      'Over 90% of Texas Holdem showdowns are decided in the bottom four hand ranks - mastering High Card, One Pair, Two Pair, and Three of a Kind immediately unlocks most pots.',
     durationMin: 5,
     sections: [
       {
         heading: 'Ranks 10 Through 7 (Weakest To Strongest)',
         paragraphs: [
-          'Texas Holdem has exactly 10 official five-card hand rankings. Let us master the first four "Foundation Tier" hands cleanly — these are the hands you will make and face every single orbit.',
+          'Texas Holdem has exactly 10 official five-card hand rankings. Let us master the first four "Foundation Tier" hands cleanly - these are the hands you will make and face every single orbit.',
           'Every single hand in poker is ALWAYS exactly FIVE cards. Never four cards, never six cards. Even when you have "One Pair", the other three highest cards still complete your 5-card hand.',
         ],
         bullets: [
-          '#10 High Card: No pair, no straight, no flush — ranked by your highest card down through your 5th card (e.g., A♠ K♦ J♣ 8♥ 4♠ = Ace-high).',
+          '#10 High Card: No pair, no straight, no flush - ranked by your highest card down through your 5th card (e.g., A♠ K♦ J♣ 8♥ 4♠ = Ace-high).',
           '#9 One Pair: Two cards of the same rank plus 3 highest kickers (e.g., Q♠ Q♥ A♦ 9♣ 5♠ = Pair of Queens).',
           '#8 Two Pair: Two different pairs plus 1 highest kicker (e.g., K♠ K♦ 7♣ 7♥ A♠ = Kings and Sevens, Ace kicker).',
           '#7 Three of a Kind (Set or Trips): Three cards of the same rank plus 2 highest kickers (e.g., 8♠ 8♦ 8♣ A♥ T♠ = Three Eights).',
@@ -349,9 +349,9 @@ export const PHASE_1_LESSONS = Object.freeze({
         },
       },
       {
-        heading: 'Set vs. Trips — Same Rank, Huge Disguise Difference',
+        heading: 'Set vs. Trips - Same Rank, Huge Disguise Difference',
         paragraphs: [
-          'Players call Three of a Kind by two special names depending on how it was built. If you hold a pocket pair (like 8♠ 8♦) and hit one 8 on the board, that is a "Set" — super disguised because the board looks unpaired!',
+          'Players call Three of a Kind by two special names depending on how it was built. If you hold a pocket pair (like 8♠ 8♦) and hit one 8 on the board, that is a "Set" - super disguised because the board looks unpaired!',
           'If the board already shows a pair (like 8♥ 8♣) and you hold one matching 8 in your hand (like A♠ 8♦), that is called "Trips". Both rank identically as Three of a Kind, but with Trips you must be slightly more careful because another player could also hold the fourth 8 with a better kicker.',
         ],
         bullets: [
@@ -368,17 +368,17 @@ export const PHASE_1_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'Ace-King high beats a tiny pair of Twos because Aces and Kings are higher cards.',
-      truth: 'Any One Pair — even a pair of 2s — ALWAYS beats every High Card hand, including Ace-King-Queen-Jack-Nine.',
+      truth: 'Any One Pair - even a pair of 2s - ALWAYS beats every High Card hand, including Ace-King-Queen-Jack-Nine.',
     },
     beginnerTrap:
-      'Confusing "Three Pair" as a valid hand. Poker hands use ONLY 5 cards, so there is NO such thing as Three Pair — if you pair three ranks, only your highest TWO pairs plus one single kicker count!',
+      'Confusing "Three Pair" as a valid hand. Poker hands use ONLY 5 cards, so there is NO such thing as Three Pair - if you pair three ranks, only your highest TWO pairs plus one single kicker count!',
     proTip:
       'Whenever a board pairs, immediately scan for Trips and Full Houses instead of assuming your One Pair is still invincible.',
     lingoSlugs: ['set', 'trips', 'top-pair-top-kicker', 'kicker'],
     quickCheck: {
       prompt: 'Which hand wins at showdown: A♠ K♦ Q♣ J♥ 9♠ (Ace High) or 2♣ 2♥ 7♦ 5♠ 3♣ (Pair of Twos)?',
       options: [
-        'Pair of Twos wins — any One Pair always beats High Card.',
+        'Pair of Twos wins - any One Pair always beats High Card.',
         'Ace High wins because it has four high cards.',
         'It is a split pot because neither hand is a straight or flush.',
       ],
@@ -392,7 +392,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'The Monster Tier: Straight, Flush, Full House, Quads & Royal Flush',
     summary:
-      'The top six poker hands — Straight, Flush, Full House, Four of a Kind, Straight Flush, and Royal Flush — are the rare monsters that win massive pots.',
+      'The top six poker hands - Straight, Flush, Full House, Four of a Kind, Straight Flush, and Royal Flush - are the rare monsters that win massive pots.',
     durationMin: 5,
     sections: [
       {
@@ -418,7 +418,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'Quick Tiebreakers Inside Full Houses & Flushes',
         paragraphs: [
-          'Two tiebreakers trip up beginners more than any others: Full Houses and Flushes. For a Full House, ONLY the triplet matters first — 9-9-9-2-2 ("Nines full of Twos") BEATS 8-8-8-A-A ("Eights full of Aces"), even though Aces are higher than Twos!',
+          'Two tiebreakers trip up beginners more than any others: Full Houses and Flushes. For a Full House, ONLY the triplet matters first - 9-9-9-2-2 ("Nines full of Twos") BEATS 8-8-8-A-A ("Eights full of Aces"), even though Aces are higher than Twos!',
           'For two Flushes of the same suit (possible when 3 or 4 cards of that suit are on the board), compare the highest card in each 5-card Flush, then the 2nd highest, and so on down to the 5th card.',
         ],
         bullets: [
@@ -435,7 +435,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'A Straight beats a Flush because getting five numbers in a row feels harder.',
-      truth: 'Statistically there are 10,200 possible 5-card Straight combinations versus only 5,108 Flush combinations — a Flush is twice as rare and ALWAYS beats a Straight.',
+      truth: 'Statistically there are 10,200 possible 5-card Straight combinations versus only 5,108 Flush combinations - a Flush is twice as rare and ALWAYS beats a Straight.',
     },
     beginnerTrap:
       'Holding a Flush on a paired board (like Q♥ 9♥ 9♣ 4♥ 2♠) and jamming all-in blindly without noticing that an opponent with Q-9 or 9-4 has a Full House that beats every Flush.',
@@ -445,7 +445,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Player A has 7♠ 7♥ 7♦ 2♣ 2♠ (Sevens full of Twos). Player B has 6♣ 6♦ 6♥ A♠ A♦ (Sixes full of Aces). Who wins?',
       options: [
-        'Player A wins — compare the three-of-a-kind rank first (Sevens beat Sixes).',
+        'Player A wins - compare the three-of-a-kind rank first (Sevens beat Sixes).',
         'Player B wins because Aces are higher than Sevens.',
         'It is a split pot because both players have a Full House.',
       ],
@@ -459,7 +459,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'The Best 5-Card Rule: Using 2, 1, Or 0 Hole Cards',
     summary:
-      'In Texas Holdem you have 7 available cards (2 hole + 5 community), and your official hand is ALWAYS the single strongest 5-card combination — using 2, 1, or even 0 of your hole cards.',
+      'In Texas Holdem you have 7 available cards (2 hole + 5 community), and your official hand is ALWAYS the single strongest 5-card combination - using 2, 1, or even 0 of your hole cards.',
     durationMin: 4,
     sections: [
       {
@@ -483,27 +483,27 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'Always Watch Four-To-A-Flush And Four-To-A-Straight Boards',
         paragraphs: [
-          'When four cards of the same suit hit the board (e.g., K♥ 9♥ 6♥ 2♥ Q♣), ANY single heart in a player\'s hand completes a five-card Flush! Beginners often assume you need two hearts in your hand — false in Texas Holdem.',
+          'When four cards of the same suit hit the board (e.g., K♥ 9♥ 6♥ 2♥ Q♣), ANY single heart in a player\'s hand completes a five-card Flush! Beginners often assume you need two hearts in your hand - false in Texas Holdem.',
           'Similarly, when four consecutive ranks appear on the board (e.g., 9-8-7-6-2), a single Ten or a single Five completes a Straight.',
         ],
         bullets: [
           'Four hearts on board + 1 heart in hand = full 5-card Flush.',
           'Five hearts on board = everyone has at least the board Flush, and only a higher heart in hand beats the board!',
-          'Never fold accidentally on a "playing the board" straight/flush if it checks down — you still get your share of the split pot!',
+          'Never fold accidentally on a "playing the board" straight/flush if it checks down - you still get your share of the split pot!',
         ],
       },
     ],
     keyTakeaways: [
       'In Texas Holdem, you make your best 5-card hand using 2, 1, or 0 of your hole cards.',
       'A single matching card in your hand plus 4 matching cards on the board makes a valid Flush or Straight.',
-      'If the 5 board cards alone make the best hand, you "play the board" — and must stay in the hand to claim your split.',
+      'If the 5 board cards alone make the best hand, you "play the board" - and must stay in the hand to claim your split.',
     ],
     mythBuster: {
       myth: 'You must use at least one (or both) of your hole cards to make a valid poker hand.',
       truth: 'In Texas Holdem you may use 2, 1, OR 0 hole cards. (Only Pot-Limit Omaha forces you to use exactly 2 hole cards.)',
     },
     beginnerTrap:
-      'Mucking a hand at showdown on a board like A-K-Q-J-T because "I only have 4-2 and missed!" — you actually had the exact Broadway Straight on the board and threw away half the pot!',
+      'Mucking a hand at showdown on a board like A-K-Q-J-T because "I only have 4-2 and missed!" - you actually had the exact Broadway Straight on the board and threw away half the pot!',
     proTip:
       'On every river, mentally highlight your exact 5 cards out of the 7 before betting or calling so you never misread a 4-flush or 4-straight board.',
     lingoSlugs: ['split-pot', 'broadway', 'the-nuts', 'showdown'],
@@ -511,7 +511,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       prompt: 'The board is 8♠ 7♠ 6♠ 5♠ 2♦. You hold A♠ 3♣. What is your best 5-card hand?',
       options: [
         'Ace-high Flush (A♠ 8♠ 7♠ 6♠ 5♠) using 1 hole card.',
-        'No Flush — you need two Spades in your hand to make a Flush.',
+        'No Flush - you need two Spades in your hand to make a Flush.',
         'Ace-high Straight.',
       ],
       answerIndex: 0,
@@ -531,21 +531,21 @@ export const PHASE_1_LESSONS = Object.freeze({
         heading: 'How Kickers Decide Identical Pairs (And When They Tie)',
         paragraphs: [
           'When two players both make Top Pair (say both hold an Ace on A♠ 9♦ 6♣ 4♥ 2♠), their best 5-card hands compare the remaining unpaired cards ("kickers") from highest to lowest. A♣ K♦ (A-A-K-9-6) beats A♥ J♠ (A-A-J-9-6) because King outranks Jack.',
-          'Now watch what happens if the board runs out big: A♠ K♦ Q♣ J♥ 3♠! If Player 1 holds A♣ 8♦ and Player 2 holds A♥ 5♠, BOTH players\' best 5-card hands are A-A-K-Q-J! Neither the 8 nor the 5 fits inside the top 5 cards — so the pot is a SPLIT POT!',
+          'Now watch what happens if the board runs out big: A♠ K♦ Q♣ J♥ 3♠! If Player 1 holds A♣ 8♦ and Player 2 holds A♥ 5♠, BOTH players\' best 5-card hands are A-A-K-Q-J! Neither the 8 nor the 5 fits inside the top 5 cards - so the pot is a SPLIT POT!',
         ],
         bullets: [
-          'Always build the exact 5-card hand for BOTH players — only cards inside the 5 count as kickers.',
+          'Always build the exact 5-card hand for BOTH players - only cards inside the 5 count as kickers.',
           'Big board cards (like K-Q-J) can "chop" kickers and turn A-8 vs. A-5 into a tie.',
         ],
       },
       {
         heading: 'Counterfeited Two-Pair: The Classic Beginner Shock',
         paragraphs: [
-          'Picture this exact hand: You hold A♦ 2♦ on a K♣ 7♠ 2♥ flop. You hit a pair of 2s, and on the 7♦ turn you think "Nice, Two Pair — Sevens and Twos!" Then the river lands K♠, making the final board K♣ K♠ 7♠ 7♦ 2♥.',
-          'What is your best 5-card hand now? NOT "Kings, Sevens, and Twos" (that would be 6 cards!). Your best 5-card hand is K-K-7-7-A! Your pair of 2s got completely erased ("counterfeited") because the board already contains TWO higher pairs (Kings and Sevens). Now ANYONE holding an Ace splits with you — and anyone with a King has a Full House!',
+          'Picture this exact hand: You hold A♦ 2♦ on a K♣ 7♠ 2♥ flop. You hit a pair of 2s, and on the 7♦ turn you think "Nice, Two Pair - Sevens and Twos!" Then the river lands K♠, making the final board K♣ K♠ 7♠ 7♦ 2♥.',
+          'What is your best 5-card hand now? NOT "Kings, Sevens, and Twos" (that would be 6 cards!). Your best 5-card hand is K-K-7-7-A! Your pair of 2s got completely erased ("counterfeited") because the board already contains TWO higher pairs (Kings and Sevens). Now ANYONE holding an Ace splits with you - and anyone with a King has a Full House!',
         ],
         bullets: [
-          'Example: Holding A♦ 2♦ on K♣ K♠ 7♠ 7♦ 2♥ gives K-K-7-7-A — your 2♦ is completely counterfeited and useless.',
+          'Example: Holding A♦ 2♦ on K♣ K♠ 7♠ 7♦ 2♥ gives K-K-7-7-A - your 2♦ is completely counterfeited and useless.',
           'If Opponent holds A♣ 9♠ on that same K-K-7-7-2 board, BOTH players have K-K-7-7-A and split the pot!',
           'Whenever the board pairs higher than your bottom pair, re-check your exact 5 cards immediately.',
         ],
@@ -560,7 +560,7 @@ export const PHASE_1_LESSONS = Object.freeze({
         heading: 'Split Pots & The Official Odd-Chip Rule',
         paragraphs: [
           'When two players tie with identical 5-card hands, the dealer splits the pot evenly. What if the pot is an odd number (say 25 chips in a game whose smallest chip is 1) and cannot divide cleanly into two halves?',
-          'Official TDA and casino rules use the Odd-Chip Rule: the dealer breaks down the pot to the smallest denomination chip in play, splits evenly (12 each), and awards the single leftover odd chip to the tied player seated closest clockwise (to the LEFT) of the Dealer Button — meaning Small Blind beats Big Blind, Big Blind beats UTG, and the Button gets it last.',
+          'Official TDA and casino rules use the Odd-Chip Rule: the dealer breaks down the pot to the smallest denomination chip in play, splits evenly (12 each), and awards the single leftover odd chip to the tied player seated closest clockwise (to the LEFT) of the Dealer Button - meaning Small Blind beats Big Blind, Big Blind beats UTG, and the Button gets it last.',
         ],
         bullets: [
           'Step 1: Break down chips into the smallest denomination in play.',
@@ -570,7 +570,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Only the 5 cards inside your best hand count — board cards higher than your hole cards can replace your kicker.',
+      'Only the 5 cards inside your best hand count - board cards higher than your hole cards can replace your kicker.',
       'A double-paired board higher than your pair (like K-K-7-7-2 when you hold A-2) counterfeits your small pair.',
       'In an uneven split pot, the Odd-Chip Rule awards the extra chip to the tied player closest clockwise (left) of the Dealer Button.',
     ],
@@ -581,12 +581,12 @@ export const PHASE_1_LESSONS = Object.freeze({
     beginnerTrap:
       'Calling a huge river bet with a counterfeited two-pair like 6-5 on Q-Q-9-9-5 thinking you have "two pair" when your 5s no longer even play.',
     proTip:
-      'Before calling any river bet on a double-paired board, speak your exact 5-card hand silently in your head — if neither hole card improves the board pairs, you only hold kicker value.',
+      'Before calling any river bet on a double-paired board, speak your exact 5-card hand silently in your head - if neither hole card improves the board pairs, you only hold kicker value.',
     lingoSlugs: ['kicker', 'counterfeited', 'split-pot', 'odd-chip-rule'],
     quickCheck: {
       prompt: 'The board is K♣ K♠ 7♠ 7♦ 2♥. Hero holds A♦ 2♦ and Villain holds A♣ 9♠. Who wins?',
       options: [
-        'Split pot — both players play K-K-7-7-A because Hero\'s pair of 2s is counterfeited.',
+        'Split pot - both players play K-K-7-7-A because Hero\'s pair of 2s is counterfeited.',
         'Hero wins with three pair (Kings, Sevens, and Twos).',
         'Villain wins because 9 is higher than 2.',
       ],
@@ -606,13 +606,13 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'The Two Special Straights: Broadway & The Wheel',
         paragraphs: [
-          'The Ace is unique because it sits at BOTH ends of the straight ladder — but never in the middle.',
-          'At the top sits "Broadway" (A-K-Q-J-T), the highest possible straight. At the very bottom sits "The Wheel" or "Bicycle" (5-4-3-2-A), where the Ace acts as a 1. Notice that the Wheel is a FIVE-high straight — NOT an Ace-high straight! That means 6-5-4-3-2 (Six-high straight) beats A-2-3-4-5 every time.',
+          'The Ace is unique because it sits at BOTH ends of the straight ladder - but never in the middle.',
+          'At the top sits "Broadway" (A-K-Q-J-T), the highest possible straight. At the very bottom sits "The Wheel" or "Bicycle" (5-4-3-2-A), where the Ace acts as a 1. Notice that the Wheel is a FIVE-high straight - NOT an Ace-high straight! That means 6-5-4-3-2 (Six-high straight) beats A-2-3-4-5 every time.',
         ],
         bullets: [
           'Broadway Straight = A-K-Q-J-T (strongest straight; Ace plays high).',
           'Wheel Straight = 5-4-3-2-A (weakest straight; Ace plays low as a 1, so it is ranked Five-high).',
-          'NO WRAP-AROUND STRAIGHTS: K-A-2-3-4 or Q-K-A-2-3 is NOT a straight — it is just Ace-High!',
+          'NO WRAP-AROUND STRAIGHTS: K-A-2-3-4 or Q-K-A-2-3 is NOT a straight - it is just Ace-High!',
         ],
         cards: {
           hero: ['As', '4d'],
@@ -624,12 +624,12 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'Clearing Up Two Last Ranking Myths',
         paragraphs: [
-          'Myth Check #1: "Does a Spade Wheel beat a Heart Wheel?" No — suits NEVER break ties. Two identical straights always split the pot (unless one is a Straight Flush of all five cards in one suit!).',
-          'Myth Check #2: "Can my 6-card straight beat a 5-card straight?" No — poker only counts your top 5 consecutive cards. If the board is 8-7-6-5-2 and you hold 9-4, your hand is simply a 9-high straight (9-8-7-6-5).',
+          'Myth Check #1: "Does a Spade Wheel beat a Heart Wheel?" No - suits NEVER break ties. Two identical straights always split the pot (unless one is a Straight Flush of all five cards in one suit!).',
+          'Myth Check #2: "Can my 6-card straight beat a 5-card straight?" No - poker only counts your top 5 consecutive cards. If the board is 8-7-6-5-2 and you hold 9-4, your hand is simply a 9-high straight (9-8-7-6-5).',
         ],
         bullets: [
-          'Wheel Straight Flush (A♠ 2♠ 3♠ 4♠ 5♠) is called a "Steel Wheel" — a genuine Straight Flush (#2 hand rank!).',
-          'Never celebrate Q-K-A-2-3 — straights stop hard at the Ace on both ends.',
+          'Wheel Straight Flush (A♠ 2♠ 3♠ 4♠ 5♠) is called a "Steel Wheel" - a genuine Straight Flush (#2 hand rank!).',
+          'Never celebrate Q-K-A-2-3 - straights stop hard at the Ace on both ends.',
         ],
       },
     ],
@@ -639,7 +639,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       'Wrap-around combinations like Q-K-A-2-3 are NOT valid straights in Texas Holdem.',
     ],
     mythBuster: {
-      myth: 'A-2-3-4-5 beats 6-5-4-3-2 because it contains an Ace — or K-A-2-3-4 counts as a wrap-around straight.',
+      myth: 'A-2-3-4-5 beats 6-5-4-3-2 because it contains an Ace - or K-A-2-3-4 counts as a wrap-around straight.',
       truth: 'In A-2-3-4-5, the Ace acts as a 1 (making it a 5-high straight, beaten by 6-5-4-3-2), and wrap-around straights like K-A-2-3-4 do not exist.',
     },
     beginnerTrap:
@@ -678,7 +678,7 @@ export const PHASE_1_LESSONS = Object.freeze({
           'Dealer Button (BTN): Marks the nominal dealer (even in casinos with a paid house dealer) and shifts 1 seat clockwise after every hand.',
           'Small Blind (SB): Seated immediately clockwise (left) of the Button; posts HALF a full blind before cards are dealt.',
           'Big Blind (BB): Seated two spots left of the Button; posts ONE FULL blind before cards are dealt.',
-          'Big Blind Ante (BBA): Standard in modern tournaments — instead of every player fumbling to toss in small antes, the Big Blind posts one single combined ante equal to 1 BB for the entire table.',
+          'Big Blind Ante (BBA): Standard in modern tournaments - instead of every player fumbling to toss in small antes, the Big Blind posts one single combined ante equal to 1 BB for the entire table.',
         ],
         tableHighlight: {
           seats: ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'],
@@ -689,7 +689,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'Blinds Are "Live" Bets, Antes Are "Dead" Money',
         paragraphs: [
-          'There is a key mechanical difference between your Big Blind and a Big Blind Ante. Your 1 BB Big Blind counts toward calling any raise — if someone raises to 3 BB, you only need to add 2 more BB to call.',
+          'There is a key mechanical difference between your Big Blind and a Big Blind Ante. Your 1 BB Big Blind counts toward calling any raise - if someone raises to 3 BB, you only need to add 2 more BB to call.',
           'By contrast, an Ante goes straight into the dead center pot and does NOT count toward your calling price. When blinds are 500/1,000 with a 1,000 BB Ante, the Big Blind puts 1,000 in the dead pot and 1,000 in front as their live blind.',
         ],
         bullets: [
@@ -705,12 +705,12 @@ export const PHASE_1_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'Once you put your Big Blind in, you "already paid" so you should defend every trash hand like 9-2 offsuit.',
-      truth: 'Your posted blind belongs to the pot already — defending junk hands out of position against raises loses far more chips long-term than folding.',
+      truth: 'Your posted blind belongs to the pot already - defending junk hands out of position against raises loses far more chips long-term than folding.',
     },
     beginnerTrap:
-      'Forgetting to post your blind when the Button passes you at a live table — keep an eye on the white Dealer Button so your blind is out smoothly before the dealer pitches cards.',
+      'Forgetting to post your blind when the Button passes you at a live table - keep an eye on the white Dealer Button so your blind is out smoothly before the dealer pitches cards.',
     proTip:
-      'Always check whether a tournament uses a Big Blind Ante before playing your first orbit — the extra dead money in the pot rewards stealing blinds wider from late seats.',
+      'Always check whether a tournament uses a Big Blind Ante before playing your first orbit - the extra dead money in the pot rewards stealing blinds wider from late seats.',
     lingoSlugs: ['dealer-button', 'small-blind', 'big-blind', 'ante'],
     quickCheck: {
       prompt: 'In a 1/2 cash game, you are in the Big Blind (2 chips posted) and the Cutoff raises to 6 chips. How many MORE chips must you put in to call?',
@@ -725,7 +725,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'The 4 Streets: Preflop, Flop (3), Turn (1), River (1) & Burn Cards',
     summary:
-      'Every full Texas Holdem hand unfolds across four structured betting streets — Preflop, Flop, Turn, and River — with the dealer discarding one protective Burn Card before each community reveal.',
+      'Every full Texas Holdem hand unfolds across four structured betting streets - Preflop, Flop, Turn, and River - with the dealer discarding one protective Burn Card before each community reveal.',
     durationMin: 4,
     sections: [
       {
@@ -734,10 +734,10 @@ export const PHASE_1_LESSONS = Object.freeze({
           'Think of a Texas Holdem hand as a four-act movie. Each act reveals new community cards followed by one complete round of clockwise betting:',
         ],
         bullets: [
-          'Street 1 — Preflop: Each player gets 2 private hole cards face-down (dealt one at a time starting with the Small Blind). First betting round runs.',
-          'Street 2 — The Flop: Dealer burns 1 card face-down, then deals 3 community cards face-up simultaneously. Second betting round runs.',
-          'Street 3 — The Turn (Fourth Street): Dealer burns 1 card face-down, then deals 1 community card face-up (4 total on board). Third betting round runs.',
-          'Street 4 — The River (Fifth Street): Dealer burns 1 card face-down, then deals the 5th and final community card face-up. Final betting round runs, followed by Showdown if 2+ players remain.',
+          'Street 1 - Preflop: Each player gets 2 private hole cards face-down (dealt one at a time starting with the Small Blind). First betting round runs.',
+          'Street 2 - The Flop: Dealer burns 1 card face-down, then deals 3 community cards face-up simultaneously. Second betting round runs.',
+          'Street 3 - The Turn (Fourth Street): Dealer burns 1 card face-down, then deals 1 community card face-up (4 total on board). Third betting round runs.',
+          'Street 4 - The River (Fifth Street): Dealer burns 1 card face-down, then deals the 5th and final community card face-up. Final betting round runs, followed by Showdown if 2+ players remain.',
         ],
         cards: {
           hero: ['Js', 'Ts'],
@@ -749,7 +749,7 @@ export const PHASE_1_LESSONS = Object.freeze({
         heading: 'Why Dealers Always Burn A Card',
         paragraphs: [
           'Beginners often wonder why the dealer slides the top card of the deck face-down underneath the discard pile right before the Flop, Turn, and River. That card is called a "Burn Card".',
-          'Burning prevents anyone from gaining an unfair edge if the back of the top card accidentally got scratched, bent, or flashed while the deck sat on the table during betting. Exactly 3 burn cards are dealt in every hand that reaches the river — and burn cards NEVER enter play.',
+          'Burning prevents anyone from gaining an unfair edge if the back of the top card accidentally got scratched, bent, or flashed while the deck sat on the table during betting. Exactly 3 burn cards are dealt in every hand that reaches the river - and burn cards NEVER enter play.',
         ],
         bullets: [
           '3 Burn Cards per full hand: 1 before the Flop, 1 before the Turn, 1 before the River.',
@@ -765,10 +765,10 @@ export const PHASE_1_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'Burning cards changes your odds of hitting a flush or straight.',
-      truth: 'An unseen burn card is mathematically identical to any other unseen card left in the deck — it never hurts or helps your true odds.',
+      truth: 'An unseen burn card is mathematically identical to any other unseen card left in the deck - it never hurts or helps your true odds.',
     },
     beginnerTrap:
-      'Forgetting that once the River card lands, there are ZERO cards left to come — calling a river bet with an incomplete draw (like four spades) can NEVER improve.',
+      'Forgetting that once the River card lands, there are ZERO cards left to come - calling a river bet with an incomplete draw (like four spades) can NEVER improve.',
     proTip:
       'Pause for two calm seconds whenever a new street hits the felt: ask "Did that card complete a flush, complete a straight, or pair the board?" before you touch your chips.',
     lingoSlugs: ['flop', 'turn', 'river', 'burn-card'],
@@ -793,7 +793,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     durationMin: 4,
     sections: [
       {
-        heading: 'Action Menu A — When NOBODY Has Bet Yet On This Street',
+        heading: 'Action Menu A - When NOBODY Has Bet Yet On This Street',
         paragraphs: [
           'When it is your turn and you owe zero extra chips to stay in the hand (for example, first to act on the flop, or in the Big Blind preflop when nobody raised), you have two clean choices:',
         ],
@@ -803,7 +803,7 @@ export const PHASE_1_LESSONS = Object.freeze({
         ],
       },
       {
-        heading: 'Action Menu B — When Someone HAS Already Bet Or Raised',
+        heading: 'Action Menu B - When Someone HAS Already Bet Or Raised',
         paragraphs: [
           'Once a bet is live on the current street (including facing the Big Blind preflop!), you can NO LONGER Check. You must choose one of three options:',
         ],
@@ -816,11 +816,11 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'Never Fold When You Can Check For Free!',
         paragraphs: [
-          'One classic brand-new beginner mistake is folding out of habit in the Big Blind when everyone only limped — or folding on the flop when nobody bet! If checking is legal, ALWAYS take your free card. You might flop a miracle two-pair or trips for zero extra chips.',
+          'One classic brand-new beginner mistake is folding out of habit in the Big Blind when everyone only limped - or folding on the flop when nobody bet! If checking is legal, ALWAYS take your free card. You might flop a miracle two-pair or trips for zero extra chips.',
         ],
         bullets: [
           'Check-Raising IS 100% legal in every casino, home game, and online table (checking first, then raising if someone bets behind you).',
-          'Never say "I see your 10 and raise you 10" like in old movies — that is an illegal string bet! Simply say "Raise to 20."',
+          'Never say "I see your 10 and raise you 10" like in old movies - that is an illegal string bet! Simply say "Raise to 20."',
         ],
       },
     ],
@@ -834,14 +834,14 @@ export const PHASE_1_LESSONS = Object.freeze({
       truth: 'Check-raising is 100% legal in every standard casino, tournament, home game, and online platform worldwide.',
     },
     beginnerTrap:
-      'Saying "Call" when you meant to raise — remember, Verbal Is Binding! Once the word "Call" leaves your mouth, you cannot add extra chips to raise.',
+      'Saying "Call" when you meant to raise - remember, Verbal Is Binding! Once the word "Call" leaves your mouth, you cannot add extra chips to raise.',
     proTip:
       'Practice speaking one crisp phrase before moving chips: "Check", "Bet 15", "Call", "Raise to 40", or "Fold". Clear speech eliminates 99% of rookie mistakes.',
     lingoSlugs: ['check-raise', 'verbal-is-binding', 'string-bet', 'all-in'],
     quickCheck: {
       prompt: 'You are in the Big Blind preflop. Two players limp (call 1 BB), the Small Blind folds, and action reaches you. What is your worst possible mistake?',
       options: [
-        'Folding your hand — you can Check and see the flop completely for free!',
+        'Folding your hand - you can Check and see the flop completely for free!',
         'Checking your hand with 7-3 offsuit.',
         'Raising with Pocket Kings.',
       ],
@@ -855,26 +855,26 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'All-In Mechanics, Effective Stacks & Side Pot Payout Order',
     summary:
-      'You can never be forced out of a hand because you have fewer chips — going All-In protects your right to the Main Pot, while deeper players contest a Side Pot that is ALWAYS settled BEFORE the Main Pot.',
+      'You can never be forced out of a hand because you have fewer chips - going All-In protects your right to the Main Pot, while deeper players contest a Side Pot that is ALWAYS settled BEFORE the Main Pot.',
     durationMin: 5,
     sections: [
       {
         heading: 'Effective Stack & Table Stakes Protection',
         paragraphs: [
           'Modern poker uses "Table Stakes": you can only wager the chips sitting in front of you when the hand begins. Nobody can pull extra chips out of their pocket mid-hand to bully a shorter stack out of a pot.',
-          'When two players clash heads-up — say you have 200 chips and Opponent has 60 chips — the "Effective Stack" is 60 chips. If Opponent shoves all-in for 60 and you call, your extra 140 chips stay safely in front of you.',
+          'When two players clash heads-up - say you have 200 chips and Opponent has 60 chips - the "Effective Stack" is 60 chips. If Opponent shoves all-in for 60 and you call, your extra 140 chips stay safely in front of you.',
         ],
         bullets: [
           'Effective Stack = the SMALLER stack in a two-player confrontation.',
-          'Once you are All-In, no later betting can ever force you to fold — you are guaranteed to see the final River and Showdown.',
+          'Once you are All-In, no later betting can ever force you to fold - you are guaranteed to see the final River and Showdown.',
         ],
       },
       {
         heading: 'How Main Pots & Side Pots Work (3-Way Example)',
         paragraphs: [
           'Now suppose THREE players go all-in on the same hand: Player A (Short Stack) has 50 chips, Player B has 150 chips, and Player C has 150 chips.',
-          'Step 1 — Main Pot: Every player contributes up to the shortest all-in (50 each × 3 players = 150 chips). All three players (A, B, and C) can win this 150-chip Main Pot.',
-          'Step 2 — Side Pot: Player B and Player C each have 100 chips left over (100 × 2 = 200 chips). Those 200 chips form a separate Side Pot contested ONLY by Player B and Player C. Player A cannot win the Side Pot because Player A did not risk those chips.',
+          'Step 1 - Main Pot: Every player contributes up to the shortest all-in (50 each × 3 players = 150 chips). All three players (A, B, and C) can win this 150-chip Main Pot.',
+          'Step 2 - Side Pot: Player B and Player C each have 100 chips left over (100 × 2 = 200 chips). Those 200 chips form a separate Side Pot contested ONLY by Player B and Player C. Player A cannot win the Side Pot because Player A did not risk those chips.',
         ],
         bullets: [
           'Main Pot (150 chips): Eligible winners = A, B, and C.',
@@ -883,7 +883,7 @@ export const PHASE_1_LESSONS = Object.freeze({
         ],
         chips: [
           { denomination: 25, count: 6, label: 'Main Pot = 150 (A, B, C)' },
-          { denomination: 25, count: 8, label: 'Side Pot = 200 (B & C ONLY — Paid 1st!)' },
+          { denomination: 25, count: 8, label: 'Side Pot = 200 (B & C ONLY - Paid 1st!)' },
         ],
       },
       {
@@ -894,12 +894,12 @@ export const PHASE_1_LESSONS = Object.freeze({
         ],
         bullets: [
           'Always pay Side Pots from outermost (fewest players) inward to the Main Pot (most players).',
-          'Never throw away your cards just because the short-stacked All-In player flipped over the nuts — you can STILL win the entire Side Pot!',
+          'Never throw away your cards just because the short-stacked All-In player flipped over the nuts - you can STILL win the entire Side Pot!',
         ],
       },
     ],
     keyTakeaways: [
-      'Going All-In guarantees you see Showdown for the Main Pot — you can never be priced out mid-hand.',
+      'Going All-In guarantees you see Showdown for the Main Pot - you can never be priced out mid-hand.',
       'Extra bets between deeper stacks automatically move into a Side Pot that the short stack cannot win.',
       'Dealers ALWAYS award the Side Pot FIRST and the Main Pot LAST so deeper players never mistakenly muck a Side-Pot winner.',
     ],
@@ -908,7 +908,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       truth: 'Table Stakes law protects you: you simply call All-In with your remaining stack and remain eligible for the entire Main Pot.',
     },
     beginnerTrap:
-      'Mucking your cards in frustration when the short stack flips over Aces — wait! You might still crush the other deep-stacked player and win the bigger Side Pot!',
+      'Mucking your cards in frustration when the short stack flips over Aces - wait! You might still crush the other deep-stacked player and win the bigger Side Pot!',
     proTip:
       'When a short stack is already all-in and a side pot is live between you and another player, avoid bluffing dry air into an empty side pot unless you can genuinely make the deeper opponent fold.',
     lingoSlugs: ['all-in', 'effective-stack', 'side-pot', 'showdown'],
@@ -929,7 +929,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'Minimum Bet & Minimum Re-Raise Increment Math',
     summary:
-      'A minimum bet is always 1 Big Blind, and a minimum raise must add at least the EXACT INCREMENT of the previous bet or raise on that street — NOT double the total bet!',
+      'A minimum bet is always 1 Big Blind, and a minimum raise must add at least the EXACT INCREMENT of the previous bet or raise on that street - NOT double the total bet!',
     durationMin: 4,
     sections: [
       {
@@ -941,8 +941,8 @@ export const PHASE_1_LESSONS = Object.freeze({
         bullets: [
           'Minimum Opening Bet on any postflop street = 1 Big Blind (e.g., 2 chips in a 1/2 game).',
           'Preflop Example: Blinds are 1/2. UTG raises to 10. How much did UTG raise BY? 10 − 2 = +8 increment!',
-          'Therefore, the minimum legal 3-bet is 10 + 8 = 18 chips — NOT 20 chips!',
-          'Postflop Example: On the flop, Player A bets 10. Player B raises to 35 (an increment of 35 − 10 = +25). Player C\'s minimum legal re-raise is 35 + 25 = 60 chips — NOT 70!',
+          'Therefore, the minimum legal 3-bet is 10 + 8 = 18 chips - NOT 20 chips!',
+          'Postflop Example: On the flop, Player A bets 10. Player B raises to 35 (an increment of 35 − 10 = +25). Player C\'s minimum legal re-raise is 35 + 25 = 60 chips - NOT 70!',
         ],
         chips: [
           { denomination: 2, count: 1, label: 'BB = 2' },
@@ -973,9 +973,9 @@ export const PHASE_1_LESSONS = Object.freeze({
       truth: 'Doubling only matches the increment on the very first bet of a street (0 → 10 → 20). Once a raise occurs (2 → 10, increment +8), the min re-raise adds the increment (10 + 8 = 18).',
     },
     beginnerTrap:
-      'Attempting to min-raise by throwing in an illegal half-increment live — the dealer will make you complete the full legal minimum raise!',
+      'Attempting to min-raise by throwing in an illegal half-increment live - the dealer will make you complete the full legal minimum raise!',
     proTip:
-      'If you ever want to make a minimum raise live and are unsure of the exact arithmetic, simply say "Min-raise" clearly — the dealer will calculate the exact legal total for you.',
+      'If you ever want to make a minimum raise live and are unsure of the exact arithmetic, simply say "Min-raise" clearly - the dealer will calculate the exact legal total for you.',
     lingoSlugs: ['min-raise', '3-bet', 'all-in', 'big-blind'],
     quickCheck: {
       prompt: 'In a 1/2 game, UTG raises to 10 (an increment of +8 over the 2 Big Blind). What is the smallest legal 3-bet?',
@@ -991,22 +991,22 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'Every Seat Name: 6-Max (UTG, HJ, CO, BTN, SB, BB) & 9-Max',
     summary:
-      'Poker seats are named relative to the moving Dealer Button — learn the 6 core seats of 6-Max first, then simply add three extra early seats to understand 9-Max Full Ring.',
+      'Poker seats are named relative to the moving Dealer Button - learn the 6 core seats of 6-Max first, then simply add three extra early seats to understand 9-Max Full Ring.',
     durationMin: 4,
     sections: [
       {
         heading: 'The 6-Max Table (Master These 6 Names First)',
         paragraphs: [
-          'Seat positions rotate clockwise every single hand right along with the Dealer Button. You are NOT permanently "Seat 4" — you are whatever position sits relative to the Button on THIS hand.',
+          'Seat positions rotate clockwise every single hand right along with the Dealer Button. You are NOT permanently "Seat 4" - you are whatever position sits relative to the Button on THIS hand.',
           'In clockwise preflop action order, here are the 6 seats of a standard 6-Max table (the exact format used most widely in online Club Arena cash games):',
         ],
         bullets: [
-          '1. UTG (Under The Gun): Immediately left of the Big Blind — acts FIRST preflop.',
-          '2. HJ (Hijack): Two seats right of the Button — middle/late transition seat.',
-          '3. CO (Cutoff): Immediately right of the Button — second-best seat at the table.',
-          '4. BTN (Dealer Button): Best seat at the table — acts LAST on Flop, Turn, and River.',
-          '5. SB (Small Blind): One seat left of the Button — posts 0.5 BB, acts FIRST postflop.',
-          '6. BB (Big Blind): Two seats left of the Button — posts 1 BB, acts LAST preflop.',
+          '1. UTG (Under The Gun): Immediately left of the Big Blind - acts FIRST preflop.',
+          '2. HJ (Hijack): Two seats right of the Button - middle/late transition seat.',
+          '3. CO (Cutoff): Immediately right of the Button - second-best seat at the table.',
+          '4. BTN (Dealer Button): Best seat at the table - acts LAST on Flop, Turn, and River.',
+          '5. SB (Small Blind): One seat left of the Button - posts 0.5 BB, acts FIRST postflop.',
+          '6. BB (Big Blind): Two seats left of the Button - posts 1 BB, acts LAST preflop.',
         ],
         tableHighlight: {
           seats: ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'],
@@ -1017,7 +1017,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'Scaling Up To 9-Max Full Ring (Live Casinos)',
         paragraphs: [
-          'Live casino tables usually seat 9 players ("Full Ring"). Do NOT memorize a brand-new map — Full Ring simply keeps the exact same last 5 seats (HJ, CO, BTN, SB, BB) and inserts three extra early/middle seats right after UTG!',
+          'Live casino tables usually seat 9 players ("Full Ring"). Do NOT memorize a brand-new map - Full Ring simply keeps the exact same last 5 seats (HJ, CO, BTN, SB, BB) and inserts three extra early/middle seats right after UTG!',
         ],
         bullets: [
           'Early Position (EP): UTG, UTG+1, UTG+2 (tightest seats at the table).',
@@ -1028,7 +1028,7 @@ export const PHASE_1_LESSONS = Object.freeze({
         tableHighlight: {
           seats: ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'],
           active: ['UTG', 'UTG+1', 'UTG+2', 'LJ'],
-          note: '9-Max adds UTG+1, UTG+2, and Lojack (LJ) ahead of Hijack — the final 5 seats never change!',
+          note: '9-Max adds UTG+1, UTG+2, and Lojack (LJ) ahead of Hijack - the final 5 seats never change!',
         },
       },
     ],
@@ -1039,12 +1039,12 @@ export const PHASE_1_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'Seat numbers stamped on the felt (Seat 1, Seat 5, Seat 9) determine your strategic position.',
-      truth: 'Only your distance from the moving Dealer Button determines your position — Seat 1 is UTG on one hand and the Button three hands later.',
+      truth: 'Only your distance from the moving Dealer Button determines your position - Seat 1 is UTG on one hand and the Button three hands later.',
     },
     beginnerTrap:
-      'Counting seats forward from Seat 1 instead of counting backward from the Button! Always locate the white Dealer Button first — CO is 1 right, HJ is 2 right, LJ is 3 right, SB is 1 left, BB is 2 left.',
+      'Counting seats forward from Seat 1 instead of counting backward from the Button! Always locate the white Dealer Button first - CO is 1 right, HJ is 2 right, LJ is 3 right, SB is 1 left, BB is 2 left.',
     proTip:
-      'At the start of EVERY hand, glance at the Dealer Button BEFORE peeking at your two hole cards — your position determines whether your cards are playable.',
+      'At the start of EVERY hand, glance at the Dealer Button BEFORE peeking at your two hole cards - your position determines whether your cards are playable.',
     lingoSlugs: ['under-the-gun', 'hijack', 'cutoff', 'dealer-button', 'six-max'],
     quickCheck: {
       prompt: 'Which seat sits immediately to the RIGHT of the Dealer Button?',
@@ -1065,9 +1065,9 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'The One-Time Shift Between Preflop And Flop',
         paragraphs: [
-          'Almost every brand-new player gets tripped up once by this exact question: "Wait — why did the Big Blind act last preflop, yet suddenly acts near first on the flop?"',
-          'Here is the clean logic: Preflop, the Small Blind and Big Blind ALREADY put forced bets into the pot, so the first player who has not paid anything yet — Under The Gun (UTG) — must act first, and the Big Blind gets the final preflop turn.',
-          'Once the Flop hits, the betting slate wipes completely clean to zero! From the Flop onward (Flop, Turn, AND River), action ALWAYS starts with the first active player clockwise to the LEFT of the Dealer Button — Small Blind first, Big Blind second, and the Dealer Button dead LAST.',
+          'Almost every brand-new player gets tripped up once by this exact question: "Wait - why did the Big Blind act last preflop, yet suddenly acts near first on the flop?"',
+          'Here is the clean logic: Preflop, the Small Blind and Big Blind ALREADY put forced bets into the pot, so the first player who has not paid anything yet - Under The Gun (UTG) - must act first, and the Big Blind gets the final preflop turn.',
+          'Once the Flop hits, the betting slate wipes completely clean to zero! From the Flop onward (Flop, Turn, AND River), action ALWAYS starts with the first active player clockwise to the LEFT of the Dealer Button - Small Blind first, Big Blind second, and the Dealer Button dead LAST.',
         ],
         bullets: [
           'Preflop Order: UTG → HJ → CO → BTN → SB → BB (UTG first, BB last).',
@@ -1083,7 +1083,7 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'How To Never Act Out Of Turn During The Shift',
         paragraphs: [
-          'After preflop betting finishes and the dealer spreads the three flop cards, take one half-second to trace clockwise starting from the Dealer Button. That single glance tells you instantly who acts first on the flop — and stops you from accidentally checking or betting out of turn.',
+          'After preflop betting finishes and the dealer spreads the three flop cards, take one half-second to trace clockwise starting from the Dealer Button. That single glance tells you instantly who acts first on the flop - and stops you from accidentally checking or betting out of turn.',
         ],
         bullets: [
           'Preflop anchor = Big Blind (action starts left of BB).',
@@ -1099,18 +1099,18 @@ export const PHASE_1_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'Whoever raised preflop has to act first on the flop.',
-      truth: 'Action order NEVER depends on who raised preflop — it strictly follows clockwise seating starting immediately left of the Dealer Button.',
+      truth: 'Action order NEVER depends on who raised preflop - it strictly follows clockwise seating starting immediately left of the Dealer Button.',
     },
     beginnerTrap:
       'Raising from the Button preflop, getting called by the Big Blind, and immediately tossing out a flop continuation bet before the Big Blind has checked! Wait for the Big Blind to act first.',
     proTip:
-      'When you are on the Button and the flop lands, physically rest your hands still until every earlier seat checks or bets — patience looks instantly pro.',
+      'When you are on the Button and the flop lands, physically rest your hands still until every earlier seat checks or bets - patience looks instantly pro.',
     lingoSlugs: ['dealer-button', 'small-blind', 'under-the-gun', 'acting-out-of-turn'],
     quickCheck: {
       prompt: 'Cutoff raises preflop and only the Big Blind calls. Who acts FIRST on the Flop?',
       options: [
-        'Big Blind — postflop action starts immediately clockwise from the Dealer Button.',
-        'Cutoff — because Cutoff was the preflop raiser.',
+        'Big Blind - postflop action starts immediately clockwise from the Dealer Button.',
+        'Cutoff - because Cutoff was the preflop raiser.',
         'Whoever wants to bet first.',
       ],
       answerIndex: 0,
@@ -1130,7 +1130,7 @@ export const PHASE_1_LESSONS = Object.freeze({
         heading: 'What In Position (IP) Actually Gives You',
         paragraphs: [
           'Imagine playing Rock-Paper-Scissors where your opponent has to show their hand ONE SECOND BEFORE you pick yours. You would win nearly every single time! That is exactly what playing In Position (IP) gives you across the Flop, Turn, and River.',
-          'When you are Out Of Position (OOP), you have to act in the dark — guessing whether your opponent has a monster, a draw, or nothing. When you are In Position (IP), you see whether they check (signaling weakness or caution) or bet (and what size they chose!) BEFORE committing a single chip.',
+          'When you are Out Of Position (OOP), you have to act in the dark - guessing whether your opponent has a monster, a draw, or nothing. When you are In Position (IP), you see whether they check (signaling weakness or caution) or bet (and what size they chose!) BEFORE committing a single chip.',
         ],
         bullets: [
           '1. Free Information: You always see your opponent\'s check or bet size before making your choice.',
@@ -1148,7 +1148,7 @@ export const PHASE_1_LESSONS = Object.freeze({
         heading: 'Same Cards, Totally Different Value',
         paragraphs: [
           'Hold Q♠ J♠ in Under The Gun (OOP against almost everyone) versus holding Q♠ J♠ on the Button (IP against everyone). On the Button, Q♠ J♠ is a massive moneymaker. Out of position in the Small Blind against a Cutoff raise, the exact same two cards are far trickier to navigate.',
-          'Poker is not just "what two cards do I have?" — it is ALWAYS "what two cards do I have, AND am I In Position or Out Of Position?"',
+          'Poker is not just "what two cards do I have?" - it is ALWAYS "what two cards do I have, AND am I In Position or Out Of Position?"',
         ],
         bullets: [
           'IP = Acting AFTER your opponent on Flop, Turn, and River.',
@@ -1163,11 +1163,11 @@ export const PHASE_1_LESSONS = Object.freeze({
       'Because Out Of Position (OOP) forces decisions in the dark, require stronger hands when playing OOP.',
     ],
     mythBuster: {
-      myth: 'Good cards beat position — a playable hand like K-J offsuit should be played the same from every seat.',
+      myth: 'Good cards beat position - a playable hand like K-J offsuit should be played the same from every seat.',
       truth: 'Position shifts expected profit dramatically: K-J offsuit prints chips on the Button but bleeds chips when cold-called Out Of Position from the Small Blind.',
     },
     beginnerTrap:
-      'Calling lots of preflop raises from the Small Blind because "it is half a blind cheaper!" — that tiny 0.5 BB discount traps you Out Of Position for all three postflop streets.',
+      'Calling lots of preflop raises from the Small Blind because "it is half a blind cheaper!" - that tiny 0.5 BB discount traps you Out Of Position for all three postflop streets.',
     proTip:
       'Whenever you are unsure whether to enter a marginal preflop pot, let position be your tiebreaker: lean Play when In Position, lean Fold when Out Of Position.',
     lingoSlugs: ['in-position', 'out-of-position', 'pot-control', 'check-back'],
@@ -1188,14 +1188,14 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'Why The Button Prints Chips & The Blinds Bleed Chips',
     summary:
-      'Across millions of tracked poker hands, EVERY winning player on Earth makes their biggest profit on the Button and loses money overall in the Small and Big Blinds — your job in the blinds is losing LESS than the forced blind.',
+      'Across millions of tracked poker hands, EVERY winning player on Earth makes their biggest profit on the Button and loses money overall in the Small and Big Blinds - your job in the blinds is losing LESS than the forced blind.',
     durationMin: 4,
     sections: [
       {
         heading: 'The Universal Win-Rate Curve Around The Table',
         paragraphs: [
           'If you inspect the lifetime database of the greatest poker players in the world, you will see the exact same curve every single time: the Button is their #1 profit engine, the Cutoff is #2, and BOTH blinds (Small Blind and Big Blind) show negative net chip results!',
-          'Wait — how can the best players in the world lose chips from the Big Blind? Simple math! Every time you sit in the Big Blind, you start the hand at −1.00 BB automatically (literally −100 BB per 100 Big Blind hands if you folded every single time). A world-class player trims that loss down to roughly −25 to −35 BB/100 — saving 65+ BB per 100 hands compared to folding everything — while printing huge profits on the Button and Cutoff!',
+          'Wait - how can the best players in the world lose chips from the Big Blind? Simple math! Every time you sit in the Big Blind, you start the hand at −1.00 BB automatically (literally −100 BB per 100 Big Blind hands if you folded every single time). A world-class player trims that loss down to roughly −25 to −35 BB/100 - saving 65+ BB per 100 hands compared to folding everything - while printing huge profits on the Button and Cutoff!',
         ],
         bullets: [
           'Button (BTN): Guaranteed In Position on Flop, Turn, and River + zero forced preflop bet = #1 profit seat.',
@@ -1212,12 +1212,12 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'How This Mindset Eliminates Frustration Immediately',
         paragraphs: [
-          'Many beginners panic when they fold four Big Blinds in a row and feel like they are "bleeding out." You are NOT doing anything wrong — everyone pays the exact same blinds every orbit!',
+          'Many beginners panic when they fold four Big Blinds in a row and feel like they are "bleeding out." You are NOT doing anything wrong - everyone pays the exact same blinds every orbit!',
           'Your winning edge comes from attacking relentlessly when you sit in the Cutoff and Button, staying disciplined in Early Position, and refusing to throw good chips after bad out of the Small Blind.',
         ],
         bullets: [
-          'Never measure a single Big Blind fold as a "loss" — folding 8-3o saves you from losing 20 BB postflop.',
-          'Look forward to every Cutoff and Button hand — that is where you play more hands and win the table\'s blinds.',
+          'Never measure a single Big Blind fold as a "loss" - folding 8-3o saves you from losing 20 BB postflop.',
+          'Look forward to every Cutoff and Button hand - that is where you play more hands and win the table\'s blinds.',
         ],
       },
     ],
@@ -1228,18 +1228,18 @@ export const PHASE_1_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'Winning players make a positive profit from every seat, including the Small Blind and Big Blind.',
-      truth: 'Because you begin at −0.5 BB in SB and −1.0 BB in BB, even elite pros finish negative in the blinds — they crush the game by losing far less than the forced blind and dominating late position.',
+      truth: 'Because you begin at −0.5 BB in SB and −1.0 BB in BB, even elite pros finish negative in the blinds - they crush the game by losing far less than the forced blind and dominating late position.',
     },
     beginnerTrap:
-      'Stubbornly fighting for every single Big Blind pot with weak offsuit hands like Q-5o just to "protect my blind" — turning a small 1 BB blind cost into a 30 BB postflop disaster.',
+      'Stubbornly fighting for every single Big Blind pot with weak offsuit hands like Q-5o just to "protect my blind" - turning a small 1 BB blind cost into a 30 BB postflop disaster.',
     proTip:
-      'Think of your Small Blind as a strict "3-Bet or Fold" seat as a beginner — avoid flat-calling raises from the Small Blind where you face both postflop OOP play and a Big Blind squeeze behind you.',
+      'Think of your Small Blind as a strict "3-Bet or Fold" seat as a beginner - avoid flat-calling raises from the Small Blind where you face both postflop OOP play and a Big Blind squeeze behind you.',
     lingoSlugs: ['dealer-button', 'small-blind', 'big-blind', 'out-of-position'],
     quickCheck: {
       prompt: 'Which seat at a Texas Holdem table generates the highest long-term profit for winning players?',
       options: ['The Dealer Button (BTN)', 'Under The Gun (UTG)', 'The Small Blind (SB)'],
       answerIndex: 0,
-      feedback: 'The Dealer Button posts zero forced bets and acts last (In Position) on the Flop, Turn, and River — making it the #1 profit seat.',
+      feedback: 'The Dealer Button posts zero forced bets and acts last (In Position) on the Flop, Turn, and River - making it the #1 profit seat.',
     },
   },
 
@@ -1248,21 +1248,21 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'How Your Seat Dictates Which Starting Hands You Play',
     summary:
-      'The earlier your seat, the more players remain behind you who could wake up with Pocket Aces — so you play tightest Under The Gun (~15% of hands) and expand smoothly to your widest range on the Button (~40%+).',
+      'The earlier your seat, the more players remain behind you who could wake up with Pocket Aces - so you play tightest Under The Gun (~15% of hands) and expand smoothly to your widest range on the Button (~40%+).',
     durationMin: 4,
     sections: [
       {
         heading: 'The Funnel Rule: Fewer Players Left = Wider Range',
         paragraphs: [
           'Why can you profitably raise K♠ 8♠ on the Button when everyone folds to you, yet folding K♠ 8♠ Under The Gun is mandatory? Two mathematical facts:',
-          'Fact #1 (Wake-Up Risk): From UTG in a 9-player game, EIGHT unseen players sit behind you — there is a high chance one of them holds a monster like AA, KK, QQ, or AK! On the Button, only TWO players (SB and BB) remain behind you.',
+          'Fact #1 (Wake-Up Risk): From UTG in a 9-player game, EIGHT unseen players sit behind you - there is a high chance one of them holds a monster like AA, KK, QQ, or AK! On the Button, only TWO players (SB and BB) remain behind you.',
           'Fact #2 (Postflop Position): When UTG gets called, UTG is usually Out Of Position. When the Button gets called, the Button is ALWAYS In Position!',
         ],
         bullets: [
-          'Early Position (UTG): Tightest (~15% of hands) — Premium pairs, big Broadways (AK, AQ, AJ, KQ), strong suited connectors.',
-          'Middle / Hijack (HJ): Moderate (~20–24% of hands) — Adds more suited Broadways, medium pocket pairs, suited Aces.',
-          'Cutoff (CO): Wide (~27–32% of hands) — Adds suited gappers, weaker suited Kings, strong offsuit Broadways.',
-          'Button (BTN): Widest (~40–45% of hands) — Almost any pair, any suited Ace/King, suited connectors, decent offsuit high cards.',
+          'Early Position (UTG): Tightest (~15% of hands) - Premium pairs, big Broadways (AK, AQ, AJ, KQ), strong suited connectors.',
+          'Middle / Hijack (HJ): Moderate (~20-24% of hands) - Adds more suited Broadways, medium pocket pairs, suited Aces.',
+          'Cutoff (CO): Wide (~27-32% of hands) - Adds suited gappers, weaker suited Kings, strong offsuit Broadways.',
+          'Button (BTN): Widest (~40-45% of hands) - Almost any pair, any suited Ace/King, suited connectors, decent offsuit high cards.',
         ],
         tableHighlight: {
           seats: ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'],
@@ -1273,8 +1273,8 @@ export const PHASE_1_LESSONS = Object.freeze({
       {
         heading: 'Your Phase 1 Graduation Ready Check',
         paragraphs: [
-          'Congratulations — with this 20th lesson, you now understand the entire engine of Texas Holdem! You know the 52-card deck, equal suits, chip stacks in Big Blinds, all 10 hand rankings, best 5-card selection, kickers, counterfeited two-pair, Odd-Chip Rule, Wheel vs. Broadway, blinds and burn cards, all 5 actions, Side-Pot payout order, min-raise increment math, every seat name, and why position drives hand selection.',
-          'Take your Phase 1 Boss Exam to unlock your Table Ready badge and earn your Phase 1 Academy Diamonds — then dive into Phase 2 to master every live rule, table lingo term, and casino etiquette law!',
+          'Congratulations - with this 20th lesson, you now understand the entire engine of Texas Holdem! You know the 52-card deck, equal suits, chip stacks in Big Blinds, all 10 hand rankings, best 5-card selection, kickers, counterfeited two-pair, Odd-Chip Rule, Wheel vs. Broadway, blinds and burn cards, all 5 actions, Side-Pot payout order, min-raise increment math, every seat name, and why position drives hand selection.',
+          'Take your Phase 1 Boss Exam to unlock your Table Ready badge and earn your Phase 1 Academy Diamonds - then dive into Phase 2 to master every live rule, table lingo term, and casino etiquette law!',
         ],
         bullets: [
           'Rule of thumb before every preflop decision: Check Position FIRST, Cards SECOND.',

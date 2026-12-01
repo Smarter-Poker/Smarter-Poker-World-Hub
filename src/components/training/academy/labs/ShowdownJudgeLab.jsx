@@ -19,7 +19,7 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 
 /**
- * ShowdownJudgeLab — Lab 1: Showdown Judge Arena
+ * ShowdownJudgeLab - Lab 1: Showdown Judge Arena
  * 22 handcrafted visual Texas Hold'em showdown puzzles covering all 10 hand rankings,
  * kickers, counterfeited two-pair, playing the board, wheel vs broadway, flush vs straight,
  * full-house trips tiebreakers, suit-equality, and the Odd-Chip Rule on split pots.
@@ -66,7 +66,7 @@ const PUZZLES = [
         winner: 'A',
         winningCards: ['Qs', 'Qh', 'Qd', 'Qc', 'Ad'],
         explanation:
-            'A poker hand ALWAYS consists of exactly 5 cards. With four Queens on the board, only ONE kicker card can play. Pocket Kings cannot form a "six-card full house" — Player A\'s single Ace kicker beats Player B\'s King kicker.',
+            'A poker hand ALWAYS consists of exactly 5 cards. With four Queens on the board, only ONE kicker card can play. Pocket Kings cannot form a "six-card full house" - Player A\'s single Ace kicker beats Player B\'s King kicker.',
     },
     {
         id: 'fh-higher-trips',
@@ -122,7 +122,7 @@ const PUZZLES = [
         winner: 'A',
         winningCards: ['Ah', 'Kh', 'Jh', '7h', '3h'],
         explanation:
-            'In Texas Hold\'em you may use 0, 1, or 2 hole cards. Holding two hearts does NOT automatically beat holding one heart — compare the 5-card flushes from highest to lowest: A-K-J-7-3 beats A-Q-J-T-7.',
+            'In Texas Hold\'em you may use 0, 1, or 2 hole cards. Holding two hearts does NOT automatically beat holding one heart - compare the 5-card flushes from highest to lowest: A-K-J-7-3 beats A-Q-J-T-7.',
     },
     {
         id: 'wheel-vs-six-high',
@@ -206,7 +206,7 @@ const PUZZLES = [
         winner: 'B',
         winningCards: ['Js', 'Jh', '9d', '9c', 'Ac'],
         explanation:
-            'Because the board already contains two higher pairs (Jacks and Nines), Player A\'s pocket Sixes are counterfeited — only one 6 can be used as a 5th-card kicker, losing to Player B\'s Ace.',
+            'Because the board already contains two higher pairs (Jacks and Nines), Player A\'s pocket Sixes are counterfeited - only one 6 can be used as a 5th-card kicker, losing to Player B\'s Ace.',
     },
     {
         id: 'set-vs-two-pair',
@@ -220,12 +220,12 @@ const PUZZLES = [
         winner: 'B',
         winningCards: ['7h', '7d', '7s', 'Ac', 'Jd'],
         explanation:
-            'A "Set" (pocket pair matching one board card) makes Three of a Kind, which always beats Two Pair — even Top Two Pair (Aces and Jacks).',
+            'A "Set" (pocket pair matching one board card) makes Three of a Kind, which always beats Two Pair - even Top Two Pair (Aces and Jacks).',
     },
     {
         id: 'two-pair-top-pair',
         category: 'rankings',
-        tag: 'Two Pair — Highest Pair Wins',
+        tag: 'Two Pair - Highest Pair Wins',
         pot: 60,
         buttonPlayer: 'A',
         playerA: { label: 'Player A', seat: 'BTN', cards: ['Qh', '3s'], handName: 'Two Pair (Queens & Threes)' },
@@ -280,7 +280,7 @@ const PUZZLES = [
         winner: 'SPLIT',
         winningCards: ['As', 'Kd', 'Qc', 'Jh', 'Ts'],
         explanation:
-            'Both players "play the board" — using zero hole cards because the five community cards form an Ace-high Broadway Straight that neither player can improve.',
+            'Both players "play the board" - using zero hole cards because the five community cards form an Ace-high Broadway Straight that neither player can improve.',
         oddChipExplanation:
             'With a $45 pot ($22 each + $1 odd chip), Player A sits in the Small Blind (first seat clockwise/left of the Dealer Button) and takes the odd chip: $23 to Player A, $22 to Player B.',
     },
@@ -304,7 +304,7 @@ const PUZZLES = [
     {
         id: 'high-card-fifth-kicker',
         category: 'rankings',
-        tag: 'High Card — 5th Card Decides It',
+        tag: 'High Card - 5th Card Decides It',
         pot: 40,
         buttonPlayer: 'A',
         playerA: { label: 'Player A', seat: 'BTN', cards: ['Ah', '9c'], handName: 'Ace-High (A-K-J-9-8)' },
@@ -344,12 +344,12 @@ const PUZZLES = [
         winner: 'B',
         winningCards: ['Kc', 'Tc', '8c', '7c', '5c'],
         explanation:
-            'Pocket Aces do not beat a Flush, so Player A plays the King-high board flush (K-T-8-5-2). Player B\'s 7♣ replaces the 2♣ on the board to make K-T-8-7-5 — beating Player A\'s K-T-8-5-2!',
+            'Pocket Aces do not beat a Flush, so Player A plays the King-high board flush (K-T-8-5-2). Player B\'s 7♣ replaces the 2♣ on the board to make K-T-8-7-5 - beating Player A\'s K-T-8-5-2!',
     },
     {
         id: 'fh-board-chop',
         category: 'split',
-        tag: 'Full House on Board — Does Ace Play?',
+        tag: 'Full House on Board - Does Ace Play?',
         pot: 37,
         buttonPlayer: 'A',
         oddChipWinner: 'B',
@@ -920,7 +920,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     <div>
                         <h3 className="sj-title">Showdown Judge Arena</h3>
                         <p className="sj-subtitle">
-                            Read the best 5-card Texas Hold&apos;em hand and call the winner.
+                            Read The Best 5-Card Texas Hold&apos;Em Hand And Call The Winner.
                         </p>
                     </div>
                 </div>
@@ -972,10 +972,10 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
             <div className="sj-progress-wrap">
                 <div className="sj-progress-meta">
                     <span>
-                        Hand {(index % filteredPuzzles.length) + 1} of {filteredPuzzles.length}
+                        Hand {(index % filteredPuzzles.length) + 1} Of {filteredPuzzles.length}
                     </span>
                     <span>
-                        Round Goal: {Math.min(answered, ROUND_TARGET)}/{ROUND_TARGET} hands
+                        Round Goal: {Math.min(answered, ROUND_TARGET)}/{ROUND_TARGET} Hands
                         {bestStreak > 1 ? ` · Best streak: ${bestStreak}` : ''}
                     </span>
                 </div>
@@ -991,7 +991,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 <div className="sj-complete-banner" role="status">
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                         <Award size={18} />
-                        5-Hand Showdown Round Complete! Keep judging all {PUZZLES.length} hands to sharpen your eye.
+                        5-Hand Showdown Round Complete! Keep Judging All {PUZZLES.length} Hands To Sharpen Your Eye.
                     </span>
                 </div>
             )}
@@ -1131,10 +1131,10 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                         <div className="sj-oddchip-box">
                             <p className="sj-oddchip-title">
                                 <Sparkles size={15} />
-                                Odd-Chip Bonus! The pot is ${puzzle.pot} — who gets the extra $1 chip?
+                                Odd-Chip Bonus! The Pot Is ${puzzle.pot} - Who Gets The Extra $1 Chip?
                             </p>
                             <p className="sj-feedback-body" style={{ fontSize: '0.8rem' }}>
-                                Rule: First active seat clockwise (to the left) of the Dealer Button (D).
+                                Rule: First Active Seat Clockwise (To The Left) Of The Dealer Button (D).
                             </p>
                             <div className="sj-oddchip-btns">
                                 {(['A', 'B']).map((key) => {

@@ -22,7 +22,7 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 
 /**
- * TableFlowSimulatorLab — Lab 2: Animated 6-Max Hand Walkthrough & Side-Pot / Chip-Stack Lab
+ * TableFlowSimulatorLab - Lab 2: Animated 6-Max Hand Walkthrough & Side-Pot / Chip-Stack Lab
  * Tab A:
  *   1. Step-by-Step 6-Max Hand Walkthrough (Blinds -> Preflop -> Flop -> Turn -> River -> Showdown)
  *      teaching legal actions and WHY Check disappears when facing a bet.
@@ -389,7 +389,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             }
             setStreetStep(2);
             setWalkthroughNote(
-                'Flop dealt: K♠ 8♥ 3♦ — you hit Top Pair, Top Kicker! Postflop, the earliest remaining seat clockwise from the Button acts first: HJ checks to you. Notice CHECK is now unlocked!'
+                'Flop dealt: K♠ 8♥ 3♦ - you hit Top Pair, Top Kicker! Postflop, the earliest remaining seat clockwise from the Button acts first: HJ checks to you. Notice CHECK is now unlocked!'
             );
             return;
         }
@@ -417,7 +417,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             setVillainStack((s) => s - 20);
             setPot((p) => p + 20);
             setWalkthroughNote(
-                'Turn dealt: 4♣. Surprise — HJ leads out and bets $20! Because there is an active bet in front of you again, CHECK disappears immediately.'
+                'Turn dealt: 4♣. Surprise - HJ leads out and bets $20! Because there is an active bet in front of you again, CHECK disappears immediately.'
             );
             setActionLog((log) => [...log, 'Turn (4♣): HJ bets $20']);
             return;
@@ -435,7 +435,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             if (action === 'fold') {
                 haptic('medium');
                 setDisabledTip(
-                    'You hold Top Pair Top Kicker (A♠ K♦) on a dry board — don\'t fold now! Call $20 or Raise to $45 to reach the River.'
+                    'You hold Top Pair Top Kicker (A♠ K♦) on a dry board - don\'t fold now! Call $20 or Raise to $45 to reach the River.'
                 );
                 return;
             }
@@ -966,7 +966,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     <div>
                         <h3 className="tf-title">Table Flow, Side-Pots &amp; Chip Counter</h3>
                         <p className="tf-subtitle">
-                            Master betting streets, legal actions, side pots, and real casino chip math.
+                            Master Betting Streets, Legal Actions, Side Pots, And Real Casino Chip Math.
                         </p>
                     </div>
                 </div>
@@ -986,7 +986,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             {labCompleted && (
                 <div className="tf-complete-banner" role="status">
                     <Award size={18} />
-                    Lab Complete! Explore both tabs and the All-In Side-Pot visualizer anytime.
+                    Lab Complete! Explore Both Tabs And The All-In Side-Pot Visualizer Anytime.
                 </div>
             )}
 
@@ -1165,7 +1165,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                                 marginBottom: 8,
                                             }}
                                         >
-                                            VILLAIN (Hijack · Out of Position)
+                                            VILLAIN (Hijack · Out Of Position)
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
                                             {streetStep === 5 ? (
@@ -1241,7 +1241,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             className="tf-act-btn amber"
                                             onClick={() => handleWalkthroughAction('raise')}
                                         >
-                                            Raise to $18
+                                            Raise To $18
                                         </button>
                                     </>
                                 )}
@@ -1254,7 +1254,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             onClick={() => handleWalkthroughAction('fold_tip')}
                                         >
                                             <Lock size={14} />
-                                            Fold (Why fold free?)
+                                            Fold (Why Fold Free?)
                                         </button>
                                         <button
                                             type="button"
@@ -1302,7 +1302,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             className="tf-act-btn amber"
                                             onClick={() => handleWalkthroughAction('raise')}
                                         >
-                                            Raise to $45
+                                            Raise To $45
                                         </button>
                                     </>
                                 )}
@@ -1564,7 +1564,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                         }}
                     >
                         <span>
-                            Drill {(chipIdx % CHIP_DRILLS.length) + 1} of {CHIP_DRILLS.length} ·{' '}
+                            Drill {(chipIdx % CHIP_DRILLS.length) + 1} Of {CHIP_DRILLS.length} ·{' '}
                             <strong style={{ color: '#00D4FF' }}>{currentChipDrill.type}</strong>
                         </span>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#FACC15' }}>

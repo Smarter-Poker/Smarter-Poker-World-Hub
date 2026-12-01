@@ -89,7 +89,7 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
               2-Minute Mistake Vault Warm-Up ({dueCount} {dueCount === 1 ? 'Card' : 'Cards'} Due)
             </strong>
             <span style={{ fontSize: 13, color: '#CBD5E1' }}>
-              Spaced repetition surfaces earlier missed spots right before you forget them.
+              Spaced Repetition Surfaces Earlier Missed Spots Right Before You Forget Them.
             </span>
           </div>
         </div>

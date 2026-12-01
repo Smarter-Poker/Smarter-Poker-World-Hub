@@ -48,7 +48,7 @@ const SCENARIOS = [
     bet: 35,
     situation: 'Villain fires a small 35% pot continuation bet into $100 on the flop.',
     decisionTip:
-      'With two cards to come, your 9-out flush draw clears the break-even threshold with massive room to spare — an easy +EV call.',
+      'With two cards to come, your 9-out flush draw clears the break-even threshold with massive room to spare - an easy +EV call.',
   },
   {
     id: 'oesd-flop',
@@ -72,7 +72,7 @@ const SCENARIOS = [
     bet: 40,
     situation: 'Villain bets half-pot ($40 into $80) on a rainbow 9-8-2 flop.',
     decisionTip:
-      'Half-pot asks for 25% equity. With two streets left, an 8-out OESD delivers comfortably above 30% — a textbook profitable call.',
+      'Half-pot asks for 25% equity. With two streets left, an 8-out OESD delivers comfortably above 30% - a textbook profitable call.',
   },
   {
     id: 'gutshot-turn',
@@ -539,7 +539,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                   color: '#00D4FF',
                 }}
               >
-                Lab 7 · Pot Odds, Outs &amp; Rule of 4 &amp; 2
+                Lab 7 · Pot Odds, Outs &amp; Rule Of 4 &amp; 2
               </span>
             </div>
             <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#f1f5f9' }}>
@@ -566,7 +566,7 @@ export default function PotOddsOutsLab({ onComplete }) {
               }}
             >
               {completionFired && <Award size={14} />}
-              {completedIds.size} / 6 Hands to Complete ({completedIds.size} of {SCENARIOS.length} played)
+              {completedIds.size} / 6 Hands To Complete ({completedIds.size} Of {SCENARIOS.length} Played)
             </span>
           </div>
         </div>
@@ -706,10 +706,10 @@ export default function PotOddsOutsLab({ onComplete }) {
                 }}
               >
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
-                  Step 1 of 3 · Count Your Clean Outs
+                  Step 1 Of 3 · Count Your Clean Outs
                 </div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: '#f8fafc', marginBottom: 12 }}>
-                  How many CLEAN outs improve your hand to the likely winner?
+                  How Many CLEAN Outs Improve Your Hand To The Likely Winner?
                 </div>
 
                 <div className="sp-po-outs-grid">
@@ -738,7 +738,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                         onClick={() => handleOutsPick(opt)}
                         style={{ borderColor, background: bg }}
                       >
-                        <span>{opt} outs</span>
+                        <span>{opt} Outs</span>
                         {outsPicked !== null && isCorrect && <CheckCircle2 size={16} color="#4ADE80" />}
                         {outsPicked !== null && isPicked && !isCorrect && <XCircle size={16} color="#F87171" />}
                       </button>
@@ -765,14 +765,14 @@ export default function PotOddsOutsLab({ onComplete }) {
                   >
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#f8fafc', marginBottom: 4 }}>
                       {outsPicked === scenario.cleanOuts
-                        ? `Correct — ${scenario.cleanOuts} clean outs!`
+                        ? `Correct - ${scenario.cleanOuts} clean outs!`
                         : `Actually ${scenario.cleanOuts} clean outs.`}
                     </div>
                     <div style={{ fontSize: 13, lineHeight: 1.5, color: '#cbd5e1', marginBottom: 12 }}>
                       {scenario.outsExplanation}
                     </div>
                     <button type="button" className="sp-po-primary-btn" onClick={() => setStep(2)}>
-                      <span>Compare Rule-of-4-and-2 vs Exact Equity</span>
+                      <span>Compare Rule-Of-4-And-2 Vs Exact Equity</span>
                       <ChevronRight size={16} />
                     </button>
                   </div>
@@ -791,10 +791,10 @@ export default function PotOddsOutsLab({ onComplete }) {
                 }}
               >
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
-                  Step 2 of 3 · Mental Shortcut vs Exact Probability
+                  Step 2 Of 3 · Mental Shortcut Vs Exact Probability
                 </div>
                 <div style={{ fontSize: 14, color: '#cbd5e1', marginBottom: 14 }}>
-                  Computed live for <strong style={{ color: '#f8fafc' }}>{scenario.cleanOuts} clean outs</strong> on the{' '}
+                  Computed Live For <strong style={{ color: '#f8fafc' }}>{scenario.cleanOuts} Clean Outs</strong> On the{' '}
                   <strong style={{ color: '#f8fafc' }}>{math.isFlop ? 'Flop' : 'Turn'}</strong>:
                 </div>
 
@@ -814,7 +814,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                       {pct(math.approxEq)}
                     </div>
                     <div style={{ fontSize: 12, color: '#cbd5e1' }}>
-                      {scenario.cleanOuts} outs × {math.isFlop ? '4' : '2'} = {scenario.cleanOuts * (math.isFlop ? 4 : 2)}%
+                      {scenario.cleanOuts} Outs × {math.isFlop ? '4' : '2'} = {scenario.cleanOuts * (math.isFlop ? 4 : 2)}%
                     </div>
                   </div>
 
@@ -841,7 +841,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                 </div>
 
                 <button type="button" className="sp-po-primary-btn" onClick={() => setStep(3)}>
-                  <span>Step 3: Face Villain&apos;s Bet (${scenario.bet} into ${scenario.pot})</span>
+                  <span>Step 3: Face Villain&apos;S Bet (${scenario.bet} Into ${scenario.pot})</span>
                   <ChevronRight size={16} />
                 </button>
               </div>
@@ -858,7 +858,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                 }}
               >
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
-                  Step 3 of 3 · Pot Odds Decision (+EV vs -EV)
+                  Step 3 Of 3 · Pot Odds Decision (+EV Vs -EV)
                 </div>
                 <div style={{ fontSize: 14, color: '#e2e8f0', marginBottom: 12 }}>{scenario.situation}</div>
 
@@ -876,7 +876,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc' }}>${scenario.pot}</div>
                   </div>
                   <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
-                    <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase' }}>Cost to Call</div>
+                    <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase' }}>Cost To Call</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#FB923C' }}>${scenario.bet}</div>
                   </div>
                   <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
@@ -969,9 +969,9 @@ export default function PotOddsOutsLab({ onComplete }) {
                     </div>
 
                     <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 6 }}>
-                      Price of call: ${scenario.bet} / (${scenario.pot + scenario.bet} + ${scenario.bet}) ={' '}
-                      <strong style={{ color: '#FACC15' }}>{pct(math.callPrice)}</strong> ({math.ratio.toFixed(1)} : 1 pot odds) vs{' '}
-                      <strong style={{ color: '#00D4FF' }}>{pct(math.exactEq)}</strong> draw equity.
+                      Price Of Call: ${scenario.bet} / (${scenario.pot + scenario.bet} + ${scenario.bet}) ={' '}
+                      <strong style={{ color: '#FACC15' }}>{pct(math.callPrice)}</strong> ({math.ratio.toFixed(1)} : 1 Pot Odds) vs{' '}
+                      <strong style={{ color: '#00D4FF' }}>{pct(math.exactEq)}</strong> Draw Equity.
                     </div>
                     <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#e2e8f0' }}>
                       {scenario.decisionTip}
@@ -1011,8 +1011,8 @@ export default function PotOddsOutsLab({ onComplete }) {
               All 10 Pot Odds Scenarios Completed
             </div>
             <p style={{ margin: 0, maxWidth: 500, fontSize: 13, lineHeight: 1.55, color: '#cbd5e1' }}>
-              Whenever your clean draw equity beats the break-even pot odds price, calling prints money in the long run.
-              Experiment with any bet size in the Sandbox tab or replay the 10-hand gauntlet.
+              Whenever Your Clean Draw Equity Beats The Break-Even Pot Odds Price, Calling Prints Money In The Long Run.
+              Experiment With Any Bet Size In The Sandbox Tab Or Replay The 10-Hand Gauntlet.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 6 }}>
               <button type="button" className="sp-po-primary-btn" onClick={handleRestartTrainer}>
@@ -1047,7 +1047,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                   fontSize: 13,
                 }}
               >
-                Flop (2 Cards to Come · Rule of 4)
+                Flop (2 Cards To Come · Rule Of 4)
               </button>
               <button
                 type="button"
@@ -1060,7 +1060,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                   fontSize: 13,
                 }}
               >
-                Turn (1 Card to Come · Rule of 2)
+                Turn (1 Card To Come · Rule Of 2)
               </button>
             </div>
 
@@ -1079,7 +1079,7 @@ export default function PotOddsOutsLab({ onComplete }) {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13 }}>
                   <label htmlFor="sp-po-pot" style={{ fontWeight: 700, color: '#cbd5e1' }}>
-                    Pot Size (Before Villain&apos;s Bet)
+                    Pot Size (Before Villain&apos;S Bet)
                   </label>
                   <strong style={{ color: '#f8fafc' }}>${sbPot}</strong>
                 </div>
@@ -1098,7 +1098,7 @@ export default function PotOddsOutsLab({ onComplete }) {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13 }}>
                   <label htmlFor="sp-po-bet" style={{ fontWeight: 700, color: '#cbd5e1' }}>
-                    Villain Bet Size ({Math.round((sbBet / sbPot) * 100)}% pot)
+                    Villain Bet Size ({Math.round((sbBet / sbPot) * 100)}% Pot)
                   </label>
                   <strong style={{ color: '#FB923C' }}>${sbBet}</strong>
                 </div>
@@ -1119,7 +1119,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                   <label htmlFor="sp-po-outs" style={{ fontWeight: 700, color: '#cbd5e1' }}>
                     Your Clean Outs
                   </label>
-                  <strong style={{ color: '#00D4FF' }}>{sbOuts} outs</strong>
+                  <strong style={{ color: '#00D4FF' }}>{sbOuts} Outs</strong>
                 </div>
                 <input
                   id="sp-po-outs"
@@ -1267,7 +1267,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                   </div>
                 </div>
                 <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.5)' }}>
-                  <div style={{ color: '#94a3b8' }}>Price of Call</div>
+                  <div style={{ color: '#94a3b8' }}>Price Of Call</div>
                   <div style={{ fontWeight: 800, fontSize: 15, color: '#FACC15' }}>
                     {pct(sandboxMath.callPrice)}
                   </div>

@@ -74,8 +74,8 @@ function buildBeginnerAnswer({ question, lessonId, phaseNumber }) {
         `Always remember the **Best 5-Card Rule**: every player makes the strongest possible 5-card poker hand using any combination of their 2 private cards and the 5 shared board cards (2+3, 1+4, or even 0+5 "playing the board").\n` +
         `• **Flush beats Straight** (five of the same suit is rarer than five in sequence).\n` +
         `• **Kickers** are your leftover side cards in that 5-card hand that break ties (Ace-King beats Ace-Queen on an Ace-high board).\n` +
-        `• **Suits NEVER break ties** — identical 5-card ranks split the pot, and if there is an odd extra chip, it goes to the player closest to the left of the Dealer Button.`,
-      phaseGuard: `Explained at Phase ${phase} beginner level — zero jargon.`,
+        `• **Suits NEVER break ties** - identical 5-card ranks split the pot, and if there is an odd extra chip, it goes to the player closest to the left of the Dealer Button.`,
+      phaseGuard: `Explained at Phase ${phase} beginner level - zero jargon.`,
       suggestedPrompts: [
         'What does "playing the board" mean?',
         'How does counterfeited two-pair happen?',
@@ -91,7 +91,7 @@ function buildBeginnerAnswer({ question, lessonId, phaseNumber }) {
         `Three golden casino rules keep you 100% safe at any live table:\n` +
         `1. **Say It First ("Verbal Is Binding"):** Say "Raise to 25" or "Call" *before* touching chips. That prevents both **String Bets** and the **One-Chip Rule** (where silently tossing one oversized chip facing a bet ALWAYS counts as a Call).\n` +
         `2. **Protect Your Cards:** Put a chip on your cards so the dealer never accidentally sweeps them into the dead **muck**.\n` +
-        `3. **One Player To A Hand:** Never react to the board or talk about what you folded while other players still have cards. If anything ever feels fishy, calmly say **"Floor!"** — that is what the Floor Director is there for.`,
+        `3. **One Player To A Hand:** Never react to the board or talk about what you folded while other players still have cards. If anything ever feels fishy, calmly say **"Floor!"** - that is what the Floor Director is there for.`,
       phaseGuard: `TDA & live cardroom standard explained at Phase ${phase} level.`,
       suggestedPrompts: [
         'Who shows their cards first at showdown?',
@@ -105,7 +105,7 @@ function buildBeginnerAnswer({ question, lessonId, phaseNumber }) {
   if (/limp|position|button|utg|open|raise first|tight/.test(q)) {
     return {
       reply:
-        `**Position** means acting *after* your opponents — you get to watch what they do before risking a single chip. That makes the **Button (BTN)** the most profitable seat and **Under The Gun (UTG)** the tightest.\n` +
+        `**Position** means acting *after* your opponents - you get to watch what they do before risking a single chip. That makes the **Button (BTN)** the most profitable seat and **Under The Gun (UTG)** the tightest.\n` +
         `**Never open-limp** (just calling the Big Blind when nobody has raised yet): raising gives you a chance to win the pot immediately, builds a bigger pot when you hold strong cards, and keeps you from playing 5-way mystery pots where even Pocket Aces get cracked.`,
       phaseGuard: `Explained at Phase ${phase} beginner level.`,
       suggestedPrompts: [
@@ -142,7 +142,7 @@ function buildBeginnerAnswer({ question, lessonId, phaseNumber }) {
     const bullets = (content.keyTakeaways || []).map((t) => `• ${t}`).join('\n');
     return {
       reply:
-        `**${content.headline} — In Plain English:**\n${content.summary}\n\n` +
+        `**${content.headline} - In Plain English:**\n${content.summary}\n\n` +
         (bullets ? `**Remember These 3 Things:**\n${bullets}\n\n` : '') +
         (content.proTip ? `**Pro Habit:** ${content.proTip}` : ''),
       phaseGuard: `Tailored to ${meta?.courseTitle || 'Academy Lesson'} · Phase ${phase}.`,
@@ -156,7 +156,7 @@ function buildBeginnerAnswer({ question, lessonId, phaseNumber }) {
 
   return {
     reply:
-      `Great question! Focus on one habit at a time: know your best 5-card hand, respect your seat position, never open-limp, bet for value or as a smart semi-bluff, and judge yourself by decision quality — never a single river card. Tap any lesson or lingo word to go deeper!`,
+      `Great question! Focus on one habit at a time: know your best 5-card hand, respect your seat position, never open-limp, bet for value or as a smart semi-bluff, and judge yourself by decision quality - never a single river card. Tap any lesson or lingo word to go deeper!`,
     phaseGuard: `Jarvis Beginner Tutor · Phase ${phase} vocabulary mode.`,
     suggestedPrompts: [
       'Why does a Flush beat a Straight?',

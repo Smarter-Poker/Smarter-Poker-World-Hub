@@ -67,7 +67,7 @@ export default function LabDispatcher({
             Interactive Lab Unavailable
           </div>
           <div style={{ fontSize: 13, color: '#94a3b8' }}>
-            No interactive lab is registered for identifier{' '}
+            No Interactive Lab Is Registered For identifier{' '}
             <code style={{ color: '#00D4FF' }}>{String(labId || 'unknown')}</code>.
           </div>
         </div>

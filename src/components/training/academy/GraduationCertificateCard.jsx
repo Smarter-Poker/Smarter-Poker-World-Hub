@@ -65,7 +65,7 @@ export default function GraduationCertificateCard({ certificate }) {
         {certificate.recipientName}
       </h2>
       <p style={{ margin: '0 0 16px', fontSize: 14, color: '#CBD5E1', lineHeight: 1.55 }}>
-        Has successfully completed all 5 Phases, 20 Courses, and the Day 30 Graduation Capstone of the{' '}
+        Has Successfully Completed All 5 Phases, 20 Courses, And The Day 30 Graduation Capstone Of the{' '}
         <strong>Zero-To-Hero Poker Academy</strong> (Rules, Lingo, TDA Casino Etiquette, Preflop &amp; Poker Math, Postflop Tactics, Exploits &amp; Mindset).
       </p>
 

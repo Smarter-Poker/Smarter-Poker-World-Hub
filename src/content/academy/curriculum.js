@@ -1,5 +1,5 @@
 /**
- * ZERO-TO-HERO POKER ACADEMY — CANONICAL CURRICULUM MANIFEST
+ * ZERO-TO-HERO POKER ACADEMY - CANONICAL CURRICULUM MANIFEST
  * ═══════════════════════════════════════════════════════════════════════════
  * Single source of truth for the 5-Phase, 20-Course, 100-Lesson, 30-Day
  * Beginner-to-Winning-Player curriculum inside Smarter.Poker Training Games.
@@ -9,7 +9,7 @@
  *
  * PROVENANCE:
  *   Authored Poker Foundations Curriculum. Smarter.Poker is play-credit only
- *   with no real-money gambling. Zero XP — progress uses Mastery %, Badges,
+ *   with no real-money gambling. Zero XP - progress uses Mastery %, Badges,
  *   Verifiable Certificates, Streaks, and Server-Awarded Diamonds.
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -75,7 +75,7 @@ export const ACADEMY_PHASES = Object.freeze([
     pillarId: 'rules',
     title: 'Phase 1: The Absolute Basics',
     subtitle: 'From Never Held A Card To Playing A Complete Hand',
-    daysLabel: 'Days 1–5',
+    daysLabel: 'Days 1-5',
     dayRange: [1, 5],
     color: '#00D4FF',
     badgeSlug: 'table-ready',
@@ -169,7 +169,7 @@ export const ACADEMY_PHASES = Object.freeze([
     pillarId: 'etiquette',
     title: 'Phase 2: Lingo, Rules & Etiquette',
     subtitle: 'Sound Like A Regular & Never Make A Rookie Rule Mistake',
-    daysLabel: 'Days 6–10',
+    daysLabel: 'Days 6-10',
     dayRange: [6, 10],
     color: '#FACC15',
     badgeSlug: 'fluent-at-the-felt',
@@ -263,7 +263,7 @@ export const ACADEMY_PHASES = Object.freeze([
     pillarId: 'preflop_math',
     title: 'Phase 3: Preflop Strategy & Core Math',
     subtitle: 'Stop Guessing & Start Making Mathematically Profitable Decisions',
-    daysLabel: 'Days 11–16',
+    daysLabel: 'Days 11-16',
     dayRange: [11, 16],
     color: '#4ADE80',
     badgeSlug: 'math-and-range-architect',
@@ -357,7 +357,7 @@ export const ACADEMY_PHASES = Object.freeze([
     pillarId: 'postflop',
     title: 'Phase 4: Postflop Mastery',
     subtitle: 'Control The Flop, Turn & River With A Clear Street-By-Street Plan',
-    daysLabel: 'Days 17–23',
+    daysLabel: 'Days 17-23',
     dayRange: [17, 23],
     color: '#FB923C',
     badgeSlug: 'postflop-tactician',
@@ -400,8 +400,8 @@ export const ACADEMY_PHASES = Object.freeze([
         gtoBridgeGames: ['cash-002', 'cash-006'],
         lessons: [
           { id: 'lesson-4-2-1', day: 18, title: 'Why The Preflop Aggressor Leads The Flop Story' },
-          { id: 'lesson-4-2-2', day: 18, title: 'Small High-Frequency C-Bets (25%–33% Pot) On Dry High Boards' },
-          { id: 'lesson-4-2-3', day: 19, title: 'Larger Selective C-Bets (66%–75% Pot) On Wet Draw-Heavy Boards' },
+          { id: 'lesson-4-2-2', day: 18, title: 'Small High-Frequency C-Bets (25%-33% Pot) On Dry High Boards' },
+          { id: 'lesson-4-2-3', day: 19, title: 'Larger Selective C-Bets (66%-75% Pot) On Wet Draw-Heavy Boards' },
           { id: 'lesson-4-2-4', day: 19, title: 'Smart Check-Backs: Medium Showdown Value & Protecting Your Check Range' },
           { id: 'lesson-4-2-5', day: 19, title: 'Multiway Pot Discipline: Why C-Betting Plummets Against 2+ Opponents' },
         ],
@@ -451,7 +451,7 @@ export const ACADEMY_PHASES = Object.freeze([
     pillarId: 'winning_mindset',
     title: 'Phase 5: Becoming A Winning Player',
     subtitle: 'Exploits, Tournaments, Bankroll Discipline, Mindset & Graduation',
-    daysLabel: 'Days 24–30',
+    daysLabel: 'Days 24-30',
     dayRange: [24, 30],
     color: '#C084FC',
     badgeSlug: 'winning-tactician',

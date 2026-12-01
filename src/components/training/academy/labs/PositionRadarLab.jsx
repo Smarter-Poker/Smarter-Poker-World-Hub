@@ -19,7 +19,7 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 
 /**
- * PositionRadarLab — Lab 3: Rotating Dealer Button Position Radar
+ * PositionRadarLab - Lab 3: Rotating Dealer Button Position Radar
  * Crisp responsive circular 6-Max / 9-Max poker table with rotating Dealer Button (D),
  * SB, and BB markers. Serves 10+ rapid-fire interactive prompts that force learners to
  * read clockwise from the rotating button instead of memorizing static screen coordinates.
@@ -57,14 +57,14 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'Tap the seat that acts FIRST postflop (Flop, Turn, and River).',
         explanation:
-            'From the Flop onward, action starts with the first active seat clockwise from the Dealer Button (D) — which is the Small Blind.',
+            'From the Flop onward, action starts with the first active seat clockwise from the Dealer Button (D) - which is the Small Blind.',
     },
     {
         id: 'cutoff',
         btnSeat: 4,
         targetRole: 'CO',
         activeRoles: null,
-        prompt: 'Tap the Cutoff (CO) — one seat to the right of the Dealer Button.',
+        prompt: 'Tap the Cutoff (CO) - one seat to the right of the Dealer Button.',
         explanation:
             'The Cutoff sits immediately counter-clockwise (right) of the Dealer Button. It is the second-most profitable seat at the table.',
     },
@@ -84,14 +84,14 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'If nobody raises preflop, tap the seat that acts LAST preflop ("has the option").',
         explanation:
-            'The Big Blind already has a live forced bet in the pot, so preflop action closes on the BB — who can check for free or raise if everyone only limped.',
+            'The Big Blind already has a live forced bet in the pot, so preflop action closes on the BB - who can check for free or raise if everyone only limped.',
     },
     {
         id: 'hijack',
         btnSeat: 3,
         targetRole: 'HJ',
         activeRoles: null,
-        prompt: 'Tap the Hijack (HJ) — two seats to the right of the Dealer Button.',
+        prompt: 'Tap the Hijack (HJ) - two seats to the right of the Dealer Button.',
         explanation:
             'Going counter-clockwise from the Button: 1 seat right is Cutoff (CO), 2 seats right is Hijack (HJ).',
     },
@@ -111,7 +111,7 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'After this hand finishes, the Dealer Button moves clockwise. Tap who becomes the NEW Button next hand.',
         explanation:
-            'The Dealer Button moves exactly one seat clockwise every hand — so the current Small Blind becomes the Button next hand!',
+            'The Dealer Button moves exactly one seat clockwise every hand - so the current Small Blind becomes the Button next hand!',
     },
     {
         id: 'next-bb',
@@ -129,7 +129,7 @@ const PROMPTS_6MAX = [
         activeRoles: ['SB', 'BB', 'HJ'],
         prompt: 'In this 3-way Flop (highlighted seats), tap the player who acts LAST (In Position).',
         explanation:
-            'Order clockwise from D: SB acts 1st, BB acts 2nd, and HJ acts LAST — making HJ In Position against both blinds.',
+            'Order clockwise from D: SB acts 1st, BB acts 2nd, and HJ acts LAST - making HJ In Position against both blinds.',
     },
 ];
 
@@ -166,7 +166,7 @@ const PROMPTS_9MAX = [
         btnSeat: 1,
         targetRole: 'HJ',
         activeRoles: null,
-        prompt: '9-Max Table: Tap the Hijack (HJ) — two seats right of the Button.',
+        prompt: '9-Max Table: Tap the Hijack (HJ) - two seats right of the Button.',
         explanation:
             'Count two seats counter-clockwise from D: Cutoff (CO) is 1st, Hijack (HJ) is 2nd.',
     },
@@ -175,7 +175,7 @@ const PROMPTS_9MAX = [
         btnSeat: 4,
         targetRole: 'LJ',
         activeRoles: null,
-        prompt: '9-Max Table: Tap the Lojack (LJ) — three seats right of the Button.',
+        prompt: '9-Max Table: Tap the Lojack (LJ) - three seats right of the Button.',
         explanation:
             'In 9-Max, counting counter-clockwise from D gives CO -> HJ -> LJ (Lojack).',
     },
@@ -186,7 +186,7 @@ const PROMPTS_9MAX = [
         activeRoles: null,
         prompt: '9-Max Table: Tap UTG+1 (second player to act preflop).',
         explanation:
-            'Clockwise from BB: 1st is UTG, 2nd is UTG+1 — still early position, requiring tight opening ranges.',
+            'Clockwise from BB: 1st is UTG, 2nd is UTG+1 - still early position, requiring tight opening ranges.',
     },
     {
         id: '9-ip-check',
@@ -213,7 +213,7 @@ const PROMPTS_9MAX = [
         activeRoles: null,
         prompt: '9-Max Rotation: Tap who receives the Dealer Button on the NEXT hand.',
         explanation:
-            'The button always rotates one seat clockwise — from BTN to the current SB.',
+            'The button always rotates one seat clockwise - from BTN to the current SB.',
     },
     {
         id: '9-last-preflop',
@@ -632,7 +632,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     <div>
                         <h3 className="pr-title">Rotating Dealer Button Position Radar</h3>
                         <p className="pr-subtitle">
-                            Read clockwise from the Dealer Button (D) — never memorize fixed screen spots.
+                            Read Clockwise From The Dealer Button (D) - Never Memorize Fixed Screen Spots.
                         </p>
                     </div>
                 </div>
@@ -704,7 +704,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
             {completedBanner && (
                 <div className="pr-complete-banner" role="status">
                     <Award size={18} />
-                    Position Radar Mastered ({accuracy}% across {answered} prompts)! Try 9-Max mode too.
+                    Position Radar Mastered ({accuracy}% Across {answered} Prompts)! Try 9-Max Mode Too.
                 </div>
             )}
 
@@ -712,10 +712,10 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                 <div className="pr-prompt-meta">
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                         <Target size={13} />
-                        Prompt {(promptIdx % prompts.length) + 1} of {prompts.length}
+                        Prompt {(promptIdx % prompts.length) + 1} Of {prompts.length}
                     </span>
                     <span>
-                        Goal: {COMPLETE_MIN_ACCURACY}%+ on {COMPLETE_MIN_PROMPTS} prompts
+                        Goal: {COMPLETE_MIN_ACCURACY}%+ On {COMPLETE_MIN_PROMPTS} Prompts
                     </span>
                 </div>
                 <p className="pr-prompt-text">{currentPrompt.prompt}</p>
@@ -840,7 +840,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                         {isCorrect ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
                         <span>
                             {isCorrect
-                                ? `Spot On — ${ROLE_FULL_NAMES[currentPrompt.targetRole]}!`
+                                ? `Spot On - ${ROLE_FULL_NAMES[currentPrompt.targetRole]}!`
                                 : `Correct Seat: ${targetSeat?.seatLabel} (${ROLE_FULL_NAMES[currentPrompt.targetRole]})`}
                         </span>
                     </div>

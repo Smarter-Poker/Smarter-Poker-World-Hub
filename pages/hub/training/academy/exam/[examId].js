@@ -1,5 +1,5 @@
 /**
- * ZERO-TO-HERO POKER ACADEMY — SERVER-GRADED EXAM & QUIZ RUNNER
+ * ZERO-TO-HERO POKER ACADEMY - SERVER-GRADED EXAM & QUIZ RUNNER
  * ═══════════════════════════════════════════════════════════════════════════
  * Route: /hub/training/academy/exam/[examId]
  *
@@ -198,7 +198,7 @@ export default function AcademyExamPage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title={`${assessment?.title || 'Academy Assessment'} — Zero-To-Hero Poker Academy`}
+        title={`${assessment?.title || 'Academy Assessment'} - Zero-To-Hero Poker Academy`}
         description="Server-Graded Poker Academy Quiz & Phase Boss Exam inside Smarter.Poker Training Games."
         canonical={`/hub/training/academy/exam/${examId || 'phase-1'}`}
       />
@@ -227,7 +227,7 @@ export default function AcademyExamPage() {
             <div style={{ padding: 24, borderRadius: 14, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
               <h1 style={{ margin: '0 0 8px', fontSize: 22 }}>Sign In Required For Graded Assessments</h1>
               <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
-                Sign in free so your server-graded score, Phase unlocks, Mistake Vault cards, and Diamond milestones save permanently.
+                Sign In Free So Your Server-Graded Score, Phase Unlocks, Mistake Vault Cards, And Diamond Milestones Save Permanently.
               </p>
               <Link
                 href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
@@ -251,7 +251,7 @@ export default function AcademyExamPage() {
           {loading && (
             <div style={{ padding: 36, textAlign: 'center', color: '#94A3B8' }}>
               <Loader2 size={26} aria-hidden="true" />
-              <p>Loading server-verified assessment...</p>
+              <p>Loading Server-Verified Assessment...</p>
             </div>
           )}
 
@@ -283,7 +283,7 @@ export default function AcademyExamPage() {
                     <RotateCcw size={24} color="#FB923C" aria-hidden="true" />
                   )}
                   <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900 }}>
-                    {gradedPayload.graded.passed ? 'Assessment Passed!' : 'Keep Sharpening — Almost There!'}
+                    {gradedPayload.graded.passed ? 'Assessment Passed!' : 'Keep Sharpening - Almost There!'}
                   </h1>
                 </div>
                 <p style={{ margin: '0 0 12px', fontSize: 15, color: '#E2E8F0' }}>

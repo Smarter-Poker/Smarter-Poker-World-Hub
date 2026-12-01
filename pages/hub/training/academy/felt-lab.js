@@ -1,5 +1,5 @@
 /**
- * ZERO-TO-HERO POKER ACADEMY — THE FELT LAB (TRAINING WHEELS PRACTICE TABLE)
+ * ZERO-TO-HERO POKER ACADEMY - THE FELT LAB (TRAINING WHEELS PRACTICE TABLE)
  * ═══════════════════════════════════════════════════════════════════════════
  * Route: /hub/training/academy/felt-lab
  *
@@ -28,7 +28,7 @@ export default function FeltLabPage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="The Felt Lab — Guided Training-Wheels Poker Practice Table"
+        title="The Felt Lab - Guided Training-Wheels Poker Practice Table"
         description="Play Guided 6-Max No-Limit Hold'em Hands Against 4 Named Archetypes With Phase 1-5 Training Wheels Inside Smarter.Poker's Zero-To-Hero Poker Academy. Play-Credit Only."
         canonical="/hub/training/academy/felt-lab"
       />
@@ -77,11 +77,11 @@ export default function FeltLabPage() {
               <span>Authored Teaching Simulation · Play Credits Only</span>
             </div>
             <h1 style={{ margin: 0, fontSize: 'clamp(22px, 3vw, 28px)', fontWeight: 900 }}>
-              The Felt Lab — Guided Training-Wheels Practice Table
+              The Felt Lab - Guided Training-Wheels Practice Table
             </h1>
             <p style={{ margin: 0, fontSize: 14, color: '#CBD5E1', maxWidth: 720 }}>
-              Practice real multi-street Hold&apos;em decisions against Passive Pete, Tight Tina, Maniac Mike, and Solid Sam.
-              Choose your Phase Tier to fade out the Training Wheels as your confidence grows.
+              Practice Real Multi-Street Hold&apos;Em Decisions Against Passive Pete, Tight Tina, Maniac Mike, And Solid Sam.
+              Choose Your Phase Tier To Fade Out The Training Wheels As Your Confidence Grows.
             </p>
           </header>
 

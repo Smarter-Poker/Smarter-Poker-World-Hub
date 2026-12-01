@@ -81,7 +81,7 @@ export default async function handler(req, res) {
           { onConflict: 'user_id' }
         )
         .select('*')
-        .single();
+        .maybeSingle();
       if (createErr) throw createErr;
       enrollment = created;
     }

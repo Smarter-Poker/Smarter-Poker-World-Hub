@@ -267,9 +267,9 @@ function evaluateBestHand(holeCards, boardCards) {
     if (isPocketPair && best.pairVal > boardVals[0]) {
       best.label = `Overpair, ${VAL_PLURAL[best.pairVal]}`;
     } else if (best.pairVal === boardVals[0] && heroVals.includes(best.pairVal)) {
-      best.label = `Top Pair, ${VAL_PLURAL[best.pairVal]} — ${kickerName} Kicker`;
+      best.label = `Top Pair, ${VAL_PLURAL[best.pairVal]} - ${kickerName} Kicker`;
     } else if (best.pairVal === boardVals[1] && heroVals.includes(best.pairVal)) {
-      best.label = `Second Pair, ${VAL_PLURAL[best.pairVal]} — ${kickerName} Kicker`;
+      best.label = `Second Pair, ${VAL_PLURAL[best.pairVal]} - ${kickerName} Kicker`;
     }
   }
 
@@ -304,27 +304,27 @@ function classifyBoardTexture(boardCards) {
     return {
       label: 'Monotone / Flush-Heavy',
       color: '#A78BFA',
-      note: '3+ cards of the same suit — watch for made flushes & blocker dynamics.',
+      note: '3+ cards of the same suit - watch for made flushes & blocker dynamics.',
     };
   }
   if (maxRank >= 2) {
     return {
       label: 'Paired',
       color: '#FACC15',
-      note: 'Paired community card — fewer combos hit, full houses possible.',
+      note: 'Paired community card - fewer combos hit, full houses possible.',
     };
   }
   if (connectedCount >= 2 || (maxSuit === 2 && connectedCount >= 1)) {
     return {
       label: 'Wet / Dynamic',
       color: '#FB923C',
-      note: 'Multiple straight and/or flush draws present — protect strong hands.',
+      note: 'Multiple straight and/or flush draws present - protect strong hands.',
     };
   }
   return {
     label: 'Dry / Static',
     color: '#00D4FF',
-    note: 'Disconnected rainbow texture — hand equities change slowly across streets.',
+    note: 'Disconnected rainbow texture - hand equities change slowly across streets.',
   };
 }
 
@@ -507,7 +507,7 @@ const MATCH_HANDS = [
         raiseSize: 6,
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Great open with AKs on the Button — build the pot in position against Passive Pete.',
+        feedbackGood: 'Great open with AKs on the Button - build the pot in position against Passive Pete.',
         feedbackBad: 'With premium AKs on the Button, always open-raise for value rather than limping or folding.',
       },
       flop: {
@@ -518,7 +518,7 @@ const MATCH_HANDS = [
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
         feedbackGood: 'Excellent value C-bet! Top pair top kicker dominates Pete’s wide calling range.',
-        feedbackBad: 'Never check back Top Pair Top Kicker against a Calling Station — start building value immediately.',
+        feedbackBad: 'Never check back Top Pair Top Kicker against a Calling Station - start building value immediately.',
       },
       turn: {
         facingBet: 0,
@@ -601,7 +601,7 @@ const MATCH_HANDS = [
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good discipline finally letting go against a Nit’s heavy value line.',
-        feedbackBad: 'Calling off a Nit’s river barrel with one pair burns money — she indeed flopped a Set of Sevens.',
+        feedbackBad: 'Calling off a Nit’s river barrel with one pair burns money - she indeed flopped a Set of Sevens.',
       },
     },
   },
@@ -636,7 +636,7 @@ const MATCH_HANDS = [
         goodActions: ['call', 'raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Strong play with AJo in position against a Maniac’s super-wide opening range.',
-        feedbackBad: 'AJo crushes Maniac Mike’s loose opening range — never fold this on the Button.',
+        feedbackBad: 'AJo crushes Maniac Mike’s loose opening range - never fold this on the Button.',
       },
       flop: {
         facingBet: 10,
@@ -645,7 +645,7 @@ const MATCH_HANDS = [
         goodActions: ['call', 'raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Smart call! Keeping Maniac Mike’s bluffs in the pot with Top Pair Top Kicker prints money.',
-        feedbackBad: 'You flopped Top Pair Top Kicker against an over-bluffing Maniac — never fold here!',
+        feedbackBad: 'You flopped Top Pair Top Kicker against an over-bluffing Maniac - never fold here!',
       },
       turn: {
         facingBet: 20,
@@ -697,7 +697,7 @@ const MATCH_HANDS = [
         raiseSize: 18,
         goodActions: ['call'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Clean in-position call with suited Ace A9s — great nut flush playability.',
+        feedbackGood: 'Clean in-position call with suited Ace A9s - great nut flush playability.',
         feedbackBad: 'A9s plays profitably as an in-position call against a standard open.',
       },
       flop: {
@@ -707,7 +707,7 @@ const MATCH_HANDS = [
         goodActions: ['call', 'raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Pure math win! Calling $5 into $15 needs ~20% equity, and your 9-out Nut Flush Draw has 35%!',
-        feedbackBad: 'You have 9 clean Nut Flush outs (~35% equity) against a tiny 33% C-bet — never fold!',
+        feedbackBad: 'You have 9 clean Nut Flush outs (~35% equity) against a tiny 33% C-bet - never fold!',
       },
       turn: {
         facingBet: 6,
@@ -716,7 +716,7 @@ const MATCH_HANDS = [
         goodActions: ['call'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Mathematically +EV call! You need ~16.2% equity and hold 19.6% exact river equity plus huge implied odds.',
-        feedbackBad: 'Sam’s small turn bet gives you better than 5-to-1 odds — your Nut Flush Draw easily beats the price.',
+        feedbackBad: 'Sam’s small turn bet gives you better than 5-to-1 odds - your Nut Flush Draw easily beats the price.',
       },
       river: {
         facingBet: 0,
@@ -814,7 +814,7 @@ const MATCH_HANDS = [
       { rank: 'J', suit: 'h' },
     ],
     processOverResultsNote:
-      'Bad Beat Alert! Passive Pete spiked a 2-outer Jack on the river (4.3% chance). In poker, you control your DECISIONS, not the river card — getting value with Pocket Aces as an 88%+ favorite is an A+ decision every single time!',
+      'Bad Beat Alert! Passive Pete spiked a 2-outer Jack on the river (4.3% chance). In poker, you control your DECISIONS, not the river card - getting value with Pocket Aces as an 88%+ favorite is an A+ decision every single time!',
     streets: {
       preflop: {
         pot: 3,
@@ -824,7 +824,7 @@ const MATCH_HANDS = [
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Always raise Pocket Aces to build the pot.',
-        feedbackBad: 'Never limp or fold Pocket Aces — raise for maximum value.',
+        feedbackBad: 'Never limp or fold Pocket Aces - raise for maximum value.',
       },
       flop: {
         facingBet: 0,
@@ -844,7 +844,7 @@ const MATCH_HANDS = [
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
         feedbackGood: '100% +EV decision! You are an ~95% favorite against Pete’s Pocket Jacks heading to the river.',
-        feedbackBad: 'Keep betting for value — you are a massive favorite here.',
+        feedbackBad: 'Keep betting for value - you are a massive favorite here.',
       },
       river: {
         facingBet: 24,
@@ -853,7 +853,7 @@ const MATCH_HANDS = [
         goodActions: ['call', 'raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Solid price to call with Overpair Aces (needs <17% equity). Even though Pete rivered a 2-outer Set of Jacks, your process was completely sound!',
-        feedbackBad: 'Folding Overpair Aces for a quarter-pot bet on a safe runout is too tight — losing to a 2-outer is just variance.',
+        feedbackBad: 'Folding Overpair Aces for a quarter-pot bet on a safe runout is too tight - losing to a 2-outer is just variance.',
       },
     },
   },
@@ -898,7 +898,7 @@ const MATCH_HANDS = [
         goodIntent: 'bluff',
         villainResponseOnAggro: 'call',
         feedbackGood: 'Textbook semi-bluff! With 15 clean outs (54%+ equity), betting builds fold equity AND swells the pot when you hit.',
-        feedbackBad: 'Play monster combo draws aggressively as semi-bluffs — you have over 54% raw equity!',
+        feedbackBad: 'Play monster combo draws aggressively as semi-bluffs - you have over 54% raw equity!',
       },
       turn: {
         facingBet: 0,
@@ -908,7 +908,7 @@ const MATCH_HANDS = [
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
         feedbackGood: 'Hammer the turn for value now that your Straight arrived!',
-        feedbackBad: 'You made a concealed Straight — bet big for value!',
+        feedbackBad: 'You made a concealed Straight - bet big for value!',
       },
       river: {
         facingBet: 0,
@@ -963,7 +963,7 @@ const MATCH_HANDS = [
         goodIntent: 'bluff',
         villainResponseOnAggro: 'fold',
         feedbackGood: 'Textbook 33% range C-bet on a Dry Ace-high board! Tight Tina folds immediately and you win uncontested.',
-        feedbackBad: 'On A-6-2 rainbow, you hold massive Range Advantage and Tight Tina over-folds — a small C-bet takes it down instantly.',
+        feedbackBad: 'On A-6-2 rainbow, you hold massive Range Advantage and Tight Tina over-folds - a small C-bet takes it down instantly.',
       },
       turn: {
         facingBet: 0,
@@ -1027,17 +1027,17 @@ const MATCH_HANDS = [
         goodActions: ['check', 'bet'],
         goodIntent: 'bluff',
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Reasonable flop play — against Passive Pete, checking back air saves chips when he has any pair.',
+        feedbackGood: 'Reasonable flop play - against Passive Pete, checking back air saves chips when he has any pair.',
         feedbackBad: 'No need to fold when checked to.',
       },
       turn: {
         facingBet: 0,
-        villainActionText: 'Turn 2d bricks completely. Passive Pete checks — remember, he hates folding any pair.',
+        villainActionText: 'Turn 2d bricks completely. Passive Pete checks - remember, he hates folding any pair.',
         betSize: 14,
         goodActions: ['check'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Disciplined check back! You have zero equity and zero fold equity against a Calling Station.',
-        feedbackBad: 'Rule #1 vs Calling Stations: Do NOT fire multi-street bluffs with air — Pete calls with his 9x every time.',
+        feedbackBad: 'Rule #1 vs Calling Stations: Do NOT fire multi-street bluffs with air - Pete calls with his 9x every time.',
       },
       river: {
         facingBet: 0,
@@ -1085,13 +1085,13 @@ const MATCH_HANDS = [
       },
       flop: {
         facingBet: 0,
-        villainActionText: 'Flop Ks-Qc-5d — you smash Top Two Pair! You act first against Solid Sam.',
+        villainActionText: 'Flop Ks-Qc-5d - you smash Top Two Pair! You act first against Solid Sam.',
         betSize: 9,
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
         feedbackGood: 'Great value bet! Build the pot right away with Top Two Pair.',
-        feedbackBad: 'Don’t slowplay Top Two Pair on a King-Queen flop — start extracting value from AK, KJ, and QJ.',
+        feedbackBad: 'Don’t slowplay Top Two Pair on a King-Queen flop - start extracting value from AK, KJ, and QJ.',
       },
       turn: {
         facingBet: 0,
@@ -1105,7 +1105,7 @@ const MATCH_HANDS = [
       },
       river: {
         facingBet: 0,
-        villainActionText: 'River 8c — no straights or flushes got there.',
+        villainActionText: 'River 8c - no straights or flushes got there.',
         betSize: 48,
         goodActions: ['bet'],
         goodIntent: 'value',
@@ -1317,7 +1317,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
       setStreet(nextStreet);
     } else {
       setPot(nextPot);
-      finishHandToShowdown(nextPot, 'Showdown reached — best 5-card hand wins the pot!');
+      finishHandToShowdown(nextPot, 'Showdown reached - best 5-card hand wins the pot!');
     }
   };
 
@@ -1653,7 +1653,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#fef08a' }}>
                   <MessageSquare size={16} color="#FACC15" />
                   <span>
-                    <strong>Etiquette Guard:</strong> Action is on YOU — announce &quot;Raise&quot; verbally before pushing chips to avoid a string-bet.
+                    <strong>Etiquette Guard:</strong> Action Is On YOU - Announce &quot;Raise&quot; Verbally Before Pushing Chips To Avoid A String-Bet.
                   </span>
                 </div>
                 <span style={{ fontWeight: 800, color: '#4ADE80' }}>
@@ -1911,8 +1911,8 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                 ) : (
                   <span style={{ color: '#cbd5e1' }}>
                     {outsInfo.outs > 0
-                      ? `Live Draw Detected: ${outsInfo.outs} outs (${outsInfo.label}) — facing no bet, consider semi-bluffing or value betting!`
-                      : 'No bet to call right now — evaluate whether you are betting for Value or Pot Control.'}
+                      ? `Live Draw Detected: ${outsInfo.outs} outs (${outsInfo.label}) - facing no bet, consider semi-bluffing or value betting!`
+                      : 'No bet to call right now - evaluate whether you are betting for Value or Pot Control.'}
                   </span>
                 )}
               </div>
@@ -1934,7 +1934,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                 }}
               >
                 <div style={{ fontSize: 12, color: '#fed7aa', fontWeight: 700 }}>
-                  Phase 4 Intent Prompt — If you Bet or Raise, why are you betting?
+                  Phase 4 Intent Prompt - If You Bet Or Raise, Why Are You Betting?
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
@@ -1952,7 +1952,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                       cursor: 'pointer',
                     }}
                   >
-                    Betting for Value
+                    Betting For Value
                   </button>
                   <button
                     type="button"
@@ -1992,7 +1992,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     <span>Fold</span>
                     {showPhase1Wheels && (
                       <span style={{ fontSize: 10, fontWeight: 600, color: '#fca5a5' }}>
-                        Surrender hand · lose $0 more
+                        Surrender Hand · Lose $0 More
                       </span>
                     )}
                   </button>
@@ -2011,7 +2011,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                       <span>Call ${streetCfg.facingBet}</span>
                       {showPhase1Wheels && (
                         <span style={{ fontSize: 10, fontWeight: 600, color: '#bae6fd' }}>
-                          Match bet to see next card
+                          Match Bet To See Next Card
                         </span>
                       )}
                     </button>
@@ -2029,7 +2029,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                       <span>Check</span>
                       {showPhase1Wheels && (
                         <span style={{ fontSize: 10, fontWeight: 600, color: '#fef08a' }}>
-                          Pass action free · control pot
+                          Pass Action Free · Control Pot
                         </span>
                       )}
                     </button>
@@ -2046,10 +2046,10 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                         color: '#4ADE80',
                       }}
                     >
-                      <span>Raise to ${streetCfg.raiseSize || streetCfg.facingBet * 3}</span>
+                      <span>Raise To ${streetCfg.raiseSize || streetCfg.facingBet * 3}</span>
                       {showPhase1Wheels && (
                         <span style={{ fontSize: 10, fontWeight: 600, color: '#bbf7d0' }}>
-                          Must be ≥ 2× previous bet
+                          Must Be ≥ 2× Previous Bet
                         </span>
                       )}
                     </button>
@@ -2067,7 +2067,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                       <span>Bet ${streetCfg.betSize || 8}</span>
                       {showPhase1Wheels && (
                         <span style={{ fontSize: 10, fontWeight: 600, color: '#bbf7d0' }}>
-                          Build pot for value or bluff
+                          Build Pot For Value Or Bluff
                         </span>
                       )}
                     </button>
@@ -2240,7 +2240,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                 <strong style={{ color: '#4ADE80' }}>Process Over Results Grade: </strong>
                 {scorecardStats.badBeatHandsCorrect > 0
                   ? `You made ${scorecardStats.badBeatHandsCorrect} strong +EV decision(s) even when a 2-outer bad beat hit on the river! Winning players judge every hand by decision EV, never by short-term river luck.`
-                  : 'Jarvis grades every street strictly on Expected Value (+EV) decision quality — celebrating disciplined folds, accurate pot-odds calls, and relentless value bets regardless of short-term card variance.'}
+                  : 'Jarvis grades every street strictly on Expected Value (+EV) decision quality - celebrating disciplined folds, accurate pot-odds calls, and relentless value bets regardless of short-term card variance.'}
               </div>
             </div>
 
@@ -2299,7 +2299,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     gap: 8,
                   }}
                 >
-                  <span>Advance to Phase {tier + 1}</span>
+                  <span>Advance To Phase {tier + 1}</span>
                   <ChevronRight size={16} />
                 </button>
               )}

@@ -143,7 +143,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         {loading && (
           <div style={{ padding: 28, textAlign: 'center', color: '#94A3B8' }}>
             <Loader2 size={24} aria-hidden="true" />
-            <p style={{ marginTop: 8 }}>Loading 6 diagnostic questions...</p>
+            <p style={{ marginTop: 8 }}>Loading 6 Diagnostic Questions...</p>
           </div>
         )}
 
@@ -156,7 +156,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         {!loading && !error && !result && questions.length > 0 && (
           <div style={{ display: 'grid', gap: 16 }}>
             <p style={{ margin: 0, fontSize: 13.5, color: '#94A3B8' }}>
-              Answer 6 quick questions so we can place you at the exact Phase that fits your current poker knowledge.
+              Answer 6 Quick Questions So We Can Place You At The Exact Phase That Fits Your Current Poker Knowledge.
             </p>
             {questions.map((q, idx) => (
               <div
@@ -232,7 +232,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                 {result.placementResult?.tierLabel}
               </p>
               <p style={{ margin: '6px 0 0', fontSize: 13, color: '#CBD5E1' }}>
-                Phases 1 through {result.placementResult?.unlockedPhase || 1} are now unlocked for you. You can still review earlier lessons anytime!
+                Phases 1 Through {result.placementResult?.unlockedPhase || 1} Are Now Unlocked For You. You Can Still Review Earlier Lessons Anytime!
               </p>
             </div>
 

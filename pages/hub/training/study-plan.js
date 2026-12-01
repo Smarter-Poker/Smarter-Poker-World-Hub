@@ -576,7 +576,7 @@ export default function StudyPlanPage() {
               </a>
             </div>
             <p className={st.copy}>
-              Brand new to poker? Start with our 5-phase interactive course covering rules, hand rankings, lingo, live etiquette, math, and winning fundamentals.
+              Brand New To Poker? Start With Our 5-Phase Interactive Course Covering Rules, Hand Rankings, Lingo, Live Etiquette, Math, And Winning Fundamentals.
             </p>
           </section>
 

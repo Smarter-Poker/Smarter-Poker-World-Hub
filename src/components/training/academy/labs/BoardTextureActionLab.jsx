@@ -18,7 +18,7 @@ import Card from '../../Card';
 
 const VALID_MODES = new Set(['texture', 'cbet', 'exploit']);
 
-// TAB 1: 8 Real Flops — Texture + Range Advantage
+// TAB 1: 8 Real Flops - Texture + Range Advantage
 const TEXTURE_SPOTS = [
   {
     id: 'tex-1',
@@ -96,7 +96,7 @@ const TEXTURE_SPOTS = [
     correctTexture: 'wet',
     correctAdvantage: 'bb',
     explanation:
-      '9-8-7 two-tone is one of the most Wet / Dynamic flops in Hold’em. UTG rarely holds 65s, T6s, 97s, or 87s, while BB defends almost all of them — overwhelming Range and Nut Advantage to the BB Caller.',
+      '9-8-7 two-tone is one of the most Wet / Dynamic flops in Hold’em. UTG rarely holds 65s, T6s, 97s, or 87s, while BB defends almost all of them - overwhelming Range and Nut Advantage to the BB Caller.',
   },
   {
     id: 'tex-7',
@@ -226,7 +226,7 @@ const CBET_SPOTS = [
     ],
     correct: 'fold',
     explanation:
-      'The Baluga Theorem: Re-evaluate the strength of one-pair hands when facing a turn raise! At low stakes, tight players almost never bluff-raise the turn — you are staring at sets (88, 66, 44) or two pair. Disciplined Fold!',
+      'The Baluga Theorem: Re-evaluate the strength of one-pair hands when facing a turn raise! At low stakes, tight players almost never bluff-raise the turn - you are staring at sets (88, 66, 44) or two pair. Disciplined Fold!',
   },
   {
     id: 'cb-6',
@@ -277,7 +277,7 @@ const CBET_SPOTS = [
     ],
     correct: 'fold',
     explanation:
-      'You hold Ace-high with zero pair and zero draw on 9-8-7 two-tone facing a 75% lead into multiple players. Never donate chips out of stubbornness — Disciplined Fold!',
+      'You hold Ace-high with zero pair and zero draw on 9-8-7 two-tone facing a 75% lead into multiple players. Never donate chips out of stubbornness - Disciplined Fold!',
   },
 ];
 
@@ -299,7 +299,7 @@ const EXPLOIT_SPOTS = [
       'You missed your flush draw on the river (J-high) on a K-9-4-2-7 rainbow board against Passive Pete, who called flop and turn instantly.',
     options: [
       { id: 'a', label: 'Fire a big 80% pot triple-barrel bluff to force him off 9x' },
-      { id: 'b', label: 'Check and give up — never bluff a Calling Station' },
+      { id: 'b', label: 'Check and give up - never bluff a Calling Station' },
       { id: 'c', label: 'Min-bet the river hoping he folds a weak pair' },
       { id: 'd', label: 'Overbet shove 2× pot to look super scary' },
     ],
@@ -316,7 +316,7 @@ const EXPLOIT_SPOTS = [
       'You hold A-Q on Q-8-3-6-2 rainbow against a Calling Station who just check-called flop and turn.',
     options: [
       { id: 'a', label: 'Check back river to avoid getting check-raised' },
-      { id: 'b', label: 'Value bet big (75%–85% pot) for maximum extraction' },
+      { id: 'b', label: 'Value bet big (75%-85% pot) for maximum extraction' },
       { id: 'c', label: 'Bet tiny 10% pot just to get a cheap showdown' },
       { id: 'd', label: 'Check back because one pair is never good for three streets' },
     ],
@@ -334,7 +334,7 @@ const EXPLOIT_SPOTS = [
     options: [
       { id: 'a', label: '3-bet jam because K-Q is top pair good kicker' },
       { id: 'b', label: 'Call turn and call any river shove to keep her honest' },
-      { id: 'c', label: 'Make an exploitative fold — her turn raise is almost always 2-pair or a set' },
+      { id: 'c', label: 'Make an exploitative fold - her turn raise is almost always 2-pair or a set' },
       { id: 'd', label: 'Min-click back to see where you are at' },
     ],
     correct: 'c',
@@ -356,7 +356,7 @@ const EXPLOIT_SPOTS = [
     ],
     correct: 'a',
     explanation:
-      'The optimal exploit against Nits is relentless small-ball stealing! Open wide into their blinds and take down uncontested pots preflop and on dry flops — then fold immediately if they ever play back.',
+      'The optimal exploit against Nits is relentless small-ball stealing! Open wide into their blinds and take down uncontested pots preflop and on dry flops - then fold immediately if they ever play back.',
   },
   {
     id: 'exp-5',
@@ -366,8 +366,8 @@ const EXPLOIT_SPOTS = [
     situation:
       'You hold A-J on J-7-2-5-9 rainbow (no flush) against Maniac Mike, who bet 75% pot on flop, 75% on turn, and jams river.',
     options: [
-      { id: 'a', label: 'Fold top pair — triple barrels are always sets' },
-      { id: 'b', label: 'Call down as a bluff-catcher — let the Maniac hang himself' },
+      { id: 'a', label: 'Fold top pair - triple barrels are always sets' },
+      { id: 'b', label: 'Call down as a bluff-catcher - let the Maniac hang himself' },
       { id: 'c', label: 'Fold the flop to avoid high variance' },
       { id: 'd', label: 'Only call if you have a full house or better' },
     ],
@@ -424,7 +424,7 @@ const EXPLOIT_SPOTS = [
     ],
     correct: 'c',
     explanation:
-      'Good table awareness beats ego! Against a tight TAG’s UTG opening range (loaded with AK, AQ, AJ, KQ, AA–JJ), offsuit K-J is heavily dominated. Folding saves chips for far more profitable spots.',
+      'Good table awareness beats ego! Against a tight TAG’s UTG opening range (loaded with AK, AQ, AJ, KQ, AA-JJ), offsuit K-J is heavily dominated. Folding saves chips for far more profitable spots.',
   },
 ];
 
@@ -685,7 +685,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             }}
           >
             {completionFired && <Award size={14} />}
-            {completedSpotIds.size} / 5 Spots to Complete ({correctTotal} accurate)
+            {completedSpotIds.size} / 5 Spots To Complete ({correctTotal} Accurate)
           </span>
         </div>
 
@@ -739,7 +739,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               }}
             >
               <span style={{ fontWeight: 700, color: '#cbd5e1' }}>
-                Flop {texIdx + 1} of {TEXTURE_SPOTS.length}
+                Flop {texIdx + 1} Of {TEXTURE_SPOTS.length}
               </span>
               <span style={{ color: '#94a3b8', fontSize: 12 }}>{texSpot.scenario}</span>
             </div>
@@ -771,7 +771,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             {/* Part 1: Classify Texture */}
             <div style={{ marginBottom: 14 }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1', marginBottom: 8 }}>
-                A. Classify the Board Texture:
+                A. Classify The Board Texture:
               </div>
               <div className="sp-bt-grid-4">
                 {TEXTURE_CHOICES.map((opt) => {
@@ -815,7 +815,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             {/* Part 2: Range Advantage */}
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1', marginBottom: 8 }}>
-                B. Who Holds the Range Advantage?
+                B. Who Holds The Range Advantage?
               </div>
               <div className="sp-bt-grid-2">
                 {ADVANTAGE_CHOICES.map((opt) => {

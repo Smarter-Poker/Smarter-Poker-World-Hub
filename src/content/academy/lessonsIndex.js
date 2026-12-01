@@ -1,5 +1,5 @@
 /**
- * ZERO-TO-HERO POKER ACADEMY — UNIFIED LESSON CONTENT INDEX
+ * ZERO-TO-HERO POKER ACADEMY - UNIFIED LESSON CONTENT INDEX
  * ═══════════════════════════════════════════════════════════════════════════
  * Aggregates all 100 lessons across Phases 1 through 5 into a single
  * immutable lookup map. Plain JS, no JSX, safe to import from Next.js pages,

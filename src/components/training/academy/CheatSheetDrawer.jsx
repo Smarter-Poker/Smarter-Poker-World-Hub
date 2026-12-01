@@ -52,14 +52,14 @@ const OUTS_ROWS = [
 ];
 
 const ETIQUETTE_LAWS = [
-  'One-Chip Rule: Silently tossing ONE oversized chip facing a bet is ALWAYS a Call — say "Raise" first.',
+  'One-Chip Rule: Silently tossing ONE oversized chip facing a bet is ALWAYS a Call - say "Raise" first.',
   'No String Bets: Announce your raise amount verbally OR move all chips in ONE continuous motion.',
   'Verbal Is Binding: Saying "Call", "Raise", or "All-In" in turn locks your action immediately.',
   'Act In Turn: Never fold, check, or gesture before the action reaches your seat.',
   'Protect Your Cards: Place a chip on your hole cards; cards touching the muck are dead.',
   'One Player To A Hand: Never discuss folded cards, react to the board, or advise anyone mid-hand.',
   'Showdown Order: Last river aggressor shows first; if checked down, left of the Button shows first.',
-  'No Slowrolling: Flip winning hands promptly at showdown — stalling to tease is bad form.',
+  'No Slowrolling: Flip winning hands promptly at showdown - stalling to tease is bad form.',
   'Big Chips In Front: Always keep your highest-denomination chips visible at the front of your stack.',
   'When In Doubt, Call Floor: Stay calm and ask the dealer to call the Floor Director for any rule dispute.',
 ];
@@ -185,7 +185,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
           {tab === 'rankings' && (
             <div style={{ display: 'grid', gap: 8 }}>
               <p style={{ margin: '0 0 6px', fontSize: 13, color: '#94A3B8' }}>
-                Best 5-card hand wins using any mix of your 2 hole cards and 5 board cards. Suits never break ties.
+                Best 5-Card Hand Wins Using Any Mix Of Your 2 Hole Cards And 5 Board Cards. Suits Never Break Ties.
               </p>
               {HAND_LADDER.map((h) => (
                 <div
@@ -214,17 +214,17 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               <div style={{ padding: 12, borderRadius: 10, background: 'rgba(0,212,255,0.08)', border: '1px solid rgba(0,212,255,0.25)' }}>
                 <strong style={{ fontSize: 13, color: '#00D4FF' }}>Action Order Shift (Crucial!)</strong>
                 <p style={{ margin: '6px 0 0', fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-                  <strong>Preflop:</strong> Starts immediately left of the Big Blind (<strong>UTG</strong>) and ends with the Big Blind.<br />
-                  <strong>Postflop (Flop/Turn/River):</strong> Starts immediately left of the Dealer Button (<strong>SB</strong>) and ends with the <strong>Button (BTN)</strong>.
+                  <strong>Preflop:</strong> Starts Immediately Left Of The Big Blind (<strong>UTG</strong>) And Ends With The Big Blind.<br />
+                  <strong>Postflop (Flop/Turn/River):</strong> Starts Immediately Left Of The Dealer Button (<strong>SB</strong>) And Ends With The <strong>Button (BTN)</strong>.
                 </p>
               </div>
               {[
-                { seat: 'UTG (Under The Gun)', open: '~15%', note: 'First to act preflop. Play tightest — premiums, strong pairs & top broadways.' },
-                { seat: 'HJ / MP (Hijack / Middle)', open: '~20–24%', note: 'Add suited broadways, medium pairs & top suited connectors.' },
+                { seat: 'UTG (Under The Gun)', open: '~15%', note: 'First to act preflop. Play tightest - premiums, strong pairs & top broadways.' },
+                { seat: 'HJ / MP (Hijack / Middle)', open: '~20-24%', note: 'Add suited broadways, medium pairs & top suited connectors.' },
                 { seat: 'CO (Cutoff)', open: '~28%', note: 'Second-best seat. Only the Button has position on you.' },
-                { seat: 'BTN (Dealer Button)', open: '~42%+', note: 'Most profitable seat at the table — acts LAST on Flop, Turn & River.' },
+                { seat: 'BTN (Dealer Button)', open: '~42%+', note: 'Most profitable seat at the table - acts LAST on Flop, Turn & River.' },
                 { seat: 'SB (Small Blind)', open: 'Raise or Fold', note: 'Worst postflop seat (acts first every street). Avoid weak limping.' },
-                { seat: 'BB (Big Blind)', open: 'Defend Wide', note: 'Already invested 1BB and closes preflop action — good pot odds to defend.' },
+                { seat: 'BB (Big Blind)', open: 'Defend Wide', note: 'Already invested 1BB and closes preflop action - good pot odds to defend.' },
               ].map((row) => (
                 <div
                   key={row.seat}
@@ -273,7 +273,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
 
               <div>
                 <h3 style={{ margin: '0 0 8px', fontSize: 14, color: '#FACC15' }}>
-                  Outs &amp; Rule Of 4 And 2 vs. Exact Odds
+                  Outs &amp; Rule Of 4 And 2 Vs. Exact Odds
                 </h3>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead>

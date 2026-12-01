@@ -1,5 +1,5 @@
 /**
- * ZERO-TO-HERO POKER ACADEMY — PHASE 4 LESSON CONTENT
+ * ZERO-TO-HERO POKER ACADEMY - PHASE 4 LESSON CONTENT
  * ═══════════════════════════════════════════════════════════════════════════
  * Phase 4: Postflop Mastery (Days 17–23)
  * Courses 4.1 – 4.4 | Lessons lesson-4-1-1 through lesson-4-4-5 (20 lessons)
@@ -76,13 +76,13 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'Categorizing Your Hand The Moment Three Cards Hit The Felt',
         paragraphs: [
           'Beginners panic on the flop because there are thousands of possible board-and-hand combinations. Strong players simplify the entire game by sorting their hand into one of four functional buckets before touching a single chip.',
-          'Crucially, these buckets describe RELATIVE hand strength on THAT specific board — Top Pair Top Kicker on K-7-2 rainbow plays very differently from Top Pair on J-T-9 three-spades.',
+          'Crucially, these buckets describe RELATIVE hand strength on THAT specific board - Top Pair Top Kicker on K-7-2 rainbow plays very differently from Top Pair on J-T-9 three-spades.',
         ],
         bullets: [
-          'Bucket 1 — Monsters (Two Pair, Sets, Straights, Flushes, Full Houses): Goal is to build a big pot fast and play for stacks across three streets.',
-          'Bucket 2 — Strong One-Pair Value (Overpairs, Top Pair Good Kicker like A-K on K-8-3): Goal is to extract 2 to 3 streets of value while staying alert for heavy raises.',
-          'Bucket 3 — Medium Showdown Value (Middle Pair, Weak Top Pair, Underpairs like 9-9 on K-7-2): Goal is POT CONTROL — reach a cheap showdown, check back the flop or turn, and catch occasional bluffs.',
-          'Bucket 4 — Draws & Pure Air (Flush draws, OESDs, Gutshots, Overcards, Complete Misses): Play strong draws aggressively as semi-bluffs; check-fold zero-equity air unless the spot prints automatic folds.',
+          'Bucket 1 - Monsters (Two Pair, Sets, Straights, Flushes, Full Houses): Goal is to build a big pot fast and play for stacks across three streets.',
+          'Bucket 2 - Strong One-Pair Value (Overpairs, Top Pair Good Kicker like A-K on K-8-3): Goal is to extract 2 to 3 streets of value while staying alert for heavy raises.',
+          'Bucket 3 - Medium Showdown Value (Middle Pair, Weak Top Pair, Underpairs like 9-9 on K-7-2): Goal is POT CONTROL - reach a cheap showdown, check back the flop or turn, and catch occasional bluffs.',
+          'Bucket 4 - Draws & Pure Air (Flush draws, OESDs, Gutshots, Overcards, Complete Misses): Play strong draws aggressively as semi-bluffs; check-fold zero-equity air unless the spot prints automatic folds.',
         ],
         cards: ['Kh', '7d', '2c'],
       },
@@ -94,8 +94,8 @@ export const PHASE_4_LESSONS = Object.freeze({
         ],
         bullets: [
           'Bucket 1 wants 3 big streets of betting.',
-          'Bucket 2 wants 2–3 streets depending on board runout and SPR.',
-          'Bucket 3 wants 1–2 small streets total (bet-check-bet or check-call-check).',
+          'Bucket 2 wants 2-3 streets depending on board runout and SPR.',
+          'Bucket 3 wants 1-2 small streets total (bet-check-bet or check-call-check).',
           'Bucket 4 splits into Aggressive Semi-Bluffs (8+ outs or strong blockers) vs. Quick Give-Ups (zero equity, bad board).',
         ],
       },
@@ -107,20 +107,20 @@ export const PHASE_4_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'If you have a pair, you should always bet so you can "see where you are at."',
-      truth: 'Betting a Bucket 3 medium pair for "information" folds out worse hands and gets called or raised by better hands — the exact opposite of profitable poker.',
+      truth: 'Betting a Bucket 3 medium pair for "information" folds out worse hands and gets called or raised by better hands - the exact opposite of profitable poker.',
     },
     beginnerTrap:
       'Treating Top Pair Weak Kicker (like Q5 on Q-J-8) as a Bucket 1 monster and piling 100BB into the middle.',
     proTip:
-      'Say your bucket silently right after checking SPR on the flop: "SPR 12, Bucket 3 — keep this pot medium." One sentence prevents 80% of postflop spew.',
+      'Say your bucket silently right after checking SPR on the flop: "SPR 12, Bucket 3 - keep this pot medium." One sentence prevents 80% of postflop spew.',
     lingoSlugs: ['board-texture', 'value-bet', 'semi-bluff', 'spr'],
     quickCheck: {
       prompt: 'You hold T♠ T♥ on a K♦ 7♣ 2♠ flop in a single-raised pot. Which postflop hand bucket fits best, and what is your main goal?',
       options: [
-        'Bucket 3 (Medium Showdown Value) — control pot size and aim for a comfortable showdown',
-        'Bucket 1 (Monster) — build a 3-street all-in pot immediately',
-        'Bucket 4 (Pure Air) — give up immediately or turn it into a 3-street bluff',
-        'Bucket 2 (Strong Top Pair) — raise every bet until all-in',
+        'Bucket 3 (Medium Showdown Value) - control pot size and aim for a comfortable showdown',
+        'Bucket 1 (Monster) - build a 3-street all-in pot immediately',
+        'Bucket 4 (Pure Air) - give up immediately or turn it into a 3-street bluff',
+        'Bucket 2 (Strong Top Pair) - raise every bet until all-in',
       ],
       answerIndex: 0,
       feedback: 'Pocket Tens on a K-7-2 rainbow flop is textbook Bucket 3 Medium Showdown Value: too strong to fold lightly, too weak to play for stacks against Kings, so pot control wins the most chips.',
@@ -138,32 +138,32 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'Dry / Static Boards: Calm Waters Where Top Pair Rules',
         paragraphs: [
-          'Look at a flop like K♠ 7♦ 2♣ (rainbow — three different suits). Ask two questions: How many straight draws exist? Zero. How many flush draws exist? Zero. How likely is the best hand right now to STILL be the best hand on the river? Extremely likely!',
-          'That makes K-7-2 rainbow a Dry, Static board. Because opponents rarely have draws to outrun you, you do not need huge bets to charge draws — small bets work wonders and your equity stays rock-solid.',
+          'Look at a flop like K♠ 7♦ 2♣ (rainbow - three different suits). Ask two questions: How many straight draws exist? Zero. How many flush draws exist? Zero. How likely is the best hand right now to STILL be the best hand on the river? Extremely likely!',
+          'That makes K-7-2 rainbow a Dry, Static board. Because opponents rarely have draws to outrun you, you do not need huge bets to charge draws - small bets work wonders and your equity stays rock-solid.',
         ],
         bullets: [
           'Dry/Static hallmarks: Rainbow (3 different suits), disconnected ranks with big gaps (K-7-2, A-8-3, Q-6-2), or paired dry flops (Q-Q-4).',
-          'Because misses happen often for both players, small 25%–33% pot bets put immense pressure on marginal hands.',
-          'Hands rarely change equity dramatically on dry boards — top pair stays strong through the turn and river.',
+          'Because misses happen often for both players, small 25%-33% pot bets put immense pressure on marginal hands.',
+          'Hands rarely change equity dramatically on dry boards - top pair stays strong through the turn and river.',
         ],
         cards: ['Ks', '7d', '2c'],
       },
       {
         heading: 'Wet / Dynamic Boards: Stormy Waters Full Of Draws',
         paragraphs: [
-          'Now compare J♥ T♥ 8♠ (two-tone — two hearts, tightly connected middle cards). Here, dozens of hands already have two pair, sets, or straights (Q9, 97), AND dozens more have 8-out open-ended straight draws, 9-out flush draws, or 15-out combo draws!',
+          'Now compare J♥ T♥ 8♠ (two-tone - two hearts, tightly connected middle cards). Here, dozens of hands already have two pair, sets, or straights (Q9, 97), AND dozens more have 8-out open-ended straight draws, 9-out flush draws, or 15-out combo draws!',
           'That makes J♥ T♥ 8♠ a Wet, Dynamic board. Almost half the deck (any heart, A, K, Q, 9, 7, 6) dramatically shifts who holds the best hand on the turn.',
         ],
         bullets: [
           'Wet/Dynamic hallmarks: Two-tone (2 of same suit) or monotone (3 of same suit), connected middle cards (J-T-8, T-9-7, 9-8-6), where callers smash straight/flush/two-pair combos.',
-          'Never slow-play strong hands on wet boards — charge draws with larger bets (66%–75% pot) so they pay an expensive price.',
+          'Never slow-play strong hands on wet boards - charge draws with larger bets (66%-75% pot) so they pay an expensive price.',
           `A 66% pot bet forces draws to need ${REQ_EQ_TWO_THIRDS} equity on the spot, denying cheap free cards.`,
         ],
         cards: ['Jh', 'Th', '8s'],
         mathBox: {
           formula: 'Draw price comparison: Small Dry C-Bet (33%) vs Large Wet C-Bet (75%)',
           inputs: '33% pot bet vs 75% pot bet against a draw hunting one card',
-          result: `33% pot charges only ${REQ_EQ_THIRD} equity | 75% pot charges ${REQ_EQ_THREE_QUARTERS} equity — pricing out single-street flush (${FLUSH_RIVER_EQ}) and straight draws!`,
+          result: `33% pot charges only ${REQ_EQ_THIRD} equity | 75% pot charges ${REQ_EQ_THREE_QUARTERS} equity - pricing out single-street flush (${FLUSH_RIVER_EQ}) and straight draws!`,
         },
       },
     ],
@@ -190,7 +190,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         'Q♠ 7♣ 2♥',
       ],
       answerIndex: 0,
-      feedback: 'T♣ 9♣ 7♦ combines tightly connected middle ranks (creating instant straights with J8/86 and endless OESDs/gutshots) with a two-tone club flush draw — making it maximally wet and dynamic.',
+      feedback: 'T♣ 9♣ 7♦ combines tightly connected middle ranks (creating instant straights with J8/86 and endless OESDs/gutshots) with a two-tone club flush draw - making it maximally wet and dynamic.',
     },
   },
 
@@ -199,18 +199,18 @@ export const PHASE_4_LESSONS = Object.freeze({
     phaseNumber: 4,
     headline: 'Paired, Monotone & Ace-High Boards: How Danger Levels Change',
     summary:
-      'Three special flop textures — Paired, Monotone (all one suit), and Ace-High — follow unique strategic rules that trip up beginners. Learn how to navigate all three cleanly.',
+      'Three special flop textures - Paired, Monotone (all one suit), and Ace-High - follow unique strategic rules that trip up beginners. Learn how to navigate all three cleanly.',
     durationMin: 6,
     sections: [
       {
         heading: '1. Paired Boards (e.g., Q♠ Q♦ 5♣ or 7♥ 7♣ 3♦)',
         paragraphs: [
-          'When two of the same rank appear on the flop, it becomes MUCH harder for either player to have hit the board — there are only two remaining cards of that rank left in the entire deck!',
-          'Because both players miss paired flops most of the time, the preflop raiser holds a massive advantage with overpairs and high cards, and small 25%–33% C-bets win the pot frequently.',
+          'When two of the same rank appear on the flop, it becomes MUCH harder for either player to have hit the board - there are only two remaining cards of that rank left in the entire deck!',
+          'Because both players miss paired flops most of the time, the preflop raiser holds a massive advantage with overpairs and high cards, and small 25%-33% C-bets win the pot frequently.',
         ],
         bullets: [
           'High Paired Boards (Q-Q-5, K-K-4): Strongly favor the preflop raiser. Small high-frequency C-bets shine.',
-          'Low Paired Boards (6-6-2, 4-4-2): Still dry, though the Big Blind holds slightly more 6x/4x trips combos — be respectful if they check-raise!',
+          'Low Paired Boards (6-6-2, 4-4-2): Still dry, though the Big Blind holds slightly more 6x/4x trips combos - be respectful if they check-raise!',
           'Warning: Any time a player raises heavily on a paired board, trips or a full house is strongly represented.',
         ],
         cards: ['Qs', 'Qd', '5c'],
@@ -218,25 +218,25 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: '2. Monotone Boards (e.g., J♠ 8♠ 4♠) & 3. Ace-High Boards (A♦ 9♣ 4♥)',
         paragraphs: [
-          'A Monotone flop drops three cards of the exact same suit on the felt. Suddenly, flushes are ALREADY possible on the flop! Slow down dramatically: keep bet sizes small (25%–33% pot), check back more often with one-pair hands lacking a high spade, and never blindly stack off an overpair without a strong flush redraw.',
+          'A Monotone flop drops three cards of the exact same suit on the felt. Suddenly, flushes are ALREADY possible on the flop! Slow down dramatically: keep bet sizes small (25%-33% pot), check back more often with one-pair hands lacking a high spade, and never blindly stack off an overpair without a strong flush redraw.',
           'An Ace-High board (like A♦ 9♣ 4♥) massively favors the preflop raiser because openers hold far more AK, AQ, AJ, and AA combos than a preflop caller. However, if YOU hold pocket Kings or Queens on an Ace-high flop, your hand instantly shrinks from Bucket 2 to Bucket 3 (pot control)!',
         ],
         bullets: [
-          'Monotone Rule: Check more often; bet smaller (~25%–33%) when you do bet; hold the Ace or King of the flush suit as a high-value blocker/redraw.',
+          'Monotone Rule: Check more often; bet smaller (~25%-33%) when you do bet; hold the Ace or King of the flush suit as a high-value blocker/redraw.',
           'Ace-High Rule (As Aggressor): Great board to fire a small 33% C-bet frequently because you hold the strongest Ace combos.',
-          'Ace-High Rule (With KK/QQ/JJ): Shift immediately into pot-control mode — check back the flop or call one modest bet rather than bloating a pot where only Aces call.',
+          'Ace-High Rule (With KK/QQ/JJ): Shift immediately into pot-control mode - check back the flop or call one modest bet rather than bloating a pot where only Aces call.',
         ],
         cards: ['Js', '8s', '4s', 'Ad', '9c', '4h'],
       },
     ],
     keyTakeaways: [
-      'Paired boards make it hard for anyone to hit trips — small C-bets print folds, but respect heavy check-raises.',
+      'Paired boards make it hard for anyone to hit trips - small C-bets print folds, but respect heavy check-raises.',
       'Monotone boards (3 of one suit) demand smaller sizes and caution with bare one-pair hands lacking a flush card.',
       'Ace-high boards heavily favor the preflop raiser, while downgrading underpairs like KK/QQ into pot-control hands.',
     ],
     mythBuster: {
       myth: 'On a monotone flop (J♠ 8♠ 4♠), you must bet huge with Pocket Aces to scare away a lone spade.',
-      truth: 'Betting huge on monotone flops folds out every worse pair and isolates you against made flushes and nut-spade combo draws. Small bets (25%–33%) or checking back protects your range far better.',
+      truth: 'Betting huge on monotone flops folds out every worse pair and isolates you against made flushes and nut-spade combo draws. Small bets (25%-33%) or checking back protects your range far better.',
     },
     beginnerTrap:
       'Betting big three streets with Pocket Kings on an A-9-4 board because "Kings are a premium hand," turning a solid medium bluff-catcher into a value-own against any Ace.',
@@ -246,13 +246,13 @@ export const PHASE_4_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You open K♠ K♥ from the Cutoff, the Big Blind calls, and the flop lands A♦ 8♣ 3♠. How should you adjust your plan with Pocket Kings?',
       options: [
-        'Downgrade KK to Bucket 3 medium showdown value — play small/check back for pot control rather than piling in 3 big streets',
+        'Downgrade KK to Bucket 3 medium showdown value - play small/check back for pot control rather than piling in 3 big streets',
         'Bet 100% pot on flop, turn, and river because KK is an overpair',
         'Open-fold immediately if the Big Blind checks to you',
         'Shove all-in to scare away any Ace',
       ],
       answerIndex: 0,
-      feedback: 'When an Ace falls, KK is no longer an overpair — it is second pair with strong showdown value. Controlling the pot lets you beat 8x, 3x, and bluffs without paying off three streets to an Ace.',
+      feedback: 'When an Ace falls, KK is no longer an overpair - it is second pair with strong showdown value. Controlling the pot lets you beat 8x, 3x, and bluffs without paying off three streets to an Ace.',
     },
   },
 
@@ -268,10 +268,10 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'Range Advantage: Whose Whole Grid Likes This Board Better?',
         paragraphs: [
           'Imagine laying your entire preflop range on the left side of the table and your opponent’s entire preflop range on the right side. Range Advantage simply asks: on average across EVERY combo, whose range has higher overall equity on this flop?',
-          'Suppose you open UTG (~15% tight core: AA–66, AK–AJ, KQ) and the Big Blind calls (~35% wide defense). Flop: A♠ K♦ 5♣. Your UTG range is stuffed with AA, KK, AK, AQ, AJ, and KQ, while the Big Blind has tons of 87s, Q9s, and 65s that totally missed. You own a MASSIVE Range Advantage — so you can C-bet small with almost your entire range!',
+          'Suppose you open UTG (~15% tight core: AA-66, AK-AJ, KQ) and the Big Blind calls (~35% wide defense). Flop: A♠ K♦ 5♣. Your UTG range is stuffed with AA, KK, AK, AQ, AJ, and KQ, while the Big Blind has tons of 87s, Q9s, and 65s that totally missed. You own a MASSIVE Range Advantage - so you can C-bet small with almost your entire range!',
         ],
         bullets: [
-          'High Range Advantage → Bet FREQUENTLY (often 70%–100% of hands) using a SMALL size (25%–33% pot).',
+          'High Range Advantage → Bet FREQUENTLY (often 70%-100% of hands) using a SMALL size (25%-33% pot).',
           'Why small works: Because your entire range is ahead, even a tiny bet puts your opponent’s huge pile of weak hands in an immediate blender.',
         ],
         cards: ['As', 'Kd', '5c'],
@@ -280,10 +280,10 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'Nut Advantage: Who Holds More Unbeatable Monsters?',
         paragraphs: [
           'Nut Advantage asks a different question: who holds a higher share of the ABSOLUTE STRONGEST hands (sets, two pairs, straights, flushes) at the very top of their range?',
-          'Now flip the flop to 7♥ 6♣ 5♦ after UTG opens and BB calls! UTG still holds overpairs (AA, KK, QQ), so overall equity is close — YET the Big Blind holds ALL the 98s, 84s, 76s, 65s, 75s, and 55/66/77 combos! The Big Blind owns a huge NUT ADVANTAGE on 7-6-5.',
+          'Now flip the flop to 7♥ 6♣ 5♦ after UTG opens and BB calls! UTG still holds overpairs (AA, KK, QQ), so overall equity is close - YET the Big Blind holds ALL the 98s, 84s, 76s, 65s, 75s, and 55/66/77 combos! The Big Blind owns a huge NUT ADVANTAGE on 7-6-5.',
         ],
         bullets: [
-          'High Nut Advantage → Unlock BIGGER bets (75%–150% overbets) because your top-end monsters cannot be beaten by villain’s capped range.',
+          'High Nut Advantage → Unlock BIGGER bets (75%-150% overbets) because your top-end monsters cannot be beaten by villain’s capped range.',
           'When Villain holds the Nut Advantage (like BB on 7-6-5 or 6-5-4): UTG must CHECK far more often and use defensive sizing instead of mindlessly firing a C-bet.',
           'Simple rule of thumb: High disconnected boards (A-K-5, K-Q-4) favor the Preflop Raiser; Low connected boards (8-7-5, 6-5-4) favor the Big Blind Caller.',
         ],
@@ -302,12 +302,12 @@ export const PHASE_4_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'Because I was the preflop raiser, I always have the advantage on every flop.',
-      truth: 'On low connected boards like 8-7-5 or 6-5-4, the Big Blind defending range smashes straights and two pairs that an UTG raiser never even opens preflop — giving the BB a massive nut advantage.',
+      truth: 'On low connected boards like 8-7-5 or 6-5-4, the Big Blind defending range smashes straights and two pairs that an UTG raiser never even opens preflop - giving the BB a massive nut advantage.',
     },
     beginnerTrap:
       'Blindly firing big continuation bets on 7-6-5 or 8-7-4 flops as the UTG opener with A-K or Q-Q right into the Big Blind’s nutted two-pair and straight zone.',
     proTip:
-      'Ask one 2-second question on every flop: "Who has more monsters here — the raiser or the caller?" If it is the caller, check much more often.',
+      'Ask one 2-second question on every flop: "Who has more monsters here - the raiser or the caller?" If it is the caller, check much more often.',
     lingoSlugs: ['range-advantage', 'nut-advantage', 'capped-range', 'board-texture'],
     quickCheck: {
       prompt: 'You open Under the Gun (~15% core) and the Big Blind calls. The flop comes 7♠ 6♥ 4♠. Who holds the Nut Advantage (more straights, two pairs, and sets), and how should UTG respond?',
@@ -338,27 +338,27 @@ export const PHASE_4_LESSONS = Object.freeze({
         ],
         bullets: [
           'Preflop Funnel: Opponent calls your Button open from the Big Blind (no AA/KK/QQ/AK because they usually 3-bet those; lots of medium pairs, suited Aces, broadways, suited connectors).',
-          'Flop Funnel (Board: K♠ 9♥ 4♦): You C-bet 1/3 pot and BB calls. Pure misses like 76s and Q3s fold out. Remaining funnel = Kx pairs, 9x pairs, 4x pairs, pocket pairs 55–88/TT, straight draws (Q-J, Q-T, J-T), and slow-played sets (99/44).',
-          'Turn Funnel (Turn: 2♣): You fire a 2/3 pot barrel and BB calls again. Most weak 4x, 55–88, and weak gutshots fold! Now their range concentrates on Kx, strong 9x, QJ/JT draws, and sneaky sets.',
-          'River Funnel (River: 3♠ — bricks all draws): Now you can accurately weigh how many Kx/9x hands call a thin value bet vs. how many missed QJ/JT bluffs exist if they lead out!',
+          'Flop Funnel (Board: K♠ 9♥ 4♦): You C-bet 1/3 pot and BB calls. Pure misses like 76s and Q3s fold out. Remaining funnel = Kx pairs, 9x pairs, 4x pairs, pocket pairs 55-88/TT, straight draws (Q-J, Q-T, J-T), and slow-played sets (99/44).',
+          'Turn Funnel (Turn: 2♣): You fire a 2/3 pot barrel and BB calls again. Most weak 4x, 55-88, and weak gutshots fold! Now their range concentrates on Kx, strong 9x, QJ/JT draws, and sneaky sets.',
+          'River Funnel (River: 3♠ - bricks all draws): Now you can accurately weigh how many Kx/9x hands call a thin value bet vs. how many missed QJ/JT bluffs exist if they lead out!',
         ],
         cards: ['Ks', '9h', '4d', '2c', '3s'],
       },
       {
         heading: 'How Range Thinking Instantly Improves Every Decision',
         paragraphs: [
-          'Once you picture a funnel instead of one magic hand, you stop making "monster under the bed" folds. Yes, the BB COULD have 44 (only 3 combos!) — yet they also have 25+ combos of K-Q, K-J, K-T, K-8s, and 9x that you beat with A-K!',
+          'Once you picture a funnel instead of one magic hand, you stop making "monster under the bed" folds. Yes, the BB COULD have 44 (only 3 combos!) - yet they also have 25+ combos of K-Q, K-J, K-T, K-8s, and 9x that you beat with A-K!',
           'You also stop bluffing into brick walls: if the funnel by the river contains mostly sticky top pairs and very few missed draws, you calmly check back and save your bluff chips.',
         ],
         bullets: [
           'Remove impossible hands first: "Did they 3-bet preflop? No → remove AA/KK/QQ/AK."',
           'Count rough groups (Value hands I beat vs. Value hands that beat me vs. Missed draws), not exact single hands.',
-          'Every action — check, call, small bet, large raise — cuts slices off the funnel.',
+          'Every action - check, call, small bet, large raise - cuts slices off the funnel.',
         ],
       },
     ],
     keyTakeaways: [
-      'Never put an opponent on ONE exact hand — put them on a Range Funnel that narrows after every street’s action.',
+      'Never put an opponent on ONE exact hand - put them on a Range Funnel that narrows after every street’s action.',
       'Ask what hands their previous actions REMOVED (e.g., flat-calling preflop removes most AA/KK/QQ/AK).',
       'Compare your hand against the ENTIRE remaining funnel, not just the scariest 3-combo monster inside it.',
     ],
@@ -403,9 +403,9 @@ export const PHASE_4_LESSONS = Object.freeze({
           'Because you were the preflop aggressor, your range contains all the big overpairs (AA, KK, QQ) and top Ace/King combinations. When your opponent checks to you on the flop, firing a Continuation Bet tells a credible story AND forces them to fold their huge pile of missed hands.',
         ],
         bullets: [
-          'In Position (IP) C-Betting: You hold the ultimate edge — villain checked to you, so you control whether to fire a C-bet or take a completely free turn card.',
+          'In Position (IP) C-Betting: You hold the ultimate edge - villain checked to you, so you control whether to fire a C-bet or take a completely free turn card.',
           'Out Of Position (OOP) C-Betting: Be significantly MORE selective! When you miss OOP and C-bet blindly, an in-position opponent can float (call) with position and steal the pot on the turn.',
-          'Never auto-C-bet 100% of flops! Good players C-bet frequently on favorable dry high boards (~70%–85%) and rarely on nasty wet low boards (~20%–35%).',
+          'Never auto-C-bet 100% of flops! Good players C-bet frequently on favorable dry high boards (~70%-85%) and rarely on nasty wet low boards (~20%-35%).',
         ],
         mathBox: {
           formula: 'Pure Bluff Break-Even Frequency = Bet / (Pot + Bet)',
@@ -427,7 +427,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     keyTakeaways: [
       'Opponents miss the flop roughly two-thirds of the time, giving the preflop aggressor strong fold equity on favorable boards.',
       'C-bet more freely In Position (where you control pot size and free cards) and much more selectively Out of Position.',
-      'Never auto-C-bet 100% of flops — tie your C-bet frequency directly to Range Advantage and Board Texture.',
+      'Never auto-C-bet 100% of flops - tie your C-bet frequency directly to Range Advantage and Board Texture.',
     ],
     mythBuster: {
       myth: 'If you raised preflop, you should ALWAYS continuation-bet the flop so you do not look weak.',
@@ -454,7 +454,7 @@ export const PHASE_4_LESSONS = Object.freeze({
   'lesson-4-2-2': {
     id: 'lesson-4-2-2',
     phaseNumber: 4,
-    headline: 'Small High-Frequency C-Bets (25%–33% Pot) On Dry High Boards',
+    headline: 'Small High-Frequency C-Bets (25%-33% Pot) On Dry High Boards',
     summary:
       'On dry, static high-card boards where you hold the Range Advantage, a small 25% to 33% pot C-bet is one of modern poker’s sharpest weapons. Learn why small beats big here.',
     durationMin: 5,
@@ -466,9 +466,9 @@ export const PHASE_4_LESSONS = Object.freeze({
           'Now compare a 33% pot C-bet against a 75% pot C-bet on K♥ 8♣ 3♦:',
         ],
         bullets: [
-          `Cheap Bluff Risk: A 33% pot bet only needs ${BE_THIRD} folds to profit immediately — yet it STILL folds out all of BB’s pure air (Q6s, J5s, T7s, 96s) just as cleanly as a huge bet!`,
+          `Cheap Bluff Risk: A 33% pot bet only needs ${BE_THIRD} folds to profit immediately - yet it STILL folds out all of BB’s pure air (Q6s, J5s, T7s, 96s) just as cleanly as a huge bet!`,
           `Keeps Worse Hands Calling Your Value: When you DO hold KQ or AA on K-8-3, a 75% pot bet scares away 8x, 3x, and 66. A 33% pot bet charges only ${REQ_EQ_THIRD} equity, coaxing stubborn calls from weaker pairs and backdoor floats.`,
-          `Forces Villain To Defend ${MDF_THIRD} Of Their Range: Against a 1/3 pot bet, Minimum Defense Frequency is ${MDF_THIRD} — most low-stakes players over-fold on dry high boards, making small C-bets auto-profit.`,
+          `Forces Villain To Defend ${MDF_THIRD} Of Their Range: Against a 1/3 pot bet, Minimum Defense Frequency is ${MDF_THIRD} - most low-stakes players over-fold on dry high boards, making small C-bets auto-profit.`,
         ],
         cards: ['Ah', '7d', '2c', 'Ks', '8c', '3d'],
         mathBox: {
@@ -478,7 +478,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         },
       },
       {
-        heading: 'Ideal Boards For The 25%–33% High-Frequency C-Bet',
+        heading: 'Ideal Boards For The 25%-33% High-Frequency C-Bet',
         paragraphs: [
           'Use the small high-frequency C-bet whenever you are heads-up as the preflop raiser (especially In Position) on:',
         ],
@@ -486,12 +486,12 @@ export const PHASE_4_LESSONS = Object.freeze({
           'Dry Ace-high flops: A-8-3 rainbow, A-7-2 rainbow, A-9-4 rainbow.',
           'Dry King-high and Queen-high flops: K-7-2 rainbow, K-8-3 rainbow, Q-6-2 rainbow.',
           'High Paired flops: K-K-4, Q-Q-5, J-J-2.',
-          '3-Bet Pots on dry boards: Because SPR is already low, small 25%–33% flop C-bets easily get stacks in by the river without over-betting early.',
+          '3-Bet Pots on dry boards: Because SPR is already low, small 25%-33% flop C-bets easily get stacks in by the river without over-betting early.',
         ],
       },
     ],
     keyTakeaways: [
-      'On dry, static high boards (A-7-2, K-8-3, Q-Q-5) where you own Range Advantage, fire a small 25%–33% pot C-bet at high frequency.',
+      'On dry, static high boards (A-7-2, K-8-3, Q-Q-5) where you own Range Advantage, fire a small 25%-33% pot C-bet at high frequency.',
       `Small bets risk very little (needing only ${BE_THIRD} folds to auto-profit) while enticing weaker pairs to call your value hands.`,
       'Using one uniform small size for BOTH your bluffs and your value on dry boards makes you impossible to exploit.',
     ],
@@ -500,9 +500,9 @@ export const PHASE_4_LESSONS = Object.freeze({
       truth: 'Because you ALSO bet 1/3 pot with Pocket Aces, Top Set, and Top Pair Top Kicker on K-7-2, opponents who bluff-raise your small C-bet run head-first into your strongest value hands.',
     },
     beginnerTrap:
-      'Betting 1/3 pot when you miss and 3/4 pot when you hit top pair on dry boards — handing observant opponents a crystal-clear sizing tell.',
+      'Betting 1/3 pot when you miss and 3/4 pot when you hit top pair on dry boards - handing observant opponents a crystal-clear sizing tell.',
     proTip:
-      'In 3-bet pots on dry boards, default to a crisp 33% pot C-bet — with low SPR you still have plenty of room to get all-in cleanly across turn and river.',
+      'In 3-bet pots on dry boards, default to a crisp 33% pot C-bet - with low SPR you still have plenty of room to get all-in cleanly across turn and river.',
     lingoSlugs: ['c-bet', 'mdf', 'range-advantage', 'sizing-tell'],
     quickCheck: {
       prompt: 'You open Cutoff, Big Blind calls, and the flop lands K♠ 7♦ 2♣ (rainbow). Why is a 33% pot C-bet superior to a 75% pot C-bet across your range?',
@@ -520,9 +520,9 @@ export const PHASE_4_LESSONS = Object.freeze({
   'lesson-4-2-3': {
     id: 'lesson-4-2-3',
     phaseNumber: 4,
-    headline: 'Larger Selective C-Bets (66%–75% Pot) On Wet Draw-Heavy Boards',
+    headline: 'Larger Selective C-Bets (66%-75% Pot) On Wet Draw-Heavy Boards',
     summary:
-      'When the flop lands wet and connected (J♥ T♥ 8♠ or Q♦ 9♦ 7♣), shift gears immediately: check much more often, and bet BIG (66%–75% pot) selectively with strong hands and top draws.',
+      'When the flop lands wet and connected (J♥ T♥ 8♠ or Q♦ 9♦ 7♣), shift gears immediately: check much more often, and bet BIG (66%-75% pot) selectively with strong hands and top draws.',
     durationMin: 6,
     sections: [
       {
@@ -533,53 +533,53 @@ export const PHASE_4_LESSONS = Object.freeze({
         ],
         bullets: [
           'Lower Your Frequency: Check back weak misses and fragile medium pairs (like 99 or A-high) instead of spewing chips into a connected flop.',
-          'Raise Your Size To 66%–75% Pot: When you DO bet — with Bucket 1 monsters (sets, two pair, straights), Bucket 2 strong overpairs/TPTK, and high-equity semi-bluffs (flush draws, OESDs, combo draws) — charge draws heavily!',
+          'Raise Your Size To 66%-75% Pot: When you DO bet - with Bucket 1 monsters (sets, two pair, straights), Bucket 2 strong overpairs/TPTK, and high-equity semi-bluffs (flush draws, OESDs, combo draws) - charge draws heavily!',
           `Math Check: A 75% pot bet forces opponents to need ${REQ_EQ_THREE_QUARTERS} equity immediately, pricing out single-street flush draws (${FLUSH_RIVER_EQ}) and gutshots on direct odds.`,
         ],
         cards: ['Qd', '9d', '7c'],
         mathBox: {
           formula: 'Large 75% Pot C-Bet Pressure on Wet Boards',
           inputs: 'Bet 75% pot on Q♦ 9♦ 7♣ (e.g., 4.5BB into 6BB pot)',
-          result: `Charges caller ${REQ_EQ_THREE_QUARTERS} direct equity | Bluff needs ${BE_THREE_QUARTERS} folds — paired with ${FLUSH_FLOP_EQ}–${COMBO_FLOP_EQ} draw equity when semi-bluffing!`,
+          result: `Charges caller ${REQ_EQ_THREE_QUARTERS} direct equity | Bluff needs ${BE_THREE_QUARTERS} folds - paired with ${FLUSH_FLOP_EQ}-${COMBO_FLOP_EQ} draw equity when semi-bluffing!`,
         },
       },
       {
         heading: 'Building A Polarized Wet-Board Betting Range',
         paragraphs: [
-          'Notice what your 66%–75% wet-board betting range looks like: strong value hands at the TOP plus high-equity semi-bluff draws at the BOTTOM, while medium pairs check behind. Poker pros call this a "Polarized" betting strategy.',
-          'If your opponent calls your large flop bet, you already know they have a serious pair or strong draw — which makes planning your turn barrel much cleaner.',
+          'Notice what your 66%-75% wet-board betting range looks like: strong value hands at the TOP plus high-equity semi-bluff draws at the BOTTOM, while medium pairs check behind. Poker pros call this a "Polarized" betting strategy.',
+          'If your opponent calls your large flop bet, you already know they have a serious pair or strong draw - which makes planning your turn barrel much cleaner.',
         ],
         bullets: [
-          'Value hands to bet 66%–75%: Overpairs (AA/KK), Top Pair Good Kicker (AQ/KQ), Two Pair+, Sets, Straights.',
-          'Semi-bluffs to bet 66%–75%: Nut flush draws, Open-Ended Straight Draws, Combo draws, and strong overcards with backdoor flush + gutshot.',
+          'Value hands to bet 66%-75%: Overpairs (AA/KK), Top Pair Good Kicker (AQ/KQ), Two Pair+, Sets, Straights.',
+          'Semi-bluffs to bet 66%-75%: Nut flush draws, Open-Ended Straight Draws, Combo draws, and strong overcards with backdoor flush + gutshot.',
           'Hands to CHECK on wet boards: Weak middle pairs (9x, 7x), underpairs (88, 66), and pure zero-equity air (K4o, A3o without a draw).',
         ],
       },
     ],
     keyTakeaways: [
-      'On wet, dynamic flops (J-T-8 two-tone, Q-9-7 two-tone), check more frequently and size up to 66%–75% pot when you bet.',
-      `Large sizing denies cheap equity (charging ${REQ_EQ_TWO_THIRDS}–${REQ_EQ_THREE_QUARTERS}) while building big pots with your monsters and strong pairs.`,
+      'On wet, dynamic flops (J-T-8 two-tone, Q-9-7 two-tone), check more frequently and size up to 66%-75% pot when you bet.',
+      `Large sizing denies cheap equity (charging ${REQ_EQ_TWO_THIRDS}-${REQ_EQ_THREE_QUARTERS}) while building big pots with your monsters and strong pairs.`,
       'Polarize your wet-board bets: strong value + high-equity semi-bluffs bet large; medium pairs and zero-equity air check.',
     ],
     mythBuster: {
       myth: 'Betting big on wet boards is scary because you risk more chips if you get raised.',
-      truth: 'Betting small on wet boards is FAR more dangerous — it invites cheap raises AND gives every flush and straight draw profitable odds to crack your hand on the turn.',
+      truth: 'Betting small on wet boards is FAR more dangerous - it invites cheap raises AND gives every flush and straight draw profitable odds to crack your hand on the turn.',
     },
     beginnerTrap:
       'C-betting 75% pot with complete air (like A♠ 3♣ on J♥ T♥ 8♠) where your opponent’s range smashes the board and rarely folds.',
     proTip:
-      'Pair the two rules into one mantra: "Dry = Small & Often (33%); Wet = Big & Selective (66%–75%)." That single heuristic upgrades your flop game overnight.',
+      'Pair the two rules into one mantra: "Dry = Small & Often (33%); Wet = Big & Selective (66%-75%)." That single heuristic upgrades your flop game overnight.',
     lingoSlugs: ['wet-board', 'c-bet', 'polarized-range', 'semi-bluff'],
     quickCheck: {
       prompt: 'You open A♠ Q♣ on the Button, Big Blind calls, and the flop lands Q♥ T♥ 8♠. What is the best C-bet strategy?',
       options: [
-        'Bet large (~66%–75% pot) to extract value from Qx/Tx and charge all straight and flush draws an expensive price',
+        'Bet large (~66%-75% pot) to extract value from Qx/Tx and charge all straight and flush draws an expensive price',
         'Bet tiny (20% pot) to keep every gutshot and flush draw calling cheaply',
         'Check back to slow-play Top Pair Top Kicker on a soaking-wet board',
         'Fold immediately because a straight is possible',
       ],
       answerIndex: 0,
-      feedback: `Q♥ T♥ 8♠ is a soaking-wet dynamic flop packed with heart draws, Jx/9x straight draws, and weaker pairs. Betting ~66%–75% pot builds value with TPTK while charging draws ${REQ_EQ_TWO_THIRDS}–${REQ_EQ_THREE_QUARTERS} equity.`,
+      feedback: `Q♥ T♥ 8♠ is a soaking-wet dynamic flop packed with heart draws, Jx/9x straight draws, and weaker pairs. Betting ~66%-75% pot builds value with TPTK while charging draws ${REQ_EQ_TWO_THIRDS}-${REQ_EQ_THREE_QUARTERS} equity.`,
     },
   },
 
@@ -588,7 +588,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     phaseNumber: 4,
     headline: 'Smart Check-Backs: Medium Showdown Value & Protecting Your Check Range',
     summary:
-      'Checking back the flop when In Position is not passive weakness — it is a precision tactic that controls pot size, invites opponent bluffs, and stops observant players from bullying your checks.',
+      'Checking back the flop when In Position is not passive weakness - it is a precision tactic that controls pot size, invites opponent bluffs, and stops observant players from bullying your checks.',
     durationMin: 5,
     sections: [
       {
@@ -598,7 +598,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         ],
         bullets: [
           '1. Pot Control: Medium pairs rarely want to play three big streets. Checking back the flop cleanly turns the hand into a comfortable two-street game (turn and river).',
-          '2. Bluff Induction: When you check back the flop, aggressive opponents assume you missed and fire turn/river bluffs with total air — letting your second pair collect free chips!',
+          '2. Bluff Induction: When you check back the flop, aggressive opponents assume you missed and fire turn/river bluffs with total air - letting your second pair collect free chips!',
           '3. Turn Equity Realization: Checking back vulnerable hands or marginal draws guarantees a FREE turn card without risking a painful flop check-raise.',
         ],
         cards: ['Ah', 'Td', 'Ks', 'Tc', '5d'],
@@ -622,17 +622,17 @@ export const PHASE_4_LESSONS = Object.freeze({
     ],
     mythBuster: {
       myth: 'Checking back the flop means you gave up the pot.',
-      truth: 'Checking back medium pairs like TT on Q-7-3 is an active trap and pot-control move — you still win a huge share of those pots on the turn and river.',
+      truth: 'Checking back medium pairs like TT on Q-7-3 is an active trap and pot-control move - you still win a huge share of those pots on the turn and river.',
     },
     beginnerTrap:
-      'Betting second pair on the flop, getting check-raised, and immediately folding the best hand — a disaster a simple flop check-back prevents completely.',
+      'Betting second pair on the flop, getting check-raised, and immediately folding the best hand - a disaster a simple flop check-back prevents completely.',
     proTip:
-      'Ask before betting second pair IP: "Can I get 3 streets of value with this hand?" If the answer is "no, only 1–2 streets," checking back the flop is usually cleaner than betting flop and getting blown off your equity.',
+      'Ask before betting second pair IP: "Can I get 3 streets of value with this hand?" If the answer is "no, only 1-2 streets," checking back the flop is usually cleaner than betting flop and getting blown off your equity.',
     lingoSlugs: ['c-bet', 'probe-bet', 'in-position', 'capped-range'],
     quickCheck: {
       prompt: 'You open A♣ J♠ on the Button, BB calls, and the flop lands K♦ J♥ 5♣. Why is checking back the flop often an excellent play?',
       options: [
-        'Second pair top kicker wants 1–2 streets of value, protects your check-back range from turn probes, and avoids getting check-raised off good equity',
+        'Second pair top kicker wants 1-2 streets of value, protects your check-back range from turn probes, and avoids getting check-raised off good equity',
         'Because A-J has zero showdown value on K-J-5',
         'Because checking back guarantees an Ace will hit the turn',
         'Because you should never bet on King-high flops',
@@ -654,12 +654,12 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'The Multiway Math Trap That Destroys Beginners',
         paragraphs: [
           'Remember how one opponent misses an unpaired flop roughly 67% of the time? Now add two more opponents (a 4-way flop). The probability that ALL THREE opponents missed simultaneously collapses to roughly 0.67 × 0.67 × 0.67 ≈ 30%!',
-          'That single piece of math explains why multiway C-betting plunges from ~65% heads-up down to ~25%–35% in 3-way and 4-way pots: somebody almost always connected with the board.',
+          'That single piece of math explains why multiway C-betting plunges from ~65% heads-up down to ~25%-35% in 3-way and 4-way pots: somebody almost always connected with the board.',
         ],
         bullets: [
-          'Bluff C-Bets Plunge: Pure air bluffs (like A-Q completely missing T-8-5 against 3 opponents) become chip-burners — just check and give up cleanly.',
+          'Bluff C-Bets Plunge: Pure air bluffs (like A-Q completely missing T-8-5 against 3 opponents) become chip-burners - just check and give up cleanly.',
           'Value Threshold Tightens: Heads-up, Top Pair Weak Kicker bets comfortably for value. Four-way on J-9-6, you need strong Top Pair Good Kicker, Overpairs, Two Pair+, or Sets to bet boldly.',
-          'Shared Defense Burden: Multiway, no single opponent has to defend alone — the table collectively defends much tighter ranges, meaning when someone DOES call or raise your multiway C-bet, they usually have a strong hand!',
+          'Shared Defense Burden: Multiway, no single opponent has to defend alone - the table collectively defends much tighter ranges, meaning when someone DOES call or raise your multiway C-bet, they usually have a strong hand!',
         ],
         cards: ['Ts', '8d', '5c'],
         mathBox: {
@@ -671,19 +671,19 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'How Winning Players Crush Multiway Flops',
         paragraphs: [
-          'Multiway pots do NOT mean playing scared — they mean playing STRAIGHTFORWARD, value-heavy poker. Stop trying to bluff three people off pairs; instead, check your misses cleanly and bet solidly when you hit real value or strong nut draws (like nut flush draws or top-end OESDs).',
-          'Also trim your flop bet size slightly on dry multiway boards (33%–50% pot) while keeping 66%+ on wet boards when you hold monsters like sets and two pairs.',
+          'Multiway pots do NOT mean playing scared - they mean playing STRAIGHTFORWARD, value-heavy poker. Stop trying to bluff three people off pairs; instead, check your misses cleanly and bet solidly when you hit real value or strong nut draws (like nut flush draws or top-end OESDs).',
+          'Also trim your flop bet size slightly on dry multiway boards (33%-50% pot) while keeping 66%+ on wet boards when you hold monsters like sets and two pairs.',
         ],
         bullets: [
           'Multiway Check-List: (1) Cut pure air bluffs by 80%. (2) Semi-bluff mostly NUT draws (Ace-high flush draws, high OESDs). (3) Value-bet sets, two pairs, and strong top pairs directly without slow-playing.',
-          'Respect multiway raises intensely — someone raising into 3 opponents almost always holds two pair or better.',
+          'Respect multiway raises intensely - someone raising into 3 opponents almost always holds two pair or better.',
         ],
       },
     ],
     keyTakeaways: [
-      'Each extra opponent drastically raises the odds someone hit the flop — multiway C-bet frequency should drop sharply.',
+      'Each extra opponent drastically raises the odds someone hit the flop - multiway C-bet frequency should drop sharply.',
       'Eliminate pure air bluffs in 3-way and 4-way pots; check misses and move on to the next hand.',
-      'Bet straightforwardly for value with strong top pairs, two pairs, sets, and nut draws — and respect multiway raises.',
+      'Bet straightforwardly for value with strong top pairs, two pairs, sets, and nut draws - and respect multiway raises.',
     ],
     mythBuster: {
       myth: 'If you raised preflop with A-K and three players called, you must fire a big flop C-bet on 9-7-4 to "represent an overpair."',
@@ -697,7 +697,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You open A♠ K♦ from the Hijack and get THREE callers (CO, BTN, BB). The flop comes 9♣ 7♦ 4♠ and the BB checks to you. What is the strongest play?',
       options: [
-        'Check cleanly — in a 4-way pot on a low connected board, at least one opponent likely hit and pure air C-bets bleed chips',
+        'Check cleanly - in a 4-way pot on a low connected board, at least one opponent likely hit and pure air C-bets bleed chips',
         'Bet 75% pot to force all three opponents to fold',
         'Bet 25% pot to see if anyone raises',
         'Shove all-in to protect Ace-high',
@@ -722,13 +722,13 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'The Golden Filter For Every Chip You Put In The Middle',
         paragraphs: [
-          'Ask a beginner why they bet half-pot on the turn with Middle Pair, and they often answer: "I wanted to see where I was at." That phrase — betting for information — is a chip-leaking illusion.',
+          'Ask a beginner why they bet half-pot on the turn with Middle Pair, and they often answer: "I wanted to see where I was at." That phrase - betting for information - is a chip-leaking illusion.',
           'Every legitimate poker bet falls into one of just two buckets (plus a helpful bonus called Equity Denial):',
         ],
         bullets: [
           '1. Betting For Value: You expect to win MORE than 50% of the time when your opponent CALLS. (Goal: get worse hands to put chips in!)',
           '2. Betting As A Bluff (or Semi-Bluff): You expect to fold out BETTER hands (or hands with real equity against you) often enough to profit.',
-          'Bonus Benefit — Equity Denial / Protection: When you bet a vulnerable hand (like 88 on 7-5-2), folding out random overcards like Q-J (which have 6 outs = ~24% equity!) protects your pot share as a secondary bonus — NEVER as an excuse to isolate yourself against only better hands.',
+          'Bonus Benefit - Equity Denial / Protection: When you bet a vulnerable hand (like 88 on 7-5-2), folding out random overcards like Q-J (which have 6 outs = ~24% equity!) protects your pot share as a secondary bonus - NEVER as an excuse to isolate yourself against only better hands.',
         ],
         cards: ['Js', '9s', 'Kd', '9c', '4h'],
       },
@@ -755,14 +755,14 @@ export const PHASE_4_LESSONS = Object.freeze({
       truth: 'Paying chips just to discover you are beat when a check would have kept the pot small and kept opponent bluffs in their range is negative EV.',
     },
     beginnerTrap:
-      'Betting the river with a medium hand that CANNOT be called by worse and CANNOT fold out better — literally turning a check-call showdown winner into a chip donation.',
+      'Betting the river with a medium hand that CANNOT be called by worse and CANNOT fold out better - literally turning a check-call showdown winner into a chip donation.',
     proTip:
       'Train yourself to whisper "Value" or "Bluff" before clicking Bet on every street in Smarter.Poker Club Arena. If neither word fits cleanly, click Check.',
     lingoSlugs: ['value-bet', 'semi-bluff', 'thin-value-bet', 'expected-value'],
     quickCheck: {
       prompt: 'On the river of K♠ T♦ 6♣ 2♥ 3♠, you hold Q♦ T♣ (second pair) against a tight opponent who checks to you. Worse hands will fold if you bet, and only Kx or better will call. What should you do?',
       options: [
-        'Check back — betting fails both the Value test (worse folds) and the Bluff test (better calls)',
+        'Check back - betting fails both the Value test (worse folds) and the Bluff test (better calls)',
         'Bet half-pot for information so you know if they have a King',
         'Bet full pot to protect your pair of Tens on the river',
         'Fold your hand face-up',
@@ -777,7 +777,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     phaseNumber: 4,
     headline: 'Extracting 3 Streets Of Value & Why Slow-Playing Monsters Costs Stacks',
     summary:
-      'You only flop a monster (two pair, set, straight, flush) a tiny fraction of the time. Learn how to size across flop, turn, and river to win full stacks — and why "trapping" usually backfires.',
+      'You only flop a monster (two pair, set, straight, flush) a tiny fraction of the time. Learn how to size across flop, turn, and river to win full stacks - and why "trapping" usually backfires.',
     durationMin: 6,
     sections: [
       {
@@ -788,20 +788,20 @@ export const PHASE_4_LESSONS = Object.freeze({
         ],
         bullets: [
           '3-Street Geometric Growth Example (Starting 6BB pot, 97BB stacks): Bet ~66% flop (4BB → 14BB pot), bet ~75% turn (10.5BB → 35BB pot), bet ~100% river (35BB → 105BB pot!). Miss the flop bet and you lose 50BB+ of potential value.',
-          'Opponents call flop bets with top pair, middle pair, overcards, and draws. If you give a free card, a scare card (Ace, fourth straight card, flush card) can kill all action — or worse, let them outdraw you for free!',
+          'Opponents call flop bets with top pair, middle pair, overcards, and draws. If you give a free card, a scare card (Ace, fourth straight card, flush card) can kill all action - or worse, let them outdraw you for free!',
           'Even worse: if they had nothing on K-7-4, checking lets them see a free card, whereas if they had K-Q or K-J, they were going to call your flop bet anyway!',
         ],
         cards: ['7s', '7h', 'Kd', '7c', '4s'],
         mathBox: {
           formula: '3-Street Pot Escalation (Fast-Play vs Slow-Play)',
           inputs: '6BB flop pot: Betting ~70% on Flop + Turn + River vs Checking Flop then betting Turn + River',
-          result: 'Fast-play builds a ~100BB river pot | Checking flop caps the final pot around ~30BB–40BB (60%+ value lost!)',
+          result: 'Fast-play builds a ~100BB river pot | Checking flop caps the final pot around ~30BB-40BB (60%+ value lost!)',
         },
       },
       {
         heading: 'The ONLY Rare Spot To Slow-Play',
         paragraphs: [
-          'Slow-playing is reserved almost exclusively for ultra-dry boards where YOU heavily block every hand your opponent could call with — for example, holding K♠ K♥ (Top Set) on a K♦ 7♣ 2♠ rainbow board against an aggressive opponent who loves bluffing when checked to.',
+          'Slow-playing is reserved almost exclusively for ultra-dry boards where YOU heavily block every hand your opponent could call with - for example, holding K♠ K♥ (Top Set) on a K♦ 7♣ 2♠ rainbow board against an aggressive opponent who loves bluffing when checked to.',
           'On ANY board with straight draws, flush draws, or against calling stations who love calling flop bets, fast-play 100% of the time!',
         ],
         bullets: [
@@ -828,7 +828,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You flop bottom set with 6♠ 6♦ on a Q♥ 9♥ 6♣ flop against a loose caller (100BB deep). What is the most profitable line?',
       options: [
-        'Fast-play immediately with a large (~66%–75% pot) bet to build a 3-street pot and charge Qx and heart/straight draws',
+        'Fast-play immediately with a large (~66%-75% pot) bet to build a 3-street pot and charge Qx and heart/straight draws',
         'Check to disguise your hand and hope they bluff the turn',
         'Bet 15% pot so you do not scare away Queens',
         'Check-call flop and turn, then bet small on the river',
@@ -849,13 +849,13 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'What Is A Thin Value Bet?',
         paragraphs: [
-          'A thin value bet is betting the river with a medium-strong hand (like Top Pair Medium Kicker, or Top Pair on a slightly scary board) where you STILL expect to beat MORE than 50% of the hands that call you — even though you could occasionally run into a stronger hand.',
-          'Beginners check back these rivers out of fear ("What if he has two pair?"). Every time you check back a river where villain would have called a 40%–50% pot bet with second pair or worse Top Pair, you leave pure profit sitting on the felt.',
+          'A thin value bet is betting the river with a medium-strong hand (like Top Pair Medium Kicker, or Top Pair on a slightly scary board) where you STILL expect to beat MORE than 50% of the hands that call you - even though you could occasionally run into a stronger hand.',
+          'Beginners check back these rivers out of fear ("What if he has two pair?"). Every time you check back a river where villain would have called a 40%-50% pot bet with second pair or worse Top Pair, you leave pure profit sitting on the felt.',
         ],
         bullets: [
           'The 50%+ Rule: You do NOT need to be 95% sure you have the best hand to value-bet the river! As long as your hand beats >50% of villain’s CALLING range, betting is mathematically +EV (assuming you fold cleanly to a rare river raise).',
-          'Sizing For Thin Value: Use SMALLER sizes (33%–55% pot) rather than massive full-pot bets! A 40% pot bet looks super inviting to second pair, weak top pair, and pocket pairs (like 88/99) that would fold to a 100% pot bomb.',
-          'Example: You hold A♠ J♦ on J♣ 8♠ 4♦ 2♥ 6♣. Villain checked the turn and checked the river. Bet ~45%–50% pot! Worse Jacks (KJ/QJ/JT), 8x, and 99–TT pay you off constantly.',
+          'Sizing For Thin Value: Use SMALLER sizes (33%-55% pot) rather than massive full-pot bets! A 40% pot bet looks super inviting to second pair, weak top pair, and pocket pairs (like 88/99) that would fold to a 100% pot bomb.',
+          'Example: You hold A♠ J♦ on J♣ 8♠ 4♦ 2♥ 6♣. Villain checked the turn and checked the river. Bet ~45%-50% pot! Worse Jacks (KJ/QJ/JT), 8x, and 99-TT pay you off constantly.',
         ],
         cards: ['As', 'Jd', 'Jc', '8s', '4d', '2h', '6c'],
         mathBox: {
@@ -878,28 +878,28 @@ export const PHASE_4_LESSONS = Object.freeze({
     ],
     keyTakeaways: [
       'Thin value betting means betting the river whenever your hand beats >50% of the opponent’s CALLING range.',
-      'Use modest river sizing (33%–55% pot) to coax calls from second pairs, underpairs, and weaker kickers.',
+      'Use modest river sizing (33%-55% pot) to coax calls from second pairs, underpairs, and weaker kickers.',
       'Master the "Bet-Fold": bet cleanly for thin value and comfortably fold if a typical low-stakes opponent springs a river raise.',
     ],
     mythBuster: {
       myth: 'If you bet the river for value and get shown a better hand, your thin value bet was a mistake.',
-      truth: 'If your river value bet gets called and wins 65% of the time, it will lose 35% of the time — and still be wildly profitable! Losing occasionally to a better hand proves you are betting thin enough.',
+      truth: 'If your river value bet gets called and wins 65% of the time, it will lose 35% of the time - and still be wildly profitable! Losing occasionally to a better hand proves you are betting thin enough.',
     },
     beginnerTrap:
-      'Checking back Top Pair Good Kicker on a safe brick river because "I just want to see a showdown," throwing away 10BB–20BB of easy value per session.',
+      'Checking back Top Pair Good Kicker on a safe brick river because "I just want to see a showdown," throwing away 10BB-20BB of easy value per session.',
     proTip:
-      'On brick rivers when villain checks to you, always ask: "Would a worse pair call a 40% pot bet here?" If yes, bet it — and prepare to fold calmly if raised.',
+      'On brick rivers when villain checks to you, always ask: "Would a worse pair call a 40% pot bet here?" If yes, bet it - and prepare to fold calmly if raised.',
     lingoSlugs: ['thin-value-bet', 'value-bet', 'expected-value', 'block-bet'],
     quickCheck: {
       prompt: 'You hold K♦ Q♠ on a K♣ 9♦ 4♠ 2♥ 7♣ board after betting the flop and checking back the turn. Your passive opponent checks the river to you. What is the highest-EV play?',
       options: [
-        'Make a thin value bet (~45%–55% pot) to get paid by worse Kings, 9x, and pocket pairs — and fold if raised',
+        'Make a thin value bet (~45%-55% pot) to get paid by worse Kings, 9x, and pocket pairs - and fold if raised',
         'Check back to avoid ever running into a slow-played set',
         'Overbet 200% pot so only better hands call',
         'Check back because KQ is only one pair',
       ],
       answerIndex: 0,
-      feedback: 'After checking back the turn, your opponent’s range is full of weaker Kings (KT, KJ, K8s), 9x, and pocket pairs that will gladly call a ~45%–55% river value bet on a safe brick runout.',
+      feedback: 'After checking back the turn, your opponent’s range is full of weaker Kings (KT, KJ, K8s), 9x, and pocket pairs that will gladly call a ~45%-55% river value bet on a safe brick runout.',
     },
   },
 
@@ -914,7 +914,7 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'Matching Pot Size To Hand Strength',
         paragraphs: [
-          'Every time chips go into the pot on an early street, the pot doubles or triples — making the turn and river bets exponentially larger. With a Bucket 3 medium hand (like Q-J on Q-9-4, or 9-9 on J-7-2), letting the pot explode guarantees that by the river only better hands stay in.',
+          'Every time chips go into the pot on an early street, the pot doubles or triples - making the turn and river bets exponentially larger. With a Bucket 3 medium hand (like Q-J on Q-9-4, or 9-9 on J-7-2), letting the pot explode guarantees that by the river only better hands stay in.',
           'Pot Control means deliberately skipping ONE betting street (usually checking back either the flop OR the turn when In Position) so the hand plays as a comfortable two-street pot instead of a massive three-street stack-off.',
         ],
         bullets: [
@@ -927,8 +927,8 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'Why Position Makes Pot Control Easy',
         paragraphs: [
-          'Notice why In Position players dominate pot control: whenever your opponent checks to you on the flop or turn, you hold the steering wheel — one click of the Check button freezes the pot size immediately and gives you a free card.',
-          'Out of Position, you cannot force a free card — which is one more reason we play tighter OOP preflop!',
+          'Notice why In Position players dominate pot control: whenever your opponent checks to you on the flop or turn, you hold the steering wheel - one click of the Check button freezes the pot size immediately and gives you a free card.',
+          'Out of Position, you cannot force a free card - which is one more reason we play tighter OOP preflop!',
         ],
         bullets: [
           'Never confuse Pot Control with passive folding: you are keeping the pot medium so you can COMFORTABLY call a river bluff or bet for thin value.',
@@ -937,7 +937,7 @@ export const PHASE_4_LESSONS = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Pot control limits medium-strength hands (Bucket 3) to 1–2 streets of betting instead of 3 massive streets.',
+      'Pot control limits medium-strength hands (Bucket 3) to 1-2 streets of betting instead of 3 massive streets.',
       'In Position, use Bet-Check-Bet (or Check-Call-Bet) to keep pots comfortable and induce opponent bluffs.',
       'Checking back the turn with vulnerable top pair weak kicker prevents getting check-raised off your equity while keeping worse pairs calling on the river.',
     ],
@@ -953,7 +953,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You open A♦ 9♦ on the Button, BB calls, and the flop lands A♠ 8♣ 4♥. You bet 33% pot on the flop and BB calls. The turn is the 2♠ and BB checks. What is the cleanest pot-control line?',
       options: [
-        'Check back the turn to keep the pot medium — planning to call a river bet or make a thin value bet if BB checks again',
+        'Check back the turn to keep the pot medium - planning to call a river bet or make a thin value bet if BB checks again',
         'Bet 100% pot on the turn and shove the river',
         'Check back the turn and fold to any river bet automatically',
         'Open-fold on the turn because BB might have A-K',
@@ -968,14 +968,14 @@ export const PHASE_4_LESSONS = Object.freeze({
     phaseNumber: 4,
     headline: 'The Winning Fold (Baluga Theorem): Believing Low-Stakes Turn/River Raises',
     summary:
-      'Making disciplined big folds saves as many chips as winning big pots. Learn Andrew Seidman’s classic Baluga Theorem — the most profitable low-stakes read in poker history.',
+      'Making disciplined big folds saves as many chips as winning big pots. Learn Andrew Seidman’s classic Baluga Theorem - the most profitable low-stakes read in poker history.',
     durationMin: 6,
     sections: [
       {
         heading: 'The Baluga Theorem Explained',
         paragraphs: [
           'In 2006, poker coach Andrew "BalugaWhale" Seidman coined a timeless low-stakes maxim known ever since as the Baluga Theorem: "You should strongly re-evaluate the strength of a one-pair hand in the face of a TURN raise."',
-          'Why does this rule remain devastatingly true at low-stakes live cash games, home games, and recreational tables today? Because most recreational players love bluffing the FLOP — yet they almost NEVER bluff-raise the TURN or RIVER!',
+          'Why does this rule remain devastatingly true at low-stakes live cash games, home games, and recreational tables today? Because most recreational players love bluffing the FLOP - yet they almost NEVER bluff-raise the TURN or RIVER!',
         ],
         bullets: [
           'When a typical low-stakes player calls your flop bet and then suddenly check-raises your turn bet (or river bet), their range is overwhelmingly Two Pair, Sets, Straights, or Flushes.',
@@ -987,18 +987,18 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'Why Folding Correctly Prints Massive Win-Rate',
         paragraphs: [
-          'A chip saved is literally identical to a chip won. Folding Pocket Aces on a scary turn against a nit’s 3x check-raise feels uncomfortable in the moment — yet saving 65BB in one spot equals winning ten entire small pots!',
+          'A chip saved is literally identical to a chip won. Folding Pocket Aces on a scary turn against a nit’s 3x check-raise feels uncomfortable in the moment - yet saving 65BB in one spot equals winning ten entire small pots!',
           'Remember: you are NOT folding because you are scared. You are folding because population tendencies show turn and river raises are wildly under-bluffed at low stakes.',
         ],
         bullets: [
           'Ask 3 rapid questions facing a turn/river raise: (1) Is this player capable of bluff-raising big here? (2) What natural bluffs even exist on this board? (3) Do I beat ANY of their value raises?',
-          'If they are a standard passive/recreational player and you beat ZERO value raises, lay your one pair down cleanly and smile — you just made a pro-level fold!',
+          'If they are a standard passive/recreational player and you beat ZERO value raises, lay your one pair down cleanly and smile - you just made a pro-level fold!',
         ],
       },
     ],
     keyTakeaways: [
       'Baluga Theorem: Strongly re-evaluate (and usually fold!) one-pair hands when facing a turn or river raise at low stakes.',
-      'Low-stakes pools drastically under-bluff turn and river raises — those raises almost always represent Two Pair or better.',
+      'Low-stakes pools drastically under-bluff turn and river raises - those raises almost always represent Two Pair or better.',
       'Exceptions: very low SPR, proven maniac opponents, or holding a monster redraw alongside your pair.',
     ],
     mythBuster: {
@@ -1006,20 +1006,20 @@ export const PHASE_4_LESSONS = Object.freeze({
       truth: 'Refusing to fold one pair when a passive opponent screams "Two Pair or Set!" with a giant turn check-raise is the #1 reason strong beginners give back an entire session’s winnings in a single hand.',
     },
     beginnerTrap:
-      'Saying "I know he probably has a set, I just have to pay him off to see it" — paying 60BB out of curiosity costs fortunes over a year.',
+      'Saying "I know he probably has a set, I just have to pay him off to see it" - paying 60BB out of curiosity costs fortunes over a year.',
     proTip:
-      'Think of every disciplined Baluga fold as immediately depositing +50BB back into your bankroll. Track your best folds in Smarter.Poker Session Notes — they are badges of skill!',
+      'Think of every disciplined Baluga fold as immediately depositing +50BB back into your bankroll. Track your best folds in Smarter.Poker Session Notes - they are badges of skill!',
     lingoSlugs: ['exploitative-play', 'value-bet', 'spr', 'villain'],
     quickCheck: {
       prompt: 'You hold A♠ A♥ (100BB deep) on a J♣ 8♦ 5♠ 4♥ board. A tight-passive player who called your flop bet suddenly check-raises your 2/3-pot turn barrel 3.5x. What does the Baluga Theorem advise?',
       options: [
-        'Strongly consider folding your overpair — tight-passive turn check-raises at deep SPR are overwhelmingly Two Pair, Sets, or Straights',
+        'Strongly consider folding your overpair - tight-passive turn check-raises at deep SPR are overwhelmingly Two Pair, Sets, or Straights',
         'Shove all-in immediately because Pocket Aces can never be folded',
         'Min-re-raise to find out if they have a set',
         'Call turn and river blindly because the board has no flush',
       ],
       answerIndex: 0,
-      feedback: 'At 100BB deep against a tight-passive opponent, a 3.5x turn check-raise on J-8-5-4 almost never contains bluffs — it screams 88, 55, 44, J8, or 76. Making the disciplined Baluga fold saves your stack.',
+      feedback: 'At 100BB deep against a tight-passive opponent, a 3.5x turn check-raise on J-8-5-4 almost never contains bluffs - it screams 88, 55, 44, J8, or 76. Making the disciplined Baluga fold saves your stack.',
     },
   },
 
@@ -1032,7 +1032,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     phaseNumber: 4,
     headline: 'Semi-Bluffing Draws: The Two-Ways-To-Win Beginner Superweapon',
     summary:
-      'Pure bluffs with zero equity are high-wire acts. Semi-bluffing — betting or raising with a strong draw — gives you TWO ways to win every pot and makes aggressive poker effortless.',
+      'Pure bluffs with zero equity are high-wire acts. Semi-bluffing - betting or raising with a strong draw - gives you TWO ways to win every pot and makes aggressive poker effortless.',
     durationMin: 6,
     sections: [
       {
@@ -1042,9 +1042,9 @@ export const PHASE_4_LESSONS = Object.freeze({
           'Unlike a pure bluff (where getting called means you are dead), a semi-bluff wins in TWO completely separate ways:',
         ],
         bullets: [
-          'Way 1 — Fold Equity RIGHT NOW: Your opponent folds better one-pair hands or Ace-high immediately, handing you the entire pot uncontested.',
-          `Way 2 — Draw Equity WHEN CALLED: Even when villain calls with Top Pair, your 9-out flush draw STILL wins ${FLUSH_FLOP_EQ} of the time by the river (an 8-out OESD wins ${OESD_FLOP_EQ}; a 15-out combo draw is a ${COMBO_FLOP_EQ} FAVORITE!).`,
-          'Bonus Benefit — Disguise & Balance: Betting your draws makes your value bets get paid off more often, AND builds a giant pot in advance for the times your flush or straight actually hits!',
+          'Way 1 - Fold Equity RIGHT NOW: Your opponent folds better one-pair hands or Ace-high immediately, handing you the entire pot uncontested.',
+          `Way 2 - Draw Equity WHEN CALLED: Even when villain calls with Top Pair, your 9-out flush draw STILL wins ${FLUSH_FLOP_EQ} of the time by the river (an 8-out OESD wins ${OESD_FLOP_EQ}; a 15-out combo draw is a ${COMBO_FLOP_EQ} FAVORITE!).`,
+          'Bonus Benefit - Disguise & Balance: Betting your draws makes your value bets get paid off more often, AND builds a giant pot in advance for the times your flush or straight actually hits!',
         ],
         cards: ['As', 'Qs', 'Ks', '7s', '4d'],
         mathBox: {
@@ -1057,11 +1057,11 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'Which Draws To Semi-Bluff vs. Just Call',
         paragraphs: [
           'Prioritize semi-bluffing draws that have LOW showdown value (you cannot win by checking) and HIGH upside (nut flush draws, OESDs, combo draws, and gutshots with two overcards).',
-          'Wait before check-raising weak draws like low gutshots (4 outs) against calling stations — semi-bluffs work best when your opponent is actually capable of folding!',
+          'Wait before check-raising weak draws like low gutshots (4 outs) against calling stations - semi-bluffs work best when your opponent is actually capable of folding!',
         ],
         bullets: [
           'Prime Flop Semi-Bluffs: Flush draws (especially Nut Flush Draws like A♠ 5♠), Open-Ended Straight Draws (J-T on Q-9-3), and Combo Draws (8♠ 7♠ on 9♠ 6♠ 2♦).',
-          'Prefer Calling Over Raising: Medium pair + weak draw (e.g., 8♠ 7♠ on 8♥ 6♠ 2♣) — you already have showdown value, so avoid getting blown off your equity by a 3-bet.',
+          'Prefer Calling Over Raising: Medium pair + weak draw (e.g., 8♠ 7♠ on 8♥ 6♠ 2♣) - you already have showdown value, so avoid getting blown off your equity by a 3-bet.',
         ],
       },
     ],
@@ -1077,7 +1077,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     beginnerTrap:
       'Blasting huge all-in semi-bluffs with a 4-out gutshot against a calling station who never folds top pair.',
     proTip:
-      'Whenever you flop an 8+ out draw with no made pair, default to betting or check-raising as a semi-bluff — it is the cleanest, lowest-stress form of aggression in poker.',
+      'Whenever you flop an 8+ out draw with no made pair, default to betting or check-raising as a semi-bluff - it is the cleanest, lowest-stress form of aggression in poker.',
     lingoSlugs: ['semi-bluff', 'fold-equity', 'outs', 'equity'],
     quickCheck: {
       prompt: 'Why is betting a 9-out Nut Flush Draw on the flop (semi-bluffing) usually superior to bluffing with 7♣ 2♦ (pure air)?',
@@ -1103,10 +1103,10 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'The 3-Part Smart Bluff Checklist',
         paragraphs: [
-          'Every time you consider running a bluff — especially on the turn or river — grade your hand against three objective filters. If your hand fails two of the three, click Check and wait for a better spot:',
+          'Every time you consider running a bluff - especially on the turn or river - grade your hand against three objective filters. If your hand fails two of the three, click Check and wait for a better spot:',
         ],
         bullets: [
-          '1. Zero Showdown Value (You Cannot Win By Checking): Bluff hands like missed 8-7 or Q-J high — NEVER turn a solid second pair (like 99) into a bluff when it can already win at showdown!',
+          '1. Zero Showdown Value (You Cannot Win By Checking): Bluff hands like missed 8-7 or Q-J high - NEVER turn a solid second pair (like 99) into a bluff when it can already win at showdown!',
           '2. Relevant Blockers (Blocking Villain’s Calling Hands): The single best river bluff card on a 3-spade river (K♠ 9♦ 6♠ 3♣ 2♠) is holding the A♠! Holding the A♠ makes it mathematically IMPOSSIBLE for villain to hold the Nut Flush, dramatically increasing folds.',
           '3. Credible Story (Your Range Actually Has The Monsters): Never try to represent a flush or straight that your preflop/flop actions already ruled out! If you checked back flop AND turn on a dry board, randomly overbetting a blank river rarely tells a believable story.',
         ],
@@ -1116,7 +1116,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'Unblocking Folds: The Pro Blocker Nuance',
         paragraphs: [
           'Great bluffers look at BOTH sides of blockers: you want to BLOCK hands that CALL you (like holding the A♠ on a spade river, or holding a Queen on a Q-high board) and UNBLOCK hands that FOLD to you!',
-          'Example: On a J♦ 9♦ 4♣ 2♠ 7♣ brick river, holding missed K♦ T♦ is actually a WORSE bluff than holding Q♠ T♠ — why? Because K♦ T♦ blocks villain’s missed diamond flush draws that would have FOLDED to your bet anyway! Holding non-diamond missed straight draws means villain holds MORE busted diamonds that snap-fold.',
+          'Example: On a J♦ 9♦ 4♣ 2♠ 7♣ brick river, holding missed K♦ T♦ is actually a WORSE bluff than holding Q♠ T♠ - why? Because K♦ T♦ blocks villain’s missed diamond flush draws that would have FOLDED to your bet anyway! Holding non-diamond missed straight draws means villain holds MORE busted diamonds that snap-fold.',
         ],
         bullets: [
           'Good River Bluff: Holding A♠ (blocks nut flush calls) when the flush completes.',
@@ -1143,12 +1143,12 @@ export const PHASE_4_LESSONS = Object.freeze({
       prompt: 'The river board completes a three-spade flush: K♠ 8♦ 5♠ 2♣ 4♠. You missed your hand and want to represent the flush with a river bluff. Which holding is the strongest blocker bluff candidate?',
       options: [
         'A♠ T♦ (holds the A♠ nut-flush blocker and has little showdown value vs pairs)',
-        'K♣ J♣ (already has Top Pair showdown value — should never turn into a bluff)',
+        'K♣ J♣ (already has Top Pair showdown value - should never turn into a bluff)',
         '7♣ 6♥ (blocks zero spades and zero Kings)',
         '9♥ 9♦ (medium pocket pair that beats missed draws)',
       ],
       answerIndex: 0,
-      feedback: 'A♠ T♦ blocks the Nut Flush (making it impossible for villain to hold the Ace-high spade flush) while having no made pair — making it a textbook blocker bluff when representing spades.',
+      feedback: 'A♠ T♦ blocks the Nut Flush (making it impossible for villain to hold the Ace-high spade flush) while having no made pair - making it a textbook blocker bluff when representing spades.',
     },
   },
 
@@ -1157,18 +1157,18 @@ export const PHASE_4_LESSONS = Object.freeze({
     phaseNumber: 4,
     headline: 'Good Bluff Targets: Never Bluff Calling Stations; Attack Capped Ranges',
     summary:
-      'Who you bluff matters even more than what cards you hold. Learn why bluffing a Calling Station is throwing chips into a furnace — and how to spot Capped Ranges that buckle under pressure.',
+      'Who you bluff matters even more than what cards you hold. Learn why bluffing a Calling Station is throwing chips into a furnace - and how to spot Capped Ranges that buckle under pressure.',
     durationMin: 5,
     sections: [
       {
         heading: 'Rule #1 Of Exploitative Poker: Never Bluff A Calling Station',
         paragraphs: [
           'A bluff ONLY profits when your opponent folds often enough. If you fire a 66% pot bluff, villain must fold more than ' + BE_TWO_THIRDS + ' of the time just for you to break even.',
-          'Against a recreational Calling Station who loves calling down with any pair ("I thought you had Ace-King!"), their folding frequency drops near 15%–20%. No matter how pretty your blockers or story are, bluffing a calling station burns chips!',
+          'Against a recreational Calling Station who loves calling down with any pair ("I thought you had Ace-King!"), their folding frequency drops near 15%-20%. No matter how pretty your blockers or story are, bluffing a calling station burns chips!',
         ],
         bullets: [
           'Against Calling Stations: Drop bluffs nearly to ZERO and relentlessly value-bet even Top Pair Weak Kicker and Second Pair.',
-          'Against Tight Nits & Over-Folders: Increase your bluffing and blind-stealing dramatically — they fold any time a scary turn/river arrives.',
+          'Against Tight Nits & Over-Folders: Increase your bluffing and blind-stealing dramatically - they fold any time a scary turn/river arrives.',
         ],
         mathBox: {
           formula: 'Bluff Profit Requires: Villain Fold % > Bet / (Pot + Bet)',
@@ -1179,8 +1179,8 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'Attacking Capped Ranges: Spotting When Villain Cannot Have The Nuts',
         paragraphs: [
-          'Even against solid players, your #1 bluff target is a "Capped Range" — a situation where your opponent’s previous passive actions (checking and calling) mathematically eliminate most monsters from their hand.',
-          'Classic Capped Range spot: You bet the flop on J♦ 8♣ 4♠, villain calls. Turn is 2♥, both players check (or villain checks twice after you checked back flop). River is the A♠! Because villain would have raised sets/two pair earlier and rarely checked an Ace twice, their range is heavily capped at weak Jx, 8x, and pocket pairs — a crisp 75%–100% pot bet prints folds!',
+          'Even against solid players, your #1 bluff target is a "Capped Range" - a situation where your opponent’s previous passive actions (checking and calling) mathematically eliminate most monsters from their hand.',
+          'Classic Capped Range spot: You bet the flop on J♦ 8♣ 4♠, villain calls. Turn is 2♥, both players check (or villain checks twice after you checked back flop). River is the A♠! Because villain would have raised sets/two pair earlier and rarely checked an Ace twice, their range is heavily capped at weak Jx, 8x, and pocket pairs - a crisp 75%-100% pot bet prints folds!',
         ],
         bullets: [
           'Signs Of A Capped Range: Villain flat-called preflop (no AA/KK/QQ/AK), checked twice on a wet board (no sets/two pair), or checked back a scare card.',
@@ -1189,7 +1189,7 @@ export const PHASE_4_LESSONS = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Never bluff Calling Stations — if an opponent hates folding pairs, switch 100% to relentless value betting.',
+      'Never bluff Calling Stations - if an opponent hates folding pairs, switch 100% to relentless value betting.',
       'Target Tight Nits and Capped Ranges (opponents whose passive actions rule out monsters like sets, two pairs, and top overpairs).',
       `Always compare villain’s realistic fold frequency against your bluff break-even price (${BE_THIRD} for 1/3 pot, ${BE_TWO_THIRDS} for 2/3 pot, ${BE_FULL_POT} for full pot).`,
     ],
@@ -1205,7 +1205,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You hold missed 9♠ 8♠ on the river against an opponent who has called down three streets with weak second pair twice in the last 20 minutes. The river is a brick. What is the best play?',
       options: [
-        'Check and give up — never bluff a proven calling station whose fold frequency is far below break-even',
+        'Check and give up - never bluff a proven calling station whose fold frequency is far below break-even',
         'Overbet 150% pot to finally force them to fold',
         'Bet 33% pot as a small river bluff',
         'Min-bet to represent a set',
@@ -1220,7 +1220,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     phaseNumber: 4,
     headline: 'Reading Turn Cards: Scare Cards (Overcards/Draws) vs. Bricks',
     summary:
-      'The turn card is the pivot point of every hand. Learn how to classify every turn instantly as a Brick, a High Overcard, a Draw-Completing Card, or a Board-Pairing Card — and adjust your second barrel.',
+      'The turn card is the pivot point of every hand. Learn how to classify every turn instantly as a Brick, a High Overcard, a Draw-Completing Card, or a Board-Pairing Card - and adjust your second barrel.',
     durationMin: 6,
     sections: [
       {
@@ -1229,10 +1229,10 @@ export const PHASE_4_LESSONS = Object.freeze({
           'The flop only tells half the story. When the 4th community card peels off, equities can freeze in place or flip completely upside down. Sort every turn into one of four categories:',
         ],
         bullets: [
-          '1. Bricks (Total Blanks — e.g., 2♣ on K♠ 9♦ 5♥): Nothing changed! Hands that were ahead on the flop stay ahead; keep firing your value barrels and strong semi-bluffs cleanly.',
-          '2. High Overcards (A, K, Q hitting a lower flop — e.g., A♦ on J♣ 8♠ 4♦): Great SECOND-BARREL cards for the preflop raiser! The Ace/King smashes YOUR raising range far more than the Big Blind’s calling range, putting enormous pressure on villain’s flopped Jacks and Eights.',
-          '3. Draw-Completing Scare Cards (3rd flush card or 4-straight card — e.g., 9♥ on Q♥ 8♥ 6♣): Danger alert! Slow down with bare one-pair hands (pot control / check back), because villain’s calling range is heavily loaded with flush and straight draws that just arrived.',
-          '4. Board-Pairing Cards (e.g., 8♦ on Q♠ 8♣ 3♥): Top card pairing favors the preflop raiser slightly; middle/bottom card pairing favors the Big Blind caller (more trips combos!) — tighten up bluffs and respect check-raises.',
+          '1. Bricks (Total Blanks - e.g., 2♣ on K♠ 9♦ 5♥): Nothing changed! Hands that were ahead on the flop stay ahead; keep firing your value barrels and strong semi-bluffs cleanly.',
+          '2. High Overcards (A, K, Q hitting a lower flop - e.g., A♦ on J♣ 8♠ 4♦): Great SECOND-BARREL cards for the preflop raiser! The Ace/King smashes YOUR raising range far more than the Big Blind’s calling range, putting enormous pressure on villain’s flopped Jacks and Eights.',
+          '3. Draw-Completing Scare Cards (3rd flush card or 4-straight card - e.g., 9♥ on Q♥ 8♥ 6♣): Danger alert! Slow down with bare one-pair hands (pot control / check back), because villain’s calling range is heavily loaded with flush and straight draws that just arrived.',
+          '4. Board-Pairing Cards (e.g., 8♦ on Q♠ 8♣ 3♥): Top card pairing favors the preflop raiser slightly; middle/bottom card pairing favors the Big Blind caller (more trips combos!) - tighten up bluffs and respect check-raises.',
         ],
         cards: ['Jc', '8s', '4d', 'Ad'],
       },
@@ -1240,11 +1240,11 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'Planning Your Turn Double-Barrel Before Betting The Flop',
         paragraphs: [
           'Winning players do not wait until the turn hits to improvise. When you C-bet a semi-bluff on the flop (like Q♠ T♠ on J♣ 8♦ 4♠), immediately note your favorite turn cards: "Any Ace, King, Queen, 9, or spade is a green light to fire a 2/3-pot turn barrel; a brick 2♥ slows me down."',
-          'Also note turn sizing: turn bets are typically LARGER than dry-board flop bets (66%–80% pot, or even overbets when you hold a massive nut advantage on an Ace overcard) because only 1 card remains and you want to charge draws heavily.',
+          'Also note turn sizing: turn bets are typically LARGER than dry-board flop bets (66%-80% pot, or even overbets when you hold a massive nut advantage on an Ace overcard) because only 1 card remains and you want to charge draws heavily.',
         ],
         bullets: [
           'Green-Light Turn Barrels (As Aggressor): High overcards (A/K/Q) that hit your range, or cards that give your hand fresh equity (turned flush/straight draw).',
-          'Yellow/Red-Light Turn Cards: Flush-completing or straight-completing cards when you only hold bare one pair — check back for pot control!',
+          'Yellow/Red-Light Turn Cards: Flush-completing or straight-completing cards when you only hold bare one pair - check back for pot control!',
         ],
       },
     ],
@@ -1258,20 +1258,20 @@ export const PHASE_4_LESSONS = Object.freeze({
       truth: 'If your opponent called your flop bet on a two-tone board, their calling range holds far more flushes than a random hand. Firing big into a completed flush with bare top pair pays off their monsters and folds out only worse hands.',
     },
     beginnerTrap:
-      'Auto-checking every turn after a flop C-bet when an Ace or King peels off — wasting the single best range-advantage barrel card in Texas Hold’em.',
+      'Auto-checking every turn after a flop C-bet when an Ace or King peels off - wasting the single best range-advantage barrel card in Texas Hold’em.',
     proTip:
       'On low flops like 9-7-3, an A, K, or Q turn is your best friend as the preflop raiser; a 6, 8, T, or third flush card is your opponent’s best friend.',
     lingoSlugs: ['barrel', 'board-texture', 'range-advantage', 'wet-board'],
     quickCheck: {
       prompt: 'You open K♠ Q♦ on the Button, Big Blind calls, and you C-bet a J♣ 8♦ 4♣ flop (getting called). The turn brings the A♠ (giving you a gutshot + huge range advantage). Which statement is most accurate?',
       options: [
-        'The A♠ is a prime scare-card double-barrel turn for the Button — it smashes your preflop raising range and pressures BB’s Jx and 8x pairs heavily',
+        'The A♠ is a prime scare-card double-barrel turn for the Button - it smashes your preflop raising range and pressures BB’s Jx and 8x pairs heavily',
         'The A♠ is a total brick that changes nothing about either range',
         'You should open-fold because the Big Blind always holds Pocket Aces',
         'You should check back because high overcards hurt the preflop raiser',
       ],
       answerIndex: 0,
-      feedback: 'The A♠ hits the Button’s raising range much harder than the Big Blind’s calling range, downgrades BB’s Jacks and Eights, AND gives your KQ a gutshot to the nut straight — making a 66%–75% turn barrel powerful.',
+      feedback: 'The A♠ hits the Button’s raising range much harder than the Big Blind’s calling range, downgrades BB’s Jacks and Eights, AND gives your KQ a gutshot to the nut straight - making a 66%-75% turn barrel powerful.',
     },
   },
 
@@ -1280,19 +1280,19 @@ export const PHASE_4_LESSONS = Object.freeze({
     phaseNumber: 4,
     headline: 'River Fundamentals: Polarized Sizing & Disciplined Bluff-Catching',
     summary:
-      'The river is the only street with zero cards left to come — equity is frozen at 0% or 100%. Master Polarized river betting, overbets, and calm mathematical bluff-catching.',
+      'The river is the only street with zero cards left to come - equity is frozen at 0% or 100%. Master Polarized river betting, overbets, and calm mathematical bluff-catching.',
     durationMin: 6,
     sections: [
       {
         heading: 'Why River Betting Ranges Become Polarized',
         paragraphs: [
           'On the flop and turn, draws still have equity and medium pairs need protection. On the RIVER, every hand is finished forever: either you have the best hand (100% equity) or you lose (0% equity).',
-          'Because medium hands want to check and reach showdown cheaply, strong river betting ranges naturally split into two opposite poles — a Polarized Range: strong VALUE hands at the top + carefully chosen BLUFFS at the bottom.',
+          'Because medium hands want to check and reach showdown cheaply, strong river betting ranges naturally split into two opposite poles - a Polarized Range: strong VALUE hands at the top + carefully chosen BLUFFS at the bottom.',
         ],
         bullets: [
           `Sizing Sets The Bluff Ratio: On a half-pot river bet, a balanced polarized range contains ${BLUFF_SHARE_HALF} bluffs (3 value : 1 bluff). On a full-pot bet, it contains ${BLUFF_SHARE_POT} bluffs (2 value : 1 bluff). On a 150% overbet, up to ${BLUFF_SHARE_OVERBET} bluffs!`,
-          'When To Overbet The River (125%–150% Pot): When YOUR range is uncapped (you hold nut flushes, straights, sets) and VILLAIN’S range is capped at one pair — big sizing extracts massive value from stubborn callers AND forces tough folds when bluffing.',
-          'When To Bet Small On The River (33%–50% Pot): Thin value bets (Lesson 4.3.3) or block-bets out of position when you want weak pairs to call.',
+          'When To Overbet The River (125%-150% Pot): When YOUR range is uncapped (you hold nut flushes, straights, sets) and VILLAIN’S range is capped at one pair - big sizing extracts massive value from stubborn callers AND forces tough folds when bluffing.',
+          'When To Bet Small On The River (33%-50% Pot): Thin value bets (Lesson 4.3.3) or block-bets out of position when you want weak pairs to call.',
         ],
         mathBox: {
           formula: 'Bluff-Catcher Required Win Rate = Bet / (Pot + 2 × Bet)',
@@ -1335,7 +1335,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         `At least ${REQ_EQ_THIRD} of the time (1 in 5)`,
       ],
       answerIndex: 0,
-      feedback: `Facing a full-pot bet (risking 1 pot to win 2 pots in the middle, total final pot = 3), you need 1 / 3 = ${REQ_EQ_FULL_POT} wins — meaning your opponent must be bluffing more than one-third of the time.`,
+      feedback: `Facing a full-pot bet (risking 1 pot to win 2 pots in the middle, total final pot = 3), you need 1 / 3 = ${REQ_EQ_FULL_POT} wins - meaning your opponent must be bluffing more than one-third of the time.`,
     },
   },
 });

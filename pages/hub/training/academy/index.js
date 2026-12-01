@@ -1,5 +1,5 @@
 /**
- * ZERO-TO-HERO POKER ACADEMY — COMMAND CENTER
+ * ZERO-TO-HERO POKER ACADEMY - COMMAND CENTER
  * ═══════════════════════════════════════════════════════════════════════════
  * Route: /hub/training/academy
  *
@@ -11,7 +11,7 @@
  *   - 60-Second Diagnostic Placement Check + 4 Goal Tracks
  *   - 2-Minute Adaptive Spaced-Repetition Mistake Vault Warm-Up
  *   - Server-Graded Boss Exams & Verifiable Graduation Certificate
- *   - Zero XP — Diamonds-only server milestones via award_diamonds_v2
+ *   - Zero XP - Diamonds-only server milestones via award_diamonds_v2
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -161,7 +161,7 @@ export default function PokerAcademyCommandCenter() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="Zero-To-Hero Poker Academy — Learn How To Play Poker In 30 Days"
+        title="Zero-To-Hero Poker Academy - Learn How To Play Poker In 30 Days"
         description="Free 30-Day Interactive Learn-To-Play Poker Course Inside Smarter.Poker Training Games: Hand Rankings, Mechanics, 100+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop & Postflop Strategy, And Guided Felt Lab Practice."
         canonical="/hub/training/academy"
         jsonLd={ACADEMY_COURSE_SCHEMA}
@@ -265,9 +265,9 @@ export default function PokerAcademyCommandCenter() {
                   Zero-To-Hero Poker Academy
                 </h1>
                 <p style={{ margin: '0 0 14px', fontSize: 14.5, lineHeight: 1.6, color: '#CBD5E1', maxWidth: 660 }}>
-                  Built for players who have never played a single hand of poker. Master the rules, hand rankings,
-                  100+ lingo terms, live casino &amp; home-game etiquette, poker math, preflop &amp; postflop strategy,
-                  and exploitative winning play across 5 phases, 20 courses, and 100 interactive lessons.
+                  Built For Players Who Have Never Played A Single Hand Of Poker. Master The Rules, Hand Rankings,
+                  100+ Lingo Terms, Live Casino &amp; Home-Game Etiquette, Poker Math, Preflop &amp; Postflop Strategy,
+                  And Exploitative Winning Play Across 5 Phases, 20 Courses, And 100 Interactive Lessons.
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -379,11 +379,11 @@ export default function PokerAcademyCommandCenter() {
 
                 {!authUser?.id && !loading && (
                   <p style={{ margin: 0, fontSize: 12, color: '#94A3B8' }}>
-                    Phase 1 Lessons 1–2 are open to preview right now.{' '}
+                    Phase 1 Lessons 1-2 Are Open To Preview Right Now.{' '}
                     <Link href="/auth/login?redirect=/hub/training/academy" style={{ color: '#00D4FF', fontWeight: 700 }}>
-                      Sign in
+                      Sign In
                     </Link>{' '}
-                    to save progress, take graded Boss Exams, and earn up to 300 Diamonds.
+                    To Save Progress, Take Graded Boss Exams, And Earn Up To 300 Diamonds.
                   </p>
                 )}
               </div>
@@ -454,7 +454,7 @@ export default function PokerAcademyCommandCenter() {
                 5-Phase Roadmap (20 Courses · 100 Lessons)
               </h2>
               <span style={{ fontSize: 12.5, color: '#94A3B8' }}>
-                Pass each Phase Boss Exam (≥85%) to unlock the next phase &amp; earn lifetime Diamonds
+                Pass Each Phase Boss Exam (≥85%) To Unlock The Next Phase &amp; Earn Lifetime Diamonds
               </span>
             </div>
 
@@ -606,7 +606,7 @@ export default function PokerAcademyCommandCenter() {
                     >
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, color: selectedPhase.color, fontWeight: 800, marginBottom: 4 }}>
-                          <span>COURSE {course.number} · DAY {course.days.join('–')}</span>
+                          <span>COURSE {course.number} · DAY {course.days.join('-')}</span>
                           <span>~{course.estMinutes} Min</span>
                         </div>
                         <h4 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
@@ -786,8 +786,8 @@ export default function PokerAcademyCommandCenter() {
                 </div>
                 <h2 style={{ margin: '6px 0 6px', fontSize: 18, fontWeight: 800 }}>{CAPSTONE_EXAM.title}</h2>
                 <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-                  Pass 25 comprehensive server-graded questions spanning all 5 Phases (≥85%) to earn your
-                  verifiable Graduate Certificate, permanent badge, and <strong>{CAPSTONE_EXAM.rewardDiamonds} Diamonds</strong>.
+                  Pass 25 Comprehensive Server-Graded Questions Spanning All 5 Phases (≥85%) To Earn Your
+                  Verifiable Graduate Certificate, Permanent Badge, And <strong>{CAPSTONE_EXAM.rewardDiamonds} Diamonds</strong>.
                 </p>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>

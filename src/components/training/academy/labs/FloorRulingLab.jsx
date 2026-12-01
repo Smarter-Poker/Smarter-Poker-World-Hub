@@ -18,7 +18,7 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 
 /**
- * FloorRulingLab — Lab 5: TDA Casino Floor Director & Angle-Shoot Ruling Simulator
+ * FloorRulingLab - Lab 5: TDA Casino Floor Director & Angle-Shoot Ruling Simulator
  * 12 authentic live-casino & home-game disputes covering One-Chip Rule, String Bet,
  * Verbal Is Binding, Acting Out of Turn, Unprotected Cards Touched the Muck,
  * Showdown Order, Cards Speak, Show One Show All, Hidden Big Chips, Angle-Shoot
@@ -34,7 +34,7 @@ const RULINGS = [
         incident:
             'Seat 2 bets $15 on the flop. Seat 4 says NOTHING and tosses a single $100 black chip silently across the betting line.',
         options: [
-            'Call of $15 — dealer returns $85 in change',
+            'Call of $15 - dealer returns $85 in change',
             'Raise to $100 automatically because a $100 chip entered the pot',
             'Minimum raise to $30 with $70 change returned',
             'Seat 4 is forced to fold because they did not announce an amount',
@@ -72,7 +72,7 @@ const RULINGS = [
         incident:
             'Facing a $20 bet, Seat 3 clearly says "Raise!" and then drops a single $100 black chip onto the felt without stating a smaller number.',
         options: [
-            'Raise to $100 — saying "Raise" overrides the silent one-chip call rule',
+            'Raise to $100 - saying "Raise" overrides the silent one-chip call rule',
             'Still just a $20 call because only one chip crossed the line',
             'Seat 3 may choose any raise size from $40 to $100 after seeing Seat 4 react',
             'Seat 3 must forfeit the $100 chip as a dead penalty',
@@ -100,7 +100,7 @@ const RULINGS = [
         rationale:
             'Under TDA Rule 53, substantial action out of turn is BINDING if action to that player does not change (checks/folds do not change action). If Seat 3 had bet or raised instead, Seat 5\'s options would reopen.',
         etiquette:
-            'Always verify the action has reached your seat before touching chips or speaking — acting early leaks information and locks you in.',
+            'Always verify the action has reached your seat before touching chips or speaking - acting early leaks information and locks you in.',
     },
     {
         id: 'unprotected-muck',
@@ -110,7 +110,7 @@ const RULINGS = [
         incident:
             'Seat 1 sets Pocket Aces face-down near the betting line with no chip protector. Thinking Seat 1 folded, the dealer sweeps them into the muck pile where they mix indistinguishably with folded cards.',
         options: [
-            'The hand is DEAD — players are solely responsible for protecting their cards',
+            'The hand is DEAD - players are solely responsible for protecting their cards',
             'The floor digs through the muck and returns any two Aces found',
             'Seat 1 receives a full refund of all chips put into the pot',
             'The dealer deals Seat 1 two fresh replacement cards from the remaining deck',
@@ -129,7 +129,7 @@ const RULINGS = [
         incident:
             'On the river, Seat 7 (Button) bets $60 and Seat 2 (Big Blind) calls. Both players stare at each other waiting for the other to table their cards first.',
         options: [
-            'Seat 7 must show first — the last aggressor on the final betting street shows first',
+            'Seat 7 must show first - the last aggressor on the final betting street shows first',
             'Seat 2 must show first because Big Blind is first left of the Button',
             'Both players flip one card at a time simultaneously',
             'The player with the larger remaining chip stack always shows first',
@@ -138,7 +138,7 @@ const RULINGS = [
         rationale:
             'The player who made the LAST aggressive action (bet or raise) on the final betting street (the river) must show first. Only when the river checks through completely does action revert to first active seat left of the Button.',
         etiquette:
-            'If you made the river bet and got called, table both cards promptly face-up — stalling slows the entire table down.',
+            'If you made the river bet and got called, table both cards promptly face-up - stalling slows the entire table down.',
     },
     {
         id: 'cards-speak',
@@ -146,16 +146,16 @@ const RULINGS = [
         venue: '$1/$2 Live Cash Game',
         title: '"Cards Speak" vs Misread Hand',
         incident:
-            'Board: 9♥ 8♥ 5♣ 2♥ K♦. At showdown, Seat 2 tables 7♥ 6♥ face-up and sighs "Just a missed draw, seven high." Seat 4 tables A♣ K♣ (Pair of Kings) and reaches for the pot — before the dealer spots Seat 2\'s Straight!',
+            'Board: 9♥ 8♥ 5♣ 2♥ K♦. At showdown, Seat 2 tables 7♥ 6♥ face-up and sighs "Just a missed draw, seven high." Seat 4 tables A♣ K♣ (Pair of Kings) and reaches for the pot - before the dealer spots Seat 2\'s Straight!',
         options: [
-            'Seat 2 wins the pot — tabled cards speak for themselves regardless of misdeclaration',
+            'Seat 2 wins the pot - tabled cards speak for themselves regardless of misdeclaration',
             'Seat 4 wins because Seat 2 verbally declared "seven high"',
             'The pot is split because both players misread the board',
             'The dealer forfeits the pot to the house because Seat 2 misspoke',
         ],
         answerIndex: 0,
         rationale:
-            'Once a hand is properly tabled face-up on the felt, "Cards Speak" — the dealer and floor MUST award the pot to the actual best 5-card hand, even if the player misread their own hand.',
+            'Once a hand is properly tabled face-up on the felt, "Cards Speak" - the dealer and floor MUST award the pot to the actual best 5-card hand, even if the player misread their own hand.',
         etiquette:
             'Never muck your cards face-down at showdown if there is any doubt! Table both cards face-up and let the dealer read them.',
     },
@@ -167,7 +167,7 @@ const RULINGS = [
         incident:
             'Everyone folds to Seat 8\'s turn bet. Before sliding their cards to the muck, Seat 8 flashes the A♠ privately ONLY to their friend sitting in Seat 9.',
         options: [
-            'The entire table is entitled to see the exposed card(s) — dealer turns them over for all',
+            'The entire table is entitled to see the exposed card(s) - dealer turns them over for all',
             'Allowed as long as Seat 8 already won the pot',
             'Seat 8 forfeits the pot to the last player who folded',
             'Only players sitting to the left of Seat 8 may inspect the card',
@@ -186,8 +186,8 @@ const RULINGS = [
         incident:
             'Seat 5 stacks two purple $500 chips hidden directly behind tall stacks of $25 green chips. Seat 1 shoves thinking Seat 5 is short-stacked, only for Seat 5 to snap-call and pull out the hidden $1,000.',
         options: [
-            'Rule violation — highest denomination chips MUST remain clearly visible in front or on top',
-            'Legal strategy — opponents should ask for an exact count every hand',
+            'Rule violation - highest denomination chips MUST remain clearly visible in front or on top',
+            'Legal strategy - opponents should ask for an exact count every hand',
             'Hidden chips are confiscated by the tournament director',
             'Only cash games require big chips to stay visible; tournaments allow hiding them',
         ],
@@ -205,7 +205,7 @@ const RULINGS = [
         incident:
             'Heads-up on the river, Seat 4 thrusts a tall handful of $25 chips over the betting line, pauses to watch if Seat 6 flinches toward their cards, then pulls them back saying "Haha, just checking."',
         options: [
-            'Floor warning and possible binding bet ruling — deliberate forward-motion fakes are illegal angle shoots',
+            'Floor warning and possible binding bet ruling - deliberate forward-motion fakes are illegal angle shoots',
             'Clever live-poker gamesmanship that is completely encouraged',
             'Automatic split pot whenever a player hesitates',
             'Seat 6 must show their cards first to prove they were not folding',
@@ -222,16 +222,16 @@ const RULINGS = [
         venue: 'Private $1/$2 Home Game',
         title: 'Predatory Uncapped Home-Game Rake',
         incident:
-            'You arrive at an unfamiliar $1/$2 private game and notice the host takes 10% out of EVERY pot with NO CAP — pulling $35 out of a single $350 all-in pot!',
+            'You arrive at an unfamiliar $1/$2 private game and notice the host takes 10% out of EVERY pot with NO CAP - pulling $35 out of a single $350 all-in pot!',
         options: [
-            'Politely decline and leave — uncapped 10% rake makes the game mathematically unbeatable',
+            'Politely decline and leave - uncapped 10% rake makes the game mathematically unbeatable',
             'Stay and play tighter; 10% uncapped is standard in casinos',
             'Ask the host to deal faster so you can play more hands per hour',
             'Limp every pot so the rake stays smaller',
         ],
         answerIndex: 0,
         rationale:
-            'Standard regulated casinos cap rake around $5–$7 per hand. An uncapped 10% rake pulls hundreds of dollars off the table every hour, draining every player\'s stack faster than even a world-class pro can overcome.',
+            'Standard regulated casinos cap rake around $5-$7 per hand. An uncapped 10% rake pulls hundreds of dollars off the table every hour, draining every player\'s stack faster than even a world-class pro can overcome.',
         etiquette:
             'Always ask the rake structure (percentage AND cap) before buying chips at any unfamiliar game.',
     },
@@ -243,7 +243,7 @@ const RULINGS = [
         incident:
             'Facing a massive river all-in, Seat 2 peels their cards up to show their friend standing on the rail behind them and whispers, "Should I call with Top Pair?"',
         options: [
-            'Violation of "One Player to a Hand" — railbirds may NEVER advise or view live cards during a hand',
+            'Violation of "One Player to a Hand" - railbirds may NEVER advise or view live cards during a hand',
             'Permitted as long as the friend is not seated at the same table',
             'Permitted once per hour as a "table timeout"',
             'Allowed only when facing an all-in bet on the river',
@@ -581,7 +581,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                     <div>
                         <h3 className="fr-title">Floor Director &amp; Angle-Shoot Simulator</h3>
                         <p className="fr-subtitle">
-                            Make the official TDA / casino ruling and protect yourself from table angles.
+                            Make The Official TDA / Casino Ruling And Protect Yourself From Table Angles.
                         </p>
                     </div>
                 </div>
@@ -617,10 +617,10 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
             <div className="fr-progress-wrap">
                 <div className="fr-progress-meta">
                     <span>
-                        Dispute {(index % RULINGS.length) + 1} of {RULINGS.length}
+                        Dispute {(index % RULINGS.length) + 1} Of {RULINGS.length}
                     </span>
                     <span>
-                        Goal: {Math.min(answered, COMPLETE_TARGET)}/{COMPLETE_TARGET} official rulings
+                        Goal: {Math.min(answered, COMPLETE_TARGET)}/{COMPLETE_TARGET} Official Rulings
                     </span>
                 </div>
                 <div className="fr-progress-track">
@@ -634,7 +634,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
             {completedBanner && (
                 <div className="fr-complete-banner" role="status">
                     <Award size={18} />
-                    Floor Certification Earned! Complete all {RULINGS.length} disputes to cover every major casino rule.
+                    Floor Certification Earned! Complete All {RULINGS.length} Disputes To Cover Every Major Casino Rule.
                 </div>
             )}
 
@@ -660,7 +660,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                     letterSpacing: '0.05em',
                 }}
             >
-                You are the Floor Director — What is the official ruling?
+                You Are The Floor Director - What Is The Official Ruling?
             </div>
 
             <div className="fr-options" role="group" aria-label="Floor ruling options">

@@ -77,7 +77,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: 'jarvis', text: 'Connection hiccup — try asking again in a moment.' },
+        { role: 'jarvis', text: 'Connection hiccup - try asking again in a moment.' },
       ]);
     } finally {
       setLoading(false);
@@ -117,7 +117,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
           <Bot size={18} color="#00D4FF" aria-hidden="true" />
           <span>
             <strong style={{ fontSize: 14, display: 'block' }}>
-              Ask Jarvis — Explain Like I&apos;m Brand New
+              Ask Jarvis - Explain Like I&apos;M Brand New
             </strong>
             <span style={{ fontSize: 12, color: '#94A3B8' }}>
               Phase {phaseNumber} Zero-Jargon Tutor{lessonTitle ? ` · ${lessonTitle}` : ''}

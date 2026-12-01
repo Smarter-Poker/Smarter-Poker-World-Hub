@@ -1,5 +1,5 @@
 /**
- * ZERO-TO-HERO POKER ACADEMY — PUBLIC CERTIFICATE VERIFICATION PAGE
+ * ZERO-TO-HERO POKER ACADEMY - PUBLIC CERTIFICATE VERIFICATION PAGE
  * ═══════════════════════════════════════════════════════════════════════════
  * Route: /hub/training/academy/verify/[code]
  *
@@ -56,7 +56,7 @@ export default function VerifyAcademyCertificatePage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title={`Verify Certificate ${code || ''} — Smarter.Poker Zero-To-Hero Academy`}
+        title={`Verify Certificate ${code || ''} - Smarter.Poker Zero-To-Hero Academy`}
         description="Official Verification Page For Smarter.Poker Zero-To-Hero Poker Academy Graduate Certificates."
         canonical={`/hub/training/academy/verify/${code || ''}`}
       />
@@ -74,7 +74,7 @@ export default function VerifyAcademyCertificatePage() {
           {loading && (
             <div style={{ padding: 36, textAlign: 'center', color: '#94A3B8' }}>
               <Loader2 size={24} aria-hidden="true" />
-              <p>Verifying certificate {code}...</p>
+              <p>Verifying Certificate {code}...</p>
             </div>
           )}
 

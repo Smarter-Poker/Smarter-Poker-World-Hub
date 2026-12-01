@@ -45,7 +45,7 @@ const SEAT_CONFIGS = [
     targetLabel: '~22%',
     accent: '#FB923C',
     summary:
-      'One seat closer to the Button. You can add all suited Aces, suited K9s/Q9s/J9s, connected suited cards like T9s–65s, and offsuit broadways like KTo/QTo/JTo.',
+      'One seat closer to the Button. You can add all suited Aces, suited K9s/Q9s/J9s, connected suited cards like T9s-65s, and offsuit broadways like KTo/QTo/JTo.',
     hands: new Set([
       'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55', '44',
       'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
@@ -92,7 +92,7 @@ const SEAT_CONFIGS = [
     targetLabel: '~43%',
     accent: '#4ADE80',
     summary:
-      'Guaranteed postflop position against the blinds. Your range widens dramatically to capture dead money with suited hands, connected offsuit cards, and weaker Aces like A5o — while still folding dominated offsuit trash like K8o, Q7o, and 84o.',
+      'Guaranteed postflop position against the blinds. Your range widens dramatically to capture dead money with suited hands, connected offsuit cards, and weaker Aces like A5o - while still folding dominated offsuit trash like K8o, Q7o, and 84o.',
     hands: new Set([
       'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55', '44', '33', '22',
       'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
@@ -207,14 +207,14 @@ function describeHand(code, seatConfig) {
   if (type === 'pair') {
     if (r1Idx <= 4) {
       playability = 'Monster made hand preflop with top-pair or overpair dominance on most flops.';
-      dominanceNote = 'Low reverse implied odds — you dominate smaller pairs and single-pair hands.';
+      dominanceNote = 'Low reverse implied odds - you dominate smaller pairs and single-pair hands.';
     } else {
       playability = 'Classic set-mining pocket pair. Flops a concealed three-of-a-kind about 1 in 8.5 times.';
       dominanceNote = 'Play cautiously if you miss your set; avoid paying off three streets with an underpair.';
     }
   } else if (type === 'suited') {
     if (r1 === 'A') {
-      playability = 'Nut flush potential plus top-pair value. Suited wheel Aces (A5s–A2s) also make disguised straights.';
+      playability = 'Nut flush potential plus top-pair value. Suited wheel Aces (A5s-A2s) also make disguised straights.';
       dominanceNote =
         r2Idx <= 4
           ? 'Strong kicker reduces domination risk even against tight ranges.'
@@ -241,7 +241,7 @@ function describeHand(code, seatConfig) {
           ? 'Dominates AQ, AJ, KQ, and every weaker Ace or King.'
           : 'Strong open everywhere, but tighten up when facing early-position 3-bets (AK/AQ domination).';
     } else if (r1 === 'A' && r2Idx >= 5) {
-      playability = 'Offsuit weak Ace — zero flush potential and vulnerable kicker.';
+      playability = 'Offsuit weak Ace - zero flush potential and vulnerable kicker.';
       dominanceNote =
         'High Reverse Implied Odds! Hitting an Ace often loses big pots to AK, AQ, AJ, AT, or A9.';
     } else if (r1Idx <= 3 && r2Idx >= 5) {
@@ -253,7 +253,7 @@ function describeHand(code, seatConfig) {
       dominanceNote = 'Without flush equity, realization drops steeply out of position.';
     } else {
       playability = 'Disconnected offsuit trash with poor equity realization and almost no nutted potential.';
-      dominanceNote = 'Instant disciplined fold from every seat — saving chips preflop is pure profit.';
+      dominanceNote = 'Instant disciplined fold from every seat - saving chips preflop is pure profit.';
     }
   }
 
@@ -281,7 +281,7 @@ const QUIZ_HANDS = [
       { rank: 'K', suit: 'd' },
       { rank: 'Q', suit: 'c' },
     ],
-    context: '6-Max Cash · Folded to you — overall starting hand tier?',
+    context: '6-Max Cash · Folded to you - overall starting hand tier?',
     correct: 'open',
     dominatedBy: ['AK', 'AQ', 'KK', 'QQ'],
     headline: 'Strong Broadway Open (Watch Out vs 3-Bets)',
@@ -295,10 +295,10 @@ const QUIZ_HANDS = [
       { rank: 'A', suit: 's' },
       { rank: '5', suit: 'd' },
     ],
-    context: '6-Max Cash · Folded to you — where does A5o belong?',
+    context: '6-Max Cash · Folded to you - where does A5o belong?',
     correct: 'late',
     dominatedBy: ['AK', 'AQ', 'AJ', 'AT', 'A9', 'A8', 'A7', 'A6'],
-    headline: 'Late Position Steal Only — Early-Seat Domination Trap',
+    headline: 'Late Position Steal Only - Early-Seat Domination Trap',
     explanation:
       'Without the suitedness of A5s, A5o is a Reverse Implied Odds trap from UTG/HJ/CO: when an Ace hits the flop, stronger Aces win a big pot while worse hands fold. Reserve A5o strictly for Button blind steals.',
   },
@@ -309,10 +309,10 @@ const QUIZ_HANDS = [
       { rank: 'J', suit: 'h' },
       { rank: 'T', suit: 'h' },
     ],
-    context: '6-Max Cash · Folded to you — how playable is JTs?',
+    context: '6-Max Cash · Folded to you - how playable is JTs?',
     correct: 'open',
     dominatedBy: ['Rarely dominated when making straights & flushes'],
-    headline: 'Premier Suited Connector — Open From All Seats',
+    headline: 'Premier Suited Connector - Open From All Seats',
     explanation:
       'JTs is the king of suited connectors. It flops massive straight draws, flush draws, and combo draws with high equity realization and very low Reverse Implied Odds compared to offsuit face-rag hands.',
   },
@@ -323,10 +323,10 @@ const QUIZ_HANDS = [
       { rank: 'Q', suit: 's' },
       { rank: '7', suit: 'c' },
     ],
-    context: '6-Max Cash · Folded to you — open, late-only, or fold?',
+    context: '6-Max Cash · Folded to you - open, late-only, or fold?',
     correct: 'fold',
     dominatedBy: ['AQ', 'KQ', 'QJ', 'QT', 'Q9', 'Q8'],
-    headline: 'Textbook Dominated Trap — Pure Fold',
+    headline: 'Textbook Dominated Trap - Pure Fold',
     explanation:
       'Beginners see a shiny Queen and call or open, then bleed stacks when a Queen flops against KQ, AQ, or QJ. Offsuit Q7o has no flush draw, almost no straight connectivity, and terrible Reverse Implied Odds.',
   },
@@ -337,9 +337,9 @@ const QUIZ_HANDS = [
       { rank: '7', suit: 's' },
       { rank: '7', suit: 'd' },
     ],
-    context: '6-Max Cash · Folded to you — classify pocket sevens.',
+    context: '6-Max Cash · Folded to you - classify pocket sevens.',
     correct: 'open',
-    dominatedBy: ['Overpairs (88–AA) if you miss your set'],
+    dominatedBy: ['Overpairs (88-AA) if you miss your set'],
     headline: 'Reliable Open & Set-Mining Powerhouse',
     explanation:
       'Pocket 77 opens profitably from UTG through the Button. You start with a made pair and can win massive pots with high Implied Odds whenever you flop a disguised set of sevens against an opponent’s top pair.',
@@ -351,10 +351,10 @@ const QUIZ_HANDS = [
       { rank: 'A', suit: 'h' },
       { rank: 'K', suit: 'h' },
     ],
-    context: '6-Max Cash · Folded to you — classify Big Slick suited.',
+    context: '6-Max Cash · Folded to you - classify Big Slick suited.',
     correct: 'open',
     dominatedBy: ['None (only AA/KK are ahead preflop)'],
-    headline: 'Tier 1 Premium — You Are The Dominator',
+    headline: 'Tier 1 Premium - You Are The Dominator',
     explanation:
       'AKs sits at the top of the starting hand matrix. Instead of suffering Reverse Implied Odds, YOU inflict them on AQ, AJ, KQ, and KJ while also carrying nut flush and broadway straight equity.',
   },
@@ -365,10 +365,10 @@ const QUIZ_HANDS = [
       { rank: 'K', suit: 'c' },
       { rank: '8', suit: 's' },
     ],
-    context: '6-Max Cash · Folded to you — how should a beginner treat K8o?',
+    context: '6-Max Cash · Folded to you - how should a beginner treat K8o?',
     correct: 'fold',
     dominatedBy: ['AK', 'KQ', 'KJ', 'KT', 'K9'],
-    headline: 'Dominated King Trap — Fold Pre',
+    headline: 'Dominated King Trap - Fold Pre',
     explanation:
       'K8o looks tempting because of the King, yet you lose big pots whenever a King hits the board and an opponent holds AK, KQ, KJ, or KT. With no flush backup, folding K8o saves huge money at low stakes.',
   },
@@ -379,7 +379,7 @@ const QUIZ_HANDS = [
       { rank: 'T', suit: 'd' },
       { rank: '9', suit: 'd' },
     ],
-    context: '6-Max Cash · Folded to you — where does T9s shine best?',
+    context: '6-Max Cash · Folded to you - where does T9s shine best?',
     correct: 'late',
     dominatedBy: ['Larger flushes if board runs out 4-to-a-suit'],
     headline: 'Late-Position Speculative Gem (Fold UTG for Beginners)',
@@ -393,7 +393,7 @@ const QUIZ_HANDS = [
       { rank: 'A', suit: 'c' },
       { rank: 'J', suit: 'd' },
     ],
-    context: '6-Max Cash · Folded to you — open, late-only, or fold?',
+    context: '6-Max Cash · Folded to you - open, late-only, or fold?',
     correct: 'open',
     dominatedBy: ['AK', 'AQ (especially vs tight 3-bets)'],
     headline: 'Solid Open From All Seats (Respect Heavy 3-Bets)',
@@ -407,10 +407,10 @@ const QUIZ_HANDS = [
       { rank: '8', suit: 'h' },
       { rank: '4', suit: 'c' },
     ],
-    context: '6-Max Cash · Folded to you — classify 84 offsuit.',
+    context: '6-Max Cash · Folded to you - classify 84 offsuit.',
     correct: 'fold',
     dominatedBy: ['Every stronger 8x, overpairs, and virtually any calling range'],
-    headline: 'Zero-Playability Trash — Instant Fold',
+    headline: 'Zero-Playability Trash - Instant Fold',
     explanation:
       '84o has a 3-card gap, is offsuit, and makes weak, easily dominated single pairs. Disciplined preflop folding is the fastest edge a new player can build.',
   },
@@ -432,7 +432,7 @@ const QUIZ_OPTIONS = [
   {
     id: 'fold',
     label: 'Fold / Dominated Trap',
-    sub: 'High Reverse Implied Odds — muck it',
+    sub: 'High Reverse Implied Odds - muck it',
     color: '#F87171',
   },
 ];
@@ -873,11 +873,11 @@ export default function HandMatrixTierLab({ onComplete }) {
                     color: '#94a3b8',
                   }}
                 >
-                  <span>Diagonal: Pocket Pairs (6 combos)</span>
+                  <span>Diagonal: Pocket Pairs (6 Combos)</span>
                   <span>·</span>
-                  <span>Upper-Right: Suited &quot;s&quot; (4 combos)</span>
+                  <span>Upper-Right: Suited &quot;S&quot; (4 Combos)</span>
                   <span>·</span>
-                  <span>Lower-Left: Offsuit &quot;o&quot; (12 combos)</span>
+                  <span>Lower-Left: Offsuit &quot;O&quot; (12 Combos)</span>
                 </div>
               </div>
 
@@ -947,7 +947,7 @@ export default function HandMatrixTierLab({ onComplete }) {
                       color: '#cbd5e1',
                     }}
                   >
-                    {inspectedDetails.combos} combos
+                    {inspectedDetails.combos} Combos
                   </span>
                 </div>
 
@@ -1021,7 +1021,7 @@ export default function HandMatrixTierLab({ onComplete }) {
               }}
             >
               <span style={{ fontWeight: 700, color: '#cbd5e1' }}>
-                Hand {quizIndex + 1} of {QUIZ_HANDS.length}
+                Hand {quizIndex + 1} Of {QUIZ_HANDS.length}
               </span>
               <span style={{ fontWeight: 700, color: '#4ADE80' }}>
                 Accuracy: {correctCount} / {quizIndex + (selectedAnswer !== null ? 1 : 0)}
@@ -1226,7 +1226,7 @@ export default function HandMatrixTierLab({ onComplete }) {
 
             <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
               {finalScorePct >= 70
-                ? 'Domination Radar Locked In — Lab 6 Complete'
+                ? 'Domination Radar Locked In - Lab 6 Complete'
                 : 'Score 70% or Higher to Complete Lab 6'}
             </div>
 
@@ -1260,7 +1260,7 @@ export default function HandMatrixTierLab({ onComplete }) {
                 }}
               >
                 <Grid3X3 size={16} />
-                <span>Back to 13×13 Matrix</span>
+                <span>Back To 13×13 Matrix</span>
               </button>
             </div>
           </div>

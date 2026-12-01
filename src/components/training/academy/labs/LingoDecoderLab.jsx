@@ -18,7 +18,7 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 
 /**
- * LingoDecoderLab — Lab 4: Poker Lingo Decoder & Hand Notation Builder
+ * LingoDecoderLab - Lab 4: Poker Lingo Decoder & Hand Notation Builder
  * Mode A ("Decode the Table Talk"): 8 realistic live/online poker sentences with
  *   interactive phrase decoding.
  * Mode B ("Shorthand Notation Builder"): Shows 2 real visual cards via Card.tsx
@@ -75,7 +75,7 @@ const LINGO_SCENARIOS = [
                 ],
                 answer: 'Open-Ended Straight Draw (8 outs to complete a straight on either end)',
                 explanation:
-                    'Holding 9-8 on a 7-6-2 flop gives you an Open-Ended Straight Draw: any Ten (4 cards) OR any Five (4 cards) completes your straight — 8 total outs.',
+                    'Holding 9-8 on a 7-6-2 flop gives you an Open-Ended Straight Draw: any Ten (4 cards) OR any Five (4 cards) completes your straight - 8 total outs.',
             },
             {
                 token: 'c-bet',
@@ -95,7 +95,7 @@ const LINGO_SCENARIOS = [
     {
         id: 'shove-iso-flip',
         sentence:
-            'Short stack shoves 14bb from UTG, MP isolates, everyone else folds — classic flip: AKo vs QQ.',
+            'Short stack shoves 14bb from UTG, MP isolates, everyone else folds - classic flip: AKo vs QQ.',
         questions: [
             {
                 token: 'MP isolates',
@@ -121,7 +121,7 @@ const LINGO_SCENARIOS = [
                 ],
                 answer: 'Both hands have roughly ~50% equity (like a coin flip) before the board runs out',
                 explanation:
-                    'Two overcards (AK) vs an underpair (QQ) is roughly 43% vs 57% — close to a 50/50 "coin flip" or "race."',
+                    'Two overcards (AK) vs an underpair (QQ) is roughly 43% vs 57% - close to a 50/50 "coin flip" or "race."',
             },
         ],
     },
@@ -161,7 +161,7 @@ const LINGO_SCENARIOS = [
     {
         id: 'nut-blocker-barrel',
         sentence:
-            'Turn brings the fourth spade — Hero holds the nut flush blocker and fires a 75% pot barrel.',
+            'Turn brings the fourth spade - Hero holds the nut flush blocker and fires a 75% pot barrel.',
         questions: [
             {
                 token: 'nut flush blocker',
@@ -295,11 +295,11 @@ const LINGO_SCENARIOS = [
 const NOTATION_HANDS = [
     { cards: ['Ks', 'Qs'], target: 'KQs', ruleTip: 'Higher rank first (K before Q), same suit -> "s" (suited).' },
     { cards: ['Ah', 'Jc'], target: 'AJo', ruleTip: 'Ace first, Jack second, different suits -> "o" (offsuit).' },
-    { cards: ['8d', '8c'], target: '88', ruleTip: 'Pocket pairs NEVER take "s" or "o" — you cannot hold two identical suited 8s!' },
+    { cards: ['8d', '8c'], target: '88', ruleTip: 'Pocket pairs NEVER take "s" or "o" - you cannot hold two identical suited 8s!' },
     { cards: ['9d', 'Td'], target: 'T9s', ruleTip: 'Always write Ten as "T" (never "10") and place the higher rank first: T9s.' },
     { cards: ['5c', 'Ac'], target: 'A5s', ruleTip: 'Even if the 5 appears on the left, notation always puts the higher card first: A5s.' },
     { cards: ['Ts', 'Qh'], target: 'QTo', ruleTip: 'Queen outranks Ten ("T"), mixed suits -> QTo.' },
-    { cards: ['Js', 'Jh'], target: 'JJ', ruleTip: 'Pocket Jacks are written simply as "JJ" — no suit suffix.' },
+    { cards: ['Js', 'Jh'], target: 'JJ', ruleTip: 'Pocket Jacks are written simply as "JJ" - no suit suffix.' },
     { cards: ['6d', '7c'], target: '76o', ruleTip: 'Higher rank first (7 before 6), different suits -> 76o.' },
     { cards: ['2d', 'Kd'], target: 'K2s', ruleTip: 'King first, 2 second, both diamonds -> K2s.' },
     { cards: ['As', 'Ks'], target: 'AKs', ruleTip: 'Big Slick suited! Ace first, King second, both spades -> AKs.' },
@@ -743,7 +743,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     <div>
                         <h3 className="ld-title">Poker Lingo Decoder &amp; Notation Builder</h3>
                         <p className="ld-subtitle">
-                            Translate real poker table talk and build pro-standard shorthand notation.
+                            Translate Real Poker Table Talk And Build Pro-Standard Shorthand Notation.
                         </p>
                     </div>
                 </div>
@@ -771,7 +771,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
             {completedBanner && (
                 <div className="ld-complete-banner" role="status">
                     <Award size={18} />
-                    Fluent in Poker Lingo! You mastered {mastered} rounds — keep practicing both modes.
+                    Fluent In Poker Lingo! You Mastered {mastered} Rounds - Keep Practicing Both Modes.
                 </div>
             )}
 
@@ -823,7 +823,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                                 {LINGO_SCENARIOS.length}
                             </span>
                             <span>
-                                Term {questionIdx + 1} of {scenario.questions.length}
+                                Term {questionIdx + 1} Of {scenario.questions.length}
                             </span>
                         </div>
                         <p className="ld-quote-text">&ldquo;{renderHighlightedSentence()}&rdquo;</p>
@@ -907,8 +907,8 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                                 marginBottom: 10,
                             }}
                         >
-                            Hand {(handIdx % NOTATION_HANDS.length) + 1} of {NOTATION_HANDS.length} · Build
-                            the exact shorthand notation
+                            Hand {(handIdx % NOTATION_HANDS.length) + 1} Of {NOTATION_HANDS.length} · Build
+                            The Exact Shorthand Notation
                         </div>
 
                         <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
@@ -925,12 +925,12 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                         </div>
 
                         <div className="ld-preview-pill" aria-live="polite">
-                            {builtNotation || '— —'}
+                            {builtNotation || '- -'}
                         </div>
                     </div>
 
                     <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#94A3B8', marginBottom: 6 }}>
-                        1. Tap Higher Rank, then Second Rank (use T for Ten):
+                        1. Tap Higher Rank, Then Second Rank (Use T For Ten):
                     </div>
                     <div className="ld-rank-grid">
                         {RANKS.map((r) => (

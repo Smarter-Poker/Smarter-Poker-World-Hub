@@ -111,7 +111,7 @@ export default async function handler(req, res) {
           { onConflict: 'user_id' }
         )
         .select('*')
-        .single();
+        .maybeSingle();
       if (createErr) throw createErr;
       enrollment = created;
     }
@@ -179,7 +179,7 @@ export default async function handler(req, res) {
         graded_at: nowIso,
       })
       .select('id')
-      .single();
+      .maybeSingle();
     if (attemptErr) throw attemptErr;
 
     // 2. Update Adaptive Spaced-Repetition Mistake Vault (academy_review_queue)

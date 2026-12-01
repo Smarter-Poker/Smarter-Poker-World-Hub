@@ -156,7 +156,7 @@ export default function LessonCanvas({ lesson }) {
                   <Chip denomination={c.denomination} size="medium" animate={false} />
                   <div style={{ fontSize: 12.5 }}>
                     <strong style={{ color: '#F8FAFC', display: 'block' }}>{c.label}</strong>
-                    {c.count != null && <span style={{ color: '#94A3B8' }}>× {c.count} chips</span>}
+                    {c.count != null && <span style={{ color: '#94A3B8' }}>× {c.count} Chips</span>}
                   </div>
                 </div>
               ))}

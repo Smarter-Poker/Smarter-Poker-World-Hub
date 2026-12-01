@@ -54,7 +54,7 @@ export default function AcademyHubBanner({ authUser }) {
     ? 'View Certificate & Felt Lab'
     : completed > 0
       ? `Continue Day ${currentDay}`
-      : 'Start Day 1 — Free';
+      : 'Start Day 1 - Free';
 
   return (
     <section
@@ -121,9 +121,9 @@ export default function AcademyHubBanner({ authUser }) {
               maxWidth: 640,
             }}
           >
-            Learn every rule, hand ranking, 100+ table lingo terms, live casino etiquette, core math,
-            and winning preflop &amp; postflop strategy across 20 interactive courses, 8 hands-on labs,
-            and our guided Felt Lab practice table.
+            Learn Every Rule, Hand Ranking, 100+ Table Lingo Terms, Live Casino Etiquette, Core Math,
+            And Winning Preflop &amp; Postflop Strategy Across 20 Interactive Courses, 8 Hands-On Labs,
+            And Our Guided Felt Lab Practice Table.
           </p>
 
           <div
