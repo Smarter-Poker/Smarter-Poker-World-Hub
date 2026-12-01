@@ -50,6 +50,34 @@ class OneStartTimeSpellingTests(unittest.TestCase):
         self.assertEqual(len(DAEMON.collapse_occurrence_duplicates(rows)), 1)
 
 
+class AccuracySpotCheckTests(unittest.TestCase):
+    """scripts/pnm-accuracy-spot-check.py compares source and served events."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location(
+            "pnm_accuracy_spot_check", Path(__file__).with_name("pnm-accuracy-spot-check.py"))
+        cls.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.check)
+
+    def test_a_daily_event_is_seven_weekly_events_and_spellings_agree(self):
+        canon = DAEMON.canonical_start_time
+        source = self.check.source_events(
+            [{"day_of_week": "Daily", "start_time": "7PM", "buy_in": 60}], canon)
+        self.assertEqual(len(source), 7)
+        served = self.check.served_events(
+            [{"event_date": "2026-12-07", "start_time": "7:00 PM", "buy_in": 60},  # a Monday
+             {"event_date": "1970-01-01", "start_time": "7:00PM", "buy_in": 60}], canon)
+        self.assertEqual(served, {("Monday", "7:00PM", 60)})
+        result = self.check.compare(source, served)
+        self.assertEqual(result["matched"], 1)
+        self.assertEqual(len(result["missing_from_directory"]), 6)
+        self.assertEqual(result["not_on_source"], [])
+
+    def test_nothing_on_either_side_agrees(self):
+        self.assertEqual(self.check.compare(set(), set())["agreement"], 1.0)
+
+
 class GenericTournamentFallbackTests(unittest.TestCase):
     def test_credentials_only_use_runtime_environment(self):
         with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(
