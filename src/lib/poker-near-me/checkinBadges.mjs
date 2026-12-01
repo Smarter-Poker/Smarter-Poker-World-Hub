@@ -15,15 +15,15 @@ const DAY_MS = 86_400_000;
 
 export const CHECKIN_BADGES = Object.freeze([
   { id: 'first_timer', name: 'First Timer', icon: '◉', desc: 'Made your first check-in', tier: 'bronze', metric: 'total', threshold: 1 },
-  { id: 'regular', name: 'Regular', icon: '★', desc: '10 total check-ins', tier: 'silver', metric: 'total', threshold: 10 },
+  { id: 'regular', name: 'Regular', icon: '✶', desc: '10 total check-ins', tier: 'silver', metric: 'total', threshold: 10 },
   { id: 'veteran', name: 'Veteran', icon: '✦', desc: '50 total check-ins', tier: 'gold', metric: 'total', threshold: 50 },
-  { id: 'legend', name: 'Legend', icon: '♛', desc: '100 total check-ins', tier: 'platinum', metric: 'total', threshold: 100 },
+  { id: 'legend', name: 'Legend', icon: '✪', desc: '100 total check-ins', tier: 'platinum', metric: 'total', threshold: 100 },
   { id: 'loyal', name: 'Loyal Regular', icon: '⌂', desc: '10+ check-ins at one venue', tier: 'silver', metric: 'one_venue', threshold: 10 },
   { id: 'vip', name: 'VIP Status', icon: '◆', desc: '25+ check-ins at one venue', tier: 'gold', metric: 'one_venue', threshold: 25 },
   { id: 'explorer', name: 'Explorer', icon: '⌖', desc: 'Checked in at 5+ venues', tier: 'silver', metric: 'venues', threshold: 5 },
   { id: 'globetrotter', name: 'Globetrotter', icon: '◎', desc: 'Checked in at 20+ venues', tier: 'gold', metric: 'venues', threshold: 20 },
   { id: 'road_warrior', name: 'Road Warrior', icon: '➤', desc: 'Checked in across 3+ states', tier: 'silver', metric: 'states', threshold: 3 },
-  { id: 'national', name: 'National Circuit', icon: '⚑', desc: 'Checked in across 10+ states', tier: 'gold', metric: 'states', threshold: 10 },
+  { id: 'national', name: 'National Circuit', icon: '❖', desc: 'Checked in across 10+ states', tier: 'gold', metric: 'states', threshold: 10 },
   { id: 'streak_master', name: 'Streak Master', icon: '▲', desc: '7-day check-in streak', tier: 'silver', metric: 'streak', threshold: 7 },
   { id: 'iron_will', name: 'Iron Will', icon: '↯', desc: '30-day check-in streak', tier: 'gold', metric: 'streak', threshold: 30 },
 ].map((badge) => Object.freeze(badge)));
