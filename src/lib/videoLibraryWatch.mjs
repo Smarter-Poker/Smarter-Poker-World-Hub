@@ -256,7 +256,7 @@ export function buildVideoObject(video, { channelName, channelHref, description,
             'startOffset-input': 'required name=seek_to_second_number',
         },
         ...(clips.length >= 2 ? { hasPart: clips } : {}),
-        ...(channelName ? { author: { '@type': 'Organization', name: channelName, ...(authorUrl ? { url: authorUrl } : {}) } } : {}),
+        ...(channelName && authorUrl ? { author: { '@type': 'Organization', name: channelName, url: authorUrl } } : {}),
         ...(Number.isSafeInteger(video.viewsCount) && video.viewsCount > 0 ? {
             interactionStatistic: {
                 '@type': 'InteractionCounter',
