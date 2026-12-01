@@ -61,6 +61,10 @@
  * 2317) and one closed room (2241 Ocala); 1982 moved from MI to OH. The
  * count also leaves out self-registered rooms not yet verified (one, IL),
  * which the directory no longer lists publicly.
+ * It is now 519 (2026-12-01): 20261201115029 listed the 57 PokerAtlas rooms
+ * the directory never had (Caesars Palace, Golden Nugget Las Vegas, JACK
+ * Cleveland and others) and verified seven suppressed address-less rows
+ * (MGM Grand, Mohegan Sun, Beau Rivage and others), retiring their duplicates.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -72,10 +76,10 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 454;
+export const VERIFIED_LISTED_VENUES = 519;
 
 /** Date (UTC) the snapshot was read. */
-export const VENUE_COUNT_VERIFIED_AT = '2026-11-30';
+export const VENUE_COUNT_VERIFIED_AT = '2026-12-01';
 
 /**
  * The public floor rule: a claim rounds DOWN, so it can never exceed the data.
@@ -109,7 +113,7 @@ export const VENUE_COUNT_LABEL = `${VENUE_COUNT}+`;
  *
  *   SELECT count(*) FROM l WHERE last_verified_at IS NOT NULL;  -- 69
  */
-export const VERIFIED_VENUE_COUNT = 69;
+export const VERIFIED_VENUE_COUNT = 133;
 
 /**
  * Listed rooms per US state (two-letter code).
@@ -122,10 +126,11 @@ export const VERIFIED_VENUE_COUNT = 69;
  * Every listed row has country = 'US'.
  */
 export const LISTED_VENUES_BY_STATE = Object.freeze({
-  AR: 1, AZ: 7, CA: 62, CO: 4, CT: 1, DE: 3, FL: 30, GA: 1, IA: 2, IL: 11,
-  IN: 7, KS: 1, KY: 1, LA: 9, MA: 2, MD: 4, ME: 1, MI: 27, MN: 7, MO: 2,
-  MS: 6, MT: 11, NC: 5, ND: 2, NH: 11, NJ: 4, NM: 4, NV: 30, NY: 6, OH: 14,
-  OK: 9, OR: 21, PA: 10, RI: 1, SD: 3, TX: 87, VA: 5, WA: 35, WI: 4, WV: 3,
+  AR: 1, AZ: 7, CA: 70, CO: 7, CT: 2, DE: 3, FL: 32, GA: 1, IA: 5, IL: 13,
+  IN: 8, KS: 1, KY: 7, LA: 9, MA: 2, MD: 5, ME: 1, MI: 27, MN: 9, MO: 5,
+  MS: 8, MT: 24, NC: 5, ND: 2, NE: 1, NH: 11, NJ: 5, NM: 4, NV: 36, NY: 6,
+  OH: 15, OK: 10, OR: 21, PA: 11, RI: 1, SD: 5, TX: 90, VA: 5, WA: 36, WI: 5,
+  WV: 3,
 });
 
 /** Listed rows whose state is not a US state code. */
@@ -171,10 +176,10 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
  * Big O, Stud and bomb pots are too thin or absent to state a count, and no
  * venue column records bad beat jackpots, so none of those carries a number.
  */
-export const VENUES_SPREADING_NLH = 373;
-export const VENUES_SPREADING_PLO = 153;
-export const VENUES_SPREADING_LIMIT_OR_MIXED = 52;
-export const VENUES_SPREADING_MIXED = 25;
+export const VENUES_SPREADING_NLH = 377;
+export const VENUES_SPREADING_PLO = 155;
+export const VENUES_SPREADING_LIMIT_OR_MIXED = 54;
+export const VENUES_SPREADING_MIXED = 26;
 
 /** The games_offered tags each per-game count matches (shared with venueStats). */
 export const GAME_COUNT_TAGS = Object.freeze({

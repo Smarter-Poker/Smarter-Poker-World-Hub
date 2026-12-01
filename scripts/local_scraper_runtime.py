@@ -27,7 +27,9 @@ FILES = (
     'scripts/scraper_data_truth.py',
     'scripts/browser_heal.py',
 )
-INPUTS = ('all-venues.json', 'pokeratlas-slug-map.json')
+# all-venues.json is not an input (2026-12-01): the collectors read listed rooms
+# from the database (public.pnm_listed_room_pokeratlas_slugs and poker_venues).
+INPUTS = ('pokeratlas-slug-map.json',)
 COMPONENTS = {
     'pokeratlas': (FILES, INPUTS),
     'tours': (('scripts/tour_stealth_scraper.py', 'scripts/scraper_data_truth.py',
@@ -37,7 +39,7 @@ COMPONENTS = {
                     ()),
     'series': (('scripts/poker_series_scraper.py', 'scripts/scraper_data_truth.py',
                 'scripts/browser_heal.py'),
-               ('master_poker_series_list.json', 'all-venues.json')),
+               ('master_poker_series_list.json',)),
 }
 SUPABASE_URL = 'https://kuklfnapbkmacvwxktbh.supabase.co'
 # Every operational alert is addressed to the production-alerts fleet. The

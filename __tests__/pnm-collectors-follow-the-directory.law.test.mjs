@@ -1,0 +1,66 @@
+// The collectors collect only rooms the directory lists (2026-12-01).
+//
+// Why this law exists: the PokerAtlas live-games collector admitted every US
+// room on PokerAtlas, and the series collector matched venues through
+// data/all-venues.json (regenerated 2026-11-11). A room the directory retired
+// as closed (Roundtree) kept fresh live-game rows on /api/poker/live-tables,
+// and retired rooms' dead websites kept being fetched. Both collectors now
+// read the listed rooms from the database, and these checks keep their rule
+// identical to the site's listed-room rule in listedRooms.mjs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import {
+  EXCLUDED_VENUE_IDS,
+  NON_ROOM_VENUE_TYPES,
+  VERIFIED_OR_NOT_SELF_REGISTERED_OR,
+} from '../src/lib/poker-near-me/listedRooms.mjs';
+import { VERIFIED_VENUE_QUALITIES } from '../src/lib/poker-near-me/publicVenuePrivacy.mjs';
+
+const VIEW = 'pnm_listed_room_pokeratlas_slugs';
+const read = (p) => readFileSync(p, 'utf8');
+const quoted = (xs) => xs.map((x) => `'${x}'`).join(', ');
+
+function latestViewDefinition() {
+  const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort();
+  const defining = files.filter((f) => read(`supabase/migrations/${f}`).includes(`create or replace view public.${VIEW}`));
+  assert.ok(defining.length, `a migration defines public.${VIEW}`);
+  return read(`supabase/migrations/${defining.at(-1)}`).replace(/\s+/g, ' ');
+}
+
+test('the collectors\' view applies the site\'s listed-room rule', () => {
+  const sql = latestViewDefinition();
+  for (const clause of [
+    'v.is_active',
+    'v.is_suppressed = false',
+    'v.canonical_venue_id is null',
+    `coalesce(v.data_quality, '') not in (${quoted(VERIFIED_VENUE_QUALITIES)})`,
+    "coalesce(v.source, '') = 'self_registration'",
+    `v.venue_type not in (${quoted(NON_ROOM_VENUE_TYPES)})`,
+  ]) assert.ok(sql.includes(clause), `view keeps: ${clause}`);
+  for (const id of EXCLUDED_VENUE_IDS) assert.ok(sql.includes(`v.id <> ${id}`), `view excludes ${id}`);
+  assert.match(sql, /grant select on public\.pnm_listed_room_pokeratlas_slugs to service_role/);
+  assert.match(sql, /revoke all on public\.pnm_listed_room_pokeratlas_slugs from public, anon, authenticated/);
+});
+
+test('the live-games collector collects only listed rooms', () => {
+  const src = read('scripts/pokeratlas-live-daemon.py');
+  assert.ok(src.includes(`LISTED_ROOM_SLUG_VIEW = '${VIEW}'`));
+  assert.match(src, /clean = \[room for room in us_rooms if room\['slug'\] in listed_slugs\]/);
+  assert.match(src, /if listed_slugs is None:\n\s+return \[\]/, 'a failed directory read collects nothing');
+});
+
+test('the series collector matches series to listed rooms with the same rule', () => {
+  const src = read('scripts/poker_series_scraper.py');
+  assert.ok(src.includes(`"&or=(${VERIFIED_OR_NOT_SELF_REGISTERED_OR})"`), 'same verified-or-not-self-registered rule');
+  assert.ok(src.includes(`venue_type=not.in.(${NON_ROOM_VENUE_TYPES.join(',')})`));
+  for (const rule of ['is_active=eq.true', 'is_suppressed=eq.false', 'canonical_venue_id=is.null']) assert.ok(src.includes(rule));
+});
+
+test('no collector reads or installs the retired checked-in catalog', () => {
+  for (const f of ['scripts/pokeratlas-live-daemon.py', 'scripts/poker_series_scraper.py', 'scripts/tournament-schedule-daemon.py']) {
+    assert.doesNotMatch(read(f), /\/ 'data' \/ 'all-venues\.json'/, `${f} reads no checked-in venue catalog`);
+  }
+  assert.doesNotMatch(read('scripts/local_scraper_runtime.py'), /INPUTS = \([^)]*all-venues\.json/);
+  assert.doesNotMatch(read('scripts/local_scraper_runtime.py'), /'master_poker_series_list\.json', 'all-venues\.json'/);
+});
