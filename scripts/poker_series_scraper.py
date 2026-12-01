@@ -178,6 +178,19 @@ def daemon_cycle_control(rows_written: object, run_errors: dict,
         "sleep_seconds": sleep_seconds,
     }
 
+def daemon_next_cycle_at(cycle_started_at: float, finished_at: float,
+                         cycle_control: dict) -> float:
+    """Wall-clock time the next cycle starts.
+
+    The normal cadence counts from the previous cycle's START, so a 6 hour
+    schedule starts every 6 hours however long a cycle takes. A degraded
+    cycle's bounded retry backoff counts from when it finished.
+    """
+    sleep_seconds = float(cycle_control.get("sleep_seconds") or 0)
+    if cycle_control.get("degraded"):
+        return float(finished_at) + sleep_seconds
+    return float(cycle_started_at) + sleep_seconds
+
 # Words that describe almost every series page and therefore cannot prove that
 # a fetched page belongs to the requested series.  Identity is established from
 # the remaining name/slug tokens or from an exact canonical series URL.
@@ -454,7 +467,76 @@ def parse_pa_series_page_header(page_html: str) -> dict:
     location = re.fullmatch(r"(.+?),\s*([A-Z]{2})", _pa_card_field(address, "location"))
     if location:
         header["city"], header["state"] = location.group(1).strip()[:80], location.group(2)
+    description_years = pa_series_description_years(page_html)
+    if description_years:
+        header["description_years"] = description_years
     return header
+
+
+_PA_DESC_MONTH = (
+    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|"
+    r"Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"
+)
+_PA_DESC_RANGE_RE = re.compile(
+    r"\b(?P<m1>" + _PA_DESC_MONTH + r")\s+(?P<d1>\d{1,2})(?:st|nd|rd|th)?"
+    r"(?:,?\s*(?P<y1>(?:19|20)\d{2}))?"
+    r"\s*(?:-|\u2013|\u2014|to|through|thru)\s*"
+    r"(?:(?P<m2>" + _PA_DESC_MONTH + r")\s+)?(?P<d2>\d{1,2})(?:st|nd|rd|th)?,?\s*"
+    r"(?P<y2>(?:19|20)\d{2})\b",
+    re.I,
+)
+
+
+def pa_series_description_years(page_html: str) -> list[int]:
+    """Years of every explicit date range in a series page's description.
+
+    Read from the meta/og description and any element whose class names a
+    description. A stale PokerAtlas page can carry a CURRENT-year header over
+    an old edition: deepstack-extravaganza-iv-venetian-las-vegas-2017 shows
+    "Oct 30 - Dec 23, 2026" in its header while its description says
+    "October 30 - November 26, 2017" and its events are the 2017 schedule.
+    """
+    page = page_html or ""
+    texts = []
+    for tag in re.finditer(r"<meta\b[^>]*>", page, re.I):
+        attrs = tag.group(0)
+        if re.search(r'(?:name|property)=["\'](?:og:)?description["\']', attrs, re.I):
+            content = re.search(r'content=(["\'])(.*?)\1', attrs, re.I | re.S)
+            if content:
+                texts.append(html_lib.unescape(content.group(2)))
+    texts += [
+        _visible_text(m.group(2))
+        for m in re.finditer(
+            r'<(div|p|section|span)\b[^>]*class=["\'][^"\']*\bdescription\b[^"\']*["\'][^>]*>'
+            r'(.*?)</\1\s*>',
+            page, re.I | re.S,
+        )
+    ]
+    years: set[int] = set()
+    for text in texts:
+        for m in _PA_DESC_RANGE_RE.finditer(text or ""):
+            end_year = int(m.group("y2"))
+            start_year = int(m.group("y1")) if m.group("y1") else end_year
+            if not m.group("y1"):
+                m1 = _PA_LISTING_MONTHS.get(m.group("m1").lower()[:3])
+                m2 = _PA_LISTING_MONTHS.get((m.group("m2") or m.group("m1")).lower()[:3])
+                if m1 and m2 and m1 > m2:
+                    start_year = end_year - 1
+            years.update({start_year, end_year})
+    return sorted(years)
+
+
+def pa_series_edition_year(series: dict) -> Optional[int]:
+    """The edition year a PokerAtlas slug ends with ("...-venetian-las-vegas-2017")."""
+    for value in (series.get("id"), series.get("series_uid"), series.get("pokeratlas_url"),
+                  series.get("source_url")):
+        slug = str(value or "").rstrip("/").rsplit("/", 1)[-1]
+        if slug.startswith("pa_"):
+            slug = slug[3:]
+        match = re.search(r"-((?:19|20)\d{2})$", slug)
+        if match:
+            return int(match.group(1))
+    return None
 
 
 def pa_page_window_for_series(series: dict, header: dict) -> tuple[Optional[str], Optional[str], str]:
@@ -476,6 +558,16 @@ def pa_page_window_for_series(series: dict, header: dict) -> tuple[Optional[str]
     page_start, page_end = header.get("start_date"), header.get("end_date")
     if not page_start or not page_end:
         return (stored_start or None), (stored_end or None), "no_page_window"
+    # Edition-year guard. A series created in year Y can run into January of
+    # Y+1, never later: a header starting after that is a current-year header
+    # on another edition's page. So is a header whose year the page's own
+    # description contradicts. Neither header is adopted.
+    page_years = {int(page_start[:4]), int(page_end[:4])}
+    edition_year = pa_series_edition_year(series)
+    description_years = set(header.get("description_years") or ())
+    if ((edition_year and int(page_start[:4]) > edition_year + 1)
+            or (description_years and not description_years & page_years)):
+        return (stored_start or None), (stored_end or None), "page_edition_mismatch"
     try:
         stored = (date_cls.fromisoformat(stored_start), date_cls.fromisoformat(stored_end))
     except ValueError:
@@ -3042,7 +3134,7 @@ def scrape_series(series: dict, session, batch_id: str,
         # A local copy: the extractors and the parent-window guard below read
         # the window from `series`, and the caller's catalog entry is untouched.
         series = {**series, "start_date": window_start, "end_date": window_end}
-        if window_reason == "page_window_disjoint":
+        if window_reason in ("page_window_disjoint", "page_edition_mismatch"):
             # Event rows print only month and day, so they would fit the stored
             # edition's window just as well and be stored a year off. The page
             # is answering for a different edition: refuse it like any other
@@ -3050,7 +3142,10 @@ def scrape_series(series: dict, session, batch_id: str,
             log(
                 f"        IDENTITY MISMATCH - page dates {page_header.get('start_date')} to "
                 f"{page_header.get('end_date')} are another edition than the stored "
-                f"{series.get('start_date')} to {series.get('end_date')}; quarantining {pa_url}"
+                f"{series.get('start_date')} to {series.get('end_date')} "
+                f"(edition year {pa_series_edition_year(series) or '-'}, description years "
+                f"{page_header.get('description_years') or '-'}) [{window_reason}]; "
+                f"quarantining {pa_url}"
             )
             result["scrape_fail_count"] += 1
             result["flags"].append("page_edition_mismatch")
@@ -3997,6 +4092,7 @@ def run_daemon():
     consecutive_error_cycles = 0
     
     while running:
+        cycle_started_at = time.time()
         try:
             rows_written = main()
             cycle_control = daemon_cycle_control(
@@ -4027,14 +4123,20 @@ def run_daemon():
         if not running or STOP_REQUESTED:
             break
         
+        deadline = daemon_next_cycle_at(cycle_started_at, time.time(), cycle_control)
         if cycle_control["degraded"]:
-            log(f"\n💤 Daemon degraded backoff for {sleep_seconds}s...")
+            log(f"\nDaemon degraded backoff for {sleep_seconds}s...")
         else:
-            log(f"\n💤 Daemon sleeping for {sleep_seconds // 3600} hours...")
-        for _tick in range(sleep_seconds):
-            if not running or STOP_REQUESTED:
+            log(f"\nDaemon: next cycle {sleep_seconds // 3600} hours after this one started "
+                f"(sleeping {max(0.0, deadline - time.time()) / 3600:.1f} h)...")
+        # Sleep to a wall-clock deadline. Counting 21,600 one-second sleeps
+        # lost time on every tick, so a "6 hour" cycle started every 6h24m to
+        # 6h42m. Short steps keep the stop signal responsive.
+        while running and not STOP_REQUESTED:
+            remaining = deadline - time.time()
+            if remaining <= 0:
                 break
-            time.sleep(1)
+            time.sleep(min(1.0, remaining))
 
     log("🛑 Daemon strictly stopped.")
 

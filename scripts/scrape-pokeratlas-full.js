@@ -2,7 +2,7 @@
  * PokerAtlas Full Venue Scraper
  * 
  * Scrapes all poker venues from PokerAtlas.com state-by-state
- * Target: 450+ venues (casinos, card rooms, poker clubs)
+ * Target: every PokerAtlas venue (casinos, card rooms, poker clubs)
  */
 
 const axios = require('axios');

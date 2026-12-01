@@ -947,6 +947,8 @@ import './gsc-series5-phase5.test.mjs';
 import './gsc-series5-phase6.test.mjs';
 import './gsc-series5-phase7.test.mjs';
 import './gsc-series5-phase8.test.mjs';
+// 2026-11-30: series, tours and venue pages tell the truth about time.
+import './pnm-series-tours-venue-pages-20261130.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
@@ -1063,6 +1065,7 @@ import './trivia-nightly-entry-push-mint.test.mjs';
 import './trivia-verified-math-questions.test.mjs';
 import './trivia-verified-math-refill.test.mjs';
 import './trivia-no-repeat-policy.test.mjs';
+import './trivia-integrity-guards-2026-11-30.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
 import './store-header-art-manifest.test.mjs';
