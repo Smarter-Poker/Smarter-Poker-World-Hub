@@ -25,10 +25,25 @@ renders a plate (a venue without one costs no request and falls back to its
 mirrored logo, then its monogram).
 
 Usage:
-    python3 scripts/build_venue_logo_plates.py [--venues data/all-venues.json] [--only 1823,1835]
+    python3 scripts/build_venue_logo_plates.py [--venues data/poker-venue-directory-snapshot.json] [--only 1823,1835]
 
-Inputs: the venue snapshot (id and logo_url). Logos are read from the public
-venue-logos mirror only; any other host is skipped. Re-run after logos change.
+Inputs: the directory snapshot (id and logo_url), which lists exactly the rooms
+the site lists. Logos are read from this project's public Supabase storage only
+(the venue-logos mirror, or a club logo uploaded through Club Commander); any
+other host is skipped. Re-run after logos change.
+
+The first build (2026-11-29) read data/all-venues.json, a September export.
+Rooms listed after it (74 PokerAtlas rooms on 2026-12-01, 3411 Atlantis after
+its duplicate was folded in, 1996 with a Club Commander logo) never got a plate
+and showed a monogram. The snapshot is refreshed after every pnm_ migration, and
+__tests__/every-listed-room-has-a-logo-plate.test.mjs fails the build when a
+listed room has neither a plate nor a recorded reason in
+data/venue-logo-gaps.json.
+
+Adding a room's logo: mirror the venue's own mark (its website or its PokerAtlas
+listing image, checked by eye) with scripts/mirror_venue_logos.py, set
+poker_venues.logo_url in a pnm_ migration, refresh the snapshot, then run this
+with --only <id>.
 """
 from __future__ import annotations
 
@@ -47,7 +62,7 @@ from PIL import Image, ImageFilter, ImageStat
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "public" / "images" / "venues" / "plates"
 MANIFEST = ROOT / "src" / "components" / "poker-near-me" / "venuePlates.js"
-MIRROR = "https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/venue-logos/"
+HOSTED = "https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/"
 
 PLATE_W, PLATE_H = 640, 400
 MAX_UPSCALE = 4.0
@@ -187,10 +202,13 @@ def compose(im: Image.Image):
 def build_one(venue: dict):
     vid = int(venue["id"])
     url = str(venue.get("logo_url") or "")
-    if vid in EXCLUDE:
+    # EXCLUDE names the wrong file that was mirrored as venue-logos/<id>.png.
+    # A reviewed replacement (scripts/mirror_venue_logos.py) has its own
+    # content-hashed name, so it is built like any other logo.
+    if vid in EXCLUDE and url == f"{HOSTED}venue-logos/{vid}.png":
         return vid, None, "excluded: " + EXCLUDE[vid]
-    if not url.startswith(MIRROR):
-        return vid, None, "not on the venue-logos mirror"
+    if not url.startswith(HOSTED):
+        return vid, None, "not in this project's public storage"
     try:
         with urllib.request.urlopen(url, timeout=30) as resp:
             data = resp.read()
@@ -243,7 +261,7 @@ def write_manifest(tones: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--venues", default=str(ROOT / "data" / "all-venues.json"))
+    parser.add_argument("--venues", default=str(ROOT / "data" / "poker-venue-directory-snapshot.json"))
     parser.add_argument("--only", default="", help="comma-separated venue ids")
     args = parser.parse_args()
 
