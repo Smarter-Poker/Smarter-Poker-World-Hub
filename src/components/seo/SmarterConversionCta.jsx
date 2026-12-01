@@ -126,7 +126,7 @@ export default function SmarterConversionCta({
           {resolvedPrimaryLabel && resolvedPrimaryHref ? (
             <a
               href={resolvedPrimaryHref}
-              rel={String(resolvedPrimaryHref).startsWith('/auth/') ? 'nofollow' : undefined}
+              rel={String(resolvedPrimaryHref).startsWith('/auth/') || String(resolvedPrimaryHref).startsWith('/tools/poker-odds-calculator?') ? 'nofollow' : undefined}
               onClick={handlePrimaryClick}
               className={`${styles.ctaPrimary} sd-conv-cta__primary`}
             >
@@ -136,8 +136,8 @@ export default function SmarterConversionCta({
           {secondaryLabel && resolvedSecondaryHref ? (
             <Link
               href={resolvedSecondaryHref}
-              rel={String(resolvedSecondaryHref).startsWith('/auth/') ? 'nofollow' : undefined}
-              prefetch={String(resolvedSecondaryHref).startsWith('/auth/') ? false : undefined}
+              rel={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? 'nofollow' : undefined}
+              prefetch={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? false : undefined}
               className={`${styles.ctaSecondary} sd-conv-cta__secondary`}
             >
               <span>{secondaryLabel}</span>

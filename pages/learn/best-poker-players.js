@@ -246,6 +246,7 @@ export default function BestPokerPlayersPage() {
         title="Best Poker Players Of All Time: Top 10"
         description={pageDescription}
         canonical={PAGE_PATH}
+        ogImage="/api/og/tool-card?tool=learn&title=Best+Poker+Players+Of+All+Time%3A+Top+10&subtitle=Consensus+Rankings+By+WSOP+Bracelets%2C+WPT+Titles+%26+High-Stakes+Longevity&statLabel=RANKED&statValue=TOP+10"
         ogType="article"
         markdownUrl={`${CANONICAL_URL}?format=md`}
         jsonLd={jsonLd}
@@ -386,6 +387,12 @@ export default function BestPokerPlayersPage() {
             </Link>
             <Link href="/hub/video-library" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 16px', background: '#0d1f33', color: '#86daff', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Poker Video Library
+            </Link>
+            <Link href="/compare/decision-matrix" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 16px', background: '#0d1f33', color: '#86daff', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+              Poker Tools &amp; Rooms Decision Matrix
+            </Link>
+            <Link href="/authors/tournament-icm-research-group" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 16px', background: '#0d1f33', color: '#cbd5e1', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+              Tournament ICM Research Group
             </Link>
           </div>
         </section>

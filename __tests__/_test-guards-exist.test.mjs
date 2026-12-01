@@ -1191,6 +1191,7 @@ import './pnm-dates-client-surfaces.test.mjs';
 import './pnm-discovery-search-alerts-planner.test.mjs';
 import './pnm-venue-page-reports-live-notes.test.mjs';
 import './gsc-video-and-page-indexing-fortress-20261201.law.test.mjs';
+import './gsc-next-phase-indexing-authority-fortress-20261201.law.test.mjs';
 // 2026-12-01: every workflow behind a required check runs on merge_group, so
 // main can take a merge queue without it stalling or passing on a skipped job.
 import './required-checks-run-in-the-merge-queue.law.test.mjs';
