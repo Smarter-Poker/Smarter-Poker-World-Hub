@@ -755,8 +755,7 @@ export const MENU_CONFIGS = {
             createMenuItem.section('Preferences'),
             createMenuItem.toggle('Sound Effects', state.soundEffects !== false, handlers.setSoundEffects),
             createMenuItem.toggle('Timer', state.timerEnabled !== false, handlers.setTimerEnabled),
-            createMenuItem.toggle('Hints', state.hintsEnabled || false, handlers.setHintsEnabled),
-            createMenuItem.navigation('Difficulty', '/hub/trivia/settings')
+            createMenuItem.navigation('Settings', '/hub/trivia/settings')
         ],
         bottomLinks: [
             { label: 'Help', href: '/hub/help', icon: MenuIcons.help }

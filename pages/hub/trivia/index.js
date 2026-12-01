@@ -265,7 +265,6 @@ export default function TriviaHubPage({ modeAvailability }) {
     const [preferences, setPreferences] = useState({
         soundEffects: true,
         timerEnabled: true,
-        hintsEnabled: false,
     });
 
     useEffect(() => {
@@ -304,11 +303,8 @@ export default function TriviaHubPage({ modeAvailability }) {
     const menuConfig = getMenuConfig('trivia', user, {
         ...preferences,
         timerEnabled: preferences.timerEnabled,
-        hintsEnabled: preferences.hintsEnabled,
     }, {
         setSoundEffects: (val) => updatePreference('soundEffects', val),
-        setShowHints: (val) => updatePreference('hintsEnabled', val),
-        setHintsEnabled: (val) => updatePreference('hintsEnabled', val),
         setTimerEnabled: (val) => updatePreference('timerEnabled', val),
     });
 

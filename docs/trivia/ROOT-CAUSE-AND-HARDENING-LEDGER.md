@@ -44,6 +44,9 @@ Owner standing rule. After finishing a set of fixes:
 | 16 | Pool guard measured raw rows and a retired Daily tag | Written before the eligibility view and the v3 Daily roster | Guard reads the servable view and today's roster (PR #3453) | `trivia-server-hardening-20261130.test.mjs` |
 | 17 | Economy break-even showed a tenth of real amounts | Simulation still assumed the 10-Diamond entry | Reads the live rules version (PR #3453) | economy simulation tests pin both prices |
 | 18 | Every PR failed Pre-Deploy on the room-count snapshot | The directory shrank as duplicates were retired; the snapshot is a hand-kept lower bound | Snapshot lowered to live (#3464); stale #3456 closed | CHECK 25 in `scripts/ci/check-live-contracts.mjs` |
+| 19 | Every PR failed CHECK 24C from 05:00 UTC on 2026-12-01 | The training cap harness aged rows with `now() - N months` in the session zone; on a UTC runner that landed inside the current Chicago month in the first hours of each UTC month | Harness server runs in America/Chicago and pins `PGTZ` (#3469) | The harness refuses to run in any other zone; reproduced failing under `TZ=UTC` before the fix |
+| 20 | Every PR failed the tour stop suite from 2026-12-01 | Its fixture stop was dated 2026-12-01 and the handler classified against the real clock | The suite pins `Date` with `mock.timers` (#3470) | Moving the pin past the fixture date reproduces the failure |
+| 21 | Every PR failed the training surface inventory after #3447 and #3449 merged together | A generated inventory is checked per PR against the main of that moment; two PRs that each passed left main one test behind | Inventory regenerated (#3463) | `training-surface-inventory.test.mjs`; the repo has no merge queue, so generated artifacts can still skew when two PRs merge close together |
 
 ## Known limits (not defects, recorded so nobody rediscovers them)
 
