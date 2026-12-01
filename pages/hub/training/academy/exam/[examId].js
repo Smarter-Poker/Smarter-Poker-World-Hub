@@ -1,0 +1,515 @@
+/**
+ * ZERO-TO-HERO POKER ACADEMY — SERVER-GRADED EXAM & QUIZ RUNNER
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Route: /hub/training/academy/exam/[examId]
+ *
+ * Supports:
+ *   - Course Quizzes:  /hub/training/academy/exam/course-1-1 .. course-5-4 (80% pass)
+ *   - Phase Boss Exams: /hub/training/academy/exam/phase-1 .. phase-5 (85% pass)
+ *   - Day 30 Capstone: /hub/training/academy/exam/capstone (85% pass -> Graduate Certificate)
+ *
+ * BLIND GRADING CONTRACT:
+ *   Questions come strictly from GET /api/training/academy/assessment with
+ *   correctOptionId & explanation stripped. Grading, unlocks, Mistake Vault
+ *   updates, and Diamond milestone payouts run exclusively on POST
+ *   /api/training/academy/grade.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  Gem,
+  Loader2,
+  RotateCcw,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import SEOHead from '../../../../../src/components/seo/SEOHead';
+import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
+import HubPageShell from '../../../../../src/components/ui/HubPageShell';
+import PageTransition from '../../../../../src/components/transitions/PageTransition';
+import Card from '../../../../../src/components/training/Card';
+import { getAuthUser, authedFetch } from '../../../../../src/lib/authUtils';
+import {
+  ACADEMY_PROVENANCE,
+  getLessonMetaById,
+} from '../../../../../src/content/academy/curriculum';
+import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
+
+function resolveAssessmentKind(examId) {
+  if (!examId) return null;
+  if (examId === 'capstone') return { type: 'capstone', targetId: 'capstone' };
+  if (/^phase-[1-5]$/.test(examId)) return { type: 'phase_exam', targetId: examId };
+  if (/^course-[1-5]-[1-4]$/.test(examId)) return { type: 'course_quiz', targetId: examId };
+  return null;
+}
+
+function parseCard(code) {
+  const s = String(code || '').trim();
+  if (s.length === 3 && s.startsWith('10')) return { rank: 'T', suit: s[2].toLowerCase() };
+  return { rank: (s[0] || 'A').toUpperCase(), suit: (s[1] || 's').toLowerCase() };
+}
+
+function QuestionVisual({ visual }) {
+  if (!visual) return null;
+  const renderRow = (codes, label) =>
+    Array.isArray(codes) && codes.length > 0 ? (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <span style={{ fontSize: 10.5, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{label}</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+          {codes.map((c, i) => {
+            const { rank, suit } = parseCard(c);
+            return <Card key={`${c}-${i}`} rank={rank} suit={suit} size="small" animate="none" />;
+          })}
+        </div>
+      </div>
+    ) : null;
+
+  return (
+    <div
+      style={{
+        marginBottom: 12,
+        padding: 12,
+        borderRadius: 12,
+        background: 'rgba(6, 12, 24, 0.85)',
+        border: '1px solid rgba(0, 212, 255, 0.2)',
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 16,
+        alignItems: 'center',
+      }}
+    >
+      {renderRow(visual.heroCards, 'Hero Hand')}
+      {renderRow(visual.board, 'Board')}
+      {renderRow(visual.villainCards, 'Opponent Hand')}
+      {(visual.pot != null || visual.bet != null || visual.heroPosition || visual.caption) && (
+        <div style={{ fontSize: 12.5, color: '#CBD5E1', display: 'grid', gap: 3 }}>
+          {visual.heroPosition && <div><strong>Position:</strong> {visual.heroPosition}</div>}
+          {visual.pot != null && <div><strong>Pot:</strong> {visual.pot}</div>}
+          {visual.bet != null && <div><strong>Facing Bet:</strong> {visual.bet}</div>}
+          {visual.caption && <div style={{ color: '#94A3B8' }}>{visual.caption}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function AcademyExamPage() {
+  const router = useRouter();
+  const examId = typeof router.query.examId === 'string' ? router.query.examId : '';
+  const resolved = resolveAssessmentKind(examId);
+
+  const [authUser, setAuthUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+  const [assessment, setAssessment] = useState(null);
+  const [answers, setAnswers] = useState({});
+  const [gradedPayload, setGradedPayload] = useState(null);
+  const [certificate, setCertificate] = useState(null);
+
+  useEffect(() => {
+    setAuthUser(getAuthUser());
+  }, []);
+
+  useEffect(() => {
+    if (!router.isReady || !resolved) return;
+    const user = getAuthUser();
+    if (!user?.id) {
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    setGradedPayload(null);
+    setAnswers({});
+
+    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.success) {
+          setAssessment(data);
+        } else {
+          setError(data?.error || 'Unable to load assessment.');
+        }
+      })
+      .catch(() => {
+        if (active) setError('Network error loading assessment.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [router.isReady, examId]);
+
+  const questions = assessment?.questions || [];
+  const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
+  const allAnswered = questions.length > 0 && answeredCount === questions.length;
+
+  async function handleSubmit() {
+    if (!allAnswered || submitting || !resolved) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await authedFetch('/api/training/academy/grade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          assessmentType: resolved.type,
+          targetId: resolved.targetId,
+          answers: questions.map((q) => ({ questionId: q.id, selectedOptionId: answers[q.id] })),
+        }),
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setGradedPayload(data);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (data.graded?.passed && typeof window !== 'undefined') {
+          import('canvas-confetti')
+            .then((mod) => mod.default?.({ particleCount: 70, spread: 70, origin: { y: 0.65 } }))
+            .catch(() => {});
+        }
+        if (resolved.type === 'capstone' && data.graded?.passed) {
+          const certRes = await authedFetch('/api/training/academy/certificate');
+          const certData = await certRes.json();
+          if (certData?.success && certData.certificate) setCertificate(certData.certificate);
+        }
+      } else {
+        setError(data?.error || 'Could not grade assessment.');
+      }
+    } catch {
+      setError('Network error while grading.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <PageTransition disableInitialAnimation>
+      <SEOHead
+        title={`${assessment?.title || 'Academy Assessment'} — Zero-To-Hero Poker Academy`}
+        description="Server-Graded Poker Academy Quiz & Phase Boss Exam inside Smarter.Poker Training Games."
+        canonical={`/hub/training/academy/exam/${examId || 'phase-1'}`}
+      />
+
+      <HubPageShell className="training" maxWidth={960} header={<UniversalHeader />}>
+        <main
+          id="main"
+          data-training-authority={ACADEMY_PROVENANCE.authority}
+          style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <Link
+              href="/hub/training/academy"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#94A3B8', fontWeight: 700, fontSize: 13, textDecoration: 'none', minHeight: 44 }}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Back To Academy Roadmap</span>
+            </Link>
+            <span style={{ fontSize: 12, color: '#94A3B8', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <ShieldCheck size={14} color="#4ADE80" aria-hidden="true" />
+              Server-Graded Blind Assessment
+            </span>
+          </div>
+
+          {!authUser?.id && !loading && (
+            <div style={{ padding: 24, borderRadius: 14, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
+              <h1 style={{ margin: '0 0 8px', fontSize: 22 }}>Sign In Required For Graded Assessments</h1>
+              <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
+                Sign in free so your server-graded score, Phase unlocks, Mistake Vault cards, and Diamond milestones save permanently.
+              </p>
+              <Link
+                href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
+                style={{
+                  minHeight: 46,
+                  padding: '0 20px',
+                  borderRadius: 12,
+                  background: '#00D4FF',
+                  color: '#06101F',
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                Sign In To Start Assessment
+              </Link>
+            </div>
+          )}
+
+          {loading && (
+            <div style={{ padding: 36, textAlign: 'center', color: '#94A3B8' }}>
+              <Loader2 size={26} aria-hidden="true" />
+              <p>Loading server-verified assessment...</p>
+            </div>
+          )}
+
+          {error && (
+            <div style={{ padding: 16, borderRadius: 12, background: 'rgba(248, 113, 113, 0.14)', border: '1px solid rgba(248, 113, 113, 0.38)', color: '#FECACA' }}>
+              {error}
+            </div>
+          )}
+
+          {/* Graded Result Screen */}
+          {gradedPayload && (
+            <section style={{ display: 'grid', gap: 16 }}>
+              <div
+                style={{
+                  padding: 22,
+                  borderRadius: 16,
+                  background: gradedPayload.graded.passed
+                    ? 'rgba(74, 222, 128, 0.12)'
+                    : 'rgba(251, 146, 60, 0.12)',
+                  border: gradedPayload.graded.passed
+                    ? '1px solid rgba(74, 222, 128, 0.4)'
+                    : '1px solid rgba(251, 146, 60, 0.4)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                  {gradedPayload.graded.passed ? (
+                    <Award size={26} color="#4ADE80" aria-hidden="true" />
+                  ) : (
+                    <RotateCcw size={24} color="#FB923C" aria-hidden="true" />
+                  )}
+                  <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900 }}>
+                    {gradedPayload.graded.passed ? 'Assessment Passed!' : 'Keep Sharpening — Almost There!'}
+                  </h1>
+                </div>
+                <p style={{ margin: '0 0 12px', fontSize: 15, color: '#E2E8F0' }}>
+                  Score: <strong>{gradedPayload.graded.correctCount}/{gradedPayload.graded.totalCount} ({gradedPayload.graded.scorePct}%)</strong>{' '}
+                  · Passing Bar: {gradedPayload.graded.passThreshold}%
+                </p>
+
+                {gradedPayload.milestoneAwarded && (
+                  <div
+                    style={{
+                      padding: 12,
+                      borderRadius: 10,
+                      background: 'rgba(250, 204, 21, 0.14)',
+                      border: '1px solid rgba(250, 204, 21, 0.38)',
+                      color: '#FEF08A',
+                      fontSize: 13.5,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginBottom: 12,
+                    }}
+                  >
+                    <Gem size={16} aria-hidden="true" />
+                    <span>
+                      Badge Unlocked: {gradedPayload.milestoneAwarded.badgeName}
+                      {gradedPayload.milestoneAwarded.diamondsAwarded > 0
+                        ? ` · +${gradedPayload.milestoneAwarded.diamondsAwarded} Diamonds Awarded`
+                        : ''}
+                    </span>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <Link
+                    href="/hub/training/academy"
+                    style={{
+                      minHeight: 44,
+                      padding: '0 18px',
+                      borderRadius: 10,
+                      background: '#00D4FF',
+                      color: '#06101F',
+                      fontWeight: 800,
+                      fontSize: 13.5,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <span>Continue Academy Roadmap</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+
+                  {!gradedPayload.graded.passed && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGradedPayload(null);
+                        setAnswers({});
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 16px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(148,163,184,0.35)',
+                        background: 'rgba(255,255,255,0.06)',
+                        color: '#F1F5F9',
+                        fontWeight: 700,
+                        fontSize: 13.5,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Retake Assessment
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {certificate && <GraduationCertificateCard certificate={certificate} />}
+
+              <h2 style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800 }}>
+                Detailed Answer Review (Missed Items Added To Your Mistake Vault)
+              </h2>
+
+              <div style={{ display: 'grid', gap: 12 }}>
+                {gradedPayload.graded.results.map((r, idx) => {
+                  const reviewMeta = r.reviewLessonId ? getLessonMetaById(r.reviewLessonId) : null;
+                  const correctOpt = r.options.find((o) => o.id === r.correctOptionId);
+                  const chosenOpt = r.options.find((o) => o.id === r.selectedOptionId);
+                  return (
+                    <div
+                      key={r.questionId}
+                      style={{
+                        padding: 16,
+                        borderRadius: 12,
+                        background: 'rgba(15, 23, 42, 0.78)',
+                        border: r.isCorrect
+                          ? '1px solid rgba(74, 222, 128, 0.28)'
+                          : '1px solid rgba(248, 113, 113, 0.35)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
+                        {r.isCorrect ? (
+                          <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                        ) : (
+                          <XCircle size={18} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                        )}
+                        <strong style={{ fontSize: 14.5, color: '#F8FAFC' }}>
+                          {idx + 1}. {r.prompt}
+                        </strong>
+                      </div>
+                      <div style={{ fontSize: 13, color: '#CBD5E1', display: 'grid', gap: 4, paddingLeft: 26 }}>
+                        <div>
+                          <strong>Your Answer:</strong>{' '}
+                          <span style={{ color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
+                            {chosenOpt?.label || 'Unanswered'}
+                          </span>
+                        </div>
+                        {!r.isCorrect && (
+                          <div>
+                            <strong>Best Answer:</strong>{' '}
+                            <span style={{ color: '#86EFAC' }}>{correctOpt?.label}</span>
+                          </div>
+                        )}
+                        <div style={{ marginTop: 4, color: '#E2E8F0', lineHeight: 1.55 }}>{r.explanation}</div>
+                        {!r.isCorrect && reviewMeta && (
+                          <div style={{ marginTop: 6 }}>
+                            <Link
+                              href={`/hub/training/academy/${reviewMeta.phaseId}/${reviewMeta.courseId}?lesson=${reviewMeta.id}`}
+                              style={{ color: '#00D4FF', fontWeight: 700, fontSize: 12.5 }}
+                            >
+                              Review Lesson: {reviewMeta.title} →
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Active Unsubmitted Questions */}
+          {!loading && !error && !gradedPayload && assessment && questions.length > 0 && (
+            <section style={{ display: 'grid', gap: 16 }}>
+              <header style={{ padding: 18, borderRadius: 14, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.28)' }}>
+                <h1 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 900 }}>{assessment.title}</h1>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 13, color: '#94A3B8' }}>
+                  <span>{questions.length} Questions</span>
+                  <span>Pass Threshold: {assessment.passThreshold}%</span>
+                  <span style={{ color: '#00D4FF', fontWeight: 700 }}>
+                    Answered: {answeredCount}/{questions.length}
+                  </span>
+                </div>
+              </header>
+
+              {questions.map((q, idx) => (
+                <div
+                  key={q.id}
+                  style={{
+                    padding: 18,
+                    borderRadius: 14,
+                    background: 'rgba(15, 23, 42, 0.72)',
+                    border: '1px solid rgba(148, 163, 184, 0.16)',
+                  }}
+                >
+                  <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', marginBottom: 12 }}>
+                    {idx + 1}. {q.prompt}
+                  </div>
+                  <QuestionVisual visual={q.visual} />
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    {q.options.map((opt) => {
+                      const selected = answers[q.id] === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
+                          style={{
+                            minHeight: 46,
+                            padding: '10px 14px',
+                            borderRadius: 10,
+                            border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
+                            background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                            color: '#F1F5F9',
+                            textAlign: 'left',
+                            fontSize: 13.5,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                disabled={!allAnswered || submitting}
+                onClick={handleSubmit}
+                style={{
+                  minHeight: 52,
+                  borderRadius: 14,
+                  border: 'none',
+                  background: allAnswered ? '#00D4FF' : 'rgba(148, 163, 184, 0.2)',
+                  color: allAnswered ? '#06101F' : '#94A3B8',
+                  fontWeight: 900,
+                  fontSize: 15,
+                  cursor: allAnswered && !submitting ? 'pointer' : 'not-allowed',
+                }}
+              >
+                {submitting
+                  ? 'Grading Answers On Server...'
+                  : allAnswered
+                    ? 'Submit For Server Grading'
+                    : `Answer All Questions To Submit (${answeredCount}/${questions.length})`}
+              </button>
+            </section>
+          )}
+        </main>
+      </HubPageShell>
+    </PageTransition>
+  );
+}

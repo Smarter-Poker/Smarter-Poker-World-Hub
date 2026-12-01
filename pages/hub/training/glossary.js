@@ -159,6 +159,12 @@ export default function GlossaryPage() {
         <div className={st.page}>
 
           {!online && <p role="status" className={st.notice}>Glossary Terms Are Available Offline.</p>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 14px', borderRadius: 10, background: 'rgba(0, 212, 255, 0.08)', border: '1px solid rgba(0, 212, 255, 0.25)', marginBottom: 12 }}>
+            <span style={{ fontSize: 13 }}>Want Interactive Table-Talk Drills &amp; 100+ Beginner Lingo Cards?</span>
+            <a href="/hub/training/academy/phase-2/course-2-1" style={{ color: '#00D4FF', fontWeight: 700, fontSize: 13, textDecoration: 'none' }}>
+              Launch Lingo Decoder Course
+            </a>
+          </div>
           {/* Search */}
           <input
             value={search}

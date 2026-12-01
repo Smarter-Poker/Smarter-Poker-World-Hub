@@ -561,6 +561,25 @@ export default function StudyPlanPage() {
         </TrainingPageHead>
 
         <div className={`sp-journey-main ${st.page} ${st.journey}`}>
+          <section className={`sd-panel ${st.panel}`} aria-label="Beginner 30-Day Poker Academy">
+            <div className={st.panelHead}>
+              <div>
+                <p className={st.eyebrow}>30-Day Beginner Track</p>
+                <h2 className={st.title}>Zero-To-Hero Poker Academy</h2>
+              </div>
+              <a
+                href="/hub/training/academy"
+                className="sd-button sd-primary"
+                style={{ minHeight: 44, padding: '0 14px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+              >
+                Open 30-Day Academy
+              </a>
+            </div>
+            <p className={st.copy}>
+              Brand new to poker? Start with our 5-phase interactive course covering rules, hand rankings, lingo, live etiquette, math, and winning fundamentals.
+            </p>
+          </section>
+
           <section
             data-dynamic-leak-curriculum="true"
             data-leak-variant={topLeak.variant}

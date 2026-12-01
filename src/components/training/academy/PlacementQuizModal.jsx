@@ -1,0 +1,265 @@
+/**
+ * PlacementQuizModal.jsx
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Optional 60-Second "Where Should I Start?" 6-question server-graded intake.
+ * Fetches blind questions from /api/training/academy/assessment?type=placement
+ * and submits to /api/training/academy/grade so casual home-game players can
+ * cleanly fast-track into Phase 2 or Phase 3 while true beginners start at
+ * Phase 1, Day 1.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+import React, { useEffect, useState } from 'react';
+import { X, Compass, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
+import { authedFetch } from '../../../lib/authUtils';
+
+export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [answers, setAnswers] = useState({});
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setAnswers({});
+    authedFetch('/api/training/academy/assessment?type=placement&targetId=placement')
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.success && Array.isArray(data.questions)) {
+          setQuestions(data.questions);
+        } else {
+          setError(data?.error || 'Sign in to run the 60-second placement check.');
+        }
+      })
+      .catch(() => {
+        if (active) setError('Could not load placement questions.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const allAnswered = questions.length > 0 && questions.every((q) => Boolean(answers[q.id]));
+
+  async function handleSubmit() {
+    if (!allAnswered || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const payload = {
+        assessmentType: 'placement',
+        targetId: 'placement',
+        answers: questions.map((q) => ({ questionId: q.id, selectedOptionId: answers[q.id] })),
+      };
+      const res = await authedFetch('/api/training/academy/grade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setResult(data);
+        onCompleted?.(data);
+      } else {
+        setError(data?.error || 'Could not grade placement check.');
+      }
+    } catch {
+      setError('Network error while grading placement check.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="60-Second Placement Check"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1250,
+        background: 'rgba(3, 7, 18, 0.78)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+      }}
+      onClick={onClose}
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose?.(); }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        style={{
+          width: 'min(680px, 100%)',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          borderRadius: 16,
+          background: '#0B1220',
+          border: '1px solid rgba(0, 212, 255, 0.32)',
+          padding: 20,
+          color: '#F1F5F9',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Compass size={20} color="#00D4FF" aria-hidden="true" />
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>60-Second Placement Check</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close placement modal"
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+              borderRadius: 10,
+              border: '1px solid rgba(148,163,184,0.25)',
+              background: 'rgba(255,255,255,0.04)',
+              color: '#E2E8F0',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        {loading && (
+          <div style={{ padding: 28, textAlign: 'center', color: '#94A3B8' }}>
+            <Loader2 size={24} aria-hidden="true" />
+            <p style={{ marginTop: 8 }}>Loading 6 diagnostic questions...</p>
+          </div>
+        )}
+
+        {error && (
+          <div style={{ padding: 14, borderRadius: 10, background: 'rgba(248, 113, 113, 0.12)', border: '1px solid rgba(248, 113, 113, 0.35)', color: '#FECACA', fontSize: 13.5 }}>
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && !result && questions.length > 0 && (
+          <div style={{ display: 'grid', gap: 16 }}>
+            <p style={{ margin: 0, fontSize: 13.5, color: '#94A3B8' }}>
+              Answer 6 quick questions so we can place you at the exact Phase that fits your current poker knowledge.
+            </p>
+            {questions.map((q, idx) => (
+              <div
+                key={q.id}
+                style={{
+                  padding: 14,
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(148,163,184,0.16)',
+                }}
+              >
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', marginBottom: 10 }}>
+                  {idx + 1}. {q.prompt}
+                </div>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {q.options.map((opt) => {
+                    const selected = answers[q.id] === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
+                        style={{
+                          minHeight: 44,
+                          padding: '8px 12px',
+                          borderRadius: 10,
+                          border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
+                          background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.02)',
+                          color: '#F1F5F9',
+                          fontSize: 13,
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              disabled={!allAnswered || submitting}
+              onClick={handleSubmit}
+              style={{
+                minHeight: 48,
+                borderRadius: 12,
+                border: 'none',
+                background: allAnswered ? '#00D4FF' : 'rgba(148,163,184,0.2)',
+                color: allAnswered ? '#06101F' : '#94A3B8',
+                fontWeight: 800,
+                fontSize: 14,
+                cursor: allAnswered && !submitting ? 'pointer' : 'not-allowed',
+              }}
+            >
+              {submitting ? 'Grading Placement...' : 'Get My Recommended Starting Phase'}
+            </button>
+          </div>
+        )}
+
+        {result && (
+          <div style={{ display: 'grid', gap: 14 }}>
+            <div style={{ padding: 16, borderRadius: 12, background: 'rgba(74, 222, 128, 0.12)', border: '1px solid rgba(74, 222, 128, 0.35)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4ADE80', fontWeight: 800, fontSize: 14 }}>
+                <CheckCircle2 size={18} aria-hidden="true" />
+                <span>
+                  Score: {result.graded.correctCount}/{result.graded.totalCount} ({result.graded.scorePct}%)
+                </span>
+              </div>
+              <p style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 700, color: '#F8FAFC' }}>
+                {result.placementResult?.tierLabel}
+              </p>
+              <p style={{ margin: '6px 0 0', fontSize: 13, color: '#CBD5E1' }}>
+                Phases 1 through {result.placementResult?.unlockedPhase || 1} are now unlocked for you. You can still review earlier lessons anytime!
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                minHeight: 46,
+                borderRadius: 12,
+                border: 'none',
+                background: '#00D4FF',
+                color: '#06101F',
+                fontWeight: 800,
+                fontSize: 14,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              <span>Start My Personalized Roadmap</span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

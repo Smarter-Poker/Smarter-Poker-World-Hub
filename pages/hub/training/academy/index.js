@@ -1,0 +1,852 @@
+/**
+ * ZERO-TO-HERO POKER ACADEMY — COMMAND CENTER
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Route: /hub/training/academy
+ *
+ * The flagship beginner-to-winning-player 30-day poker academy inside
+ * Smarter.Poker Training Games:
+ *   - 5 Phases · 20 Courses · 100 Micro-Lessons · 8 Interactive Mini-Labs
+ *   - The Felt Lab Playable 6-Max Training-Wheels Table
+ *   - 5-Pillar Readiness Meter + Streak Shield
+ *   - 60-Second Diagnostic Placement Check + 4 Goal Tracks
+ *   - 2-Minute Adaptive Spaced-Repetition Mistake Vault Warm-Up
+ *   - Server-Graded Boss Exams & Verifiable Graduation Certificate
+ *   - Zero XP — Diamonds-only server milestones via award_diamonds_v2
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  BookMarked,
+  CheckCircle2,
+  Compass,
+  Flame,
+  Gamepad2,
+  Gem,
+  GraduationCap,
+  Lock,
+  Play,
+  Shield,
+  Sparkles,
+  Target,
+  Trophy,
+} from 'lucide-react';
+import SEOHead from '../../../../src/components/seo/SEOHead';
+import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
+import HubPageShell from '../../../../src/components/ui/HubPageShell';
+import PageTransition from '../../../../src/components/transitions/PageTransition';
+import { getAuthUser, authedFetch } from '../../../../src/lib/authUtils';
+import {
+  ACADEMY_PHASES,
+  ACADEMY_PROVENANCE,
+  CAPSTONE_EXAM,
+  FIVE_PILLARS,
+  GOAL_TRACKS,
+} from '../../../../src/content/academy/curriculum';
+import CheatSheetDrawer from '../../../../src/components/training/academy/CheatSheetDrawer';
+import PlacementQuizModal from '../../../../src/components/training/academy/PlacementQuizModal';
+import MistakeVaultWarmup from '../../../../src/components/training/academy/MistakeVaultWarmup';
+import GraduationCertificateCard from '../../../../src/components/training/academy/GraduationCertificateCard';
+
+const ACADEMY_COURSE_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'Course',
+  name: 'Smarter.Poker Zero-To-Hero Poker Academy',
+  description:
+    'A Free 30-Day Interactive Poker Course Taking Complete Beginners Through Hand Rankings, Mechanics, 100+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop And Postflop Strategy, Exploits, And Mental Game. Play-Credit Only, No Real-Money Gambling.',
+  provider: {
+    '@type': 'Organization',
+    name: 'Smarter.Poker',
+    url: 'https://smarter.poker',
+  },
+  educationalLevel: 'Beginner',
+  isAccessibleForFree: true,
+  numberOfCredits: 0,
+  hasCourseInstance: {
+    '@type': 'CourseInstance',
+    courseMode: 'online',
+    courseWorkload: 'PT15H',
+  },
+};
+
+export default function PokerAcademyCommandCenter() {
+  const [authUser, setAuthUser] = useState(null);
+  const [progress, setProgress] = useState(null);
+  const [certificate, setCertificate] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [activePhaseId, setActivePhaseId] = useState('phase-1');
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [placementOpen, setPlacementOpen] = useState(false);
+  const [savingTrack, setSavingTrack] = useState(false);
+
+  const loadProgress = useCallback(async (user) => {
+    if (!user?.id) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await authedFetch('/api/training/academy/progress');
+      const data = await res.json();
+      if (data?.success) {
+        setProgress(data);
+        if (data.enrollment?.currentPhase) {
+          setActivePhaseId(`phase-${data.enrollment.currentPhase}`);
+        }
+        if (data.enrollment?.graduatedAt) {
+          const certRes = await authedFetch('/api/training/academy/certificate');
+          const certData = await certRes.json();
+          if (certData?.success && certData.certificate) {
+            setCertificate(certData.certificate);
+          }
+        }
+      }
+    } catch {
+      // Honest degraded state: guests/outage still browse full syllabus & Phase 1 preview
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const user = getAuthUser();
+    setAuthUser(user);
+    loadProgress(user);
+  }, [loadProgress]);
+
+  async function handleSelectGoalTrack(trackId) {
+    if (!authUser?.id || savingTrack) return;
+    setSavingTrack(true);
+    try {
+      const res = await authedFetch('/api/training/academy/progress', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ goalTrack: trackId }),
+      });
+      const data = await res.json();
+      if (data?.success) setProgress(data);
+    } finally {
+      setSavingTrack(false);
+    }
+  }
+
+  const completedSet = useMemo(
+    () => new Set(progress?.completedLessonIds || []),
+    [progress?.completedLessonIds]
+  );
+  const bestScores = progress?.bestScoresByTarget || {};
+  const highestUnlockedPhase = progress?.enrollment?.highestUnlockedPhase || 1;
+  const currentDay = progress?.enrollment?.currentDay || 1;
+  const streakDays = progress?.enrollment?.streakDays || 0;
+  const streakShields = progress?.enrollment?.streakShields ?? 1;
+  const goalTrackId = progress?.enrollment?.goalTrack || 'live_cash';
+  const overallPct = progress?.summary?.overallCompletionPct || 0;
+  const completedCount = progress?.summary?.completedLessonsCount || 0;
+  const dueWarmupCount = progress?.summary?.dueWarmupCount || 0;
+  const pillars = progress?.pillars || FIVE_PILLARS.map((p) => ({ ...p, scorePct: 0, lessonsCompleted: 0, lessonsTotal: 20 }));
+
+  const nextLesson = progress?.nextLesson || {
+    phaseId: 'phase-1',
+    courseId: 'course-1-1',
+    id: 'lesson-1-1-1',
+    title: 'The 52-Card Deck & Why All 4 Suits Are Equal',
+  };
+
+  const selectedPhase = ACADEMY_PHASES.find((p) => p.id === activePhaseId) || ACADEMY_PHASES[0];
+  const selectedTrack = GOAL_TRACKS.find((t) => t.id === goalTrackId) || GOAL_TRACKS[0];
+
+  return (
+    <PageTransition disableInitialAnimation>
+      <SEOHead
+        title="Zero-To-Hero Poker Academy — Learn How To Play Poker In 30 Days"
+        description="Free 30-Day Interactive Learn-To-Play Poker Course Inside Smarter.Poker Training Games: Hand Rankings, Mechanics, 100+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop & Postflop Strategy, And Guided Felt Lab Practice."
+        canonical="/hub/training/academy"
+        jsonLd={ACADEMY_COURSE_SCHEMA}
+      />
+
+      <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
+        <main
+          id="main"
+          data-training-authority={ACADEMY_PROVENANCE.authority}
+          style={{
+            padding: '20px 16px 64px',
+            color: '#F1F5F9',
+            display: 'grid',
+            gap: 22,
+          }}
+        >
+          {/* Top Breadcrumb + Quick Tools */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Link
+              href="/hub/training"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                color: '#94A3B8',
+                fontSize: 13,
+                fontWeight: 700,
+                textDecoration: 'none',
+                minHeight: 44,
+              }}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Back To Training Games</span>
+            </Link>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setCheatSheetOpen(true)}
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(0, 212, 255, 0.35)',
+                  background: 'rgba(0, 212, 255, 0.1)',
+                  color: '#E0F2FE',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <BookMarked size={15} color="#00D4FF" aria-hidden="true" />
+                <span>Pocket Cheat Sheet</span>
+              </button>
+
+              <Link
+                href="/hub/training/academy/felt-lab"
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(74, 222, 128, 0.38)',
+                  background: 'rgba(74, 222, 128, 0.12)',
+                  color: '#86EFAC',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Gamepad2 size={15} aria-hidden="true" />
+                <span>The Felt Lab Table</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Hero Command Header */}
+          <section
+            style={{
+              padding: '24px 24px',
+              borderRadius: 18,
+              background:
+                'linear-gradient(135deg, rgba(0, 212, 255, 0.15) 0%, rgba(11, 18, 32, 0.96) 55%, rgba(192, 132, 252, 0.12) 100%)',
+              border: '1px solid rgba(0, 212, 255, 0.3)',
+              display: 'grid',
+              gap: 18,
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 18 }}>
+              <div style={{ flex: '1 1 360px' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.09em', color: '#00D4FF', marginBottom: 8 }}>
+                  <GraduationCap size={15} aria-hidden="true" />
+                  <span>{ACADEMY_PROVENANCE.label} · 30-Day Curriculum</span>
+                </div>
+                <h1 style={{ margin: '0 0 8px', fontSize: 'clamp(24px, 3.6vw, 34px)', fontWeight: 900, lineHeight: 1.15, color: '#F8FAFC' }}>
+                  Zero-To-Hero Poker Academy
+                </h1>
+                <p style={{ margin: '0 0 14px', fontSize: 14.5, lineHeight: 1.6, color: '#CBD5E1', maxWidth: 660 }}>
+                  Built for players who have never played a single hand of poker. Master the rules, hand rankings,
+                  100+ lingo terms, live casino &amp; home-game etiquette, poker math, preflop &amp; postflop strategy,
+                  and exploitative winning play across 5 phases, 20 courses, and 100 interactive lessons.
+                </p>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <Link
+                    href={`/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`}
+                    style={{
+                      minHeight: 46,
+                      padding: '0 20px',
+                      borderRadius: 12,
+                      background: '#00D4FF',
+                      color: '#06101F',
+                      fontWeight: 800,
+                      fontSize: 14,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Play size={16} aria-hidden="true" />
+                    <span>{completedCount > 0 ? `Resume Day ${currentDay}` : 'Start Phase 1 · Day 1'}</span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!authUser?.id) {
+                        window.location.href = '/auth/login?redirect=/hub/training/academy';
+                        return;
+                      }
+                      setPlacementOpen(true);
+                    }}
+                    style={{
+                      minHeight: 46,
+                      padding: '0 16px',
+                      borderRadius: 12,
+                      border: '1px solid rgba(148, 163, 184, 0.35)',
+                      background: 'rgba(255, 255, 255, 0.05)',
+                      color: '#F1F5F9',
+                      fontWeight: 700,
+                      fontSize: 13.5,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                    }}
+                  >
+                    <Compass size={16} color="#FACC15" aria-hidden="true" />
+                    <span>60-Sec Placement Check</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Stats Summary Box */}
+              <div
+                style={{
+                  flex: '0 1 320px',
+                  width: '100%',
+                  padding: 16,
+                  borderRadius: 14,
+                  background: 'rgba(6, 12, 24, 0.8)',
+                  border: '1px solid rgba(148, 163, 184, 0.18)',
+                  display: 'grid',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>30-DAY JOURNEY</span>
+                  <strong style={{ fontSize: 14, color: '#00D4FF' }}>Day {currentDay} / 30</strong>
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 5 }}>
+                    <span>{completedCount} / 100 Lessons Complete</span>
+                    <strong style={{ color: '#4ADE80' }}>{overallPct}%</strong>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="Academy completion percentage"
+                    aria-valuenow={overallPct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    style={{ height: 8, borderRadius: 999, background: 'rgba(148,163,184,0.2)', overflow: 'hidden' }}
+                  >
+                    <div
+                      style={{
+                        width: `${overallPct}%`,
+                        height: '100%',
+                        background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: '#94A3B8' }}>
+                      <Flame size={13} color="#FB923C" aria-hidden="true" /> STREAK
+                    </div>
+                    <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{streakDays} Days</strong>
+                  </div>
+                  <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: '#94A3B8' }}>
+                      <Shield size={13} color="#00D4FF" aria-hidden="true" /> STREAK SHIELDS
+                    </div>
+                    <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{streakShields} Active</strong>
+                  </div>
+                </div>
+
+                {!authUser?.id && !loading && (
+                  <p style={{ margin: 0, fontSize: 12, color: '#94A3B8' }}>
+                    Phase 1 Lessons 1–2 are open to preview right now.{' '}
+                    <Link href="/auth/login?redirect=/hub/training/academy" style={{ color: '#00D4FF', fontWeight: 700 }}>
+                      Sign in
+                    </Link>{' '}
+                    to save progress, take graded Boss Exams, and earn up to 300 Diamonds.
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Verified Graduate Certificate Banner (when graduated) */}
+          {certificate && <GraduationCertificateCard certificate={certificate} />}
+
+          {/* Adaptive Spaced-Repetition Mistake Vault 2-Min Warm-Up */}
+          {authUser?.id && (
+            <MistakeVaultWarmup
+              dueCount={dueWarmupCount}
+              onCompleted={(fresh) => {
+                if (fresh) setProgress(fresh);
+              }}
+            />
+          )}
+
+          {/* 5-Pillar Winning Player Readiness Meter */}
+          <section
+            aria-labelledby="pillars-h"
+            style={{
+              padding: 20,
+              borderRadius: 16,
+              background: 'rgba(15, 23, 42, 0.72)',
+              border: '1px solid rgba(148, 163, 184, 0.16)',
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+              <h2 id="pillars-h" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
+                5-Pillar Winning Player Readiness Meter
+              </h2>
+              <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                Computed From Server-Verified Lessons, Quizzes &amp; Phase Boss Exams
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+              {pillars.map((p) => (
+                <div
+                  key={p.id}
+                  style={{
+                    padding: 12,
+                    borderRadius: 12,
+                    background: 'rgba(6, 12, 24, 0.7)',
+                    border: '1px solid rgba(148, 163, 184, 0.14)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 6 }}>
+                    <strong style={{ color: '#F8FAFC' }}>{p.name}</strong>
+                    <span style={{ color: p.color, fontWeight: 800 }}>{p.scorePct}%</span>
+                  </div>
+                  <div style={{ height: 6, borderRadius: 999, background: 'rgba(148,163,184,0.2)', overflow: 'hidden', marginBottom: 6 }}>
+                    <div style={{ width: `${p.scorePct}%`, height: '100%', background: p.color }} />
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#94A3B8' }}>
+                    {p.lessonsCompleted}/{p.lessonsTotal} Lessons {p.examPassed ? '· Boss Exam Passed' : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 5-Phase Interactive Stepper + Course Syllabus */}
+          <section aria-labelledby="roadmap-h" style={{ display: 'grid', gap: 16 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <h2 id="roadmap-h" style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>
+                5-Phase Roadmap (20 Courses · 100 Lessons)
+              </h2>
+              <span style={{ fontSize: 12.5, color: '#94A3B8' }}>
+                Pass each Phase Boss Exam (≥85%) to unlock the next phase &amp; earn lifetime Diamonds
+              </span>
+            </div>
+
+            {/* Phase Selector Tabs */}
+            <div
+              role="tablist"
+              aria-label="Academy Phases"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+                gap: 10,
+              }}
+            >
+              {ACADEMY_PHASES.map((phase) => {
+                const isSelected = phase.id === selectedPhase.id;
+                const unlocked = phase.number <= highestUnlockedPhase;
+                const examPassed = Boolean(bestScores[phase.examId]?.passed);
+                const phaseLessons = phase.courses.flatMap((c) => c.lessons);
+                const doneInPhase = phaseLessons.filter((l) => completedSet.has(l.id)).length;
+                return (
+                  <button
+                    key={phase.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActivePhaseId(phase.id)}
+                    style={{
+                      minHeight: 82,
+                      padding: '12px 14px',
+                      borderRadius: 14,
+                      border: isSelected
+                        ? `2px solid ${phase.color}`
+                        : '1px solid rgba(148, 163, 184, 0.2)',
+                      background: isSelected ? 'rgba(15, 23, 42, 0.95)' : 'rgba(15, 23, 42, 0.55)',
+                      color: '#F8FAFC',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      display: 'grid',
+                      gap: 4,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 800, color: phase.color }}>
+                      <span>PHASE {phase.number} · {phase.daysLabel.toUpperCase()}</span>
+                      {examPassed ? (
+                        <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
+                      ) : !unlocked ? (
+                        <Lock size={14} color="#94A3B8" aria-hidden="true" />
+                      ) : null}
+                    </div>
+                    <strong style={{ fontSize: 13.5, lineHeight: 1.25 }}>
+                      {phase.title.replace(/^Phase \d+:\s*/, '')}
+                    </strong>
+                    <div style={{ fontSize: 11.5, color: '#94A3B8' }}>
+                      {doneInPhase}/{phaseLessons.length} Lessons · +{phase.rewardDiamonds} ◆
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Phase Detail Panel */}
+            <div
+              style={{
+                padding: 20,
+                borderRadius: 16,
+                background: 'rgba(15, 23, 42, 0.78)',
+                border: `1px solid ${selectedPhase.color}55`,
+                display: 'grid',
+                gap: 16,
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: selectedPhase.color, textTransform: 'uppercase' }}>
+                    {selectedPhase.daysLabel} · Badge: {selectedPhase.badgeName} · Milestone: {selectedPhase.rewardDiamonds} Diamonds
+                  </div>
+                  <h3 style={{ margin: '4px 0 4px', fontSize: 20, fontWeight: 800 }}>{selectedPhase.title}</h3>
+                  <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1' }}>{selectedPhase.subtitle}</p>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <Link
+                    href={`/hub/training/academy/felt-lab?tier=${selectedPhase.feltLabTier}`}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(74, 222, 128, 0.35)',
+                      background: 'rgba(74, 222, 128, 0.1)',
+                      color: '#86EFAC',
+                      fontWeight: 700,
+                      fontSize: 12.5,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Gamepad2 size={15} aria-hidden="true" />
+                    <span>Felt Lab Tier {selectedPhase.feltLabTier}</span>
+                  </Link>
+
+                  <Link
+                    href={`/hub/training/academy/exam/${selectedPhase.examId}`}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 16px',
+                      borderRadius: 10,
+                      background: selectedPhase.color,
+                      color: '#06101F',
+                      fontWeight: 800,
+                      fontSize: 13,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Award size={15} aria-hidden="true" />
+                    <span>
+                      {bestScores[selectedPhase.examId]?.passed
+                        ? `Boss Exam Passed (${bestScores[selectedPhase.examId].scorePct}%)`
+                        : `Take Phase ${selectedPhase.number} Boss Exam`}
+                    </span>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Courses Grid */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+                {selectedPhase.courses.map((course) => {
+                  const locked = selectedPhase.number > highestUnlockedPhase;
+                  const courseDone = course.lessons.filter((l) => completedSet.has(l.id)).length;
+                  const quizBest = bestScores[course.id];
+                  return (
+                    <div
+                      key={course.id}
+                      style={{
+                        padding: 16,
+                        borderRadius: 14,
+                        background: 'rgba(6, 12, 24, 0.78)',
+                        border: '1px solid rgba(148, 163, 184, 0.18)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        opacity: locked ? 0.72 : 1,
+                      }}
+                    >
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, color: selectedPhase.color, fontWeight: 800, marginBottom: 4 }}>
+                          <span>COURSE {course.number} · DAY {course.days.join('–')}</span>
+                          <span>~{course.estMinutes} Min</span>
+                        </div>
+                        <h4 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+                          {course.title}
+                        </h4>
+                        <ul style={{ margin: 0, paddingLeft: 16, display: 'grid', gap: 4, fontSize: 12.5, color: '#94A3B8' }}>
+                          {course.lessons.map((l) => (
+                            <li
+                              key={l.id}
+                              style={{
+                                color: completedSet.has(l.id) ? '#86EFAC' : '#CBD5E1',
+                              }}
+                            >
+                              {l.title}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div style={{ display: 'grid', gap: 8 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8' }}>
+                          <span>{courseDone}/{course.lessons.length} Lessons</span>
+                          <span>
+                            {quizBest
+                              ? `Quiz Best: ${quizBest.scorePct}%${quizBest.passed ? ' (Passed)' : ''}`
+                              : `Lab: ${course.labTitle}`}
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <Link
+                            href={`/hub/training/academy/${selectedPhase.id}/${course.id}`}
+                            style={{
+                              flex: 1,
+                              minHeight: 44,
+                              padding: '0 12px',
+                              borderRadius: 10,
+                              background: locked ? 'rgba(148,163,184,0.16)' : 'rgba(0, 212, 255, 0.14)',
+                              border: locked ? '1px solid rgba(148,163,184,0.25)' : '1px solid rgba(0, 212, 255, 0.35)',
+                              color: locked ? '#94A3B8' : '#E0F2FE',
+                              fontWeight: 800,
+                              fontSize: 13,
+                              textDecoration: 'none',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 6,
+                            }}
+                          >
+                            {locked ? <Lock size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+                            <span>{locked ? 'Preview Locked' : courseDone > 0 ? 'Continue Course' : 'Start Course'}</span>
+                          </Link>
+
+                          {!locked && (
+                            <Link
+                              href={`/hub/training/academy/exam/${course.id}`}
+                              style={{
+                                minHeight: 44,
+                                padding: '0 12px',
+                                borderRadius: 10,
+                                border: '1px solid rgba(250, 204, 21, 0.35)',
+                                background: 'rgba(250, 204, 21, 0.08)',
+                                color: '#FEF08A',
+                                fontWeight: 700,
+                                fontSize: 12.5,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              Quiz
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* Day 30 Graduation Capstone & Goal Track Selector */}
+          <section
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gap: 16,
+            }}
+          >
+            {/* Goal Track Selector */}
+            <div
+              style={{
+                padding: 20,
+                borderRadius: 16,
+                background: 'rgba(15, 23, 42, 0.72)',
+                border: '1px solid rgba(148, 163, 184, 0.16)',
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Target size={18} color="#00D4FF" aria-hidden="true" />
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Your Day 30 Graduation Goal Track</h2>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {GOAL_TRACKS.map((track) => {
+                  const selected = track.id === goalTrackId;
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      disabled={savingTrack}
+                      onClick={() => handleSelectGoalTrack(track.id)}
+                      style={{
+                        minHeight: 48,
+                        padding: '8px 10px',
+                        borderRadius: 10,
+                        border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
+                        background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                        color: selected ? '#E0F2FE' : '#CBD5E1',
+                        fontWeight: 700,
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      {track.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', lineHeight: 1.5 }}>
+                {selectedTrack.description}
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {selectedTrack.recommendedGames.slice(0, 3).map((gid) => (
+                  <Link
+                    key={gid}
+                    href={`/hub/training?autoLaunch=${gid}`}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.05)',
+                      border: '1px solid rgba(148,163,184,0.2)',
+                      color: '#00D4FF',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    GTO Bridge: {gid} →
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            {/* Day 30 Capstone Card */}
+            <div
+              style={{
+                padding: 20,
+                borderRadius: 16,
+                background:
+                  'linear-gradient(135deg, rgba(250, 204, 21, 0.12) 0%, rgba(15, 23, 42, 0.9) 100%)',
+                border: '1px solid rgba(250, 204, 21, 0.35)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#FACC15', fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase' }}>
+                  <Trophy size={14} aria-hidden="true" />
+                  <span>Day 30 Final Certification</span>
+                </div>
+                <h2 style={{ margin: '6px 0 6px', fontSize: 18, fontWeight: 800 }}>{CAPSTONE_EXAM.title}</h2>
+                <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
+                  Pass 25 comprehensive server-graded questions spanning all 5 Phases (≥85%) to earn your
+                  verifiable Graduate Certificate, permanent badge, and <strong>{CAPSTONE_EXAM.rewardDiamonds} Diamonds</strong>.
+                </p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                <Link
+                  href="/hub/training/academy/exam/capstone"
+                  style={{
+                    minHeight: 46,
+                    padding: '0 18px',
+                    borderRadius: 12,
+                    background: highestUnlockedPhase >= 5 ? '#FACC15' : 'rgba(148,163,184,0.2)',
+                    color: highestUnlockedPhase >= 5 ? '#06101F' : '#94A3B8',
+                    fontWeight: 800,
+                    fontSize: 13.5,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  {highestUnlockedPhase >= 5 ? <Sparkles size={15} aria-hidden="true" /> : <Lock size={15} aria-hidden="true" />}
+                  <span>
+                    {highestUnlockedPhase >= 5
+                      ? 'Launch Day 30 Capstone Exam'
+                      : 'Unlock Phase 5 To Take Capstone'}
+                  </span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+                <span style={{ fontSize: 12, color: '#FEF08A', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Gem size={13} aria-hidden="true" /> +100 Diamonds Milestone
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Honest Provenance Footer */}
+          <footer
+            style={{
+              padding: 14,
+              borderRadius: 12,
+              background: 'rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(148, 163, 184, 0.14)',
+              fontSize: 12,
+              color: '#94A3B8',
+              lineHeight: 1.55,
+            }}
+          >
+            <strong>Curriculum Provenance:</strong> {ACADEMY_PROVENANCE.notice}
+          </footer>
+        </main>
+      </HubPageShell>
+
+      <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
+      <PlacementQuizModal
+        isOpen={placementOpen}
+        onClose={() => setPlacementOpen(false)}
+        onCompleted={(data) => {
+          if (data?.progress) setProgress(data.progress);
+        }}
+      />
+    </PageTransition>
+  );
+}
