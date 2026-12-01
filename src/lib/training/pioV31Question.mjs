@@ -57,12 +57,32 @@ export const PIO_V31_EXACT_DISCLOSURE = 'Provenance-sealed PioSOLVER export; fre
  * the frequency-weighted action EV) before it becomes a question.
  */
 export const PIO_V31_SERVABLE_DATASETS = Object.freeze({
-  'horse-v31-public215-cash-r8-20261107': Object.freeze({ label: 'R8 Cash', tableSizes: Object.freeze([2, 6]) }),
-  'horse-v31-public215-independent-20261030-r7-corrected-r1': Object.freeze({ label: 'R7 Cash', tableSizes: Object.freeze([9]) }),
+  'horse-v31-public215-cash-r8-20261107': Object.freeze({
+    label: 'R8 Cash',
+    families: Object.freeze({
+      gto_v31_cash: Object.freeze({ tableSizes: Object.freeze([2, 6]), format: 'cash', objective: 'cash_ev' }),
+    }),
+  }),
+  // The validated r7 run. Its spin and tournament chip-EV solves are the
+  // same arithmetic with no ante, and the question says so.
+  'horse-v31-public215-independent-20261030-r7-corrected-r1': Object.freeze({
+    label: 'R7',
+    families: Object.freeze({
+      gto_v31_cash: Object.freeze({ tableSizes: Object.freeze([9]), format: 'cash', objective: 'cash_ev' }),
+      gto_v31_spin: Object.freeze({ tableSizes: Object.freeze([3]), format: 'spins', objective: 'chip_ev' }),
+      gto_v31_tourney_ev: Object.freeze({ tableSizes: Object.freeze([6]), format: 'mtt', objective: 'chip_ev' }),
+    }),
+  }),
 });
+
+/** The serving rule for one row's dataset and family, or null. */
+export function pioV31ServableFamily(scenarioHash, gameType) {
+  return PIO_V31_SERVABLE_DATASETS[pioV31DatasetOf(scenarioHash)]?.families?.[gameType] || null;
+}
 
 const PREFLOP_ORDER = Object.freeze({
   2: Object.freeze(['SB', 'BB']),
+  3: Object.freeze(['BTN', 'SB', 'BB']),
   6: Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
   9: Object.freeze(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
 });
@@ -73,7 +93,6 @@ const SEAT_WORDS = Object.freeze({
 });
 
 const STREET_WORDS = Object.freeze({ flop: 'Flop', turn: 'Turn', river: 'River' });
-const SMALL_BLIND_CHIPS = 50;
 
 function fail(reason) {
   return { ok: false, reason };
@@ -121,7 +140,7 @@ export function reconstructPioV31Preflop(read) {
   const { spot, node } = read;
   const state = node.complete_public_state;
   if (spot.potType !== 'srp') return fail('pot_type_not_single_raised');
-  if (spot.objective !== 'cash_ev') return fail('objective_not_cash_ev');
+  if (!['cash_ev', 'chip_ev'].includes(spot.objective)) return fail('objective_not_chip_linear');
   const tableSize = Number(state.table_size);
   const order = PREFLOP_ORDER[tableSize];
   if (!order) return fail('table_size_unsupported');
@@ -130,7 +149,9 @@ export function reconstructPioV31Preflop(read) {
   if (heroIndex < 0 || villainIndex < 0) return fail('position_not_at_table');
 
   const chipsPerBb = state.chips_per_bb;
-  if (chipsPerBb !== 100) return fail('chips_per_bb_unsupported');
+  // The small blind must be a whole number of chips.
+  if (!Number.isSafeInteger(chipsPerBb) || chipsPerBb < 2 || chipsPerBb % 2 !== 0) return fail('chips_per_bb_unsupported');
+  const smallBlindChips = chipsPerBb / 2;
   const openerSeat = heroIndex < villainIndex ? spot.heroPosition : spot.villainPosition;
   const callerSeat = openerSeat === spot.heroPosition ? spot.villainPosition : spot.heroPosition;
   const positions = state.positions;
@@ -139,7 +160,7 @@ export function reconstructPioV31Preflop(read) {
   if (positions[aggressor] !== openerSeat) return fail('preflop_aggressor_is_not_the_opener');
 
   const inHand = new Set([openerSeat, callerSeat]);
-  const deadChips = (tableSize > 2 && !inHand.has('SB') ? SMALL_BLIND_CHIPS : 0)
+  const deadChips = (tableSize > 2 && !inHand.has('SB') ? smallBlindChips : 0)
     + (!inHand.has('BB') ? chipsPerBb : 0);
   const twiceRaise = state.root_pot_chips - deadChips;
   if (!Number.isSafeInteger(twiceRaise) || twiceRaise <= 0 || twiceRaise % 2 !== 0) {
@@ -159,7 +180,7 @@ export function reconstructPioV31Preflop(read) {
   startChipsBySeat[positions[0]] = startChipsBySolverPlayer[0];
   startChipsBySeat[positions[1]] = startChipsBySolverPlayer[1];
 
-  const posted = (seat) => (seat === 'SB' ? SMALL_BLIND_CHIPS : seat === 'BB' ? chipsPerBb : 0);
+  const posted = (seat) => (seat === 'SB' ? smallBlindChips : seat === 'BB' ? chipsPerBb : 0);
   const actions = [];
   // Heads-up the small blind is the button and acts first preflop; at a
   // full table the order above is already the preflop order.
@@ -171,6 +192,8 @@ export function reconstructPioV31Preflop(read) {
   return {
     ok: true,
     tableSize,
+    chipsPerBb,
+    smallBlindChips,
     order,
     openerSeat,
     callerSeat,
@@ -197,7 +220,7 @@ function policyFamily(spec) {
  * Every action at the node, with the exact chips it puts in (Pio's bNNN is
  * the acting player's total for the street) and the label a player sees.
  */
-function nodeActions(read, startPotBb) {
+function nodeActions(read, startPotBb, cpb) {
   const { spot, node } = read;
   const actions = [];
   for (const action of spot.actions) {
@@ -208,7 +231,7 @@ function nodeActions(read, startPotBb) {
     const chips = target ? Number(target[1]) : null;
     if (['bet', 'raise', 'all_in'].includes(family) && !(chips > 0)) return null;
     if (['fold', 'check', 'call'].includes(family) && chips !== null) return null;
-    const bigBlinds = chips === null ? null : chips / 100;
+    const bigBlinds = chips === null ? null : chips / cpb;
     let label;
     if (family === 'fold') label = 'Fold';
     else if (family === 'check') label = 'Check';
@@ -258,17 +281,17 @@ function describePostflop(read, { heroSeat, startPotBySolverStreet }) {
       // Both players matched every earlier street, so each has put in half
       // of what the pot grew by since the flop.
       const behindAtStreetStart = state.root_behind_chips?.[entry.solver_player]
-        - Math.round((startPotBySolverStreet[street] * 100 - state.root_pot_chips) / 2);
+        - Math.round((startPotBySolverStreet[street] * state.chips_per_bb - state.root_pot_chips) / 2);
       const family = entry.all_in === true
         || (['bet', 'raise'].includes(entry.family) && entry.target_chips > 0 && entry.target_chips === behindAtStreetStart)
         ? 'all_in'
         : entry.family;
-      const amount = ['bet', 'raise', 'all_in'].includes(family) ? ` ${formatBb(entry.target_chips / 100)} BB` : '';
+      const amount = ['bet', 'raise', 'all_in'].includes(family) ? ` ${formatBb(entry.target_chips / state.chips_per_bb)} BB` : '';
       if (isCurrent) {
         felt.push({
           position: feltSeat(entry.position, tableSize),
           action: family === 'check' ? 'Check' : family === 'bet' ? 'Bet' : family === 'raise' ? 'Raise' : family === 'call' ? 'Call' : family === 'all_in' ? 'All-In' : 'Fold',
-          ...(entry.target_chips > 0 ? { amount: entry.target_chips / 100 } : {}),
+          ...(entry.target_chips > 0 ? { amount: entry.target_chips / state.chips_per_bb } : {}),
         });
       }
       return `${who} ${entry.position === heroSeat ? presentTense(family) : pastTense(family)}${amount}`;
@@ -286,7 +309,8 @@ function describePostflop(read, { heroSeat, startPotBySolverStreet }) {
  * matched wager from the streets before.
  */
 function startPotsByStreet(state) {
-  const pots = { flop: state.root_pot_chips / 100 };
+  const cpb = state.chips_per_bb;
+  const pots = { flop: state.root_pot_chips / cpb };
   let pot = state.root_pot_chips;
   for (const [street, next] of [['flop', 'turn'], ['turn', 'river']]) {
     const entries = state.public_history.filter((entry) => entry.street === street);
@@ -298,7 +322,7 @@ function startPotsByStreet(state) {
     // A street that ended with a matched wager adds it from both players.
     const matched = totals.length === 2 ? Math.min(...totals) : 0;
     pot += matched * 2;
-    pots[next] = pot / 100;
+    pots[next] = pot / cpb;
   }
   return pots;
 }
@@ -310,12 +334,15 @@ function startPotsByStreet(state) {
 export function buildPioV31Question(row, holding, { gameId = null, questionId = null } = {}) {
   const dataset = pioV31DatasetOf(row?.scenario_hash);
   if (!dataset || !PIO_V31_SERVABLE_DATASETS[dataset]) return fail('dataset_not_servable');
+  const family = pioV31ServableFamily(row?.scenario_hash, row?.game_type);
+  if (!family) return fail('family_not_servable');
   const read = readPioV31Spot(row);
   if (!read.ok) return fail(`spot_${read.reason}`);
   const { spot, node } = read;
   const state = node.complete_public_state;
   if (spot.servingBlockers.length > 0) return fail(`blocked_${spot.servingBlockers[0]}`);
-  if (!PIO_V31_SERVABLE_DATASETS[dataset].tableSizes.includes(Number(state.table_size))) {
+  if (spot.objective !== family.objective) return fail('objective_not_servable_for_family');
+  if (!family.tableSizes.includes(Number(state.table_size))) {
     return fail('table_size_not_servable_for_dataset');
   }
   if (!Array.isArray(state.utility?.rake) || state.utility.rake.some((value) => Number(value) !== 0)) {
@@ -326,14 +353,15 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const answer = pioV31AnswerForHolding(read, holding);
   if (!answer.ok) return fail(`holding_${answer.reason}`);
 
+  const cpb = preflop.chipsPerBb;
   const actor = state.acting_solver_player;
   const villain = 1 - actor;
   const contributions = streetTotals(state);
   if (!contributions) return fail('street_contributions_missing');
   const startPotChips = state.pot_chips - contributions[0] - contributions[1];
   if (!(startPotChips > 0)) return fail('pot_inconsistent');
-  const startPotBb = startPotChips / 100;
-  const actions = nodeActions(read, startPotBb);
+  const startPotBb = startPotChips / cpb;
+  const actions = nodeActions(read, startPotBb, cpb);
   if (!actions) return fail('action_unsupported');
   if (new Set(actions.map((action) => action.id)).size !== actions.length) return fail('action_ids_collide');
   const facing = state.to_call_chips > 0;
@@ -358,7 +386,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       seat: index,
       position: seat,
       stackChips: startChips,
-      stackBb: startChips / 100,
+      stackBb: startChips / cpb,
       committedChips: committed,
       active: seat === heroSeat || seat === villainSeat,
       allIn: false,
@@ -369,7 +397,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     actor: entry.position,
     action: entry.family === 'bet' && entry.all_in === true ? 'all_in' : entry.family,
     amountChips: entry.target_chips > 0 ? entry.target_chips : null,
-    amountBb: entry.target_chips > 0 ? entry.target_chips / 100 : null,
+    amountBb: entry.target_chips > 0 ? entry.target_chips / cpb : null,
     allIn: entry.all_in === true,
   }));
   const key = createSolverPolicyKey({
@@ -384,7 +412,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       bigBlind: 'BB',
     },
     stackVector,
-    blinds: { smallBlind: SMALL_BLIND_CHIPS, bigBlind: 100, ante: 0, bigBlindAnte: 0, complete: true },
+    blinds: { smallBlind: preflop.smallBlindChips, bigBlind: cpb, ante: 0, bigBlindAnte: 0, complete: true },
     rake: { percent: 0, capChips: 0, capBb: 0, noFlopNoDrop: false, complete: true },
     tournamentUtility: { mode: 'cash', model: 'chip_ev', complete: true },
     payouts: [],
@@ -395,7 +423,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     publicActionHistory: {
       complete: true,
       actions: [
-        ...preflop.actions.map((entry) => ({ ...entry, amountBb: entry.amountChips === null ? null : entry.amountChips / 100 })),
+        ...preflop.actions.map((entry) => ({ ...entry, amountBb: entry.amountChips === null ? null : entry.amountChips / cpb })),
         ...postflopActions,
       ],
     },
@@ -419,7 +447,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       sourceNode: state.node,
       actor: heroSeat,
       potBb: startPotBb,
-      facingBetBb: state.to_call_chips / 100,
+      facingBetBb: state.to_call_chips / cpb,
     },
     actions: actions.map((action) => ({
       id: action.id,
@@ -468,8 +496,15 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const postflop = describePostflop(read, { heroSeat, startPotBySolverStreet: startPots });
   const heroCards = [...holding];
   const heroHand = handNotation(heroCards);
-  const startBb = preflop.startChipsBySeat[heroSeat] / 100;
-  const tableWords = tableSize === 2 ? 'Heads-Up Cash' : `${tableSize}-Handed Cash`;
+  const startBb = preflop.startChipsBySeat[heroSeat] / cpb;
+  const tableWords = family.format === 'spins'
+    ? `${tableSize}-Handed Spin`
+    : family.format === 'mtt'
+      ? `${tableSize}-Handed Tournament`
+      : tableSize === 2 ? 'Heads-Up Cash' : `${tableSize}-Handed Cash`;
+  // Spin and tournament chip-EV solves have no ante and no payout model:
+  // every chip is worth the same. The prompt says exactly that.
+  const termsWords = family.format === 'cash' ? 'no rake' : 'chip EV (no ICM), no ante';
   const openerWords = preflop.openerSeat === heroSeat
     ? `You raise to ${formatBb(preflop.raiseBb)} BB from the ${seatWords(heroSeat)}`
     : `The ${seatWords(preflop.openerSeat)} raises to ${formatBb(preflop.raiseBb)} BB`;
@@ -481,7 +516,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const facingAllIn = facing && actions.length === 2
     && state.remaining_chips[villain] === 0;
   const actionLine = [
-    `${tableWords}, ${formatBb(startBb)} BB stacks, no rake.`,
+    `${tableWords}, ${formatBb(startBb)} BB stacks, ${termsWords}.`,
     preflopLine,
     ...postflop.lines,
     `You hold ${heroCards.join(' ')} (${heroHand}).`,
@@ -526,8 +561,8 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     frequency: percent(action.frequency),
     sourceCode: action.sourceCode,
   }));
-  const villainStreetTotal = contributions[villain] / 100;
-  const heroStreetTotal = contributions[actor] / 100;
+  const villainStreetTotal = contributions[villain] / cpb;
+  const heroStreetTotal = contributions[actor] / cpb;
 
   const question = {
     id: canonicalId,
@@ -579,8 +614,10 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       board: spot.board.join(' '),
       boardCards: [...spot.board],
       street: spot.street,
-      format: 'cash',
-      gameType: 'cash',
+      format: family.format,
+      gameType: family.format === 'cash' ? 'cash' : family.format === 'spins' ? 'sng' : 'tournament',
+      // The solve has no ante; the felt must not add one.
+      ante: 0,
       tableSize,
       solverTableExplicit: true,
       stackDepth: startBb,
@@ -588,11 +625,11 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       heroHand,
       heroPosition: heroSeat,
       villainPosition: villainSeat,
-      heroStack: startStreetBehind(actor) / 100,
-      villainStack: startStreetBehind(villain) / 100,
+      heroStack: startStreetBehind(actor) / cpb,
+      villainStack: startStreetBehind(villain) / cpb,
       pot: startPotBb,
-      toCall: state.to_call_chips / 100,
-      villainBet: state.to_call_chips / 100,
+      toCall: state.to_call_chips / cpb,
+      villainBet: state.to_call_chips / cpb,
       villainCommittedTotal: villainStreetTotal,
       heroCommittedTotal: heroStreetTotal,
       nodeType,

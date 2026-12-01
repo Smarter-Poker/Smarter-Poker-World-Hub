@@ -55785,7 +55785,7 @@
         },
         {
           "name": "computeDisplayPot",
-          "line": 139,
+          "line": 145,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -55793,7 +55793,7 @@
         },
         {
           "name": "computeTableSeatStacks",
-          "line": 184,
+          "line": 190,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -55801,7 +55801,7 @@
         },
         {
           "name": "round1",
-          "line": 151,
+          "line": 157,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -55809,7 +55809,7 @@
         },
         {
           "name": "round2",
-          "line": 152,
+          "line": 158,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55817,7 +55817,7 @@
         },
         {
           "name": "hashSeed",
-          "line": 215,
+          "line": 221,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -81402,7 +81402,7 @@
       "functions": [
         {
           "name": "isPioV31CatalogGame",
-          "line": 13,
+          "line": 15,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -81410,7 +81410,7 @@
         },
         {
           "name": "pioV31DrillGameForStreet",
-          "line": 22,
+          "line": 24,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -81418,7 +81418,7 @@
         },
         {
           "name": "streetOfHand",
-          "line": 27,
+          "line": 29,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -81426,7 +81426,7 @@
         },
         {
           "name": "trainThisHandHref",
-          "line": 36,
+          "line": 38,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -123809,7 +123809,8 @@
       "realtime": [],
       "tests": [
         "__tests__/training-chart-table-view.test.mjs",
-        "__tests__/training-ev-ante-stacks-utg-balance.law.test.mjs"
+        "__tests__/training-ev-ante-stacks-utg-balance.law.test.mjs",
+        "__tests__/training-pio-v31-serving.test.mjs"
       ]
     },
     {
@@ -137710,7 +137711,7 @@
       {
         "file": "src/components/training/games/potMath.js",
         "name": "computeTableSeatStacks",
-        "line": 184,
+        "line": 190,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -142323,7 +142324,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "isPioV31CatalogGame",
-        "line": 13,
+        "line": 15,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -142339,7 +142340,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "trainThisHandHref",
-        "line": 36,
+        "line": 38,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -151091,7 +151092,7 @@
       {
         "file": "src/components/training/games/potMath.js",
         "name": "computeTableSeatStacks",
-        "line": 184,
+        "line": 190,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -155704,7 +155705,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "isPioV31CatalogGame",
-        "line": 13,
+        "line": 15,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -155720,7 +155721,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "trainThisHandHref",
-        "line": 36,
+        "line": 38,
         "references": 1,
         "exported": true,
         "defaultExport": false,
