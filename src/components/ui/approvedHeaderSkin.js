@@ -17,16 +17,26 @@ export const approvedHeaderAssets = {
 
 const imageSet = (asset) => `image-set(url("${asset.avif}") type("image/avif"), url("${asset.webp}") type("image/webp"))`;
 
+// The fixed World Hub shell reserves this same height before hydration.
+// Keep one row at every width, including the five-action VIP presentation.
+export const approvedHeaderSurfaceHeight = 'clamp(58px, 10.2vw, 168px)';
+
 export const approvedHeaderCss = `
+.approved-global-header,
+.approved-global-header__clearance {
+  --approved-header-surface-height: ${approvedHeaderSurfaceHeight};
+}
 .sp-header-frame {
   --sp-header-action-count: 4;
+  --sp-header-surface-height: ${approvedHeaderSurfaceHeight};
   position: relative;
   display: grid;
-  grid-template-columns: 32% 36% 32%;
+  grid-template-columns: minmax(0, 32fr) minmax(0, 28fr) minmax(0, 40fr);
+  grid-template-rows: minmax(44px, 1fr);
   align-items: center;
   width: 100%;
-  height: clamp(76px, 10.2vw, 168px);
-  padding: 6px 1.15%;
+  height: var(--sp-header-surface-height);
+  padding: 4px 1.15%;
   box-sizing: border-box;
   overflow: hidden;
   isolation: isolate;
@@ -46,8 +56,11 @@ export const approvedHeaderCss = `
   content: '';
   position: absolute;
   z-index: 2;
-  left: 44.5%;
-  width: 11%;
+  /* The wordmark's track owns the shine at every responsive width. */
+  grid-column: 2 / 3;
+  left: 50%;
+  width: 40%;
+  transform: translateX(-50%);
   height: 2px;
   background: linear-gradient(90deg, transparent, #008aff 35%, #d7faff 50%, #008aff 65%, transparent);
   filter: drop-shadow(0 0 3px #008dff);
@@ -62,8 +75,20 @@ export const approvedHeaderCss = `
   height: 100%;
   min-width: 0;
 }
-.sp-header-left { grid-template-columns: .68fr 1.14fr 1.2fr; gap: 3%; padding-right: 4%; }
-.sp-header-actions { grid-template-columns: repeat(var(--sp-header-action-count), minmax(0, 1fr)); padding-left: 3%; gap: 3%; }
+.sp-header-left {
+  grid-column: 1;
+  grid-row: 1;
+  grid-template-columns: minmax(44px, .68fr) minmax(44px, 1.14fr) minmax(44px, 1.2fr);
+  gap: 3%;
+  padding-right: 4%;
+}
+.sp-header-actions {
+  grid-column: 3;
+  grid-row: 1;
+  grid-template-columns: repeat(var(--sp-header-action-count), minmax(0, 1fr));
+  padding-left: 2%;
+  gap: clamp(1px, .3vw, 6px);
+}
 .sp-header-frame .sp-header-button {
   position: relative;
   display: grid;
@@ -99,6 +124,8 @@ export const approvedHeaderCss = `
 .sp-header-brand {
   position: relative;
   display: grid;
+  grid-column: 2;
+  grid-row: 1;
   place-items: center;
   height: 94%;
   padding: 0 10%;
@@ -123,24 +150,26 @@ export const approvedHeaderCss = `
 .sp-header-nav-art--hub { max-width: 267px; }
 .sp-header-brand-art { max-width: 700px; }
 .sp-header-icon {
-  width: 100%;
+  width: min(100%, calc(var(--sp-header-surface-height) - 18px));
   max-width: 112px;
   aspect-ratio: 1;
   background-image: url('${approvedHeaderAssets.icons.webp}');
   background-image: ${imageSet(approvedHeaderAssets.icons)};
-  background-size: 200% 200%;
+  /* Each 192px crop stays inside its 256px atlas cell, removing transparent
+     padding without stretching the artwork or revealing a neighbor. */
+  background-size: 266.666667% 266.666667%;
 }
-.sp-header-icon--wallet { background-position: 0 0; }
-.sp-header-icon--vip { background-position: 100% 0; }
-.sp-header-icon--messages { background-position: 0 100%; }
-.sp-header-icon--alerts { background-position: 100% 100%; }
+.sp-header-icon--wallet { background-position: 13.125% 10%; }
+.sp-header-icon--vip { background-position: 88.125% 9.6875%; }
+.sp-header-icon--messages { background-position: 10.3125% 90.625%; }
+.sp-header-icon--alerts { background-position: 88.125% 90%; }
 /* The owner's November 29 instruction replaces the old masked black rim.
    Only this live circle draws the new 1px chrome border; no baked ornament. */
 .sp-header-frame .sp-header-avatar-slot {
   display: block;
   position: relative;
-  width: 74%;
-  max-width: 82px;
+  width: min(90%, calc((var(--sp-header-surface-height) - 18px) * .9));
+  max-width: 101px;
   height: auto;
   aspect-ratio: 1;
   box-sizing: border-box;
@@ -176,33 +205,25 @@ export const approvedHeaderCss = `
   color: #fff;
   font: 800 11px/1 system-ui, sans-serif;
 }
-@media (max-width: 840px) {
+@media (max-width: 599px) {
   .sp-header-frame {
-    height: 110px;
-    grid-template-columns: 51% 49%;
-    grid-template-rows: 48px 48px;
-    padding: 4px 10px;
-    border-radius: 16px;
+    grid-template-columns: minmax(0, 30fr) minmax(0, 26fr) minmax(0, 44fr);
+    border-radius: 14px;
+    background-size: 240px 240px, auto;
   }
-  .sp-header-left { grid-column: 1; grid-row: 1; grid-template-columns: 44px minmax(44px, 1fr) minmax(44px, 1fr); padding-right: 4%; gap: 3%; }
-  .sp-header-brand { grid-column: 2; grid-row: 1; padding: 0 7%; }
-  .sp-header-brand::before { width: 4px; left: 1%; }
-  .sp-header-brand::after { width: 4px; right: 0; }
-  .sp-header-nav-art--menu { max-width: 42px; }
-  .sp-header-nav-art--back { max-width: 84px; }
-  .sp-header-nav-art--hub { max-width: 90px; }
-  .sp-header-brand-art { max-width: 230px; }
-  .sp-header-actions {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-self: center;
-    width: min(100%, 350px);
-    padding: 0;
-    gap: 5%;
+  .sp-header-left {
+    grid-template-columns: minmax(24px, .68fr) minmax(24px, 1.14fr) minmax(24px, 1.2fr);
+    padding-right: 2px;
+    gap: 1px;
   }
-  .sp-header-frame .sp-header-button { min-width: 44px; min-height: 44px; }
-  .sp-header-icon { width: 48px; max-width: 100%; }
-  .sp-header-frame .sp-header-avatar-slot { width: 37px; max-width: 76%; }
+  .sp-header-brand { padding: 0 8%; height: 72%; }
+  .sp-header-brand::before { width: 3px; left: 2%; }
+  .sp-header-brand::after { width: 3px; right: 2%; }
+  .sp-header-actions { padding-left: 2px; gap: 1px; }
+  /* Eight controls and the wordmark share the phone's single row. Keep
+     44px vertical targets and at least 24px horizontal targets, rather
+     than forcing the entire actions group below the navigation. */
+  .sp-header-frame .sp-header-button { min-width: 24px; min-height: 44px; }
   .sp-header-frame .sp-header-badge { top: 0; right: 3px; }
 }
 `;

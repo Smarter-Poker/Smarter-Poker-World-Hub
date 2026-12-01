@@ -1,3 +1,9 @@
+"""Manual live probe: does PokerAtlas show these rooms as open?
+
+Not a test. It fetches live pages, so it was renamed from test_venue.py on
+2026-11-30: a plain `pytest scripts/` collected the old name and started live
+scrapes. Run it by hand: python3 scripts/probe_pokeratlas_venue_status.py
+"""
 import asyncio
 from scrapling import StealthyFetcher
 from bs4 import BeautifulSoup
@@ -34,4 +40,5 @@ async def check_venues():
     finally:
         pass # not closing pool
 
-asyncio.run(check_venues())
+if __name__ == "__main__":
+    asyncio.run(check_venues())

@@ -413,7 +413,7 @@ test('Poker Near Me drawer rows are one glyph, one arrow and clear to assistive 
   assert.match(menu, /setQuery\(''\);\s*if \(isPokerNearMeMenu\) searchInputRef\.current\?\.focus\(\);/);
 });
 
-test('Poker Near Me uses the shared real 44px header targets without invisible overlapping extensions', async () => {
+test('Poker Near Me uses shared single-row header targets without invisible overlapping extensions', async () => {
   const [menuCss, header, surface, skin] = await Promise.all([
     source('src/styles/worlds/poker-near-me-console-menu.css'),
     source('src/components/ui/UniversalHeader.js'),
@@ -424,9 +424,11 @@ test('Poker Near Me uses the shared real 44px header targets without invisible o
   assert.match(header, /<ApprovedHeaderSurface\b/);
   assert.match(surface, /\$\{prefix\}__button \$\{prefix\}__\$\{name\} sp-header-button/);
   assert.match(skin, /\.sp-header-frame \.sp-header-button\s*\{[^}]*min-height: 44px;[^}]*border: 0;[^}]*background: transparent;/);
-  assert.match(skin, /@media \(max-width: 840px\)[\s\S]*?\.sp-header-frame \.sp-header-button\s*\{\s*min-width: 44px;\s*min-height: 44px;/);
+  assert.match(skin, /grid-template-rows:\s*minmax\(44px,\s*1fr\);/);
+  assert.doesNotMatch(skin, /grid-template-rows:\s*48px\s+48px|grid-row:\s*2\b/);
+  assert.match(skin, /@media \(max-width: 599px\)[\s\S]*?\.sp-header-frame \.sp-header-button\s*\{\s*min-width: 24px;\s*min-height: 44px;/);
   // The old whole-picture percentage hit areas would overlap the native
-  // two-row controls. The world must not reintroduce them or paint over icons.
+  // single-row controls. The world must not reintroduce them or paint over icons.
   assert.doesNotMatch(css, /approved-global-header[^{}]*::(?:before|after)/);
   assert.doesNotMatch(css, /approved-global-header[^{}]*\{[^}]*overflow:\s*visible/);
   assert.doesNotMatch(css, /approved-global-header[^{}]*\{[^}]*(?:background|border|outline|box-shadow|filter|opacity)\s*:/);
