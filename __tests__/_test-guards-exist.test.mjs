@@ -679,6 +679,7 @@ import './venue-art-comes-from-the-mirror.test.mjs';
 // in onError. 405 of 478 venues have no such file. This pins the manifest
 // that replaced the guess, and the card that must consult it.
 import './a-venue-mark-is-only-asked-for-when-it-exists.test.mjs';
+import './every-listed-room-has-a-logo-plate.test.mjs';
 
 // The guard was half-applied: four map readers used it and the tour pin did
 // not, and the tournaments API put an unmirrored URL in a field called
@@ -1085,6 +1086,7 @@ import './trivia-verified-math-questions.test.mjs';
 import './trivia-verified-math-refill.test.mjs';
 import './trivia-no-repeat-policy.test.mjs';
 import './trivia-followups-20261130.test.mjs';
+import './trivia-pool-quality-20261201.test.mjs';
 import './trivia-horse-gates-mint-first.test.mjs';
 import './trivia-client-wiring-20261130.test.mjs';
 import './trivia-integrity-guards-2026-11-30.test.mjs';
