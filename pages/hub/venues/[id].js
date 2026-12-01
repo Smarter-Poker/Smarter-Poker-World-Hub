@@ -62,6 +62,9 @@ import { venueTitle } from '../../../src/lib/seo/venueTitle';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
+import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
+import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
+import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import {
   buildVenueFactKernel,
   buildVenuePaaQuestions,
@@ -89,6 +92,18 @@ const PeakHoursHeatmap = dynamic(
 
 const VenueReviews = dynamic(
   () => import('../../../src/components/poker/VenueReviews'),
+  { ssr: false }
+);
+
+// Report A Problem and Player Notes load on demand: the sheet only when a
+// player opens it, the notes after hydration. Neither is in the first load.
+const VenueReportProblem = dynamic(
+  () => import('../../../src/components/poker-near-me/VenueReportProblem'),
+  { ssr: false }
+);
+
+const VenuePlayerNotes = dynamic(
+  () => import('../../../src/components/poker-near-me/VenuePlayerNotes'),
   { ssr: false }
 );
 
@@ -1071,6 +1086,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Tournament Schedule state (scraped tournament listings)
   const [tournamentSchedule, setTournamentSchedule] = useState([]);
+  const [tournamentScheduleCheckedAt, setTournamentScheduleCheckedAt] = useState(null);
+  // Report A Problem: null when closed, else { field, tournament }.
+  const [reportTarget, setReportTarget] = useState(null);
+  const closeVenueReport = useCallback(function () { setReportTarget(null); }, []);
   const [tournamentScheduleLoading, setTournamentScheduleLoading] = useState(false);
 
   // Get or create anonymous user ID for tracking
@@ -1412,6 +1431,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         var json = await res.json();
         if (json.success && json.tournaments && json.tournaments.length > 0) {
           setTournamentSchedule(json.tournaments);
+          setTournamentScheduleCheckedAt(json.lastUpdated || null);
         } else {
           setTournamentSchedule([]);
         }
@@ -2256,6 +2276,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   var isIndexable = !!venue && venue.venue_type !== 'home_game';
   var seo = buildVenueSeo(venue, id, countSchedules(venue));
   var venueFacts = venueSeoFacts(venue);
+  var venueHours = reliableVenueHours(venue);
+  var venueZone = resolveVenueTimeZone(venue);
+  var openVenueReport = function (field, tournament) {
+    setReportTarget({ field: field || 'other', tournament: tournament || null });
+  };
   var venueJsonLd = isIndexable
     ? withVenueRoomAndEventFacts(buildVenueJsonLd(venue, seo.canonical, seo.image, {
         ratingValue: totalReviews > 0 ? avgRating : venue?.avg_rating,
@@ -2471,14 +2496,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               ]}
               status={bravoLiveTables?.data_mode === 'live'
                 ? ((bravoLiveTables?.games || []).some(function (game) { return (game.tables_running || 0) > 0; })
-                  ? 'Live Tables Reported'
+                  ? 'Running Now'
                   : 'No Live Tables Reported Right Now')
                 : bravoLiveTables?.data_mode === 'mixed'
                   ? 'Live And Estimated Activity'
                   : bravoLiveTables?.data_mode === 'estimated'
                     ? 'Estimated Activity'
                     : bravoLiveTables?.data_mode === 'catalog'
-                      ? 'Cash Games Offered'
+                      ? 'Games Spread'
                       : 'Poker Room Profile'}
               statusTone={bravoLiveTables?.data_mode === 'live'
                 ? 'live'
@@ -2791,125 +2816,106 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* BRAVO LIVE GAMES BANNER (top of page)        */}
             {/* ============================================ */}
-            {bravoLiveTables && bravoLiveTables.games && bravoLiveTables.games.length > 0 && (function () {
-              var runningGames = bravoLiveTables.games.filter(function (g) { return (g.tables_running || 0) > 0; });
-              var catalogGames = bravoLiveTables.games.filter(function (g) { return g.observation_kind === 'catalog'; });
-              var catalogOnly = bravoLiveTables.data_mode === 'catalog' && catalogGames.length > 0;
-              var displayedGames = catalogOnly ? catalogGames : runningGames;
-              // Simulator rows intentionally carry source==='bravo'; is_simulated is
-              // the API's authoritative flag. Never present modeled counts as live.
-              var allCountsSimulated = bravoLiveTables.data_mode === 'estimated';
-              var anySimulated = (bravoLiveTables.games || []).some(function (g) { return g.is_simulated && g.live_count_known !== false && !g.is_stale; });
-              var anyObserved = (bravoLiveTables.games || []).some(function (g) { return !g.is_simulated && g.observation_kind === 'observed' && g.live_count_known !== false && !g.is_stale; });
-              var mixedCounts = bravoLiveTables.data_mode === 'mixed';
-              var waitlistOnly = bravoLiveTables.games.filter(function (g) { return (g.tables_running || 0) === 0 && (g.players_waiting || 0) > 0; });
-              var totalTablesRunning = runningGames.reduce(function (sum, g) { return sum + (g.tables_running || 0); }, 0);
-              if (displayedGames.length === 0 && waitlistOnly.length === 0) return null;
+            {/* LIVE GAMES (2026-12-01). Each kind of evidence the live-tables
+                API returns gets its own block, its own words and its own
+                clock (venueLiveGameSections.mjs): observed counts are Running
+                Now, modeled counts say Estimated, and PokerAtlas catalog rows
+                are Games Spread with no table count. */}
+            {bravoLiveTables && (function () {
+              var live = venueLiveGameSections(bravoLiveTables);
+              if (live.isEmpty) return null;
+              var stamp = function (at) {
+                var copy = lastCheckedCopy(at, { timeZone: venueZone });
+                return copy ? <span className="bravo-live-updated" data-last-checked="true"><time dateTime={at}>{copy}</time></span> : null;
+              };
+              var blockRule = { borderTop: '1px solid rgba(255,255,255,0.06)', marginTop: 8, paddingTop: 8 };
               return (
-              <section className="bravo-live-banner">
-                <div className="bravo-live-header">
-                  <div className="bravo-live-title-row">
-                    {anyObserved && !mixedCounts && <span className="bravo-live-pulse" />}
-                    <h2 className="bravo-live-title">{catalogOnly
-                      ? 'Cash Games Offered'
-                      : allCountsSimulated
-                        ? 'Estimated Cash-Game Activity'
-                        : mixedCounts
-                          ? 'Observed And Estimated Cash Games'
-                          : 'Live Games Right Now'}</h2>
-                    <span className="bravo-live-count">
-                      {catalogOnly
-                        ? displayedGames.length + ' ' + (displayedGames.length === 1 ? 'Game' : 'Games')
-                        : totalTablesRunning + ' ' + (totalTablesRunning === 1 ? 'Table' : 'Tables') + (allCountsSimulated
-                          ? ' Estimated'
-                          : mixedCounts
-                            ? ' Observed + Estimated'
-                            : ' Running')}
-                    </span>
-                    {allCountsSimulated && (
-                      <span className="bravo-live-count" style={{ background: 'rgba(56, 189, 248,0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248,0.4)' }}
-                            title="Modeled From Historical Activity Patterns, Not A Live Observation">
-                        Modeled
-                      </span>
-                    )}
-                    {mixedCounts && (
-                      <span className="bravo-live-count" style={{ background: 'rgba(56, 189, 248,0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248,0.4)' }}>
-                        Mixed Sources
-                      </span>
-                    )}
-                  </div>
-                  {bravoLiveTables.last_updated && (
-                    <span className="bravo-live-updated">
-                      Updated {timeAgo(bravoLiveTables.last_updated)}
-                    </span>
-                  )}
-                </div>
-                <div className="bravo-live-games-grid">
-                  {displayedGames.map(function (g, idx) {
-                    var totalTables = g.tables_running || 0;
-                    var waiting = g.players_waiting || 0;
-                    return (
-                      <div key={idx} className="bravo-live-game-card">
-                        <div className="bravo-game-name">{g.game}</div>
-                        {/* A listed game says what the room spreads. Only an
-                            observed or estimated count prints a table figure;
-                            a catalog row prints nothing rather than repeating
-                            "live count unknown" under every game. */}
-                        <div className="bravo-game-stats">
-                          {!catalogOnly && (
-                          <span className="bravo-game-tables">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={allCountsSimulated || mixedCounts ? '#38bdf8' : '#4ade80'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                              <rect x="2" y="7" width="20" height="15" rx="2" ry="2" />
-                              <path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" />
-                            </svg>
-                            {totalTables + ' ' + (totalTables === 1 ? 'Table' : 'Tables')}
-                          </span>
-                          )}
-                          {waiting > 0 && (
-                            <span className="bravo-game-waiting">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="12" cy="12" r="10" />
-                                <polyline points="12 6 12 12 16 14" />
-                              </svg>
-                              {waiting} Waiting
-                            </span>
-                          )}
-                        </div>
+              <section className="bravo-live-banner" aria-label="Live Games" data-venue-live-games="true">
+                {(live.running.length > 0 || live.waitlist.length > 0) && (
+                  <div data-live-block="running">
+                    <div className="bravo-live-header">
+                      <div className="bravo-live-title-row">
+                        {live.running.length > 0 && <span className="bravo-live-pulse" />}
+                        <h2 className="bravo-live-title">Running Now</h2>
+                        <span className="bravo-live-count">{live.tablesRunning + ' ' + (live.tablesRunning === 1 ? 'Table' : 'Tables')}</span>
                       </div>
-                    );
-                  })}
-                </div>
-                {waitlistOnly.length > 0 && (
-                  <div style={{ padding: '8px 16px 4px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(56, 189, 248,0.7)', letterSpacing: 1, marginBottom: 6 }}>Waitlist Only</div>
+                      {stamp(live.observedCheckedAt)}
+                    </div>
                     <div className="bravo-live-games-grid">
-                      {waitlistOnly.map(function (g, idx) {
+                      {live.running.map(function (g) {
                         return (
-                          <div key={'wl-' + idx} className="bravo-live-game-card" style={{ borderColor: 'rgba(56, 189, 248,0.15)' }}>
+                          <div key={'run-' + g.game} className="bravo-live-game-card">
                             <div className="bravo-game-name">{g.game}</div>
                             <div className="bravo-game-stats">
-                              <span className="bravo-game-waiting">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                  <circle cx="12" cy="12" r="10" />
-                                  <polyline points="12 6 12 12 16 14" />
-                                </svg>
-                                {g.players_waiting} Waiting
-                              </span>
+                              <span className="bravo-game-tables">{g.tables + ' ' + (g.tables === 1 ? 'Table' : 'Tables')}</span>
+                              {g.waiting > 0 && <span className="bravo-game-waiting">{g.waiting + ' Waiting'}</span>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {live.waitlist.map(function (g) {
+                        return (
+                          <div key={'wl-' + g.game} className="bravo-live-game-card">
+                            <div className="bravo-game-name">{g.game}</div>
+                            <div className="bravo-game-stats">
+                              <span className="bravo-game-waiting">{g.waiting + ' Waiting, No Table Yet'}</span>
                             </div>
                           </div>
                         );
                       })}
                     </div>
+                    <p className="bravo-live-source">Source: Bravo Poker Live</p>
+                  </div>
+                )}
+                {live.estimated.length > 0 && (
+                  <div data-live-block="estimated" style={live.running.length > 0 || live.waitlist.length > 0 ? blockRule : undefined}>
+                    <div className="bravo-live-header">
+                      <div className="bravo-live-title-row">
+                        <h2 className="bravo-live-title">Estimated Activity</h2>
+                        <span className="bravo-live-count" title="Modeled From Past Activity, Not A Live Count">Modeled</span>
+                      </div>
+                      {stamp(live.estimatedCheckedAt)}
+                    </div>
+                    <div className="bravo-live-games-grid">
+                      {live.estimated.map(function (g) {
+                        return (
+                          <div key={'est-' + g.game} className="bravo-live-game-card">
+                            <div className="bravo-game-name">{g.game}</div>
+                            <div className="bravo-game-stats">
+                              <span className="bravo-game-tables">{'About ' + g.tables + ' ' + (g.tables === 1 ? 'Table' : 'Tables')}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="bravo-live-source">Source: Smarter.Poker Estimates, Not A Live Count</p>
+                  </div>
+                )}
+                {live.spread.length > 0 && (
+                  <div data-live-block="spread" style={live.running.length > 0 || live.waitlist.length > 0 || live.estimated.length > 0 ? blockRule : undefined}>
+                    <div className="bravo-live-header">
+                      <div className="bravo-live-title-row">
+                        <h2 className="bravo-live-title">Games Spread</h2>
+                        <span className="bravo-live-count">{live.spread.length + ' ' + (live.spread.length === 1 ? 'Game' : 'Games')}</span>
+                      </div>
+                      {stamp(live.spreadCheckedAt)}
+                    </div>
+                    <div className="bravo-live-games-grid">
+                      {live.spread.map(function (g) {
+                        var detail = [g.buyin, g.runs].filter(Boolean).join(' · ');
+                        return (
+                          <div key={'spread-' + g.game} className="bravo-live-game-card">
+                            <div className="bravo-game-name">{g.game}</div>
+                            {detail && <div className="bravo-game-stats"><span>{detail}</span></div>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="bravo-live-source">Source: PokerAtlas Listing. No Live Table Count.</p>
                   </div>
                 )}
                 <div className="bravo-live-footer">
-                  <span className="bravo-live-source">Source: {catalogOnly
-                    ? 'PokerAtlas'
-                    : mixedCounts
-                      ? 'Bravo Poker Live + Smarter.Poker Estimates'
-                      : anyObserved
-                        ? 'Bravo Poker Live'
-                        : (anySimulated ? 'Smarter.Poker Estimates (modeled)' : 'Smarter.Poker Intelligence')}</span>
+                  <span className="bravo-live-source">{live.running.length > 0 ? 'Counts Refresh Through The Day' : 'No Live Count Right Now'}</span>
                   <button
                     className="bravo-live-scroll-btn"
                     onClick={function () {
@@ -2937,7 +2943,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
             {/* Contact & Info Section */}
             <section className="info-section" aria-label="Venue Quick Facts And Contact Information">
-              <h2 className="section-title">Contact &amp; Quick Facts</h2>
+              <div className="section-header-row">
+                <h2 className="section-title">Contact &amp; Quick Facts</h2>
+                <button type="button" className="section-action-btn" data-venue-report-open="true" onClick={function () { openVenueReport('other', null); }}>
+                  Report A Problem
+                </button>
+              </div>
               {/* COMPACT QUICK FACTS (2026-11-28). Seven framed cards with an
                   icon each, then a four-row "amenities matrix" that repeated
                   the same hours, phone and tournaments (and printed "Verified"
@@ -2995,7 +3006,17 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
                 <div className="venue-fact">
                   <dt className="info-label">Hours</dt>
-                  <dd className={'info-value' + (venue.hours ? '' : ' muted')}>{venue.hours || 'Not Listed'}</dd>
+                  {/* Stored hours only, and only those that are not a bulk
+                      default or an impossible span (venueHours.mjs). */}
+                  {venueHours ? (
+                    <dd className="info-value" data-venue-hours="listed">
+                      {venueHours.rows.map(function (row) {
+                        return <span key={row.label} style={{ display: 'block' }}>{row.label + ': ' + row.value}</span>;
+                      })}
+                    </dd>
+                  ) : (
+                    <dd className="info-value muted" data-venue-hours="unknown">Not Listed</dd>
+                  )}
                 </div>
                 <div className="venue-fact">
                   <dt className="info-label">Poker Tables</dt>
@@ -3079,6 +3100,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     </svg>
                     Upcoming Tournaments
                   </h2>
+                  {lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone }) && (
+                    <span className="bravo-live-updated" data-last-checked="true"><time dateTime={tournamentScheduleCheckedAt}>{lastCheckedCopy(tournamentScheduleCheckedAt, { timeZone: venueZone })}</time></span>
+                  )}
                 </div>
                 <div className="tournament-schedule-table-wrap" style={{ marginTop: '12px', overflowX: 'auto' }}>
                   <table className="tournament-matrix-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: 0, overflow: 'hidden' }}>
@@ -3102,6 +3126,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           </th>
                           <td style={{ padding: '10px 14px', color: '#ffffff', fontWeight: '600' }}>
                             {t.tournament_name || 'No Limit Hold\'em Tournament'}
+                            <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [t.day_of_week, t.start_time, t.tournament_name].filter(Boolean).join(' ')); }}>
+                              Report
+                            </button>
                           </td>
                           <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: '700' }}>
                             ${t.buy_in}
@@ -3139,6 +3166,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     </svg>
                     Cash Game Schedule
                   </h2>
+                  {(function () {
+                    var updatedAt = gameSchedule ? newestTimestamp([].concat.apply([], Object.values(gameSchedule)).map(function (entry) { return entry && entry.updated_at; })) : null;
+                    var when = formatLastChecked(updatedAt, { timeZone: venueZone });
+                    return when ? <span className="bravo-live-updated" data-last-checked="true"><time dateTime={updatedAt}>{'Last Updated ' + when}</time></span> : null;
+                  })()}
                   {canEditVenueGames && (
                     <button
                       className="section-action-btn"
@@ -3261,6 +3293,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                   s.guaranteed ? `${formatMoney(s.guaranteed)} GTD` : null,
                                   s.notes,
                                 ].filter(Boolean).join(' • ') || '--'}
+                                <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [day, formatTime(s.start_time), s.buy_in ? formatMoney(s.buy_in) : null, s.tournament_name || s.name].filter(Boolean).join(' ')); }}>
+                                  Report
+                                </button>
                               </td>
                             </tr>
                           );
@@ -3291,7 +3326,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 read and says plainly when it is older than
                 SCHEDULE_STALE_AFTER_DAYS (venueScheduleFreshness.mjs). */}
             {(function () {
-              var freshnessCopy = venueScheduleFreshnessCopy(venue.schedule_freshness);
+              var freshnessCopy = venueScheduleFreshnessCopy(venue.schedule_freshness, { timeZone: venueZone });
               if (!freshnessCopy.badge) return null;
               return (
                 <div
@@ -4013,6 +4048,26 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               </section>
             )}
 
+            {/* PLAYER NOTES (2026-12-01): recent-visit notes, newest first.
+                Names follow the check-in privacy rule (venuePlayerNotes.mjs). */}
+            {id && (
+              <VenuePlayerNotes
+                venueId={id}
+                timeZone={venueZone}
+                onSignIn={function () { router.push('/auth/login?redirect=' + encodeURIComponent('/hub/venues/' + id)); }}
+              />
+            )}
+
+            {reportTarget && (
+              <VenueReportProblem
+                venueId={id}
+                venueName={venue.name}
+                initialField={reportTarget.field}
+                tournament={reportTarget.tournament}
+                onClose={closeVenueReport}
+              />
+            )}
+
             {/* ============================================ */}
             {/* RELATED TOURS & SERIES SECTION                */}
             {/* ============================================ */}
@@ -4028,6 +4083,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </svg>
                   Tournament Series At This Venue
                 </h2>
+                {(function () {
+                  var seriesAt = newestTimestamp(relatedSeries.map(function (row) { return row.last_scraped || row.scrape_timestamp || row.updated_at; }));
+                  var copy = lastCheckedCopy(seriesAt, { timeZone: venueZone });
+                  return copy ? <p className="bravo-live-updated" data-last-checked="true"><time dateTime={seriesAt}>{copy}</time></p> : null;
+                })()}
                 <div className="related-series-list">
                   {relatedSeries.map(function (s) {
                     return (
@@ -5904,6 +5964,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         /* ========================================= */
         /* RELATED SERIES SECTION                    */
         /* ========================================= */
+        .venue-row-report {
+          display: inline-flex;
+          align-items: center;
+          min-height: 32px;
+          margin-left: 8px;
+          padding: 0 8px;
+          background: none;
+          border: 1px solid rgba(0, 212, 255, 0.35);
+          border-radius: 8px;
+          color: #86daff;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+        }
         .related-series-section {
           max-width: 900px;
           margin: 32px auto 0;

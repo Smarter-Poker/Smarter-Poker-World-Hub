@@ -1,0 +1,224 @@
+/* Venue page: Report A Problem sheet, Player Notes and Last Checked stamps
+   (2026-12-01). SmarterDesign: navy surfaces, cyan accents, Title Case copy
+   written in the markup, no uppercase transforms. */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(2, 8, 20, 0.72);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #0b1628;
+  border: 1px solid rgba(0, 212, 255, 0.25);
+  border-radius: 16px 16px 0 0;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  color: #f8fafc;
+}
+
+@media (min-width: 720px) {
+  .scrim { align-items: center; }
+  .sheet { border-radius: 16px; }
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheetTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sheetLead {
+  margin: 4px 0 14px;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.closeBtn,
+.linkBtn {
+  background: none;
+  border: none;
+  color: #00d4ff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0 4px;
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+}
+
+.fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.choice input {
+  accent-color: #00d4ff;
+}
+
+.choiceOn {
+  border-color: #00d4ff;
+  background: rgba(0, 212, 255, 0.08);
+}
+
+.textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 10px;
+  color: #f8fafc;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.primaryBtn,
+.secondaryBtn {
+  min-height: 44px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0 16px;
+}
+
+.primaryBtn {
+  background: #00d4ff;
+  color: #04111f;
+  border: none;
+}
+
+.primaryBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.secondaryBtn {
+  background: transparent;
+  color: #00d4ff;
+  border: 1px solid rgba(0, 212, 255, 0.5);
+}
+
+.error {
+  margin: 0;
+  color: #f87171;
+  font-size: 13px;
+}
+
+.sent {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.notesSection {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid rgba(0, 212, 255, 0.15);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.notesHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.notesLead,
+.muted {
+  margin: 4px 0 12px;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.notesList {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.note {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.noteBody {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: #f8fafc;
+  overflow-wrap: anywhere;
+}
+
+.noteMeta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.noteForm {
+  display: grid;
+  gap: 10px;
+}
+
+.lastChecked {
+  margin: 0;
+  font-size: 12px;
+  color: #86daff;
+}

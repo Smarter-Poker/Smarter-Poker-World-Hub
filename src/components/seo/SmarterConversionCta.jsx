@@ -126,6 +126,7 @@ export default function SmarterConversionCta({
           {resolvedPrimaryLabel && resolvedPrimaryHref ? (
             <a
               href={resolvedPrimaryHref}
+              rel={String(resolvedPrimaryHref).startsWith('/auth/') ? 'nofollow' : undefined}
               onClick={handlePrimaryClick}
               className={`${styles.ctaPrimary} sd-conv-cta__primary`}
             >
@@ -135,6 +136,8 @@ export default function SmarterConversionCta({
           {secondaryLabel && resolvedSecondaryHref ? (
             <Link
               href={resolvedSecondaryHref}
+              rel={String(resolvedSecondaryHref).startsWith('/auth/') ? 'nofollow' : undefined}
+              prefetch={String(resolvedSecondaryHref).startsWith('/auth/') ? false : undefined}
               className={`${styles.ctaSecondary} sd-conv-cta__secondary`}
             >
               <span>{secondaryLabel}</span>

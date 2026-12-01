@@ -27,7 +27,9 @@ test('the Lodge as stored today reads as out of date, not as being collected', (
   // The collector's read, not the legacy last_scraped column.
   assert.equal(freshness.verified_at, '2026-09-06T10:59:54.099Z');
   const copy = venueScheduleFreshnessCopy(freshness);
-  assert.equal(copy.badge, 'Schedule Last Verified Sep 6, 2026 · May Be Out Of Date');
+  assert.equal(copy.badge, 'Last Checked Sep 6, 2026, 6:59 AM EDT · May Be Out Of Date');
+  // The venue's own zone, the same stamp every venue page block uses.
+  assert.equal(venueScheduleFreshnessCopy(freshness, { timeZone: 'America/Chicago' }).badge, 'Last Checked Sep 6, 2026, 5:59 AM CDT · May Be Out Of Date');
   assert.equal(copy.emptyMessage, 'No Current Tournament Schedule Is Available For This Venue.');
   assert.equal(copy.isStale, true);
 });
@@ -37,7 +39,7 @@ test('a source-confirmed empty read is current and says no tournaments are liste
   const freshness = describeVenueScheduleFreshness(venue, [], NOW);
   assert.equal(freshness.status, 'verified_empty');
   const copy = venueScheduleFreshnessCopy(freshness);
-  assert.equal(copy.badge, 'Schedule Last Verified Nov 27, 2026');
+  assert.match(copy.badge, /^Last Checked Nov 27, 2026, \d{1,2}:\d{2} (AM|PM) EST$/);
   assert.equal(copy.emptyMessage, 'No Tournaments Are Currently Listed For This Venue.');
   assert.equal(copy.isStale, false);
 });

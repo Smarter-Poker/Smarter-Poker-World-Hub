@@ -238,7 +238,7 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
   assert.equal((spec.match(/await first\.click\(\)/g) || []).length, 1);
   assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\];/);
   assert.match(spec, /toHaveText\('Solver Spots'\)/);
-  assert.match(spec, /toMatch\(\/PioSOLVER strategy for\/\)/);
+  assert.match(spec, /toMatch\(\/solver\/i\)/);
   // The intro is optional: the arena may go straight to the first question.
   assert.match(spec, /await expect\(start\.or\(table\)\.first\(\)/);
   assert.match(spec, /if \(introShown\) \{/);
