@@ -245,10 +245,14 @@ test('approved shared chrome is responsive and below-fold lobby art waits for th
     const footerBrowserGate = read('e2e/global-footer-visual.spec.ts');
 
     const headerSkin = read('src/components/ui/approvedHeaderSkin.js');
-    const { approvedHeaderAssets, approvedHeaderCss } = await import(`data:text/javascript;base64,${Buffer.from(headerSkin).toString('base64')}`);
+    const { approvedHeaderAssets, approvedHeaderCss, approvedHeaderSurfaceHeight } = await import(`data:text/javascript;base64,${Buffer.from(headerSkin).toString('base64')}`);
     assert.match(header, /<ApprovedHeaderSurface\b/);
-    assert.match(approvedHeaderCss, /height: clamp\(76px, 10\.2vw, 168px\)/);
-    assert.match(approvedHeaderCss, /@media \(max-width: 840px\)[\s\S]*?height: 110px/);
+    assert.equal(approvedHeaderSurfaceHeight, 'clamp(58px, 10.2vw, 168px)');
+    assert.match(approvedHeaderCss, /\.approved-global-header,\s*\.approved-global-header__clearance\s*\{\s*--approved-header-surface-height: clamp\(58px, 10\.2vw, 168px\);/);
+    assert.ok(approvedHeaderCss.includes(`--sp-header-surface-height: ${approvedHeaderSurfaceHeight};`));
+    assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*height: var\(--sp-header-surface-height\);/);
+    assert.match(header, /\.approved-global-header__clearance\s*\{\s*height: calc\(var\(--approved-header-safe-top\) \+ var\(--approved-header-surface-height\)\);/);
+    assert.doesNotMatch(header, /--approved-header-surface-height\s*:/);
     const headerArt = Object.values(approvedHeaderAssets);
     assert.equal(headerArt.length, 3, 'the complete native header has navigation, leather and action artwork');
     assert.ok(

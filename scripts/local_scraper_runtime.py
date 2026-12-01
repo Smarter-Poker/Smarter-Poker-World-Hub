@@ -334,10 +334,21 @@ def install(repository, revision, root, state, inputs, python,
     for name, blob in blobs.items():
         compile(blob, name, 'exec')
     # Validate all inputs before publishing code or changing a live pointer.
+    # CATALOG INPUTS COME FROM THE RELEASE (2026-11-29). They are repository
+    # data (data/<name> at this revision), read but never written by the
+    # collectors. The state copy used to win whenever it existed and was only
+    # ever written when missing, so the first install froze it: on 2026-11-29
+    # the PokerAtlas runtime was still reading the 2026-09-13 all-venues.json,
+    # which carried operator contact fields that main had removed on 11-11.
+    # The revision's own copy now wins, then the --inputs copy, and a state
+    # copy only when neither exists (an input the repository no longer has).
     static = {}
     for name in input_names:
-        source = state / name if (state / name).exists() else inputs / name
-        data = source.read_bytes()
+        try:
+            data = git('show', revision + ':data/' + name)
+        except subprocess.CalledProcessError:
+            source = inputs / name if (inputs / name).exists() else state / name
+            data = source.read_bytes()
         if not isinstance(json.loads(data), (dict, list)) or not json.loads(data):
             raise RuntimeFault('catalog_input_empty')
         static[name] = data
@@ -350,7 +361,7 @@ def install(repository, revision, root, state, inputs, python,
         atomic_write(root / 'credential-store.json', json_bytes({'root': str(store)}))
     state.mkdir(parents=True, exist_ok=True)
     for name, blob in static.items():
-        if not (state / name).exists():
+        if not (state / name).exists() or (state / name).read_bytes() != blob:
             atomic_write(state / name, blob)
     releases = root / 'releases'
     releases.mkdir(exist_ok=True)
@@ -552,12 +563,32 @@ def runtime_output(root, max_bytes=RUNTIME_LOG_MAX_BYTES,
             raise RuntimeFault('runtime_log_unavailable')
 
 
+def report(message):
+    """Write one runner diagnostic to file descriptor 2.
+
+    runtime_output() points descriptor 2 at runtime.log. ``print(...,
+    file=sys.stderr)`` only reaches it while sys.stderr is the real stream:
+    under pytest's capture (or any replaced sys.stderr) the fault code never
+    reached the log, so a runner failure could be invisible in it.
+    """
+    line = (str(message) + '\n').encode('utf-8', 'replace')
+    try:
+        sys.stderr.flush()
+    except (AttributeError, OSError, ValueError):
+        pass
+    try:
+        while line:
+            line = line[os.write(2, line):]
+    except OSError:
+        pass
+
+
 def run(root):
     try:
         with runtime_output(root) as output:
             return run_logged(root, output.maintain)
     except (OSError, RuntimeFault):
-        print('runtime_log_unavailable', file=sys.stderr, flush=True)
+        report('runtime_log_unavailable')
         return 1
 
 
@@ -567,7 +598,7 @@ def deliver_resolution(root):
     try:
         flush_outbox(root)
     except RuntimeFault as error:
-        print(str(error), file=sys.stderr, flush=True)
+        report(str(error))
         return False
     return True
 
@@ -593,7 +624,7 @@ def run_logged(root, log_maintenance=None):
             try:
                 flush_outbox(root)
             except RuntimeFault as error:
-                print(str(error), file=sys.stderr, flush=True)
+                report(str(error))
             files, _ = COMPONENTS[component]
             argv = [config['python'], str(release / files[0])]
             if component == 'series':
@@ -616,8 +647,8 @@ def run_logged(root, log_maintenance=None):
         try:
             flush_outbox(root)
         except RuntimeFault as error:
-            print(str(error), file=sys.stderr, flush=True)
-        print(code, file=sys.stderr, flush=True)
+            report(str(error))
+        report(code)
         return 1
 
 

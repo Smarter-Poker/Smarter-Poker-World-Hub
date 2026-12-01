@@ -37,6 +37,12 @@ const POKER_TOURS_FAQS = [
     },
 ];
 import { parseCalendarDate, parseStopDates, pokerCalendarStart } from '../../src/utils/tourGeoUtils';
+import {
+    isTourStopLive,
+    tourCalendarToday,
+    tourSeasonLabel,
+    tourStopRange,
+} from '../../src/lib/poker-near-me/tourStopCalendar.mjs';
 
 import FullScreenPageOverlay from '../../src/components/ui/FullScreenPageOverlay';
 
@@ -334,8 +340,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     }, [allVenues]);
 
     // ─── Compute current/next stop for each tour (used by both map and cards) ───
+    // LIVE NOW needs today inside the stop's own dates AND the stop to belong
+    // to the tour printing the badge. Every stop is read through
+    // tourStopRange (its ISO dates) against the same America/Chicago poker
+    // day the tours API uses, so the card and the API's upcoming list can no
+    // longer disagree about whether a stop is still running.
     const tourCurrentStops = useMemo(() => {
-        const today = pokerCalendarStart();
+        const today = tourCalendarToday();
         const result = {};
 
         tours.forEach(tour => {
@@ -346,23 +357,24 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
             if (stops.length === 0) { result[tour.tour_code] = null; return; }
 
             let currentRunning = null;
+            let currentRange = null;
             let nextUpcoming = null;
+            let nextRange = null;
 
             for (const stop of stops) {
-                const dates = parseStopDates(stop.dates);
-                if (!dates) continue;
+                const range = tourStopRange(stop);
+                if (!range) continue;
 
-                if (dates.start <= today && dates.end >= today) {
-                    currentRunning = stop;
-                }
-                if (dates.start > today) {
-                    if (!nextUpcoming) {
+                if (isTourStopLive(stop, tour.tour_code, today)) {
+                    // The running stop that finishes first is the one to show.
+                    if (!currentRange || range.end < currentRange.end) {
+                        currentRunning = stop;
+                        currentRange = range;
+                    }
+                } else if (range.start > today) {
+                    if (!nextRange || range.start < nextRange.start) {
                         nextUpcoming = stop;
-                    } else {
-                        const existingDates = parseStopDates(nextUpcoming.dates);
-                        if (existingDates && dates.start < existingDates.start) {
-                            nextUpcoming = stop;
-                        }
+                        nextRange = range;
                     }
                 }
             }
@@ -376,7 +388,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         });
 
         return result;
-    }, [tours, parseStopDates]);
+    }, [tours]);
+
+    // The season label comes from the dates of the stops still to come.
+    const seasonLabel = useMemo(() => tourSeasonLabel(
+        tours.flatMap(tour => [...(tour.stops_2026 || []), ...(tour.series_2026 || []), ...(tour.upcoming_series || [])]),
+        tourCalendarToday(),
+    ), [tours]);
 
     // Build map markers: one active published stop per tour.
     // A tour headquarters is not a tour stop. Previous code fabricated a
@@ -863,7 +881,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 {/* ═══ PAGE TITLE ═══ */}
                 <div className="pnm-title-bar pnm-sd-titlebar">
                     <div className="smarterdesign"><PnmImageHeader route="tours" /></div>
-                    <p className="pnm-subtitle">{tours.length} Tours &bull; {availableTypes.length} Types &bull; 2026 Season</p>
+                    <p className="pnm-subtitle">{tours.length} Tours &bull; {availableTypes.length} Types{seasonLabel ? <> &bull; {seasonLabel}</> : null}</p>
 
                     {/* ═══ MAIN SEARCH BAR + DATE DROPDOWN ═══ */}
                     <form className="tours-search-bar" onSubmit={e => e.preventDefault()}>
