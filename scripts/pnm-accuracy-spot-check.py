@@ -3,9 +3,9 @@
 
 Run by hand (never scheduled): it picks a random sample of listed rooms that
 have a PokerAtlas slug, reads each room's PokerAtlas tournament page now, parses
-it with the collector's own parser, and compares every weekly event (weekday,
-start time, buy-in) with the active rows the directory serves for the next
-seven days. It writes nothing to the database.
+it with the collector's own parser (weekly schedule and dated calendar), and
+compares every event (weekday, start time, buy-in) with the active PokerAtlas
+rows the directory serves for the next seven days. It writes nothing to the database.
 
     python3 scripts/pnm-accuracy-spot-check.py --rooms 15 [--seed 7] [--out report.json]
 
@@ -43,10 +43,16 @@ def event_key(day: str, start_time, buy_in, canonical) -> tuple:
     return (str(day or "").strip().title(), canonical(start_time), int(buy_in or 0))
 
 
-def source_events(rows: list[dict], canonical) -> set[tuple]:
-    """Weekly (weekday, time, buy-in) events the source page lists."""
+def source_events(rows: list[dict], canonical, window=None) -> set[tuple]:
+    """Weekly (weekday, time, buy-in) events the source page lists: the
+    recurring schedule, plus dated calendar rows inside the window."""
     out = set()
     for row in rows:
+        date = row.get("event_date")
+        if date and date != "1970-01-01":
+            if window and window[0] <= dt.date.fromisoformat(date) < window[1]:
+                out |= served_events([row], canonical)
+            continue
         day = str(row.get("day_of_week") or "").strip().title()
         days = WEEKDAYS if day == "Daily" else [day] if day in WEEKDAYS else []
         for d in days:
@@ -109,12 +115,15 @@ def main(argv=None) -> int:
             report.append({"venue_id": vid, "slug": slug, "status": "unread"})
             continue
         read += 1
+        # The collector's own PokerAtlas path: the weekly schedule, then the
+        # dated calendar. Only rows this source wrote are compared.
         parsed = daemon.parse_pa_html(html, slug, vid, "spot-check", url)
+        parsed += daemon.parse_pa_calendar(html, slug, vid, "spot-check", url, "", recurring=parsed)
         served = daemon.sb_get(
             "venue_daily_tournaments",
-            f"?select=event_date,start_time,buy_in&venue_id=eq.{vid}&is_active=eq.true"
+            f"?select=event_date,start_time,buy_in&venue_id=eq.{vid}&is_active=eq.true&scrape_source=eq.pokeratlas"
             f"&event_date=gte.{today.isoformat()}&event_date=lt.{until.isoformat()}&limit=1000")
-        result = compare(source_events(parsed, daemon.canonical_start_time),
+        result = compare(source_events(parsed, daemon.canonical_start_time, (today, until)),
                          served_events(served or [], daemon.canonical_start_time))
         result.update({"venue_id": vid, "slug": slug,
                        "status": "ok" if result["agreement"] >= args.tolerance else "disagrees"})
