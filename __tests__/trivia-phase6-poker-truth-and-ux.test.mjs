@@ -490,14 +490,18 @@ test('(4) Unified Club Arena 3D Metallic Summary Card in TriviaResult.jsx + [mod
 
 // ── (5) TriviaConsoleDialog preventScroll Focus Fix ────────────────────────
 
-test('(5) TriviaConsoleDialog.jsx focuses dialog with preventScroll: true and resets scrollTop = 0 on open', () => {
+test('(5) TriviaConsoleDialog.jsx resets scrollTop = 0 on open and focuses its last control with preventScroll: true', () => {
     const dialogSrc = read('src/components/trivia/console/TriviaConsoleDialog.jsx');
     assert.doesNotThrow(() => parse(dialogSrc, { sourceType: 'module', plugins: ['jsx'] }));
 
     assert.match(dialogSrc, /backdropRef\s*=\s*useRef\(null\)/);
     assert.match(dialogSrc, /if\s*\(backdrop\)\s*backdrop\.scrollTop\s*=\s*0/);
     assert.match(dialogSrc, /if\s*\(dialog\)\s*dialog\.scrollTop\s*=\s*0/);
-    assert.match(dialogSrc, /dialog\.focus\(\{\s*preventScroll:\s*true\s*\}\)/);
+    // 2026-11-30: #3388 focused the container, which broke the keyboard
+    // contract (the primary action, e.g. Close Help, takes focus on open) and
+    // the Chromium and WebKit footer contract e2e. The last control is focused
+    // again, without scrolling, so the top of a tall modal stays in view.
+    assert.match(dialogSrc, /\(nodes\[nodes\.length - 1\] \|\| dialog\)\?\.focus\(\{\s*preventScroll:\s*true\s*\}\)/);
     assert.doesNotMatch(
         dialogSrc,
         /nodes\[nodes\.length\s*-\s*1\][^;]*\.focus\(\)/,

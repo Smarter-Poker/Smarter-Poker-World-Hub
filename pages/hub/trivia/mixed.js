@@ -483,7 +483,7 @@ export default function MixedModePage() {
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(error)) return;
             console.warn('[Mixed] Resume failed:', error?.message || error);
-            setLoadError('Could Not Resume This Account-Scoped Run. Check Your Connection And Try Again.');
+            setLoadError(startErrorMessage(error, 'Could Not Resume This Account-Scoped Run. Check Your Connection And Try Again.'));
             setGameState('error');
         } finally {
             if (startOperationRef.current === startOperation) {

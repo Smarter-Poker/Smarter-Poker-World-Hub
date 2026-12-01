@@ -140,7 +140,9 @@ test('championship API and MonthlyChampionshipPanel surface permanent badges and
     const panel = read('src/components/trivia/MonthlyChampionshipPanel.jsx');
     assert.match(panel, /End-Of-Month Championship Event/);
     assert.match(panel, /Permanent Championship Badges/);
-    assert.match(panel, /Top \{qualifierCutoff\} Human Finishers Qualify/);
+    // Horses are players (CLAUDE.md 10.5): qualification copy never says humans only.
+    assert.match(panel, /Top \{qualifierCutoff\} Finishers Qualify/);
+    assert.doesNotMatch(panel, /Human Finishers/);
     assert.match(panel, /Monthly Trivia Champion/);
     assert.doesNotMatch(panel, /[—–]/, 'MonthlyChampionshipPanel has zero em-dashes');
 });

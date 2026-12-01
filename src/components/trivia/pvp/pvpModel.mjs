@@ -1,4 +1,5 @@
 import { getTrainingSpotForCategory, TRAINING_SPOT_MAP } from '../../../lib/trivia/trainingSpotMap.mjs';
+import { NO_REPEAT_WINDOW_DAYS } from '../../../lib/trivia/noRepeatPolicy.mjs';
 
 const ACTIVE_PVP_STATES = new Set(['searching', 'dealing', 'playing', 'waiting', 'settling']);
 const POLLED_PVP_STATES = new Set(['searching', 'dealing', 'playing', 'waiting', 'settling']);
@@ -389,6 +390,14 @@ export function applyPvpAnswerReceipt(questions, questionId, receipt) {
     };
 }
 
+/**
+ * session-start refuses a match with no_questions_available when it cannot
+ * build or serve a full shared roster of questions the players have not seen
+ * inside the no-repeat window. It is not a connection problem.
+ */
+export const PVP_NO_QUESTIONS_MESSAGE =
+    `There Are Not Enough Fresh Questions For This Match Right Now. Questions Never Repeat Within ${NO_REPEAT_WINDOW_DAYS} Days. Try Again Shortly While New Questions Are Added.`;
+
 export function pvpErrorCopy(error) {
     const code = error?.payload?.error || error?.message || 'pvp_unavailable';
     switch (code) {
@@ -396,6 +405,8 @@ export function pvpErrorCopy(error) {
             return 'Your Sign In Expired. Sign In Again Before Continuing.';
         case 'insufficient_diamonds':
             return 'Your Current Diamond Balance Cannot Cover This Stake.';
+        case 'no_questions_available':
+            return PVP_NO_QUESTIONS_MESSAGE;
         case 'pvp_joins_paused':
             return 'New Head To Head Entries Are Paused. An Existing Match Can Still Be Resumed.';
         case 'rules_unavailable':
