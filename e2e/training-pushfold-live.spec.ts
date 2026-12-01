@@ -45,6 +45,7 @@ import {
   pushfoldAnswerKind,
   pushfoldQuestionProblems,
   pushfoldResultProblems,
+  pushfoldTableProblems,
 } from './fixtures/trainingPushfoldLiveGuard.mjs';
 
 const EXPECTED_SHA = normaliseSha(process.env.TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA);
@@ -199,6 +200,18 @@ async function readQuestion(page: Page) {
       text: clean(el.textContent).slice(0, 24),
       visible: visible(el),
     }));
+    // Every seat on the felt: its position, plate, fold state and badge.
+    const seats = Array.from(document.querySelectorAll('[data-training-seat]')).map((el) => {
+      const plate = el.querySelector('[data-seat-stack-display="true"]');
+      const bubble = el.querySelector('[data-training-seat-action="true"]');
+      return {
+        position: el.getAttribute('data-training-seat-position') || '',
+        hero: el.getAttribute('data-training-seat') === 'hero',
+        folded: el.getAttribute('data-training-seat-folded') === 'true',
+        stackBb: plate ? Number(plate.getAttribute('data-stack-bb')) : NaN,
+        actionText: bubble && visible(bubble) ? clean(bubble.textContent) : '',
+      };
+    });
     const hero = stacks.find((stack) => stack.hero) || null;
     const heroAttribute = hero ? Number(hero.bb) : NaN;
     const heroFromText = hero ? Number((hero.text.match(/(\d+(?:\.\d+)?)\s*BB/i) || [])[1]) : NaN;
@@ -209,6 +222,15 @@ async function readQuestion(page: Page) {
       visualState: table?.getAttribute('data-training-visual-state') || null,
       pot: document.querySelector('.sp-club-gto-pot')?.getAttribute('data-training-pot') || null,
       actions,
+      seats,
+      tableChip: clean(document.querySelector('[data-preset-active-summary="true"]')?.textContent),
+      prompt: clean(document.querySelector('[data-training-question-text="true"]')?.textContent),
+      subtitle: clean(document.querySelector('[data-training-question-context="true"]')?.textContent),
+      chartNode: table?.getAttribute('data-training-chart-node') || null,
+      chartDepth: Number(table?.getAttribute('data-training-chart-depth')),
+      chartOpener: table?.getAttribute('data-training-chart-opener') || null,
+      // The pot panel's own tags (ante, and formerly SPR and the ICM tag).
+      tableText: `${clean(document.querySelector('[data-club-arena-street-pot-pill="true"]')?.textContent)}${document.querySelector('[data-training-icm-badge="true"]') ? ' ICM' : ''}`,
       rangeInputs: Array.from(document.querySelectorAll('input[type="range"]')).length,
       sizingPresets,
       heroStackBb: Number.isFinite(heroAttribute) ? heroAttribute : heroFromText,
@@ -330,20 +352,26 @@ for (const game of PUSHFOLD_GAMES) {
       await page.goto(arenaPath, { waitUntil: 'domcontentloaded' });
       await assertSignedIn(page, arenaPath);
 
-      // The intro names where this game's answers come from.
+      // The arena either shows an intro with a start button or goes straight
+      // to the first question (it did on 2026-11-30). Take whichever comes.
       const start = page.locator('.sp-arena-lobby__start');
-      await expect(start, `the arena intro has no start button. On screen: ${await describePage(page)}`).toBeVisible({ timeout: 90_000 });
-      const answerSource = page.locator('.sp-arena-lobby__heading [data-training-answer-source]').first();
-      await expect(answerSource, `the arena intro shows no question-type label. On screen: ${await describePage(page)}`)
-        .toHaveAttribute('data-training-answer-source', 'computed_charts', { timeout: 30_000 });
-      await expect(answerSource).toHaveText('Computed Push/Fold');
-      await expect(start, `the start button never became ready. On screen: ${await describePage(page)}`).toBeEnabled({ timeout: 90_000 });
-      const startText = ((await start.textContent()) || '').replace(/\s+/g, ' ').trim();
-      receipt.startButton = startText;
-      expect(startText, `the game failed to load its questions: the start button reads "${startText}". ${context(guard)}`).not.toMatch(/retry|try again/i);
-      await start.click();
-
       const table = page.locator('[data-training-ui="club-arena-table"]');
+      await expect(start.or(table).first(), `neither the arena intro nor a question appeared. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 90_000 });
+      const introShown = !(await table.isVisible().catch(() => false)) && await start.isVisible().catch(() => false);
+      receipt.introShown = introShown;
+      if (introShown) {
+        // The intro names where this game's answers come from.
+        const answerSource = page.locator('.sp-arena-lobby__heading [data-training-answer-source]').first();
+        await expect(answerSource, `the arena intro shows no question-type label. On screen: ${await describePage(page)}`)
+          .toHaveAttribute('data-training-answer-source', 'computed_charts', { timeout: 30_000 });
+        await expect(answerSource).toHaveText('Computed Push/Fold');
+        await expect(start, `the start button never became ready. On screen: ${await describePage(page)}`).toBeEnabled({ timeout: 90_000 });
+        const startText = ((await start.textContent()) || '').replace(/\s+/g, ' ').trim();
+        receipt.startButton = startText;
+        expect(startText, `the game failed to load its questions: the start button reads "${startText}". ${context(guard)}`).not.toMatch(/retry|try again/i);
+        await start.click();
+      }
+
       await expect(table, `the table did not appear after starting. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 90_000 });
       const answers = page.locator('.sp-club-gto-actions [data-action]');
       await expect(answers.first(), `the table shows no answer buttons. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 60_000 });
@@ -356,7 +384,7 @@ for (const game of PUSHFOLD_GAMES) {
       receipt.questionScreenshot = await saveViewport(page, testInfo, `${game.gameId}-question`);
       expect(question.viewportWidth, 'the suite must run at a 375px-wide phone viewport').toBe(375);
       expect(question.gameId, `the table is for ${question.gameId}, not ${game.gameId}`).toBe(game.gameId);
-      const questionProblems = pushfoldQuestionProblems(question, game);
+      const questionProblems = [...pushfoldQuestionProblems(question, game), ...pushfoldTableProblems(question, game)];
       expect(questionProblems, `${game.gameId} question. Found: ${JSON.stringify(question)}`).toEqual([]);
 
       // Answer it. Fold (labelled No when the question is "Should you call?")

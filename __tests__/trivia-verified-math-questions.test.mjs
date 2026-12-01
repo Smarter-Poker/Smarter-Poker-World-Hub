@@ -1,154 +1,18 @@
 /**
- * Every question in the verified math bank is re-solved here by a SECOND implementation
- * that shares no code with src/lib/trivia/verifiedMathQuestions.mjs: hands are ranked by
- * brute force over every five-card subset with an independent classifier, outs and equity
- * are re-enumerated, combos are counted by listing every two-card holding, and ICM is
- * recomputed by enumerating every finishing order. A question passes only if the second
- * implementation reaches the marked answer and none of the other options.
+ * Every question in the verified math bank is re-solved here by a SECOND implementation,
+ * src/lib/trivia/verifiedMathSolver.mjs, which shares no code with
+ * src/lib/trivia/verifiedMathQuestions.mjs: hands are ranked by brute force over every
+ * five-card subset with an independent classifier, outs and equity are re-enumerated, combos
+ * are counted by listing every two-card holding, and ICM is recomputed by enumerating every
+ * finishing order in exact arithmetic. A question passes only if the second implementation
+ * reaches the marked answer and none of the other options. The same solver re-verifies the
+ * daily refill at runtime (pages/api/cron/generate-trivia.js, Phase V).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildVerifiedMathBank } from '../src/lib/trivia/verifiedMathQuestions.mjs';
-
-const R = '23456789TJQKA';
-const S = 'shdc';
-const card = (t) => ({ r: R.indexOf(t[0]) + 2, s: S.indexOf(t[1]) });
-const ONE = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'jack', 12: 'queen', 13: 'king', 14: 'ace' };
-const MANY = { 2: 'twos', 3: 'threes', 4: 'fours', 5: 'fives', 6: 'sixes', 7: 'sevens', 8: 'eights', 9: 'nines', 10: 'tens', 11: 'jacks', 12: 'queens', 13: 'kings', 14: 'aces' };
-
-// Independent five-card classifier: score is a single comparable number.
-function score5(cs) {
-    const rs = cs.map((c) => c.r).sort((a, b) => b - a);
-    const flush = cs.every((c) => c.s === cs[0].s);
-    const uniq = [...new Set(rs)];
-    let straight = 0;
-    if (uniq.length === 5) {
-        if (rs[0] - rs[4] === 4) straight = rs[0];
-        else if (rs.join() === '14,5,4,3,2') straight = 5;
-    }
-    const cnt = {};
-    for (const r of rs) cnt[r] = (cnt[r] || 0) + 1;
-    const byCnt = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || b - a);
-    const shape = byCnt.map((r) => cnt[r]).join('');
-    let cat;
-    let tb;
-    if (straight && flush) { cat = 8; tb = [straight]; }
-    else if (shape === '41') { cat = 7; tb = byCnt; }
-    else if (shape === '32') { cat = 6; tb = byCnt; }
-    else if (flush) { cat = 5; tb = rs; }
-    else if (straight) { cat = 4; tb = [straight]; }
-    else if (shape === '311') { cat = 3; tb = byCnt; }
-    else if (shape === '221') { cat = 2; tb = byCnt; }
-    else if (shape === '2111') { cat = 1; tb = byCnt; }
-    else { cat = 0; tb = rs; }
-    let v = cat;
-    for (let i = 0; i < 5; i += 1) v = v * 15 + (tb[i] || 0);
-    return { v, cat, tb };
-}
-function best7(cs) {
-    let best = null;
-    for (let a = 0; a < cs.length; a += 1) for (let b = a + 1; b < cs.length; b += 1) {
-        const five = cs.filter((_, i) => i !== a && i !== b);
-        if (cs.length === 6) { /* unused */ }
-        const s = score5(five);
-        if (!best || s.v > best.v) best = s;
-    }
-    return best;
-}
-function name(s) {
-    const [a, b] = s.tb;
-    return [
-        `High card, ${ONE[a]}`, `One pair, ${MANY[a]}`, `Two pair, ${MANY[a]} and ${MANY[b]}`,
-        `Three of a kind, ${MANY[a]}`, `Straight, ${ONE[a]}-high`, `Flush, ${ONE[a]}-high`,
-        `Full house, ${MANY[a]} full of ${MANY[b]}`, `Four of a kind, ${MANY[a]}`,
-        a === 14 ? 'Royal flush' : `Straight flush, ${ONE[a]}-high`,
-    ][s.cat];
-}
-function deck() { const d = []; for (const r of R) for (const s of S) d.push(r + s); return d; }
-function riverTally(hero, vill, board) {
-    const used = new Set([...hero, ...vill, ...board]);
-    let win = 0; let tie = 0;
-    for (const t of deck()) {
-        if (used.has(t)) continue;
-        const b = [...board, t].map(card);
-        const h = best7([...hero.map(card), ...b]).v; const v = best7([...vill.map(card), ...b]).v;
-        if (h > v) win += 1; else if (h === v) tie += 1;
-    }
-    return { win, tie };
-}
-function icmByOrders(stacks, payouts) {
-    const n = stacks.length; const eq = new Array(n).fill(0);
-    const perm = (left, acc) => {
-        if (!left.length) {
-            let p = 1; let rest = acc.slice();
-            for (let k = 0; k < acc.length; k += 1) {
-                const tot = rest.reduce((s, i) => s + stacks[i], 0);
-                p *= stacks[acc[k]] / tot; rest = rest.filter((i) => i !== acc[k]);
-            }
-            acc.forEach((pl, place) => { if (place < payouts.length) eq[pl] += p * payouts[place]; });
-            return;
-        }
-        for (const x of left) perm(left.filter((y) => y !== x), [...acc, x]);
-    };
-    perm([...Array(n).keys()], []);
-    return eq;
-}
-const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
-const num = (n) => Math.round(n).toLocaleString('en-US');
-const one = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
-const pctTxt = (x) => `${Math.round(x)}%`;
-
-function solve(q) {
-    const v = q.verify;
-    switch (v.kind) {
-        case 'best_hand': return name(best7([...v.hole, ...v.board].map(card)));
-        case 'showdown': {
-            const sc = v.hands.map((h) => best7([...h, ...v.board].map(card)).v);
-            const top = Math.max(...sc);
-            assert.equal(sc.filter((x) => x === top).length, 1, 'showdown must have one winner');
-            return ['Player A', 'Player B', 'Player C', 'Player D'][sc.indexOf(top)];
-        }
-        case 'river_outs': return String(riverTally(v.hero, v.vill, v.board).win);
-        case 'turn_equity': {
-            const t = riverTally(v.hero, v.vill, v.board);
-            assert.equal(t.tie, 0, 'turn equity question says no ties are possible');
-            return pctTxt((100 * t.win) / 44);
-        }
-        case 'combos': {
-            const dead = new Set(v.dead);
-            let n = 0; const d = deck().filter((t) => !dead.has(t));
-            for (let i = 0; i < d.length; i += 1) for (let j = i + 1; j < d.length; j += 1) {
-                const a = card(d[i]); const b = card(d[j]);
-                const ranksOk = (a.r === v.r1 && b.r === v.r2) || (a.r === v.r2 && b.r === v.r1);
-                if (!ranksOk) continue;
-                if (v.suited === 'suited' && a.s !== b.s) continue;
-                if (v.suited === 'offsuit' && a.s === b.s) continue;
-                n += 1;
-            }
-            return String(n);
-        }
-        case 'icm': return money(icmByOrders(v.stacks, v.payouts)[v.who]);
-        case 'mdf': return pctTxt((100 * v.pot) / (v.pot + v.bet));
-        case 'pot_odds': return pctTxt((100 * v.bet) / (v.pot + 2 * v.bet));
-        case 'alpha': return pctTxt((100 * v.bet) / (v.pot + v.bet));
-        case 'bluff_share': return pctTxt((100 * v.bet) / (v.pot + 2 * v.bet));
-        case 'pot_after_action': {
-            let pot = v.open * (1 + v.callers);
-            pot += v.sbCalls ? v.open : v.sb;
-            pot += v.bbCalls ? v.open : v.bb;
-            return money(pot);
-        }
-        case 'spr': return one(v.behind / v.pot);
-        case 'm_ratio': {
-            const round = v.sb + v.bb + (v.bbAnte ? v.bb : (v.bb / 10) * v.players);
-            return one(v.stack / round);
-        }
-        case 'big_blinds': return one(v.stack / v.bb);
-        case 'average_stack': return num((v.entrants * v.start) / v.left);
-        default: throw new Error(`unknown kind ${v.kind}`);
-    }
-}
+import { solveIndependently, icmExact } from '../src/lib/trivia/verifiedMathSolver.mjs';
 
 const bank = buildVerifiedMathBank();
 
@@ -182,15 +46,41 @@ test('every question is well formed, unique and never shows its answer', () => {
     }
 });
 
+// Four shipped ICM questions have an equity of EXACTLY $x.50, so "to the nearest dollar" has no
+// single answer, and floating-point error picked the marked option (27.4999... -> $27). The
+// exact solver refuses all four. They are named here so they can be taken out of play
+// (production ids 8573b206-0639-405d-8a34-339802ae8272, d705e8ed-5ce8-4237-893e-2c1a078e53e1,
+// d2e5f898-b656-4af8-a840-f0df94456580, a2263291-1a61-46b0-8e0e-2a92129d6ff4); the generator
+// refuses such spots in every new build (refuseHalfDollar).
+const HALF_DOLLAR_ICM = [
+    { stacks: [7500, 5000, 2500], payouts: [50, 30, 20], who: 2 },
+    { stacks: [7000, 9000, 1000], payouts: [3000, 2000, 1000], who: 1 },
+    { stacks: [500, 1000, 1500], payouts: [50, 30, 20], who: 0 },
+    { stacks: [25000, 35000, 15000], payouts: [50, 30, 20], who: 1 },
+];
+const isHalfDollarSpot = (q) => q.verify.kind === 'icm' && HALF_DOLLAR_ICM.some((h) => JSON.stringify(h.stacks) === JSON.stringify(q.verify.stacks)
+    && JSON.stringify(h.payouts) === JSON.stringify(q.verify.payouts) && h.who === q.verify.who);
+
 test('an independent solver reaches the marked answer for every question, and only that answer', () => {
     let checked = 0;
     for (const q of bank) {
-        const solved = solve(q);
-        assert.equal(q.options[q.correct_index], solved, `${q.question} -> solver says ${solved}`);
-        assert.equal(q.options.filter((o) => o === solved).length, 1);
+        if (isHalfDollarSpot(q)) continue;
+        assert.equal(solveIndependently(q), q.correct_index, `${q.question} -> solver says option ${solveIndependently(q)}`);
         checked += 1;
     }
-    assert.equal(checked, bank.length);
+    assert.equal(checked, bank.length - HALF_DOLLAR_ICM.length);
+});
+
+test('exactly four shipped ICM questions ask an exact half dollar, and the solver refuses each', () => {
+    const flagged = bank.filter((q) => solveIndependently(q) !== q.correct_index);
+    assert.equal(flagged.length, HALF_DOLLAR_ICM.length);
+    for (const q of flagged) {
+        assert.ok(isHalfDollarSpot(q), q.question);
+        const { n, d } = icmExact(q.verify.stacks, q.verify.payouts)[q.verify.who];
+        assert.equal((2n * n) % d, 0n, 'equity is a whole number of half dollars');
+        assert.equal(((2n * n) / d) % 2n, 1n, 'and an odd number of them: exactly $x.50');
+        assert.equal(solveIndependently(q), -1);
+    }
 });
 
 test('the shipped data file is exactly the bank the generator builds', () => {

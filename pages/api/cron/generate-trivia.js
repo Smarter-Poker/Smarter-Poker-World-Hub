@@ -44,8 +44,29 @@
  * exactly once, with no gap and no double-tag. As a safety net the handler ALSO
  * tops up the CURRENT day's roster, so a missed or delayed run self-heals.
  * ═══════════════════════════════════════════════════════════════════════════
+ * SERVABILITY AND RUN ORDER (owner direction 2026-11-29: every question and answer
+ * must be true, accurate and sensible and never hint at its answer).
+ *
+ * A question is servable only through trivia_eligible_question_pool_v1, which needs
+ * a verified FULL review (prompt_version 'human/1') of the revision being served.
+ * A model's cold answer ('cold-answer/1') is a SCREEN only: a failed cold answer
+ * demotes the row, a passed one makes nothing servable.
+ *
+ *   PHASE V  verified-math refill. Builds questions whose answers are CALCULATED
+ *            (src/lib/trivia/verifiedMathQuestions.mjs), re-solves every one with
+ *            the independent solver (src/lib/trivia/verifiedMathSolver.mjs), inserts
+ *            the agreements and records their 'human/1' system review. Runs first,
+ *            so nothing can starve it; it is the only lane that adds servable rows.
+ *   PHASE D  cold-answer screen of the review queue, 5 answers in flight, by a
+ *            DIFFERENT model from the writer (VERIFY_MODEL vs MODEL).
+ *   PHASE A  model-written fact questions. Skipped while trivia_review_queue_v1
+ *            holds more than REVIEW_BACKLOG_LIMIT rows: more unreviewed rows only
+ *            grow the backlog.
+ *   PHASE B  daily roster tagging (always runs), PHASE C depth report.
+ * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { createHash } from 'crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { validateBatch, normalizeQuestionText } from '../../../src/lib/triviaValidator';
@@ -65,6 +86,17 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 // (the guard does not import this module).
 import { CATEGORY_DAILY_DEMAND } from './trivia-pool-guard';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+// PHASE V: the writer and the independent checker are separate modules that share no
+// code (verifiedMathSolver.mjs imports nothing from verifiedMathQuestions.mjs).
+import {
+    buildVerifiedMathBank,
+    planVerifiedMathRefill,
+    refillTargets,
+    selectForCells,
+    verifiedMathDailySeed,
+    VERIFIED_MATH_KIND_CELLS,
+} from '../../../src/lib/trivia/verifiedMathQuestions.mjs';
+import { checkVerifiedQuestion } from '../../../src/lib/trivia/verifiedMathSolver.mjs';
 
 // Node.js runtime (Pages Router req/res API). Long job: 300s ceiling, with an
 // internal wall-clock budget so the handler returns a resumable cursor instead
@@ -120,12 +152,33 @@ const GENERATE_PER_CATEGORY = 10;
 const ADAPTIVE_MAX_PER_CATEGORY = 30;
 
 /**
- * FEAT(self-audit): PHASE D knobs. ~30 questions/day at 2 cold answers each is
- * the whole 15,000-question pool audited on a rolling ~16-month cycle without
- * a separate audit cron (the external "Phase 52" audit never runs in this
- * repo's schedule).
+ * FEAT(self-audit): PHASE D knobs. Phase D is a SCREEN, not a verification: a
+ * failed cold answer demotes the row, a passed one sets audit_verified but makes
+ * nothing servable (that needs a verified 'human/1' full review).
+ *
+ * ROOT CAUSE of the 3,225-row backlog (fixed 2026-11-30): Phase D used to run
+ * AFTER generation had spent GENERATION_BUDGET_MS, answered one question at a
+ * time, and got roughly the last minute of RUN_BUDGET_MS. Every batch from
+ * 2026-11-15 to 2026-11-29 was claimed about three minutes into the run and
+ * finished 4-16 of its 30 items before the deadline; the rest expired. It now
+ * runs before generation with AUDIT_CONCURRENCY answers in flight, and when
+ * generation is skipped for the backlog it may claim up to
+ * AUDIT_MAX_BATCHES_PER_RUN batches inside the generation budget.
  */
 const AUDIT_PER_RUN = 30;
+/** Cold answers in flight at once. */
+const AUDIT_CONCURRENCY = 5;
+/** Batches Phase D may claim in one run while generation is skipped for the backlog. */
+const AUDIT_MAX_BATCHES_PER_RUN = 5;
+/** Phase D's own deadline (from start) on a day generation runs. */
+const AUDIT_BUDGET_MS = 90000;
+/** Never start a cold answer with less than this left before the deadline. */
+const AUDIT_START_MARGIN_MS = 8000;
+/**
+ * Generation is skipped entirely while the review queue holds more than this:
+ * writing more unreviewed rows only grows the backlog.
+ */
+const REVIEW_BACKLOG_LIMIT = 300;
 /** Both cold answers must clear this confidence before a disagree demotes. */
 const AUDIT_MIN_CONFIDENCE = 0.6;
 /** Below the serving floor (6); distinct from report-demote (3) and flag (2)
@@ -143,8 +196,35 @@ const GENERATION_BUDGET_MS = 150000;
 /** Generation model. grok-3-mini is ~10x cheaper and passes the same gate. */
 const MODEL = process.env.TRIVIA_GEN_MODEL || 'grok-3-mini';
 
+/**
+ * Cold-answer model for PHASE D. It must differ from the writer: until
+ * 2026-11-30 Phase D asked MODEL itself, so a 'verified' verdict meant the
+ * model agreed with its own question. Of the 278 questions that check passed,
+ * the 2026-11-29 full audit quarantined 179 (35 wrong answers among them).
+ * grok-3 is the larger model on the same xAI client (the workers repo calls it).
+ */
+const VERIFY_MODEL = process.env.TRIVIA_VERIFY_MODEL || 'grok-3';
+
 /** Marker written to trivia_questions.source so runs are self-identifying. */
 const SOURCE_TAG = `cron-generate:${MODEL}`;
+
+// ─── PHASE V: verified-math refill ──────────────────────────────────────────
+/** Source of every calculated question (same as the 2026-11-29 bank). */
+const REFILL_SOURCE = 'verified-math/1';
+/** Same score the 2026-11-29 bank was installed at. */
+const REFILL_QUALITY = 8;
+/** At most this many new questions per run, and per (category, difficulty) cell. */
+const REFILL_MAX_PER_RUN = 300;
+const REFILL_MAX_PER_CELL = 150;
+/** Phase V's deadline, measured from the start of the run. */
+const REFILL_BUDGET_MS = 60000;
+/** The system reviewer recorded on every refill question's 'human/1' review. */
+const REFILL_REVIEWER = 'verified-math/1-independent-solver';
+const REFILL_SOLVER_PATH = 'src/lib/trivia/verifiedMathSolver.mjs';
+const REFILL_INSERT_CHUNK = 25;
+const REFILL_REVIEW_CONCURRENCY = 8;
+/** Refill rows a previous run inserted but could not review, re-checked first. */
+const REFILL_CATCH_UP_LIMIT = 100;
 
 /**
  * Difficulty mix enforced per run — 20/50/30. Without this the model emits
@@ -1029,8 +1109,360 @@ async function planAdaptiveQuotas(supabase, baseQuota, categories = GENERATION_C
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// FEAT(self-audit) — PHASE D: cold-answer fact check, no external audit needed
+// PHASE V — verified-math refill: the lane that keeps the eligible pool growing
 // ═══════════════════════════════════════════════════════════════════════════
+//
+// ROOT CAUSE it fixes (2026-11-30): the 2026-11-29 bank was a one-off migration,
+// strategy categories are excluded from model writing (GENERATION_CATEGORIES), and
+// the only ICM kind labels every question hard - so ICM easy and medium ran dry
+// (3 and 3 servable against 4 and 10 per solo.icm game) and nothing refilled them.
+//
+// Every day: measure the eligible pool per (category, difficulty), plan the
+// deficit against the roster profiles' demand, build calculated questions from a
+// seed derived from the Chicago date (new hands and stacks every day), re-solve
+// every one with the independent solver and drop any disagreement, skip anything
+// the pool already holds, insert the rest, and record each one's verified
+// 'human/1' system review on the revision the database captured at insert.
+
+/** Same value the database computes (trivia_questions.question_fingerprint). */
+function questionFingerprint(text) {
+    const norm = String(text || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    return createHash('md5').update(norm).digest('hex');
+}
+
+/** Run `fn` over `items` with at most `limit` in flight; stops taking new items once `stop()` is true. */
+async function runPool(items, limit, fn, stop = () => false) {
+    let next = 0;
+    const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+        while (next < items.length && !stop()) {
+            const item = items[next];
+            next += 1;
+            await fn(item);
+        }
+    });
+    await Promise.all(workers);
+}
+
+/**
+ * The stocking cells, measured. The demand is the pool guard's per-category
+ * daily model (CATEGORY_DAILY_DEMAND) x the difficulty mix of the roster profiles
+ * that draw from the category x the 60-day window x DEPTH_HEADROOM.
+ *
+ * Counted straight from trivia_eligible_question_pool_v1, the definition of
+ * servable that Phase V fills. (getPoolDepthReport counted quality >= 6 rows of
+ * trivia_questions when this was written - 100 ICM medium against 3 servable -
+ * which would hide the very gap this phase exists to close.) A cell whose count
+ * fails is left out of the plan rather than guessed.
+ */
+async function measureRefillCells(supabase) {
+    const { data: profiles, error: profileErr } = await supabase
+        .from('trivia_roster_profiles')
+        .select('profile_id, categories, difficulty_mix, question_count');
+    if (profileErr) console.warn('[GenerateTrivia] roster profiles unreadable, using the default mix:', profileErr.message);
+    const targets = refillTargets({
+        demandPerDay: CATEGORY_DAILY_DEMAND,
+        profiles: profiles || [],
+        windowDays: NO_REPEAT_WINDOW_DAYS,
+        headroom: DEPTH_HEADROOM,
+    });
+    const measured = await Promise.all(targets.map(async (cell) => {
+        const { count, error } = await supabase
+            .from('trivia_eligible_question_pool_v1')
+            .select('question_id', { count: 'exact', head: true })
+            .eq('category', cell.category)
+            .eq('difficulty', cell.difficulty);
+        if (error) return { ...cell, usable: null, error: error.message };
+        return { ...cell, usable: count || 0 };
+    }));
+    return { cells: measured.filter(c => c.usable != null), failed: measured.filter(c => c.usable == null) };
+}
+
+/**
+ * Record the verified 'human/1' system review for each row on the revision
+ * trivia_question_curation.current_revision_id points to (the insert trigger
+ * captured it). Without that review a row is never servable.
+ */
+async function recordRefillReviews(supabase, rows, deadline) {
+    const out = { verified: 0, notApplied: 0, errors: 0, pending: 0, effects: {} };
+    const revisionOf = new Map();
+    for (let i = 0; i < rows.length; i += 100) {
+        const ids = rows.slice(i, i + 100).map(r => r.id);
+        const { data, error } = await supabase
+            .from('trivia_question_curation')
+            .select('question_id, current_revision_id')
+            // in-list: bounded to 100 ids per call (rows.slice(i, i + 100) above)
+            .in('question_id', ids);
+        if (error) {
+            console.warn('[GenerateTrivia] refill curation read failed:', error.message);
+            continue;
+        }
+        for (const c of data || []) revisionOf.set(c.question_id, c.current_revision_id);
+    }
+    await runPool(rows, REFILL_REVIEW_CONCURRENCY, async (row) => {
+        const revisionId = revisionOf.get(row.id);
+        if (!revisionId) { out.errors += 1; return; }
+        const { data: rec, error } = await supabase.rpc('trivia_record_question_review_v1', {
+            p_batch_id: null,
+            p_question_id: row.id,
+            p_revision_id: revisionId,
+            p_reviewer: REFILL_REVIEWER,
+            p_reviewer_kind: 'system',
+            p_model: null,
+            p_model_version: null,
+            p_prompt_version: 'human/1',
+            p_evidence: { verdict: 'verified', solver: REFILL_SOLVER_PATH, agreement: true },
+        });
+        if (error || !rec || rec.success !== true) {
+            out.errors += 1;
+            console.warn(`[GenerateTrivia] refill review failed (${row.id}):`, error?.message || rec?.error);
+            return;
+        }
+        out.effects[rec.effect] = (out.effects[rec.effect] || 0) + 1;
+        if (rec.effect === 'verified') out.verified += 1;
+        else out.notApplied += 1;
+    }, () => Date.now() > deadline);
+    // Not reached before the deadline: unservable until the next run's catch-up.
+    out.pending = Math.max(0, rows.length - out.verified - out.notApplied - out.errors);
+    return out;
+}
+
+/**
+ * A refill row whose review a previous run never recorded (the review call
+ * failed after the insert) is still unservable. Re-solve it from its stored
+ * inputs and record the review now; a row that no longer verifies is left
+ * unservable and reported.
+ */
+async function catchUpRefillReviews(supabase, deadline) {
+    const out = { found: 0, verified: 0, rejected: 0, errors: 0 };
+    const { data, error } = await supabase
+        .from('trivia_questions')
+        .select('id, category, difficulty, question, options, correct_index, explanation, engine_metadata')
+        .eq('source', REFILL_SOURCE)
+        .is('audit_verified', null)
+        .gte('quality_score', ROSTER_MIN_QUALITY)
+        .order('created_at', { ascending: true })
+        .limit(REFILL_CATCH_UP_LIMIT);
+    if (error) {
+        out.errors += 1;
+        out.error = error.message;
+        return out;
+    }
+    out.found = (data || []).length;
+    const ok = [];
+    for (const row of data || []) {
+        const check = checkVerifiedQuestion({ ...row, verify: row?.engine_metadata?.verify });
+        if (check.ok) ok.push(row);
+        else {
+            out.rejected += 1;
+            console.warn(`[GenerateTrivia] refill catch-up refused ${row.id}: ${check.reasons.join(', ')}`);
+        }
+    }
+    if (ok.length) {
+        const rec = await recordRefillReviews(supabase, ok, deadline);
+        out.verified = rec.verified;
+        out.errors += rec.errors + rec.notApplied;
+    }
+    return out;
+}
+
+/** Build every planned kind from today's seed; keep only what the independent solver confirms. */
+function buildRefillCandidates(plan, day) {
+    const zero = Object.fromEntries(Object.keys(VERIFIED_MATH_KIND_CELLS).map(k => [k, 0]));
+    const seeds = {};
+    const verified = [];
+    const report = { built: 0, solverRejected: 0, rejectReasons: {}, buildErrors: [] };
+    for (const [kind, target] of Object.entries(plan.kinds)) {
+        const seed = verifiedMathDailySeed(day, kind);
+        seeds[kind] = seed;
+        let built = [];
+        try {
+            built = buildVerifiedMathBank({
+                seed,
+                targets: { ...zero, [kind]: target },
+                allowShort: true,
+                refuseHalfDollar: true,
+                includeBetTheory: false,
+            });
+        } catch (e) {
+            report.buildErrors.push(`${kind}: ${String(e?.message || e).slice(0, 120)}`);
+            continue;
+        }
+        report.built += built.length;
+        const cells = VERIFIED_MATH_KIND_CELLS[kind];
+        for (const q of built) {
+            const check = checkVerifiedQuestion(q);
+            const inCell = q.verify?.kind === kind && q.category === cells.category && Boolean(cells.shares[q.difficulty]);
+            if (check.ok && inCell) {
+                verified.push(q);
+                continue;
+            }
+            // A disagreement is a defect in the writer or the solver: never published, always logged.
+            report.solverRejected += 1;
+            const reasons = inCell ? check.reasons : [...check.reasons, 'outside_planned_cell'];
+            for (const r of reasons) report.rejectReasons[r] = (report.rejectReasons[r] || 0) + 1;
+            if (report.solverRejected <= 5) {
+                console.warn(`[GenerateTrivia] refill refused (${reasons.join(', ')}): ${q.question.slice(0, 160)}`);
+            }
+        }
+    }
+    return { verified, seeds, report };
+}
+
+/** Drop questions the database already holds (any row, any score) or that repeat inside this run. */
+async function dropKnownFingerprints(supabase, questions) {
+    const byPrint = new Map();
+    let duplicates = 0;
+    for (const q of questions) {
+        const fp = questionFingerprint(q.question);
+        if (byPrint.has(fp)) { duplicates += 1; continue; }
+        byPrint.set(fp, q);
+    }
+    const prints = [...byPrint.keys()];
+    for (let i = 0; i < prints.length; i += 100) {
+        const { data, error } = await supabase
+            .from('trivia_questions')
+            .select('question_fingerprint')
+            .in('question_fingerprint', prints.slice(i, i + 100));
+        // On a failed read the insert's unique index (23505) is the backstop.
+        if (error) continue;
+        for (const row of data || []) {
+            if (byPrint.delete(row.question_fingerprint)) duplicates += 1;
+        }
+    }
+    return { fresh: [...byPrint.values()], duplicates };
+}
+
+/** Insert in chunks; a chunk that hits the unique fingerprint index (23505) is retried row by row. */
+async function insertRefillRows(supabase, rows, deadline) {
+    const inserted = [];
+    let duplicates = 0;
+    const errors = [];
+    const insertOne = async (row) => {
+        const { data, error } = await supabase.from('trivia_questions').insert(row).select('id');
+        if (error) {
+            if (error.code === '23505') duplicates += 1;
+            else errors.push(String(error.message || error.code).slice(0, 160));
+            return;
+        }
+        if (data?.[0]?.id) inserted.push({ id: data[0].id, row });
+    };
+    for (let i = 0; i < rows.length; i += REFILL_INSERT_CHUNK) {
+        if (Date.now() > deadline) {
+            errors.push(`budget exhausted with ${rows.length - i} rows not inserted`);
+            break;
+        }
+        const chunk = rows.slice(i, i + REFILL_INSERT_CHUNK);
+        const { data, error } = await supabase.from('trivia_questions').insert(chunk).select('id, question');
+        if (!error) {
+            const idOf = new Map((data || []).map(d => [d.question, d.id]));
+            for (const row of chunk) if (idOf.has(row.question)) inserted.push({ id: idOf.get(row.question), row });
+            continue;
+        }
+        if (error.code !== '23505') {
+            errors.push(String(error.message || error.code).slice(0, 160));
+            continue;
+        }
+        for (const row of chunk) await insertOne(row);
+    }
+    return { inserted, duplicates, errors };
+}
+
+/**
+ * PHASE V. Returns a JSON-safe report: what was measured and planned, what was
+ * built, refused by the solver, skipped as a duplicate, inserted and reviewed.
+ */
+async function refillVerifiedMath(supabase, { day, deadline, reviewDeadline }) {
+    const started = Date.now();
+    const out = {
+        day,
+        planned: 0,
+        built: 0,
+        solverRejected: 0,
+        rejectReasons: {},
+        duplicates: 0,
+        inserted: 0,
+        reviewed: { verified: 0, notApplied: 0, errors: 0, pending: 0, effects: {} },
+        catchUp: null,
+        cells: {},
+        kinds: {},
+        skipped: null,
+        errors: [],
+        elapsedMs: 0,
+    };
+    out.catchUp = await catchUpRefillReviews(supabase, deadline);
+
+    const { cells, failed } = await measureRefillCells(supabase);
+    for (const f of failed) out.errors.push(`count ${f.category}/${f.difficulty}: ${f.error}`);
+    const plan = planVerifiedMathRefill({ cells, maxTotal: REFILL_MAX_PER_RUN, maxPerCell: REFILL_MAX_PER_CELL });
+    out.planned = plan.total;
+    out.kinds = plan.kinds;
+    for (const c of plan.cells) {
+        out.cells[`${c.category}/${c.difficulty}`] = {
+            usable: c.usable, target: c.target, deficit: c.deficit, planned: c.add, inserted: 0,
+        };
+    }
+    if (plan.total === 0) {
+        out.skipped = cells.length ? 'every refillable cell is at its target' : 'no cell could be measured';
+        out.elapsedMs = Date.now() - started;
+        return out;
+    }
+
+    const { verified, seeds, report } = buildRefillCandidates(plan, day);
+    out.built = report.built;
+    out.solverRejected = report.solverRejected;
+    out.rejectReasons = report.rejectReasons;
+    out.errors.push(...report.buildErrors);
+
+    const { fresh, duplicates } = await dropKnownFingerprints(supabase, verified);
+    out.duplicates += duplicates;
+    const chosen = selectForCells(fresh, plan.cells);
+    const rows = chosen.map(q => ({
+        category: q.category,
+        subcategory: q.subcategory,
+        difficulty: q.difficulty,
+        question: q.question,
+        options: q.options,
+        correct_index: q.correct_index,
+        explanation: q.explanation,
+        source: REFILL_SOURCE,
+        quality_score: REFILL_QUALITY,
+        engine_metadata: {
+            bank: 'verified-math-daily',
+            generator: 'verified-math/1',
+            seed: seeds[q.verify.kind],
+            day,
+            verify: q.verify,
+        },
+    }));
+
+    const ins = await insertRefillRows(supabase, rows, deadline);
+    out.duplicates += ins.duplicates;
+    out.inserted = ins.inserted.length;
+    out.errors.push(...ins.errors.slice(0, 5));
+    for (const { row } of ins.inserted) {
+        const cell = out.cells[`${row.category}/${row.difficulty}`];
+        if (cell) cell.inserted += 1;
+    }
+    // The review is what makes a row servable, so it may run past Phase V's own
+    // deadline (to reviewDeadline): an unreviewed row is picked up by the next
+    // run's catch-up, but there is no reason to leave one behind.
+    out.reviewed = await recordRefillReviews(supabase, ins.inserted, Math.max(deadline, reviewDeadline || deadline));
+    out.elapsedMs = Date.now() - started;
+    return out;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// FEAT(self-audit) — PHASE D: cold-answer SCREEN (not a verification)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** Rows waiting for the cold-answer screen. `count` is null when the read fails. */
+async function countReviewQueue(supabase) {
+    const { count, error } = await supabase
+        .from('trivia_review_queue_v1')
+        .select('question_id', { count: 'exact', head: true });
+    if (error) return { count: null, error: String(error.message || error.code).slice(0, 160) };
+    return { count: count || 0, error: null };
+}
 
 /** Parse one cold-answer completion: {"answer_index":0-3,"confidence":0-1}. */
 function parseColdAnswer(content) {
@@ -1050,8 +1482,9 @@ function parseColdAnswer(content) {
 }
 
 /**
- * Ask the model to answer a stored question COLD — the stored correct_index is
- * never sent, so agreement is evidence, not echo. Two cold answers are wanted;
+ * Ask VERIFY_MODEL (never the writer, MODEL) to answer a stored question COLD —
+ * the stored correct_index is never sent, so agreement is evidence, not echo.
+ * Two cold answers are wanted;
  * they are batched into ONE API call via `n: 2` (two independent samples at
  * temperature 0.5). If the provider ignores `n` or one sample fails to parse,
  * exactly one follow-up single call tops it up.
@@ -1060,7 +1493,7 @@ function parseColdAnswer(content) {
  */
 async function coldAnswerQuestion(grok, q) {
     const request = {
-        model: MODEL,
+        model: VERIFY_MODEL,
         messages: [
             {
                 role: 'system',
@@ -1105,93 +1538,114 @@ async function coldAnswerQuestion(grok, q) {
 }
 
 /**
- * PHASE D — rolling self-audit of the servable pool, drained since Phase 3 through the
- * deterministic review queue; the outcome rules below are applied in SQL by
- * trivia_record_question_review_v1 (prompt 'cold-answer/1'), which also writes the review record.
+ * PHASE D — the cold-answer SCREEN of the review queue (trivia_review_queue_v1:
+ * rows with audit_verified NULL), drained through the deterministic batch queue;
+ * the outcome rules below are applied in SQL by trivia_record_question_review_v1
+ * (prompt 'cold-answer/1'), which also writes the immutable review record.
  *
- * Picks up to AUDIT_PER_RUN oldest never-audited servable questions (ANY
- * source — the external "Phase 52" audit does not exist in this repo's
- * schedule, so this is the only fact check the pool gets) and cold-asks the
- * model twice per question. Outcomes:
+ * A screen, not a verification: since 2026-11-30 a question is servable only with
+ * a verified 'human/1' full review of its current revision, so a passed cold answer
+ * makes nothing servable. Outcomes:
  *   - both cold answers == stored correct_index
- *         -> audit_verified = true, last_audited_at = now
+ *         -> audit_verified = true, last_audited_at = now (screened; still needs
+ *            its full review before it can be served)
  *   - both agree with EACH OTHER, disagree with stored, both confident
  *         -> quality_score = AUDIT_DEMOTED_QUALITY (4), daily_date cleared
- *            (same pull-from-rotation semantics as report-question's
- *            3-strike demotion), engine_metadata.audit note kept
  *   - anything else (mixed, unparseable, low confidence, API error)
- *         -> last_audited_at = now only, so the row leaves the never-audited
- *            queue; once that queue drains, a follow-up change can re-audit by
- *            ordering on last_audited_at ASC instead of IS NULL.
+ *         -> inconclusive; the third inconclusive verdict on a revision demotes it
  *
- * Budget-aware: stops between questions when `deadline` passes; never starts
- * a question with <5s left.
+ * The answers come from VERIFY_MODEL, never from MODEL: a model agreeing with the
+ * question it wrote is not evidence. AUDIT_CONCURRENCY answers are in flight at
+ * once; up to `maxBatches` batches are claimed while the deadline allows, and no
+ * answer is started with less than AUDIT_START_MARGIN_MS left (an unfinished
+ * batch's lease expires and its items return to the queue).
  */
-async function selfAuditQuestions(supabase, grok, deadline) {
+async function selfAuditQuestions(supabase, grok, deadline, { maxBatches = 1 } = {}) {
     // Phase 3: the pool drains through the deterministic review-batch queue
     // (trivia_claim_review_batch_v1). The model answers COLD; the database compares
     // with the stored key, applies the verdict and keeps an immutable review record
     // (reviewer, model, prompt version, evidence, timestamp). No key is read here.
     const out = {
+        model: VERIFY_MODEL,
         attempted: 0,
         verified: 0,
+        failed: 0,
         demoted: 0,
         inconclusive: 0,
         apiErrors: 0,
+        recordErrors: 0,
+        batches: 0,
         skipped: null,
         batchNo: null,
     };
+    if (VERIFY_MODEL === MODEL) {
+        out.skipped = `verifier model ${VERIFY_MODEL} is the writer model; a model checking its own questions is not a check`;
+        return out;
+    }
     if (!grok) {
         out.skipped = 'grok client unavailable';
         return out;
     }
-    if (Date.now() > deadline) {
-        out.skipped = 'budget exhausted before audit';
-        return out;
-    }
-    const { data: batch, error } = await supabase.rpc('trivia_claim_review_batch_v1', {
-        p_reviewer: 'generate-trivia/phase-d',
-        p_size: AUDIT_PER_RUN,
-        p_lease_seconds: 900,
-    });
-    if (error || !batch || batch.success !== true) {
-        out.skipped = `review queue claim failed: ${error?.message || batch?.error || 'unknown'}`;
-        return out;
-    }
-    out.batchNo = batch.batch_no ?? null;
-    for (const item of batch.items || []) {
-        if (Date.now() > deadline - 5000) {
-            out.skipped = 'budget exhausted mid-audit (batch lease resumes next run)';
+    const timeLeft = () => deadline - Date.now() > AUDIT_START_MARGIN_MS;
+    while (out.batches < maxBatches) {
+        if (!timeLeft()) {
+            out.skipped = out.batches ? null : 'budget exhausted before audit';
             break;
         }
-        out.attempted += 1;
-        const options = Array.isArray(item.options) ? item.options : [];
-        const { answers, error: coldErr } = await coldAnswerQuestion(grok, { question: item.question, options });
-        if (coldErr) out.apiErrors += 1;
-        const { data: rec, error: recErr } = await supabase.rpc('trivia_record_question_review_v1', {
-            p_batch_id: batch.batch_id,
-            p_question_id: item.question_id,
-            p_revision_id: item.revision_id,
+        const { data: batch, error } = await supabase.rpc('trivia_claim_review_batch_v1', {
             p_reviewer: 'generate-trivia/phase-d',
-            p_reviewer_kind: 'model',
-            p_model: MODEL,
-            p_model_version: null,
-            p_prompt_version: 'cold-answer/1',
-            p_evidence: { answers, api_error: coldErr || null, min_confidence: AUDIT_MIN_CONFIDENCE },
+            p_size: AUDIT_PER_RUN,
+            p_lease_seconds: 900,
         });
-        if (recErr || !rec || rec.success !== true) {
-            console.warn(`[GenerateTrivia] review record failed (${item.question_id}):`, recErr?.message || rec?.error);
-            continue;
+        if (error || !batch || batch.success !== true) {
+            out.skipped = `review queue claim failed: ${error?.message || batch?.error || 'unknown'}`;
+            break;
         }
-        if (rec.verdict === 'verified') out.verified += 1;
-        else if (rec.verdict === 'inconclusive') out.inconclusive += 1;
-        if (rec.effect === 'failed_demoted' || rec.effect === 'inconclusive_limit_demoted' || rec.effect === 'quarantined_structure') {
-            out.demoted += 1;
+        if (batch.empty) {
+            out.skipped = 'review queue empty';
+            break;
         }
-        // Same fail-closed rule as before Phase 3: the third inconclusive attempt on a
-        // revision removes it from gameplay for human review (inconclusive_after_retries).
-        if (rec.effect === 'inconclusive_limit_demoted') {
-            out.lastDemotionReason = 'inconclusive_after_retries';
+        out.batches += 1;
+        out.batchNo = batch.batch_no ?? null;
+        const items = batch.items || [];
+        let started = 0;
+        await runPool(items, AUDIT_CONCURRENCY, async (item) => {
+            started += 1;
+            out.attempted += 1;
+            const options = Array.isArray(item.options) ? item.options : [];
+            const { answers, error: coldErr } = await coldAnswerQuestion(grok, { question: item.question, options });
+            if (coldErr) out.apiErrors += 1;
+            const { data: rec, error: recErr } = await supabase.rpc('trivia_record_question_review_v1', {
+                p_batch_id: batch.batch_id,
+                p_question_id: item.question_id,
+                p_revision_id: item.revision_id,
+                p_reviewer: 'generate-trivia/phase-d',
+                p_reviewer_kind: 'model',
+                p_model: VERIFY_MODEL,
+                p_model_version: null,
+                p_prompt_version: 'cold-answer/1',
+                p_evidence: { answers, api_error: coldErr || null, min_confidence: AUDIT_MIN_CONFIDENCE, writer_model: MODEL },
+            });
+            if (recErr || !rec || rec.success !== true) {
+                out.recordErrors += 1;
+                console.warn(`[GenerateTrivia] review record failed (${item.question_id}):`, recErr?.message || rec?.error);
+                return;
+            }
+            if (rec.verdict === 'verified') out.verified += 1;
+            else if (rec.verdict === 'failed') out.failed += 1;
+            else if (rec.verdict === 'inconclusive') out.inconclusive += 1;
+            if (rec.effect === 'failed_demoted' || rec.effect === 'inconclusive_limit_demoted' || rec.effect === 'quarantined_structure') {
+                out.demoted += 1;
+            }
+            // Same fail-closed rule as before Phase 3: the third inconclusive attempt on a
+            // revision removes it from gameplay for human review (inconclusive_after_retries).
+            if (rec.effect === 'inconclusive_limit_demoted') {
+                out.lastDemotionReason = 'inconclusive_after_retries';
+            }
+        }, () => !timeLeft());
+        if (started < items.length) {
+            out.skipped = 'budget exhausted mid-audit (the batch lease expires and its items return to the queue)';
+            break;
         }
     }
     return out;
@@ -1242,6 +1696,7 @@ async function handler(req, res) {
         const summary = {
             ok: true,
             model: MODEL,
+            verifyModel: VERIFY_MODEL,
             startedAt: new Date(started).toISOString(),
             todayCST,
             daysTagged: daysToTag,
@@ -1260,7 +1715,9 @@ async function handler(req, res) {
             },
             roster: [],
             depth: null,
+            refill: null,
             audit: null,
+            reviewQueue: { before: null, after: null, limit: REVIEW_BACKLOG_LIMIT },
             warnings: [],
         };
 
@@ -1268,8 +1725,83 @@ async function handler(req, res) {
         // even when generation is skipped (rosterOnly runs still audit).
         let grok = null;
 
+        // ═══ PHASE V — verified-math refill. FIRST, so no other phase can
+        // starve it: it is the only lane that adds servable questions. ═══════
+        if (req.query.skipRefill === '1') {
+            summary.refill = { skipped: 'skipRefill=1' };
+        } else {
+            try {
+                summary.refill = await refillVerifiedMath(supabase, {
+                    day: todayCST,
+                    deadline: started + REFILL_BUDGET_MS,
+                    reviewDeadline: started + REFILL_BUDGET_MS + 30000,
+                });
+                const r = summary.refill;
+                if (r.solverRejected > 0) {
+                    summary.warnings.push(
+                        `REFILL: the independent solver refused ${r.solverRejected} built questions ` +
+                        `(${Object.entries(r.rejectReasons).map(([k, n]) => `${k} ${n}`).join(', ')}); none of them were inserted.`
+                    );
+                }
+                if (r.reviewed.errors > 0 || r.reviewed.pending > 0 || r.reviewed.notApplied > 0) {
+                    summary.warnings.push(
+                        `REFILL: ${r.reviewed.errors + r.reviewed.pending + r.reviewed.notApplied} inserted questions have no ` +
+                        'verified review yet and are not servable; the next run re-checks and reviews them.'
+                    );
+                }
+                if (r.errors.length) summary.warnings.push(...r.errors.slice(0, 3).map(e => `REFILL: ${e}`));
+            } catch (e) {
+                summary.warnings.push(`verified-math refill failed: ${String(e?.message || e).slice(0, 200)}`);
+            }
+        }
+
+        // ═══ PHASE D — cold-answer SCREEN, BEFORE generation (it used to get
+        // only the last minute of the run). It runs on rosterOnly runs too. ═══
+        const backlogBefore = await countReviewQueue(supabase);
+        summary.reviewQueue.before = backlogBefore.count;
+        const backlogBlocksGeneration = backlogBefore.count == null || backlogBefore.count > REVIEW_BACKLOG_LIMIT;
+        try {
+            try {
+                grok = getGrokClient();
+            } catch (e) {
+                grok = null;
+                summary.warnings.push(
+                    `audit skipped - Grok client unavailable: ${String(e?.message || e).slice(0, 200)}`
+                );
+            }
+            // While generation is skipped for the backlog, the screen may use the
+            // whole generation budget and several batches; otherwise one batch
+            // inside AUDIT_BUDGET_MS so generation keeps its share.
+            summary.audit = await selfAuditQuestions(
+                supabase,
+                grok,
+                backlogBlocksGeneration ? generationDeadline : Math.min(generationDeadline, started + AUDIT_BUDGET_MS),
+                { maxBatches: backlogBlocksGeneration ? AUDIT_MAX_BATCHES_PER_RUN : 1 }
+            );
+            if (summary.audit.demoted > 0) {
+                summary.warnings.push(
+                    `AUDIT: demoted ${summary.audit.demoted} questions whose stored answer twice ` +
+                    `disagreed with confident cold answers from ${VERIFY_MODEL}.`
+                );
+            }
+        } catch (e) {
+            summary.warnings.push(`self-audit failed: ${String(e?.message || e).slice(0, 200)}`);
+        }
+        const backlogAfter = await countReviewQueue(supabase);
+        summary.reviewQueue.after = backlogAfter.count;
+        let generationBlocked = null;
+        if (backlogAfter.count == null) {
+            generationBlocked = `review queue could not be counted (${backlogAfter.error}); not writing rows into a backlog nobody can see`;
+        } else if (backlogAfter.count > REVIEW_BACKLOG_LIMIT) {
+            generationBlocked = `review queue holds ${backlogAfter.count} unreviewed rows (limit ${REVIEW_BACKLOG_LIMIT}); ` +
+                'writing more would only grow the backlog';
+        }
+
         // ═══ PHASE A — grow the pool ═══════════════════════════════════
-        if (!skipGeneration && perCategoryQuota > 0) {
+        if (generationBlocked) {
+            summary.generation.skipped = true;
+            summary.generation.reason = generationBlocked;
+        } else if (!skipGeneration && perCategoryQuota > 0) {
             // FEAT(adaptive-volume): measure servable depth per category and
             // scale quotas BEFORE spending any Grok budget. Short categories
             // (servable < CATEGORY_DAILY_DEMAND x 60 x 1.25) generate up to
@@ -1307,11 +1839,13 @@ async function handler(req, res) {
                 summary.generation.skipped = true;
                 summary.generation.reason = `already generated ${madeToday} questions today (target ${dailyTarget})`;
             } else {
-                try {
-                    grok = getGrokClient();
-                } catch (e) {
-                    grok = null;
-                    summary.warnings.push(`Grok client unavailable: ${String(e?.message || e).slice(0, 200)}`);
+                if (!grok) {
+                    try {
+                        grok = getGrokClient();
+                    } catch (e) {
+                        grok = null;
+                        summary.warnings.push(`Grok client unavailable: ${String(e?.message || e).slice(0, 200)}`);
+                    }
                 }
 
                 if (grok) {
@@ -1348,7 +1882,7 @@ async function handler(req, res) {
         // ═══ PHASE B — tag the roster (ALWAYS runs, even if PHASE A failed
         // or timed out; a shallow pool must still get a daily roster) ═════
         for (const day of daysToTag) {
-            summary.roster.push(await tagRosterForDay(supabase, day, started + RUN_BUDGET_MS + 30000));
+            summary.roster.push(await tagRosterForDay(supabase, day, deadline + 30000));
         }
 
         // ═══ PHASE C — report depth vs the 60-day requirement ══════════
@@ -1370,39 +1904,13 @@ async function handler(req, res) {
             summary.warnings.push(`depth report failed: ${String(e?.message || e).slice(0, 200)}`);
         }
 
-        // ═══ PHASE D — SELF-AUDIT (FEAT: closes the never-runs fact-check
-        // gap; the external "Phase 52" audit is not in this repo's schedule).
-        // Budget: the ORIGINAL RUN_BUDGET_MS deadline — on generation-heavy
-        // days this phase yields entirely rather than risk the 300s kill.
-        try {
-            if (!grok) {
-                // rosterOnly / generation-skipped runs still audit.
-                try {
-                    grok = getGrokClient();
-                } catch (e) {
-                    grok = null;
-                    summary.warnings.push(
-                        `audit skipped - Grok client unavailable: ${String(e?.message || e).slice(0, 200)}`
-                    );
-                }
-            }
-            summary.audit = await selfAuditQuestions(supabase, grok, deadline);
-            if (summary.audit.demoted > 0) {
-                summary.warnings.push(
-                    `AUDIT: demoted ${summary.audit.demoted} questions whose stored answer twice ` +
-                    'disagreed with confident cold answers - review engine_metadata.audit.'
-                );
-            }
-        } catch (e) {
-            summary.warnings.push(`self-audit failed: ${String(e?.message || e).slice(0, 200)}`);
-        }
-
         // The audit can demote a just-tagged question and clears daily_date.
-        // Previously that happened AFTER Phase B, leaving today's roster short
-        // while the response still reported the pre-audit roster as complete.
-        // Reconcile the final state after every audit run (cheap count/top-up
-        // queries; no Grok calls), then refresh depth because demotions change
-        // the servable totals too.
+        // It used to run AFTER Phase B, leaving today's roster short while the
+        // response still reported the pre-audit roster as complete. Phase D now
+        // runs before Phase B, but player reports demote rows at any time, so
+        // the final state is still reconciled (cheap count/top-up queries; no
+        // Grok calls), then depth is refreshed because demotions change the
+        // servable totals too.
         summary.roster = [];
         for (const day of daysToTag) {
             summary.roster.push(await tagRosterForDay(

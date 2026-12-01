@@ -181,6 +181,9 @@ import './toke-tracker-pages.test.mjs';
 import './bankroll-live-suite.test.mjs';
 // 2026-11-29: the signed-in production check of the push/fold training games.
 import './training-pushfold-live-suite.test.mjs';
+// 2026-11-30: a push/fold chart question draws the table its chart was solved
+// for (size, equal stacks, the all-in seat, a pot with the all-in in it).
+import './training-chart-table-view.test.mjs';
 import './bankroll-write-live-suite.test.mjs';
 import './bankroll-phone-speed.test.mjs';
 import './bankroll-shell-wiring.test.mjs';
@@ -949,6 +952,7 @@ import './gsc-series5-phase7.test.mjs';
 import './gsc-series5-phase8.test.mjs';
 // 2026-11-30: series, tours and venue pages tell the truth about time.
 import './pnm-series-tours-venue-pages-20261130.test.mjs';
+import './pnm-links-skip-the-entry-redirect.law.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
@@ -1063,6 +1067,7 @@ import './trivia-phase7-master-enhancements.test.mjs';
 import './trivia-nightly-autoplay.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
 import './trivia-verified-math-questions.test.mjs';
+import './trivia-verified-math-refill.test.mjs';
 import './trivia-no-repeat-policy.test.mjs';
 import './trivia-followups-20261130.test.mjs';
 import './trivia-client-wiring-20261130.test.mjs';
@@ -1149,6 +1154,7 @@ import './trivia-two-option-questions.test.mjs';
 import './trivia-server-hardening-20261130.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
+import './training-folded-cards-guard.test.mjs';
 import './verification-console-layout.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {

@@ -38,6 +38,7 @@ import {
     gradeCanonicalPolicyDecision,
 } from '../src/lib/training/cacheTruthContract.mjs';
 import { SolverPolicyService } from '../src/services/SolverPolicyService.js';
+import { chartScenarioFields, deriveChartTable } from '../src/lib/training/chartTableView.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE = path.join(ROOT, 'src/engines/DeterministicGTOEngine.js');
@@ -56,12 +57,14 @@ function loadChartBuilder() {
         + slice('buildChartQuestion(chart, level) {', '\n    }').slice('buildChartQuestion'.length) + '\n}';
     const buildE = 'function buildChartExplanation'
         + slice('buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode = false) {', '\n    }').slice('buildChartExplanation'.length) + '\n}';
+    // The builder's one import: the real chart-table module.
     const factory = new Function(
+        'deriveChartTable', 'chartScenarioFields',
         parseFn + '\n' + buildE + '\n'
         + buildQ.replace('this.buildChartExplanation', 'buildChartExplanation')
         + '\nreturn { buildChartQuestion };'
     );
-    return factory().buildChartQuestion;
+    return factory(deriveChartTable, chartScenarioFields).buildChartQuestion;
 }
 
 const PUSH_CHART = {
@@ -380,9 +383,18 @@ test('a blind facing a first-in jam is asked as a complete call decision', () =>
     const bb = b(JAM_CHART, 1, { ...opts, preferFold: false });
     assert.equal(bb.heroHand, 'AA');
     assert.equal(bb.question,
-        '9-handed table, 1 BB big-blind ante, every stack started the hand at 10 BB. '
-        + 'Under The Gun is first to act and moves all-in. Everyone else folds, including the Small Blind. '
-        + 'You are in the Big Blind and your decision closes the action. You hold AA. Should you call?');
+        '9-handed, 1 BB ante, 10 BB stacks. '
+        + 'Under The Gun moves all-in first to act. '
+        + 'Everyone folds to you in the Big Blind, and you close the action. You hold AA. Should you call?');
+    // The table the felt draws, stated on the question itself.
+    assert.equal(bb.scenario.equalStackBb, 10);
+    assert.equal(bb.scenario.chartNode, 'facing_jam');
+    assert.equal(bb.scenario.openerSeat, 'UTG');
+    assert.deepEqual(bb.scenario.foldedSeats, ['UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB']);
+    assert.deepEqual(bb.scenario.seatsBehind, []);
+    // Small blind 0.5 + big blind 1 + ante 1 + the 10 BB all-in.
+    assert.equal(bb.scenario.potBb, 12.5);
+    assert.equal(bb.scenario.pot, 12.5);
     assert.deepEqual(bb.options.map((o) => o.id), ['call', 'fold']);
     assert.deepEqual(bb.options.map((o) => o.text), ['Yes', 'No'], 'options exactly as the blind-versus-blind call node');
     assert.equal(bb.correctAnswer, 'call');
@@ -392,7 +404,7 @@ test('a blind facing a first-in jam is asked as a complete call decision', () =>
     assert.equal(bb.scenario.tableSize, 9);
     assert.equal(bb.scenario.ante, 1);
     assert.equal(bb.scenario.chartGameType, 'Tournament_9max_bba');
-    assert.match(bb.scenario.action, /^9-handed table, 1 BB big-blind ante.*closes the action$/);
+    assert.match(bb.scenario.action, /^9-handed, 1 BB ante, 10 BB stacks\..*close the action$/);
     assert.ok(!/_push|utg_|sb_push/.test(bb.question + bb.scenario.action), 'no raw node code reaches the player');
     assert.match(bb.explanation, /^Computed all-in or fold equilibrium for a 9-handed table with a 1 BB big-blind ante, 10 BB stacks, BB facing a first-in all-in from UTG: AA is called 100% of the time/);
     assert.match(bb.explanation, /players behind may overcall and three-way all-ins use three-way equity/);
@@ -409,19 +421,21 @@ test('a blind facing a first-in jam is asked as a complete call decision', () =>
     }
 
     const sb = b({ ...JAM_CHART, hero_position: 'SB', villain_action: 'mpp1_push' }, 1, { ...opts, preferFold: false });
-    assert.match(sb.question, /Action folds to MP\+1, who moves all-in\. Everyone between folds\. You are in the Small Blind, with the Big Blind still to act behind you\. You hold AA\. Should you call\?$/);
+    assert.match(sb.question, /Folds to MP\+1, who moves all-in\. Everyone folds to you in the Small Blind; the Big Blind is still to act\. You hold AA\. Should you call\?$/);
     assert.equal(sb.scenario.villainPosition, 'MP+1');
     assert.match(sb.explanation, /SB facing a first-in all-in from MP\+1/);
 
     const sbVsButton = b({ ...JAM_CHART, hero_position: 'SB', villain_action: 'btn_push' }, 1, { ...opts, preferFold: false });
-    assert.match(sbVsButton.question, /Action folds to the Button, who moves all-in\. You are in the Small Blind/);
-    assert.doesNotMatch(sbVsButton.question, /between/, 'nobody sits between the button and the small blind');
+    assert.match(sbVsButton.question, /Folds to the Button, who moves all-in\. You are in the Small Blind; the Big Blind is still to act/);
+    assert.doesNotMatch(sbVsButton.question, /Everyone folds/, 'nobody sits between the button and the small blind');
+    assert.deepEqual(sbVsButton.scenario.seatsBehind, ['BB']);
+    assert.equal(sbVsButton.scenario.potBb, 12.5);
     const bbVsButton = b({ ...JAM_CHART, villain_action: 'btn_push' }, 1, { ...opts, preferFold: false });
     assert.match(bbVsButton.question, /who moves all-in\. The Small Blind folds\. You are in the Big Blind/);
 
     const three = b({ ...JAM_CHART, game_type: 'Tournament_3max_bba', villain_action: 'btn_push', hero_position: 'SB', stack_depth: 8 },
         1, { ...opts, tableSize: 3, preferFold: false });
-    assert.match(three.question, /^3-handed table, 1 BB big-blind ante, every stack started the hand at 8 BB\. The Button is first to act and moves all-in\. You are in the Small Blind, with the Big Blind still to act behind you\./);
+    assert.match(three.question, /^3-handed, 1 BB ante, 8 BB stacks\. The Button moves all-in first to act\. You are in the Small Blind; the Big Blind is still to act\./);
     assert.match(three.explanation, /the player behind may overcall/);
     assert.doesNotMatch(three.explanation, /third caller/, 'three-handed there is no third caller to ignore');
 
@@ -448,7 +462,7 @@ test('a facing-a-jam question grades from its chart and can count toward progres
     for (const [preferFold, best, worst] of [[false, 'call', 'fold'], [true, 'fold', 'call']]) {
         for (const chart of [JAM_CHART, { ...JAM_CHART, hero_position: 'SB', villain_action: 'co_push' }]) {
             const dealt = served(chart, preferFold);
-            assert.match(dealt.question, /^9-handed table, 1 BB big-blind ante, every stack started the hand at 10 BB\. .*moves all-in\..* You hold \w+\. Should you call\?$/,
+            assert.match(dealt.question, /^9-handed, 1 BB ante, 10 BB stacks\. .*moves all-in.* You hold \w+\. Should you call\?$/,
                 'the delivery contract keeps the whole spot in the question');
             const aligned = alignQuestionToCanonicalPolicy(dealt);
             assert.equal(aligned.correctAnswer, best);

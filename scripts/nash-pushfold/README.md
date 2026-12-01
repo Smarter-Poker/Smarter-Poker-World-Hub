@@ -68,3 +68,24 @@ button jam (2 to 7 BB nine-handed, 2 to 5 BB three-handed, from
 
 Not solved: the hijack and earlier at 8 BB and under (four or more players
 behind, five-way all-ins).
+
+## The folded-cards guard for installed rows (2026-11-30)
+`folded_cards_measure.py` deals real cards for 169 cells (table size, seat and
+role, depth; 100,000 deals per hand, weighted so the seats that folded in front
+hold exactly the hands their charts fold) and writes
+`folded_cards_shortfall.json`: per hand type, how much less a marginal jam or
+call is worth than the solver says. With no folded seat it reproduces the
+solver within noise. Result: the loss grows with the seats folded in front.
+Nine-handed it is about 0.1 BB under the gun, 0.2 to 0.45 BB from MP+1 to the
+cutoff, 0.3 to 0.75 BB on the button and in the blinds; six-handed roughly half
+of that; three-handed at most about 0.1 BB. No fold gained beyond noise.
+(The first run of this script had duplicate board cards and was discarded; the
+committed numbers are from the corrected run.)
+
+`build_folded_cards_guard_migration.py guard <matrix_dir> <work_dir>` turns
+that into `folded_cards_guard.json` (per installed row, the hands whose margin
+does not clear the loss plus 3 standard errors); with no argument it writes the
+UPDATE migration that stores those cells as 0.89, never asked; `--stats`,
+`--fixture`. Blind-versus-blind rows serve every table size and take the
+largest guard. Not covered: the cutoff rows at 2 to 8 BB (solver_fourway.py,
+guarded with the older, cruder figures when built).

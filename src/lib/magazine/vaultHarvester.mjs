@@ -1483,7 +1483,7 @@ export async function harvestMonthlyMagazineVault(
             if (!cleanVenueName) continue;
             const loc = [v.city, v.state].map(stripMagazineDashes).filter(Boolean).join(', ');
             const tables = Number(v.poker_tables || 0);
-            const venuePath = v.slug ? `/hub/venues/${encodeURIComponent(v.slug)}` : `/hub/poker-near-me`;
+            const venuePath = v.slug ? `/hub/venues/${encodeURIComponent(v.slug)}` : `/hub/poker-near-me/lobby`;
             const gamesStr = Array.isArray(v.games_offered)
                 ? v.games_offered.map(stripMagazineDashes).join(', ')
                 : stripMagazineDashes(v.games_offered || 'NLH & PLO Cash + Daily MTTs');

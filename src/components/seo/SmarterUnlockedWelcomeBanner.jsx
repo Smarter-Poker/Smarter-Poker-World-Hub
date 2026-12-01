@@ -332,7 +332,7 @@ export function buildDay0ChecklistState({ savedSpotCount = 0, completedIds = [] 
       id: 'follow-live-room',
       step: 3,
       label: 'Follow A Live Poker Room Or Series',
-      href: '/hub/poker-near-me',
+      href: '/hub/poker-near-me/lobby',
       completed: doneSet.has('follow-live-room'),
     },
   ];
