@@ -23,6 +23,7 @@ const quoted = (xs) => xs.map((x) => `'${x}'`).join(', ');
 
 function latestViewDefinition() {
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort();
+  assert.ok(files.length > 100, `Expected the migration history, found ${files.length} files`);
   const defining = files.filter((f) => read(`supabase/migrations/${f}`).includes(`create or replace view public.${VIEW}`));
   assert.ok(defining.length, `a migration defines public.${VIEW}`);
   return read(`supabase/migrations/${defining.at(-1)}`).replace(/\s+/g, ' ');
@@ -69,6 +70,7 @@ test('no collector reads or installs the retired checked-in catalog', () => {
 // by a discover_slugs.py fallback. A constraint now refuses it at the database.
 test('a venue website is never a poker directory page', () => {
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql'));
+  assert.ok(files.length > 100, `Expected the migration history, found ${files.length} files`);
   const sql = files.map((f) => read(`supabase/migrations/${f}`)).join('\n').replace(/\s+/g, ' ');
   assert.ok(sql.includes('add constraint poker_venues_website_is_not_a_directory_page'), 'the constraint exists');
   assert.match(sql, /website !~\* '\^https\?:\/\/\(\[a-z0-9-\]\+\\\.\)\*\(pokeratlas\\\.com\|bravo\\\.poker\|thehendonmob\\\.com\)/);
