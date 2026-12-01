@@ -626,6 +626,7 @@ class CollectorsStopWhenTheirRunnerIsGone(unittest.TestCase):
     lock for 17 days, and every later release exited at once behind it."""
 
     def test_the_watch_stops_only_an_orphan(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
         import supervised_runtime as sr
         self.assertIsNone(sr.watch_supervisor(environ={}), 'run by hand: nothing is watched')
         self.assertIsNone(sr.watch_supervisor(environ={sr.SUPERVISOR_ENV: '1'}), 'launchd itself is never the runner')
