@@ -40,7 +40,7 @@ test('the collectors\' view applies the site\'s listed-room rule', () => {
   ]) assert.ok(sql.includes(clause), `view keeps: ${clause}`);
   for (const id of EXCLUDED_VENUE_IDS) assert.ok(sql.includes(`v.id <> ${id}`), `view excludes ${id}`);
   assert.match(sql, /grant select on public\.pnm_listed_room_pokeratlas_slugs to service_role/);
-  assert.match(sql, /revoke all on public\.pnm_listed_room_pokeratlas_slugs from public, anon, authenticated/);
+  assert.match(sql, /revoke all on public\.pnm_listed_room_pokeratlas_slugs from public, anon, authenticated, service_role/);
 });
 
 test('the live-games collector collects only listed rooms', () => {

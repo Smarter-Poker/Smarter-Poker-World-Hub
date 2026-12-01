@@ -25,5 +25,5 @@ where s.slug is not null
 comment on view public.pnm_listed_room_pokeratlas_slugs is
   'PokerAtlas room slugs of listed directory rooms (listedRooms.mjs LISTED_ROOM_SQL). Collectors collect only these rooms.';
 
-revoke all on public.pnm_listed_room_pokeratlas_slugs from public, anon, authenticated;
+revoke all on public.pnm_listed_room_pokeratlas_slugs from public, anon, authenticated, service_role;
 grant select on public.pnm_listed_room_pokeratlas_slugs to service_role;
