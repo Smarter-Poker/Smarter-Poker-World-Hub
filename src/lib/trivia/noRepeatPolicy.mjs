@@ -20,6 +20,22 @@ export function isNoRepeatExhausted(error) {
     return code === 'no_questions_available' || error?.payload?.error === 'no_questions_available';
 }
 
+/**
+ * A refused entry charge is the other start refusal that proves no session was
+ * created (runRecoveryPolicy.mjs). Start paths show their Not Enough Diamonds
+ * panel on a 402 before they ask for this message; a resume of a 'starting'
+ * pointer can receive the same refusal, and must not call it a connection
+ * problem.
+ */
+export const START_INSUFFICIENT_DIAMONDS_MESSAGE =
+    'You Do Not Have Enough Diamonds To Start This Run. Nothing Was Charged.';
+
+function errorCode(error) {
+    return error?.payload?.error || error?.code || error?.message || null;
+}
+
 export function startErrorMessage(error, fallback) {
-    return isNoRepeatExhausted(error) ? NO_REPEAT_EXHAUSTED_MESSAGE : fallback;
+    if (isNoRepeatExhausted(error)) return NO_REPEAT_EXHAUSTED_MESSAGE;
+    if (error && errorCode(error) === 'insufficient_diamonds') return START_INSUFFICIENT_DIAMONDS_MESSAGE;
+    return fallback;
 }

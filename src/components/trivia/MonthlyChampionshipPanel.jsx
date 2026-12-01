@@ -9,8 +9,22 @@ const BADGE_INK = Object.freeze({
     top_20_qualifier: 'tc-ink--blue',
 });
 
+/**
+ * Server-owned qualification. trivia_championship_event_status_v1 returns the
+ * qualifying standings rows (`qualifiers`) and the cutoff; the browser never
+ * decides who qualifies. A participant qualifies only when the server listed
+ * them, whatever kind of player they are (horses are players, CLAUDE.md 10.5).
+ */
+function serverQualifierIds(eventStatus) {
+    const qualifiers = Array.isArray(eventStatus?.qualifiers) ? eventStatus.qualifiers : [];
+    return new Set(qualifiers
+        .map((entry) => (entry && typeof entry.participantId === 'string' ? entry.participantId : null))
+        .filter(Boolean));
+}
+
 export default function MonthlyChampionshipPanel() {
-    const [includeHorses, setIncludeHorses] = useState(false);
+    // Every player is shown by default. Humans only is an explicit opt-out.
+    const [includeHorses, setIncludeHorses] = useState(true);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [data, setData] = useState(null);
@@ -53,6 +67,7 @@ export default function MonthlyChampionshipPanel() {
         ? data.awards
         : (Array.isArray(eventStatus?.awards) ? eventStatus.awards : []);
     const qualifierCutoff = Number(eventStatus?.qualifierCutoff ?? eventStatus?.qualifier_cutoff ?? 20);
+    const qualifierIds = serverQualifierIds(eventStatus);
     const eventDate = eventStatus?.eventLocalDate || eventStatus?.event_local_date || null;
     const eventTimeLabel = eventStatus?.eventLocalTimeLabel || eventStatus?.event_local_time_label || '8:00 PM CT';
     const viewerQualified = eventStatus?.viewerQualified === true || eventStatus?.viewer_qualified === true;
@@ -87,7 +102,7 @@ export default function MonthlyChampionshipPanel() {
                         </span>
                     </div>
                     <p className="trivia-console-copy tc-ink--silver" style={{ margin: 0 }}>
-                        Top {qualifierCutoff} Human Finishers Qualify For The Monthly Championship Finale And Permanent Season Badges.
+                        Top {qualifierCutoff} Finishers Qualify For The Monthly Championship Finale And Permanent Season Badges.
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' }}>
                         <span className={viewerQualified ? 'tc-ink--green' : 'tc-ink--muted'}>
@@ -110,10 +125,10 @@ export default function MonthlyChampionshipPanel() {
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span className="tc-ink--silver">
-                    Settled Nightlies: {exactDiamonds(data?.settledTournaments || 0)}
+                    Settled Nightlies: {exactDiamonds(data?.settledTournaments || 0)} | Showing {includeHorses ? 'All Players' : 'Humans Only'}
                 </span>
                 <TriviaGlassAction
-                    label={includeHorses ? 'Showing Humans And Horses' : 'Humans Only (Default)'}
+                    label={includeHorses ? 'Show Humans Only' : 'Show All Players'}
                     ink={includeHorses ? 'blue' : 'green'}
                     onClick={() => setIncludeHorses((prev) => !prev)}
                 />
@@ -165,11 +180,11 @@ export default function MonthlyChampionshipPanel() {
             {!loading && !error && items.length > 0 ? (
                 <ul className="tc-rows" aria-label="Monthly Championship Leaderboard">
                     {items.map((row) => {
-                        const isQualified = row.participantKind !== 'horse' && Number(row.rank) <= qualifierCutoff;
+                        const isQualified = qualifierIds.has(row.participantId);
                         return (
                             <li key={`${row.participantId}-${row.rank}`} className="tc-row">
                                 <span className="tc-row__label">
-                                    #{row.rank} {row.displayName}{row.participantKind === 'horse' ? ' (Smarter Horse)' : ''}{isQualified ? ' [Top 20 Qualifier]' : ''}
+                                    #{row.rank} {row.displayName}{row.participantKind === 'horse' ? ' (Smarter Horse)' : ''}{isQualified ? ` [Top ${qualifierCutoff} Qualifier]` : ''}
                                 </span>
                                 <span className="tc-row__value tc-ink--blue">
                                     {exactDiamonds(row.points)} Pts | {row.wins}W | {row.cashes} Cash | {exactDiamonds(row.totalPayout)} Diamonds

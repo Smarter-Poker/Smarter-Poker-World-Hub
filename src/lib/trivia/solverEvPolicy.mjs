@@ -8,6 +8,7 @@
  * contract because their units and meaning are not trustworthy enough to
  * label as big blinds.
  */
+import { UUID_SHAPE_RE } from './uuidShape.mjs';
 
 export const TRIVIA_SOLVER_EV_CONTRACT = 'trivia-solver-ev/1';
 export const TRIVIA_SOLVER_EV_UNIT = 'bb';
@@ -16,7 +17,8 @@ export const TRIVIA_SOLVER_EV_AGGREGATION = 'live_combo_class_mean';
 export const TRIVIA_SOLVER_EV_AUTHORITY = 'training_solver_provenance_authority';
 export const TRIVIA_SOLVER_EV_CATALOG = 'training_solver_artifact_catalog';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Any 8-4-4-4-12 hex id: see uuidShape.mjs for why the strict RFC-4122 shape is wrong here.
+const UUID_RE = UUID_SHAPE_RE;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const SHA1_RE = /^[0-9a-f]{40}$/;
 

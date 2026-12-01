@@ -33,8 +33,10 @@ import {
 } from '../src/lib/trivia/highScoreProjectionPolicy.mjs';
 import {
     isAuthoritativeRetirementCode,
+    retiresRecoveryAfterStartFailure,
     triviaRunErrorCode,
 } from '../src/lib/trivia/runRecoveryPolicy.mjs';
+import { isUuidShape } from '../src/lib/trivia/uuidShape.mjs';
 
 const SESSION = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -126,8 +128,10 @@ function loadRecoveryHook({ accountId = USER, mode = 'daily', storage = memorySt
             },
             '../lib/trivia/runRecoveryPolicy.mjs': {
                 isAuthoritativeRetirementCode,
+                retiresRecoveryAfterStartFailure,
                 triviaRunErrorCode,
             },
+            '../lib/trivia/uuidShape.mjs': { isUuidShape },
         },
         globals: { window: { localStorage: storage }, fetch },
     });
@@ -263,6 +267,41 @@ test('solo recovery is scoped, expiring, and retains the exact settlement identi
     assert.equal(readSoloRunRecovery(storage, 'cash', USER, now), null);
     assert.equal(readSoloRunRecovery(storage, 'gto', USER, now + 25 * 60 * 60 * 1000), null);
     assert.match(soloRunRecoveryKey('gto', USER), /gto$/);
+});
+
+test('a start refused before any session exists retires the starting pointer; an ambiguous failure or a confirmed run keeps it', async () => {
+    // 2026-11-30: session-start refuses with no_questions_available when the
+    // 60-day no-repeat pool is exhausted. Nothing was charged and no session
+    // exists, so the 'starting' pointer must go, or every page offers a
+    // Resume Run that fails the same way for up to 24 hours.
+    const refused = loadRecoveryHook({
+        fetchImpl: () => jsonResponse(503, { success: false, error: 'no_questions_available' }),
+    });
+    await assert.rejects(refused.hook.start({ count: 10 }), error => error.message === 'no_questions_available');
+    assert.equal(readSoloRunRecovery(refused.storage, 'daily', USER), null,
+        'a refused start leaves no recoverable pointer behind');
+    await assert.rejects(refused.hook.start({ count: 10 }));
+    assert.notEqual(refused.calls[1].body.startNonce, refused.calls[0].body.startNonce,
+        'the next start mints a fresh nonce instead of replaying the refused one');
+
+    const ambiguous = loadRecoveryHook({
+        fetchImpl: () => jsonResponse(500, { success: false, error: 'session_create_failed' }),
+    });
+    await assert.rejects(ambiguous.hook.start({ count: 10 }));
+    assert.equal(readSoloRunRecovery(ambiguous.storage, 'daily', USER)?.phase, 'starting',
+        'an ambiguous failure may have committed, so its nonce is kept as the idempotency key');
+
+    const storage = memoryStorage();
+    writeSoloRunRecovery(storage, createSoloRunRecovery({
+        mode: 'daily', accountId: USER, sessionId: SESSION, phase: 'active',
+    }));
+    const confirmed = loadRecoveryHook({
+        storage,
+        fetchImpl: () => jsonResponse(503, { success: false, error: 'no_questions_available' }),
+    });
+    await assert.rejects(confirmed.hook.resume({ count: 10 }));
+    assert.equal(readSoloRunRecovery(storage, 'daily', USER)?.sessionId, SESSION,
+        'a server-confirmed active run is never retired by a start refusal code');
 });
 
 test('charged solo entry and settlement fail closed when durable custody is unavailable', async () => {

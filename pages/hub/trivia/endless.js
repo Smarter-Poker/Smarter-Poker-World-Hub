@@ -637,7 +637,7 @@ export default function EndlessModePage() {
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(error)) return;
             console.warn('[Endless] Resume failed:', error?.message || error);
-            setLoadError('Could Not Resume This Account-Scoped Run. Check Your Connection And Try Again.');
+            setLoadError(startErrorMessage(error, 'Could Not Resume This Account-Scoped Run. Check Your Connection And Try Again.'));
             setGameState('ready');
         } finally {
             if (startOperationRef.current === startOperation) {

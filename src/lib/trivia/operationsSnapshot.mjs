@@ -20,6 +20,7 @@ import {
     areTriviaTournamentHorsesReleased,
     areTriviaTournamentsReleased,
 } from './tournamentReleaseControl.mjs';
+import { UUID_SHAPE_RE } from './uuidShape.mjs';
 
 export const TRIVIA_OPERATIONS_SLOS = Object.freeze({
     pvpFallbackP95Ms: 30_000,
@@ -100,7 +101,8 @@ export const TRIVIA_PHYSICAL_SIGNOFF_GATE_KEYS = Object.freeze([
     'physical_push_receipt',
 ]);
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Any 8-4-4-4-12 hex id: see uuidShape.mjs for why the strict RFC-4122 shape is wrong here.
+const UUID_RE = UUID_SHAPE_RE;
 const REQUEST_KEY_RE = /^[A-Za-z0-9_.:@-]{8,128}$/;
 const REASON_CODE_RE = /^[a-z0-9_]{3,64}$/;
 const INCIDENT_KEY_RE = /^[A-Za-z0-9_.:@-]{3,120}$/;
