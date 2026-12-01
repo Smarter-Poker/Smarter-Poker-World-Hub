@@ -31,20 +31,20 @@ export default function NightlyInviteCard() {
     if (invite?.entered) {
         return (
             <section className={styles.nightlyInvite} aria-labelledby="daily-nightly-invite" data-testid="daily-nightly-invite">
-                <h2 id="daily-nightly-invite" className="tc-label">Tonight&apos;s Nightly Trivia</h2>
+                <h2 id="daily-nightly-invite" className="tc-label">Tonight’s Nightly Trivia</h2>
                 <p className="tc-ink--green">You Are Entered. Round 1 Starts At 8 PM CT.</p>
-                <a className="tc-word" href={invite.href}>Open Tonight&apos;s Nightly</a>
+                <a className="tc-word" href={invite.href}>Open Tonight’s Nightly</a>
             </section>
         );
     }
 
     return (
         <section className={styles.nightlyInvite} aria-labelledby="daily-nightly-invite" data-testid="daily-nightly-invite">
-            <h2 id="daily-nightly-invite" className="tc-label">Tonight&apos;s Nightly Trivia</h2>
+            <h2 id="daily-nightly-invite" className="tc-label">Tonight’s Nightly Trivia</h2>
             <p>8 PM CT. Single Elimination Against Players And Smarter Horses.</p>
             {invite?.projectedLine ? <p className="tc-ink--blue">{invite.projectedLine}</p> : null}
             {invite?.firstNightlyFree ? <p className="tc-ink--green" data-testid="daily-nightly-free">Your First Nightly Is Free</p> : null}
-            <a className="tc-word" href={invite?.href || '/hub/trivia/tournaments'} data-testid="daily-nightly-cta">Play Tonight&apos;s Nightly</a>
+            <a className="tc-word" href={invite?.href || '/hub/trivia/tournaments'} data-testid="daily-nightly-cta">Play Tonight’s Nightly</a>
         </section>
     );
 }

@@ -238,7 +238,7 @@ test('Daily results invite players to tonight\'s Nightly and the Nightly page li
     assert.equal(nightlyInviteFromSchedule({ instances: [{ ...OPEN, state: 'settled' }] }, now), null);
 
     const card = read('src/components/trivia/daily/NightlyInviteCard.jsx');
-    assert.match(card, /Play Tonight&apos;s Nightly/);
+    assert.match(card, /Play Tonight’s Nightly/);
     assert.match(card, /Your First Nightly Is Free/);
     assert.match(read('pages/hub/trivia/[mode].js'), /<NightlyInviteCard \/>/);
     const sections = read('src/components/trivia/tournaments/TournamentSections.jsx');
