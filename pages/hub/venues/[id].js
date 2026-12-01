@@ -57,6 +57,7 @@ import {
 import { normalizeVenueName } from '../../../src/lib/poker-near-me/venueMatching';
 import { homeGameWeekSchedule, weekdayKeyInZone } from '../../../src/lib/poker-near-me/homeGameWeekSchedule.mjs';
 import { isPublishableStreetAddress } from '../../../src/lib/poker-near-me/structuredData';
+import { withVenueRoomAndEventFacts } from '../../../src/lib/poker-near-me/venuePageSchema.mjs';
 import { venueTitle } from '../../../src/lib/seo/venueTitle';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
@@ -2256,10 +2257,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   var seo = buildVenueSeo(venue, id, countSchedules(venue));
   var venueFacts = venueSeoFacts(venue);
   var venueJsonLd = isIndexable
-    ? buildVenueJsonLd(venue, seo.canonical, seo.image, {
+    ? withVenueRoomAndEventFacts(buildVenueJsonLd(venue, seo.canonical, seo.image, {
         ratingValue: totalReviews > 0 ? avgRating : venue?.avg_rating,
         reviewCount: totalReviews > 0 ? totalReviews : venue?.review_count,
-      })
+      }), venue)
     : null;
 
   // Which sections have nothing to show right now (see quietWidgets above).
