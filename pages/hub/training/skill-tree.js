@@ -414,6 +414,20 @@ export default function SkillTreePage() {
 
         <div className={`sp-journey-main ${sd.main}`}>
 
+          <div className={sd.card} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+            <div>
+              <strong style={{ display: 'block', fontSize: 14 }}>New To Poker? Start With The Zero-To-Hero Academy</strong>
+              <span style={{ fontSize: 12.5, opacity: 0.85 }}>Master Rules, Hand Rankings, Lingo, Etiquette &amp; Core Math Before Climbing The GTO Skill Tree.</span>
+            </div>
+            <a
+              href="/hub/training/academy"
+              className="sd-button"
+              style={{ minHeight: 44, padding: '0 14px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none', fontWeight: 700 }}
+            >
+              Open Zero-To-Hero Academy
+            </a>
+          </div>
+
           <ErrorBanner message={fetchError} onRetry={() => { setFetchError(null); setLoading(true); fetchData(); }} />
           {/* Progress Overview */}
           {!loading && stats && <motion.div

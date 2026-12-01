@@ -1,0 +1,549 @@
+/**
+ * ZERO-TO-HERO POKER ACADEMY - INTERACTIVE COURSE & LESSON PLAYER
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Route: /hub/training/academy/[phaseId]/[courseId]
+ *
+ * Features:
+ *   - Phase 1 Lessons 1-2 freely previewable even signed-out
+ *   - Full 5-lesson syllabus switcher + Interactive Mini-Lab tab
+ *   - Rich visual LessonCanvas (Card.tsx, Chip.tsx, Lingo popovers, pokerMath.js)
+ *   - Embedded Phase-Locked "Explain Like I'm Brand New" Jarvis Tutor
+ *   - Server-persisted Lesson Completion (+ Streak / Day progression)
+ *   - Direct Course Quiz launcher + GTO Training Library Bridge cards
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  BookMarked,
+  CheckCircle2,
+  Gamepad2,
+  Lock,
+  Sparkles,
+} from 'lucide-react';
+import SEOHead from '../../../../../src/components/seo/SEOHead';
+import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
+import HubPageShell from '../../../../../src/components/ui/HubPageShell';
+import PageTransition from '../../../../../src/components/transitions/PageTransition';
+import { getAuthUser, authedFetch } from '../../../../../src/lib/authUtils';
+import {
+  ACADEMY_PROVENANCE,
+  getCourseById,
+  getPhaseById,
+} from '../../../../../src/content/academy/curriculum';
+import { getLessonContent } from '../../../../../src/content/academy/lessonsIndex';
+import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
+import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
+import JarvisBeginnerTutor from '../../../../../src/components/training/academy/JarvisBeginnerTutor';
+import CheatSheetDrawer from '../../../../../src/components/training/academy/CheatSheetDrawer';
+import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
+
+export default function AcademyCoursePlayerPage() {
+  const router = useRouter();
+  const phaseId = typeof router.query.phaseId === 'string' ? router.query.phaseId : '';
+  const courseId = typeof router.query.courseId === 'string' ? router.query.courseId : '';
+  const queryLesson = typeof router.query.lesson === 'string' ? router.query.lesson : '';
+
+  const phase = getPhaseById(phaseId);
+  const course = getCourseById(courseId);
+
+  const [authUser, setAuthUser] = useState(null);
+  const [progress, setProgress] = useState(null);
+  const [activeTab, setActiveTab] = useState('lesson'); // 'lesson' | 'lab'
+  const [activeLessonId, setActiveLessonId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+
+  useEffect(() => {
+    const user = getAuthUser();
+    setAuthUser(user);
+    if (!user?.id) return;
+    authedFetch('/api/training/academy/progress')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success) setProgress(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!course) return;
+    if (queryLesson && course.lessons.some((l) => l.id === queryLesson)) {
+      setActiveLessonId(queryLesson);
+    } else if (!activeLessonId || !course.lessons.some((l) => l.id === activeLessonId)) {
+      setActiveLessonId(course.lessons[0]?.id || '');
+    }
+  }, [course, queryLesson, activeLessonId]);
+
+  const completedSet = useMemo(
+    () => new Set(progress?.completedLessonIds || []),
+    [progress?.completedLessonIds]
+  );
+
+  if (!router.isReady) {
+    return (
+      <HubPageShell className="training" maxWidth={1120} header={<UniversalHeader />}>
+        <main style={{ padding: 32, color: '#94A3B8' }}>Loading Course...</main>
+      </HubPageShell>
+    );
+  }
+
+  if (!phase || !course || course.phaseId !== phase.id) {
+    return (
+      <HubPageShell className="training" maxWidth={1120} header={<UniversalHeader />}>
+        <main style={{ padding: 32, color: '#F1F5F9' }}>
+          <h1>Course Not Found</h1>
+          <Link href="/hub/training/academy" style={{ color: '#00D4FF' }}>
+            Return To Zero-To-Hero Academy
+          </Link>
+        </main>
+      </HubPageShell>
+    );
+  }
+
+  const highestUnlockedPhase = progress?.enrollment?.highestUnlockedPhase || 1;
+  const phaseLocked = phase.number > highestUnlockedPhase;
+  const activeLessonMeta =
+    course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0];
+  const lessonContent = getLessonContent(activeLessonMeta.id);
+  const lessonIdx = course.lessons.findIndex((l) => l.id === activeLessonMeta.id);
+  const nextLessonMeta = course.lessons[lessonIdx + 1] || null;
+  const isFreePreview = Boolean(activeLessonMeta.previewFree);
+  const requiresLogin = !authUser?.id && !isFreePreview;
+  const isCompleted = completedSet.has(activeLessonMeta.id);
+
+  const gtoBridges = (course.gtoBridgeGames || [])
+    .map((gid) => getGameById(gid))
+    .filter(Boolean);
+
+  async function markLessonComplete(labCompleted = false) {
+    if (!authUser?.id) {
+      router.push(`/auth/login?redirect=${encodeURIComponent(router.asPath)}`);
+      return;
+    }
+    if (saving) return;
+    setSaving(true);
+    setStatusMsg('');
+    try {
+      const res = await authedFetch('/api/training/academy/lesson-complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lessonId: activeLessonMeta.id, labCompleted }),
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setProgress(data);
+        setStatusMsg(labCompleted ? 'Interactive lab & lesson recorded!' : 'Lesson marked complete!');
+      } else {
+        setStatusMsg(data?.error || 'Could not save progress.');
+      }
+    } catch {
+      setStatusMsg('Connection error while saving progress.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <PageTransition disableInitialAnimation>
+      <SEOHead
+        title={`Course ${course.number}: ${course.title} - Zero-To-Hero Poker Academy`}
+        description={`Interactive Beginner Poker Course: ${course.title}. Part of ${phase.title} inside Smarter.Poker Training Games.`}
+        canonical={`/hub/training/academy/${phase.id}/${course.id}`}
+      />
+
+      <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
+        <main
+          id="main"
+          data-training-authority={ACADEMY_PROVENANCE.authority}
+          style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
+        >
+          {/* Top Bar */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <Link
+              href="/hub/training/academy"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#94A3B8', fontWeight: 700, fontSize: 13, textDecoration: 'none', minHeight: 44 }}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Academy Roadmap</span>
+            </Link>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setCheatSheetOpen(true)}
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(0, 212, 255, 0.35)',
+                  background: 'rgba(0, 212, 255, 0.1)',
+                  color: '#E0F2FE',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <BookMarked size={15} color="#00D4FF" aria-hidden="true" />
+                <span>Pocket Cheat Sheet</span>
+              </button>
+
+              {!phaseLocked && (
+                <Link
+                  href={`/hub/training/academy/exam/${course.id}`}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 16px',
+                    borderRadius: 10,
+                    background: '#38BDF8',
+                    color: '#06101F',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Award size={15} aria-hidden="true" />
+                  <span>Take Course {course.number} Quiz</span>
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* Course Title Header */}
+          <header
+            style={{
+              padding: '18px 20px',
+              borderRadius: 8,
+              background: 'rgba(15, 23, 42, 0.85)',
+              border: `1px solid ${phase.color}55`,
+            }}
+          >
+            <div style={{ fontSize: 12, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+              {phase.title} · Course {course.number} · Day {course.days.join('-')}
+            </div>
+            <h1 style={{ margin: '6px 0 10px', fontSize: 'clamp(21px, 3vw, 28px)', fontWeight: 900 }}>
+              {course.title}
+            </h1>
+
+            {/* Mode Switch: Lesson vs Interactive Lab */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('lesson')}
+                style={{
+                  minHeight: 44,
+                  padding: '0 16px',
+                  borderRadius: 10,
+                  border: activeTab === 'lesson' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
+                  background: activeTab === 'lesson' ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                  color: activeTab === 'lesson' ? '#E0F2FE' : '#CBD5E1',
+                  fontWeight: 800,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
+              >
+                Lessons ({course.lessons.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('lab')}
+                style={{
+                  minHeight: 44,
+                  padding: '0 16px',
+                  borderRadius: 10,
+                  border: activeTab === 'lab' ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.22)',
+                  background: activeTab === 'lab' ? 'rgba(74, 222, 128, 0.16)' : 'rgba(255,255,255,0.03)',
+                  color: activeTab === 'lab' ? '#86EFAC' : '#CBD5E1',
+                  fontWeight: 800,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Gamepad2 size={15} aria-hidden="true" />
+                <span>Interactive Lab: {course.labTitle}</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Phase Lock Gate */}
+          {phaseLocked && (
+            <div style={{ padding: 24, borderRadius: 8, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.35)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#93C5FD', fontWeight: 800, fontSize: 15 }}>
+                <Lock size={18} aria-hidden="true" />
+                <span>Phase {phase.number} Is Currently Locked</span>
+              </div>
+              <p style={{ margin: '8px 0 14px', fontSize: 14, color: '#E2E8F0' }}>
+                Pass Phase {phase.number - 1} Boss Exam (≥85%) - Or Take The 60-Second Placement Check - To Unlock This Course.
+              </p>
+              <Link
+                href={`/hub/training/academy/exam/phase-${phase.number - 1}`}
+                style={{
+                  minHeight: 44,
+                  padding: '0 16px',
+                  borderRadius: 10,
+                  background: '#00D4FF',
+                  color: '#06101F',
+                  fontWeight: 800,
+                  fontSize: 13.5,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <span>Go To Phase {phase.number - 1} Boss Exam</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+
+          {/* Main Content Layout */}
+          {!phaseLocked && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 18, alignItems: 'start' }}>
+              {/* Syllabus Selector */}
+              <aside
+                aria-label="Course lessons"
+                style={{
+                  padding: 14,
+                  borderRadius: 8,
+                  background: 'rgba(15, 23, 42, 0.72)',
+                  border: '1px solid rgba(148, 163, 184, 0.16)',
+                  display: 'grid',
+                  gap: 8,
+                  maxWidth: 360,
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', padding: '0 4px' }}>
+                  Course {course.number} Syllabus
+                </div>
+                {course.lessons.map((l, idx) => {
+                  const selected = activeTab === 'lesson' && l.id === activeLessonMeta.id;
+                  const done = completedSet.has(l.id);
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('lesson');
+                        setActiveLessonId(l.id);
+                        setStatusMsg('');
+                      }}
+                      style={{
+                        minHeight: 48,
+                        padding: '10px 12px',
+                        borderRadius: 10,
+                        border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.14)',
+                        background: selected ? 'rgba(0, 212, 255, 0.14)' : 'rgba(255,255,255,0.02)',
+                        color: '#F1F5F9',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                      }}
+                    >
+                      {done ? (
+                        <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                      ) : (
+                        <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', minWidth: 18 }}>{idx + 1}.</span>
+                      )}
+                      <span style={{ fontSize: 13, lineHeight: 1.35, fontWeight: selected ? 700 : 500 }}>
+                        {l.title}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                {/* GTO Training Bridge */}
+                {gtoBridges.length > 0 && (
+                  <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid rgba(148,163,184,0.16)', display: 'grid', gap: 6 }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#60A5FA', display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <Sparkles size={13} aria-hidden="true" /> PRACTICE IN GTO TRAINING GAMES
+                    </div>
+                    {gtoBridges.map((g) => (
+                      <Link
+                        key={g.id}
+                        href={`/hub/training?autoLaunch=${g.id}`}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 8,
+                          background: 'rgba(96, 165, 250, 0.1)',
+                          border: '1px solid rgba(96, 165, 250, 0.28)',
+                          color: '#DBEAFE',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        {g.name} - {g.focus} →
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </aside>
+
+              {/* Main Lesson OR Interactive Lab Workspace */}
+              <div style={{ gridColumn: 'span 2', minWidth: 0 }}>
+                {activeTab === 'lab' ? (
+                  <div style={{ display: 'grid', gap: 14 }}>
+                    <LabDispatcher
+                      labId={course.labId}
+                      phaseNumber={phase.number}
+                      onComplete={() => markLessonComplete(true)}
+                    />
+                  </div>
+                ) : requiresLogin ? (
+                  <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
+                    <h2 style={{ margin: '0 0 8px' }}>Sign In Free To Continue</h2>
+                    <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
+                      You&apos;Ve Previewed The Opening Lessons! Sign In Free To Unlock All 100 Lessons, 8 Interactive Labs,
+                      Server-Graded Boss Exams, And Up To 300 Diamonds In Lifetime Academy Milestones.
+                    </p>
+                    <Link
+                      href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
+                      style={{
+                        minHeight: 46,
+                        padding: '0 20px',
+                        borderRadius: 8,
+                        background: '#00D4FF',
+                        color: '#06101F',
+                        fontWeight: 800,
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      }}
+                    >
+                      Sign In Free To Unlock Full Academy
+                    </Link>
+                  </div>
+                ) : (
+                  <>
+                    <LessonCanvas lesson={lessonContent} />
+
+                    {/* Completion & Next Action Bar */}
+                    <div
+                      style={{
+                        marginTop: 18,
+                        padding: 16,
+                        borderRadius: 8,
+                        background: 'rgba(15, 23, 42, 0.88)',
+                        border: '1px solid rgba(148, 163, 184, 0.2)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                      }}
+                    >
+                      <div style={{ fontSize: 13, color: isCompleted ? '#86EFAC' : '#CBD5E1' }}>
+                        {statusMsg || (isCompleted ? 'Completed & saved to your Academy progress.' : 'Finish this lesson to advance your 30-day progress.')}
+                      </div>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => markLessonComplete(false)}
+                          style={{
+                            minHeight: 46,
+                            padding: '0 18px',
+                            borderRadius: 8,
+                            border: 'none',
+                            background: isCompleted ? '#4ADE80' : '#00D4FF',
+                            color: '#06101F',
+                            fontWeight: 800,
+                            fontSize: 13.5,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <CheckCircle2 size={16} aria-hidden="true" />
+                          <span>{saving ? 'Saving...' : isCompleted ? 'Completed' : 'Mark Lesson Complete'}</span>
+                        </button>
+
+                        {nextLessonMeta ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveLessonId(nextLessonMeta.id);
+                              setStatusMsg('');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            style={{
+                              minHeight: 46,
+                              padding: '0 16px',
+                              borderRadius: 8,
+                              border: '1px solid rgba(148,163,184,0.3)',
+                              background: 'rgba(255,255,255,0.05)',
+                              color: '#F1F5F9',
+                              fontWeight: 700,
+                              fontSize: 13.5,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}
+                          >
+                            <span>Next Lesson</span>
+                            <ArrowRight size={15} aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('lab')}
+                            style={{
+                              minHeight: 46,
+                              padding: '0 16px',
+                              borderRadius: 8,
+                              border: '1px solid rgba(74, 222, 128, 0.45)',
+                              background: 'rgba(74, 222, 128, 0.14)',
+                              color: '#86EFAC',
+                              fontWeight: 800,
+                              fontSize: 13.5,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}
+                          >
+                            <Gamepad2 size={15} aria-hidden="true" />
+                            <span>Open Course Lab</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <JarvisBeginnerTutor
+                      lessonId={activeLessonMeta.id}
+                      phaseNumber={phase.number}
+                      lessonTitle={activeLessonMeta.title}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </main>
+      </HubPageShell>
+
+      <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
+    </PageTransition>
+  );
+}
