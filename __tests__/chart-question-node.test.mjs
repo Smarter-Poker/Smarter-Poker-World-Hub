@@ -37,7 +37,11 @@ import {
     alignQuestionToCanonicalPolicy,
     gradeCanonicalPolicyDecision,
 } from '../src/lib/training/cacheTruthContract.mjs';
-import { SolverPolicyService } from '../src/services/SolverPolicyService.js';
+import {
+    CHART_RAISE_OPEN_BB,
+    SolverPolicyService,
+    chartRaiseOpenerSeat,
+} from '../src/services/SolverPolicyService.js';
 import { chartScenarioFields, deriveChartTable } from '../src/lib/training/chartTableView.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,14 +61,18 @@ function loadChartBuilder() {
         + slice('buildChartQuestion(chart, level) {', '\n    }').slice('buildChartQuestion'.length) + '\n}';
     const buildE = 'function buildChartExplanation'
         + slice('buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode = false) {', '\n    }').slice('buildChartExplanation'.length) + '\n}';
-    // The builder's one import: the real chart-table module.
+    const buildR = 'function buildRaiseChartExplanation'
+        + slice('buildRaiseChartExplanation(heroHand, chart, opener, yesFreq, correctAction) {', '\n    }').slice('buildRaiseChartExplanation'.length) + '\n}';
+    // The builder's imports: the real chart-table module and the re-jam
+    // chart node of SolverPolicyService.
     const factory = new Function(
-        'deriveChartTable', 'chartScenarioFields',
-        parseFn + '\n' + buildE + '\n'
+        'deriveChartTable', 'chartScenarioFields', 'chartRaiseOpenerSeat', 'CHART_RAISE_OPEN_BB',
+        parseFn + '\n' + buildE + '\n' + buildR + '\n'
         + buildQ.replace('this.buildChartExplanation', 'buildChartExplanation')
+            .replace('this.buildRaiseChartExplanation', 'buildRaiseChartExplanation')
         + '\nreturn { buildChartQuestion };'
     );
-    return factory(deriveChartTable, chartScenarioFields).buildChartQuestion;
+    return factory(deriveChartTable, chartScenarioFields, chartRaiseOpenerSeat, CHART_RAISE_OPEN_BB).buildChartQuestion;
 }
 
 const PUSH_CHART = {

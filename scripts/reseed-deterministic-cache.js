@@ -154,7 +154,7 @@ const GAME_CONFIGS = {
     'mtt-006': { sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 20 },
     'mtt-007': { sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 100 },
     'mtt-008': { sourceOfTruth: 'ICMIZER', pioStackDepth: 10 },
-    'mtt-009': { sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_chipev', pioStackDepth: 20 },
+    'mtt-009': { sourceOfTruth: 'ICMIZER', pioStackDepth: 20 },
     'mtt-010': { sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 40 },
     'mtt-011': { sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 },
     'mtt-012': { sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 80 },

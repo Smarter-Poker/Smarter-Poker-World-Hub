@@ -14,7 +14,7 @@ export const PLAYER_COUNT_MAP = {
     'mtt-006': 9, // Satellite Survival
     'mtt-007': 9, // Deep Stack MTT
     'mtt-008': 9, // Short Stack Ninja
-    'mtt-009': 9, // Resteal Wars
+    'mtt-009': 6, // Resteal Wars (six-handed re-jam charts, solver_resteal.py)
     'mtt-010': 9, // Squeeze Master
     'mtt-011': 9, // Ante Theft
     'mtt-012': 9, // Big Stack Bully

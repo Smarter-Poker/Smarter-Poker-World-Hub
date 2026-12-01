@@ -282,6 +282,22 @@ const CHART_JAM_OPENER_BY_NODE = new Map(
 /** Opener seat of a call-or-fold chart node, or null for any other node. */
 export const chartJamOpenerSeat = (villainAction) =>
   (typeof villainAction === 'string' && CHART_JAM_OPENER_BY_NODE.get(villainAction)) || null;
+
+// A fourth node: an earlier seat raised to 2 BB first in, everyone between
+// folded, and the hero re-jams or folds ('utg_raise' ... 'sb_raise'). Solved
+// by scripts/nash-pushfold/solver_resteal.py for a game in which every reply
+// to the raise is all-in or fold.
+export const CHART_RAISE_OPEN_BB = 2;
+const CHART_RAISE_OPENER_SEATS = Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB']);
+export const chartFacingRaiseNode = (seat) =>
+  `${String(seat ?? '').trim().toLowerCase().replace('+', 'p')}_raise`;
+const CHART_RAISE_OPENER_BY_NODE = new Map(
+  CHART_RAISE_OPENER_SEATS.map((seat) => [chartFacingRaiseNode(seat), seat])
+);
+/** Opener seat of a re-jam-or-fold chart node, or null for any other node. */
+export const chartRaiseOpenerSeat = (villainAction) =>
+  (typeof villainAction === 'string' && CHART_RAISE_OPENER_BY_NODE.get(villainAction)) || null;
+const CHART_SIX_MAX_ORDER = Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
 const CHART_TABLE_SIZE_BY_GAME_TYPE = Object.freeze(
   Object.fromEntries(
     Object.entries(TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE).map(([size, type]) => [
@@ -322,7 +338,11 @@ export function assertValidChartPolicyRow(chart) {
     !plainRecord(chart) ||
     !CHART_GAME_TYPES.includes(chart.game_type) ||
     !CHART_DEPTHS.has(chart.stack_depth) ||
-    !(chart.villain_action === 'fold_to_hero' || chartJamOpenerSeat(chart.villain_action)) ||
+    !(
+      chart.villain_action === 'fold_to_hero' ||
+      chartJamOpenerSeat(chart.villain_action) ||
+      chartRaiseOpenerSeat(chart.villain_action)
+    ) ||
     (chart.chart_id !== null &&
       chart.chart_id !== undefined &&
       (typeof chart.chart_id !== 'string' || chart.chart_id.trim().length === 0)) ||
@@ -337,11 +357,15 @@ export function assertValidChartPolicyRow(chart) {
     throw new Error('invalid_chart_policy_row');
   }
   const jamOpener = chartJamOpenerSeat(chart.villain_action);
+  const raiseOpener = chartRaiseOpenerSeat(chart.villain_action);
   const expectedAction = jamOpener ? 'call' : 'push';
   const multiwayOpeners =
     CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE[CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type]];
-  const expectedPosition =
-    jamOpener === 'SB'
+  // A re-jam chart is the six-handed ante solve, the hero a seat behind the raiser.
+  const expectedPosition = raiseOpener
+    ? chart.game_type === 'Tournament_6max_bba' &&
+      CHART_SIX_MAX_ORDER.indexOf(chart.hero_position) > CHART_SIX_MAX_ORDER.indexOf(raiseOpener)
+    : jamOpener === 'SB'
       ? chart.hero_position === 'BB'
       : jamOpener
         ? Boolean(multiwayOpeners?.has(jamOpener)) &&
@@ -887,7 +911,8 @@ export function normalizeSolvedPolicyRecord(row) {
 function chartKey(chart, overrides = {}) {
   const stack = finite(chart.stack_depth);
   const isTournament = lower(chart.game_type).includes('tournament');
-  const opener = chartJamOpenerSeat(chart.villain_action);
+  const raiseOpener = chartRaiseOpenerSeat(chart.villain_action);
+  const opener = chartJamOpenerSeat(chart.villain_action) || raiseOpener;
   const facing = opener !== null;
   return createSolverPolicyKey({
     variant: 'nlh',
@@ -896,7 +921,7 @@ function chartKey(chart, overrides = {}) {
     // earlier seat was solved for one table size, named by the game type.
     tableSize: !facing
       ? null
-      : opener === 'SB'
+      : opener === 'SB' && !raiseOpener
         ? 2
         : (CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type] ?? null),
     positions: {
@@ -918,7 +943,7 @@ function chartKey(chart, overrides = {}) {
     street: 'preflop',
     holding: [],
     publicActionHistory: { complete: false, actions: [] },
-    legalActions: facing ? ['fold', 'call'] : ['fold', 'all_in'],
+    legalActions: facing && !raiseOpener ? ['fold', 'call'] : ['fold', 'all_in'],
     sidePotEligibility: { complete: false, pots: [] },
     ...overrides,
   });
@@ -1408,15 +1433,18 @@ export class SolverPolicyService {
     if (extracted.actions.length === 0)
       return unavailableSolverPolicy(key, 'holding_required_for_audited_chart');
     const callNode = chartJamOpenerSeat(chart.villain_action) !== null;
+    const raiseNode = chartRaiseOpenerSeat(chart.villain_action) !== null;
     return createSolverPolicyAnswer({
       key,
       kind: POLICY_KIND.CHART,
       node: {
-        semantics: callNode ? NODE_SEMANTICS.PREFLOP_FACING_WAGER : NODE_SEMANTICS.PREFLOP_UNOPENED,
+        semantics: callNode || raiseNode
+          ? NODE_SEMANTICS.PREFLOP_FACING_WAGER
+          : NODE_SEMANTICS.PREFLOP_UNOPENED,
         sourceNode: chart.villain_action,
         actor: chart.hero_position,
         potBb: null,
-        facingBetBb: callNode ? finite(chart.stack_depth) : 0,
+        facingBetBb: callNode ? finite(chart.stack_depth) : raiseNode ? CHART_RAISE_OPEN_BB : 0,
       },
       actions: extracted.actions,
       chipEv: { policy: null, measuredByAction: false },
@@ -1433,7 +1461,9 @@ export class SolverPolicyService {
       validDomain: {
         exactMatchDimensions: ['variant', 'stackDepth', 'heroPosition', 'villainAction', 'holding'],
         approximatedDimensions: options.approximatedDimensions || [],
-        exclusions: ['no_postflop_use', 'no_unmodeled_action_lines'],
+        exclusions: raiseNode
+          ? ['no_postflop_use', 'no_unmodeled_action_lines', 'replies_to_raise_all_in_or_fold']
+          : ['no_postflop_use', 'no_unmodeled_action_lines'],
       },
       confidence: 0.92,
       fallbackReason: options.fallbackReason || null,

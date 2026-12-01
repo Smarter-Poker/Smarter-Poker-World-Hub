@@ -96,7 +96,9 @@ export class PIOQueryService {
             'mtt-006': { id: 'mtt-006', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 20 }, // Satellite
             'mtt-007': { id: 'mtt-007', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 100 }, // Deep Stack MTT
             'mtt-008': { id: 'mtt-008', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 8, chartMaxStack: 13 }, // Short Stack
-            'mtt-009': { id: 'mtt-009', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_chipev', pioStackDepth: 20 }, // Resteal
+            // Resteal: re-jam or fold over a 2 BB raise, six-handed with the
+            // ante, 12 to 25 BB (scripts/nash-pushfold/solver_resteal.py).
+            'mtt-009': { id: 'mtt-009', sourceOfTruth: 'ICMIZER', pioStackDepth: 20, chartMinStack: 12, chartMaxStack: 25, chartNodes: ['facing_raise'] }, // Resteal
             'mtt-010': { id: 'mtt-010', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 40 }, // Ante Play
             'mtt-011': { id: 'mtt-011', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 }, // Pay Jump
             'mtt-012': { id: 'mtt-012', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 80 }, // Big-Blind Defense
