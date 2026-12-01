@@ -739,6 +739,12 @@
       "sha256": "7ce4166c07f403f60ad71b45570577b9745bda733cb2042b1f0819f9733f72e5",
       "installedVersion": "20261201115824",
       "installedName": "pnm_listed_room_pokeratlas_slugs_explicit_grants"
+    },
+    {
+      "path": "supabase/migrations/20261201121327_pnm_a_venue_website_is_never_a_directory_page.sql",
+      "sha256": "4724b376fe0c85e0a870e2b18788473a0cca1973e416b1301d34eb9d564e0b5b",
+      "installedVersion": "20261201121327",
+      "installedName": "pnm_a_venue_website_is_never_a_directory_page"
     }
   ]
 }

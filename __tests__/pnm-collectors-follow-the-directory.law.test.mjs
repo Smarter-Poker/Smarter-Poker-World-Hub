@@ -64,3 +64,14 @@ test('no collector reads or installs the retired checked-in catalog', () => {
   assert.doesNotMatch(read('scripts/local_scraper_runtime.py'), /INPUTS = \([^)]*all-venues\.json/);
   assert.doesNotMatch(read('scripts/local_scraper_runtime.py'), /'master_poker_series_list\.json', 'all-venues\.json'/);
 });
+
+// 2026-12-01: 40 rooms showed a PokerAtlas page as their own website, written
+// by a discover_slugs.py fallback. A constraint now refuses it at the database.
+test('a venue website is never a poker directory page', () => {
+  const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql'));
+  const sql = files.map((f) => read(`supabase/migrations/${f}`)).join('\n').replace(/\s+/g, ' ');
+  assert.ok(sql.includes('add constraint poker_venues_website_is_not_a_directory_page'), 'the constraint exists');
+  assert.match(sql, /website !~\* '\^https\?:\/\/\(\[a-z0-9-\]\+\\\.\)\*\(pokeratlas\\\.com\|bravo\\\.poker\|thehendonmob\\\.com\)/);
+  const discover = read('scripts/discover_slugs.py');
+  assert.doesNotMatch(discover, /\{"website": found_source\["url"\]\}/, 'a schedule source is never written as the website');
+});
