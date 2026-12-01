@@ -39,7 +39,7 @@ import { buildVenueIndex, cleanScrapedCity } from '../src/lib/poker-near-me/city
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
-const raw = JSON.parse(read('data/all-venues.json'));
+const raw = JSON.parse(read('data/poker-venue-directory-snapshot.json'));
 const index = buildVenueIndex(Array.isArray(raw) ? raw : raw.venues);
 
 test('the venue directory is still there to resolve against', () => {
@@ -65,7 +65,7 @@ test('a city the directory knows is returned exactly as it came', () => {
 test('a city the directory cannot account for is left alone', () => {
   // Venues outside the directory. Stripping these would need a guess, and a
   // guessed city is worse than a long one.
-  for (const city of ['Playground Poker Club Kahnawake', 'Ace Casino Calgary', 'The Royal Social Club London']) {
+  for (const city of ['Playground Poker Club Kahnawake', 'Ace Casino Calgary', 'Grosvenor Casino Luton']) {
     assert.equal(cleanScrapedCity(city, index), city);
   }
   // And cities the directory has no venue in.

@@ -7,7 +7,7 @@ export async function getServerSideProps() {
   // to enable in production and never bypasses the API's real admin/MFA gate.
   if (process.env.NODE_ENV === 'development' && process.env.PNM_INTEGRITY_PREVIEW === '1') {
     const [{ default: snapshot }, { buildVenueIntegrityQueue }] = await Promise.all([
-      import('../../data/all-venues.json'),
+      import('../../data/poker-venue-directory-snapshot.json'),
       import('../../src/lib/poker-near-me/venueIntegrityOperations'),
     ]);
     const previewRevision = new Date().toISOString();

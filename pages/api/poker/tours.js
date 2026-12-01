@@ -9,7 +9,7 @@
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import tourRegistry from '../../../data/tour-source-registry.json';
-import allVenuesData from '../../../data/all-venues.json';
+import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { tourCanonical, registryCodeForTour } from '../../../src/lib/seo/tourPageSeo';
