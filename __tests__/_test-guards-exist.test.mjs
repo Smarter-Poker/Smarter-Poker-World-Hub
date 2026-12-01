@@ -982,6 +982,9 @@ import './fleet-content-cleanup-migration.test.mjs';
 import './promo-campaigns.test.mjs';
 import './weekly-wire-newsletter.test.mjs';
 import './weekly-wire-v3-suite.test.mjs';
+// 2026-12-01: a test whose fixture is dated pins the clock it is judged at, so
+// the calendar reaching the fixture cannot flip its verdict.
+import './a-dated-fixture-pins-its-clock.law.test.mjs';
 import './aeo-discovery-hardening.law.test.mjs';
 import './geo-generative-engine-optimization.law.test.mjs';
 import './gsc-audit-remediation-20261126.law.test.mjs';
@@ -1170,9 +1173,7 @@ import './verification-console-layout.law.test.mjs';
 // weekend date exactly, and collapses cross-collector duplicate tournaments.
 import './pnm-dates-and-tournament-feeds.test.mjs';
 import './pnm-dates-client-surfaces.test.mjs';
-// 2026-12-01: a test whose fixture is dated pins the clock it is judged at, so
-// the calendar reaching the fixture cannot flip its verdict.
-import './a-dated-fixture-pins-its-clock.law.test.mjs';
+import './gsc-video-and-page-indexing-fortress-20261201.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

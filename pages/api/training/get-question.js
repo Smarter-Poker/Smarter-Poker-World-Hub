@@ -653,6 +653,10 @@ export default async function handler(req, res) {
           if (expectedHoleCardCount !== null) {
             const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
             if (cards.length !== expectedHoleCardCount) return false;
+            // A sealed exact solver question states its variant in its key.
+            if (pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true
+              && q.solverPolicy?.kind === 'exact'
+              && q.solverPolicy?.key?.variant === targetVariantFilter) return true;
             const rowEngine = String(q.scenario?.brainEvaluation?.engineModule || '');
             if (!rowEngine) return false;
             if (expectedEngineModule && rowEngine !== expectedEngineModule) return false;
