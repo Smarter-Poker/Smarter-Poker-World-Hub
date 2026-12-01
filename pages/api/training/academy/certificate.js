@@ -87,7 +87,7 @@ export default async function handler(req, res) {
     const [profileRes, capstoneRes, milestonesRes] = await Promise.all([
       supabase
         .from('profiles')
-        .select('username, full_name, avatar_url')
+        .select('username, display_name, avatar_url')
         .eq('id', enrollment.user_id)
         .maybeSingle(),
       supabase
@@ -106,7 +106,7 @@ export default async function handler(req, res) {
     ]);
 
     const profile = profileRes.data || {};
-    const displayName = profile.username || profile.full_name || 'Smarter.Poker Graduate';
+    const displayName = profile.display_name || profile.username || 'Smarter.Poker Graduate';
 
     return res.status(200).json({
       success: true,

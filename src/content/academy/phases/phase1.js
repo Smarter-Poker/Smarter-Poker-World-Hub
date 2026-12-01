@@ -1248,7 +1248,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     phaseNumber: 1,
     headline: 'How Your Seat Dictates Which Starting Hands You Play',
     summary:
-      'The earlier your seat, the more players remain behind you who could wake up with Pocket Aces - so you play tightest Under The Gun (~15% of hands) and expand smoothly to your widest range on the Button (~40%+).',
+      'The earlier your seat, the more players remain behind you who could wake up with Pocket Aces - so you play tightest Under The Gun (about 15% of hands) and expand smoothly to your widest range on the Button (about 40%+).',
     durationMin: 4,
     sections: [
       {
@@ -1259,15 +1259,15 @@ export const PHASE_1_LESSONS = Object.freeze({
           'Fact #2 (Postflop Position): When UTG gets called, UTG is usually Out Of Position. When the Button gets called, the Button is ALWAYS In Position!',
         ],
         bullets: [
-          'Early Position (UTG): Tightest (~15% of hands) - Premium pairs, big Broadways (AK, AQ, AJ, KQ), strong suited connectors.',
-          'Middle / Hijack (HJ): Moderate (~20-24% of hands) - Adds more suited Broadways, medium pocket pairs, suited Aces.',
-          'Cutoff (CO): Wide (~27-32% of hands) - Adds suited gappers, weaker suited Kings, strong offsuit Broadways.',
-          'Button (BTN): Widest (~40-45% of hands) - Almost any pair, any suited Ace/King, suited connectors, decent offsuit high cards.',
+          'Early Position (UTG): Tightest (about 15% of hands) - Premium pairs, big Broadways (AK, AQ, AJ, KQ), strong suited connectors.',
+          'Middle / Hijack (HJ): Moderate (about 20-24% of hands) - Adds more suited Broadways, medium pocket pairs, suited Aces.',
+          'Cutoff (CO): Wide (about 27-32% of hands) - Adds suited gappers, weaker suited Kings, strong offsuit Broadways.',
+          'Button (BTN): Widest (about 40-45% of hands) - Almost any pair, any suited Ace/King, suited connectors, decent offsuit high cards.',
         ],
         tableHighlight: {
           seats: ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'],
           active: ['UTG', 'HJ', 'CO', 'BTN'],
-          note: 'Opening range widens steadily clockwise: UTG (~15%) → HJ (~22%) → CO (~30%) → BTN (~42%).',
+          note: 'Opening range widens steadily clockwise: UTG (about 15%) → HJ (about 22%) → CO (about 30%) → BTN (about 42%).',
         },
       },
       {
@@ -1285,7 +1285,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     ],
     keyTakeaways: [
       'Always check your seat position BEFORE deciding whether your starting hand is playable.',
-      'Opening ranges widen steadily clockwise: tightest in UTG (~15%), widest on the Button (~40%+).',
+      'Opening ranges widen steadily clockwise: tightest in UTG (about 15%), widest on the Button (about 40%+).',
       'More players behind you means higher risk of running into monsters AND worse postflop position.',
     ],
     mythBuster: {

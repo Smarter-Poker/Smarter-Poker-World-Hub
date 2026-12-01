@@ -114,12 +114,12 @@ const LINGO_SCENARIOS = [
                 token: 'classic flip',
                 prompt: 'Why is AKo vs QQ called a "flip"?',
                 options: [
-                    'Both hands have roughly ~50% equity (like a coin flip) before the board runs out',
+                    'Both hands have roughly about 50% equity (like a coin flip) before the board runs out',
                     'The dealer accidentally flipped a card face-up',
                     'One player flips their stack upside down',
                     'AKo is a 90% favorite over pocket Queens',
                 ],
-                answer: 'Both hands have roughly ~50% equity (like a coin flip) before the board runs out',
+                answer: 'Both hands have roughly about 50% equity (like a coin flip) before the board runs out',
                 explanation:
                     'Two overcards (AK) vs an underpair (QQ) is roughly 43% vs 57% - close to a 50/50 "coin flip" or "race."',
             },
@@ -477,7 +477,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
 
     return (
         <section className="ld-lab" aria-label="Poker Lingo Decoder and Notation Builder">
-            <style>{`
+            <style dangerouslySetInnerHTML={{ __html: `
                 .ld-lab {
                     box-sizing: border-box;
                     width: 100%;
@@ -733,7 +733,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     gap: 8px;
                     margin-bottom: 12px;
                 }
-            `}</style>
+            ` }} />
 
             <div className="ld-header">
                 <div className="ld-title-row">
@@ -750,11 +750,11 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
 
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className="ld-stat-pill">
-                        <Trophy size={14} color="#FACC15" />
+                        <Trophy size={14} color="#38BDF8" />
                         Mastered {mastered}/{COMPLETE_TARGET}
                     </span>
                     <span className="ld-stat-pill">
-                        <Flame size={14} color="#FB923C" />
+                        <Flame size={14} color="#60A5FA" />
                         {streak}
                     </span>
                     <button

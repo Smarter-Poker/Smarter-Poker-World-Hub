@@ -33,6 +33,7 @@ import {
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
+import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import Card from '../../../../../src/components/training/Card';
 import { getAuthUser, authedFetch } from '../../../../../src/lib/authUtils';
@@ -61,7 +62,7 @@ function QuestionVisual({ visual }) {
   const renderRow = (codes, label) =>
     Array.isArray(codes) && codes.length > 0 ? (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={{ fontSize: 10.5, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{label}</span>
+        <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{label}</span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
           {codes.map((c, i) => {
             const { rank, suit } = parseCard(c);
@@ -76,7 +77,7 @@ function QuestionVisual({ visual }) {
       style={{
         marginBottom: 12,
         padding: 12,
-        borderRadius: 12,
+        borderRadius: 8,
         background: 'rgba(6, 12, 24, 0.85)',
         border: '1px solid rgba(0, 212, 255, 0.2)',
         display: 'flex',
@@ -224,7 +225,7 @@ export default function AcademyExamPage() {
           </div>
 
           {!authUser?.id && !loading && (
-            <div style={{ padding: 24, borderRadius: 14, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
+            <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
               <h1 style={{ margin: '0 0 8px', fontSize: 22 }}>Sign In Required For Graded Assessments</h1>
               <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
                 Sign In Free So Your Server-Graded Score, Phase Unlocks, Mistake Vault Cards, And Diamond Milestones Save Permanently.
@@ -234,7 +235,7 @@ export default function AcademyExamPage() {
                 style={{
                   minHeight: 46,
                   padding: '0 20px',
-                  borderRadius: 12,
+                  borderRadius: 8,
                   background: '#00D4FF',
                   color: '#06101F',
                   fontWeight: 800,
@@ -256,7 +257,7 @@ export default function AcademyExamPage() {
           )}
 
           {error && (
-            <div style={{ padding: 16, borderRadius: 12, background: 'rgba(248, 113, 113, 0.14)', border: '1px solid rgba(248, 113, 113, 0.38)', color: '#FECACA' }}>
+            <div style={{ padding: 16, borderRadius: 8, background: 'rgba(248, 113, 113, 0.14)', border: '1px solid rgba(248, 113, 113, 0.38)', color: '#FECACA' }}>
               {error}
             </div>
           )}
@@ -267,20 +268,20 @@ export default function AcademyExamPage() {
               <div
                 style={{
                   padding: 22,
-                  borderRadius: 16,
+                  borderRadius: 8,
                   background: gradedPayload.graded.passed
                     ? 'rgba(74, 222, 128, 0.12)'
-                    : 'rgba(251, 146, 60, 0.12)',
+                    : 'rgba(59, 130, 246, 0.12)',
                   border: gradedPayload.graded.passed
                     ? '1px solid rgba(74, 222, 128, 0.4)'
-                    : '1px solid rgba(251, 146, 60, 0.4)',
+                    : '1px solid rgba(59, 130, 246, 0.4)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                   {gradedPayload.graded.passed ? (
                     <Award size={26} color="#4ADE80" aria-hidden="true" />
                   ) : (
-                    <RotateCcw size={24} color="#FB923C" aria-hidden="true" />
+                    <RotateCcw size={24} color="#60A5FA" aria-hidden="true" />
                   )}
                   <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900 }}>
                     {gradedPayload.graded.passed ? 'Assessment Passed!' : 'Keep Sharpening - Almost There!'}
@@ -296,9 +297,9 @@ export default function AcademyExamPage() {
                     style={{
                       padding: 12,
                       borderRadius: 10,
-                      background: 'rgba(250, 204, 21, 0.14)',
-                      border: '1px solid rgba(250, 204, 21, 0.38)',
-                      color: '#FEF08A',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      border: '1px solid rgba(56, 189, 248, 0.38)',
+                      color: '#BAE6FD',
                       fontSize: 13.5,
                       fontWeight: 700,
                       display: 'inline-flex',
@@ -380,7 +381,7 @@ export default function AcademyExamPage() {
                       key={r.questionId}
                       style={{
                         padding: 16,
-                        borderRadius: 12,
+                        borderRadius: 8,
                         background: 'rgba(15, 23, 42, 0.78)',
                         border: r.isCorrect
                           ? '1px solid rgba(74, 222, 128, 0.28)'
@@ -432,10 +433,10 @@ export default function AcademyExamPage() {
           {/* Active Unsubmitted Questions */}
           {!loading && !error && !gradedPayload && assessment && questions.length > 0 && (
             <section style={{ display: 'grid', gap: 16 }}>
-              <header style={{ padding: 18, borderRadius: 14, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.28)' }}>
+              <header style={{ padding: 18, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.28)' }}>
                 <h1 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 900 }}>{assessment.title}</h1>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 13, color: '#94A3B8' }}>
-                  <span>{questions.length} Questions</span>
+                  <span>{countLabel(questions.length, 'Question')}</span>
                   <span>Pass Threshold: {assessment.passThreshold}%</span>
                   <span style={{ color: '#00D4FF', fontWeight: 700 }}>
                     Answered: {answeredCount}/{questions.length}
@@ -448,7 +449,7 @@ export default function AcademyExamPage() {
                   key={q.id}
                   style={{
                     padding: 18,
-                    borderRadius: 14,
+                    borderRadius: 8,
                     background: 'rgba(15, 23, 42, 0.72)',
                     border: '1px solid rgba(148, 163, 184, 0.16)',
                   }}
@@ -491,7 +492,7 @@ export default function AcademyExamPage() {
                 onClick={handleSubmit}
                 style={{
                   minHeight: 52,
-                  borderRadius: 14,
+                  borderRadius: 8,
                   border: 'none',
                   background: allAnswered ? '#00D4FF' : 'rgba(148, 163, 184, 0.2)',
                   color: allAnswered ? '#06101F' : '#94A3B8',

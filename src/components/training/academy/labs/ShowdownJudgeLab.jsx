@@ -17,6 +17,7 @@ import {
 import Card from '../../Card';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
+import { countLabel } from '../../../../lib/format/countLabel.mjs';
 
 /**
  * ShowdownJudgeLab - Lab 1: Showdown Judge Arena
@@ -513,7 +514,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
 
     return (
         <section className="sj-lab" aria-label="Showdown Judge Arena">
-            <style>{`
+            <style dangerouslySetInnerHTML={{ __html: `
                 .sj-lab {
                     box-sizing: border-box;
                     width: 100%;
@@ -699,9 +700,9 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     gap: 6px;
                     padding: 4px 12px;
                     border-radius: 999px;
-                    background: rgba(250, 204, 21, 0.14);
-                    border: 1px solid rgba(250, 204, 21, 0.4);
-                    color: #FACC15;
+                    background: rgba(56, 189, 248, 0.14);
+                    border: 1px solid rgba(56, 189, 248, 0.4);
+                    color: #38BDF8;
                     font-size: 0.8rem;
                     font-weight: 700;
                 }
@@ -746,8 +747,8 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     box-shadow: 0 0 18px rgba(74, 222, 128, 0.2);
                 }
                 .sj-player-box.is-split {
-                    border-color: #FACC15;
-                    box-shadow: 0 0 16px rgba(250, 204, 21, 0.16);
+                    border-color: #38BDF8;
+                    box-shadow: 0 0 16px rgba(56, 189, 248, 0.16);
                 }
                 .sj-player-head {
                     display: flex;
@@ -779,14 +780,14 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     width: 22px;
                     height: 22px;
                     border-radius: 50%;
-                    background: #FACC15;
+                    background: #38BDF8;
                     color: #0B1220;
                     font-size: 0.72rem;
                     font-weight: 800;
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    box-shadow: 0 0 8px rgba(250, 204, 21, 0.45);
+                    box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
                 }
                 .sj-hand-name {
                     margin-top: 10px;
@@ -870,8 +871,8 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     margin-top: 12px;
                     padding: 12px;
                     border-radius: 12px;
-                    background: rgba(250, 204, 21, 0.08);
-                    border: 1px solid rgba(250, 204, 21, 0.35);
+                    background: rgba(56, 189, 248, 0.08);
+                    border: 1px solid rgba(56, 189, 248, 0.35);
                 }
                 .sj-oddchip-title {
                     display: flex;
@@ -879,7 +880,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     gap: 6px;
                     font-size: 0.84rem;
                     font-weight: 700;
-                    color: #FACC15;
+                    color: #38BDF8;
                     margin: 0 0 8px;
                 }
                 .sj-oddchip-btns {
@@ -910,7 +911,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-next-btn:hover {
                     filter: brightness(1.08);
                 }
-            `}</style>
+            ` }} />
 
             <div className="sj-header">
                 <div className="sj-title-group">
@@ -927,11 +928,11 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
 
                 <div className="sj-stats-bar">
                     <span className="sj-stat-pill">
-                        <Trophy size={14} color="#FACC15" />
+                        <Trophy size={14} color="#38BDF8" />
                         {score}/{answered} ({accuracy}%)
                     </span>
                     <span className="sj-stat-pill">
-                        <Flame size={14} color="#FB923C" />
+                        <Flame size={14} color="#60A5FA" />
                         Streak {streak}
                     </span>
                     <button
@@ -975,7 +976,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                         Hand {(index % filteredPuzzles.length) + 1} Of {filteredPuzzles.length}
                     </span>
                     <span>
-                        Round Goal: {Math.min(answered, ROUND_TARGET)}/{ROUND_TARGET} Hands
+                        Round Goal: {Math.min(answered, ROUND_TARGET)}/{countLabel(ROUND_TARGET, 'Hand')}
                         {bestStreak > 1 ? ` · Best streak: ${bestStreak}` : ''}
                     </span>
                 </div>
@@ -991,7 +992,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 <div className="sj-complete-banner" role="status">
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                         <Award size={18} />
-                        5-Hand Showdown Round Complete! Keep Judging All {PUZZLES.length} Hands To Sharpen Your Eye.
+                        5-Hand Showdown Round Complete! Keep Judging All {countLabel(PUZZLES.length, 'Hand')} To Sharpen Your Eye.
                     </span>
                 </div>
             )}
@@ -1164,7 +1165,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                                     className="sj-feedback-body"
                                     style={{
                                         marginTop: 10,
-                                        color: oddChipChoice === puzzle.oddChipWinner ? '#4ADE80' : '#FACC15',
+                                        color: oddChipChoice === puzzle.oddChipWinner ? '#4ADE80' : '#38BDF8',
                                     }}
                                 >
                                     <Info size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />

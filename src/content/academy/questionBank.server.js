@@ -125,7 +125,7 @@ export const PLACEMENT_QUESTIONS = Object.freeze([
     options: [
       { id: 'a', label: 'Open-limp for 1BB to see a cheap flop and disguise your hand' },
       { id: 'b', label: 'Fold because KQ is easily dominated by Ace-high hands' },
-      { id: 'c', label: 'Raise First In (RFI) to ~2.5BB-3BB to win the blinds or build a pot in position' },
+      { id: 'c', label: 'Raise First In (RFI) to about 2.5BB-3BB to win the blinds or build a pot in position' },
       { id: 'd', label: 'Shove all-in for 100BB to deny equity immediately' },
     ],
     correctOptionId: 'c',
@@ -149,7 +149,7 @@ export const PLACEMENT_QUESTIONS = Object.freeze([
     options: [
       { id: 'a', label: `Yes - you need ${pct(requiredEquity(30, 60), 0)} equity and a 9-out turn draw has 36%` },
       { id: 'b', label: 'Yes - calling half-pot only requires 15% equity to break even' },
-      { id: 'c', label: `No - you need ${pct(requiredEquity(30, 60), 0)} equity, while 9 outs with 1 card to come is only ~${pct(ruleOfTwo(9), 0)} (${pct(hitOnRiver(9), 1)} exact)` },
+      { id: 'c', label: `No - you need ${pct(requiredEquity(30, 60), 0)} equity, while 9 outs with 1 card to come is only about ${pct(ruleOfTwo(9), 0)} (${pct(hitOnRiver(9), 1)} exact)` },
       { id: 'd', label: 'No - a flush draw only has 4 clean outs on the turn' },
     ],
     correctOptionId: 'c',
@@ -1823,7 +1823,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'd',
       explanation:
-        'You only flop a flush ~0.8% of the time and a flush draw ~11% of the time. Suitedness adds ~2.5%-3% raw equity plus playability - great for hands with high cards or connectivity (KJs, 76s), terrible as an excuse to play 92s.',
+        'You only flop a flush about 0.8% of the time and a flush draw about 11% of the time. Suitedness adds about 2.5%-3% raw equity plus playability - great for hands with high cards or connectivity (KJs, 76s), terrible as an excuse to play 92s.',
     },
     {
       id: 'c31-q6',
@@ -1862,11 +1862,11 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         { id: 'a', label: 'Being guaranteed a split pot whenever an Ace lands' },
         { id: 'b', label: 'Having a bigger chip stack than your opponent' },
         { id: 'c', label: 'Holding two suited cards against a pocket pair' },
-        { id: 'd', label: 'Sharing a high card with an opponent who holds a much stronger kicker - leaving you around a 3-to-1 underdog (~25% equity) and bleeding huge chips when an Ace flops' },
+        { id: 'd', label: 'Sharing a high card with an opponent who holds a much stronger kicker - leaving you around a 3-to-1 underdog (about 25% equity) and bleeding huge chips when an Ace flops' },
       ],
       correctOptionId: 'd',
       explanation:
-        'A5o vs AK is a classic ~25%/75% domination nightmare. Worse than the preflop odds, when an Ace hits the flop, you think you hit top pair and pay off three streets to a better kicker - that is Reverse Implied Odds.',
+        'A5o vs AK is a classic about 25%/75% domination nightmare. Worse than the preflop odds, when an Ace hits the flop, you think you hit top pair and pay off three streets to a better kicker - that is Reverse Implied Odds.',
     },
     {
       id: 'c31-q8',
@@ -1905,7 +1905,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'c',
       explanation:
-        'Patience is a superpower! Winning 6-max and live players fold ~75%-80% of hands preflop, entering pots selectively with strong cards and position so they start postflop with an immediate edge.',
+        'Patience is a superpower! Winning 6-max and live players fold about 75%-80% of hands preflop, entering pots selectively with strong cards and position so they start postflop with an immediate edge.',
     },
     {
       id: 'c31-q10',
@@ -1984,14 +1984,14 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         caption: 'Early Position disciplined opening core',
       },
       options: [
-        { id: 'a', label: 'Roughly 12%-17% (~15% core: medium/high pairs, strong Broadways, strong suited Aces, selective suited connectors)' },
+        { id: 'a', label: 'Roughly 12%-17% (about 15% core: medium/high pairs, strong Broadways, strong suited Aces, selective suited connectors)' },
         { id: 'b', label: 'Roughly 55% (any suited card, any Ace, any pair)' },
         { id: 'c', label: 'Roughly 1% (only AA and KK)' },
         { id: 'd', label: 'Roughly 85% (nearly any two cards)' },
       ],
       correctOptionId: 'a',
       explanation:
-        'A clean ~15% UTG core keeps you out of dominated traps while staying strong enough to withstand 3-bets and play profitably even when called by players in position behind you.',
+        'A clean about 15% UTG core keeps you out of dominated traps while staying strong enough to withstand 3-bets and play profitably even when called by players in position behind you.',
     },
     {
       id: 'c32-q4',
@@ -2024,7 +2024,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       visual: {
         type: 'position',
         heroPosition: 'HJ',
-        caption: 'Expanding cleanly from UTG (~15%) into Hijack (~20%-23%)',
+        caption: 'Expanding cleanly from UTG (about 15%) into Hijack (about 20%-23%)',
       },
       options: [
         { id: 'a', label: 'You should actually play TIGHTER in Hijack than UTG' },
@@ -2034,7 +2034,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'c',
       explanation:
-        'With fewer opponents left to wake up with monsters, your range widens smoothly from UTG (~15%) -> HJ (~22%) -> CO (~28%-30%) -> BTN (~42%-48%), adding playable suited Broadways, suited Aces, and medium pairs.',
+        'With fewer opponents left to wake up with monsters, your range widens smoothly from UTG (about 15%) -> HJ (about 22%) -> CO (about 28%-30%) -> BTN (about 42%-48%), adding playable suited Broadways, suited Aces, and medium pairs.',
     },
     {
       id: 'c32-q6',
@@ -2093,7 +2093,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       },
       options: [
         { id: 'a', label: 'Fold - never open without an Ace or King' },
-        { id: 'b', label: 'Raise First In (~2.5BB online / ~3BB live) to attack the blinds with strong postflop playability in position' },
+        { id: 'b', label: 'Raise First In (about 2.5BB online / about 3BB live) to attack the blinds with strong postflop playability in position' },
         { id: 'c', label: 'Open-limp to hope for a cheap flush' },
         { id: 'd', label: 'Raise to 15BB to guarantee both blinds fold' },
       ],
@@ -2138,13 +2138,13 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       },
       options: [
         { id: 'a', label: 'Limp 100% of hands because it only costs half a Big Blind' },
-        { id: 'b', label: 'Adopt a clean Raise-or-Fold strategy (~3BB open with your playable range, fold trash) - avoid completing/limping weak hands OOP into a raked pot' },
+        { id: 'b', label: 'Adopt a clean Raise-or-Fold strategy (about 3BB open with your playable range, fold trash) - avoid completing/limping weak hands OOP into a raked pot' },
         { id: 'c', label: 'Fold 100% of hands except Pocket Aces' },
         { id: 'd', label: 'Open-shove 100BB every time it folds to SB' },
       ],
       correctOptionId: 'b',
       explanation:
-        'While advanced solvers mix some SB limps in low-rake/tournament spots, a clean Raise-or-Fold strategy (~3BB open) is far easier to execute well in raked cash games: you take down the pot preflop with zero rake when BB folds and keep the initiative when called.',
+        'While advanced solvers mix some SB limps in low-rake/tournament spots, a clean Raise-or-Fold strategy (about 3BB open) is far easier to execute well in raked cash games: you take down the pot preflop with zero rake when BB folds and keep the initiative when called.',
     },
   ],
 
@@ -2191,7 +2191,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c33-q3',
-      prompt: 'Cutoff opens to 2.5BB and you are on the Button with Qh Qs (100BB). Why is 3-betting to ~7.5BB-8BB much better than "flat-calling to trap"?',
+      prompt: 'Cutoff opens to 2.5BB and you are on the Button with Qh Qs (100BB). Why is 3-betting to about 7.5BB-8BB much better than "flat-calling to trap"?',
       category: 'preflop',
       conceptTag: 'three_bet_for_value_qq',
       reviewLessonId: 'lesson-3-3-2',
@@ -2275,7 +2275,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'c',
       explanation:
-        'Against a wide Button open (~45% of hands), 8d 6d realizes equity nicely on low/middle boards and flushes, easily clearing the cheap BB call price.',
+        'Against a wide Button open (about 45% of hands), 8d 6d realizes equity nicely on low/middle boards and flushes, easily clearing the cheap BB call price.',
     },
     {
       id: 'c33-q7',
@@ -2294,12 +2294,12 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       options: [
         { id: 'a', label: 'Min-3-bet to 6BB so both players definitely call' },
         { id: 'b', label: 'Just call 2BB more so you see a 3-way flop cheaply' },
-        { id: 'c', label: 'Squeeze (3-bet) large to ~14BB-15BB (roughly 4x-5x the open OOP + dead money from the caller) to punish capped ranges and win dead chips or build a heads-up pot' },
+        { id: 'c', label: 'Squeeze (3-bet) large to about 14BB-15BB (roughly 4x-5x the open OOP + dead money from the caller) to punish capped ranges and win dead chips or build a heads-up pot' },
         { id: 'd', label: 'Fold because AK is only Ace-high' },
       ],
       correctOptionId: 'c',
       explanation:
-        'Flatting AKs out of position multiway wastes its massive equity! Squeezing large OOP (roughly 4x open + 1x per caller, ~14-15BB) either collects 7.5BB of dead money right now or isolates one opponent in a big pot with a monster.',
+        'Flatting AKs out of position multiway wastes its massive equity! Squeezing large OOP (roughly 4x open + 1x per caller, about 14-15BB) either collects 7.5BB of dead money right now or isolates one opponent in a big pot with a monster.',
     },
     {
       id: 'c33-q8',
@@ -2450,7 +2450,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         { id: 'd', label: 'Rule of 2 = 25%; exact river chance = 25%' },
       ],
       correctOptionId: 'a',
-      explanation: `On the turn there are 46 unseen cards left (52 - 2 hole - 4 board). 8 / 46 = ${pct(hitOnRiver(8), 1)}, and the Rule of 2 (8 x 2 = ${pct(ruleOfTwo(8), 0)}) nails it within ~1.4% instantly at the table!`,
+      explanation: `On the turn there are 46 unseen cards left (52 - 2 hole - 4 board). 8 / 46 = ${pct(hitOnRiver(8), 1)}, and the Rule of 2 (8 x 2 = ${pct(ruleOfTwo(8), 0)}) nails it within about 1.4% instantly at the table!`,
     },
     {
       id: 'c34-q5',
@@ -2466,16 +2466,16 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       },
       options: [
         { id: 'a', label: '1/3 pot = 33%, 1/2 pot = 50%, 2/3 pot = 67%, Full pot = 100%' },
-        { id: 'b', label: `1/3 pot = ${pct(requiredEquity(1, 3), 0)}, 1/2 pot = ${pct(requiredEquity(1, 2), 0)}, 2/3 pot = ${pct(requiredEquity(2, 3), 1)} (~29%), Full pot = ${pct(requiredEquity(1, 1), 1)} (~33%)` },
+        { id: 'b', label: `1/3 pot = ${pct(requiredEquity(1, 3), 0)}, 1/2 pot = ${pct(requiredEquity(1, 2), 0)}, 2/3 pot = ${pct(requiredEquity(2, 3), 1)} (about 29%), Full pot = ${pct(requiredEquity(1, 1), 1)} (about 33%)` },
         { id: 'c', label: '1/3 pot = 10%, 1/2 pot = 15%, 2/3 pot = 20%, Full pot = 25%' },
         { id: 'd', label: '1/3 pot = 25%, 1/2 pot = 33%, 2/3 pot = 40%, Full pot = 50%' },
       ],
       correctOptionId: 'b',
-      explanation: `Never confuse the bet fraction with required equity! When someone bets into a pot, your call goes INTO the final pot too: bet / (pot + 2 * bet). So 1/3 pot = ${pct(requiredEquity(1, 3), 0)}, 1/2 pot = ${pct(requiredEquity(1, 2), 0)}, 2/3 pot = ${pct(requiredEquity(2, 3), 1)} (~29%), and full pot = ${pct(requiredEquity(1, 1), 1)} (~33%).`,
+      explanation: `Never confuse the bet fraction with required equity! When someone bets into a pot, your call goes INTO the final pot too: bet / (pot + 2 * bet). So 1/3 pot = ${pct(requiredEquity(1, 3), 0)}, 1/2 pot = ${pct(requiredEquity(1, 2), 0)}, 2/3 pot = ${pct(requiredEquity(2, 3), 1)} (about 29%), and full pot = ${pct(requiredEquity(1, 1), 1)} (about 33%).`,
     },
     {
       id: 'c34-q6',
-      prompt: `The pot on the turn is 90 chips and your opponent bets 30 chips (1/3 pot). You hold Qd Jd on Kd 8d 4c 2s (9 clean flush outs, ${pct(hitOnRiver(9), 1)} exact / ~${pct(ruleOfTwo(9), 0)} Rule of 2). What exact equity do you need to call, and is it close or profitable?`,
+      prompt: `The pot on the turn is 90 chips and your opponent bets 30 chips (1/3 pot). You hold Qd Jd on Kd 8d 4c 2s (9 clean flush outs, ${pct(hitOnRiver(9), 1)} exact / about ${pct(ruleOfTwo(9), 0)} Rule of 2). What exact equity do you need to call, and is it close or profitable?`,
       category: 'math',
       conceptTag: 'one_third_pot_turn_call',
       reviewLessonId: 'lesson-3-4-3',
@@ -2560,24 +2560,24 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c34-q10',
-      prompt: `You hold 5h 5d preflop and face a 3BB open from a tight opponent. Why does the classic "15x-20x Set-Mining Rule" say you need deep effective stacks (high SPR) to call purely to flop a set (~11.8% / 1-in-8.5)?`,
+      prompt: `You hold 5h 5d preflop and face a 3BB open from a tight opponent. Why does the classic "15x-20x Set-Mining Rule" say you need deep effective stacks (high SPR) to call purely to flop a set (about 11.8% / 1-in-8.5)?`,
       category: 'math',
       conceptTag: 'set_mining_implied_odds',
       reviewLessonId: 'lesson-3-4-4',
       visual: {
         type: 'hand',
         heroCards: ['5h', '5d'],
-        caption: 'Pocket Fives set-mining: ~1 in 8.5 flops hits a set',
+        caption: 'Pocket Fives set-mining: about 1 in 8.5 flops hits a set',
       },
       options: [
-        { id: 'a', label: 'Because you miss a set ~88% of the time AND don\'t always stack your opponent even when you hit - so you need 15x-20x the call amount left behind to pay off your misses' },
+        { id: 'a', label: 'Because you miss a set about 88% of the time AND don\'t always stack your opponent even when you hit - so you need 15x-20x the call amount left behind to pay off your misses' },
         { id: 'b', label: 'Because you hit a set on 50% of flops' },
         { id: 'c', label: 'Because sets are only legal when stacks exceed 15BB' },
         { id: 'd', label: 'Because short stacks give you higher implied odds' },
       ],
       correctOptionId: 'a',
       explanation:
-        'You only flop a set ~11.8% of the time (about 1 in 8.5). Since villain will often miss and fold when you do hit, you need deep stacks (15x-20x the preflop call) so the times you win a huge stack more than cover all the small preflop calls where you fold on the flop.',
+        'You only flop a set about 11.8% of the time (about 1 in 8.5). Since villain will often miss and fold when you do hit, you need deep stacks (15x-20x the preflop call) so the times you win a huge stack more than cover all the small preflop calls where you fold on the flop.',
     },
   ],
 
@@ -2814,7 +2814,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'c',
       explanation:
-        'Unpaired hands miss the flop ~67% of the time! Combining that high miss rate with an uncapped strong-card range makes thoughtful C-betting one of poker\'s most profitable weapons.',
+        'Unpaired hands miss the flop about 67% of the time! Combining that high miss rate with an uncapped strong-card range makes thoughtful C-betting one of poker\'s most profitable weapons.',
     },
     {
       id: 'c42-q2',
@@ -2875,7 +2875,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c42-q5',
-      prompt: 'You opened Cutoff with Ac Qc and BB called. The flop comes Qs Td 9s (very wet, draw-heavy) and BB checks. Why should your C-bet sizing jump from 33% pot up to ~66%-75% pot here?',
+      prompt: 'You opened Cutoff with Ac Qc and BB called. The flop comes Qs Td 9s (very wet, draw-heavy) and BB checks. Why should your C-bet sizing jump from 33% pot up to about 66%-75% pot here?',
       category: 'postflop',
       conceptTag: 'large_selective_cbet_wet_board',
       reviewLessonId: 'lesson-4-2-3',
@@ -2890,7 +2890,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         { id: 'a', label: 'To make sure weaker pairs always fold so you never get paid' },
         { id: 'b', label: 'Because you should also bet 75% pot with 100% of your completely missed air hands here' },
         { id: 'c', label: 'Because 33% bets are illegal on two-tone boards' },
-        { id: 'd', label: 'To charge flush draws, straight draws, and pair+draw hands an expensive price (making draws pay ~29%-30% pot odds instead of a cheap 20%) and build the pot with strong hands' },
+        { id: 'd', label: 'To charge flush draws, straight draws, and pair+draw hands an expensive price (making draws pay about 29%-30% pot odds instead of a cheap 20%) and build the pot with strong hands' },
       ],
       correctOptionId: 'd',
       explanation:
@@ -3088,7 +3088,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c43-q5',
-      prompt: 'On the river, you hold As Jh on Ac 9d 6s 3c 2d (Top Pair Good Kicker). Your opponent check-called flop and turn, and checks the river. Why is betting ~40%-60% pot for "Thin Value" where winning players make huge long-term profit?',
+      prompt: 'On the river, you hold As Jh on Ac 9d 6s 3c 2d (Top Pair Good Kicker). Your opponent check-called flop and turn, and checks the river. Why is betting about 40%-60% pot for "Thin Value" where winning players make huge long-term profit?',
       category: 'postflop',
       conceptTag: 'thin_value_river_profit',
       reviewLessonId: 'lesson-4-3-3',
@@ -3229,7 +3229,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       },
       options: [
         { id: 'a', label: 'Because it guarantees your draw will hit on the turn' },
-        { id: 'b', label: 'Because you have TWO ways to win: 1) Your opponent folds right now (fold equity), OR 2) They call and you still have strong live equity (~30%-54%) to hit a monster and win a huge pot' },
+        { id: 'b', label: 'Because you have TWO ways to win: 1) Your opponent folds right now (fold equity), OR 2) They call and you still have strong live equity (about 30%-54%) to hit a monster and win a huge pot' },
         { id: 'c', label: 'Because semi-bluffs cost zero chips if called' },
         { id: 'd', label: 'Because pure air bluffs are illegal on the flop' },
       ],
@@ -3531,7 +3531,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'c',
       explanation:
-        'Against a genuine Nit whose 4-bet range is literally AA and KK (0% bluffs), shoving 150BB with QQ is lighting a buy-in on fire (~18% equity!). Respecting a Nit\'s extreme aggression saves massive stacks.',
+        'Against a genuine Nit whose 4-bet range is literally AA and KK (0% bluffs), shoving 150BB with QQ is lighting a buy-in on fire (about 18% equity!). Respecting a Nit\'s extreme aggression saves massive stacks.',
     },
     {
       id: 'c51-q7',
@@ -3563,7 +3563,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         caption: 'Clean runout with AQ vs hyper-aggressive Maniac firing 3 barrels',
       },
       options: [
-        { id: 'a', label: 'Because Maniacs bluff at vastly higher frequencies than the ~33% needed for a full-pot call, so solid top pair on a brick runout is a massive +EV bluff-catcher' },
+        { id: 'a', label: 'Because Maniacs bluff at vastly higher frequencies than the about 33% needed for a full-pot call, so solid top pair on a brick runout is a massive +EV bluff-catcher' },
         { id: 'b', label: 'Because Maniacs can never be dealt Two Pair or a Set' },
         { id: 'c', label: 'Because you should always call 100% of river shoves against every player' },
         { id: 'd', label: 'Because AQ is the unbeatable nuts on Q-8-4-2-6' },
@@ -3721,7 +3721,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'd',
       explanation:
-        'Shoving = Fold Equity + Showdown Equity. Calling = Showdown Equity ONLY! That is why Push/Fold charts shove wide from late position (~30%-50% of hands) while calling shoves much tighter.',
+        'Shoving = Fold Equity + Showdown Equity. Calling = Showdown Equity ONLY! That is why Push/Fold charts shove wide from late position (about 30%-50% of hands) while calling shoves much tighter.',
     },
     {
       id: 'c52-q7',
@@ -3808,7 +3808,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         { id: 'a', label: 'Because cash games guarantee a winning session every day' },
         { id: 'b', label: 'Because cash games have zero variance' },
         { id: 'c', label: 'Because tournament buy-ins only allow 10 hands per event' },
-        { id: 'd', label: 'Because tournaments have vastly higher variance - even top pros fail to cash in ~80%-85% of MTTs and rely on rare deep final-table runs, requiring a deeper cushion to survive normal downswings' },
+        { id: 'd', label: 'Because tournaments have vastly higher variance - even top pros fail to cash in about 80%-85% of MTTs and rely on rare deep final-table runs, requiring a deeper cushion to survive normal downswings' },
       ],
       correctOptionId: 'd',
       explanation:
@@ -3833,7 +3833,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c53-q3',
-      prompt: 'You get all-in preflop holding Pocket Aces (AA) against Pocket Kings (KK) - an ~82% favorite - and your opponent spikes a King on the river. How often does AA mathematically LOSE to KK in Texas Holdem?',
+      prompt: 'You get all-in preflop holding Pocket Aces (AA) against Pocket Kings (KK) - an about 82% favorite - and your opponent spikes a King on the river. How often does AA mathematically LOSE to KK in Texas Holdem?',
       category: 'mindset',
       conceptTag: 'variance_winners_lose_short_term',
       reviewLessonId: 'lesson-5-3-2',
@@ -3841,17 +3841,17 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         type: 'showdown',
         heroCards: ['As', 'Ah'],
         villainCards: ['Kd', 'Kc'],
-        caption: 'AA vs KK preflop all-in: ~82% favorite still loses ~18% of the time!',
+        caption: 'AA vs KK preflop all-in: about 82% favorite still loses about 18% of the time!',
       },
       options: [
         { id: 'a', label: '0% of the time if you bet the right size' },
         { id: 'b', label: 'Less than 1% of the time' },
         { id: 'c', label: '50% of the time' },
-        { id: 'd', label: 'Nearly 1 out of every 5 times (~18%) - losing big favorites is completely normal variance, NOT proof that the game is rigged or that you played badly' },
+        { id: 'd', label: 'Nearly 1 out of every 5 times (about 18%) - losing big favorites is completely normal variance, NOT proof that the game is rigged or that you played badly' },
       ],
       correctOptionId: 'd',
       explanation:
-        'Even crushing 80%-82% favorites lose nearly 1 in 5 times, and strong 65%-70% favorites lose ~1 in 3 times! Embracing variance as the exact reason looser players keep playing turns frustration into calm long-term confidence.',
+        'Even crushing 80%-82% favorites lose nearly 1 in 5 times, and strong 65%-70% favorites lose about 1 in 3 times! Embracing variance as the exact reason looser players keep playing turns frustration into calm long-term confidence.',
     },
     {
       id: 'c53-q4',
@@ -4062,11 +4062,11 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         { id: 'a', label: 'Check back to avoid running into a hidden set of Twos' },
         { id: 'b', label: 'Check hoping BB turns 8x into a bluff' },
         { id: 'c', label: 'Overbet 300% pot all-in' },
-        { id: 'd', label: 'Bet ~40-45 chips (~60% pot) for clear 3rd-street value - all draws missed, BB would have 3-bet AK preflop, and Stations cheerfully pay off with KJ, KT, K9, K7, and 8x' },
+        { id: 'd', label: 'Bet about 40-45 chips (about 60% pot) for clear 3rd-street value - all draws missed, BB would have 3-bet AK preflop, and Stations cheerfully pay off with KJ, KT, K9, K7, and 8x' },
       ],
       correctOptionId: 'd',
       explanation:
-        'Clean 3-street value spot! Every draw bricked, BB\'s calling range is packed with weaker Kings and 8x, and sizing ~60% pot prints pure profit against a loose caller.',
+        'Clean 3-street value spot! Every draw bricked, BB\'s calling range is packed with weaker Kings and 8x, and sizing about 60% pot prints pure profit against a loose caller.',
     },
     {
       id: 'c54-q6',
@@ -4111,7 +4111,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'c',
       explanation:
-        'At 14BB in Cutoff with a Big Blind Ante, A7o is a textbook profitable push! The Ace blocker reduces the odds that BTN/SB/BB wake up with AA/AK/AQ/AJ, and stealing 2.5BB boosts your stack by ~18% instantly.',
+        'At 14BB in Cutoff with a Big Blind Ante, A7o is a textbook profitable push! The Ace blocker reduces the odds that BTN/SB/BB wake up with AA/AK/AQ/AJ, and stealing 2.5BB boosts your stack by about 18% instantly.',
     },
     {
       id: 'c54-q8',
@@ -4850,7 +4850,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
         caption: 'Folded to Cutoff - 100BB deep with Pocket Sixes',
       },
       options: [
-        { id: 'a', label: 'Raise First In (~2.5BB online / ~3BB live) to steal the blinds or play a pair with initiative and set potential' },
+        { id: 'a', label: 'Raise First In (about 2.5BB online / about 3BB live) to steal the blinds or play a pair with initiative and set potential' },
         { id: 'b', label: 'Open-limp hoping to flop a set cheaply' },
         { id: 'c', label: 'Fold - never open pairs smaller than 88' },
         { id: 'd', label: 'Open-shove 100BB' },
@@ -4920,14 +4920,14 @@ export const PHASE_EXAM_BANKS = Object.freeze({
         caption: 'BTN facing 2.5BB CO open with Pocket Kings',
       },
       options: [
-        { id: 'a', label: '~7.5BB-8BB (roughly 3x the open size when In Position; OOP 3-bets size larger at ~4x)' },
+        { id: 'a', label: 'about 7.5BB-8BB (roughly 3x the open size when In Position; OOP 3-bets size larger at about 4x)' },
         { id: 'b', label: '5BB (min-3-bet)' },
         { id: 'c', label: '25BB (10x the open)' },
         { id: 'd', label: 'Flat-call 2.5BB to hide Pocket Kings' },
       ],
       correctOptionId: 'a',
       explanation:
-        'Clean 3-bet sizing shortcut: ~3x the open when In Position (here 7.5BB-8BB), and ~4x when Out of Position (denying position advantage and charging the caller more to realize equity).',
+        'Clean 3-bet sizing shortcut: about 3x the open when In Position (here 7.5BB-8BB), and about 4x when Out of Position (denying position advantage and charging the caller more to realize equity).',
     },
     {
       id: 'ex3-q8',
@@ -4944,12 +4944,12 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       options: [
         { id: 'a', label: 'Flat-call 3BB to see if an Ace or King hits the flop first' },
         { id: 'b', label: 'Fold QQ because UTG could have AA or KK' },
-        { id: 'c', label: 'Squeeze (3-bet) to ~12BB-13BB (3x open + 1x for the caller) to punish HJ\'s capped range and build a pot in position with a monster pair' },
+        { id: 'c', label: 'Squeeze (3-bet) to about 12BB-13BB (3x open + 1x for the caller) to punish HJ\'s capped range and build a pot in position with a monster pair' },
         { id: 'd', label: 'Min-raise to 6BB' },
       ],
       correctOptionId: 'c',
       explanation:
-        'Never flat QQ into a multiway pot where 4-5 players see a cheap flop! Squeezing to ~12-13BB collects dead money cleanly or sets up a lucrative, low-SPR heads-up pot in position.',
+        'Never flat QQ into a multiway pot where 4-5 players see a cheap flop! Squeezing to about 12-13BB collects dead money cleanly or sets up a lucrative, low-SPR heads-up pot in position.',
     },
     {
       id: 'ex3-q9',
@@ -5011,7 +5011,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
         { id: 'a', label: 'Because flush outs cancel out straight outs' },
         { id: 'b', label: 'Because combo draws only have 8 total outs (never add flush and straight outs)' },
         { id: 'c', label: 'Because you are only a 30% underdog with 15 outs on the flop' },
-        { id: 'd', label: `Because multiplying by 4 double-counts cases where you hit on BOTH the turn and river - for big 12-15+ out draws, subtract ~1% per out over 8 (exact = ${pct(hitByRiver(15), 1)}, making you a favorite even over Top Pair or an Overpair!)` },
+        { id: 'd', label: `Because multiplying by 4 double-counts cases where you hit on BOTH the turn and river - for big 12-15+ out draws, subtract about 1% per out over 8 (exact = ${pct(hitByRiver(15), 1)}, making you a favorite even over Top Pair or an Overpair!)` },
       ],
       correctOptionId: 'd',
       explanation: `Count carefully without double-counting Kh and 8h (already in the 9 Hearts!): 9 + 6 = 15 clean outs! Exact probability = ${pct(hitByRiver(15), 1)} (Rule of 4 gives ${pct(ruleOfFour(15), 0)} because it doesn't subtract double-hits). That is why 15-out combo draws love getting all-in on the flop as favorites!`,
@@ -5030,7 +5030,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       },
       options: [
         { id: 'a', label: '16% (4 x 4)' },
-        { id: 'b', label: `${pct(hitOnTurn(3), 1)} (3 clean outs / 47 unseen cards, ~${pct(ruleOfTwo(3), 0)} via Rule of 2)` },
+        { id: 'b', label: `${pct(hitOnTurn(3), 1)} (3 clean outs / 47 unseen cards, about ${pct(ruleOfTwo(3), 0)} via Rule of 2)` },
         { id: 'c', label: '25%' },
         { id: 'd', label: '33.3%' },
       ],
@@ -5053,10 +5053,10 @@ export const PHASE_EXAM_BANKS = Object.freeze({
         { id: 'a', label: '20%' },
         { id: 'b', label: '25%' },
         { id: 'c', label: '40%' },
-        { id: 'd', label: `${pct(requiredEquity(50, 75), 1)} (50 / 175 - the classic ~29% cheat number for 2/3 pot)` },
+        { id: 'd', label: `${pct(requiredEquity(50, 75), 1)} (50 / 175 - the classic about 29% cheat number for 2/3 pot)` },
       ],
       correctOptionId: 'd',
-      explanation: `Required equity = 50 / (75 + 50 + 50) = 50 / 175 = ${pct(requiredEquity(50, 75), 1)} (~29%). Memorizing 1/3 -> 20%, 1/2 -> 25%, 2/3 -> 29%, Pot -> 33% lets you check pot odds in one second at any table!`,
+      explanation: `Required equity = 50 / (75 + 50 + 50) = 50 / 175 = ${pct(requiredEquity(50, 75), 1)} (about 29%). Memorizing 1/3 -> 20%, 1/2 -> 25%, 2/3 -> 29%, Pot -> 33% lets you check pot odds in one second at any table!`,
     },
     {
       id: 'ex3-q14',
@@ -5102,7 +5102,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
     },
     {
       id: 'ex3-q16',
-      prompt: `On the turn you hold 8h 7h on 6c 5d 2s Kc (you have an open-ended straight draw, 8 clean outs -> ~${pct(hitOnRiver(8), 1)} exact on river). The pot is 40 and villain bets 40 (so 80 is in the middle before your call). Roughly how many EXTRA river chips (Implied Odds) must you win when you hit to break even?`,
+      prompt: `On the turn you hold 8h 7h on 6c 5d 2s Kc (you have an open-ended straight draw, 8 clean outs -> about ${pct(hitOnRiver(8), 1)} exact on river). The pot is 40 and villain bets 40 (so 80 is in the middle before your call). Roughly how many EXTRA river chips (Implied Odds) must you win when you hit to break even?`,
       category: 'math',
       conceptTag: 'implied_odds_turn_oesd',
       reviewLessonId: 'lesson-3-4-4',
@@ -5112,7 +5112,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
         board: ['6c', '5d', '2s', 'Kc'],
         pot: 40,
         bet: 40,
-        caption: `Call 40 into 80 at ${pct(hitOnRiver(8), 1)} equity -> extra river chips needed = ~${num(impliedOddsNeeded(40, 80, hitOnRiver(8)), 0)}`,
+        caption: `Call 40 into 80 at ${pct(hitOnRiver(8), 1)} equity -> extra river chips needed = about ${num(impliedOddsNeeded(40, 80, hitOnRiver(8)), 0)}`,
       },
       options: [
         { id: 'a', label: `About ${num(impliedOddsNeeded(40, 80, hitOnRiver(8)), 0)} extra chips on the river - meaning you need deep stacks behind AND an opponent willing to pay off a huge river bet when a 9 or 4 lands` },
@@ -5125,7 +5125,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
     },
     {
       id: 'ex3-q17',
-      prompt: `You reach a single-raised flop 100BB deep: flop pot is 7BB, effective stack behind is 97BB (SPR = ${num(stackToPot(97, 7), 1)}). How should high SPR (~14) affect how loosely you commit 100BB with Top Pair Good Kicker?`,
+      prompt: `You reach a single-raised flop 100BB deep: flop pot is 7BB, effective stack behind is 97BB (SPR = ${num(stackToPot(97, 7), 1)}). How should high SPR (about 14) affect how loosely you commit 100BB with Top Pair Good Kicker?`,
       category: 'math',
       conceptTag: 'high_spr_one_pair_caution',
       reviewLessonId: 'lesson-3-4-5',
@@ -5136,7 +5136,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       },
       options: [
         { id: 'a', label: 'Commit all 97BB on the flop immediately with any top pair' },
-        { id: 'b', label: 'Exercise real caution - at High SPR (~14), stacking off for 100BB heavily favors Sets, Two Pair, Straights, and Flushes; one-pair hands want controlled value and disciplined folds vs big raises' },
+        { id: 'b', label: 'Exercise real caution - at High SPR (about 14), stacking off for 100BB heavily favors Sets, Two Pair, Straights, and Flushes; one-pair hands want controlled value and disciplined folds vs big raises' },
         { id: 'c', label: 'High SPR means pocket pairs 22-66 are worthless' },
         { id: 'd', label: 'High SPR means you are already pot-committed on the flop' },
       ],
@@ -5298,7 +5298,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       ],
       correctOptionId: 'b',
       explanation:
-        'On wet two-tone boards with strong top pair, size up to ~66%-75% pot! You get paid generously by worse Qx and draws while denying cheap free equity.',
+        'On wet two-tone boards with strong top pair, size up to about 66%-75% pot! You get paid generously by worse Qx and draws while denying cheap free equity.',
     },
     {
       id: 'ex4-q7',
@@ -5337,7 +5337,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       },
       options: [
         { id: 'a', label: 'Check back again because you are scared of AQ' },
-        { id: 'b', label: 'Value bet ~50%-66% pot! Checking back the turn disguised your Ace and kept villain\'s calling range super wide (worse Aces A8-A2, 9x, 7x) - now collect your clear 2nd street of value' },
+        { id: 'b', label: 'Value bet about 50%-66% pot! Checking back the turn disguised your Ace and kept villain\'s calling range super wide (worse Aces A8-A2, 9x, 7x) - now collect your clear 2nd street of value' },
         { id: 'c', label: 'Fold your hand' },
         { id: 'd', label: 'Overbet 250% pot to bluff out better Aces' },
       ],
@@ -5347,7 +5347,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
     },
     {
       id: 'ex4-q9',
-      prompt: 'On a final river board of Ks Td 6c 3h 2s (zero flushes or straights possible), you hold Kh Jd (Top Pair Good Kicker). A standard opponent check-called flop and turn, then checks the river. Why is betting ~45%-55% pot better than checking back?',
+      prompt: 'On a final river board of Ks Td 6c 3h 2s (zero flushes or straights possible), you hold Kh Jd (Top Pair Good Kicker). A standard opponent check-called flop and turn, then checks the river. Why is betting about 45%-55% pot better than checking back?',
       category: 'postflop',
       conceptTag: 'thin_river_value_kj_safe_runout',
       reviewLessonId: 'lesson-4-3-3',
@@ -5365,7 +5365,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       ],
       correctOptionId: 'c',
       explanation:
-        'You do not need the nuts to value bet the river! Whenever you beat well over 50% of the hands that will call a ~50% pot bet, thin value betting is pure gold.',
+        'You do not need the nuts to value bet the river! Whenever you beat well over 50% of the hands that will call a about 50% pot bet, thin value betting is pure gold.',
     },
     {
       id: 'ex4-q10',
@@ -5403,7 +5403,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       },
       options: [
         { id: 'a', label: 'Because check-raising forces the turn card to be a Diamond' },
-        { id: 'b', label: 'You immediately win the pot when villain\'s wide small C-bet misses and folds, AND when called you carry ~35%-45% live equity to the Nut Flush or Top Pair while balancing your real value check-raises (sets/two pair)' },
+        { id: 'b', label: 'You immediately win the pot when villain\'s wide small C-bet misses and folds, AND when called you carry about 35%-45% live equity to the Nut Flush or Top Pair while balancing your real value check-raises (sets/two pair)' },
         { id: 'c', label: 'Because Ad 5d has zero equity if called' },
         { id: 'd', label: 'You should fold Ad 5d to any flop bet' },
       ],
@@ -5512,7 +5512,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
     },
     {
       id: 'ex4-q17',
-      prompt: 'You hold Kd Qd on a flop of Kc 9c 4c (Monotone Club flop, NO Club in your hand). Why should you prefer a smaller C-bet (~25%-33% pot) or check-back rather than bombing 75% pot here?',
+      prompt: 'You hold Kd Qd on a flop of Kc 9c 4c (Monotone Club flop, NO Club in your hand). Why should you prefer a smaller C-bet (about 25%-33% pot) or check-back rather than bombing 75% pot here?',
       category: 'postflop',
       conceptTag: 'monotone_flop_sizing_adjustment',
       reviewLessonId: 'lesson-4-1-3',
@@ -5600,7 +5600,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
   'phase-5': [
     {
       id: 'ex5-q1',
-      prompt: 'You spot a player who enters only ~11% of pots preflop and almost never raises postflop without two pair or better, yet folds constantly to late-position steals and flop C-bets. Which archetype is this, and how do you crush them?',
+      prompt: 'You spot a player who enters only about 11% of pots preflop and almost never raises postflop without two pair or better, yet folds constantly to late-position steals and flop C-bets. Which archetype is this, and how do you crush them?',
       category: 'exploits',
       conceptTag: 'nit_profile_and_exploit',
       reviewLessonId: 'lesson-5-1-3',
@@ -5690,7 +5690,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
         caption: '9BB stack with Big Blind Ante - Folded to Hijack with A5o',
       },
       options: [
-        { id: 'a', label: 'Open-shove all-in for 9BB - waiting blinds you to zero fold equity, while shoving A5o blocks calling Aces and boosts your stack by ~28% every time it gets through!' },
+        { id: 'a', label: 'Open-shove all-in for 9BB - waiting blinds you to zero fold equity, while shoving A5o blocks calling Aces and boosts your stack by about 28% every time it gets through!' },
         { id: 'b', label: 'Open-limp 1BB and fold if anyone raises' },
         { id: 'c', label: 'Fold and wait until you have 3BB left with Pocket Aces' },
         { id: 'd', label: 'Raise to 2.5BB and fold to a shove' },
@@ -5709,7 +5709,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       options: [
         { id: 'a', label: 'Because you are not allowed to call preflop raises at 22BB' },
         { id: 'b', label: 'Because 3-bet shoving guarantees your opponent folds Pocket Aces' },
-        { id: 'c', label: 'Because loose BTN/CO openers raise ~35%-45% of hands but can only CALL a 22BB shove with ~10%-14%, letting you scoop 4.5BB-5BB of dead chips uncontested over two-thirds of the time!' },
+        { id: 'c', label: 'Because loose BTN/CO openers raise about 35%-45% of hands but can only CALL a 22BB shove with about 10%-14%, letting you scoop 4.5BB-5BB of dead chips uncontested over two-thirds of the time!' },
         { id: 'd', label: 'Because antes disappear after a 3-bet' },
       ],
       correctOptionId: 'c',
@@ -5789,7 +5789,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
       ],
       correctOptionId: 'b',
       explanation:
-        'Standard deviation in No-Limit Holdem is ~80-100 BB/100! Over just 1,000 hands, swings of +/- 5 to 8 buy-ins happen constantly to even the world\'s finest players.',
+        'Standard deviation in No-Limit Holdem is about 80-100 BB/100! Over just 1,000 hands, swings of +/- 5 to 8 buy-ins happen constantly to even the world\'s finest players.',
     },
     {
       id: 'ex5-q11',
@@ -6147,7 +6147,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
       { id: 'a', label: 'Fold from both seats because 8 is too low a kicker' },
       { id: 'b', label: 'Open-limp from both seats' },
       { id: 'c', label: 'Open-raise from both UTG and BTN' },
-      { id: 'd', label: 'Clear RFI open-raise on the Button (~2.5BB-3BB); easy disciplined FOLD from 9-max UTG' },
+      { id: 'd', label: 'Clear RFI open-raise on the Button (about 2.5BB-3BB); easy disciplined FOLD from 9-max UTG' },
     ],
     correctOptionId: 'd',
     explanation:
@@ -6166,7 +6166,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
       caption: 'UTG opens 3BB -> HJ calls 3BB -> Hero on Button with Ah Kh',
     },
     options: [
-      { id: 'a', label: 'Squeeze (3-bet) to ~12BB-13BB to punish HJ\'s capped range, capture dead money, or play a big heads-up pot in position with a Tier 1 monster' },
+      { id: 'a', label: 'Squeeze (3-bet) to about 12BB-13BB to punish HJ\'s capped range, capture dead money, or play a big heads-up pot in position with a Tier 1 monster' },
       { id: 'b', label: 'Flat-call 3BB to see a 4-way flop cheaply' },
       { id: 'c', label: 'Fold AKs because UTG could have Pocket Aces' },
       { id: 'd', label: 'Min-raise to 6BB' },
@@ -6177,7 +6177,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
   },
   {
     id: 'cap-q13',
-    prompt: `On the turn (1 card left to come), you hold Ah 9h on Kh 7h 3d 2c (9 clean flush outs -> ${pct(hitOnRiver(9), 1)} exact river chance, ~${pct(ruleOfTwo(9), 0)} Rule of 2). The pot is 100 chips and your opponent bets 50 chips (half-pot -> ${pct(requiredEquity(50, 100), 0)} direct pot odds needed). If villain has 200 chips behind and loves paying off flushes, how do Pot Odds and Implied Odds combine here?`,
+    prompt: `On the turn (1 card left to come), you hold Ah 9h on Kh 7h 3d 2c (9 clean flush outs -> ${pct(hitOnRiver(9), 1)} exact river chance, about ${pct(ruleOfTwo(9), 0)} Rule of 2). The pot is 100 chips and your opponent bets 50 chips (half-pot -> ${pct(requiredEquity(50, 100), 0)} direct pot odds needed). If villain has 200 chips behind and loves paying off flushes, how do Pot Odds and Implied Odds combine here?`,
     category: 'math',
     conceptTag: 'capstone_pot_odds_plus_implied_odds',
     reviewLessonId: 'lesson-3-4-4',
@@ -6187,16 +6187,16 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
       board: ['Kh', '7h', '3d', '2c'],
       pot: 100,
       bet: 50,
-      caption: `Direct odds need ${pct(requiredEquity(50, 100), 0)} | Exact river hit = ${pct(hitOnRiver(9), 1)} | Extra river chips needed = ~${num(impliedOddsNeeded(50, 150, hitOnRiver(9)), 0)}`,
+      caption: `Direct odds need ${pct(requiredEquity(50, 100), 0)} | Exact river hit = ${pct(hitOnRiver(9), 1)} | Extra river chips needed = about ${num(impliedOddsNeeded(50, 150, hitOnRiver(9)), 0)}`,
     },
     options: [
       { id: 'a', label: 'You need 300 extra chips on the river so you must fold' },
       { id: 'b', label: 'You have 36% equity on the turn so direct odds already crush half-pot' },
-      { id: 'c', label: `Direct odds alone fall slightly short (${pct(hitOnRiver(9), 1)} vs ${pct(requiredEquity(50, 100), 0)}), needing ~${num(impliedOddsNeeded(50, 150, hitOnRiver(9)), 0)} extra river chips to break even - with 200 deep against a station who pays off, calling is clearly +EV!` },
+      { id: 'c', label: `Direct odds alone fall slightly short (${pct(hitOnRiver(9), 1)} vs ${pct(requiredEquity(50, 100), 0)}), needing about ${num(impliedOddsNeeded(50, 150, hitOnRiver(9)), 0)} extra river chips to break even - with 200 deep against a station who pays off, calling is clearly +EV!` },
       { id: 'd', label: 'Half-pot bets require 50% equity to call' },
     ],
     correctOptionId: 'c',
-    explanation: `Precision math from pokerMath.js! At ${pct(hitOnRiver(9), 1)} (9/46), calling 50 into 150 requires winning ~${num(impliedOddsNeeded(50, 150, hitOnRiver(9)), 0)} extra chips on the river (just ~28% of the 200-chip river pot!). Against a sticky opponent with 200 behind, you clear that easily!`,
+    explanation: `Precision math from pokerMath.js! At ${pct(hitOnRiver(9), 1)} (9/46), calling 50 into 150 requires winning about ${num(impliedOddsNeeded(50, 150, hitOnRiver(9)), 0)} extra chips on the river (just about 28% of the 200-chip river pot!). Against a sticky opponent with 200 behind, you clear that easily!`,
   },
   {
     id: 'cap-q14',

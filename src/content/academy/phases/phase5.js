@@ -38,7 +38,7 @@ const BUBBLE_STACKS = [3000, 4500, 2000, 500];
 const BUBBLE_PAYOUTS = [50, 30, 20];
 const BUBBLE_EQ = icmEquities(BUBBLE_STACKS, BUBBLE_PAYOUTS);
 const BUBBLE_CALL = icmCallThreshold(BUBBLE_STACKS, BUBBLE_PAYOUTS, 0, 1);
-const BUBBLE_ICM_REQ = pct(BUBBLE_CALL.icm); // ~66.6% vs 50% chipEV!
+const BUBBLE_ICM_REQ = pct(BUBBLE_CALL.icm); // about 66.6% vs 50% chipEV!
 const BUBBLE_HERO_NOW = num(BUBBLE_EQ[0], 1);
 const BUBBLE_HERO_WIN = num(BUBBLE_CALL.win, 1);
 const BUBBLE_SHORT_NOW = num(BUBBLE_EQ[3], 1);
@@ -57,8 +57,8 @@ const SHOVE_12BB_POT_CALL_PRICE = pct(priceOfCall(11, 14.5)); // 11 / 25.5 = 43.
 // Variance & Bankroll educational math (5 BB/100 winner, 80 BB/100 standard deviation)
 const SAMPLE_10K = sampleOutcome(5, 80, 10000);
 const SAMPLE_100K = sampleOutcome(5, 80, 100000);
-const BEHIND_10K_PCT = pct(SAMPLE_10K.chanceBehind); // ~26.6%
-const BEHIND_100K_PCT = pct(SAMPLE_100K.chanceBehind); // ~2.4%
+const BEHIND_10K_PCT = pct(SAMPLE_10K.chanceBehind); // about 26.6%
+const BEHIND_100K_PCT = pct(SAMPLE_100K.chanceBehind); // about 2.4%
 const ROR_20BI = pct(riskOfRuin(5, 80, 2000)); // 20 buy-ins (2000 BB)
 const ROR_30BI = pct(riskOfRuin(5, 80, 3000)); // 30 buy-ins (3000 BB)
 
@@ -94,7 +94,7 @@ export const PHASE_5_LESSONS = Object.freeze({
           'Loose-Passive (The Calling Station): Plays way too many hands (45%+ VPIP), limps often, calls flop/turn/river bets with weak pairs and draws, rarely raises without the nuts.',
           'Tight-Passive (The Nit / Rock): Folds 85%+ of hands preflop, waits exclusively for monsters, folds easily to C-bets and steals, and ONLY raises when holding Two Pair or better.',
           'Loose-Aggressive (The Maniac / LAG): Plays 40%+ of hands aggressively, 3-bets light, fires relentless barrels, and loves putting opponents in uncomfortable spots with bluffs and thin value.',
-          'Tight-Aggressive (The TAG / Winning Regular): Plays a disciplined ~22%-26% range aggressively in position, uses balanced sizing, and folds cleanly when beat. (This is YOUR core identity!)',
+          'Tight-Aggressive (The TAG / Winning Regular): Plays a disciplined about 22%-26% range aggressively in position, uses balanced sizing, and folds cleanly when beat. (This is YOUR core identity!)',
         ],
       },
       {
@@ -187,7 +187,7 @@ export const PHASE_5_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You are heads-up against a proven Calling Station who hates folding any pair. You hold A♦ J♣ on a J♠ 8♣ 3♦ 5♥ 2♣ board. What is the highest-EV river strategy?',
       options: [
-        'Bet large (~75%-90% pot) for fat value - Stations call big with worse Jacks, Eights, and pocket pairs',
+        'Bet large (about 75%-90% pot) for fat value - Stations call big with worse Jacks, Eights, and pocket pairs',
         'Check back because AJ is only one pair',
         'Bet tiny (10% pot) so they do not fold',
         'Check-raise as a bluff',
@@ -408,7 +408,7 @@ export const PHASE_5_LESSONS = Object.freeze({
           '2. Antes & Dead Money: Most MTTs add a Big Blind Ante (1BB extra in EVERY pot from level 1 or mid-stages). That extra dead money makes blind-stealing and Big Blind defense MUCH wider than cash!',
           '3. Zero Rake Per Pot vs. Entry Fee: Cash games rake every flopped pot, punishing loose passive calls. MTTs charge one flat fee upfront, so small pots have zero rake drag - encouraging wider Big Blind defense.',
           '4. Survival & ICM Pressure: In cash, 100 chips always equals 100 chips. In MTTs near the money bubble or final table, losing your last chips hurts far more than doubling up helps!',
-          '5. Open Sizing: Cash uses ~2.5BB-3BB opens; mid/late MTTs shrink opens to 2.0BB-2.2BB ("min-raising") to risk less when facing 3-bet shoves.',
+          '5. Open Sizing: Cash uses about 2.5BB-3BB opens; mid/late MTTs shrink opens to 2.0BB-2.2BB ("min-raising") to risk less when facing 3-bet shoves.',
         ],
       },
       {
@@ -446,7 +446,7 @@ export const PHASE_5_LESSONS = Object.freeze({
         'Because players are not allowed to C-bet in tournaments',
       ],
       answerIndex: 0,
-      feedback: 'With a 2BB open, 0.5BB SB, 1BB BB, and 1BB ante, calling 1BB into a 4.5BB pot needs only ~18.2% equity with zero rake - making wide BB defense hugely profitable.',
+      feedback: 'With a 2BB open, 0.5BB SB, 1BB BB, and 1BB ante, calling 1BB into a 4.5BB pot needs only about 18.2% equity with zero rake - making wide BB defense hugely profitable.',
     },
   },
 
@@ -461,12 +461,12 @@ export const PHASE_5_LESSONS = Object.freeze({
       {
         heading: 'The 4 MTT Stack Gears By Big Blind Depth',
         paragraphs: [
-          'In tournaments, never look at raw chip counts like "42,000 chips." Divide your stack by the Big Blind every orbit and shift smoothly into the matching strategic gear:',
+          'In tournaments, never look at raw chip counts like "45,000 chips." Divide your stack by the Big Blind every orbit and shift smoothly into the matching strategic gear:',
         ],
         bullets: [
           'Gear 1 - Deep Stack (60BB+): Plays closely to cash poker! Implied-odds hands (small pairs 22-66, suited connectors 87s/76s) thrive; postflop play across 3 streets dominates; standard 2.2BB-2.5BB opens.',
           'Gear 2 - Mid Stack (25BB-50BB): The classic MTT workhorse zone! Shrink opens to 2.0BB-2.2BB. High-card strength (A-J, K-Q, Q-J) gains huge value while small suited connectors lose implied odds. Look for 25BB-30BB 3-bet-shove ("re-steal") spots over loose openers!',
-          `Gear 3 - Short Stack (10BB-20BB | M-Ratio ~${M_10BB}-${M_15BB}): Speculative suited connectors die - high cards and pocket pairs rule! At 15BB-20BB use small 2BB opens (ready to call or fold vs shoves) and look for 3-bet all-in re-steals. Below 14BB-15BB, transition into pure Push/Fold (open-shoving all-in).`,
+          `Gear 3 - Short Stack (10BB-20BB | M-Ratio about ${M_10BB}-${M_15BB}): Speculative suited connectors die - high cards and pocket pairs rule! At 15BB-20BB use small 2BB opens (ready to call or fold vs shoves) and look for 3-bet all-in re-steals. Below 14BB-15BB, transition into pure Push/Fold (open-shoving all-in).`,
           'Gear 4 - Danger / Push-Or-Fold Zone (<10BB): Zero room to raise-fold! You MUST shove all-in first in aggressively from late positions to capture blinds and antes before you blind down to 3BB with zero fold equity left.',
         ],
         mathBox: {
@@ -530,7 +530,7 @@ export const PHASE_5_LESSONS = Object.freeze({
         ],
         bullets: [
           '1. Maximum Fold Equity: Both blinds must risk a massive chunk of their stacks to call you - folding 65%-75% of hands and handing you 2.5BB immediately (+23% instant stack growth with zero showdown risk!).',
-          '2. 100% Equity Realization: Even when called by a better hand (say your K♠ 9♠ gets called by A♦ Q♣), being all-in guarantees you see ALL FIVE board cards - never getting bluffed off your ~35% live equity on the flop!',
+          '2. 100% Equity Realization: Even when called by a better hand (say your K♠ 9♠ gets called by A♦ Q♣), being all-in guarantees you see ALL FIVE board cards - never getting bluffed off your about 35% live equity on the flop!',
           `Math Check: Facing a 12BB Button shove (14.5BB in the middle including SB 0.5BB, BB 1BB, and 1BB Ante), the Big Blind must call 11BB more into 14.5BB - needing ${SHOVE_12BB_POT_CALL_PRICE} equity just on raw Chip EV (and even MORE under ICM)!`,
         ],
         cards: ['Ac', '7d', 'Ks', '9s'],
@@ -543,25 +543,25 @@ export const PHASE_5_LESSONS = Object.freeze({
       {
         heading: 'Seat-By-Seat Push/Fold Intuition (<12BB)',
         paragraphs: [
-          'You do not need to memorize every single Nash chart cell on Day 27 - master these four seat anchors for a ~10BB stack with antes:',
+          'You do not need to memorize every single Nash chart cell on Day 27 - master these four seat anchors for a about 10BB stack with antes:',
         ],
         bullets: [
-          'Early Position (UTG, 8 players behind): Tight (~12%-16%) - 55+, A9s+, ATo+, KTs+, KQo, QJs.',
-          'Hijack / Cutoff (3-4 players behind): Medium-Wide (~24%-34%) - 22+, A2s+, A7o+, K8s+, KTo+, Q9s+, J9s+, T9s.',
-          'Button (Only 2 blinds left): Very Wide (~42%-52%) - 22+, A2+, K2s+, K7o+, Q5s+, Q9o+, J7s+, T8s+, 98s, 87s.',
-          'Small Blind (Only 1 blind left!): Ultra-Wide (~60%-75%!) - almost any Ace, King, Queen, pair, suited card, or connected offsuit hand!',
+          'Early Position (UTG, 8 players behind): Tight (about 12%-16%) - 55+, A9s+, ATo+, KTs+, KQo, QJs.',
+          'Hijack / Cutoff (3-4 players behind): Medium-Wide (about 24%-34%) - 22+, A2s+, A7o+, K8s+, KTo+, Q9s+, J9s+, T9s.',
+          'Button (Only 2 blinds left): Very Wide (about 42%-52%) - 22+, A2+, K2s+, K7o+, Q5s+, Q9o+, J7s+, T8s+, 98s, 87s.',
+          'Small Blind (Only 1 blind left!): Ultra-Wide (about 60%-75%!) - almost any Ace, King, Queen, pair, suited card, or connected offsuit hand!',
         ],
         tableHighlight: {
           seats: ['UTG', 'CO', 'BTN', 'SB'],
           label: '10BB Push/Fold Expansion With Antes',
-          note: 'UTG ~14% → CO ~30% → BTN ~48% → SB ~65%+. Never limp-fold at 8BB-10BB!',
+          note: 'UTG about 14% → CO about 30% → BTN about 48% → SB about 65%+. Never limp-fold at 8BB-10BB!',
         },
       },
     ],
     keyTakeaways: [
-      'Below ~12BB (up to ~14BB with antes), open-shoving maximizes fold equity and guarantees 100% equity realization.',
+      'Below about 12BB (up to about 14BB with antes), open-shoving maximizes fold equity and guarantees 100% equity realization.',
       'Winning the blinds + BB ante uncontested boosts a 10BB stack by +25% in a single hand!',
-      'Push ranges start tight UTG (~14%) and explode wide on the Button (~48%) and Small Blind (~65%+).',
+      'Push ranges start tight UTG (about 14%) and explode wide on the Button (about 48%) and Small Blind (about 65%+).',
     ],
     mythBuster: {
       myth: 'Shoving all-in preflop with K-8o or A-3o on the Button at 10BB is reckless bingo.',
@@ -678,9 +678,9 @@ export const PHASE_5_LESSONS = Object.freeze({
           'Furthermore, the blinds race around the table twice as fast when 3-handed or 4-handed - playing passive lets blinds eat your stack rapidly.',
         ],
         bullets: [
-          '5-Handed Seat Map: First to act = Hijack (~22% open), then Cutoff (~28%), Button (~42%+), SB, BB.',
-          '4-Handed Seat Map: First to act = Cutoff (~28% open), then Button (~45%), SB, BB.',
-          '3-Handed Seat Map: First to act = Button (~45%-55% open!), then SB, BB.',
+          '5-Handed Seat Map: First to act = Hijack (about 22% open), then Cutoff (about 28%), Button (about 42%+), SB, BB.',
+          '4-Handed Seat Map: First to act = Cutoff (about 28% open), then Button (about 45%), SB, BB.',
+          '3-Handed Seat Map: First to act = Button (about 45%-55% open!), then SB, BB.',
           'Heads-Up (2-Handed): Button IS the Small Blind! Open 75%-85%+ of hands from the Button/SB and defend wide in the Big Blind.',
         ],
         tableHighlight: {
@@ -696,7 +696,7 @@ export const PHASE_5_LESSONS = Object.freeze({
       'Once you reach Heads-Up (2 players left), ICM vanishes completely - play pure Chip EV with very wide ranges.',
     ],
     mythBuster: {
-      myth: 'At a 4-handed final table, the first player to act should still play a tight ~12% UTG range.',
+      myth: 'At a 4-handed final table, the first player to act should still play a tight about 12% UTG range.',
       truth: 'First to act 4-handed only has THREE players behind them - mathematically identical to the Cutoff at a full table! Staying UTG-tight short-handed guarantees blinding out.',
     },
     beginnerTrap:
@@ -708,7 +708,7 @@ export const PHASE_5_LESSONS = Object.freeze({
       prompt: 'You reach the Final 4 of a tournament and sit first to act (left of the Big Blind). What standard seat range does your position correspond to?',
       options: [
         'The Cutoff (only 3 players remain behind you - BTN, SB, BB)',
-        '9-Max Under the Gun (~12% ultra-tight range)',
+        '9-Max Under the Gun (about 12% ultra-tight range)',
         'The Small Blind',
         'A seat where you must always open-limp',
       ],
@@ -737,7 +737,7 @@ export const PHASE_5_LESSONS = Object.freeze({
         ],
         bullets: [
           `Cash Game Educational Convention: 20 to 30 full 100BB buy-ins for recreational play (40-50+ buy-ins for serious full-time grinders). For a solid 5 BB/100 winner with typical 80 BB/100 standard deviation, theoretical Risk of Ruin drops from ${ROR_20BI} at 20 buy-ins down to ${ROR_30BI} at 30 buy-ins!`,
-          'Multi-Table Tournament (MTT) Educational Convention: 50 to 100 buy-ins (even 150+ for huge-field MTTs!), because tournaments pay only the top ~15% and long stretches without a big final-table score are mathematically normal.',
+          'Multi-Table Tournament (MTT) Educational Convention: 50 to 100 buy-ins (even 150+ for huge-field MTTs!), because tournaments pay only the top about 15% and long stretches without a big final-table score are mathematically normal.',
           'Shot-Taking & Moving Down Rule: Take a disciplined "shot" at the next stake only when above your cushion, and ALWAYS move back down cleanly if a downswing trims your cushion below threshold - zero ego!',
         ],
         mathBox: {
@@ -776,7 +776,7 @@ export const PHASE_5_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Why do standard educational bankroll conventions recommend MORE buy-ins for Multi-Table Tournaments (50-100 buy-ins) than for Cash Games (20-30 buy-ins)?',
       options: [
-        'MTTs carry much higher variance because ~85% of entries finish out of the money and big profits cluster in rare deep runs',
+        'MTTs carry much higher variance because about 85% of entries finish out of the money and big profits cluster in rare deep runs',
         'Because MTT hands use fewer cards than cash games',
         'Because cash games have zero variance',
         'Because MTTs forbid folding preflop',
@@ -801,9 +801,9 @@ export const PHASE_5_LESSONS = Object.freeze({
           'Look at the exact normal-distribution numbers from `pokerMath.js` for a SOLID winning player averaging +5 BB/100 hands (standard deviation 80 BB/100):',
         ],
         bullets: [
-          `Over 10,000 Hands (~330 Hours Of Live Poker!): Your expected win is +${num(SAMPLE_10K.mean, 0)}BB (+5 buy-ins), YET your 95% confidence band stretches all the way from ${num(SAMPLE_10K.low, 0)}BB to +${num(SAMPLE_10K.high, 0)}BB - and a TRUE WINNING PLAYER still finishes BEHIND ${BEHIND_10K_PCT} of the time!`,
+          `Over 10,000 Hands (about 330 Hours Of Live Poker!): Your expected win is +${num(SAMPLE_10K.mean, 0)}BB (+5 buy-ins), YET your 95% confidence band stretches all the way from ${num(SAMPLE_10K.low, 0)}BB to +${num(SAMPLE_10K.high, 0)}BB - and a TRUE WINNING PLAYER still finishes BEHIND ${BEHIND_10K_PCT} of the time!`,
           `Over 100,000 Hands: Your expected win grows to +${num(SAMPLE_100K.mean, 0)}BB (+50 buy-ins), and your chance of finishing behind shrinks all the way down to just ${BEHIND_100K_PCT}!`,
-          'Individual All-Ins Lose Often Too: Pocket Aces vs. Pocket Kings loses ~18% of the time. Top Pair vs. Flush Draw loses ~35% of the time. AK vs. QQ loses ~57% of the time. Losing a hand says NOTHING about whether your play was right!',
+          'Individual All-Ins Lose Often Too: Pocket Aces vs. Pocket Kings loses about 18% of the time. Top Pair vs. Flush Draw loses about 35% of the time. AK vs. QQ loses about 57% of the time. Losing a hand says NOTHING about whether your play was right!',
         ],
         mathBox: {
           formula: 'Sample Outcome For A +5 BB/100 Winner (SD = 80 BB/100)',
@@ -1047,7 +1047,7 @@ export const PHASE_5_LESSONS = Object.freeze({
           'You do not need fancy solver heroics to crush home games, play-credit Club Arena lobbies, or entry-level live rooms. Running rock-solid ABC fundamentals without major leaks puts you immediately ahead of 85%+ of recreational pools:',
         ],
         bullets: [
-          '1. Preflop Discipline: Fold ~75% overall. NEVER open-limp (RFI or Fold). Open ~15% UTG → ~22% HJ → ~28% CO → ~42%+ BTN with one uniform size (2.5BB online / 3BB+1BB per limper live).',
+          '1. Preflop Discipline: Fold about 75% overall. NEVER open-limp (RFI or Fold). Open about 15% UTG → about 22% HJ → about 28% CO → about 42%+ BTN with one uniform size (2.5BB online / 3BB+1BB per limper live).',
           '2. Facing Raises: Respect the Gap Concept. 3-Bet or Fold from the Small Blind. Defend Big Blind wider with the 1BB discount; Squeeze over opener + flat-callers.',
           '3. Instant Flop Scan (3 Seconds): Effective SPR (Low <4 / Med 4-8 / High >10) → Board Texture (Dry vs. Wet) → Your Hand Bucket (1 Monster / 2 Strong Pair / 3 Medium Value / 4 Draw or Air).',
           '4. Flop Action Rule: Dry High Boards IP = Small High-Frequency C-Bet (25%-33%). Wet Connected Boards = Selective Large C-Bet (66%-75%) with strong value + 8+ out semi-bluffs. Multiway (3+ players) = Honest Value Only!',
@@ -1060,14 +1060,14 @@ export const PHASE_5_LESSONS = Object.freeze({
         ],
         bullets: [
           `5. Quick Math Guardrail: Rule of 4 & 2 for draws; Pot Odds Cheat Numbers (${CAP_THIRD_POT_REQ} for 1/3 pot, ${CAP_HALF_POT_REQ} for 1/2 pot, ${CAP_TWO_THIRDS_REQ} for 2/3 pot, ${CAP_FULL_POT_REQ} for full pot); 15:1 Set-Mining Rule.`,
-          '6. Value vs. Pot Control: Fast-play Bucket 1 monsters across 3 streets; Pot-control Bucket 3 medium pairs via Bet-Check-Bet or Check-Call; Thin-value bet safe rivers (~40%-50% pot) and calmly bet-fold to raises.',
+          '6. Value vs. Pot Control: Fast-play Bucket 1 monsters across 3 streets; Pot-control Bucket 3 medium pairs via Bet-Check-Bet or Check-Call; Thin-value bet safe rivers (about 40%-50% pot) and calmly bet-fold to raises.',
           '7. Baluga Theorem & Exploits: Fold one pair to passive turn/river raises! Never bluff Calling Stations (value-bet huge); steal relentlessly from Nits; trap/call-down lighter against Maniacs.',
           '8. Mindset Guardrail: Process over results, zero revenge bluffs, hard 3-buy-in stop-loss, and honest play-credit practice in Smarter.Poker Club Arena.',
         ],
       },
     ],
     keyTakeaways: [
-      'Preflop: Tight ~24% TAG core, zero open-limping, consistent sizing, SB 3-bet-or-fold.',
+      'Preflop: Tight about 24% TAG core, zero open-limping, consistent sizing, SB 3-bet-or-fold.',
       'Flop: Check SPR + Texture + Bucket; Dry = 33% often, Wet = 66%-75% selective, Multiway = honest value.',
       'Turn/River: Fast-play monsters, pot-control medium pairs, respect low-stakes raises (Baluga), and adapt ruthlessly to player archetypes.',
     ],
@@ -1169,7 +1169,7 @@ export const PHASE_5_LESSONS = Object.freeze({
         ],
         bullets: [
           `Hand 1 (Dry-Board Range Advantage - 100BB 6-Max): You open A♠ J♦ from Hijack to 2.5BB; Big Blind calls (pot 5.5BB, SPR 17.7). Flop: K♦ 7♣ 2♠ (Dry Static!). You missed completely, yet you hold massive Range Advantage. Best Play: Fire a small 33% pot C-bet (1.8BB). It needs only ${CAP_THIRD_BLUFF_BE} folds to auto-profit, folds out BB’s huge missed range cleanly, and uses the exact same size as your AA/KK/AK!`,
-          `Hand 2 (Fast-Playing A Monster On A Wet Board - 100BB Cash): You call a Cutoff 2.5BB open on the Button with 8♥ 8♣ (15:1+ set-mining depth satisfied!). Flop: J♠ 9♠ 8♦ (Wet Dynamic!). You flopped Bottom Set (Bucket 1 Monster!). Cutoff C-bets 4BB into 6.5BB. Best Play: RAISE immediately to ~13BB! Never slow-play sets on J-9-8 two-tone - charge every overpair, Jx, straight draw, and spade flush draw to build a 100BB pot!`,
+          `Hand 2 (Fast-Playing A Monster On A Wet Board - 100BB Cash): You call a Cutoff 2.5BB open on the Button with 8♥ 8♣ (15:1+ set-mining depth satisfied!). Flop: J♠ 9♠ 8♦ (Wet Dynamic!). You flopped Bottom Set (Bucket 1 Monster!). Cutoff C-bets 4BB into 6.5BB. Best Play: RAISE immediately to about 13BB! Never slow-play sets on J-9-8 two-tone - charge every overpair, Jx, straight draw, and spade flush draw to build a 100BB pot!`,
           `Hand 3 (Direct Pot Odds On The Turn - 100BB Cash): You hold A♥ 5♥ on a K♥ 9♦ 4♥ 2♣ turn with a clean 9-out Nut Flush Draw (${CAP_FLUSH_TURN_TO_RIVER} exact river hit rate). Pot is 30BB and villain bets 10BB (1/3 pot → requires ${CAP_THIRD_POT_REQ} equity). Best Play: Easy CALL! Your ${CAP_FLUSH_TURN_TO_RIVER} direct equity is virtually break-even on the spot AND hitting the Ace-high flush carries great implied odds if villain holds KQ/AK. (Conversely, if villain had bet full pot 30BB requiring ${CAP_FULL_POT_REQ}, fold unless huge stack implied odds exist!)`,
         ],
         cards: ['Ah', '5h', 'Kh', '9d', '4h', '2c'],
@@ -1186,7 +1186,7 @@ export const PHASE_5_LESSONS = Object.freeze({
         ],
         bullets: [
           'Hand 4 (Pot Control With Medium Showdown Value): You open Q♠ T♠ on the Button, BB calls. Flop: Q♦ 8♣ 3♠. You C-bet 33% pot (Bucket 2/3), BB calls. Turn: 4♥ (brick), BB checks. With Top Pair Medium-Weak Kicker in a high-SPR single-raised pot, Best Play: CHECK BACK the turn! You keep the pot medium, dodge check-raises, induce river bluffs from 97/J9/JT, and set up an easy river decision.',
-          'Hand 5 (Thin River Value + Bet-Fold): Continuing Hand 4 after your turn check-back, the river lands the 2♦ (total brick - all straight draws missed!) and BB checks again. Best Play: Make a THIN VALUE BET of ~45%-50% pot! Worse Queens (Q9, Q7), Eights (A8, K8, 98), and 55-77 call happily - and if a passive BB suddenly check-raises the river, snap-fold calmly (Bet-Fold!).',
+          'Hand 5 (Thin River Value + Bet-Fold): Continuing Hand 4 after your turn check-back, the river lands the 2♦ (total brick - all straight draws missed!) and BB checks again. Best Play: Make a THIN VALUE BET of about 45%-50% pot! Worse Queens (Q9, Q7), Eights (A8, K8, 98), and 55-77 call happily - and if a passive BB suddenly check-raises the river, snap-fold calmly (Bet-Fold!).',
         ],
         cards: ['Qs', 'Ts', 'Qd', '8c', '3s', '4h', '2d'],
       },

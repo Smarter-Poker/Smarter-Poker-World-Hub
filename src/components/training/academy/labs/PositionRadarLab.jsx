@@ -354,7 +354,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
 
     return (
         <section className="pr-lab" aria-label="Rotating Dealer Button Position Radar">
-            <style>{`
+            <style dangerouslySetInnerHTML={{ __html: `
                 .pr-lab {
                     box-sizing: border-box;
                     width: 100%;
@@ -585,7 +585,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     line-height: 1.2;
                 }
                 .pr-chip-d {
-                    background: #FACC15;
+                    background: #38BDF8;
                     color: #0B1220;
                 }
                 .pr-chip-sb {
@@ -593,7 +593,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     color: #07101D;
                 }
                 .pr-chip-bb {
-                    background: #FB923C;
+                    background: #60A5FA;
                     color: #0B1220;
                 }
                 .pr-feedback {
@@ -622,7 +622,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 6px;
                 }
-            `}</style>
+            ` }} />
 
             <div className="pr-header">
                 <div className="pr-title-row">
@@ -639,11 +639,11 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                     <span className="pr-stat-pill">
-                        <Trophy size={14} color="#FACC15" />
+                        <Trophy size={14} color="#38BDF8" />
                         {score}/{answered} ({accuracy}%)
                     </span>
                     <span className="pr-stat-pill">
-                        <Flame size={14} color="#FB923C" />
+                        <Flame size={14} color="#60A5FA" />
                         {streak}
                     </span>
                     <button

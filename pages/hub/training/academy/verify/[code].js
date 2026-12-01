@@ -82,15 +82,15 @@ export default function VerifyAcademyCertificatePage() {
             <div
               style={{
                 padding: 20,
-                borderRadius: 14,
-                background: 'rgba(251, 146, 60, 0.12)',
-                border: '1px solid rgba(251, 146, 60, 0.35)',
+                borderRadius: 8,
+                background: 'rgba(59, 130, 246, 0.12)',
+                border: '1px solid rgba(59, 130, 246, 0.35)',
                 display: 'flex',
                 gap: 12,
                 alignItems: 'flex-start',
               }}
             >
-              <AlertTriangle size={20} color="#FB923C" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+              <AlertTriangle size={20} color="#60A5FA" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
               <div>
                 <strong style={{ display: 'block', marginBottom: 4 }}>Certificate Not Found</strong>
                 <span style={{ fontSize: 13.5, color: '#CBD5E1' }}>{error}</span>

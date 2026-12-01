@@ -63,9 +63,9 @@ export default function AcademyHubBanner({ authUser }) {
       style={{
         margin: '0 0 24px',
         padding: '20px 22px',
-        borderRadius: 16,
+        borderRadius: 8,
         background:
-          'linear-gradient(135deg, rgba(0, 212, 255, 0.14) 0%, rgba(17, 26, 46, 0.96) 52%, rgba(192, 132, 252, 0.12) 100%)',
+          'linear-gradient(135deg, rgba(0, 212, 255, 0.14) 0%, rgba(17, 26, 46, 0.96) 52%, rgba(96, 165, 250, 0.12) 100%)',
         border: '1px solid rgba(0, 212, 255, 0.32)',
         boxShadow: '0 10px 30px rgba(0, 0, 0, 0.28)',
       }}
@@ -85,7 +85,7 @@ export default function AcademyHubBanner({ authUser }) {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
@@ -139,13 +139,13 @@ export default function AcademyHubBanner({ authUser }) {
               <BookOpen size={13} color="#00D4FF" aria-hidden="true" /> 100 Micro-Lessons
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Sparkles size={13} color="#FACC15" aria-hidden="true" /> 8 Interactive Labs + Felt Table
+              <Sparkles size={13} color="#38BDF8" aria-hidden="true" /> 8 Interactive Labs + Felt Table
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <ShieldCheck size={13} color="#4ADE80" aria-hidden="true" /> Up To 300 Diamonds In Milestones
             </span>
             {streakDays > 0 && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#FB923C', fontWeight: 700 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#60A5FA', fontWeight: 700 }}>
                 <Flame size={13} aria-hidden="true" /> {streakDays}-Day Streak
               </span>
             )}
@@ -173,7 +173,7 @@ export default function AcademyHubBanner({ authUser }) {
                 aria-valuemax={100}
                 style={{
                   height: 7,
-                  borderRadius: 999,
+                  borderRadius: 6,
                   background: 'rgba(148, 163, 184, 0.2)',
                   overflow: 'hidden',
                 }}
@@ -183,7 +183,7 @@ export default function AcademyHubBanner({ authUser }) {
                     width: `${pct}%`,
                     height: '100%',
                     background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
-                    borderRadius: 999,
+                    borderRadius: 6,
                   }}
                 />
               </div>
@@ -200,7 +200,7 @@ export default function AcademyHubBanner({ authUser }) {
               gap: 8,
               minHeight: 46,
               padding: '0 20px',
-              borderRadius: 12,
+              borderRadius: 8,
               background: '#00D4FF',
               color: '#06101F',
               fontWeight: 800,
@@ -221,7 +221,7 @@ export default function AcademyHubBanner({ authUser }) {
               gap: 6,
               minHeight: 46,
               padding: '0 16px',
-              borderRadius: 12,
+              borderRadius: 8,
               background: 'rgba(255, 255, 255, 0.06)',
               border: '1px solid rgba(148, 163, 184, 0.3)',
               color: '#E2E8F0',

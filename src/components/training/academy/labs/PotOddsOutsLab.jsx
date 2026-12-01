@@ -220,7 +220,7 @@ const SCENARIOS = [
     bet: 90,
     situation: 'With only the river left, villain fires a chunky $90 bet into $100.',
     decisionTip:
-      'A flush draw on the TURN only has ~19.6% equity (Rule of 2 = 18%), not 36%! Against a near-pot bet requiring 32%+, calling is a costly leak.',
+      'A flush draw on the TURN only has about 19.6% equity (Rule of 2 = 18%), not 36%! Against a near-pot bet requiring 32%+, calling is a costly leak.',
   },
   {
     id: 'flush-gutshot-turn',
@@ -270,7 +270,7 @@ const SCENARIOS = [
     bet: 25,
     situation: 'A short-stacked opponent shoves their final $25 all-in into a $110 pot on the turn.',
     decisionTip:
-      'Calling $25 to win $135 gives you incredible pot odds (requiring only ~15.6% equity). Your 9-out flush draw beats the price effortlessly!',
+      'Calling $25 to win $135 gives you incredible pot odds (requiring only about 15.6% equity). Your 9-out flush draw beats the price effortlessly!',
   },
 ];
 
@@ -387,7 +387,7 @@ export default function PotOddsOutsLab({ onComplete }) {
 
   return (
     <div className="sp-po-root">
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .sp-po-root {
           width: 100%;
           max-width: 920px;
@@ -457,7 +457,7 @@ export default function PotOddsOutsLab({ onComplete }) {
           grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 10px;
         }
-        @media (max-width: 520px) {
+        @media (max-width: 600px) {
           .sp-po-outs-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
@@ -513,7 +513,7 @@ export default function PotOddsOutsLab({ onComplete }) {
           height: 28px;
           cursor: pointer;
         }
-      `}</style>
+      ` }} />
 
       <div className="sp-po-card">
         {/* Header */}
@@ -532,7 +532,7 @@ export default function PotOddsOutsLab({ onComplete }) {
               <Calculator size={18} color="#00D4FF" />
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
@@ -550,7 +550,7 @@ export default function PotOddsOutsLab({ onComplete }) {
             <span
               style={{
                 padding: '6px 12px',
-                borderRadius: 999,
+                borderRadius: 6,
                 fontSize: 12,
                 fontWeight: 700,
                 background: completionFired
@@ -614,12 +614,12 @@ export default function PotOddsOutsLab({ onComplete }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 800,
                     padding: '4px 9px',
                     borderRadius: 6,
-                    background: math.isFlop ? 'rgba(0, 212, 255, 0.14)' : 'rgba(250, 204, 21, 0.14)',
-                    color: math.isFlop ? '#00D4FF' : '#FACC15',
+                    background: math.isFlop ? 'rgba(0, 212, 255, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+                    color: math.isFlop ? '#00D4FF' : '#38BDF8',
                     textTransform: 'uppercase',
                   }}
                 >
@@ -635,10 +635,10 @@ export default function PotOddsOutsLab({ onComplete }) {
                   <span
                     key={s}
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 800,
                       padding: '3px 8px',
-                      borderRadius: 999,
+                      borderRadius: 6,
                       background:
                         step === s
                           ? '#00D4FF'
@@ -659,7 +659,7 @@ export default function PotOddsOutsLab({ onComplete }) {
               <div style={{ textAlign: 'center' }}>
                 <div
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 800,
                     color: '#00D4FF',
                     textTransform: 'uppercase',
@@ -678,7 +678,7 @@ export default function PotOddsOutsLab({ onComplete }) {
               <div style={{ textAlign: 'center' }}>
                 <div
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 800,
                     color: '#cbd5e1',
                     textTransform: 'uppercase',
@@ -701,7 +701,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                 style={{
                   background: 'var(--sp-surface-2, #1c1c2e)',
                   border: '1px solid var(--sp-border, #2f2f44)',
-                  borderRadius: 14,
+                  borderRadius: 8,
                   padding: 16,
                 }}
               >
@@ -755,11 +755,11 @@ export default function PotOddsOutsLab({ onComplete }) {
                       background:
                         outsPicked === scenario.cleanOuts
                           ? 'rgba(74, 222, 128, 0.1)'
-                          : 'rgba(251, 146, 60, 0.1)',
+                          : 'rgba(59, 130, 246, 0.1)',
                       border: `1px solid ${
                         outsPicked === scenario.cleanOuts
                           ? 'rgba(74, 222, 128, 0.4)'
-                          : 'rgba(251, 146, 60, 0.45)'
+                          : 'rgba(59, 130, 246, 0.45)'
                       }`,
                     }}
                   >
@@ -786,7 +786,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                 style={{
                   background: 'var(--sp-surface-2, #1c1c2e)',
                   border: '1px solid var(--sp-border, #2f2f44)',
-                  borderRadius: 14,
+                  borderRadius: 8,
                   padding: 16,
                 }}
               >
@@ -802,15 +802,15 @@ export default function PotOddsOutsLab({ onComplete }) {
                   <div
                     style={{
                       padding: 14,
-                      borderRadius: 12,
-                      background: 'rgba(250, 204, 21, 0.08)',
-                      border: '1px solid rgba(250, 204, 21, 0.35)',
+                      borderRadius: 8,
+                      background: 'rgba(56, 189, 248, 0.08)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
                     }}
                   >
-                    <div style={{ fontSize: 11, fontWeight: 800, color: '#FACC15', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
                       {math.isFlop ? 'Rule of 4 (Table Shortcut)' : 'Rule of 2 (Table Shortcut)'}
                     </div>
-                    <div style={{ fontSize: 28, fontWeight: 900, color: '#FACC15', margin: '4px 0' }}>
+                    <div style={{ fontSize: 28, fontWeight: 900, color: '#38BDF8', margin: '4px 0' }}>
                       {pct(math.approxEq)}
                     </div>
                     <div style={{ fontSize: 12, color: '#cbd5e1' }}>
@@ -821,12 +821,12 @@ export default function PotOddsOutsLab({ onComplete }) {
                   <div
                     style={{
                       padding: 14,
-                      borderRadius: 12,
+                      borderRadius: 8,
                       background: 'rgba(0, 212, 255, 0.08)',
                       border: '1px solid rgba(0, 212, 255, 0.4)',
                     }}
                   >
-                    <div style={{ fontSize: 11, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
                       Exact Probability ({math.isFlop ? 'By River' : 'On River'})
                     </div>
                     <div style={{ fontSize: 28, fontWeight: 900, color: '#00D4FF', margin: '4px 0' }}>
@@ -853,7 +853,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                 style={{
                   background: 'var(--sp-surface-2, #1c1c2e)',
                   border: '1px solid var(--sp-border, #2f2f44)',
-                  borderRadius: 14,
+                  borderRadius: 8,
                   padding: 16,
                 }}
               >
@@ -872,19 +872,19 @@ export default function PotOddsOutsLab({ onComplete }) {
                   }}
                 >
                   <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
-                    <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase' }}>Pot Before Bet</div>
+                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Pot Before Bet</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc' }}>${scenario.pot}</div>
                   </div>
                   <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
-                    <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase' }}>Cost To Call</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#FB923C' }}>${scenario.bet}</div>
+                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Cost To Call</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#60A5FA' }}>${scenario.bet}</div>
                   </div>
                   <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
-                    <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase' }}>Break-Even Needed</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#FACC15' }}>{pct(math.reqEq)}</div>
+                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Break-Even Needed</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#38BDF8' }}>{pct(math.reqEq)}</div>
                   </div>
                   <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
-                    <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase' }}>Your Draw Equity</div>
+                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Your Draw Equity</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#00D4FF' }}>{pct(math.exactEq)}</div>
                   </div>
                 </div>
@@ -944,7 +944,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                     style={{
                       marginTop: 14,
                       padding: 14,
-                      borderRadius: 12,
+                      borderRadius: 8,
                       background:
                         actionPicked === math.correctAction
                           ? 'rgba(74, 222, 128, 0.1)'
@@ -970,7 +970,7 @@ export default function PotOddsOutsLab({ onComplete }) {
 
                     <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 6 }}>
                       Price Of Call: ${scenario.bet} / (${scenario.pot + scenario.bet} + ${scenario.bet}) ={' '}
-                      <strong style={{ color: '#FACC15' }}>{pct(math.callPrice)}</strong> ({math.ratio.toFixed(1)} : 1 Pot Odds) vs{' '}
+                      <strong style={{ color: '#38BDF8' }}>{pct(math.callPrice)}</strong> ({math.ratio.toFixed(1)} : 1 Pot Odds) vs{' '}
                       <strong style={{ color: '#00D4FF' }}>{pct(math.exactEq)}</strong> Draw Equity.
                     </div>
                     <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#e2e8f0' }}>
@@ -993,7 +993,7 @@ export default function PotOddsOutsLab({ onComplete }) {
           <div
             style={{
               padding: 24,
-              borderRadius: 16,
+              borderRadius: 8,
               background: 'var(--sp-surface-2, #1c1c2e)',
               border: '1px solid rgba(74, 222, 128, 0.45)',
               textAlign: 'center',
@@ -1054,9 +1054,9 @@ export default function PotOddsOutsLab({ onComplete }) {
                 className="sp-po-choice-btn"
                 onClick={() => setSbStreet('turn')}
                 style={{
-                  borderColor: sbStreet === 'turn' ? '#FACC15' : 'var(--sp-border, #2f2f44)',
-                  background: sbStreet === 'turn' ? 'rgba(250, 204, 21, 0.14)' : 'var(--sp-surface-2, #1c1c2e)',
-                  color: sbStreet === 'turn' ? '#FACC15' : '#94a3b8',
+                  borderColor: sbStreet === 'turn' ? '#38BDF8' : 'var(--sp-border, #2f2f44)',
+                  background: sbStreet === 'turn' ? 'rgba(56, 189, 248, 0.14)' : 'var(--sp-surface-2, #1c1c2e)',
+                  color: sbStreet === 'turn' ? '#38BDF8' : '#94a3b8',
                   fontSize: 13,
                 }}
               >
@@ -1069,7 +1069,7 @@ export default function PotOddsOutsLab({ onComplete }) {
               style={{
                 background: 'var(--sp-surface-2, #1c1c2e)',
                 border: '1px solid var(--sp-border, #2f2f44)',
-                borderRadius: 14,
+                borderRadius: 8,
                 padding: 16,
                 display: 'flex',
                 flexDirection: 'column',
@@ -1100,7 +1100,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                   <label htmlFor="sp-po-bet" style={{ fontWeight: 700, color: '#cbd5e1' }}>
                     Villain Bet Size ({Math.round((sbBet / sbPot) * 100)}% Pot)
                   </label>
-                  <strong style={{ color: '#FB923C' }}>${sbBet}</strong>
+                  <strong style={{ color: '#60A5FA' }}>${sbBet}</strong>
                 </div>
                 <input
                   id="sp-po-bet"
@@ -1150,7 +1150,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                         border: `1px solid ${sbOuts === preset.v ? '#00D4FF' : '#2f2f44'}`,
                         background: sbOuts === preset.v ? 'rgba(0, 212, 255, 0.16)' : '#131321',
                         color: sbOuts === preset.v ? '#00D4FF' : '#94a3b8',
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 700,
                         cursor: 'pointer',
                       }}
@@ -1166,7 +1166,7 @@ export default function PotOddsOutsLab({ onComplete }) {
             <div
               style={{
                 padding: 16,
-                borderRadius: 14,
+                borderRadius: 8,
                 background: sandboxMath.isProfitable
                   ? 'rgba(74, 222, 128, 0.12)'
                   : 'rgba(248, 113, 113, 0.12)',
@@ -1202,7 +1202,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                     fontSize: 12,
                     fontWeight: 800,
                     padding: '4px 10px',
-                    borderRadius: 999,
+                    borderRadius: 6,
                     background: 'rgba(10, 10, 10, 0.6)',
                     color: sandboxMath.isProfitable ? '#4ADE80' : '#F87171',
                   }}
@@ -1217,14 +1217,14 @@ export default function PotOddsOutsLab({ onComplete }) {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
                     <span style={{ color: '#cbd5e1', fontWeight: 700 }}>Break-Even Equity Required</span>
-                    <strong style={{ color: '#FACC15' }}>{pct(sandboxMath.reqEq)}</strong>
+                    <strong style={{ color: '#38BDF8' }}>{pct(sandboxMath.reqEq)}</strong>
                   </div>
-                  <div style={{ height: 8, borderRadius: 999, background: 'rgba(10,10,10,0.65)', overflow: 'hidden' }}>
+                  <div style={{ height: 8, borderRadius: 6, background: 'rgba(10,10,10,0.65)', overflow: 'hidden' }}>
                     <div
                       style={{
                         height: '100%',
                         width: `${Math.min(100, sandboxMath.reqEq * 100)}%`,
-                        background: '#FACC15',
+                        background: '#38BDF8',
                         transition: 'width 0.15s ease',
                       }}
                     />
@@ -1238,7 +1238,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                       {pct(sandboxMath.exactEq)}
                     </strong>
                   </div>
-                  <div style={{ height: 8, borderRadius: 999, background: 'rgba(10,10,10,0.65)', overflow: 'hidden' }}>
+                  <div style={{ height: 8, borderRadius: 6, background: 'rgba(10,10,10,0.65)', overflow: 'hidden' }}>
                     <div
                       style={{
                         height: '100%',
@@ -1268,7 +1268,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                 </div>
                 <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.5)' }}>
                   <div style={{ color: '#94a3b8' }}>Price Of Call</div>
-                  <div style={{ fontWeight: 800, fontSize: 15, color: '#FACC15' }}>
+                  <div style={{ fontWeight: 800, fontSize: 15, color: '#38BDF8' }}>
                     {pct(sandboxMath.callPrice)}
                   </div>
                 </div>

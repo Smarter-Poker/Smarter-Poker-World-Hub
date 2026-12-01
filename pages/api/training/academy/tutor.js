@@ -55,7 +55,7 @@ function buildBeginnerAnswer({ question, lessonId, phaseNumber }) {
     return {
       reply:
         `Keep poker math dead-simple with two steps:\n` +
-        `1. **Your Chance To Hit (Rule of 4 & 2):** Count cards that complete your hand ("outs"). Multiply by **4 on the flop** or **2 on the turn**. For a 9-out flush draw, 9×4 = ~36% by the river (exact: ${flushFlop}) and 9×2 = ~18% on the river (exact: ${flushTurn}).\n` +
+        `1. **Your Chance To Hit (Rule of 4 & 2):** Count cards that complete your hand ("outs"). Multiply by **4 on the flop** or **2 on the turn**. For a 9-out flush draw, 9×4 = about 36% by the river (exact: ${flushFlop}) and 9×2 = about 18% on the river (exact: ${flushTurn}).\n` +
         `2. **The Price To Call (Pot Odds):** Facing a **half-pot bet**, you need **${halfPotNeed}** equity to break even. Facing a **full-pot bet**, you need **${fullPotNeed}**.\n` +
         `If your chance to hit is higher than the price to call, calling makes chips long-term!`,
       phaseGuard: `Computed live via Smarter.Poker pokerMath.js at Phase ${phase} level.`,

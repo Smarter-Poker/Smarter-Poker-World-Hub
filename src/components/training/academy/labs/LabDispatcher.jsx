@@ -51,7 +51,7 @@ export default function LabDispatcher({
           maxWidth: 720,
           margin: '0 auto',
           padding: 20,
-          borderRadius: 16,
+          borderRadius: 8,
           background: 'var(--sp-surface-1, #131321)',
           border: '1px solid var(--sp-border, #2f2f44)',
           color: 'var(--sp-text-secondary, #cbd5e1)',

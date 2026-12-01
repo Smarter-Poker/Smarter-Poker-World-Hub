@@ -288,7 +288,7 @@ export const PHASE_2_LESSONS = Object.freeze({
           'Hero & Villain: Neutral hand-review shorthand - "Hero" is ALWAYS you, "Villain" is your opponent (nothing personal!).',
           'Muck: Both the pile of folded cards near the dealer AND the act of folding/surrendering your hand face-down at showdown.',
           'Rake: The small capped commission a cardroom collects from pots (or via timed seat charge) to cover dealers and operations.',
-          'VPIP (Voluntarily Put Chips In Pot): Percentage of hands a player voluntarily calls or raises preflop - TAG is ~18%-25%, Calling Station is often 45%+.',
+          'VPIP (Voluntarily Put Chips In Pot): Percentage of hands a player voluntarily calls or raises preflop - TAG is about 18%-25%, Calling Station is often 45%+.',
         ],
       },
     ],
@@ -1071,7 +1071,7 @@ export const PHASE_2_LESSONS = Object.freeze({
         heading: 'Tracking Mixed Pots Live & Coloring Up Smoothly',
         paragraphs: [
           'Unlike online tables where a digital banner prints "Pot: 48", live poker requires YOU to track the rough pot size street by street! Do NOT try to count the messy pile in the center - simply add each street as it closes:',
-          'Example: Preflop, Cutoff raises to 10, Button calls 10, Big Blind calls 10 → 3 × 10 + 1 (SB) = ~30 in the pot. On the Flop, Cutoff bets 15 and Button calls 15 → add 30 → Turn pot is ~60! Staying within ±10% is all you need for spot-on pot odds and bet sizing.',
+          'Example: Preflop, Cutoff raises to 10, Button calls 10, Big Blind calls 10 → 3 × 10 + 1 (SB) = about 30 in the pot. On the Flop, Cutoff bets 15 and Button calls 15 → add 30 → Turn pot is about 60! Staying within ±10% is all you need for spot-on pot odds and bet sizing.',
           'Finally, if you win several pots and end up with a mountain of fifty loose White (1) chips or sixty Red (5) chips, ask the dealer between hands: **"May I color up 100 in Reds for Greens?"** The dealer (or floor during tournament breaks) will cleanly exchange small chips for fewer large chips.',
         ],
         bullets: [
@@ -1097,9 +1097,9 @@ export const PHASE_2_LESSONS = Object.freeze({
     lingoSlugs: ['color-up', 'big-chips-in-front', 'cash-game', 'table-balancing'],
     quickCheck: {
       prompt: 'In a live 1/2 No-Limit Holdem cash game, three players see the flop for 10 chips each (pot ≈ 30). On the flop, Player A bets 20 and Player B calls 20; Player C folds. Roughly how big is the pot going to the Turn?',
-      options: ['~70 chips (30 + 20 + 20)', '~50 chips', '~110 chips'],
+      options: ['about 70 chips (30 + 20 + 20)', 'about 50 chips', 'about 110 chips'],
       answerIndex: 0,
-      feedback: 'Add each street cleanly: Preflop (~30) + Flop action (20 + 20 = 40) = ~70 chips going to the Turn.',
+      feedback: 'Add each street cleanly: Preflop (about 30) + Flop action (20 + 20 = 40) = about 70 chips going to the Turn.',
     },
   },
 

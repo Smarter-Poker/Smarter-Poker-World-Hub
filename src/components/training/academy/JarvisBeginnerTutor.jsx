@@ -88,7 +88,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
     <div
       style={{
         marginTop: 20,
-        borderRadius: 14,
+        borderRadius: 8,
         background: 'rgba(15, 23, 42, 0.85)',
         border: '1px solid rgba(0, 212, 255, 0.28)',
         overflow: 'hidden',
@@ -139,7 +139,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
                 style={{
                   minHeight: 38,
                   padding: '6px 12px',
-                  borderRadius: 999,
+                  borderRadius: 6,
                   border: '1px solid rgba(0, 212, 255, 0.3)',
                   background: 'rgba(0, 212, 255, 0.08)',
                   color: '#E0F2FE',
@@ -179,7 +179,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
                 >
                   {m.text}
                   {m.meta && (
-                    <div style={{ marginTop: 6, fontSize: 11, color: '#94A3B8' }}>{m.meta}</div>
+                    <div style={{ marginTop: 6, fontSize: 12, color: '#94A3B8' }}>{m.meta}</div>
                   )}
                 </div>
               ))}

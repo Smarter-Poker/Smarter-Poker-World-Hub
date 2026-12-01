@@ -107,7 +107,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
           width: 'min(680px, 100%)',
           maxHeight: '90vh',
           overflowY: 'auto',
-          borderRadius: 16,
+          borderRadius: 8,
           background: '#0B1220',
           border: '1px solid rgba(0, 212, 255, 0.32)',
           padding: 20,
@@ -163,7 +163,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                 key={q.id}
                 style={{
                   padding: 14,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   background: 'rgba(255,255,255,0.03)',
                   border: '1px solid rgba(148,163,184,0.16)',
                 }}
@@ -205,7 +205,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
               onClick={handleSubmit}
               style={{
                 minHeight: 48,
-                borderRadius: 12,
+                borderRadius: 8,
                 border: 'none',
                 background: allAnswered ? '#00D4FF' : 'rgba(148,163,184,0.2)',
                 color: allAnswered ? '#06101F' : '#94A3B8',
@@ -221,7 +221,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
 
         {result && (
           <div style={{ display: 'grid', gap: 14 }}>
-            <div style={{ padding: 16, borderRadius: 12, background: 'rgba(74, 222, 128, 0.12)', border: '1px solid rgba(74, 222, 128, 0.35)' }}>
+            <div style={{ padding: 16, borderRadius: 8, background: 'rgba(74, 222, 128, 0.12)', border: '1px solid rgba(74, 222, 128, 0.35)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4ADE80', fontWeight: 800, fontSize: 14 }}>
                 <CheckCircle2 size={18} aria-hidden="true" />
                 <span>
@@ -241,7 +241,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
               onClick={onClose}
               style={{
                 minHeight: 46,
-                borderRadius: 12,
+                borderRadius: 8,
                 border: 'none',
                 background: '#00D4FF',
                 color: '#06101F',

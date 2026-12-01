@@ -61,10 +61,10 @@ export const GOAL_TRACKS = Object.freeze([
 
 export const FIVE_PILLARS = Object.freeze([
   { id: 'rules', phaseId: 'phase-1', name: 'Rules & Mechanics', color: '#00D4FF' },
-  { id: 'etiquette', phaseId: 'phase-2', name: 'Lingo & Etiquette', color: '#FACC15' },
+  { id: 'etiquette', phaseId: 'phase-2', name: 'Lingo & Etiquette', color: '#38BDF8' },
   { id: 'preflop_math', phaseId: 'phase-3', name: 'Preflop & Math', color: '#4ADE80' },
-  { id: 'postflop', phaseId: 'phase-4', name: 'Postflop Tactics', color: '#FB923C' },
-  { id: 'winning_mindset', phaseId: 'phase-5', name: 'Exploits & Mindset', color: '#C084FC' },
+  { id: 'postflop', phaseId: 'phase-4', name: 'Postflop Tactics', color: '#60A5FA' },
+  { id: 'winning_mindset', phaseId: 'phase-5', name: 'Exploits & Mindset', color: '#60A5FA' },
 ]);
 
 export const ACADEMY_PHASES = Object.freeze([
@@ -171,7 +171,7 @@ export const ACADEMY_PHASES = Object.freeze([
     subtitle: 'Sound Like A Regular & Never Make A Rookie Rule Mistake',
     daysLabel: 'Days 6-10',
     dayRange: [6, 10],
-    color: '#FACC15',
+    color: '#38BDF8',
     badgeSlug: 'fluent-at-the-felt',
     badgeName: 'Fluent At The Felt',
     rewardActionKey: 'academy_phase_2_complete',
@@ -289,9 +289,9 @@ export const ACADEMY_PHASES = Object.freeze([
         lessons: [
           { id: 'lesson-3-1-1', day: 11, title: 'How To Read The 13x13 Poker Hand Grid (Pairs, Suited, Offsuit)' },
           { id: 'lesson-3-1-2', day: 11, title: 'The 5 Beginner Hand Tiers: From Pocket Aces To Auto-Folds' },
-          { id: 'lesson-3-1-3', day: 11, title: 'Suitedness & Connectivity: Why Suited Only Adds ~2.5% Raw Equity' },
+          { id: 'lesson-3-1-3', day: 11, title: 'Suitedness & Connectivity: Why Suited Only Adds about 2.5% Raw Equity' },
           { id: 'lesson-3-1-4', day: 11, title: 'Domination & Reverse Implied Odds: The A5o / K8o Beginner Trap' },
-          { id: 'lesson-3-1-5', day: 11, title: 'Patience Pays: Why Folding ~75% Preflop Instantly Prints Win-Rate' },
+          { id: 'lesson-3-1-5', day: 11, title: 'Patience Pays: Why Folding about 75% Preflop Instantly Prints Win-Rate' },
         ],
       },
       {
@@ -306,7 +306,7 @@ export const ACADEMY_PHASES = Object.freeze([
         gtoBridgeGames: ['cash-001', 'cash-006'],
         lessons: [
           { id: 'lesson-3-2-1', day: 12, title: 'Never Open-Limp: 3 Mathematical Reasons Raising First In Wins More' },
-          { id: 'lesson-3-2-2', day: 12, title: 'Early Position (UTG / UTG+1): The Disciplined ~15% Core' },
+          { id: 'lesson-3-2-2', day: 12, title: 'Early Position (UTG / UTG+1): The Disciplined about 15% Core' },
           { id: 'lesson-3-2-3', day: 12, title: 'Middle & Hijack Expansion: Adding Suited Broadways & Medium Pairs' },
           { id: 'lesson-3-2-4', day: 12, title: 'Cutoff & Button Power: Opening Wide With Positional Advantage' },
           { id: 'lesson-3-2-5', day: 12, title: 'Open Sizing (2.5BB Online / 3BB+1BB Per Limper Live) & Small Blind Play' },
@@ -359,7 +359,7 @@ export const ACADEMY_PHASES = Object.freeze([
     subtitle: 'Control The Flop, Turn & River With A Clear Street-By-Street Plan',
     daysLabel: 'Days 17-23',
     dayRange: [17, 23],
-    color: '#FB923C',
+    color: '#60A5FA',
     badgeSlug: 'postflop-tactician',
     badgeName: 'Postflop Tactician',
     rewardActionKey: 'academy_phase_4_complete',
@@ -453,7 +453,7 @@ export const ACADEMY_PHASES = Object.freeze([
     subtitle: 'Exploits, Tournaments, Bankroll Discipline, Mindset & Graduation',
     daysLabel: 'Days 24-30',
     dayRange: [24, 30],
-    color: '#C084FC',
+    color: '#60A5FA',
     badgeSlug: 'winning-tactician',
     badgeName: 'Winning Tactician',
     rewardActionKey: 'academy_phase_5_complete',

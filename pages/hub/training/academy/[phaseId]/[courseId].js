@@ -204,7 +204,7 @@ export default function AcademyCoursePlayerPage() {
                     minHeight: 44,
                     padding: '0 16px',
                     borderRadius: 10,
-                    background: '#FACC15',
+                    background: '#38BDF8',
                     color: '#06101F',
                     fontWeight: 800,
                     fontSize: 13,
@@ -225,12 +225,12 @@ export default function AcademyCoursePlayerPage() {
           <header
             style={{
               padding: '18px 20px',
-              borderRadius: 16,
+              borderRadius: 8,
               background: 'rgba(15, 23, 42, 0.85)',
               border: `1px solid ${phase.color}55`,
             }}
           >
-            <div style={{ fontSize: 11.5, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
               {phase.title} · Course {course.number} · Day {course.days.join('-')}
             </div>
             <h1 style={{ margin: '6px 0 10px', fontSize: 'clamp(21px, 3vw, 28px)', fontWeight: 900 }}>
@@ -282,8 +282,8 @@ export default function AcademyCoursePlayerPage() {
 
           {/* Phase Lock Gate */}
           {phaseLocked && (
-            <div style={{ padding: 24, borderRadius: 14, background: 'rgba(251, 146, 60, 0.1)', border: '1px solid rgba(251, 146, 60, 0.35)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#FDBA74', fontWeight: 800, fontSize: 15 }}>
+            <div style={{ padding: 24, borderRadius: 8, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.35)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#93C5FD', fontWeight: 800, fontSize: 15 }}>
                 <Lock size={18} aria-hidden="true" />
                 <span>Phase {phase.number} Is Currently Locked</span>
               </div>
@@ -320,7 +320,7 @@ export default function AcademyCoursePlayerPage() {
                 aria-label="Course lessons"
                 style={{
                   padding: 14,
-                  borderRadius: 14,
+                  borderRadius: 8,
                   background: 'rgba(15, 23, 42, 0.72)',
                   border: '1px solid rgba(148, 163, 184, 0.16)',
                   display: 'grid',
@@ -328,7 +328,7 @@ export default function AcademyCoursePlayerPage() {
                   maxWidth: 360,
                 }}
               >
-                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', padding: '0 4px' }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', padding: '0 4px' }}>
                   Course {course.number} Syllabus
                 </div>
                 {course.lessons.map((l, idx) => {
@@ -372,7 +372,7 @@ export default function AcademyCoursePlayerPage() {
                 {/* GTO Training Bridge */}
                 {gtoBridges.length > 0 && (
                   <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid rgba(148,163,184,0.16)', display: 'grid', gap: 6 }}>
-                    <div style={{ fontSize: 11, fontWeight: 800, color: '#C084FC', display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#60A5FA', display: 'flex', alignItems: 'center', gap: 5 }}>
                       <Sparkles size={13} aria-hidden="true" /> PRACTICE IN GTO TRAINING GAMES
                     </div>
                     {gtoBridges.map((g) => (
@@ -382,9 +382,9 @@ export default function AcademyCoursePlayerPage() {
                         style={{
                           padding: '8px 10px',
                           borderRadius: 8,
-                          background: 'rgba(192, 132, 252, 0.1)',
-                          border: '1px solid rgba(192, 132, 252, 0.28)',
-                          color: '#E9D5FF',
+                          background: 'rgba(96, 165, 250, 0.1)',
+                          border: '1px solid rgba(96, 165, 250, 0.28)',
+                          color: '#DBEAFE',
                           fontSize: 12.5,
                           fontWeight: 700,
                           textDecoration: 'none',
@@ -408,7 +408,7 @@ export default function AcademyCoursePlayerPage() {
                     />
                   </div>
                 ) : requiresLogin ? (
-                  <div style={{ padding: 24, borderRadius: 14, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
+                  <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
                     <h2 style={{ margin: '0 0 8px' }}>Sign In Free To Continue</h2>
                     <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
                       You&apos;Ve Previewed The Opening Lessons! Sign In Free To Unlock All 100 Lessons, 8 Interactive Labs,
@@ -419,7 +419,7 @@ export default function AcademyCoursePlayerPage() {
                       style={{
                         minHeight: 46,
                         padding: '0 20px',
-                        borderRadius: 12,
+                        borderRadius: 8,
                         background: '#00D4FF',
                         color: '#06101F',
                         fontWeight: 800,
@@ -440,7 +440,7 @@ export default function AcademyCoursePlayerPage() {
                       style={{
                         marginTop: 18,
                         padding: 16,
-                        borderRadius: 14,
+                        borderRadius: 8,
                         background: 'rgba(15, 23, 42, 0.88)',
                         border: '1px solid rgba(148, 163, 184, 0.2)',
                         display: 'flex',
@@ -462,7 +462,7 @@ export default function AcademyCoursePlayerPage() {
                           style={{
                             minHeight: 46,
                             padding: '0 18px',
-                            borderRadius: 12,
+                            borderRadius: 8,
                             border: 'none',
                             background: isCompleted ? '#4ADE80' : '#00D4FF',
                             color: '#06101F',
@@ -489,7 +489,7 @@ export default function AcademyCoursePlayerPage() {
                             style={{
                               minHeight: 46,
                               padding: '0 16px',
-                              borderRadius: 12,
+                              borderRadius: 8,
                               border: '1px solid rgba(148,163,184,0.3)',
                               background: 'rgba(255,255,255,0.05)',
                               color: '#F1F5F9',
@@ -511,7 +511,7 @@ export default function AcademyCoursePlayerPage() {
                             style={{
                               minHeight: 46,
                               padding: '0 16px',
-                              borderRadius: 12,
+                              borderRadius: 8,
                               border: '1px solid rgba(74, 222, 128, 0.45)',
                               background: 'rgba(74, 222, 128, 0.14)',
                               color: '#86EFAC',

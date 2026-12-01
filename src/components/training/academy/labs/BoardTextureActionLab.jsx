@@ -128,9 +128,9 @@ const TEXTURE_SPOTS = [
 
 const TEXTURE_CHOICES = [
   { id: 'dry', label: 'Dry / Static', color: '#00D4FF' },
-  { id: 'wet', label: 'Wet / Dynamic', color: '#FB923C' },
-  { id: 'paired', label: 'Paired', color: '#FACC15' },
-  { id: 'monotone', label: 'Monotone', color: '#A78BFA' },
+  { id: 'wet', label: 'Wet / Dynamic', color: '#60A5FA' },
+  { id: 'paired', label: 'Paired', color: '#38BDF8' },
+  { id: 'monotone', label: 'Monotone', color: '#22D3EE' },
 ];
 
 const ADVANTAGE_CHOICES = [
@@ -284,7 +284,7 @@ const CBET_SPOTS = [
 const CBET_CHOICES = [
   { id: 'small', label: 'Small C-Bet (33%)', sub: 'Range bet / thin value', color: '#00D4FF' },
   { id: 'large', label: 'Large C-Bet (70%)', sub: 'Protect value / semi-bluff', color: '#4ADE80' },
-  { id: 'check', label: 'Check Back (Pot Control)', sub: 'Protect medium showdown / multiway', color: '#FACC15' },
+  { id: 'check', label: 'Check Back (Pot Control)', sub: 'Protect medium showdown / multiway', color: '#38BDF8' },
   { id: 'fold', label: 'Disciplined Fold', sub: 'Beat or crushed equity', color: '#F87171' },
 ];
 
@@ -327,7 +327,7 @@ const EXPLOIT_SPOTS = [
   {
     id: 'exp-3',
     archetype: 'Nit',
-    accent: '#FACC15',
+    accent: '#38BDF8',
     tell: 'VPIP 11% · PFR 9% · Folds 75% to C-bets and only puts big money in with two pair+.',
     situation:
       'Tight Tina cold-calls your open on K-8-3 rainbow and then suddenly check-raises you huge on the turn (2s) when you hold K-Q.',
@@ -344,7 +344,7 @@ const EXPLOIT_SPOTS = [
   {
     id: 'exp-4',
     archetype: 'Nit',
-    accent: '#FACC15',
+    accent: '#38BDF8',
     tell: 'Folds blinds constantly and surrenders postflop whenever she misses top pair.',
     situation:
       'Action folds to you on the Button with 9-7 suited. Tight Tina is sitting in the Big Blind.',
@@ -514,7 +514,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
   return (
     <div className="sp-bt-root">
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .sp-bt-root {
           width: 100%;
           max-width: 920px;
@@ -546,7 +546,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
           border: 1px solid var(--sp-border, #2f2f44);
           margin-bottom: 16px;
         }
-        @media (max-width: 560px) {
+        @media (max-width: 600px) {
           .sp-bt-tabs {
             grid-template-columns: minmax(0, 1fr);
           }
@@ -576,7 +576,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 10px;
         }
-        @media (max-width: 560px) {
+        @media (max-width: 600px) {
           .sp-bt-grid-2 {
             grid-template-columns: minmax(0, 1fr);
           }
@@ -586,7 +586,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
           grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 8px;
         }
-        @media (max-width: 640px) {
+        @media (max-width: 600px) {
           .sp-bt-grid-4 {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
@@ -632,7 +632,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
           opacity: 0.45;
           cursor: not-allowed;
         }
-      `}</style>
+      ` }} />
 
       <div className="sp-bt-card">
         {/* Header */}
@@ -651,7 +651,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               <Layers size={18} color="#00D4FF" />
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
@@ -669,7 +669,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
           <span
             style={{
               padding: '6px 12px',
-              borderRadius: 999,
+              borderRadius: 6,
               fontSize: 12,
               fontWeight: 700,
               background: completionFired
@@ -748,7 +748,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             <div
               style={{
                 padding: '18px 12px',
-                borderRadius: 14,
+                borderRadius: 8,
                 background: 'radial-gradient(circle at top, rgba(0, 212, 255, 0.12), rgba(10, 10, 10, 0.86))',
                 border: '1px solid var(--sp-border-strong, #44446a)',
                 display: 'flex',
@@ -758,7 +758,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 marginBottom: 16,
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
                 Inspect This Flop Texture
               </div>
               <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -864,15 +864,15 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               <div
                 style={{
                   padding: 14,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   background:
                     texChoice === texSpot.correctTexture && advChoice === texSpot.correctAdvantage
                       ? 'rgba(74, 222, 128, 0.1)'
-                      : 'rgba(251, 146, 60, 0.1)',
+                      : 'rgba(59, 130, 246, 0.1)',
                   border: `1px solid ${
                     texChoice === texSpot.correctTexture && advChoice === texSpot.correctAdvantage
                       ? 'rgba(74, 222, 128, 0.45)'
-                      : 'rgba(251, 146, 60, 0.45)'
+                      : 'rgba(59, 130, 246, 0.45)'
                   }`,
                 }}
               >
@@ -880,7 +880,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   {texChoice === texSpot.correctTexture && advChoice === texSpot.correctAdvantage ? (
                     <CheckCircle2 size={18} color="#4ADE80" />
                   ) : (
-                    <AlertTriangle size={18} color="#FB923C" />
+                    <AlertTriangle size={18} color="#60A5FA" />
                   )}
                   <strong style={{ fontSize: 15, color: '#f8fafc' }}>
                     {texChoice === texSpot.correctTexture && advChoice === texSpot.correctAdvantage
@@ -915,7 +915,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             >
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 800,
                   padding: '4px 10px',
                   borderRadius: 6,
@@ -932,7 +932,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             <div
               style={{
                 padding: '16px 12px',
-                borderRadius: 14,
+                borderRadius: 8,
                 background: 'radial-gradient(circle at top, rgba(16, 185, 129, 0.12), rgba(10, 10, 10, 0.86))',
                 border: '1px solid var(--sp-border-strong, #44446a)',
                 display: 'flex',
@@ -944,7 +944,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               }}
             >
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#00D4FF', marginBottom: 6, textTransform: 'uppercase' }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 6, textTransform: 'uppercase' }}>
                   Your Hand
                 </div>
                 <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
@@ -955,7 +955,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               </div>
 
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#cbd5e1', marginBottom: 6, textTransform: 'uppercase' }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1', marginBottom: 6, textTransform: 'uppercase' }}>
                   Board
                 </div>
                 <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -1008,7 +1008,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 style={{
                   marginTop: 14,
                   padding: 14,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   background:
                     cbetChoice === cbetSpot.correct
                       ? 'rgba(74, 222, 128, 0.1)'
@@ -1049,7 +1049,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             <div
               style={{
                 padding: 16,
-                borderRadius: 14,
+                borderRadius: 8,
                 background: 'var(--sp-surface-2, #1c1c2e)',
                 border: `1px solid ${expSpot.accent}66`,
                 marginBottom: 14,
@@ -1150,7 +1150,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 style={{
                   marginTop: 14,
                   padding: 14,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   background:
                     expChoice === expSpot.correct
                       ? 'rgba(74, 222, 128, 0.1)'

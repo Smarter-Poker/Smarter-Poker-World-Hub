@@ -41,7 +41,7 @@ function CardRow({ codes = [], label }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {label && (
-        <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
           {label}
         </span>
       )}
@@ -71,13 +71,13 @@ export default function LessonCanvas({ lesson }) {
       <div
         style={{
           padding: '16px 18px',
-          borderRadius: 14,
+          borderRadius: 8,
           background: 'rgba(0, 212, 255, 0.08)',
           border: '1px solid rgba(0, 212, 255, 0.25)',
         }}
       >
-        <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#00D4FF', marginBottom: 6 }}>
-          Core Takeaway · ~{lesson.durationMin || 4} Min Read
+        <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#00D4FF', marginBottom: 6 }}>
+          Core Takeaway · About {lesson.durationMin || 4} Min Read
         </div>
         <h2 style={{ margin: '0 0 8px', fontSize: 'clamp(19px, 2.5vw, 24px)', fontWeight: 800, color: '#F8FAFC' }}>
           {lesson.headline}
@@ -91,7 +91,7 @@ export default function LessonCanvas({ lesson }) {
           key={idx}
           style={{
             padding: '18px 20px',
-            borderRadius: 14,
+            borderRadius: 8,
             background: 'rgba(15, 23, 42, 0.72)',
             border: '1px solid rgba(148, 163, 184, 0.16)',
             display: 'grid',
@@ -118,7 +118,7 @@ export default function LessonCanvas({ lesson }) {
             <div
               style={{
                 padding: 14,
-                borderRadius: 12,
+                borderRadius: 8,
                 background: 'rgba(6, 16, 31, 0.85)',
                 border: '1px solid rgba(0, 212, 255, 0.18)',
                 display: 'flex',
@@ -142,7 +142,7 @@ export default function LessonCanvas({ lesson }) {
             <div
               style={{
                 padding: 14,
-                borderRadius: 12,
+                borderRadius: 8,
                 background: 'rgba(6, 16, 31, 0.85)',
                 border: '1px solid rgba(148, 163, 184, 0.18)',
                 display: 'flex',
@@ -167,7 +167,7 @@ export default function LessonCanvas({ lesson }) {
             <div
               style={{
                 padding: 14,
-                borderRadius: 12,
+                borderRadius: 8,
                 background: 'rgba(6, 16, 31, 0.85)',
                 border: '1px solid rgba(74, 222, 128, 0.22)',
               }}
@@ -180,7 +180,7 @@ export default function LessonCanvas({ lesson }) {
                       key={seat}
                       style={{
                         padding: '6px 12px',
-                        borderRadius: 999,
+                        borderRadius: 6,
                         fontSize: 12,
                         fontWeight: 800,
                         background: isActive ? '#00D4FF' : 'rgba(255,255,255,0.06)',
@@ -203,7 +203,7 @@ export default function LessonCanvas({ lesson }) {
             <div
               style={{
                 padding: 14,
-                borderRadius: 12,
+                borderRadius: 8,
                 background: 'rgba(74, 222, 128, 0.08)',
                 border: '1px solid rgba(74, 222, 128, 0.28)',
                 display: 'grid',
@@ -225,8 +225,8 @@ export default function LessonCanvas({ lesson }) {
       {/* Myth-Buster + Beginner Trap + Pro Tip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
         {lesson.mythBuster && (
-          <div style={{ padding: 14, borderRadius: 12, background: 'rgba(192, 132, 252, 0.1)', border: '1px solid rgba(192, 132, 252, 0.3)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#C084FC', marginBottom: 6 }}>
+          <div style={{ padding: 14, borderRadius: 8, background: 'rgba(96, 165, 250, 0.1)', border: '1px solid rgba(96, 165, 250, 0.3)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#60A5FA', marginBottom: 6 }}>
               <Sparkles size={14} aria-hidden="true" /> MYTH-BUSTER
             </div>
             <div style={{ fontSize: 13, color: '#E2E8F0', marginBottom: 6 }}>
@@ -239,8 +239,8 @@ export default function LessonCanvas({ lesson }) {
         )}
 
         {lesson.beginnerTrap && (
-          <div style={{ padding: 14, borderRadius: 12, background: 'rgba(251, 146, 60, 0.1)', border: '1px solid rgba(251, 146, 60, 0.3)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#FB923C', marginBottom: 6 }}>
+          <div style={{ padding: 14, borderRadius: 8, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.3)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#60A5FA', marginBottom: 6 }}>
               <AlertTriangle size={14} aria-hidden="true" /> BEGINNER TRAP
             </div>
             <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{lesson.beginnerTrap}</div>
@@ -248,7 +248,7 @@ export default function LessonCanvas({ lesson }) {
         )}
 
         {lesson.proTip && (
-          <div style={{ padding: 14, borderRadius: 12, background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
+          <div style={{ padding: 14, borderRadius: 8, background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#4ADE80', marginBottom: 6 }}>
               <Lightbulb size={14} aria-hidden="true" /> WINNING HABIT
             </div>
@@ -259,7 +259,7 @@ export default function LessonCanvas({ lesson }) {
 
       {/* Key Takeaways */}
       {Array.isArray(lesson.keyTakeaways) && lesson.keyTakeaways.length > 0 && (
-        <div style={{ padding: 16, borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(148,163,184,0.16)' }}>
+        <div style={{ padding: 16, borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(148,163,184,0.16)' }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
             Lesson Summary
           </div>
@@ -273,8 +273,8 @@ export default function LessonCanvas({ lesson }) {
 
       {/* Interactive Lingo Chips */}
       {lingoItems.length > 0 && (
-        <div style={{ padding: 14, borderRadius: 12, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#FACC15', marginBottom: 8 }}>
+        <div style={{ padding: 14, borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#38BDF8', marginBottom: 8 }}>
             <BookOpen size={14} aria-hidden="true" /> TAP ANY LINGO WORD TO DECODE IT
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -288,10 +288,10 @@ export default function LessonCanvas({ lesson }) {
                   style={{
                     minHeight: 38,
                     padding: '6px 12px',
-                    borderRadius: 999,
-                    border: isSelected ? '1px solid #FACC15' : '1px solid rgba(250, 204, 21, 0.3)',
-                    background: isSelected ? 'rgba(250, 204, 21, 0.18)' : 'rgba(250, 204, 21, 0.06)',
-                    color: '#FEF08A',
+                    borderRadius: 6,
+                    border: isSelected ? '1px solid #38BDF8' : '1px solid rgba(56, 189, 248, 0.3)',
+                    background: isSelected ? 'rgba(56, 189, 248, 0.18)' : 'rgba(56, 189, 248, 0.06)',
+                    color: '#BAE6FD',
                     fontSize: 12.5,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -303,8 +303,8 @@ export default function LessonCanvas({ lesson }) {
             })}
           </div>
           {activeLingo && (
-            <div style={{ marginTop: 10, padding: 12, borderRadius: 10, background: '#060C18', border: '1px solid rgba(250, 204, 21, 0.25)', fontSize: 13, lineHeight: 1.55 }}>
-              <strong style={{ color: '#FACC15' }}>{activeLingo.term}</strong> ({activeLingo.category}):{' '}
+            <div style={{ marginTop: 10, padding: 12, borderRadius: 10, background: '#060C18', border: '1px solid rgba(56, 189, 248, 0.25)', fontSize: 13, lineHeight: 1.55 }}>
+              <strong style={{ color: '#38BDF8' }}>{activeLingo.term}</strong> ({activeLingo.category}):{' '}
               <span style={{ color: '#E2E8F0' }}>{activeLingo.shortDef}</span>
               {activeLingo.example && (
                 <div style={{ marginTop: 4, color: '#94A3B8' }}>
@@ -328,7 +328,7 @@ export default function LessonCanvas({ lesson }) {
 
       {/* Ungraded Quick Check */}
       {lesson.quickCheck && (
-        <div style={{ padding: 16, borderRadius: 14, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.24)' }}>
+        <div style={{ padding: 16, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.24)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 8 }}>
             <HelpCircle size={15} aria-hidden="true" /> QUICK SELF-CHECK (UNGRADED)
           </div>

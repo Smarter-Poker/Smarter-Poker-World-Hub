@@ -684,7 +684,7 @@ export const ACADEMY_LINGO = Object.freeze([
     slug: 'vpip',
     term: 'VPIP (Voluntarily Put Chips In Pot)',
     category: 'Player Types',
-    shortDef: 'The percentage of hands in which a player voluntarily calls or raises preflop (excluding forced blinds); ~18%-25% is typical TAG, while 45%+ is very loose.',
+    shortDef: 'The percentage of hands in which a player voluntarily calls or raises preflop (excluding forced blinds); about 18%-25% is typical TAG, while 45%+ is very loose.',
     example: '"A player running a 55% VPIP in Club Arena is entering way too many weak hands."',
     glossarySlug: 'vpip',
   },

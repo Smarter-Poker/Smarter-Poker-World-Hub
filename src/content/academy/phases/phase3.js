@@ -86,7 +86,7 @@ const SET_R2 = pct(ruleOfTwo(2));
 const COMBO_DRAW_BY_RIVER = pct(hitByRiver(15));
 const COMBO_DRAW_R4 = pct(ruleOfFour(15));
 
-const FLOP_SET_PROB = 1 - choose(48, 3) / choose(50, 3); // ~11.8%
+const FLOP_SET_PROB = 1 - choose(48, 3) / choose(50, 3); // about 11.8%
 const FLOP_SET_PCT = pct(FLOP_SET_PROB);
 const SET_MINE_IMPLIED_EXTRA = num(impliedOddsNeeded(3, 4.5, FLOP_SET_PROB), 1);
 
@@ -186,11 +186,11 @@ export const PHASE_3_LESSONS = Object.freeze({
           'Each tier has a distinct job: some hands build massive pots immediately, some thrive in position with multiway playability, and the bottom tier belongs straight in the muck.',
         ],
         bullets: [
-          'Tier 1 - Premium Monsters (~3% of hands): AA, KK, QQ, JJ, AKs, AKo. Raise from every seat and happily play big pots.',
-          'Tier 2 - Strong Broadways & High Pairs (~7%): TT, 99, AQs, AQo, AJs, KQs. Profitable opens everywhere; strong enough to call or 3-bet depending on seat.',
-          'Tier 3 - Solid Playables (~12%): 88-66, ATs, AJo, KJs, KQo, QJs, JTs. Great middle-to-late position opens and button value hands.',
-          'Tier 4 - Speculative & Late-Position Hands (~15%): 55-22, A9s-A2s, KTs, QTs, T9s, 98s, 87s, 76s. Shine on the Cutoff and Button or in deep-stack spots with strong implied odds.',
-          'Tier 5 - Trash & Auto-Folds (~63%): Offsuit rag Aces (A7o-A2o), disconnected junk (K5o, Q4o, J3o, 94o, 72o). Fold immediately unless you get a free Big Blind check.',
+          'Tier 1 - Premium Monsters (about 3% of hands): AA, KK, QQ, JJ, AKs, AKo. Raise from every seat and happily play big pots.',
+          'Tier 2 - Strong Broadways & High Pairs (about 7%): TT, 99, AQs, AQo, AJs, KQs. Profitable opens everywhere; strong enough to call or 3-bet depending on seat.',
+          'Tier 3 - Solid Playables (about 12%): 88-66, ATs, AJo, KJs, KQo, QJs, JTs. Great middle-to-late position opens and button value hands.',
+          'Tier 4 - Speculative & Late-Position Hands (about 15%): 55-22, A9s-A2s, KTs, QTs, T9s, 98s, 87s, 76s. Shine on the Cutoff and Button or in deep-stack spots with strong implied odds.',
+          'Tier 5 - Trash & Auto-Folds (about 63%): Offsuit rag Aces (A7o-A2o), disconnected junk (K5o, Q4o, J3o, 94o, 72o). Fold immediately unless you get a free Big Blind check.',
         ],
         cards: ['Ah', 'Ad', 'Ks', 'Qs'],
       },
@@ -209,7 +209,7 @@ export const PHASE_3_LESSONS = Object.freeze({
     ],
     keyTakeaways: [
       'Sort every starting hand into one of 5 tiers before looking at the chips.',
-      'Tier 1 (AA-JJ, AK) plays aggressively from every seat; Tier 5 (~63% of all hands) is an automatic fold.',
+      'Tier 1 (AA-JJ, AK) plays aggressively from every seat; Tier 5 (about 63% of all hands) is an automatic fold.',
       'Speculative hands (small pairs, suited connectors, suited wheel Aces) belong mostly in late position where you see how opponents act first.',
     ],
     mythBuster: {
@@ -232,7 +232,7 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-1-3': {
     id: 'lesson-3-1-3',
     phaseNumber: 3,
-    headline: 'Suitedness & Connectivity: Why Suited Only Adds ~2.5% Raw Equity',
+    headline: 'Suitedness & Connectivity: Why Suited Only Adds about 2.5% Raw Equity',
     summary:
       'Being suited helps a hand play smoother after the flop, but it adds far less raw all-in equity than beginners believe. Learn what suitedness and connectivity actually buy you.',
     durationMin: 5,
@@ -241,7 +241,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         heading: 'The Real Math Behind "They Were Suited!"',
         paragraphs: [
           'Every poker room hears the same justification after a bad call: "I had to call, they were suited!" In reality, turning an offsuit hand into a suited hand adds only about 2.5% to 3.5% raw hot-and-cold preflop equity - roughly the difference between winning 45% and 48% at showdown.',
-          'Why is the raw boost so modest? Because you flop a completed flush less than 1% of the time (about 0.84%), and even when you flop a four-card flush draw (~10.9% of flops), you still need to hit one of 9 unseen cards.',
+          'Why is the raw boost so modest? Because you flop a completed flush less than 1% of the time (about 0.84%), and even when you flop a four-card flush draw (about 10.9% of flops), you still need to hit one of 9 unseen cards.',
         ],
         bullets: [
           `Once you DO flop a flush draw (9 outs), your chance to complete it by the river is ${FLUSH_BY_RIVER} (${FLUSH_TURN} on the turn alone).`,
@@ -270,13 +270,13 @@ export const PHASE_3_LESSONS = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Suitedness adds only ~2.5%-3.5% raw preflop equity - never enough to rescue a garbage offsuit hand like Q3s or J4s.',
+      'Suitedness adds only about 2.5%-3.5% raw preflop equity - never enough to rescue a garbage offsuit hand like Q3s or J4s.',
       'Suitedness shines through postflop playability: flush draws, backdoor draws, and semi-bluffing opportunities.',
       'Suited Aces (A5s-A2s) and zero-gap suited connectors (JTs-76s) beat ragged suited hands because they make nut flushes and clean straights.',
     ],
     mythBuster: {
       myth: 'Any two suited cards (like K3s or 83s) are worth calling a raise because you can hit a flush.',
-      truth: 'You flop a flush under 1% of the time and a flush draw only ~11% of the time. Calling raises with disconnected suited rags bleeds chips whenever you flop a weak pair or miss.',
+      truth: 'You flop a flush under 1% of the time and a flush draw only about 11% of the time. Calling raises with disconnected suited rags bleeds chips whenever you flop a weak pair or miss.',
     },
     beginnerTrap:
       'Calling 3-bets out of position with hands like 65s or Q8s purely because they are suited, then check-folding 70%+ of flops.',
@@ -292,7 +292,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         'Zero - suits have no effect on equity',
       ],
       answerIndex: 0,
-      feedback: 'Being suited adds only ~2.5% to 3.5% raw preflop equity. Its bigger strategic benefit is postflop playability through flush draws and backdoor draws when paired with decent ranks or connectivity.',
+      feedback: 'Being suited adds only about 2.5% to 3.5% raw preflop equity. Its bigger strategic benefit is postflop playability through flush draws and backdoor draws when paired with decent ranks or connectivity.',
     },
   },
 
@@ -366,7 +366,7 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-1-5': {
     id: 'lesson-3-1-5',
     phaseNumber: 3,
-    headline: 'Patience Pays: Why Folding ~75% Preflop Instantly Prints Win-Rate',
+    headline: 'Patience Pays: Why Folding about 75% Preflop Instantly Prints Win-Rate',
     summary:
       'Most losing beginners play 45% to 65% of their hands out of boredom. Disciplined winning players fold roughly 75% of hands preflop and enter pots with a built-in equity edge.',
     durationMin: 5,
@@ -385,7 +385,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         tableHighlight: {
           seats: ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'],
           label: 'Healthy 6-Max TAG Baseline',
-          note: 'Fold ~74%-78% of hands preflop overall; enter ~22%-26% aggressively with clear seat discipline.',
+          note: 'Fold about 74%-78% of hands preflop overall; enter about 22%-26% aggressively with clear seat discipline.',
         },
       },
       {
@@ -402,7 +402,7 @@ export const PHASE_3_LESSONS = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Winning 6-max TAG players voluntarily enter roughly 22%-26% of hands (folding ~75% preflop); 9-max players enter ~17%-21%.',
+      'Winning 6-max TAG players voluntarily enter roughly 22%-26% of hands (folding about 75% preflop); 9-max players enter about 17%-21%.',
       'Folding a losing starting hand is a profitable, skill-based play - not passive weakness.',
       'Spend your folded hands profiling opponents so every pot you DO enter starts with both card advantage and read advantage.',
     ],
@@ -418,13 +418,13 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'What is a healthy overall VPIP (voluntary preflop play percentage) for a disciplined 6-max Tight-Aggressive player?',
       options: [
-        'Roughly 22% to 26% (folding ~75% of hands preflop)',
+        'Roughly 22% to 26% (folding about 75% of hands preflop)',
         'Roughly 55% to 65% to see lots of flops',
         'Roughly 5% - only pocket Aces and Kings',
         'Over 80% so opponents cannot read you',
       ],
       answerIndex: 0,
-      feedback: 'A disciplined 6-max TAG player enters roughly 22%-26% of pots voluntarily (and ~17%-21% at 9-max), folding around three-quarters of starting hands preflop to enter pots with an equity and positional edge.',
+      feedback: 'A disciplined 6-max TAG player enters roughly 22%-26% of pots voluntarily (and about 17%-21% at 9-max), folding around three-quarters of starting hands preflop to enter pots with an equity and positional edge.',
     },
   },
 
@@ -501,9 +501,9 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-2-2': {
     id: 'lesson-3-2-2',
     phaseNumber: 3,
-    headline: 'Early Position (UTG / UTG+1): The Disciplined ~15% Core',
+    headline: 'Early Position (UTG / UTG+1): The Disciplined about 15% Core',
     summary:
-      'Acting first preflop means facing the maximum number of unknown hands behind you and playing out of position postflop. Build a rock-solid ~15% UTG opening core.',
+      'Acting first preflop means facing the maximum number of unknown hands behind you and playing out of position postflop. Build a rock-solid about 15% UTG opening core.',
     durationMin: 5,
     sections: [
       {
@@ -513,31 +513,31 @@ export const PHASE_3_LESSONS = Object.freeze({
           'Even when someone just calls from the Cutoff or Button, you will play the flop, turn, and river Out of Position (OOP) - acting first with less information on every street.',
         ],
         bullets: [
-          '6-Max UTG RFI Core (~15%-17% of hands): Pairs 66+, Suited Broadways (AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs), Offsuit High Broadways (AKo, AQo, AJo, KQo), and top suited Aces/connectors (A5s, T9s).',
-          '9-Max UTG RFI Core (~11%-13%): Tighten further - drop 66, AJo, KTs, QTs, and T9s so your early opens stay bulletproof against eight players.',
+          '6-Max UTG RFI Core (about 15%-17% of hands): Pairs 66+, Suited Broadways (AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs), Offsuit High Broadways (AKo, AQo, AJo, KQo), and top suited Aces/connectors (A5s, T9s).',
+          '9-Max UTG RFI Core (about 11%-13%): Tighten further - drop 66, AJo, KTs, QTs, and T9s so your early opens stay bulletproof against eight players.',
           'Notice what is MISSING from UTG: A9o-A2o, KJo, KTo, QJo, JTo, and low offsuit trash. Every one of those folds cleanly from UTG.',
         ],
         cards: ['Ah', 'Js', 'Kd', 'Qd'],
         tableHighlight: {
           seats: ['UTG', 'UTG+1'],
-          label: 'Early Position RFI (~15% 6-Max / ~12% 9-Max)',
+          label: 'Early Position RFI (about 15% 6-Max / about 12% 9-Max)',
           note: 'High cards, strong pairs, and clean suited broadways only. Avoid dominated offsuit traps.',
         },
       },
       {
         heading: 'How A Tight UTG Range Makes Postflop Easy',
         paragraphs: [
-          'When you open a tight ~15% core from UTG, your range crushes high-card flops (A-high, K-high, Q-high). Opponents know you have AA, KK, QQ, AK, and AQ heavily weighted in your range, so they respect your continuation bets.',
+          'When you open a tight about 15% core from UTG, your range crushes high-card flops (A-high, K-high, Q-high). Opponents know you have AA, KK, QQ, AK, and AQ heavily weighted in your range, so they respect your continuation bets.',
           'You also dodge the dreaded reverse-implied-odds spots because your Aces and Kings come with big kickers.',
         ],
         bullets: [
-          'At 6-max, opening ~15% means roughly 200 of the 1,326 total starting combinations.',
+          'At 6-max, opening about 15% means roughly 200 of the 1,326 total starting combinations.',
           'If you face a 3-bet after opening UTG, a strong core means you have plenty of hands that can comfortably call or 4-bet without guessing.',
         ],
       },
     ],
     keyTakeaways: [
-      'Open roughly ~15% of hands from 6-max UTG (~12% at 9-max) because maximum players act behind you.',
+      'Open roughly about 15% of hands from 6-max UTG (about 12% at 9-max) because maximum players act behind you.',
       'Anchor your UTG core on 66+, suited broadways, AKo-AJo, and KQo.',
       'Folding KJo, QJo, and ATo from UTG prevents the most expensive out-of-position domination traps.',
     ],
@@ -554,7 +554,7 @@ export const PHASE_3_LESSONS = Object.freeze({
       prompt: 'At a standard 6-max table, action starts on you Under the Gun (UTG). Which hand is a clear FOLD from this seat?',
       options: ['A8o', 'KQs', '88', 'AJs'],
       answerIndex: 0,
-      feedback: 'A8o is a weak offsuit Ace with severe domination problems against 5 unseen hands behind you. KQs, 88, and AJs all sit comfortably inside a disciplined ~15% 6-max UTG opening range.',
+      feedback: 'A8o is a weak offsuit Ace with severe domination problems against 5 unseen hands behind you. KQs, 88, and AJs all sit comfortably inside a disciplined about 15% 6-max UTG opening range.',
     },
   },
 
@@ -563,14 +563,14 @@ export const PHASE_3_LESSONS = Object.freeze({
     phaseNumber: 3,
     headline: 'Middle & Hijack Expansion: Adding Suited Broadways & Medium Pairs',
     summary:
-      'Once early seats fold, fewer players remain behind you. Learn exactly which pocket pairs, suited Aces, and suited connectors unlock in Middle Position and the Hijack (~20%-24%).',
+      'Once early seats fold, fewer players remain behind you. Learn exactly which pocket pairs, suited Aces, and suited connectors unlock in Middle Position and the Hijack (about 20%-24%).',
     durationMin: 5,
     sections: [
       {
-        heading: 'Expanding Smoothly From ~15% To ~20%-24%',
+        heading: 'Expanding Smoothly From about 15% To about 20%-24%',
         paragraphs: [
           'At a 6-max table, the Hijack (HJ) is two seats to the right of the Button - only four players remain behind you. At a 9-max table, Middle Position (MP/LJ/HJ) means the early seats have already folded weak cards, lowering the odds of colliding with a monster.',
-          'Now you expand your opening core outward by one clean layer on the 13x13 matrix, moving from ~15% to ~20%-24% of starting hands.',
+          'Now you expand your opening core outward by one clean layer on the 13x13 matrix, moving from about 15% to about 20%-24% of starting hands.',
         ],
         bullets: [
           'Pairs Unlocked: Add 55 and 44 (and 33-22 at passive tables where 3-betting is rare).',
@@ -581,7 +581,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         cards: ['Ts', '9s', '5d', '5c'],
         tableHighlight: {
           seats: ['MP', 'HJ'],
-          label: 'Middle / Hijack RFI (~20%-24%)',
+          label: 'Middle / Hijack RFI (about 20%-24%)',
           note: 'Fewer players left to wake up with a monster - expand down the pair diagonal and suited right edge.',
         },
       },
@@ -592,13 +592,13 @@ export const PHASE_3_LESSONS = Object.freeze({
           'Because suited hands hold only 4 combos per cell and retain strong turn/river equity via flush draws, they perform far better than offsuit filler when called by the Cutoff, Button, or Big Blind.',
         ],
         bullets: [
-          'Watch the players on your left (CO and BTN): if they 3-bet aggressively, stay closer to ~19% from HJ.',
-          'If CO and BTN are passive folders, comfortably open the full ~24% Hijack range.',
+          'Watch the players on your left (CO and BTN): if they 3-bet aggressively, stay closer to about 19% from HJ.',
+          'If CO and BTN are passive folders, comfortably open the full about 24% Hijack range.',
         ],
       },
     ],
     keyTakeaways: [
-      'Hijack / Middle Position expands your RFI range to roughly ~20%-24% because fewer players act behind you.',
+      'Hijack / Middle Position expands your RFI range to roughly about 20%-24% because fewer players act behind you.',
       'Expand primarily along the pocket-pair diagonal (down to 44-55) and suited upper-right cells (A9s-A2s, K9s, 98s, 87s).',
       'Keep folding dominated offsuit traps like A8o, K9o, and Q9o from Middle Position.',
     ],
@@ -612,7 +612,7 @@ export const PHASE_3_LESSONS = Object.freeze({
       'Think of seat expansion like peeling an onion from the upper-left corner of the 13x13 grid: each seat closer to the Button peels back one thin, predictable ring.',
     lingoSlugs: ['rfi', 'range', 'combo'],
     quickCheck: {
-      prompt: 'Moving from UTG (~15%) to the Hijack (~20%-24%) at 6-max, which group of hands makes the cleanest expansion?',
+      prompt: 'Moving from UTG (about 15%) to the Hijack (about 20%-24%) at 6-max, which group of hands makes the cleanest expansion?',
       options: [
         'Medium-small pairs (55-44), suited wheel Aces (A5s-A2s), and suited connectors (98s-87s)',
         'Weak offsuit Aces (A7o-A2o) and offsuit Kings (K8o-K5o)',
@@ -629,7 +629,7 @@ export const PHASE_3_LESSONS = Object.freeze({
     phaseNumber: 3,
     headline: 'Cutoff & Button Power: Opening Wide With Positional Advantage',
     summary:
-      'The Cutoff (~28%) and Button (~42%+) are the twin profit engines of Texas Hold’em. Learn why position lets you open wide and print chips stealing blinds.',
+      'The Cutoff (about 28%) and Button (about 42%+) are the twin profit engines of Texas Hold’em. Learn why position lets you open wide and print chips stealing blinds.',
     durationMin: 6,
     sections: [
       {
@@ -639,13 +639,13 @@ export const PHASE_3_LESSONS = Object.freeze({
           'Acting last on every postflop street lets you realize dramatically more equity, bluff when opponents show weakness, control pot size with medium pairs, and extract thin value cleanly.',
         ],
         bullets: [
-          'Cutoff (CO) RFI (~27%-30%): All pocket pairs (22+), all suited Aces (A2s+), suited Kings down to K6s, suited Queens down to Q8s, suited connectors/one-gappers (J8s, T8s, 97s, 87s, 76s, 65s, 54s), and offsuit broadways plus A9o/KTo/QTo/JTo.',
-          'Button (BTN) RFI (~40%-45%+): Nearly half the deck! All pairs (22+), all suited Aces (A2s+), all suited Kings (K2s+), suited Queens down to Q4s, suited Jacks down to J6s, suited connectors/gappers down to 54s/75s, and offsuit Aces down to A7o plus K9o, Q9o, J9o, T9o.',
+          'Cutoff (CO) RFI (about 27%-30%): All pocket pairs (22+), all suited Aces (A2s+), suited Kings down to K6s, suited Queens down to Q8s, suited connectors/one-gappers (J8s, T8s, 97s, 87s, 76s, 65s, 54s), and offsuit broadways plus A9o/KTo/QTo/JTo.',
+          'Button (BTN) RFI (about 40%-45%+): Nearly half the deck! All pairs (22+), all suited Aces (A2s+), all suited Kings (K2s+), suited Queens down to Q4s, suited Jacks down to J6s, suited connectors/gappers down to 54s/75s, and offsuit Aces down to A7o plus K9o, Q9o, J9o, T9o.',
         ],
         cards: ['Kh', '5h', '7d', '6d'],
         tableHighlight: {
           seats: ['CO', 'BTN'],
-          label: 'The Late-Position Profit Engine (CO ~28% | BTN ~42%+)',
+          label: 'The Late-Position Profit Engine (CO about 28% | BTN about 42%+)',
           note: 'Fewer defenders behind you + guaranteed postflop position on the Button = huge blind-stealing profit.',
         },
         mathBox: {
@@ -667,13 +667,13 @@ export const PHASE_3_LESSONS = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Cutoff opens roughly ~28% of hands; Button opens roughly ~42%+ of hands when folded to.',
+      'Cutoff opens roughly about 28% of hands; Button opens roughly about 42%+ of hands when folded to.',
       'Button opens combine high immediate fold equity against only two blinds with guaranteed postflop position.',
       'Widen even further against tight blinds; tighten the bottom offsuit fringe against aggressive 3-betting blinds.',
     ],
     mythBuster: {
       myth: 'Playing 42% of hands on the Button means you are a loose gambler.',
-      truth: 'Opening ~42% on the Button is textbook tight-aggressive (TAG) discipline. Because you still fold ~85% UTG and ~78% HJ, your overall VPIP stays tightly around 24% while your profit skyrockets on the Button.',
+      truth: 'Opening about 42% on the Button is textbook tight-aggressive (TAG) discipline. Because you still fold about 85% UTG and about 78% HJ, your overall VPIP stays tightly around 24% while your profit skyrockets on the Button.',
     },
     beginnerTrap:
       'Playing the exact same tight 15% range on the Button that you play Under the Gun, throwing away thousands of easy chips in uncontested blinds.',
@@ -683,13 +683,13 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Action folds around to you on the Button (BTN) at a 6-max table with 100BB stacks. Which action is best with K♥ 6♥?',
       options: [
-        'Raise First In (open-raise ~2.5BB)',
+        'Raise First In (open-raise about 2.5BB)',
         'Fold - K6s is only playable in the Big Blind',
         'Open-limp for 1BB to see a cheap flop',
         'Shove all-in for 100BB to protect your King',
       ],
       answerIndex: 0,
-      feedback: 'K6s is a clear, profitable Button open-raise (~42% range). Only the two blinds remain behind you, you hold a King blocker and flush potential, and you will play every postflop street in position.',
+      feedback: 'K6s is a clear, profitable Button open-raise (about 42% range). Only the two blinds remain behind you, you hold a King blocker and flush potential, and you will play every postflop street in position.',
     },
   },
 
@@ -722,7 +722,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         heading: 'Small Blind Strategy: Raise-Or-Fold Discipline',
         paragraphs: [
           'When everyone folds to you in the Small Blind (SB), only the Big Blind remains. You have already posted 0.5BB, so calling another 0.5BB ("completing") looks tempting - yet you will play the entire rest of the hand Out of Position.',
-          'For beginners, a clean Raise-or-Fold strategy from the Small Blind (~35%-40% RFI using a 3BB open size) outperforms limping because it wins the Big Blind outright often, builds pots with strong hands, and simplifies your postflop tree.',
+          'For beginners, a clean Raise-or-Fold strategy from the Small Blind (about 35%-40% RFI using a 3BB open size) outperforms limping because it wins the Big Blind outright often, builds pots with strong hands, and simplifies your postflop tree.',
         ],
         bullets: [
           'Open 3BB from SB (slightly larger than 2.5BB) to reduce the Big Blind’s calling odds and charge them to play in position.',
@@ -732,14 +732,14 @@ export const PHASE_3_LESSONS = Object.freeze({
         tableHighlight: {
           seats: ['SB', 'BB'],
           label: 'Small Blind Battle (SB vs BB)',
-          note: 'Use Raise-or-Fold (~3BB open, ~35%-40% range) to capture fold equity and avoid bloated OOP check-fold pots.',
+          note: 'Use Raise-or-Fold (about 3BB open, about 35%-40% range) to capture fold equity and avoid bloated OOP check-fold pots.',
         },
       },
     ],
     keyTakeaways: [
-      'Use a consistent open size regardless of hand strength: ~2.5BB online/Club Arena, ~3BB-4BB in live cash rooms.',
+      'Use a consistent open size regardless of hand strength: about 2.5BB online/Club Arena, about 3BB-4BB in live cash rooms.',
       'Against limpers, add +1BB per limper (and +1BB extra out of position) to isolate and thin the field.',
-      'In the Small Blind when folded to, prefer a crisp 3BB Raise-or-Fold strategy (~35%-40%) over passive limping.',
+      'In the Small Blind when folded to, prefer a crisp 3BB Raise-or-Fold strategy (about 35%-40%) over passive limping.',
     ],
     mythBuster: {
       myth: 'Raising bigger with Pocket Aces or Kings protects them so nobody cracks them.',
@@ -783,7 +783,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         ],
         bullets: [
           '1. Zero Preflop Fold Equity: When you open-raise, everyone can fold and hand you the blinds right now. When you call a raise, you can NEVER win the pot preflop - you must beat their cards after the flop.',
-          '2. Stronger Opponent Range: Random unseen blinds hold an average 50th-percentile hand. An UTG raiser already told you they hold a top ~15% hand (AA-66, AK-AJ, KQ). Your ATo is frequently crushed by AK, AQ, AJ, and big pairs.',
+          '2. Stronger Opponent Range: Random unseen blinds hold an average 50th-percentile hand. An UTG raiser already told you they hold a top about 15% hand (AA-66, AK-AJ, KQ). Your ATo is frequently crushed by AK, AQ, AJ, and big pairs.',
         ],
         cards: ['Ad', 'Tc'],
         mathBox: {
@@ -795,8 +795,8 @@ export const PHASE_3_LESSONS = Object.freeze({
       {
         heading: 'How Seat Position Widens Or Shrinks The Gap',
         paragraphs: [
-          'The tighter the opener’s seat, the wider the gap. Against an UTG ~15% open, you must fold hands like KJo, QJo, ATo, and A9o even from the Cutoff or Button.',
-          'Against a wide ~42% Button open when you sit in the Big Blind, the opener’s range is much weaker AND you get a discount - so the gap shrinks dramatically.',
+          'The tighter the opener’s seat, the wider the gap. Against an UTG about 15% open, you must fold hands like KJo, QJo, ATo, and A9o even from the Cutoff or Button.',
+          'Against a wide about 42% Button open when you sit in the Big Blind, the opener’s range is much weaker AND you get a discount - so the gap shrinks dramatically.',
         ],
         bullets: [
           'Always ask "WHO raised?" before looking at your cards. An UTG raise means respect; a Button raise means wide pressure.',
@@ -866,14 +866,14 @@ export const PHASE_3_LESSONS = Object.freeze({
         ],
         bullets: [
           'Choose light 3-bets just below your calling threshold - hands too weak to call comfortably, yet carrying an Ace/King blocker and suitedness.',
-          'Target wide late-position openers (Cutoff and Button) who must fold a large chunk of their ~28%-42% range to a 3-bet.',
+          'Target wide late-position openers (Cutoff and Button) who must fold a large chunk of their about 28%-42% range to a 3-bet.',
           'Avoid light 3-betting against super-tight UTG nits or loose calling stations who never fold preflop.',
         ],
       },
     ],
     keyTakeaways: [
       'Value 3-bet QQ+, AKs, and AKo against every seat (expanding to JJ, AQs against late-position opens).',
-      'Use ~3x the open size when 3-betting In Position and ~4x when 3-betting Out of Position.',
+      'Use about 3x the open size when 3-betting In Position and about 4x when 3-betting Out of Position.',
       'Suited wheel Aces (A5s, A4s) are ideal light 3-bets because an Ace blocker slashes villain’s AA/AK combos while keeping nut-flush equity.',
     ],
     mythBuster: {
@@ -931,7 +931,7 @@ export const PHASE_3_LESSONS = Object.freeze({
           'Defend hands that flop clean pairs, straights, and flushes - suited connectors (87s, 76s, 65s), suited gappers (97s, 86s), suited Kings/Queens (K7s, Q8s), and pocket pairs - while still folding disconnected offsuit garbage like J4o, T3o, and 83o.',
         ],
         bullets: [
-          'Against a wide Button 2.5BB open: defend broadly (~45%-55% total via calls + 3-bets), including most suited cards and connected offsuit hands (T9o, 98o).',
+          'Against a wide Button 2.5BB open: defend broadly (about 45%-55% total via calls + 3-bets), including most suited cards and connected offsuit hands (T9o, 98o).',
           'Against a tight UTG 3BB open: tighten drastically - fold weak offsuit broadways (KTo, QTo, A9o) and defend mostly suited cards, pairs, and strong value 3-bets.',
           'Never confuse "I already put 1BB in" with sunk-cost tilt. That 1BB now belongs to the pot; evaluate only the 1.5BB call in front of you.',
         ],
@@ -985,7 +985,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         ],
         bullets: [
           'Because the caller is capped and the opener is squeezed in the middle, BOTH players fold far more often than in a normal heads-up 3-bet pot.',
-          'Squeeze Sizing Formula: Standard 3-bet size + 1BB to 1.5BB for EACH caller in between. Facing a 2.5BB open + 1 caller, squeeze to ~10BB-11BB IP or ~12BB-13BB OOP.',
+          'Squeeze Sizing Formula: Standard 3-bet size + 1BB to 1.5BB for EACH caller in between. Facing a 2.5BB open + 1 caller, squeeze to about 10BB-11BB IP or about 12BB-13BB OOP.',
           'Value Squeeze Core: QQ+, AKs, AKo, JJ, AQs (even wider like TT/AJs/KQs from Button against loose openers and callers).',
           'Bluff/Semi-Bluff Squeeze Candidates: Suited Aces (A5s-A2s, AJs/ATs) and suited broadways (KQs, KJs, QJs) that block strong hands and play smoothly if called.',
         ],
@@ -1025,13 +1025,13 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Cutoff opens to 2.5BB, Button calls 2.5BB, and you hold Q♠ Q♥ in the Big Blind. What is the strongest play and sizing?',
       options: [
-        'Squeeze (3-bet) large to ~12BB-13BB to punish the capped caller and isolate or win dead money',
+        'Squeeze (3-bet) large to about 12BB-13BB to punish the capped caller and isolate or win dead money',
         'Flat-call 1.5BB to trap both players out of position',
         'Mini-raise to 5.5BB so both players definitely call',
         'Fold because two opponents already like their hands',
       ],
       answerIndex: 0,
-      feedback: 'Pocket Queens is a prime value squeeze. Going to ~12BB-13BB OOP accounts for both the extra caller and positional disadvantage, preventing a multiway trap while charging worse hands heavily.',
+      feedback: 'Pocket Queens is a prime value squeeze. Going to about 12BB-13BB OOP accounts for both the extra caller and positional disadvantage, preventing a multiway trap while charging worse hands heavily.',
     },
   },
 
@@ -1065,7 +1065,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         heading: 'The Clean "3-Bet Or Fold" Blueprint',
         paragraphs: [
           'Most winning online and modern live players adopt a near-pure "3-Bet or Fold" strategy from the Small Blind (and mostly from HJ/CO against earlier opens too).',
-          'If your hand is strong enough to continue against the opener (e.g., TT+, AQs+, AKo, KQs, plus select suited wheel-Ace bluffs vs. late opens), 3-bet to ~4x the open size. If not, fold cleanly and protect your stack.',
+          'If your hand is strong enough to continue against the opener (e.g., TT+, AQs+, AKo, KQs, plus select suited wheel-Ace bluffs vs. late opens), 3-bet to about 4x the open size. If not, fold cleanly and protect your stack.',
         ],
         bullets: [
           'Only rare exception: cold-calling a tiny pocket pair (22-77) in a passive, low-3-bet live game when stacks are very deep (150BB+) and the Big Blind rarely squeezes.',
@@ -1142,7 +1142,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         bullets: [
           'Flush-completing straight outs: discount 2 outs from an OESD when a two-tone board puts a flush draw in villain’s range.',
           'Board-pairing flush outs: if the board already has a pair or threatens a full house (e.g., two pair/sets), cards that pair the board can be dirty for your flush draw.',
-          'Overcard outs (e.g., A-K missing a J-9-4 flop): count 6 raw outs as ~3-4 discounted outs if an Ace or King could also make villain two pair or a straight.',
+          'Overcard outs (e.g., A-K missing a J-9-4 flop): count 6 raw outs as about 3-4 discounted outs if an Ace or King could also make villain two pair or a straight.',
         ],
       },
     ],
@@ -1201,7 +1201,7 @@ export const PHASE_3_LESSONS = Object.freeze({
       {
         heading: 'Where The Shortcut Bends (12+ Outs Correction)',
         paragraphs: [
-          'Look closely at the exact numbers above: up to 9 outs, the Rule of 4 is accurate within ~1 percentage point (9 outs = 35% exact vs 36% Rule of 4). That is astonishingly close for mental math.',
+          'Look closely at the exact numbers above: up to 9 outs, the Rule of 4 is accurate within about 1 percentage point (9 outs = 35% exact vs 36% Rule of 4). That is astonishingly close for mental math.',
           `Above 10-12 outs, the Rule of 4 starts over-estimating because it ignores the chance of hitting on BOTH the turn and river. With a 15-out combo draw, Rule of 4 says ${COMBO_DRAW_R4}, while the true exact equity is ${COMBO_DRAW_BY_RIVER}. Quick pro tweak for 9+ outs on the flop: (Outs × 4) − (Outs − 8). For 15 outs: 60 − 7 = 53% (within 1.1% of ${COMBO_DRAW_BY_RIVER}!).`,
         ],
         bullets: [
@@ -1344,7 +1344,7 @@ export const PHASE_3_LESSONS = Object.freeze({
     ],
     keyTakeaways: [
       'Expected Value (+EV) measures long-run average profit; a +EV call can still lose 65% of the time and print money over a large sample.',
-      `A pocket pair flops a set only ${FLOP_SET_PCT} of the time (~1 in 8.5), so always verify the 15:1 effective-stack rule before set-mining.`,
+      `A pocket pair flops a set only ${FLOP_SET_PCT} of the time (about 1 in 8.5), so always verify the 15:1 effective-stack rule before set-mining.`,
       'Hidden draws (sets, sneaky straights) carry huge implied odds; obvious 4-flush rivers carry very low implied odds.',
     ],
     mythBuster: {
@@ -1365,7 +1365,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         'Stack depth does not matter when set-mining',
       ],
       answerIndex: 0,
-      feedback: `With a pocket pair flopping a set only ${FLOP_SET_PCT} of the time (~1 in 8.5), the 15:1 rule requires at least 15 × 4BB = 60BB effective stacks so your postflop payouts cover the times you miss or do not get full action.`,
+      feedback: `With a pocket pair flopping a set only ${FLOP_SET_PCT} of the time (about 1 in 8.5), the 15:1 rule requires at least 15 × 4BB = 60BB effective stacks so your postflop payouts cover the times you miss or do not get full action.`,
     },
   },
 

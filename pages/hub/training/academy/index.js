@@ -40,6 +40,7 @@ import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../src/components/transitions/PageTransition';
 import { getAuthUser, authedFetch } from '../../../../src/lib/authUtils';
+import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
 import {
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
@@ -161,7 +162,7 @@ export default function PokerAcademyCommandCenter() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="Zero-To-Hero Poker Academy - Learn How To Play Poker In 30 Days"
+        title="Zero-To-Hero Poker Academy"
         description="Free 30-Day Interactive Learn-To-Play Poker Course Inside Smarter.Poker Training Games: Hand Rankings, Mechanics, 100+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop & Postflop Strategy, And Guided Felt Lab Practice."
         canonical="/hub/training/academy"
         jsonLd={ACADEMY_COURSE_SCHEMA}
@@ -247,9 +248,9 @@ export default function PokerAcademyCommandCenter() {
           <section
             style={{
               padding: '24px 24px',
-              borderRadius: 18,
+              borderRadius: 8,
               background:
-                'linear-gradient(135deg, rgba(0, 212, 255, 0.15) 0%, rgba(11, 18, 32, 0.96) 55%, rgba(192, 132, 252, 0.12) 100%)',
+                'linear-gradient(135deg, rgba(0, 212, 255, 0.15) 0%, rgba(11, 18, 32, 0.96) 55%, rgba(96, 165, 250, 0.12) 100%)',
               border: '1px solid rgba(0, 212, 255, 0.3)',
               display: 'grid',
               gap: 18,
@@ -257,7 +258,7 @@ export default function PokerAcademyCommandCenter() {
           >
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 18 }}>
               <div style={{ flex: '1 1 360px' }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.09em', color: '#00D4FF', marginBottom: 8 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.09em', color: '#00D4FF', marginBottom: 8 }}>
                   <GraduationCap size={15} aria-hidden="true" />
                   <span>{ACADEMY_PROVENANCE.label} · 30-Day Curriculum</span>
                 </div>
@@ -276,7 +277,7 @@ export default function PokerAcademyCommandCenter() {
                     style={{
                       minHeight: 46,
                       padding: '0 20px',
-                      borderRadius: 12,
+                      borderRadius: 8,
                       background: '#00D4FF',
                       color: '#06101F',
                       fontWeight: 800,
@@ -303,7 +304,7 @@ export default function PokerAcademyCommandCenter() {
                     style={{
                       minHeight: 46,
                       padding: '0 16px',
-                      borderRadius: 12,
+                      borderRadius: 8,
                       border: '1px solid rgba(148, 163, 184, 0.35)',
                       background: 'rgba(255, 255, 255, 0.05)',
                       color: '#F1F5F9',
@@ -315,7 +316,7 @@ export default function PokerAcademyCommandCenter() {
                       gap: 7,
                     }}
                   >
-                    <Compass size={16} color="#FACC15" aria-hidden="true" />
+                    <Compass size={16} color="#38BDF8" aria-hidden="true" />
                     <span>60-Sec Placement Check</span>
                   </button>
                 </div>
@@ -327,7 +328,7 @@ export default function PokerAcademyCommandCenter() {
                   flex: '0 1 320px',
                   width: '100%',
                   padding: 16,
-                  borderRadius: 14,
+                  borderRadius: 8,
                   background: 'rgba(6, 12, 24, 0.8)',
                   border: '1px solid rgba(148, 163, 184, 0.18)',
                   display: 'grid',
@@ -350,7 +351,7 @@ export default function PokerAcademyCommandCenter() {
                     aria-valuenow={overallPct}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    style={{ height: 8, borderRadius: 999, background: 'rgba(148,163,184,0.2)', overflow: 'hidden' }}
+                    style={{ height: 8, borderRadius: 6, background: 'rgba(148,163,184,0.2)', overflow: 'hidden' }}
                   >
                     <div
                       style={{
@@ -364,13 +365,13 @@ export default function PokerAcademyCommandCenter() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: '#94A3B8' }}>
-                      <Flame size={13} color="#FB923C" aria-hidden="true" /> STREAK
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#94A3B8' }}>
+                      <Flame size={13} color="#60A5FA" aria-hidden="true" /> STREAK
                     </div>
-                    <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{streakDays} Days</strong>
+                    <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{countLabel(streakDays, 'Day')}</strong>
                   </div>
                   <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: '#94A3B8' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#94A3B8' }}>
                       <Shield size={13} color="#00D4FF" aria-hidden="true" /> STREAK SHIELDS
                     </div>
                     <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{streakShields} Active</strong>
@@ -408,7 +409,7 @@ export default function PokerAcademyCommandCenter() {
             aria-labelledby="pillars-h"
             style={{
               padding: 20,
-              borderRadius: 16,
+              borderRadius: 8,
               background: 'rgba(15, 23, 42, 0.72)',
               border: '1px solid rgba(148, 163, 184, 0.16)',
             }}
@@ -427,7 +428,7 @@ export default function PokerAcademyCommandCenter() {
                   key={p.id}
                   style={{
                     padding: 12,
-                    borderRadius: 12,
+                    borderRadius: 8,
                     background: 'rgba(6, 12, 24, 0.7)',
                     border: '1px solid rgba(148, 163, 184, 0.14)',
                   }}
@@ -436,10 +437,10 @@ export default function PokerAcademyCommandCenter() {
                     <strong style={{ color: '#F8FAFC' }}>{p.name}</strong>
                     <span style={{ color: p.color, fontWeight: 800 }}>{p.scorePct}%</span>
                   </div>
-                  <div style={{ height: 6, borderRadius: 999, background: 'rgba(148,163,184,0.2)', overflow: 'hidden', marginBottom: 6 }}>
+                  <div style={{ height: 6, borderRadius: 6, background: 'rgba(148,163,184,0.2)', overflow: 'hidden', marginBottom: 6 }}>
                     <div style={{ width: `${p.scorePct}%`, height: '100%', background: p.color }} />
                   </div>
-                  <div style={{ fontSize: 11.5, color: '#94A3B8' }}>
+                  <div style={{ fontSize: 12, color: '#94A3B8' }}>
                     {p.lessonsCompleted}/{p.lessonsTotal} Lessons {p.examPassed ? '· Boss Exam Passed' : ''}
                   </div>
                 </div>
@@ -484,7 +485,7 @@ export default function PokerAcademyCommandCenter() {
                     style={{
                       minHeight: 82,
                       padding: '12px 14px',
-                      borderRadius: 14,
+                      borderRadius: 8,
                       border: isSelected
                         ? `2px solid ${phase.color}`
                         : '1px solid rgba(148, 163, 184, 0.2)',
@@ -496,7 +497,7 @@ export default function PokerAcademyCommandCenter() {
                       gap: 4,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 800, color: phase.color }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 800, color: phase.color }}>
                       <span>PHASE {phase.number} · {phase.daysLabel.toUpperCase()}</span>
                       {examPassed ? (
                         <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
@@ -507,7 +508,7 @@ export default function PokerAcademyCommandCenter() {
                     <strong style={{ fontSize: 13.5, lineHeight: 1.25 }}>
                       {phase.title.replace(/^Phase \d+:\s*/, '')}
                     </strong>
-                    <div style={{ fontSize: 11.5, color: '#94A3B8' }}>
+                    <div style={{ fontSize: 12, color: '#94A3B8' }}>
                       {doneInPhase}/{phaseLessons.length} Lessons · +{phase.rewardDiamonds} ◆
                     </div>
                   </button>
@@ -519,7 +520,7 @@ export default function PokerAcademyCommandCenter() {
             <div
               style={{
                 padding: 20,
-                borderRadius: 16,
+                borderRadius: 8,
                 background: 'rgba(15, 23, 42, 0.78)',
                 border: `1px solid ${selectedPhase.color}55`,
                 display: 'grid',
@@ -594,7 +595,7 @@ export default function PokerAcademyCommandCenter() {
                       key={course.id}
                       style={{
                         padding: 16,
-                        borderRadius: 14,
+                        borderRadius: 8,
                         background: 'rgba(6, 12, 24, 0.78)',
                         border: '1px solid rgba(148, 163, 184, 0.18)',
                         display: 'flex',
@@ -605,9 +606,9 @@ export default function PokerAcademyCommandCenter() {
                       }}
                     >
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, color: selectedPhase.color, fontWeight: 800, marginBottom: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: selectedPhase.color, fontWeight: 800, marginBottom: 4 }}>
                           <span>COURSE {course.number} · DAY {course.days.join('-')}</span>
-                          <span>~{course.estMinutes} Min</span>
+                          <span>About {course.estMinutes} Min</span>
                         </div>
                         <h4 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
                           {course.title}
@@ -667,9 +668,9 @@ export default function PokerAcademyCommandCenter() {
                                 minHeight: 44,
                                 padding: '0 12px',
                                 borderRadius: 10,
-                                border: '1px solid rgba(250, 204, 21, 0.35)',
-                                background: 'rgba(250, 204, 21, 0.08)',
-                                color: '#FEF08A',
+                                border: '1px solid rgba(56, 189, 248, 0.35)',
+                                background: 'rgba(56, 189, 248, 0.08)',
+                                color: '#BAE6FD',
                                 fontWeight: 700,
                                 fontSize: 12.5,
                                 textDecoration: 'none',
@@ -702,7 +703,7 @@ export default function PokerAcademyCommandCenter() {
             <div
               style={{
                 padding: 20,
-                borderRadius: 16,
+                borderRadius: 8,
                 background: 'rgba(15, 23, 42, 0.72)',
                 border: '1px solid rgba(148, 163, 184, 0.16)',
                 display: 'grid',
@@ -769,10 +770,10 @@ export default function PokerAcademyCommandCenter() {
             <div
               style={{
                 padding: 20,
-                borderRadius: 16,
+                borderRadius: 8,
                 background:
-                  'linear-gradient(135deg, rgba(250, 204, 21, 0.12) 0%, rgba(15, 23, 42, 0.9) 100%)',
-                border: '1px solid rgba(250, 204, 21, 0.35)',
+                  'linear-gradient(135deg, rgba(56, 189, 248, 0.12) 0%, rgba(15, 23, 42, 0.9) 100%)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -780,7 +781,7 @@ export default function PokerAcademyCommandCenter() {
               }}
             >
               <div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#FACC15', fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#38BDF8', fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>
                   <Trophy size={14} aria-hidden="true" />
                   <span>Day 30 Final Certification</span>
                 </div>
@@ -796,8 +797,8 @@ export default function PokerAcademyCommandCenter() {
                   style={{
                     minHeight: 46,
                     padding: '0 18px',
-                    borderRadius: 12,
-                    background: highestUnlockedPhase >= 5 ? '#FACC15' : 'rgba(148,163,184,0.2)',
+                    borderRadius: 8,
+                    background: highestUnlockedPhase >= 5 ? '#38BDF8' : 'rgba(148,163,184,0.2)',
                     color: highestUnlockedPhase >= 5 ? '#06101F' : '#94A3B8',
                     fontWeight: 800,
                     fontSize: 13.5,
@@ -815,7 +816,7 @@ export default function PokerAcademyCommandCenter() {
                   </span>
                   <ArrowRight size={14} aria-hidden="true" />
                 </Link>
-                <span style={{ fontSize: 12, color: '#FEF08A', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ fontSize: 12, color: '#BAE6FD', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   <Gem size={13} aria-hidden="true" /> +100 Diamonds Milestone
                 </span>
               </div>
@@ -826,7 +827,7 @@ export default function PokerAcademyCommandCenter() {
           <footer
             style={{
               padding: 14,
-              borderRadius: 12,
+              borderRadius: 8,
               background: 'rgba(255, 255, 255, 0.03)',
               border: '1px solid rgba(148, 163, 184, 0.14)',
               fontSize: 12,

@@ -303,21 +303,21 @@ function classifyBoardTexture(boardCards) {
   if (maxSuit >= 3) {
     return {
       label: 'Monotone / Flush-Heavy',
-      color: '#A78BFA',
+      color: '#22D3EE',
       note: '3+ cards of the same suit - watch for made flushes & blocker dynamics.',
     };
   }
   if (maxRank >= 2) {
     return {
       label: 'Paired',
-      color: '#FACC15',
+      color: '#38BDF8',
       note: 'Paired community card - fewer combos hit, full houses possible.',
     };
   }
   if (connectedCount >= 2 || (maxSuit === 2 && connectedCount >= 1)) {
     return {
       label: 'Wet / Dynamic',
-      color: '#FB923C',
+      color: '#60A5FA',
       note: 'Multiple straight and/or flush draws present - protect strong hands.',
     };
   }
@@ -420,7 +420,7 @@ const AI_PLAYERS = {
     id: 'tina',
     name: 'Tight Tina',
     style: 'Nit',
-    accent: '#FACC15',
+    accent: '#38BDF8',
     note: 'Folds wide; big raises almost always mean monsters.',
   },
   mike: {
@@ -706,8 +706,8 @@ const MATCH_HANDS = [
         raiseSize: 16,
         goodActions: ['call', 'raise'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Pure math win! Calling $5 into $15 needs ~20% equity, and your 9-out Nut Flush Draw has 35%!',
-        feedbackBad: 'You have 9 clean Nut Flush outs (~35% equity) against a tiny 33% C-bet - never fold!',
+        feedbackGood: 'Pure math win! Calling $5 into $15 needs about 20% equity, and your 9-out Nut Flush Draw has 35%!',
+        feedbackBad: 'You have 9 clean Nut Flush outs (about 35% equity) against a tiny 33% C-bet - never fold!',
       },
       turn: {
         facingBet: 6,
@@ -715,7 +715,7 @@ const MATCH_HANDS = [
         raiseSize: 20,
         goodActions: ['call'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Mathematically +EV call! You need ~16.2% equity and hold 19.6% exact river equity plus huge implied odds.',
+        feedbackGood: 'Mathematically +EV call! You need about 16.2% equity and hold 19.6% exact river equity plus huge implied odds.',
         feedbackBad: 'Sam’s small turn bet gives you better than 5-to-1 odds - your Nut Flush Draw easily beats the price.',
       },
       river: {
@@ -769,7 +769,7 @@ const MATCH_HANDS = [
         raiseSize: 32,
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Disciplined math fold! A $12 bet into $15 demands 30.8% equity, while your 4-out gutshot only has ~16.5%.',
+        feedbackGood: 'Disciplined math fold! A $12 bet into $15 demands 30.8% equity, while your 4-out gutshot only has about 16.5%.',
         feedbackBad: 'Chasing a 4-out gutshot against an 80% pot bet is heavily -EV. Fold and wait for a better spot!',
       },
       turn: {
@@ -778,7 +778,7 @@ const MATCH_HANDS = [
         raiseSize: 60,
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Smart escape! With only 4 outs left (~8.7% river equity), folding saves your stack.',
+        feedbackGood: 'Smart escape! With only 4 outs left (about 8.7% river equity), folding saves your stack.',
         feedbackBad: 'Paying $24 for an 8.7% gutshot is a major leak.',
       },
       river: {
@@ -843,7 +843,7 @@ const MATCH_HANDS = [
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
-        feedbackGood: '100% +EV decision! You are an ~95% favorite against Pete’s Pocket Jacks heading to the river.',
+        feedbackGood: '100% +EV decision! You are an about 95% favorite against Pete’s Pocket Jacks heading to the river.',
         feedbackBad: 'Keep betting for value - you are a massive favorite here.',
       },
       river: {
@@ -1365,7 +1365,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
 
   return (
     <div className="sp-fl-root">
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .sp-fl-root {
           width: 100%;
           max-width: 960px;
@@ -1393,7 +1393,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           gap: 6px;
           margin-bottom: 14px;
         }
-        @media (max-width: 680px) {
+        @media (max-width: 768px) {
           .sp-fl-tier-bar {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
@@ -1429,7 +1429,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           grid-template-columns: repeat(6, minmax(0, 1fr));
           gap: 6px;
         }
-        @media (max-width: 680px) {
+        @media (max-width: 768px) {
           .sp-fl-seat-ring {
             grid-template-columns: repeat(3, minmax(0, 1fr));
           }
@@ -1439,7 +1439,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 10px;
         }
-        @media (max-width: 520px) {
+        @media (max-width: 600px) {
           .sp-fl-actions-row {
             grid-template-columns: minmax(0, 1fr);
           }
@@ -1477,7 +1477,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           justify-content: center;
           gap: 8px;
         }
-      `}</style>
+      ` }} />
 
       <div className="sp-fl-shell">
         {/* Top Header + Play Credits Compliance Badge */}
@@ -1496,7 +1496,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
               <Target size={18} color="#00D4FF" />
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
@@ -1513,10 +1513,10 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
 
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               padding: '5px 10px',
-              borderRadius: 999,
+              borderRadius: 6,
               background: 'rgba(148, 163, 184, 0.12)',
               border: '1px solid rgba(148, 163, 184, 0.3)',
               color: '#cbd5e1',
@@ -1539,17 +1539,17 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                 className="sp-fl-tier-btn"
                 onClick={() => resetTableForTier(pt.tier)}
                 style={{
-                  borderColor: active ? (pt.tier === 5 ? '#FACC15' : '#00D4FF') : undefined,
+                  borderColor: active ? (pt.tier === 5 ? '#38BDF8' : '#00D4FF') : undefined,
                   background: active
                     ? pt.tier === 5
-                      ? 'rgba(250, 204, 21, 0.16)'
+                      ? 'rgba(56, 189, 248, 0.16)'
                       : 'rgba(0, 212, 255, 0.16)'
                     : undefined,
-                  color: active ? (pt.tier === 5 ? '#FACC15' : '#00D4FF') : undefined,
+                  color: active ? (pt.tier === 5 ? '#38BDF8' : '#00D4FF') : undefined,
                 }}
               >
                 <span style={{ fontWeight: 800 }}>{pt.name}</span>
-                <span style={{ fontSize: 10, color: active ? '#e2e8f0' : '#64748b' }}>
+                <span style={{ fontSize: 12, color: active ? '#e2e8f0' : '#64748b' }}>
                   {pt.tier === 5 ? 'Wheels OFF' : `Wheels #${pt.tier}`}
                 </span>
               </button>
@@ -1567,14 +1567,14 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
             gap: 8,
             padding: '8px 12px',
             borderRadius: 10,
-            background: isWheelsOff ? 'rgba(250, 204, 21, 0.08)' : 'var(--sp-surface-2, #1c1c2e)',
-            border: `1px solid ${isWheelsOff ? 'rgba(250, 204, 21, 0.4)' : 'var(--sp-border, #2f2f44)'}`,
+            background: isWheelsOff ? 'rgba(56, 189, 248, 0.08)' : 'var(--sp-surface-2, #1c1c2e)',
+            border: `1px solid ${isWheelsOff ? 'rgba(56, 189, 248, 0.4)' : 'var(--sp-border, #2f2f44)'}`,
             marginBottom: 14,
             fontSize: 12,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#e2e8f0' }}>
-            {isWheelsOff ? <EyeOff size={15} color="#FACC15" /> : <ShieldCheck size={15} color="#00D4FF" />}
+            {isWheelsOff ? <EyeOff size={15} color="#38BDF8" /> : <ShieldCheck size={15} color="#00D4FF" />}
             <span>{PHASE_TIERS[tier - 1].summary}</span>
           </div>
           <span style={{ fontWeight: 800, color: '#00D4FF' }}>
@@ -1611,7 +1611,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   >
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 900,
                         color: s.isHero ? '#00D4FF' : s.isVillain ? villain.accent : '#94a3b8',
                       }}
@@ -1620,7 +1620,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     </div>
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: s.isOpen ? '#64748b' : '#e2e8f0',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
@@ -1644,14 +1644,14 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   justifyContent: 'space-between',
                   gap: 10,
                   padding: '10px 12px',
-                  borderRadius: 12,
-                  background: 'rgba(250, 204, 21, 0.08)',
-                  border: '1px solid rgba(250, 204, 21, 0.4)',
+                  borderRadius: 8,
+                  background: 'rgba(56, 189, 248, 0.08)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
                   fontSize: 12,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#fef08a' }}>
-                  <MessageSquare size={16} color="#FACC15" />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#BAE6FD' }}>
+                  <MessageSquare size={16} color="#38BDF8" />
                   <span>
                     <strong>Etiquette Guard:</strong> Action Is On YOU - Announce &quot;Raise&quot; Verbally Before Pushing Chips To Avoid A String-Bet.
                   </span>
@@ -1673,7 +1673,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   justifyContent: 'space-between',
                   gap: 10,
                   padding: '10px 12px',
-                  borderRadius: 12,
+                  borderRadius: 8,
                   background: 'rgba(10, 10, 10, 0.6)',
                   border: `1px solid ${villain.accent}55`,
                 }}
@@ -1698,10 +1698,10 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                       <strong style={{ fontSize: 14, color: '#f8fafc' }}>{villain.name}</strong>
                       <span
                         style={{
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: 800,
                           padding: '2px 7px',
-                          borderRadius: 999,
+                          borderRadius: 6,
                           background: `${villain.accent}22`,
                           color: villain.accent,
                         }}
@@ -1709,7 +1709,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                         {villain.style} · {hand.villainPos}
                       </span>
                     </div>
-                    <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                    <div style={{ fontSize: 12, color: '#94a3b8' }}>
                       {isWheelsOff ? `Stack: $${villainStack}` : `${villain.note} · Stack: $${villainStack} (${(villainStack / BIG_BLIND).toFixed(0)} BB)`}
                     </div>
                   </div>
@@ -1741,7 +1741,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 999, background: 'rgba(10,10,10,0.72)', border: '1px solid rgba(0, 212, 255, 0.45)' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 6, background: 'rgba(10,10,10,0.72)', border: '1px solid rgba(0, 212, 255, 0.45)' }}>
                     <Chip amount={pot} size="small" animate={false} />
                     <span style={{ fontSize: 14, fontWeight: 900, color: '#00D4FF' }}>
                       POT ${pot} ({(pot / BIG_BLIND).toFixed(1)} BB)
@@ -1756,7 +1756,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                         alignItems: 'center',
                         gap: 6,
                         padding: '5px 10px',
-                        borderRadius: 999,
+                        borderRadius: 6,
                         background: 'rgba(10, 10, 10, 0.72)',
                         border: `1px solid ${boardTexture.color}`,
                         color: boardTexture.color,
@@ -1820,7 +1820,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   justifyContent: 'space-between',
                   gap: 12,
                   padding: '12px',
-                  borderRadius: 14,
+                  borderRadius: 8,
                   background: 'rgba(10, 10, 10, 0.68)',
                   border: '1px solid rgba(0, 212, 255, 0.45)',
                 }}
@@ -1874,7 +1874,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
               <div
                 style={{
                   padding: 12,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   background: 'var(--sp-surface-2, #1c1c2e)',
                   border: '1px solid rgba(0, 212, 255, 0.45)',
                   display: 'flex',
@@ -1894,7 +1894,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
                     <span>
                       Call <strong>${potOddsHud.callAmt}</strong> · Break-Even:{' '}
-                      <strong style={{ color: '#FACC15' }}>{pct(potOddsHud.price)}</strong>
+                      <strong style={{ color: '#38BDF8' }}>{pct(potOddsHud.price)}</strong>
                     </span>
                     <span>
                       Clean Outs: <strong style={{ color: '#00D4FF' }}>{potOddsHud.outs}</strong> ({potOddsHud.outsLabel})
@@ -1923,9 +1923,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
               <div
                 style={{
                   padding: 12,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   background: 'var(--sp-surface-2, #1c1c2e)',
-                  border: '1px solid rgba(251, 146, 60, 0.45)',
+                  border: '1px solid rgba(59, 130, 246, 0.45)',
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
@@ -1933,7 +1933,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   gap: 10,
                 }}
               >
-                <div style={{ fontSize: 12, color: '#fed7aa', fontWeight: 700 }}>
+                <div style={{ fontSize: 12, color: '#BFDBFE', fontWeight: 700 }}>
                   Phase 4 Intent Prompt - If You Bet Or Raise, Why Are You Betting?
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
@@ -1961,9 +1961,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                       minHeight: 44,
                       padding: '6px 12px',
                       borderRadius: 8,
-                      border: `1px solid ${betIntent === 'bluff' ? '#FB923C' : '#2f2f44'}`,
-                      background: betIntent === 'bluff' ? 'rgba(251, 146, 60, 0.18)' : '#131321',
-                      color: betIntent === 'bluff' ? '#FB923C' : '#94a3b8',
+                      border: `1px solid ${betIntent === 'bluff' ? '#60A5FA' : '#2f2f44'}`,
+                      background: betIntent === 'bluff' ? 'rgba(59, 130, 246, 0.18)' : '#131321',
+                      color: betIntent === 'bluff' ? '#60A5FA' : '#94a3b8',
                       fontSize: 12,
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -1991,7 +1991,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   >
                     <span>Fold</span>
                     {showPhase1Wheels && (
-                      <span style={{ fontSize: 10, fontWeight: 600, color: '#fca5a5' }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: '#fca5a5' }}>
                         Surrender Hand · Lose $0 More
                       </span>
                     )}
@@ -2010,7 +2010,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     >
                       <span>Call ${streetCfg.facingBet}</span>
                       {showPhase1Wheels && (
-                        <span style={{ fontSize: 10, fontWeight: 600, color: '#bae6fd' }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: '#bae6fd' }}>
                           Match Bet To See Next Card
                         </span>
                       )}
@@ -2021,14 +2021,14 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                       className="sp-fl-action-btn"
                       onClick={() => handleHeroAction('check')}
                       style={{
-                        background: 'rgba(250, 204, 21, 0.14)',
-                        borderColor: 'rgba(250, 204, 21, 0.5)',
-                        color: '#FACC15',
+                        background: 'rgba(56, 189, 248, 0.14)',
+                        borderColor: 'rgba(56, 189, 248, 0.5)',
+                        color: '#38BDF8',
                       }}
                     >
                       <span>Check</span>
                       {showPhase1Wheels && (
-                        <span style={{ fontSize: 10, fontWeight: 600, color: '#fef08a' }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: '#BAE6FD' }}>
                           Pass Action Free · Control Pot
                         </span>
                       )}
@@ -2048,7 +2048,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     >
                       <span>Raise To ${streetCfg.raiseSize || streetCfg.facingBet * 3}</span>
                       {showPhase1Wheels && (
-                        <span style={{ fontSize: 10, fontWeight: 600, color: '#bbf7d0' }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: '#bbf7d0' }}>
                           Must Be ≥ 2× Previous Bet
                         </span>
                       )}
@@ -2066,7 +2066,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     >
                       <span>Bet ${streetCfg.betSize || 8}</span>
                       {showPhase1Wheels && (
-                        <span style={{ fontSize: 10, fontWeight: 600, color: '#bbf7d0' }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: '#bbf7d0' }}>
                           Build Pot For Value Or Bluff
                         </span>
                       )}
@@ -2083,9 +2083,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                       borderRadius: 10,
                       background: lastFeedback.isCorrect
                         ? 'rgba(74, 222, 128, 0.1)'
-                        : 'rgba(251, 146, 60, 0.1)',
+                        : 'rgba(59, 130, 246, 0.1)',
                       border: `1px solid ${
-                        lastFeedback.isCorrect ? 'rgba(74, 222, 128, 0.4)' : 'rgba(251, 146, 60, 0.45)'
+                        lastFeedback.isCorrect ? 'rgba(74, 222, 128, 0.4)' : 'rgba(59, 130, 246, 0.45)'
                       }`,
                       display: 'flex',
                       alignItems: 'flex-start',
@@ -2098,7 +2098,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     {lastFeedback.isCorrect ? (
                       <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} />
                     ) : (
-                      <HelpCircle size={16} color="#FB923C" style={{ flexShrink: 0, marginTop: 2 }} />
+                      <HelpCircle size={16} color="#60A5FA" style={{ flexShrink: 0, marginTop: 2 }} />
                     )}
                     <span>{lastFeedback.text}</span>
                   </div>
@@ -2111,12 +2111,12 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
               <div
                 style={{
                   padding: 16,
-                  borderRadius: 14,
+                  borderRadius: 8,
                   background: 'var(--sp-surface-2, #1c1c2e)',
                   border: `1px solid ${
                     handOutcome.winner === 'hero'
                       ? 'rgba(74, 222, 128, 0.5)'
-                      : 'rgba(251, 146, 60, 0.5)'
+                      : 'rgba(59, 130, 246, 0.5)'
                   }`,
                   display: 'flex',
                   flexDirection: 'column',
@@ -2127,7 +2127,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   <strong
                     style={{
                       fontSize: 16,
-                      color: handOutcome.winner === 'hero' ? '#4ADE80' : '#FB923C',
+                      color: handOutcome.winner === 'hero' ? '#4ADE80' : '#60A5FA',
                     }}
                   >
                     {handOutcome.winner === 'hero'
@@ -2183,7 +2183,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           <div
             style={{
               padding: 20,
-              borderRadius: 16,
+              borderRadius: 8,
               background: 'var(--sp-surface-2, #1c1c2e)',
               border: '1px solid rgba(0, 212, 255, 0.45)',
               display: 'flex',
@@ -2194,8 +2194,8 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                  <Award size={20} color="#FACC15" />
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#FACC15', textTransform: 'uppercase' }}>
+                  <Award size={20} color="#38BDF8" />
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
                     Jarvis Post-Match Coaching Scorecard
                   </span>
                 </div>
@@ -2207,14 +2207,14 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
               <div
                 style={{
                   padding: '8px 14px',
-                  borderRadius: 12,
+                  borderRadius: 8,
                   background: 'rgba(10, 10, 10, 0.55)',
                   border: '1px solid var(--sp-border, #2f2f44)',
                   textAlign: 'right',
                 }}
               >
-                <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase' }}>Final Play Credits</div>
-                <div style={{ fontSize: 18, fontWeight: 900, color: heroStack >= STARTING_STACK ? '#4ADE80' : '#FB923C' }}>
+                <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Final Play Credits</div>
+                <div style={{ fontSize: 18, fontWeight: 900, color: heroStack >= STARTING_STACK ? '#4ADE80' : '#60A5FA' }}>
                   ${heroStack} ({heroStack >= STARTING_STACK ? '+' : ''}${heroStack - STARTING_STACK})
                 </div>
               </div>
@@ -2224,7 +2224,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
             <div
               style={{
                 padding: 14,
-                borderRadius: 12,
+                borderRadius: 8,
                 background: 'rgba(74, 222, 128, 0.1)',
                 border: '1px solid rgba(74, 222, 128, 0.4)',
                 display: 'flex',
@@ -2287,9 +2287,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   style={{
                     minHeight: 46,
                     borderRadius: 10,
-                    border: '1px solid rgba(250, 204, 21, 0.5)',
-                    background: 'rgba(250, 204, 21, 0.14)',
-                    color: '#FACC15',
+                    border: '1px solid rgba(56, 189, 248, 0.5)',
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    color: '#38BDF8',
                     fontWeight: 800,
                     fontSize: 14,
                     padding: '10px 16px',

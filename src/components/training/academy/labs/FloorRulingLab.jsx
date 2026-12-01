@@ -338,7 +338,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
 
     return (
         <section className="fr-lab" aria-label="TDA Casino Floor Director Ruling Simulator">
-            <style>{`
+            <style dangerouslySetInnerHTML={{ __html: `
                 .fr-lab {
                     box-sizing: border-box;
                     width: 100%;
@@ -375,9 +375,9 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                     width: 40px;
                     height: 40px;
                     border-radius: 10px;
-                    background: rgba(250, 204, 21, 0.14);
-                    border: 1px solid rgba(250, 204, 21, 0.4);
-                    color: #FACC15;
+                    background: rgba(56, 189, 248, 0.14);
+                    border: 1px solid rgba(56, 189, 248, 0.4);
+                    color: #38BDF8;
                     display: flex;
                     align-items: center;
                     justify-content: center;
@@ -436,7 +436,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                 .fr-progress-fill {
                     height: 100%;
                     border-radius: 999px;
-                    background: linear-gradient(90deg, #FACC15, #4ADE80);
+                    background: linear-gradient(90deg, #38BDF8, #4ADE80);
                     transition: width 0.25s ease;
                 }
                 .fr-complete-banner {
@@ -454,7 +454,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                 }
                 .fr-incident-card {
                     background: linear-gradient(135deg, #111A2E 0%, #172136 100%);
-                    border: 1px solid rgba(251, 146, 60, 0.4);
+                    border: 1px solid rgba(59, 130, 246, 0.4);
                     border-radius: 14px;
                     padding: 16px;
                     margin-bottom: 14px;
@@ -473,9 +473,9 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                     gap: 6px;
                     padding: 4px 10px;
                     border-radius: 999px;
-                    background: rgba(251, 146, 60, 0.16);
-                    border: 1px solid rgba(251, 146, 60, 0.45);
-                    color: #FDBA74;
+                    background: rgba(59, 130, 246, 0.16);
+                    border: 1px solid rgba(59, 130, 246, 0.45);
+                    color: #93C5FD;
                     font-size: 0.74rem;
                     font-weight: 800;
                     text-transform: uppercase;
@@ -571,7 +571,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 6px;
                 }
-            `}</style>
+            ` }} />
 
             <div className="fr-header">
                 <div className="fr-title-row">
@@ -588,11 +588,11 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
 
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className="fr-stat-pill">
-                        <Trophy size={14} color="#FACC15" />
+                        <Trophy size={14} color="#38BDF8" />
                         {score}/{answered} ({accuracy}%)
                     </span>
                     <span className="fr-stat-pill">
-                        <Flame size={14} color="#FB923C" />
+                        <Flame size={14} color="#60A5FA" />
                         {streak}
                     </span>
                     <button
@@ -719,9 +719,9 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                             style={{
                                 fontSize: '0.74rem',
                                 fontWeight: 700,
-                                color: '#FACC15',
-                                background: 'rgba(250, 204, 21, 0.12)',
-                                border: '1px solid rgba(250, 204, 21, 0.35)',
+                                color: '#38BDF8',
+                                background: 'rgba(56, 189, 248, 0.12)',
+                                border: '1px solid rgba(56, 189, 248, 0.35)',
                                 padding: '2px 8px',
                                 borderRadius: 6,
                             }}

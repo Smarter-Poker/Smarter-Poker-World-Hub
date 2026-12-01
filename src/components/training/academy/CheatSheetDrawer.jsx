@@ -219,10 +219,10 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 </p>
               </div>
               {[
-                { seat: 'UTG (Under The Gun)', open: '~15%', note: 'First to act preflop. Play tightest - premiums, strong pairs & top broadways.' },
-                { seat: 'HJ / MP (Hijack / Middle)', open: '~20-24%', note: 'Add suited broadways, medium pairs & top suited connectors.' },
-                { seat: 'CO (Cutoff)', open: '~28%', note: 'Second-best seat. Only the Button has position on you.' },
-                { seat: 'BTN (Dealer Button)', open: '~42%+', note: 'Most profitable seat at the table - acts LAST on Flop, Turn & River.' },
+                { seat: 'UTG (Under The Gun)', open: 'about 15%', note: 'First to act preflop. Play tightest - premiums, strong pairs & top broadways.' },
+                { seat: 'HJ / MP (Hijack / Middle)', open: 'about 20-24%', note: 'Add suited broadways, medium pairs & top suited connectors.' },
+                { seat: 'CO (Cutoff)', open: 'about 28%', note: 'Second-best seat. Only the Button has position on you.' },
+                { seat: 'BTN (Dealer Button)', open: 'about 42%+', note: 'Most profitable seat at the table - acts LAST on Flop, Turn & River.' },
                 { seat: 'SB (Small Blind)', open: 'Raise or Fold', note: 'Worst postflop seat (acts first every street). Avoid weak limping.' },
                 { seat: 'BB (Big Blind)', open: 'Defend Wide', note: 'Already invested 1BB and closes preflop action - good pot odds to defend.' },
               ].map((row) => (
@@ -272,7 +272,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               </div>
 
               <div>
-                <h3 style={{ margin: '0 0 8px', fontSize: 14, color: '#FACC15' }}>
+                <h3 style={{ margin: '0 0 8px', fontSize: 14, color: '#38BDF8' }}>
                   Outs &amp; Rule Of 4 And 2 Vs. Exact Odds
                 </h3>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>

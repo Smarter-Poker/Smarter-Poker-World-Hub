@@ -23,7 +23,7 @@ const SEAT_CONFIGS = [
     id: 'UTG',
     label: 'UTG',
     subtitle: 'Under the Gun · Early',
-    targetLabel: '~15%',
+    targetLabel: 'about 15%',
     accent: '#F87171',
     summary:
       'First to act with five players behind you. Stick to premiums, strong broadways, medium-to-high pocket pairs, and top suited connectors to avoid being dominated out of position.',
@@ -42,8 +42,8 @@ const SEAT_CONFIGS = [
     id: 'HJ',
     label: 'HJ',
     subtitle: 'Hijack · Middle',
-    targetLabel: '~22%',
-    accent: '#FB923C',
+    targetLabel: 'about 22%',
+    accent: '#60A5FA',
     summary:
       'One seat closer to the Button. You can add all suited Aces, suited K9s/Q9s/J9s, connected suited cards like T9s-65s, and offsuit broadways like KTo/QTo/JTo.',
     hands: new Set([
@@ -64,8 +64,8 @@ const SEAT_CONFIGS = [
     id: 'CO',
     label: 'CO',
     subtitle: 'Cutoff · Late',
-    targetLabel: '~28%',
-    accent: '#FACC15',
+    targetLabel: 'about 28%',
+    accent: '#38BDF8',
     summary:
       'Only the Button and Blinds remain behind you. Open every pocket pair, wider suited Kings and Queens, suited one-gappers, and A9o/T9o to steal blinds and play in position.',
     hands: new Set([
@@ -89,7 +89,7 @@ const SEAT_CONFIGS = [
     id: 'BTN',
     label: 'BTN',
     subtitle: 'Button · Best Seat',
-    targetLabel: '~43%',
+    targetLabel: 'about 43%',
     accent: '#4ADE80',
     summary:
       'Guaranteed postflop position against the blinds. Your range widens dramatically to capture dead money with suited hands, connected offsuit cards, and weaker Aces like A5o - while still folding dominated offsuit trash like K8o, Q7o, and 84o.',
@@ -168,18 +168,18 @@ function getHandTier(code) {
     return {
       tier: 'Tier 3 · Playable / Speculative',
       short: 'T3',
-      color: '#FACC15',
-      bg: 'rgba(250, 204, 21, 0.18)',
-      border: 'rgba(250, 204, 21, 0.45)',
+      color: '#38BDF8',
+      bg: 'rgba(56, 189, 248, 0.18)',
+      border: 'rgba(56, 189, 248, 0.45)',
     };
   }
   if (SEAT_CONFIGS[3].hands.has(code)) {
     return {
       tier: 'Tier 4 · Late-Position Steal',
       short: 'T4',
-      color: '#FB923C',
-      bg: 'rgba(251, 146, 60, 0.18)',
-      border: 'rgba(251, 146, 60, 0.45)',
+      color: '#60A5FA',
+      bg: 'rgba(59, 130, 246, 0.18)',
+      border: 'rgba(59, 130, 246, 0.45)',
     };
   }
   return {
@@ -427,7 +427,7 @@ const QUIZ_OPTIONS = [
     id: 'late',
     label: 'Late Position Only',
     sub: 'Fold early; open CO / BTN',
-    color: '#FACC15',
+    color: '#38BDF8',
   },
   {
     id: 'fold',
@@ -503,7 +503,7 @@ export default function HandMatrixTierLab({ onComplete }) {
 
   return (
     <div className="sp-hm-root">
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .sp-hm-root {
           width: 100%;
           max-width: 960px;
@@ -591,7 +591,7 @@ export default function HandMatrixTierLab({ onComplete }) {
           gap: 16px;
           align-items: start;
         }
-        @media (max-width: 780px) {
+        @media (max-width: 768px) {
           .sp-hm-explore-layout {
             grid-template-columns: minmax(0, 1fr);
           }
@@ -635,7 +635,7 @@ export default function HandMatrixTierLab({ onComplete }) {
           gap: 10px;
           margin-top: 16px;
         }
-        @media (max-width: 640px) {
+        @media (max-width: 600px) {
           .sp-hm-quiz-options {
             grid-template-columns: minmax(0, 1fr);
           }
@@ -677,7 +677,7 @@ export default function HandMatrixTierLab({ onComplete }) {
           justify-content: center;
           gap: 8px;
         }
-      `}</style>
+      ` }} />
 
       <div className="sp-hm-card">
         {/* Header */}
@@ -687,7 +687,7 @@ export default function HandMatrixTierLab({ onComplete }) {
               <Grid3X3 size={18} color="#00D4FF" />
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
@@ -708,7 +708,7 @@ export default function HandMatrixTierLab({ onComplete }) {
                 alignItems: 'center',
                 gap: 6,
                 padding: '6px 12px',
-                borderRadius: 999,
+                borderRadius: 6,
                 background: 'rgba(74, 222, 128, 0.14)',
                 border: '1px solid rgba(74, 222, 128, 0.45)',
                 color: '#4ADE80',
@@ -770,7 +770,7 @@ export default function HandMatrixTierLab({ onComplete }) {
                     <span style={{ fontSize: 14, fontWeight: 800, color: active ? seat.accent : '#e2e8f0' }}>
                       {seat.label} ({seat.targetLabel})
                     </span>
-                    <span style={{ fontSize: 11, color: '#94a3b8' }}>{seat.subtitle}</span>
+                    <span style={{ fontSize: 12, color: '#94a3b8' }}>{seat.subtitle}</span>
                   </button>
                 );
               })}
@@ -785,7 +785,7 @@ export default function HandMatrixTierLab({ onComplete }) {
                 justifyContent: 'space-between',
                 gap: 10,
                 padding: '10px 14px',
-                borderRadius: 12,
+                borderRadius: 8,
                 background: 'var(--sp-surface-2, #1c1c2e)',
                 border: `1px solid ${activeSeat.accent}55`,
                 marginBottom: 14,
@@ -808,14 +808,14 @@ export default function HandMatrixTierLab({ onComplete }) {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase' }}>Range</div>
+                  <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Range</div>
                   <div style={{ fontSize: 16, fontWeight: 800, color: activeSeat.accent }}>
                     {seatComboStats.percentage}%
                   </div>
                 </div>
                 <div style={{ width: 1, height: 24, background: '#2f2f44' }} />
                 <div>
-                  <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase' }}>Combos</div>
+                  <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Combos</div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: '#f1f5f9' }}>
                     {seatComboStats.combos} / {TOTAL_COMBOS}
                   </div>
@@ -826,7 +826,7 @@ export default function HandMatrixTierLab({ onComplete }) {
             <div className="sp-hm-explore-layout">
               {/* 13x13 Hand Matrix */}
               <div>
-                <div className="sp-hm-grid" role="grid" aria-label="13 by 13 starting hand matrix">
+                <div className="sp-hm-grid" role="grid" data-allow-small="true" aria-label="13 by 13 starting hand matrix">
                   {RANKS.map((_, rIdx) =>
                     RANKS.map((__, cIdx) => {
                       const code = getHandCode(rIdx, cIdx);
@@ -869,7 +869,7 @@ export default function HandMatrixTierLab({ onComplete }) {
                     flexWrap: 'wrap',
                     gap: 10,
                     marginTop: 10,
-                    fontSize: 11,
+                    fontSize: 12,
                     color: '#94a3b8',
                   }}
                 >
@@ -886,7 +886,7 @@ export default function HandMatrixTierLab({ onComplete }) {
                 style={{
                   background: 'var(--sp-surface-2, #1c1c2e)',
                   border: '1px solid var(--sp-border-strong, #44446a)',
-                  borderRadius: 14,
+                  borderRadius: 8,
                   padding: 16,
                   display: 'flex',
                   flexDirection: 'column',
@@ -895,7 +895,7 @@ export default function HandMatrixTierLab({ onComplete }) {
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                   <div>
-                    <div style={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
+                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
                       Selected Starting Hand
                     </div>
                     <div style={{ fontSize: 28, fontWeight: 900, color: '#f8fafc', lineHeight: 1.1 }}>
@@ -905,7 +905,7 @@ export default function HandMatrixTierLab({ onComplete }) {
                   <div
                     style={{
                       padding: '6px 12px',
-                      borderRadius: 999,
+                      borderRadius: 6,
                       fontSize: 12,
                       fontWeight: 800,
                       background: inspectedDetails.isOpen
@@ -978,14 +978,14 @@ export default function HandMatrixTierLab({ onComplete }) {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(251, 146, 60, 0.08)',
-                    border: '1px solid rgba(251, 146, 60, 0.32)',
+                    background: 'rgba(59, 130, 246, 0.08)',
+                    border: '1px solid rgba(59, 130, 246, 0.32)',
                     fontSize: 12,
                     lineHeight: 1.5,
-                    color: '#fed7aa',
+                    color: '#BFDBFE',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: '#FB923C', marginBottom: 3 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: '#60A5FA', marginBottom: 3 }}>
                     <ShieldAlert size={14} />
                     <span>Domination &amp; Reverse Implied Odds</span>
                   </div>
@@ -1030,7 +1030,7 @@ export default function HandMatrixTierLab({ onComplete }) {
             <div
               style={{
                 height: 6,
-                borderRadius: 999,
+                borderRadius: 6,
                 background: 'var(--sp-surface-2, #1c1c2e)',
                 overflow: 'hidden',
                 marginBottom: 18,
@@ -1051,7 +1051,7 @@ export default function HandMatrixTierLab({ onComplete }) {
               style={{
                 background: 'radial-gradient(circle at top, rgba(0, 212, 255, 0.1), rgba(10, 10, 10, 0.85))',
                 border: '1px solid var(--sp-border-strong, #44446a)',
-                borderRadius: 16,
+                borderRadius: 8,
                 padding: '20px 16px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -1132,7 +1132,7 @@ export default function HandMatrixTierLab({ onComplete }) {
                 style={{
                   marginTop: 16,
                   padding: 16,
-                  borderRadius: 14,
+                  borderRadius: 8,
                   background:
                     selectedAnswer === currentQuestion.correct
                       ? 'rgba(74, 222, 128, 0.1)'
@@ -1169,20 +1169,20 @@ export default function HandMatrixTierLab({ onComplete }) {
                     marginBottom: 14,
                   }}
                 >
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#FB923C', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#60A5FA', textTransform: 'uppercase' }}>
                     Reverse Implied Odds Watchlist:
                   </span>
                   {currentQuestion.dominatedBy.map((dom) => (
                     <span
                       key={dom}
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 700,
                         padding: '3px 8px',
                         borderRadius: 6,
-                        background: 'rgba(251, 146, 60, 0.14)',
-                        border: '1px solid rgba(251, 146, 60, 0.35)',
-                        color: '#fed7aa',
+                        background: 'rgba(59, 130, 246, 0.14)',
+                        border: '1px solid rgba(59, 130, 246, 0.35)',
+                        color: '#BFDBFE',
                       }}
                     >
                       {dom}
@@ -1204,9 +1204,9 @@ export default function HandMatrixTierLab({ onComplete }) {
           <div
             style={{
               padding: 24,
-              borderRadius: 16,
+              borderRadius: 8,
               background: 'var(--sp-surface-2, #1c1c2e)',
-              border: `1px solid ${finalScorePct >= 70 ? 'rgba(74, 222, 128, 0.5)' : 'rgba(251, 146, 60, 0.5)'}`,
+              border: `1px solid ${finalScorePct >= 70 ? 'rgba(74, 222, 128, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
               textAlign: 'center',
               display: 'flex',
               flexDirection: 'column',
@@ -1217,10 +1217,10 @@ export default function HandMatrixTierLab({ onComplete }) {
             {finalScorePct >= 70 ? (
               <Sparkles size={34} color="#4ADE80" />
             ) : (
-              <ShieldAlert size={34} color="#FB923C" />
+              <ShieldAlert size={34} color="#60A5FA" />
             )}
 
-            <div style={{ fontSize: 28, fontWeight: 900, color: finalScorePct >= 70 ? '#4ADE80' : '#FB923C' }}>
+            <div style={{ fontSize: 28, fontWeight: 900, color: finalScorePct >= 70 ? '#4ADE80' : '#60A5FA' }}>
               {correctCount} / {QUIZ_HANDS.length} ({finalScorePct}%)
             </div>
 

@@ -75,17 +75,17 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
       aria-label="Mistake Vault 2-Minute Brain Warm-Up"
       style={{
         padding: 18,
-        borderRadius: 14,
-        background: 'rgba(250, 204, 21, 0.08)',
-        border: '1px solid rgba(250, 204, 21, 0.3)',
+        borderRadius: 8,
+        background: 'rgba(56, 189, 248, 0.08)',
+        border: '1px solid rgba(56, 189, 248, 0.3)',
         marginBottom: 20,
       }}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Brain size={20} color="#FACC15" aria-hidden="true" />
+          <Brain size={20} color="#38BDF8" aria-hidden="true" />
           <div>
-            <strong style={{ fontSize: 15, color: '#FEF08A', display: 'block' }}>
+            <strong style={{ fontSize: 15, color: '#BAE6FD', display: 'block' }}>
               2-Minute Mistake Vault Warm-Up ({dueCount} {dueCount === 1 ? 'Card' : 'Cards'} Due)
             </strong>
             <span style={{ fontSize: 13, color: '#CBD5E1' }}>
@@ -104,7 +104,7 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
               padding: '0 16px',
               borderRadius: 10,
               border: 'none',
-              background: '#FACC15',
+              background: '#38BDF8',
               color: '#0B1220',
               fontWeight: 800,
               fontSize: 13,
@@ -141,8 +141,8 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
                         minHeight: 44,
                         padding: '8px 12px',
                         borderRadius: 8,
-                        border: selected ? '1px solid #FACC15' : '1px solid rgba(148,163,184,0.2)',
-                        background: selected ? 'rgba(250, 204, 21, 0.14)' : 'rgba(255,255,255,0.03)',
+                        border: selected ? '1px solid #38BDF8' : '1px solid rgba(148,163,184,0.2)',
+                        background: selected ? 'rgba(56, 189, 248, 0.14)' : 'rgba(255,255,255,0.03)',
                         color: '#F1F5F9',
                         textAlign: 'left',
                         fontSize: 13,

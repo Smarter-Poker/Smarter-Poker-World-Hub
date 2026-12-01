@@ -529,7 +529,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
 
     return (
         <section className="tf-lab" aria-label="Table Flow and Chip Stack Lab">
-            <style>{`
+            <style dangerouslySetInnerHTML={{ __html: `
                 .tf-lab {
                     box-sizing: border-box;
                     width: 100%;
@@ -701,9 +701,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     gap: 6px;
                     padding: 6px 12px;
                     border-radius: 999px;
-                    background: rgba(250, 204, 21, 0.15);
-                    border: 1px solid rgba(250, 204, 21, 0.45);
-                    color: #FACC15;
+                    background: rgba(56, 189, 248, 0.15);
+                    border: 1px solid rgba(56, 189, 248, 0.45);
+                    color: #38BDF8;
                     font-size: 0.85rem;
                     font-weight: 800;
                 }
@@ -729,9 +729,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     background: rgba(0, 212, 255, 0.12);
                 }
                 .tf-mini-seat.villain {
-                    border-color: #FB923C;
-                    color: #FB923C;
-                    background: rgba(251, 146, 60, 0.12);
+                    border-color: #60A5FA;
+                    color: #60A5FA;
+                    background: rgba(59, 130, 246, 0.12);
                 }
                 .tf-board-row {
                     display: flex;
@@ -788,13 +788,13 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     display: flex;
                     align-items: flex-start;
                     gap: 8px;
-                    background: rgba(251, 146, 60, 0.12);
-                    border: 1px solid rgba(251, 146, 60, 0.45);
+                    background: rgba(59, 130, 246, 0.12);
+                    border: 1px solid rgba(59, 130, 246, 0.45);
                     border-radius: 12px;
                     padding: 10px 12px;
                     margin-bottom: 12px;
                     font-size: 0.82rem;
-                    color: #FDBA74;
+                    color: #93C5FD;
                     line-height: 1.45;
                 }
                 .tf-action-bar {
@@ -831,9 +831,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     color: #4ADE80;
                 }
                 .tf-act-btn.amber {
-                    background: rgba(250, 204, 21, 0.16);
-                    border-color: #FACC15;
-                    color: #FACC15;
+                    background: rgba(56, 189, 248, 0.16);
+                    border-color: #38BDF8;
+                    color: #38BDF8;
                 }
                 .tf-act-btn.blocked {
                     background: rgba(100, 116, 139, 0.14);
@@ -886,8 +886,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     background: rgba(74, 222, 128, 0.08);
                 }
                 .tf-bucket.side-active {
-                    border-color: #FACC15;
-                    background: rgba(250, 204, 21, 0.08);
+                    border-color: #38BDF8;
+                    background: rgba(56, 189, 248, 0.08);
                 }
                 .tf-legend {
                     display: grid;
@@ -956,7 +956,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     justify-content: center;
                     cursor: pointer;
                 }
-            `}</style>
+            ` }} />
 
             <div className="tf-header">
                 <div className="tf-title-row">
@@ -1161,7 +1161,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             style={{
                                                 fontSize: '0.78rem',
                                                 fontWeight: 700,
-                                                color: '#FB923C',
+                                                color: '#60A5FA',
                                                 marginBottom: 8,
                                             }}
                                         >
@@ -1383,7 +1383,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             style={{
                                                 fontSize: '0.88rem',
                                                 fontWeight: 800,
-                                                color: '#FACC15',
+                                                color: '#38BDF8',
                                                 margin: '4px 0 8px',
                                             }}
                                         >
@@ -1473,7 +1473,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                         style={{
                                             fontSize: '1.35rem',
                                             fontWeight: 800,
-                                            color: sidePotStage >= 2 ? '#FACC15' : '#64748B',
+                                            color: sidePotStage >= 2 ? '#38BDF8' : '#64748B',
                                             margin: '4px 0',
                                         }}
                                     >
@@ -1490,7 +1490,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                                 marginTop: 8,
                                                 fontSize: '0.82rem',
                                                 fontWeight: 700,
-                                                color: '#FACC15',
+                                                color: '#38BDF8',
                                             }}
                                         >
                                             Winner: {currentSidePot.sideWinner}
@@ -1567,7 +1567,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                             Drill {(chipIdx % CHIP_DRILLS.length) + 1} Of {CHIP_DRILLS.length} ·{' '}
                             <strong style={{ color: '#00D4FF' }}>{currentChipDrill.type}</strong>
                         </span>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#FACC15' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#38BDF8' }}>
                             <Trophy size={14} />
                             Score: {chipScore}/{chipAnswered}
                         </span>
@@ -1614,7 +1614,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                 textAlign: 'center',
                             }}
                         >
-                            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#FACC15' }}>
+                            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#38BDF8' }}>
                                 {currentChipDrill.heroPosted ? 'OPPONENT TOTAL BET' : 'CHIPS ON THE FELT'}
                             </div>
                             <VisualChipPile stacks={currentChipDrill.stacks} />

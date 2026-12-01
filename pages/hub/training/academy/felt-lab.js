@@ -28,7 +28,7 @@ export default function FeltLabPage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="The Felt Lab - Guided Training-Wheels Poker Practice Table"
+        title="The Felt Lab Poker Practice Table"
         description="Play Guided 6-Max No-Limit Hold'em Hands Against 4 Named Archetypes With Phase 1-5 Training Wheels Inside Smarter.Poker's Zero-To-Hero Poker Academy. Play-Credit Only."
         canonical="/hub/training/academy/felt-lab"
       />

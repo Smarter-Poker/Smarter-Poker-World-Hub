@@ -222,7 +222,7 @@ export const PHASE_4_LESSONS = Object.freeze({
           'An Ace-High board (like A♦ 9♣ 4♥) massively favors the preflop raiser because openers hold far more AK, AQ, AJ, and AA combos than a preflop caller. However, if YOU hold pocket Kings or Queens on an Ace-high flop, your hand instantly shrinks from Bucket 2 to Bucket 3 (pot control)!',
         ],
         bullets: [
-          'Monotone Rule: Check more often; bet smaller (~25%-33%) when you do bet; hold the Ace or King of the flush suit as a high-value blocker/redraw.',
+          'Monotone Rule: Check more often; bet smaller (about 25%-33%) when you do bet; hold the Ace or King of the flush suit as a high-value blocker/redraw.',
           'Ace-High Rule (As Aggressor): Great board to fire a small 33% C-bet frequently because you hold the strongest Ace combos.',
           'Ace-High Rule (With KK/QQ/JJ): Shift immediately into pot-control mode - check back the flop or call one modest bet rather than bloating a pot where only Aces call.',
         ],
@@ -268,7 +268,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'Range Advantage: Whose Whole Grid Likes This Board Better?',
         paragraphs: [
           'Imagine laying your entire preflop range on the left side of the table and your opponent’s entire preflop range on the right side. Range Advantage simply asks: on average across EVERY combo, whose range has higher overall equity on this flop?',
-          'Suppose you open UTG (~15% tight core: AA-66, AK-AJ, KQ) and the Big Blind calls (~35% wide defense). Flop: A♠ K♦ 5♣. Your UTG range is stuffed with AA, KK, AK, AQ, AJ, and KQ, while the Big Blind has tons of 87s, Q9s, and 65s that totally missed. You own a MASSIVE Range Advantage - so you can C-bet small with almost your entire range!',
+          'Suppose you open UTG (about 15% tight core: AA-66, AK-AJ, KQ) and the Big Blind calls (about 35% wide defense). Flop: A♠ K♦ 5♣. Your UTG range is stuffed with AA, KK, AK, AQ, AJ, and KQ, while the Big Blind has tons of 87s, Q9s, and 65s that totally missed. You own a MASSIVE Range Advantage - so you can C-bet small with almost your entire range!',
         ],
         bullets: [
           'High Range Advantage → Bet FREQUENTLY (often 70%-100% of hands) using a SMALL size (25%-33% pot).',
@@ -310,7 +310,7 @@ export const PHASE_4_LESSONS = Object.freeze({
       'Ask one 2-second question on every flop: "Who has more monsters here - the raiser or the caller?" If it is the caller, check much more often.',
     lingoSlugs: ['range-advantage', 'nut-advantage', 'capped-range', 'board-texture'],
     quickCheck: {
-      prompt: 'You open Under the Gun (~15% core) and the Big Blind calls. The flop comes 7♠ 6♥ 4♠. Who holds the Nut Advantage (more straights, two pairs, and sets), and how should UTG respond?',
+      prompt: 'You open Under the Gun (about 15% core) and the Big Blind calls. The flop comes 7♠ 6♥ 4♠. Who holds the Nut Advantage (more straights, two pairs, and sets), and how should UTG respond?',
       options: [
         'The Big Blind holds the Nut Advantage (holding 85s, 76s, 64s, 53s, 44); UTG should check much more frequently',
         'UTG holds a massive Nut Advantage because UTG has Ace-King',
@@ -399,13 +399,13 @@ export const PHASE_4_LESSONS = Object.freeze({
       {
         heading: 'Initiative, Unpaired Flops & Why C-Betting Prints Chips',
         paragraphs: [
-          'Remember a fundamental mathematical fact of Texas Hold’em: any two unpaired hole cards miss the flop completely roughly two-thirds of the time (~67%!). That means most flops leave your opponent sitting on unimproved high cards.',
+          'Remember a fundamental mathematical fact of Texas Hold’em: any two unpaired hole cards miss the flop completely roughly two-thirds of the time (about 67%!). That means most flops leave your opponent sitting on unimproved high cards.',
           'Because you were the preflop aggressor, your range contains all the big overpairs (AA, KK, QQ) and top Ace/King combinations. When your opponent checks to you on the flop, firing a Continuation Bet tells a credible story AND forces them to fold their huge pile of missed hands.',
         ],
         bullets: [
           'In Position (IP) C-Betting: You hold the ultimate edge - villain checked to you, so you control whether to fire a C-bet or take a completely free turn card.',
           'Out Of Position (OOP) C-Betting: Be significantly MORE selective! When you miss OOP and C-bet blindly, an in-position opponent can float (call) with position and steal the pot on the turn.',
-          'Never auto-C-bet 100% of flops! Good players C-bet frequently on favorable dry high boards (~70%-85%) and rarely on nasty wet low boards (~20%-35%).',
+          'Never auto-C-bet 100% of flops! Good players C-bet frequently on favorable dry high boards (about 70%-85%) and rarely on nasty wet low boards (about 20%-35%).',
         ],
         mathBox: {
           formula: 'Pure Bluff Break-Even Frequency = Bet / (Pot + Bet)',
@@ -573,13 +573,13 @@ export const PHASE_4_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You open A♠ Q♣ on the Button, Big Blind calls, and the flop lands Q♥ T♥ 8♠. What is the best C-bet strategy?',
       options: [
-        'Bet large (~66%-75% pot) to extract value from Qx/Tx and charge all straight and flush draws an expensive price',
+        'Bet large (about 66%-75% pot) to extract value from Qx/Tx and charge all straight and flush draws an expensive price',
         'Bet tiny (20% pot) to keep every gutshot and flush draw calling cheaply',
         'Check back to slow-play Top Pair Top Kicker on a soaking-wet board',
         'Fold immediately because a straight is possible',
       ],
       answerIndex: 0,
-      feedback: `Q♥ T♥ 8♠ is a soaking-wet dynamic flop packed with heart draws, Jx/9x straight draws, and weaker pairs. Betting ~66%-75% pot builds value with TPTK while charging draws ${REQ_EQ_TWO_THIRDS}-${REQ_EQ_THREE_QUARTERS} equity.`,
+      feedback: `Q♥ T♥ 8♠ is a soaking-wet dynamic flop packed with heart draws, Jx/9x straight draws, and weaker pairs. Betting about 66%-75% pot builds value with TPTK while charging draws ${REQ_EQ_TWO_THIRDS}-${REQ_EQ_THREE_QUARTERS} equity.`,
     },
   },
 
@@ -654,7 +654,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         heading: 'The Multiway Math Trap That Destroys Beginners',
         paragraphs: [
           'Remember how one opponent misses an unpaired flop roughly 67% of the time? Now add two more opponents (a 4-way flop). The probability that ALL THREE opponents missed simultaneously collapses to roughly 0.67 × 0.67 × 0.67 ≈ 30%!',
-          'That single piece of math explains why multiway C-betting plunges from ~65% heads-up down to ~25%-35% in 3-way and 4-way pots: somebody almost always connected with the board.',
+          'That single piece of math explains why multiway C-betting plunges from about 65% heads-up down to about 25%-35% in 3-way and 4-way pots: somebody almost always connected with the board.',
         ],
         bullets: [
           'Bluff C-Bets Plunge: Pure air bluffs (like A-Q completely missing T-8-5 against 3 opponents) become chip-burners - just check and give up cleanly.',
@@ -665,7 +665,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         mathBox: {
           formula: 'Rough chance ALL opponents miss an unpaired flop ≈ (2/3)^N',
           inputs: '1 opponent (Heads-Up) vs 2 opponents (3-Way) vs 3 opponents (4-Way)',
-          result: `1 opp: ~67% miss | 2 opps: ~44% both miss | 3 opps: ~30% all three miss!`,
+          result: `1 opp: about 67% miss | 2 opps: about 44% both miss | 3 opps: about 30% all three miss!`,
         },
       },
       {
@@ -728,7 +728,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         bullets: [
           '1. Betting For Value: You expect to win MORE than 50% of the time when your opponent CALLS. (Goal: get worse hands to put chips in!)',
           '2. Betting As A Bluff (or Semi-Bluff): You expect to fold out BETTER hands (or hands with real equity against you) often enough to profit.',
-          'Bonus Benefit - Equity Denial / Protection: When you bet a vulnerable hand (like 88 on 7-5-2), folding out random overcards like Q-J (which have 6 outs = ~24% equity!) protects your pot share as a secondary bonus - NEVER as an excuse to isolate yourself against only better hands.',
+          'Bonus Benefit - Equity Denial / Protection: When you bet a vulnerable hand (like 88 on 7-5-2), folding out random overcards like Q-J (which have 6 outs = about 24% equity!) protects your pot share as a secondary bonus - NEVER as an excuse to isolate yourself against only better hands.',
         ],
         cards: ['Js', '9s', 'Kd', '9c', '4h'],
       },
@@ -787,15 +787,15 @@ export const PHASE_4_LESSONS = Object.freeze({
           'Why? Because of exponential pot growth! To win a 100BB stack by the river starting from a 6BB flop pot, you MUST grow the pot early on the flop and turn. If you check the flop, the pot stays tiny (6BB) and you can mathematically NEVER get stacks in cleanly by the river!',
         ],
         bullets: [
-          '3-Street Geometric Growth Example (Starting 6BB pot, 97BB stacks): Bet ~66% flop (4BB → 14BB pot), bet ~75% turn (10.5BB → 35BB pot), bet ~100% river (35BB → 105BB pot!). Miss the flop bet and you lose 50BB+ of potential value.',
+          '3-Street Geometric Growth Example (Starting 6BB pot, 97BB stacks): Bet about 66% flop (4BB → 14BB pot), bet about 75% turn (10.5BB → 35BB pot), bet about 100% river (35BB → 105BB pot!). Miss the flop bet and you lose 50BB+ of potential value.',
           'Opponents call flop bets with top pair, middle pair, overcards, and draws. If you give a free card, a scare card (Ace, fourth straight card, flush card) can kill all action - or worse, let them outdraw you for free!',
           'Even worse: if they had nothing on K-7-4, checking lets them see a free card, whereas if they had K-Q or K-J, they were going to call your flop bet anyway!',
         ],
         cards: ['7s', '7h', 'Kd', '7c', '4s'],
         mathBox: {
           formula: '3-Street Pot Escalation (Fast-Play vs Slow-Play)',
-          inputs: '6BB flop pot: Betting ~70% on Flop + Turn + River vs Checking Flop then betting Turn + River',
-          result: 'Fast-play builds a ~100BB river pot | Checking flop caps the final pot around ~30BB-40BB (60%+ value lost!)',
+          inputs: '6BB flop pot: Betting about 70% on Flop + Turn + River vs Checking Flop then betting Turn + River',
+          result: 'Fast-play builds a about 100BB river pot | Checking flop caps the final pot around about 30BB-40BB (60%+ value lost!)',
         },
       },
       {
@@ -828,7 +828,7 @@ export const PHASE_4_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You flop bottom set with 6♠ 6♦ on a Q♥ 9♥ 6♣ flop against a loose caller (100BB deep). What is the most profitable line?',
       options: [
-        'Fast-play immediately with a large (~66%-75% pot) bet to build a 3-street pot and charge Qx and heart/straight draws',
+        'Fast-play immediately with a large (about 66%-75% pot) bet to build a 3-street pot and charge Qx and heart/straight draws',
         'Check to disguise your hand and hope they bluff the turn',
         'Bet 15% pot so you do not scare away Queens',
         'Check-call flop and turn, then bet small on the river',
@@ -855,7 +855,7 @@ export const PHASE_4_LESSONS = Object.freeze({
         bullets: [
           'The 50%+ Rule: You do NOT need to be 95% sure you have the best hand to value-bet the river! As long as your hand beats >50% of villain’s CALLING range, betting is mathematically +EV (assuming you fold cleanly to a rare river raise).',
           'Sizing For Thin Value: Use SMALLER sizes (33%-55% pot) rather than massive full-pot bets! A 40% pot bet looks super inviting to second pair, weak top pair, and pocket pairs (like 88/99) that would fold to a 100% pot bomb.',
-          'Example: You hold A♠ J♦ on J♣ 8♠ 4♦ 2♥ 6♣. Villain checked the turn and checked the river. Bet ~45%-50% pot! Worse Jacks (KJ/QJ/JT), 8x, and 99-TT pay you off constantly.',
+          'Example: You hold A♠ J♦ on J♣ 8♠ 4♦ 2♥ 6♣. Villain checked the turn and checked the river. Bet about 45%-50% pot! Worse Jacks (KJ/QJ/JT), 8x, and 99-TT pay you off constantly.',
         ],
         cards: ['As', 'Jd', 'Jc', '8s', '4d', '2h', '6c'],
         mathBox: {
@@ -893,13 +893,13 @@ export const PHASE_4_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You hold K♦ Q♠ on a K♣ 9♦ 4♠ 2♥ 7♣ board after betting the flop and checking back the turn. Your passive opponent checks the river to you. What is the highest-EV play?',
       options: [
-        'Make a thin value bet (~45%-55% pot) to get paid by worse Kings, 9x, and pocket pairs - and fold if raised',
+        'Make a thin value bet (about 45%-55% pot) to get paid by worse Kings, 9x, and pocket pairs - and fold if raised',
         'Check back to avoid ever running into a slow-played set',
         'Overbet 200% pot so only better hands call',
         'Check back because KQ is only one pair',
       ],
       answerIndex: 0,
-      feedback: 'After checking back the turn, your opponent’s range is full of weaker Kings (KT, KJ, K8s), 9x, and pocket pairs that will gladly call a ~45%-55% river value bet on a safe brick runout.',
+      feedback: 'After checking back the turn, your opponent’s range is full of weaker Kings (KT, KJ, K8s), 9x, and pocket pairs that will gladly call a about 45%-55% river value bet on a safe brick runout.',
     },
   },
 
