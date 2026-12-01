@@ -2897,6 +2897,7 @@ export default function PokerNearMeLobby() {
           }
         }}
         cachedFetch={cachedFetch}
+        locationLabel={preferences?.lastLocationCity && preferences?.lastLocationState ? `${preferences.lastLocationCity}, ${preferences.lastLocationState}` : ''}
         onVenueClick={(venue) => {
           setShowGlobalSearch(false);
           // Open the venue detail panel/page

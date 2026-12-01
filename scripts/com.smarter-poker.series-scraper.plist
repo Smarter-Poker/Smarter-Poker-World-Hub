@@ -11,6 +11,7 @@
     <string>/Volumes/SmarterArchives/agent-evidence/extreme-archive/production-runtimes/pnm/series</string>
   </array>
   <key>RunAtLoad</key><true/>
+  <key>ExitTimeOut</key><integer>30</integer>
   <key>KeepAlive</key><true/>
   <key>StandardOutPath</key><string>/dev/null</string>
   <key>StandardErrorPath</key><string>/dev/null</string>

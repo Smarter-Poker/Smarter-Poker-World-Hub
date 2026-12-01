@@ -39,7 +39,7 @@ import { buildVenueIndex, cleanScrapedCity } from '../src/lib/poker-near-me/city
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
-const raw = JSON.parse(read('data/all-venues.json'));
+const raw = JSON.parse(read('data/poker-venue-directory-snapshot.json'));
 const index = buildVenueIndex(Array.isArray(raw) ? raw : raw.venues);
 
 test('the venue directory is still there to resolve against', () => {
@@ -56,6 +56,12 @@ test('a venue name on the front of a city comes off', () => {
   assert.equal(cleanScrapedCity('Thunder Valley Casino Lincoln', index), 'Lincoln');
 });
 
+test('a room named after its city keeps only the city, even after the room leaves the directory', () => {
+  assert.equal(cleanScrapedCity('Ameristar Casino East Chicago East Chicago', index), 'East Chicago');
+  assert.equal(cleanScrapedCity('Some Closed Room Smallville Smallville', index), 'Smallville');
+  assert.equal(cleanScrapedCity('Walla Walla', index), 'Walla Walla', 'a city that repeats a word is not a room');
+});
+
 test('a city the directory knows is returned exactly as it came', () => {
   for (const city of ['Las Vegas', 'Tampa', 'Atlantic City', 'Lincoln']) {
     assert.equal(cleanScrapedCity(city, index), city);
@@ -65,7 +71,7 @@ test('a city the directory knows is returned exactly as it came', () => {
 test('a city the directory cannot account for is left alone', () => {
   // Venues outside the directory. Stripping these would need a guess, and a
   // guessed city is worse than a long one.
-  for (const city of ['Playground Poker Club Kahnawake', 'Ace Casino Calgary', 'The Royal Social Club London']) {
+  for (const city of ['Playground Poker Club Kahnawake', 'Ace Casino Calgary', 'Grosvenor Casino Luton']) {
     assert.equal(cleanScrapedCity(city, index), city);
   }
   // And cities the directory has no venue in.

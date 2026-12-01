@@ -1,0 +1,162 @@
+/**
+ * EXACT SHOWDOWN EQUITY OF ONE HOLDING AGAINST THE OPPONENT'S SOLVED RANGE
+ * -----------------------------------------------------------------------------
+ * A V31 node carries both players' reach at the node (`solver_ranges`): the
+ * opponent's range there is the solver's own, given the whole line. This
+ * module measures, by full enumeration and no sampling, how often the hero's
+ * holding wins at showdown against that range, weighting every opponent
+ * holding by its reach and removing the cards the hero and the board hold.
+ *
+ *   equity     with every remaining card dealt (turn: all 44 rivers; river:
+ *              the board as it is)
+ *   nowEquity  the hand as it stands, no more cards (turn only)
+ *
+ * It describes hand strength for choosing which lesson a solved spot
+ * illustrates. It never grades: the solver's own frequencies and EVs do.
+ */
+
+import { pioV31ComboIndex } from './pioV31Spot.mjs';
+
+const RANKS = '23456789TJQKA';
+const SUITS = 'cdhs';
+
+function cardCode(card) {
+  return RANKS.indexOf(card[0]) * 4 + SUITS.indexOf(card[1]);
+}
+
+const STRAIGHT_MASKS = (() => {
+  const masks = [];
+  for (let high = 12; high >= 4; high -= 1) masks.push({ high, mask: 0b11111 << (high - 4) });
+  masks.push({ high: 3, mask: 0b1000000001111 }); // A-2-3-4-5
+  return masks;
+})();
+
+function straightHigh(mask) {
+  for (const { high, mask: need } of STRAIGHT_MASKS) {
+    if ((mask & need) === need) return high;
+  }
+  return -1;
+}
+
+function kickers(ranksDesc, count) {
+  let value = 0;
+  for (let i = 0; i < count; i += 1) value = value * 16 + (ranksDesc[i] ?? 0);
+  return value;
+}
+
+/** A comparable strength for the best five of 5 to 7 card codes. */
+export function handValue(codes) {
+  const rankCount = new Array(13).fill(0);
+  const suitMasks = [0, 0, 0, 0];
+  let rankMask = 0;
+  for (const code of codes) {
+    const rank = code >> 2;
+    rankCount[rank] += 1;
+    suitMasks[code & 3] |= 1 << rank;
+    rankMask |= 1 << rank;
+  }
+  const CAT = 16 ** 5;
+  for (const mask of suitMasks) {
+    let bits = 0;
+    for (let m = mask; m; m &= m - 1) bits += 1;
+    if (bits >= 5) {
+      const sf = straightHigh(mask);
+      if (sf >= 0) return 8 * CAT + sf;
+      const ranks = [];
+      for (let r = 12; r >= 0; r -= 1) if (mask & (1 << r)) ranks.push(r);
+      return 5 * CAT + kickers(ranks, 5);
+    }
+  }
+  const quads = [];
+  const trips = [];
+  const pairs = [];
+  const singles = [];
+  for (let r = 12; r >= 0; r -= 1) {
+    const n = rankCount[r];
+    if (n === 4) quads.push(r);
+    else if (n === 3) trips.push(r);
+    else if (n === 2) pairs.push(r);
+    else if (n === 1) singles.push(r);
+  }
+  if (quads.length) {
+    const rest = [...trips, ...pairs, ...singles].sort((a, b) => b - a);
+    return 7 * CAT + kickers([quads[0], rest[0]], 2);
+  }
+  if (trips.length && (trips.length > 1 || pairs.length)) {
+    const pairRank = Math.max(trips[1] ?? -1, pairs[0] ?? -1);
+    return 6 * CAT + kickers([trips[0], pairRank], 2);
+  }
+  const straight = straightHigh(rankMask);
+  if (straight >= 0) return 4 * CAT + straight;
+  if (trips.length) return 3 * CAT + kickers([trips[0], ...singles], 3);
+  if (pairs.length >= 2) {
+    const rest = [...pairs.slice(2), ...singles].sort((a, b) => b - a);
+    return 2 * CAT + kickers([pairs[0], pairs[1], rest[0]], 3);
+  }
+  if (pairs.length) return 1 * CAT + kickers([pairs[0], ...singles], 4);
+  return kickers(singles, 5);
+}
+
+/** Every opponent holding with reach > 0 at the node, as card codes. */
+function opponentRange(read, blocked) {
+  const actor = read.node.complete_public_state.acting_solver_player;
+  const reach = read.node.solver_ranges?.[actor === 0 ? 'IP' : 'OOP'];
+  if (!Array.isArray(reach)) return null;
+  const range = [];
+  for (let high = 1; high < 52; high += 1) {
+    for (let low = 0; low < high; low += 1) {
+      if (blocked.has(high) || blocked.has(low)) continue;
+      const weight = reach[(high * (high - 1)) / 2 + low];
+      if (Number.isFinite(weight) && weight > 0) range.push({ cards: [high, low], weight });
+    }
+  }
+  return range;
+}
+
+function showdownShare(heroValue, villainValue) {
+  return heroValue > villainValue ? 1 : heroValue === villainValue ? 0.5 : 0;
+}
+
+/**
+ * Exact equity of `holding` against the opponent's range at this turn or
+ * river node, or null when the node is a flop (not measured here) or the
+ * opponent has no range.
+ */
+export function pioV31HoldingEquity(read, holding) {
+  if (!read?.ok || pioV31ComboIndex(holding) === null) return null;
+  const board = read.spot.board.map(cardCode);
+  if (board.length < 4) return null;
+  const hero = holding.map(cardCode);
+  const blocked = new Set([...board, ...hero]);
+  const range = opponentRange(read, blocked);
+  if (!range || range.length === 0) return null;
+
+  if (board.length === 5) {
+    const heroValue = handValue([...hero, ...board]);
+    let won = 0;
+    let total = 0;
+    for (const { cards, weight } of range) {
+      won += weight * showdownShare(heroValue, handValue([...cards, ...board]));
+      total += weight;
+    }
+    return { equity: won / total, nowEquity: won / total, street: 'river', opponentCombos: range.length };
+  }
+
+  // Turn: the hand as it stands, then every river card.
+  const heroNow = handValue([...hero, ...board]);
+  let nowWon = 0;
+  let won = 0;
+  let total = 0;
+  let totalDeals = 0;
+  for (const { cards, weight } of range) {
+    nowWon += weight * showdownShare(heroNow, handValue([...cards, ...board]));
+    total += weight;
+    for (let river = 0; river < 52; river += 1) {
+      if (blocked.has(river) || river === cards[0] || river === cards[1]) continue;
+      const full = [...board, river];
+      won += weight * showdownShare(handValue([...hero, ...full]), handValue([...cards, ...full]));
+      totalDeals += weight;
+    }
+  }
+  return { equity: won / totalDeals, nowEquity: nowWon / total, street: 'turn', opponentCombos: range.length };
+}

@@ -37,6 +37,7 @@ import {
   matchesHomeGameTournamentFilters,
 } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import {
   anchorDateForTimeZone,
   candidateAnchorDates,
@@ -399,10 +400,15 @@ async function handler(req, res) {
               for (let i = 0; i < scheduleVenueIds.length; i += CHUNK) {
                   const { data: pvRows, error: pvError } = await applyListedRoomFilter(getSupabase()
                       .from('poker_venues')
-                      .select('id, state, city, timezone'))
+                      .select('id, state, city, timezone, address, zip, source, data_quality'))
                       .in('id', scheduleVenueIds.slice(i, i + CHUNK));
                   if (pvError) throw pvError;
-                  (pvRows || []).forEach(v => dbVenueInfoById.set(Number(v.id), v));
+                  // The room's street address and ZIP travel with its rows so
+                  // event structured data can name where the game is. They go
+                  // through the same privacy rule as every public venue
+                  // surface: an unverified self-registered listing keeps its
+                  // address private (publicVenuePrivacy.mjs).
+                  (pvRows || []).forEach(v => dbVenueInfoById.set(Number(v.id), redactPublicVenue(v)));
               }
           } catch (pvErr) {
               console.warn('[daily-tournaments] listed venue lookup failed:', pvErr?.message || pvErr);
@@ -555,6 +561,8 @@ async function handler(req, res) {
                       state: dbInfo.state || venueInfo.state || null,
                       city: dbInfo.city || venueInfo.city || null,
                       venue_timezone: dbInfo.timezone || null,
+                      venue_address: dbInfo.address || null,
+                      venue_zip: dbInfo.zip || null,
                       venueType: venueInfo.type || 'Unknown',
                       pokerAtlasUrl: venueInfo.pokerAtlasUrl || t.source_url
                   };

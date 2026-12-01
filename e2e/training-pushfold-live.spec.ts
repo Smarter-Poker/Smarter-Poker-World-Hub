@@ -439,6 +439,8 @@ for (const game of PUSHFOLD_GAMES) {
 const SOLVER_GAMES = [
   { gameId: 'cash-025', tableSizes: [2, 6] },
   { gameId: 'cash-010', tableSizes: [9] },
+  { gameId: 'cash-004', tableSizes: [2, 6, 9] },
+  { gameId: 'spins-010', tableSizes: [3] },
 ];
 // The answer button appends its key hint and chip amount to the label
 // ("Check2", "Call 7.5 BB17.5 BB"), so only the leading word is read.

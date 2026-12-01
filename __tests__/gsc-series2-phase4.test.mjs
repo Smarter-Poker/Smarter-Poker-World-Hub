@@ -76,7 +76,10 @@ describe('GSC / AEO Series 2 - Phase 4: Temporal Tournament Hubs & Event Carouse
 
     const item3 = schema.mainEntity.itemListElement[2].item;
     // Falls back to noon anchor when start_time is omitted
-    assert.equal(item3.startDate, '2026-10-18T12:00:00');
+    // A row with no stored start time publishes its date only. It used to be
+    // published as starting at 12:00 noon, a time the page never shows
+    // (PNM search visibility, 2026-12-01; src/lib/poker-near-me/eventSchema.mjs).
+    assert.equal(item3.startDate, '2026-10-18');
     assert.equal(item3.offers.price, 300);
   });
 

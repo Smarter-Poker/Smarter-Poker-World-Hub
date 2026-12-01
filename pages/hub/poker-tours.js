@@ -314,7 +314,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     useEffect(() => {
         let isMounted = true;
         const abortController = new AbortController();
-        fetch('/data/all-venues.json', { signal: abortController.signal })
+        fetch('/data/poker-venue-directory-snapshot.json', { signal: abortController.signal })
             .then(r => r.json())
             .then(json => {
                 if (!isMounted) return;

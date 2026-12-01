@@ -11,9 +11,16 @@ directory turns them into SOLVER_EXACT Training questions.
 | `horse-v31-public215-cash-r8-20261107` | 6,500 | heads-up and 6-handed | 80 BB behind at the flop |
 | `horse-v31-public215-independent-20261030-r7-corrected-r1` (cash, 9-handed) | 780 | 9-handed | 40 BB behind at the flop |
 
-Only single-raised, zero-rake, chip-EV cash nodes are served. ICM, limped and
-3-bet pots, other datasets and other table sizes are refused by
-`src/lib/training/pioV31Question.mjs`.
+From the r7-corrected run the spin solves (3-handed, 20 BB behind, chip EV)
+and the 6-handed tournament chip-EV solves (40 BB behind, counted in tenths of
+a big blind) are served too. They have no ante and no payout model, and their
+questions say so ("chip EV (no ICM), no ante"); the felt draws no ante for
+them (`resolveTournamentAnte` honours the question's stated ante).
+
+Only single-raised, zero-rake, chip-linear nodes are served. ICM solves (their
+payouts and field stacks are not in the row), limped and 3-bet pots (the open
+size before a 3-bet cannot be proved from the row), other datasets and other
+table sizes are refused by `src/lib/training/pioV31Question.mjs`.
 
 The r8 dataset was rejected at the horse-model stage: the fitted horse
 policy's held-out policy EV error was 0.098 BB against a 0.05 BB gate. That
@@ -43,13 +50,38 @@ action EV.
    writes 60 questions per level per game. The database trigger re-derives and
    checks every row and refuses anything it does not seal SOLVER_EXACT.
 
+## Hand Strength Lessons
+
+Value Extractor, Equity Denial, Pot Control and Bluff Catcher pick spots by
+the dealt hand's exact showdown equity against the opponent's solved range at
+the node (`src/lib/training/pioV31Equity.mjs`: full enumeration, every
+opponent holding weighted by its reach, card removal exact; the evaluator is
+pinned by the 2,598,960 five-card category counts):
+
+- Value Extractor: river, bet or check, equity at least 70%.
+- Equity Denial: turn, bet or check, at least 60% as the hand stands and at
+  least 8 points less once the river is dealt (the opponent has real outs).
+- Pot Control: turn or river, bet or check, equity 40% to 65%.
+- Bluff Catcher: river, facing a bet, equity 20% to 65% against the betting
+  range.
+
+The equity only chooses the lesson; grading is always the solver's own
+frequencies and EV. The measured equity is shown in the explanation.
+
 ## Games
 
 C-Bet Clinic (cash-002), Barrel Strategy (cash-003), Position Power
 (cash-006), 40BB Short Stack (cash-010), Donk Defense (cash-011), River
 Decisions (cash-012), Check-Raise (cash-013), Check-Raise Art (cash-014),
 Probe Bets (cash-017), Blind vs Blind (cash-018), Mixed Strategies (cash-021),
-Texture Reading (cash-022), Cash King (cash-025). Their configs carry
+Texture Reading (cash-022), Cash King (cash-025), Value Extractor (cash-004),
+Equity Denial (cash-023), Pot Control (cash-024), Bluff Catcher
+(bluff-catcher), MDF Defender (adv-012, every facing-bet node), Solver Mimicry
+(adv-001), Hand Lab V2 (hand-lab), Mixed Strategy Lab and Indifference Theory
+(mixed hands; Indifference Theory needs the top two actions within 0.1 BB),
+Phase Shifting and Spin Master (spins-005, spins-010: spin solves only) and
+MTT Champion (mtt-025: tournament chip-EV solves only). A spin or tournament
+spot is never dealt in a cash lesson, nor the reverse. Their configs carry
 `validatedPioCatalog: true`; batch-preload and get-question read only their
 `pio31:` SOLVER_EXACT rows, and the engine tops a round up only when the
 catalog cannot fill it. "Train This Hand" opens the catalog game for the

@@ -33,6 +33,15 @@ on:
         description: Exact Published Video Library Revision
         type: string
         required: false
+  # MERGE QUEUE READY (2026-12-01): every required check here also runs on
+  # merge_group, the queue's combined commit (gh-readonly-queue/main/...), so
+  # main can take a merge queue without stalling it. The queue is NOT on:
+  # GitHub offers merge queues only to organization-owned repositories, and
+  # this repository belongs to a user account (the ruleset update answered
+  # 422 "Invalid rule 'merge_queue'"). Guarded by
+  # __tests__/required-checks-run-in-the-merge-queue.law.test.mjs.
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
   group: global-footer-e2e-${{ github.ref }}
@@ -243,7 +252,10 @@ jobs:
           retention-days: 14
 
   footer:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live }}
+    # Not a required check, so it does not run in the merge queue: a second
+    # ~30-minute browser run per queue entry would only hold runners that the
+    # required checks of the next entries need.
+    if: ${{ github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live) }}
     name: Chromium and WebKit footer contract
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean production build currently takes about six minutes. The serialized

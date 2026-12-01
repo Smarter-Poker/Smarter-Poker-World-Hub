@@ -25,6 +25,15 @@ on:
     paths-ignore:
   pull_request:
     branches: ['main']
+  # MERGE QUEUE READY (2026-12-01): every required check here also runs on
+  # merge_group, the queue's combined commit (gh-readonly-queue/main/...), so
+  # main can take a merge queue without stalling it. The queue is NOT on:
+  # GitHub offers merge queues only to organization-owned repositories, and
+  # this repository belongs to a user account (the ruleset update answered
+  # 422 "Invalid rule 'merge_queue'"). Guarded by
+  # __tests__/required-checks-run-in-the-merge-queue.law.test.mjs.
+  merge_group:
+    types: [checks_requested]
 
 # CRITICAL FIX: Cancel older runs when a newer push arrives.
 # This prevents a queue of 15 stale builds piling up when pushing rapidly.
@@ -94,7 +103,7 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
 
@@ -1951,7 +1960,9 @@ jobs:
       - name: "CHECK 28b: Final pre-merge simulated merge-tree parity"
         env:
           BASE_BRANCH: ${{ github.base_ref || 'main' }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # In the merge queue there is no pull_request payload: the head is the
+          # queue's combined commit, which already contains main plus this PR.
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
           set -euo pipefail
           if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
@@ -2027,7 +2038,7 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     

@@ -1,0 +1,163 @@
+/**
+ * Server reads for the search-intent landing pages (intentPages.mjs).
+ *
+ * Tournament rows come from /api/poker/daily-tournaments, the same feed and
+ * the same qualification the daily schedule and the weekend page serve, so
+ * a landing page never lists a tournament those pages would not. A read
+ * that fails is reported as incomplete: the page then answers 503 (come
+ * back) instead of 404 (gone), and the sitemap and links leave tournament
+ * pages out of that build rather than list one that may not exist.
+ */
+import { getWeekendDates } from './weekendSchedule.mjs';
+import { addDaysToIsoDate, isoDateInTimeZone } from './pnmToday.mjs';
+import { cityTitleToSlug } from '../home-games/locationUtils.js';
+import {
+  BUDGET_BUY_IN_LIMIT,
+  BUDGET_WINDOW_DAYS,
+  gameIntentInventory,
+  gamePageTitle,
+  intentGameBySlug,
+  tournamentIntentInventory,
+  tournamentPageTitle,
+} from './intentPages.mjs';
+
+const READ_TIMEOUT_MS = 4000;
+const INVENTORY_TTL_MS = 10 * 60 * 1000;
+let inventoryCache = null;
+
+export function requestOrigin(req) {
+  const rawHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').trim();
+  const rawProto = String(req?.headers?.['x-forwarded-proto'] || '').trim().split(',')[0];
+  const isLocal = /^localhost(?::\d+)?$|^127\.0\.0\.1(?::\d+)?$/i.test(rawHost);
+  const proto = rawProto === 'http' || isLocal ? 'http' : 'https';
+  return rawHost && /^[a-z0-9.:-]+$/i.test(rawHost) ? `${proto}://${rawHost}` : 'https://smarter.poker';
+}
+
+/** Today and the six days after it, in the platform zone. */
+export function budgetWindowDates(now = new Date()) {
+  const today = isoDateInTimeZone(now);
+  return Array.from({ length: BUDGET_WINDOW_DAYS }, (_, i) => addDaysToIsoDate(today, i)).filter(Boolean);
+}
+
+/** This weekend's Friday to Sunday, without any day already past. */
+export function weekendWindowDates(now = new Date()) {
+  const today = isoDateInTimeZone(now);
+  return getWeekendDates(now).dates.filter((date) => date >= today);
+}
+
+async function readDay(origin, date, { state = null, maxBuyin = null } = {}) {
+  const params = new URLSearchParams({ exact_date: date });
+  if (state) params.set('state', state);
+  if (maxBuyin) params.set('maxBuyin', String(maxBuyin));
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), READ_TIMEOUT_MS) : null;
+  try {
+    const response = await fetch(`${origin}/api/poker/daily-tournaments?${params}`, {
+      headers: { Accept: 'application/json' },
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body || body.success === false || !Array.isArray(body.tournaments)) {
+      return { ok: false, rows: [] };
+    }
+    return { ok: true, rows: body.tournaments };
+  } catch {
+    return { ok: false, rows: [] };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** Rows for the given dates (optionally one state and a buy-in cap). */
+export async function fetchIntentRows({ origin, dates, state = null, budgetOnly = false }) {
+  const results = await Promise.all((dates || []).map((date) => readDay(origin, date, {
+    state,
+    maxBuyin: budgetOnly ? BUDGET_BUY_IN_LIMIT : null,
+  })));
+  return {
+    complete: results.every((result) => result.ok),
+    rows: results.flatMap((result) => result.rows),
+  };
+}
+
+/**
+ * Every qualifying tournament page, from one national read per date. Cached
+ * per server instance for ten minutes: the sitemap and the location pages
+ * call it on every render, and the schedule changes on scraper cadence.
+ */
+export async function fetchTournamentIntentInventory({ origin, now = new Date() }) {
+  const budgetDates = budgetWindowDates(now);
+  const weekendDates = weekendWindowDates(now);
+  const key = `${origin}|${budgetDates.join(',')}|${weekendDates.join(',')}`;
+  if (inventoryCache && inventoryCache.key === key && inventoryCache.expiresAt > Date.now()) {
+    return inventoryCache.value;
+  }
+  const dates = [...new Set([...budgetDates, ...weekendDates])];
+  const { complete, rows } = await fetchIntentRows({ origin, dates });
+  const value = complete
+    ? { complete: true, pages: tournamentIntentInventory(rows, { budgetDates, weekendDates }) }
+    : { complete: false, pages: [] };
+  if (complete) inventoryCache = { key, value, expiresAt: Date.now() + INVENTORY_TTL_MS };
+  return value;
+}
+
+/** The fields a tournament page renders and its markup needs; nothing else. */
+export function publicTournamentRow(row) {
+  return {
+    venue_id: Number(row.venue_id),
+    venue_name: String(row.venue_name || ''),
+    tournament_name: String(row.tournament_name || ''),
+    event_date: String(row.event_date || '').slice(0, 10),
+    start_time: row.start_time ?? null,
+    buy_in: typeof row.buy_in === 'number' ? row.buy_in : null,
+    city: row.city ?? null,
+    state: row.state ?? null,
+    venue_timezone: row.venue_timezone ?? null,
+    venue_address: row.venue_address ?? null,
+    venue_zip: row.venue_zip ?? null,
+    venueType: row.venueType ?? null,
+  };
+}
+
+/**
+ * Links from one page to the other intent pages that exist for its state
+ * (and city), its state and city directories, and the national schedules.
+ * Tournament pages come from the inventory: a page is linked only when the
+ * same rule that serves it says it exists. When the inventory is not ready
+ * within `waitMs`, tournament links are left out rather than guessed.
+ */
+export async function intentRelatedLinks({ origin, state, city = null, venues = null, excludePath = null, waitMs = 1500 }) {
+  const links = [];
+  const stateName = state.name;
+  links.push({ href: `/hub/poker-near-me/in/${state.slug}`, name: `Poker Rooms In ${stateName}` });
+  if (city) {
+    links.push({ href: `/hub/poker-near-me/in/${state.slug}/${cityTitleToSlug(city)}`, name: `Poker Rooms In ${city}` });
+  }
+  if (Array.isArray(venues)) {
+    for (const entry of gameIntentInventory(venues).filter((e) => e.state === state.code)) {
+      const game = intentGameBySlug(entry.game);
+      links.push({ href: entry.path, name: gamePageTitle(game, stateName), meta: `${entry.count} Rooms` });
+    }
+  }
+  const inventory = await Promise.race([
+    fetchTournamentIntentInventory({ origin }).catch(() => ({ complete: false, pages: [] })),
+    new Promise((resolve) => setTimeout(() => resolve({ complete: false, pages: [] }), waitMs)),
+  ]);
+  const citySlug = city ? cityTitleToSlug(city) : null;
+  for (const entry of inventory.pages.filter((e) => e.state === state.code
+    && (!citySlug || !e.city || cityTitleToSlug(e.city) === citySlug))) {
+    links.push({
+      href: entry.path,
+      name: tournamentPageTitle(entry.intent, entry.city || stateName),
+      meta: `${entry.count} Tournaments`,
+    });
+  }
+  links.push({ href: '/hub/tournaments/this-weekend', name: 'Poker Tournaments This Weekend Nationwide' });
+  links.push({ href: '/hub/daily-tournaments', name: 'Daily Poker Tournaments Nationwide' });
+  const seen = new Set();
+  return links.filter((link) => {
+    if (link.href === excludePath || seen.has(link.href)) return false;
+    seen.add(link.href);
+    return true;
+  });
+}
