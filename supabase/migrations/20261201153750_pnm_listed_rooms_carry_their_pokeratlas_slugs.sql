@@ -1,0 +1,14 @@
+-- Listed card rooms carry their PokerAtlas slug; two duplicates leave (2026-12-01).
+-- Each slug was fetched from PokerAtlas on 2026-12-01 and its page names the
+-- same room in the same city. A listed room without a slug is never collected
+-- (the collectors follow pnm_listed_room_pokeratlas_slugs).
+
+-- 1. Duplicates: same street address as the canonical row.
+update public.poker_venues set is_active=false, is_suppressed=true, canonical_venue_id=2057, retired_at=now(), retired_reason='Retired duplicate of 2057 Caesars Republic Lake Tahoe: Harveys was renamed, and PokerAtlas harveys-lake-tahoe-stateline is canonical to caesars-tahoe-stateline (18 US Highway 50). Verified 2026-12-01.' where id=2177;
+update public.poker_venues set is_active=false, is_suppressed=true, canonical_venue_id=1950, retired_at=now(), retired_reason='Retired duplicate of 1950 One-Eyed Jacks Poker: the poker room at Sarasota Kennel Club, same address (4404 Bee Ridge Rd Unit 26). Verified 2026-12-01.' where id=2256;
+
+-- 2. Slugs.
+update public.poker_venues set pokeratlas_slug='black-oak-casino-tuolumne', pokeratlas_url='https://www.pokeratlas.com/poker-room/black-oak-casino-tuolumne', scrape_url=coalesce(scrape_url, 'https://www.pokeratlas.com/poker-room/black-oak-casino-tuolumne/tournaments'), schedule_scrape_url=coalesce(schedule_scrape_url, 'https://www.pokeratlas.com/poker-room/black-oak-casino-tuolumne/tournaments') where id=2222 and pokeratlas_slug is null;
+update public.poker_venues set pokeratlas_slug='route-66-casino-albuquerque', pokeratlas_url='https://www.pokeratlas.com/poker-room/route-66-casino-albuquerque', scrape_url=coalesce(scrape_url, 'https://www.pokeratlas.com/poker-room/route-66-casino-albuquerque/tournaments'), schedule_scrape_url=coalesce(schedule_scrape_url, 'https://www.pokeratlas.com/poker-room/route-66-casino-albuquerque/tournaments') where id=2473 and pokeratlas_slug is null;
+update public.poker_venues set pokeratlas_slug='paramount-social-club-houston', pokeratlas_url='https://www.pokeratlas.com/poker-room/paramount-social-club-houston', scrape_url=coalesce(scrape_url, 'https://www.pokeratlas.com/poker-room/paramount-social-club-houston/tournaments'), schedule_scrape_url=coalesce(schedule_scrape_url, 'https://www.pokeratlas.com/poker-room/paramount-social-club-houston/tournaments') where id=2418 and pokeratlas_slug is null;
+update public.poker_venues set pokeratlas_slug='stars-poker-club-houston', pokeratlas_url='https://www.pokeratlas.com/poker-room/stars-poker-club-houston', scrape_url=coalesce(scrape_url, 'https://www.pokeratlas.com/poker-room/stars-poker-club-houston/tournaments'), schedule_scrape_url=coalesce(schedule_scrape_url, 'https://www.pokeratlas.com/poker-room/stars-poker-club-houston/tournaments') where id=2421 and pokeratlas_slug is null;
