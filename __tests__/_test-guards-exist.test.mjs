@@ -679,6 +679,7 @@ import './venue-art-comes-from-the-mirror.test.mjs';
 // in onError. 405 of 478 venues have no such file. This pins the manifest
 // that replaced the guess, and the card that must consult it.
 import './a-venue-mark-is-only-asked-for-when-it-exists.test.mjs';
+import './every-listed-room-has-a-logo-plate.test.mjs';
 
 // The guard was half-applied: four map readers used it and the tour pin did
 // not, and the tournaments API put an unmirrored URL in a field called
@@ -1085,6 +1086,7 @@ import './trivia-verified-math-questions.test.mjs';
 import './trivia-verified-math-refill.test.mjs';
 import './trivia-no-repeat-policy.test.mjs';
 import './trivia-followups-20261130.test.mjs';
+import './trivia-pool-quality-20261201.test.mjs';
 import './trivia-horse-gates-mint-first.test.mjs';
 import './trivia-client-wiring-20261130.test.mjs';
 import './trivia-integrity-guards-2026-11-30.test.mjs';
@@ -1168,6 +1170,9 @@ import './trivia-two-option-questions.test.mjs';
 // legacy write paths, nightly@2 rules and live treasury parity, never-repeat
 // roster mirror, servable pool depth, dead workers generator, retired tick row.
 import './trivia-server-hardening-20261130.test.mjs';
+// 2026-12-01: Nightly acquisition - projected prize pool, noon and 7:30 PM
+// invites, first Nightly free, Daily to Nightly links.
+import './trivia-nightly-acquisition.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';
@@ -1190,6 +1195,7 @@ import './pnm-dates-client-surfaces.test.mjs';
 import './pnm-discovery-search-alerts-planner.test.mjs';
 import './pnm-venue-page-reports-live-notes.test.mjs';
 import './gsc-video-and-page-indexing-fortress-20261201.law.test.mjs';
+import './gsc-next-phase-indexing-authority-fortress-20261201.law.test.mjs';
 // 2026-12-01: every workflow behind a required check runs on merge_group, so
 // main can take a merge queue without it stalling or passing on a skipped job.
 import './required-checks-run-in-the-merge-queue.law.test.mjs';

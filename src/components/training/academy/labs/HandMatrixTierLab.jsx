@@ -1,0 +1,1271 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Grid3X3,
+  Target,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Sparkles,
+  RotateCcw,
+  ChevronRight,
+  ShieldAlert,
+  Info,
+  Award,
+} from 'lucide-react';
+import Card from '../../Card';
+
+const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
+const TOTAL_COMBOS = 1326;
+
+// Accurate beginner 6-max opening ranges aligned across Mode A & Mode B
+const SEAT_CONFIGS = [
+  {
+    id: 'UTG',
+    label: 'UTG',
+    subtitle: 'Under the Gun · Early',
+    targetLabel: 'about 15%',
+    accent: '#F87171',
+    summary:
+      'First to act with five players behind you. Stick to premiums, strong broadways, medium-to-high pocket pairs, and top suited connectors to avoid being dominated out of position.',
+    hands: new Set([
+      'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55',
+      'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A5s', 'A4s',
+      'KQs', 'KJs', 'KTs',
+      'QJs', 'QTs',
+      'JTs',
+      'AKo', 'AQo', 'AJo', 'ATo',
+      'KQo', 'KJo',
+      'QJo',
+    ]),
+  },
+  {
+    id: 'HJ',
+    label: 'HJ',
+    subtitle: 'Hijack · Middle',
+    targetLabel: 'about 22%',
+    accent: '#60A5FA',
+    summary:
+      'One seat closer to the Button. You can add all suited Aces, suited K9s/Q9s/J9s, connected suited cards like T9s-65s, and offsuit broadways like KTo/QTo/JTo.',
+    hands: new Set([
+      'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55', '44',
+      'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
+      'KQs', 'KJs', 'KTs', 'K9s',
+      'QJs', 'QTs', 'Q9s',
+      'JTs', 'J9s',
+      'T9s', 'T8s',
+      '98s', '87s', '76s', '65s',
+      'AKo', 'AQo', 'AJo', 'ATo',
+      'KQo', 'KJo', 'KTo',
+      'QJo', 'QTo',
+      'JTo',
+    ]),
+  },
+  {
+    id: 'CO',
+    label: 'CO',
+    subtitle: 'Cutoff · Late',
+    targetLabel: 'about 28%',
+    accent: '#38BDF8',
+    summary:
+      'Only the Button and Blinds remain behind you. Open every pocket pair, wider suited Kings and Queens, suited one-gappers, and A9o/T9o to steal blinds and play in position.',
+    hands: new Set([
+      'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55', '44', '33', '22',
+      'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
+      'KQs', 'KJs', 'KTs', 'K9s', 'K8s', 'K7s', 'K6s',
+      'QJs', 'QTs', 'Q9s', 'Q8s',
+      'JTs', 'J9s', 'J8s',
+      'T9s', 'T8s',
+      '98s', '97s',
+      '87s', '86s',
+      '76s', '75s',
+      '65s', '54s',
+      'AKo', 'AQo', 'AJo', 'ATo', 'A9o',
+      'KQo', 'KJo', 'KTo',
+      'QJo', 'QTo',
+      'JTo', 'T9o',
+    ]),
+  },
+  {
+    id: 'BTN',
+    label: 'BTN',
+    subtitle: 'Button · Best Seat',
+    targetLabel: 'about 43%',
+    accent: '#4ADE80',
+    summary:
+      'Guaranteed postflop position against the blinds. Your range widens dramatically to capture dead money with suited hands, connected offsuit cards, and weaker Aces like A5o - while still folding dominated offsuit trash like K8o, Q7o, and 84o.',
+    hands: new Set([
+      'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55', '44', '33', '22',
+      'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
+      'KQs', 'KJs', 'KTs', 'K9s', 'K8s', 'K7s', 'K6s', 'K5s', 'K4s', 'K3s', 'K2s',
+      'QJs', 'QTs', 'Q9s', 'Q8s', 'Q7s', 'Q6s', 'Q5s', 'Q4s',
+      'JTs', 'J9s', 'J8s', 'J7s', 'J6s',
+      'T9s', 'T8s', 'T7s', 'T6s',
+      '98s', '97s', '96s',
+      '87s', '86s', '85s',
+      '76s', '75s',
+      '65s', '64s',
+      '54s', '53s',
+      '43s',
+      'AKo', 'AQo', 'AJo', 'ATo', 'A9o', 'A8o', 'A7o', 'A6o', 'A5o', 'A4o', 'A3o', 'A2o',
+      'KQo', 'KJo', 'KTo', 'K9o',
+      'QJo', 'QTo', 'Q9o',
+      'JTo', 'J9o',
+      'T9o', 'T8o',
+      '98o', '87o',
+    ]),
+  },
+];
+
+const TIER_1_HANDS = new Set(['AA', 'KK', 'QQ', 'JJ', 'TT', 'AKs', 'AQs', 'AKo']);
+const TIER_2_HANDS = new Set([
+  '99', '88', '77', 'AJs', 'ATs', 'KQs', 'KJs', 'QJs', 'JTs', 'AQo', 'AJo', 'KQo',
+]);
+const TIER_3_HANDS = new Set([
+  '66', '55', '44', '33', '22',
+  'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
+  'KTs', 'K9s', 'QTs', 'Q9s', 'J9s', 'T9s', 'T8s', '98s', '87s', '76s', '65s', '54s',
+  'ATo', 'KJo', 'KTo', 'QJo', 'QTo', 'JTo',
+]);
+
+function getHandCode(row, col) {
+  if (row === col) return `${RANKS[row]}${RANKS[col]}`;
+  if (col > row) return `${RANKS[row]}${RANKS[col]}s`;
+  return `${RANKS[col]}${RANKS[row]}o`;
+}
+
+function getHandType(code) {
+  if (code.length === 2) return 'pair';
+  return code.endsWith('s') ? 'suited' : 'offsuit';
+}
+
+function getComboCount(code) {
+  const type = getHandType(code);
+  if (type === 'pair') return 6;
+  if (type === 'suited') return 4;
+  return 12;
+}
+
+function getHandTier(code) {
+  if (TIER_1_HANDS.has(code)) {
+    return {
+      tier: 'Tier 1 · Premium',
+      short: 'T1',
+      color: '#4ADE80',
+      bg: 'rgba(74, 222, 128, 0.22)',
+      border: 'rgba(74, 222, 128, 0.55)',
+    };
+  }
+  if (TIER_2_HANDS.has(code)) {
+    return {
+      tier: 'Tier 2 · Strong Core',
+      short: 'T2',
+      color: '#00D4FF',
+      bg: 'rgba(0, 212, 255, 0.2)',
+      border: 'rgba(0, 212, 255, 0.5)',
+    };
+  }
+  if (TIER_3_HANDS.has(code)) {
+    return {
+      tier: 'Tier 3 · Playable / Speculative',
+      short: 'T3',
+      color: '#38BDF8',
+      bg: 'rgba(56, 189, 248, 0.18)',
+      border: 'rgba(56, 189, 248, 0.45)',
+    };
+  }
+  if (SEAT_CONFIGS[3].hands.has(code)) {
+    return {
+      tier: 'Tier 4 · Late-Position Steal',
+      short: 'T4',
+      color: '#60A5FA',
+      bg: 'rgba(59, 130, 246, 0.18)',
+      border: 'rgba(59, 130, 246, 0.45)',
+    };
+  }
+  return {
+    tier: 'Tier 5 · Fold / Dominated Trap',
+    short: 'T5',
+    color: '#F87171',
+    bg: 'rgba(248, 113, 113, 0.14)',
+    border: 'rgba(248, 113, 113, 0.35)',
+  };
+}
+
+function describeHand(code, seatConfig) {
+  const isOpen = seatConfig.hands.has(code);
+  const type = getHandType(code);
+  const r1 = code[0];
+  const r2 = code[1];
+  const r1Idx = RANKS.indexOf(r1);
+  const r2Idx = RANKS.indexOf(r2);
+  const gap = Math.abs(r2Idx - r1Idx);
+  const tierInfo = getHandTier(code);
+
+  let playability = '';
+  let dominanceNote = '';
+
+  if (type === 'pair') {
+    if (r1Idx <= 4) {
+      playability = 'Monster made hand preflop with top-pair or overpair dominance on most flops.';
+      dominanceNote = 'Low reverse implied odds - you dominate smaller pairs and single-pair hands.';
+    } else {
+      playability = 'Classic set-mining pocket pair. Flops a concealed three-of-a-kind about 1 in 8.5 times.';
+      dominanceNote = 'Play cautiously if you miss your set; avoid paying off three streets with an underpair.';
+    }
+  } else if (type === 'suited') {
+    if (r1 === 'A') {
+      playability = 'Nut flush potential plus top-pair value. Suited wheel Aces (A5s-A2s) also make disguised straights.';
+      dominanceNote =
+        r2Idx <= 4
+          ? 'Strong kicker reduces domination risk even against tight ranges.'
+          : 'When you pair your Ace without a flush draw, exercise pot control against stronger Ace kickers.';
+    } else if (gap <= 2 && r1Idx <= 9) {
+      playability = 'High-visibility suited connector/gapper that makes disguised straights, flushes, and combo draws.';
+      dominanceNote = 'Rarely dominated when it hits strong two-pair+ hands; shines most in position.';
+    } else if (r1Idx <= 2) {
+      playability = 'Suited high card with flush equity and top-pair upside in late position.';
+      dominanceNote =
+        r2Idx >= 6
+          ? 'Watch for kicker domination if you flop top pair against early-position openers.'
+          : 'Solid broadway playability across dry and connected textures.';
+    } else {
+      playability = 'Speculative suited holding that relies heavily on fold equity and flush draws.';
+      dominanceNote = 'Weak high-card value means you mostly fold unless stealing from the Button.';
+    }
+  } else {
+    // Offsuit
+    if (r1Idx <= 1 && r2Idx <= 3) {
+      playability = 'Premium offsuit broadway that flops strong top pairs with commanding kickers.';
+      dominanceNote =
+        code === 'AKo'
+          ? 'Dominates AQ, AJ, KQ, and every weaker Ace or King.'
+          : 'Strong open everywhere, but tighten up when facing early-position 3-bets (AK/AQ domination).';
+    } else if (r1 === 'A' && r2Idx >= 5) {
+      playability = 'Offsuit weak Ace - zero flush potential and vulnerable kicker.';
+      dominanceNote =
+        'High Reverse Implied Odds! Hitting an Ace often loses big pots to AK, AQ, AJ, AT, or A9.';
+    } else if (r1Idx <= 3 && r2Idx >= 5) {
+      playability = 'Classic dominated offsuit trap hand (big card + weak kicker, no suitedness).';
+      dominanceNote =
+        'Severe Reverse Implied Odds: when you pair your high card, opponents who continue frequently hold a better kicker.';
+    } else if (gap === 1 && r1Idx <= 6) {
+      playability = 'Offsuit connector with straight potential, playable mainly in late position steals.';
+      dominanceNote = 'Without flush equity, realization drops steeply out of position.';
+    } else {
+      playability = 'Disconnected offsuit trash with poor equity realization and almost no nutted potential.';
+      dominanceNote = 'Instant disciplined fold from every seat - saving chips preflop is pure profit.';
+    }
+  }
+
+  const openReason = isOpen
+    ? `OPENS from ${seatConfig.id}: Enough raw equity, playability, and fold equity against the remaining seats behind you.`
+    : `FOLDS from ${seatConfig.id}: Too many players left to act behind you, raising the risk of facing 3-bets or playing a dominated hand out of position.`;
+
+  return {
+    code,
+    combos: getComboCount(code),
+    tierInfo,
+    isOpen,
+    playability,
+    dominanceNote,
+    openReason,
+  };
+}
+
+// Mode B: Exact 10 hands specified in the prompt
+const QUIZ_HANDS = [
+  {
+    id: 'kqo',
+    code: 'KQo',
+    cards: [
+      { rank: 'K', suit: 'd' },
+      { rank: 'Q', suit: 'c' },
+    ],
+    context: '6-Max Cash · Folded to you - overall starting hand tier?',
+    correct: 'open',
+    dominatedBy: ['AK', 'AQ', 'KK', 'QQ'],
+    headline: 'Strong Broadway Open (Watch Out vs 3-Bets)',
+    explanation:
+      'KQo is strong enough to open from every seat in 6-max because it makes commanding top pairs against blinds. Its main Reverse Implied Odds risk only appears when calling tight 3-bets where AK and AQ dominate you.',
+  },
+  {
+    id: 'a5o',
+    code: 'A5o',
+    cards: [
+      { rank: 'A', suit: 's' },
+      { rank: '5', suit: 'd' },
+    ],
+    context: '6-Max Cash · Folded to you - where does A5o belong?',
+    correct: 'late',
+    dominatedBy: ['AK', 'AQ', 'AJ', 'AT', 'A9', 'A8', 'A7', 'A6'],
+    headline: 'Late Position Steal Only - Early-Seat Domination Trap',
+    explanation:
+      'Without the suitedness of A5s, A5o is a Reverse Implied Odds trap from UTG/HJ/CO: when an Ace hits the flop, stronger Aces win a big pot while worse hands fold. Reserve A5o strictly for Button blind steals.',
+  },
+  {
+    id: 'jts',
+    code: 'JTs',
+    cards: [
+      { rank: 'J', suit: 'h' },
+      { rank: 'T', suit: 'h' },
+    ],
+    context: '6-Max Cash · Folded to you - how playable is JTs?',
+    correct: 'open',
+    dominatedBy: ['Rarely dominated when making straights & flushes'],
+    headline: 'Premier Suited Connector - Open From All Seats',
+    explanation:
+      'JTs is the king of suited connectors. It flops massive straight draws, flush draws, and combo draws with high equity realization and very low Reverse Implied Odds compared to offsuit face-rag hands.',
+  },
+  {
+    id: 'q7o',
+    code: 'Q7o',
+    cards: [
+      { rank: 'Q', suit: 's' },
+      { rank: '7', suit: 'c' },
+    ],
+    context: '6-Max Cash · Folded to you - open, late-only, or fold?',
+    correct: 'fold',
+    dominatedBy: ['AQ', 'KQ', 'QJ', 'QT', 'Q9', 'Q8'],
+    headline: 'Textbook Dominated Trap - Pure Fold',
+    explanation:
+      'Beginners see a shiny Queen and call or open, then bleed stacks when a Queen flops against KQ, AQ, or QJ. Offsuit Q7o has no flush draw, almost no straight connectivity, and terrible Reverse Implied Odds.',
+  },
+  {
+    id: '77',
+    code: '77',
+    cards: [
+      { rank: '7', suit: 's' },
+      { rank: '7', suit: 'd' },
+    ],
+    context: '6-Max Cash · Folded to you - classify pocket sevens.',
+    correct: 'open',
+    dominatedBy: ['Overpairs (88-AA) if you miss your set'],
+    headline: 'Reliable Open & Set-Mining Powerhouse',
+    explanation:
+      'Pocket 77 opens profitably from UTG through the Button. You start with a made pair and can win massive pots with high Implied Odds whenever you flop a disguised set of sevens against an opponent’s top pair.',
+  },
+  {
+    id: 'aks',
+    code: 'AKs',
+    cards: [
+      { rank: 'A', suit: 'h' },
+      { rank: 'K', suit: 'h' },
+    ],
+    context: '6-Max Cash · Folded to you - classify Big Slick suited.',
+    correct: 'open',
+    dominatedBy: ['None (only AA/KK are ahead preflop)'],
+    headline: 'Tier 1 Premium - You Are The Dominator',
+    explanation:
+      'AKs sits at the top of the starting hand matrix. Instead of suffering Reverse Implied Odds, YOU inflict them on AQ, AJ, KQ, and KJ while also carrying nut flush and broadway straight equity.',
+  },
+  {
+    id: 'k8o',
+    code: 'K8o',
+    cards: [
+      { rank: 'K', suit: 'c' },
+      { rank: '8', suit: 's' },
+    ],
+    context: '6-Max Cash · Folded to you - how should a beginner treat K8o?',
+    correct: 'fold',
+    dominatedBy: ['AK', 'KQ', 'KJ', 'KT', 'K9'],
+    headline: 'Dominated King Trap - Fold Pre',
+    explanation:
+      'K8o looks tempting because of the King, yet you lose big pots whenever a King hits the board and an opponent holds AK, KQ, KJ, or KT. With no flush backup, folding K8o saves huge money at low stakes.',
+  },
+  {
+    id: 't9s',
+    code: 'T9s',
+    cards: [
+      { rank: 'T', suit: 'd' },
+      { rank: '9', suit: 'd' },
+    ],
+    context: '6-Max Cash · Folded to you - where does T9s shine best?',
+    correct: 'late',
+    dominatedBy: ['Larger flushes if board runs out 4-to-a-suit'],
+    headline: 'Late-Position Speculative Gem (Fold UTG for Beginners)',
+    explanation:
+      'T9s plays beautifully from HJ, CO, and BTN where you have position and fold equity to realize its straight and flush draws. From UTG, too many players behind can 3-bet you out of your equity.',
+  },
+  {
+    id: 'ajo',
+    code: 'AJo',
+    cards: [
+      { rank: 'A', suit: 'c' },
+      { rank: 'J', suit: 'd' },
+    ],
+    context: '6-Max Cash · Folded to you - open, late-only, or fold?',
+    correct: 'open',
+    dominatedBy: ['AK', 'AQ (especially vs tight 3-bets)'],
+    headline: 'Solid Open From All Seats (Respect Heavy 3-Bets)',
+    explanation:
+      'AJo dominates AT, A9, KJ, and QJ and is a clear open in 6-max. Just remember its Reverse Implied Odds against tight 3-bettors who heavily weight AK, AQ, and AA/KK.',
+  },
+  {
+    id: '84o',
+    code: '84o',
+    cards: [
+      { rank: '8', suit: 'h' },
+      { rank: '4', suit: 'c' },
+    ],
+    context: '6-Max Cash · Folded to you - classify 84 offsuit.',
+    correct: 'fold',
+    dominatedBy: ['Every stronger 8x, overpairs, and virtually any calling range'],
+    headline: 'Zero-Playability Trash - Instant Fold',
+    explanation:
+      '84o has a 3-card gap, is offsuit, and makes weak, easily dominated single pairs. Disciplined preflop folding is the fastest edge a new player can build.',
+  },
+];
+
+const QUIZ_OPTIONS = [
+  {
+    id: 'open',
+    label: 'Open / Playable',
+    sub: 'Strong enough to open across seats',
+    color: '#4ADE80',
+  },
+  {
+    id: 'late',
+    label: 'Late Position Only',
+    sub: 'Fold early; open CO / BTN',
+    color: '#38BDF8',
+  },
+  {
+    id: 'fold',
+    label: 'Fold / Dominated Trap',
+    sub: 'High Reverse Implied Odds - muck it',
+    color: '#F87171',
+  },
+];
+
+export default function HandMatrixTierLab({ onComplete }) {
+  const [mode, setMode] = useState('explore'); // 'explore' | 'quiz'
+  const [selectedSeatId, setSelectedSeatId] = useState('UTG');
+  const [selectedHand, setSelectedHand] = useState('AKs');
+
+  // Quiz state
+  const [quizIndex, setQuizIndex] = useState(0);
+  const [selectedAnswer, setSelectedAnswer] = useState(null);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [quizFinished, setQuizFinished] = useState(false);
+  const [completedNotified, setCompletedNotified] = useState(false);
+
+  const activeSeat = useMemo(
+    () => SEAT_CONFIGS.find((s) => s.id === selectedSeatId) || SEAT_CONFIGS[0],
+    [selectedSeatId]
+  );
+
+  const seatComboStats = useMemo(() => {
+    let combos = 0;
+    activeSeat.hands.forEach((h) => {
+      combos += getComboCount(h);
+    });
+    const percentage = ((combos / TOTAL_COMBOS) * 100).toFixed(1);
+    return { combos, percentage };
+  }, [activeSeat]);
+
+  const inspectedDetails = useMemo(
+    () => describeHand(selectedHand, activeSeat),
+    [selectedHand, activeSeat]
+  );
+
+  const currentQuestion = QUIZ_HANDS[quizIndex];
+
+  const handleQuizSelect = (choiceId) => {
+    if (selectedAnswer !== null) return;
+    setSelectedAnswer(choiceId);
+    if (choiceId === currentQuestion.correct) {
+      setCorrectCount((prev) => prev + 1);
+    }
+  };
+
+  const handleQuizNext = () => {
+    if (quizIndex + 1 < QUIZ_HANDS.length) {
+      setQuizIndex((prev) => prev + 1);
+      setSelectedAnswer(null);
+    } else {
+      const finalPct = Math.round((correctCount / QUIZ_HANDS.length) * 100);
+      setQuizFinished(true);
+      if (finalPct >= 70 && !completedNotified) {
+        setCompletedNotified(true);
+        onComplete?.();
+      }
+    }
+  };
+
+  const handleQuizRestart = () => {
+    setQuizIndex(0);
+    setSelectedAnswer(null);
+    setCorrectCount(0);
+    setQuizFinished(false);
+  };
+
+  const finalScorePct = Math.round((correctCount / QUIZ_HANDS.length) * 100);
+
+  return (
+    <div className="sp-hm-root">
+      <style dangerouslySetInnerHTML={{ __html: `
+        .sp-hm-root {
+          width: 100%;
+          max-width: 960px;
+          margin: 0 auto;
+          color: var(--sp-text-primary, #f1f5f9);
+          font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          box-sizing: border-box;
+        }
+        .sp-hm-root * {
+          box-sizing: border-box;
+        }
+        .sp-hm-root button:focus-visible {
+          outline: 2px solid #00D4FF;
+          outline-offset: 2px;
+        }
+        .sp-hm-card {
+          background: var(--sp-surface-1, #131321);
+          border: 1px solid var(--sp-border, #2f2f44);
+          border-radius: 16px;
+          padding: 16px;
+        }
+        .sp-hm-header {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 16px;
+        }
+        .sp-hm-mode-bar {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+          background: var(--sp-bg, #0a0a0a);
+          padding: 4px;
+          border-radius: 12px;
+          border: 1px solid var(--sp-border, #2f2f44);
+          margin-bottom: 16px;
+        }
+        .sp-hm-mode-btn {
+          min-height: 44px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          border-radius: 9px;
+          border: 1px solid transparent;
+          background: transparent;
+          color: var(--sp-text-tertiary, #94a3b8);
+          font-size: 13px;
+          font-weight: 700;
+          padding: 8px 12px;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .sp-hm-mode-btn[data-active="true"] {
+          background: rgba(0, 212, 255, 0.14);
+          border-color: rgba(0, 212, 255, 0.45);
+          color: #00D4FF;
+        }
+        .sp-hm-seat-row {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 8px;
+          margin-bottom: 14px;
+        }
+        .sp-hm-seat-btn {
+          min-height: 48px;
+          border-radius: 10px;
+          border: 1px solid var(--sp-border, #2f2f44);
+          background: var(--sp-surface-2, #1c1c2e);
+          color: var(--sp-text-secondary, #cbd5e1);
+          padding: 6px 8px;
+          cursor: pointer;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          transition: all 0.15s ease;
+        }
+        .sp-hm-explore-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+          gap: 16px;
+          align-items: start;
+        }
+        @media (max-width: 768px) {
+          .sp-hm-explore-layout {
+            grid-template-columns: minmax(0, 1fr);
+          }
+          .sp-hm-seat-row {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        .sp-hm-grid {
+          display: grid;
+          grid-template-columns: repeat(13, minmax(0, 1fr));
+          gap: 2px;
+          width: 100%;
+          background: var(--sp-bg, #0a0a0a);
+          padding: 6px;
+          border-radius: 12px;
+          border: 1px solid var(--sp-border, #2f2f44);
+        }
+        .sp-hm-cell {
+          aspect-ratio: 1 / 1;
+          width: 100%;
+          min-width: 0;
+          padding: 0;
+          border-radius: 4px;
+          border: 1px solid transparent;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: clamp(8px, 1.85vw, 11px);
+          font-weight: 700;
+          letter-spacing: -0.02em;
+          cursor: pointer;
+          transition: transform 0.1s ease, border-color 0.1s ease;
+        }
+        .sp-hm-cell:hover {
+          transform: scale(1.08);
+          z-index: 2;
+        }
+        .sp-hm-quiz-options {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+          margin-top: 16px;
+        }
+        @media (max-width: 600px) {
+          .sp-hm-quiz-options {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+        .sp-hm-quiz-btn {
+          min-height: 58px;
+          border-radius: 12px;
+          border: 1px solid var(--sp-border, #2f2f44);
+          background: var(--sp-surface-2, #1c1c2e);
+          color: var(--sp-text-primary, #f1f5f9);
+          padding: 10px 14px;
+          text-align: left;
+          cursor: pointer;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          gap: 3px;
+          transition: all 0.15s ease;
+        }
+        .sp-hm-quiz-btn:hover:not(:disabled) {
+          border-color: #00D4FF;
+          background: var(--sp-surface-3, #2a2a40);
+        }
+        .sp-hm-quiz-btn:disabled {
+          cursor: default;
+        }
+        .sp-hm-primary-btn {
+          min-height: 46px;
+          border-radius: 10px;
+          border: none;
+          background: linear-gradient(135deg, #00D4FF, #0284C7);
+          color: #04131c;
+          font-weight: 800;
+          font-size: 14px;
+          padding: 10px 18px;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+        }
+      ` }} />
+
+      <div className="sp-hm-card">
+        {/* Header */}
+        <div className="sp-hm-header">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Grid3X3 size={18} color="#00D4FF" />
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  color: '#00D4FF',
+                }}
+              >
+                Lab 6 · Starting Hand Matrix &amp; Dominance
+              </span>
+            </div>
+            <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#f1f5f9' }}>
+              13×13 Opening Matrix &amp; Trap Detector
+            </h3>
+          </div>
+          {completedNotified && (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 12px',
+                borderRadius: 6,
+                background: 'rgba(74, 222, 128, 0.14)',
+                border: '1px solid rgba(74, 222, 128, 0.45)',
+                color: '#4ADE80',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              <Award size={15} />
+              Lab Mastered
+            </div>
+          )}
+        </div>
+
+        {/* Mode Switcher */}
+        <div className="sp-hm-mode-bar" role="tablist" aria-label="Matrix lab modes">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'explore'}
+            data-active={mode === 'explore'}
+            className="sp-hm-mode-btn"
+            onClick={() => setMode('explore')}
+          >
+            <Grid3X3 size={16} />
+            <span>Explore Seat Ranges</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'quiz'}
+            data-active={mode === 'quiz'}
+            className="sp-hm-mode-btn"
+            onClick={() => setMode('quiz')}
+          >
+            <Target size={16} />
+            <span>Sort &amp; Spot Traps (10 Hands)</span>
+          </button>
+        </div>
+
+        {/* MODE A: EXPLORE SEAT RANGES */}
+        {mode === 'explore' && (
+          <div>
+            {/* Seat Toggle Bar */}
+            <div className="sp-hm-seat-row" role="group" aria-label="Select table seat">
+              {SEAT_CONFIGS.map((seat) => {
+                const active = seat.id === activeSeat.id;
+                return (
+                  <button
+                    key={seat.id}
+                    type="button"
+                    className="sp-hm-seat-btn"
+                    onClick={() => setSelectedSeatId(seat.id)}
+                    style={{
+                      borderColor: active ? seat.accent : undefined,
+                      background: active ? `${seat.accent}20` : undefined,
+                      color: active ? '#f8fafc' : undefined,
+                    }}
+                  >
+                    <span style={{ fontSize: 14, fontWeight: 800, color: active ? seat.accent : '#e2e8f0' }}>
+                      {seat.label} ({seat.targetLabel})
+                    </span>
+                    <span style={{ fontSize: 12, color: '#94a3b8' }}>{seat.subtitle}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Seat Banner */}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                padding: '10px 14px',
+                borderRadius: 8,
+                background: 'var(--sp-surface-2, #1c1c2e)',
+                border: `1px solid ${activeSeat.accent}55`,
+                marginBottom: 14,
+              }}
+            >
+              <div style={{ flex: '1 1 280px', fontSize: 13, lineHeight: 1.45, color: '#cbd5e1' }}>
+                <strong style={{ color: activeSeat.accent }}>{activeSeat.label} Opening Strategy: </strong>
+                {activeSeat.summary}
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '6px 12px',
+                  borderRadius: 10,
+                  background: 'rgba(10, 10, 10, 0.55)',
+                  border: '1px solid var(--sp-border, #2f2f44)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Range</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: activeSeat.accent }}>
+                    {seatComboStats.percentage}%
+                  </div>
+                </div>
+                <div style={{ width: 1, height: 24, background: '#2f2f44' }} />
+                <div>
+                  <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Combos</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#f1f5f9' }}>
+                    {seatComboStats.combos} / {TOTAL_COMBOS}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="sp-hm-explore-layout">
+              {/* 13x13 Hand Matrix */}
+              <div>
+                <div className="sp-hm-grid" role="grid" data-allow-small="true" aria-label="13 by 13 starting hand matrix">
+                  {RANKS.map((_, rIdx) =>
+                    RANKS.map((__, cIdx) => {
+                      const code = getHandCode(rIdx, cIdx);
+                      const isOpen = activeSeat.hands.has(code);
+                      const isSelected = selectedHand === code;
+                      const tier = getHandTier(code);
+                      const isPair = rIdx === cIdx;
+
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          className="sp-hm-cell"
+                          onClick={() => setSelectedHand(code)}
+                          aria-label={`${code}, ${isOpen ? 'Open' : 'Fold'} from ${activeSeat.id}`}
+                          aria-pressed={isSelected}
+                          style={{
+                            background: isOpen ? tier.bg : 'rgba(20, 20, 34, 0.72)',
+                            borderColor: isSelected
+                              ? '#00D4FF'
+                              : isOpen
+                              ? tier.border
+                              : 'rgba(47, 47, 68, 0.45)',
+                            color: isOpen ? '#f8fafc' : '#52607a',
+                            boxShadow: isSelected ? '0 0 0 1px #00D4FF' : 'none',
+                            textDecoration: isPair && isOpen ? 'underline' : 'none',
+                          }}
+                        >
+                          {code}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Matrix Orientation Legend */}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    marginTop: 10,
+                    fontSize: 12,
+                    color: '#94a3b8',
+                  }}
+                >
+                  <span>Diagonal: Pocket Pairs (6 Combos)</span>
+                  <span>·</span>
+                  <span>Upper-Right: Suited &quot;S&quot; (4 Combos)</span>
+                  <span>·</span>
+                  <span>Lower-Left: Offsuit &quot;O&quot; (12 Combos)</span>
+                </div>
+              </div>
+
+              {/* Selected Cell Inspector */}
+              <div
+                style={{
+                  background: 'var(--sp-surface-2, #1c1c2e)',
+                  border: '1px solid var(--sp-border-strong, #44446a)',
+                  borderRadius: 8,
+                  padding: 16,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <div>
+                    <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
+                      Selected Starting Hand
+                    </div>
+                    <div style={{ fontSize: 28, fontWeight: 900, color: '#f8fafc', lineHeight: 1.1 }}>
+                      {inspectedDetails.code}
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 6,
+                      fontSize: 12,
+                      fontWeight: 800,
+                      background: inspectedDetails.isOpen
+                        ? 'rgba(74, 222, 128, 0.16)'
+                        : 'rgba(248, 113, 113, 0.16)',
+                      border: `1px solid ${
+                        inspectedDetails.isOpen ? 'rgba(74, 222, 128, 0.5)' : 'rgba(248, 113, 113, 0.5)'
+                      }`,
+                      color: inspectedDetails.isOpen ? '#4ADE80' : '#F87171',
+                    }}
+                  >
+                    {inspectedDetails.isOpen ? `OPEN · ${activeSeat.id}` : `FOLD · ${activeSeat.id}`}
+                  </div>
+                </div>
+
+                {/* Tier & Combos Row */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: '4px 10px',
+                      borderRadius: 8,
+                      background: inspectedDetails.tierInfo.bg,
+                      border: `1px solid ${inspectedDetails.tierInfo.border}`,
+                      color: inspectedDetails.tierInfo.color,
+                    }}
+                  >
+                    {inspectedDetails.tierInfo.tier}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: '4px 10px',
+                      borderRadius: 8,
+                      background: 'rgba(10, 10, 10, 0.5)',
+                      border: '1px solid var(--sp-border, #2f2f44)',
+                      color: '#cbd5e1',
+                    }}
+                  >
+                    {inspectedDetails.combos} Combos
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    background: 'rgba(10, 10, 10, 0.45)',
+                    border: '1px solid var(--sp-border, #2f2f44)',
+                    fontSize: 13,
+                    lineHeight: 1.5,
+                    color: '#e2e8f0',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, color: '#00D4FF', marginBottom: 4 }}>
+                    <Info size={14} />
+                    <span>Why {inspectedDetails.isOpen ? 'Open' : 'Fold'} From {activeSeat.id}</span>
+                  </div>
+                  {inspectedDetails.openReason}
+                </div>
+
+                <div style={{ fontSize: 13, lineHeight: 1.5, color: '#cbd5e1' }}>
+                  <strong style={{ color: '#f1f5f9' }}>Playability: </strong>
+                  {inspectedDetails.playability}
+                </div>
+
+                <div
+                  style={{
+                    padding: 10,
+                    borderRadius: 10,
+                    background: 'rgba(59, 130, 246, 0.08)',
+                    border: '1px solid rgba(59, 130, 246, 0.32)',
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                    color: '#BFDBFE',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: '#60A5FA', marginBottom: 3 }}>
+                    <ShieldAlert size={14} />
+                    <span>Domination &amp; Reverse Implied Odds</span>
+                  </div>
+                  {inspectedDetails.dominanceNote}
+                </div>
+
+                <button
+                  type="button"
+                  className="sp-hm-primary-btn"
+                  onClick={() => setMode('quiz')}
+                  style={{ width: '100%', marginTop: 2 }}
+                >
+                  <Target size={16} />
+                  <span>Test Yourself: Spot Dominated Traps</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODE B: SORT & SPOT DOMINATED TRAPS QUIZ */}
+        {mode === 'quiz' && !quizFinished && (
+          <div>
+            {/* Progress Bar */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                marginBottom: 10,
+                fontSize: 13,
+              }}
+            >
+              <span style={{ fontWeight: 700, color: '#cbd5e1' }}>
+                Hand {quizIndex + 1} Of {QUIZ_HANDS.length}
+              </span>
+              <span style={{ fontWeight: 700, color: '#4ADE80' }}>
+                Accuracy: {correctCount} / {quizIndex + (selectedAnswer !== null ? 1 : 0)}
+              </span>
+            </div>
+            <div
+              style={{
+                height: 6,
+                borderRadius: 6,
+                background: 'var(--sp-surface-2, #1c1c2e)',
+                overflow: 'hidden',
+                marginBottom: 18,
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${((quizIndex + (selectedAnswer !== null ? 1 : 0)) / QUIZ_HANDS.length) * 100}%`,
+                  background: 'linear-gradient(90deg, #00D4FF, #4ADE80)',
+                  transition: 'width 0.25s ease',
+                }}
+              />
+            </div>
+
+            {/* Dealt Hand Display */}
+            <div
+              style={{
+                background: 'radial-gradient(circle at top, rgba(0, 212, 255, 0.1), rgba(10, 10, 10, 0.85))',
+                border: '1px solid var(--sp-border-strong, #44446a)',
+                borderRadius: 8,
+                padding: '20px 16px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center',
+                gap: 14,
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', letterSpacing: '0.04em' }}>
+                {currentQuestion.context}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                {currentQuestion.cards.map((c) => (
+                  <Card
+                    key={`${currentQuestion.id}-${c.rank}${c.suit}`}
+                    rank={c.rank}
+                    suit={c.suit}
+                    size="large"
+                    animate="deal"
+                  />
+                ))}
+              </div>
+
+              <div
+                style={{
+                  fontSize: 22,
+                  fontWeight: 900,
+                  color: '#f8fafc',
+                  letterSpacing: '0.03em',
+                }}
+              >
+                {currentQuestion.code}
+              </div>
+            </div>
+
+            {/* Classification Buttons */}
+            <div className="sp-hm-quiz-options">
+              {QUIZ_OPTIONS.map((opt) => {
+                const isChosen = selectedAnswer === opt.id;
+                const isCorrectOpt = currentQuestion.correct === opt.id;
+                let borderColor = 'var(--sp-border, #2f2f44)';
+                let bg = 'var(--sp-surface-2, #1c1c2e)';
+
+                if (selectedAnswer !== null) {
+                  if (isCorrectOpt) {
+                    borderColor = '#4ADE80';
+                    bg = 'rgba(74, 222, 128, 0.16)';
+                  } else if (isChosen && !isCorrectOpt) {
+                    borderColor = '#F87171';
+                    bg = 'rgba(248, 113, 113, 0.16)';
+                  }
+                }
+
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="sp-hm-quiz-btn"
+                    disabled={selectedAnswer !== null}
+                    onClick={() => handleQuizSelect(opt.id)}
+                    style={{ borderColor, background: bg }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>{opt.label}</span>
+                      {selectedAnswer !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
+                      {selectedAnswer !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
+                    </div>
+                    <span style={{ fontSize: 12, color: '#94a3b8' }}>{opt.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Instant Reverse Implied Odds Feedback */}
+            {selectedAnswer !== null && (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: 16,
+                  borderRadius: 8,
+                  background:
+                    selectedAnswer === currentQuestion.correct
+                      ? 'rgba(74, 222, 128, 0.1)'
+                      : 'rgba(248, 113, 113, 0.1)',
+                  border: `1px solid ${
+                    selectedAnswer === currentQuestion.correct
+                      ? 'rgba(74, 222, 128, 0.45)'
+                      : 'rgba(248, 113, 113, 0.45)'
+                  }`,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  {selectedAnswer === currentQuestion.correct ? (
+                    <CheckCircle2 size={18} color="#4ADE80" />
+                  ) : (
+                    <AlertTriangle size={18} color="#F87171" />
+                  )}
+                  <span style={{ fontWeight: 800, fontSize: 15, color: '#f8fafc' }}>
+                    {selectedAnswer === currentQuestion.correct ? 'Spot On · ' : 'Watch That Domination · '}
+                    {currentQuestion.headline}
+                  </span>
+                </div>
+
+                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#cbd5e1' }}>
+                  {currentQuestion.explanation}
+                </p>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 6,
+                    marginBottom: 14,
+                  }}
+                >
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#60A5FA', textTransform: 'uppercase' }}>
+                    Reverse Implied Odds Watchlist:
+                  </span>
+                  {currentQuestion.dominatedBy.map((dom) => (
+                    <span
+                      key={dom}
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        borderRadius: 6,
+                        background: 'rgba(59, 130, 246, 0.14)',
+                        border: '1px solid rgba(59, 130, 246, 0.35)',
+                        color: '#BFDBFE',
+                      }}
+                    >
+                      {dom}
+                    </span>
+                  ))}
+                </div>
+
+                <button type="button" className="sp-hm-primary-btn" onClick={handleQuizNext}>
+                  <span>{quizIndex + 1 < QUIZ_HANDS.length ? 'Next Hand' : 'View Final Score'}</span>
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* MODE B SUMMARY */}
+        {mode === 'quiz' && quizFinished && (
+          <div
+            style={{
+              padding: 24,
+              borderRadius: 8,
+              background: 'var(--sp-surface-2, #1c1c2e)',
+              border: `1px solid ${finalScorePct >= 70 ? 'rgba(74, 222, 128, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            {finalScorePct >= 70 ? (
+              <Sparkles size={34} color="#4ADE80" />
+            ) : (
+              <ShieldAlert size={34} color="#60A5FA" />
+            )}
+
+            <div style={{ fontSize: 28, fontWeight: 900, color: finalScorePct >= 70 ? '#4ADE80' : '#60A5FA' }}>
+              {correctCount} / {QUIZ_HANDS.length} ({finalScorePct}%)
+            </div>
+
+            <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
+              {finalScorePct >= 70
+                ? 'Domination Radar Locked In - Lab 6 Complete'
+                : 'Score 70% or Higher to Complete Lab 6'}
+            </div>
+
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 13, lineHeight: 1.55, color: '#cbd5e1' }}>
+              {finalScorePct >= 70
+                ? 'You can now separate high-equity opens, late-position steals, and dominated offsuit traps before risking a single chip postflop.'
+                : 'Review the 13×13 seat ranges in Explore mode, focus on why offsuit weak Kings/Queens/Aces suffer Reverse Implied Odds, and run the 10-hand drill again.'}
+            </p>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 6 }}>
+              <button type="button" className="sp-hm-primary-btn" onClick={handleQuizRestart}>
+                <RotateCcw size={16} />
+                <span>Replay 10-Hand Drill</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('explore')}
+                style={{
+                  minHeight: 46,
+                  borderRadius: 10,
+                  border: '1px solid var(--sp-border-strong, #44446a)',
+                  background: 'transparent',
+                  color: '#e2e8f0',
+                  fontWeight: 700,
+                  fontSize: 14,
+                  padding: '10px 16px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <Grid3X3 size={16} />
+                <span>Back To 13×13 Matrix</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

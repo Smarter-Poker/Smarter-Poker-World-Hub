@@ -195,6 +195,18 @@
     min-width: 0;
 }
 
+.trivia-tournaments-page .tt-warmup {
+    margin: 8px 0 0;
+    text-align: center;
+}
+
+.trivia-tournaments-page .tt-warmup > a {
+    display: inline-block;
+    min-height: 44px;
+    line-height: 44px;
+    text-decoration: none;
+}
+
 .trivia-tournaments-page .tt-actions > button {
     max-width: 100%;
     white-space: normal;

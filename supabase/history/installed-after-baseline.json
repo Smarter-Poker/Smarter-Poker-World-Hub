@@ -765,6 +765,12 @@
       "installedName": "pnm_directory_lists_the_remaining_pokeratlas_rooms"
     },
     {
+      "path": "supabase/migrations/20261201154614_pnm_venue_logos_for_every_listed_room.sql",
+      "sha256": "d062d9f756b7892320f82b90554e0f87880839932b503d6b338bd119fe61a210",
+      "installedVersion": "20261201154614",
+      "installedName": "pnm_venue_logos_for_every_listed_room"
+    },
+    {
       "path": "supabase/migrations/20261201154929_trivia_gto_scenarios_solved_spot_questions.sql",
       "sha256": "4d3afa0aa522cc762f010afbe6e6e24159610940c045d38b5d9461de7bdebd8c",
       "installedVersion": "20261201154929",
@@ -805,6 +811,72 @@
       "installedVersion": "20261201160557",
       "path": "supabase/migrations/20261201160557_pnm_follow_alerts_per_recipient.sql",
       "sha256": "192c3819b199a3336f233aae52ac2cee5d97bd47cacde8069ac6a4088e6cf03f"
+    },
+    {
+      "path": "supabase/migrations/20261201190637_trivia_nightly_first_entry_grants_table.sql",
+      "sha256": "e7b545603e5029c5088c75da2a6cf43448b3d3e5f85c336d8e76859a4126aabc",
+      "installedVersion": "20261201190637",
+      "installedName": "trivia_nightly_first_entry_grants_table"
+    },
+    {
+      "path": "supabase/migrations/20261201190639_trivia_nightly_projected_pool_and_first_entry_free.sql",
+      "sha256": "25a77f440d2623786982e264e995bf17377656aaa2f7d6fede5992512ff16b85",
+      "installedVersion": "20261201190639",
+      "installedName": "trivia_nightly_projected_pool_and_first_entry_free"
+    },
+    {
+      "path": "supabase/migrations/20261201190641_trivia_nightly_invite_once_per_night_index.sql",
+      "sha256": "7ff6fce0120ff274a2a13b2813ef8c784f7f21f28222f57a1e0223fb7c25f015",
+      "installedVersion": "20261201190641",
+      "installedName": "trivia_nightly_invite_once_per_night_index"
+    },
+    {
+      "path": "supabase/migrations/20261201190642_trivia_nightly_acquisition_invites.sql",
+      "sha256": "58d74b6972074cdc5a543f13d5821a64c434dc686879c733ef74c20a8e407c4f",
+      "installedVersion": "20261201190642",
+      "installedName": "trivia_nightly_acquisition_invites"
+    },
+    {
+      "path": "supabase/migrations/20261201152646_trivia_one_valid_report_pulls_a_question.sql",
+      "sha256": "f308184574a2c9f369cf5c7469d72a399c4240ad6083c8cbbe43647bdf751536",
+      "installedVersion": "20261201152646",
+      "installedName": "trivia_one_valid_report_pulls_a_question"
+    },
+    {
+      "path": "supabase/migrations/20261201191122_trivia_difficulty_from_player_answers.sql",
+      "sha256": "db7fe9ef638bd1e3bdd93ebd6f0576dcf4e38bbad02b4837a382454da0a50fee",
+      "installedVersion": "20261201191122",
+      "installedName": "trivia_difficulty_from_player_answers"
+    },
+    {
+      "path": "supabase/migrations/20261201191336_trivia_question_bank_sourced_verified_20261201.sql",
+      "sha256": "d43abf325488fd97b5331c4cff9f8e9245bf2a3ea620050b24e1775888bb987a",
+      "installedVersion": "20261201191336",
+      "installedName": "trivia_question_bank_sourced_verified_20261201"
+    },
+    {
+      "path": "supabase/migrations/20261201191340_trivia_retire_same_fact_duplicates_and_wrong_details_20261201.sql",
+      "sha256": "cdecb31b53863a0b9823b239b7e95399131a037bb3fa12c7ec53d5a04e1ef1b4",
+      "installedVersion": "20261201191340",
+      "installedName": "trivia_retire_same_fact_duplicates_and_wrong_details_20261201"
+    },
+    {
+      "path": "supabase/migrations/20261201191651_trivia_answer_stats_explicit_service_role_grants.sql",
+      "sha256": "8384afb7908c57ed1acc4ec03305608076874439edc905fdf6b96e52690b0f98",
+      "installedVersion": "20261201191651",
+      "installedName": "trivia_answer_stats_explicit_service_role_grants"
+    },
+    {
+      "installedName": "training_poker_academy_tables",
+      "installedVersion": "20261201120000",
+      "path": "supabase/migrations/20261201120000_training_poker_academy_tables.sql",
+      "sha256": "5b9dbb52612a566e9ec115fb45a44e7ed89eacfad86aaf6227483fd160163446"
+    },
+    {
+      "installedName": "training_poker_academy_rewards",
+      "installedVersion": "20261201120100",
+      "path": "supabase/migrations/20261201120100_training_poker_academy_rewards.sql",
+      "sha256": "80097f672c262f801acb22d30d28ef044952c5ac1dffcb5c90211ce1df814751"
     },
     {
       "path": "supabase/migrations/20261201210610_training_nash_charts_resteal_wars.sql",

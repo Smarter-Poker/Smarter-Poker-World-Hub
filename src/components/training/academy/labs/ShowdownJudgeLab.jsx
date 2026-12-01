@@ -1,0 +1,1190 @@
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import {
+    Trophy,
+    CheckCircle2,
+    XCircle,
+    RotateCcw,
+    ChevronRight,
+    Flame,
+    Scale,
+    Award,
+    Sparkles,
+    Volume2,
+    VolumeX,
+    Info,
+    Layers,
+} from 'lucide-react';
+import Card from '../../Card';
+import { trainingSounds } from '../../../../utils/trainingSounds';
+import { useHaptics } from '../../../../hooks/useHaptics';
+import { countLabel } from '../../../../lib/format/countLabel.mjs';
+
+/**
+ * ShowdownJudgeLab - Lab 1: Showdown Judge Arena
+ * 22 handcrafted visual Texas Hold'em showdown puzzles covering all 10 hand rankings,
+ * kickers, counterfeited two-pair, playing the board, wheel vs broadway, flush vs straight,
+ * full-house trips tiebreakers, suit-equality, and the Odd-Chip Rule on split pots.
+ */
+
+const PUZZLES = [
+    {
+        id: 'royal-vs-sf',
+        category: 'rankings',
+        tag: 'Royal Flush vs Straight Flush',
+        pot: 120,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['As', '2c'], handName: 'Royal Flush (Spades)' },
+        playerB: { label: 'Player B', seat: 'BB', cards: ['9s', '8c'], handName: 'King-High Straight Flush' },
+        board: ['Ks', 'Qs', 'Js', 'Ts', '4h'],
+        winner: 'A',
+        winningCards: ['As', 'Ks', 'Qs', 'Js', 'Ts'],
+        explanation:
+            'Both players use four spades on the board to make a Straight Flush, but Player A holds the Ace of Spades for the unbeatable Royal Flush (A-K-Q-J-T of spades), beating Player B\'s King-high Straight Flush (K-Q-J-T-9).',
+    },
+    {
+        id: 'sf-vs-quads',
+        category: 'rankings',
+        tag: 'Straight Flush vs Four of a Kind',
+        pot: 240,
+        buttonPlayer: 'B',
+        playerA: { label: 'Player A', seat: 'SB', cards: ['Th', '6h'], handName: 'Ten-High Straight Flush' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['7s', 'As'], handName: 'Four of a Kind (Sevens)' },
+        board: ['9h', '8h', '7h', '7c', '7d'],
+        winner: 'A',
+        winningCards: ['Th', '9h', '8h', '7h', '6h'],
+        explanation:
+            'Four of a Kind is a monster hand, but a Straight Flush sits above Quads on the hand-ranking ladder. Player A combines T-6 of hearts with 9-8-7 of hearts for a Ten-high Straight Flush.',
+    },
+    {
+        id: 'quads-kicker',
+        category: 'edge',
+        tag: 'Quads Kicker Battle',
+        pot: 180,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['Ad', '3c'], handName: 'Four Queens, Ace Kicker' },
+        playerB: { label: 'Player B', seat: 'BB', cards: ['Ks', 'Kh'], handName: 'Four Queens, King Kicker' },
+        board: ['Qs', 'Qh', 'Qd', 'Qc', '4s'],
+        winner: 'A',
+        winningCards: ['Qs', 'Qh', 'Qd', 'Qc', 'Ad'],
+        explanation:
+            'A poker hand ALWAYS consists of exactly 5 cards. With four Queens on the board, only ONE kicker card can play. Pocket Kings cannot form a "six-card full house" - Player A\'s single Ace kicker beats Player B\'s King kicker.',
+    },
+    {
+        id: 'fh-higher-trips',
+        category: 'rankings',
+        tag: 'Full House Tiebreaker',
+        pot: 150,
+        buttonPlayer: 'B',
+        playerA: { label: 'Player A', seat: 'CO', cards: ['Jd', '3c'], handName: 'Full House (Jacks full of Eights)' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['8s', 'Ah'], handName: 'Full House (Eights full of Jacks)' },
+        board: ['Js', 'Jh', '8d', '8c', '2s'],
+        winner: 'A',
+        winningCards: ['Js', 'Jh', 'Jd', '8d', '8c'],
+        explanation:
+            'When two players both make a Full House, the THREE-OF-A-KIND portion decides the winner first. Jacks full of Eights (J-J-J-8-8) beats Eights full of Jacks (8-8-8-J-J). The Ace in Player B\'s hand does not play.',
+    },
+    {
+        id: 'fh-vs-flush',
+        category: 'rankings',
+        tag: 'Full House vs Ace-High Flush',
+        pot: 200,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['9s', '5d'], handName: 'Full House (Nines full of Fives)' },
+        playerB: { label: 'Player B', seat: 'SB', cards: ['Ac', 'Qc'], handName: 'Ace-High Flush (Clubs)' },
+        board: ['Kc', '9c', '9d', '5c', '2s'],
+        winner: 'A',
+        winningCards: ['9s', '9c', '9d', '5d', '5c'],
+        explanation:
+            'A Full House always outranks a Flush, even the Ace-high Nut Flush. Whenever the board pairs, flush holders must watch out for Full Houses.',
+    },
+    {
+        id: 'flush-vs-straight',
+        category: 'rankings',
+        tag: 'Flush vs Straight',
+        pot: 90,
+        buttonPlayer: 'B',
+        playerA: { label: 'Player A', seat: 'BB', cards: ['6d', '3d'], handName: 'Jack-High Flush (Diamonds)' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['Ts', '6h'], handName: 'Jack-High Straight' },
+        board: ['Jd', '9d', '8c', '7d', '2s'],
+        winner: 'A',
+        winningCards: ['Jd', '9d', '7d', '6d', '3d'],
+        explanation:
+            'Even a low-card Flush beats ANY Straight. Five cards of the same suit (Flush) are rarer than five sequential cards of mixed suits (Straight).',
+    },
+    {
+        id: 'flush-high-card',
+        category: 'edge',
+        tag: 'One-Card Flush vs Two-Card Flush',
+        pot: 110,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['Kh', '4d'], handName: 'Ace-King High Flush' },
+        playerB: { label: 'Player B', seat: 'SB', cards: ['Qh', 'Th'], handName: 'Ace-Queen High Flush' },
+        board: ['Ah', 'Jh', '7h', '3h', '2c'],
+        winner: 'A',
+        winningCards: ['Ah', 'Kh', 'Jh', '7h', '3h'],
+        explanation:
+            'In Texas Hold\'em you may use 0, 1, or 2 hole cards. Holding two hearts does NOT automatically beat holding one heart - compare the 5-card flushes from highest to lowest: A-K-J-7-3 beats A-Q-J-T-7.',
+    },
+    {
+        id: 'wheel-vs-six-high',
+        category: 'edge',
+        tag: 'Wheel Straight vs Six-High Straight',
+        pot: 80,
+        buttonPlayer: 'B',
+        playerA: { label: 'Player A', seat: 'SB', cards: ['Ad', '2h'], handName: 'Five-High "Wheel" Straight (A-2-3-4-5)' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['6c', '2s'], handName: 'Six-High Straight (2-3-4-5-6)' },
+        board: ['5s', '4d', '3c', '9h', 'Ks'],
+        winner: 'B',
+        winningCards: ['6c', '5s', '4d', '3c', '2s'],
+        explanation:
+            'An Ace can play low to form the "Wheel" straight (A-2-3-4-5), which is the LOWEST possible straight (5-high). Player B\'s 6-high straight (2-3-4-5-6) beats it.',
+    },
+    {
+        id: 'wheel-vs-trips',
+        category: 'rankings',
+        tag: 'Wheel Straight vs Three of a Kind',
+        pot: 75,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['As', '2c'], handName: 'Five-High "Wheel" Straight (A-2-3-4-5)' },
+        playerB: { label: 'Player B', seat: 'BB', cards: ['3h', 'Qd'], handName: 'Three of a Kind (Threes)' },
+        board: ['5c', '4h', '3d', 'Kc', '3s'],
+        winner: 'A',
+        winningCards: ['5c', '4h', '3d', '2c', 'As'],
+        explanation:
+            'Don\'t forget the Ace plays low! Player A\'s A-2 completes the A-2-3-4-5 Wheel Straight, which outranks Player B\'s Three of a Kind (Threes).',
+    },
+    {
+        id: 'broadway-vs-set',
+        category: 'rankings',
+        tag: 'Broadway Straight vs Set of Aces',
+        pot: 160,
+        buttonPlayer: 'B',
+        playerA: { label: 'Player A', seat: 'CO', cards: ['Ac', 'Th'], handName: 'Ace-High "Broadway" Straight' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['As', 'Ah'], handName: 'Three of a Kind (Aces)' },
+        board: ['Kd', 'Qc', 'Js', '8h', '2d'],
+        winner: 'A',
+        winningCards: ['Ac', 'Kd', 'Qc', 'Js', 'Th'],
+        explanation:
+            'T-J-Q-K-A is the highest possible straight, nicknamed "Broadway." Any Straight outranks Three of a Kind, even a top set of Aces.',
+    },
+    {
+        id: 'trips-kicker',
+        category: 'edge',
+        tag: 'Trips Kicker Battle',
+        pot: 65,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['9c', 'As'], handName: 'Three Nines, Ace-Five Kickers' },
+        playerB: { label: 'Player B', seat: 'BB', cards: ['9h', 'Kc'], handName: 'Three Nines, King-Five Kickers' },
+        board: ['9s', '9d', '5c', '3h', '2d'],
+        winner: 'A',
+        winningCards: ['9s', '9d', '9c', 'As', '5c'],
+        explanation:
+            'Both players hold Three Nines, so the 4th card (first kicker) breaks the tie. Player A\'s Ace beats Player B\'s King.',
+    },
+    {
+        id: 'counterfeited-two-pair',
+        category: 'edge',
+        tag: 'Counterfeited Two Pair (A2 on KK772)',
+        pot: 85,
+        buttonPlayer: 'B',
+        playerA: { label: 'Player A', seat: 'SB', cards: ['Qc', '2d'], handName: 'Two Pair (Kings & Sevens, Q Kicker)' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['Ad', '3c'], handName: 'Two Pair (Kings & Sevens, A Kicker)' },
+        board: ['Ks', 'Kh', '7d', '7c', '2s'],
+        winner: 'B',
+        winningCards: ['Ks', 'Kh', '7d', '7c', 'Ad'],
+        explanation:
+            'Classic trap! You can NEVER have "Three Pair." Player A\'s pair of 2s is completely counterfeited by the higher Kings and Sevens on the board. Both players play KK-77, and Player B\'s Ace kicker beats Player A\'s Queen.',
+    },
+    {
+        id: 'counterfeited-pocket-pair',
+        category: 'edge',
+        tag: 'Counterfeited Pocket Pair',
+        pot: 95,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['6h', '6d'], handName: 'Two Pair (Jacks & Nines, 6 Kicker)' },
+        playerB: { label: 'Player B', seat: 'BB', cards: ['Ac', '2h'], handName: 'Two Pair (Jacks & Nines, A Kicker)' },
+        board: ['Js', 'Jh', '9d', '9c', '4s'],
+        winner: 'B',
+        winningCards: ['Js', 'Jh', '9d', '9c', 'Ac'],
+        explanation:
+            'Because the board already contains two higher pairs (Jacks and Nines), Player A\'s pocket Sixes are counterfeited - only one 6 can be used as a 5th-card kicker, losing to Player B\'s Ace.',
+    },
+    {
+        id: 'set-vs-two-pair',
+        category: 'rankings',
+        tag: 'Set vs Top Two Pair',
+        pot: 140,
+        buttonPlayer: 'B',
+        playerA: { label: 'Player A', seat: 'CO', cards: ['Ah', 'Js'], handName: 'Two Pair (Aces & Jacks)' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['7h', '7d'], handName: 'Three of a Kind (Set of Sevens)' },
+        board: ['Ac', 'Jd', '7s', '4h', '2c'],
+        winner: 'B',
+        winningCards: ['7h', '7d', '7s', 'Ac', 'Jd'],
+        explanation:
+            'A "Set" (pocket pair matching one board card) makes Three of a Kind, which always beats Two Pair - even Top Two Pair (Aces and Jacks).',
+    },
+    {
+        id: 'two-pair-top-pair',
+        category: 'rankings',
+        tag: 'Two Pair - Highest Pair Wins',
+        pot: 60,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['Qh', '3s'], handName: 'Two Pair (Queens & Threes)' },
+        playerB: { label: 'Player B', seat: 'SB', cards: ['8s', '5s'], handName: 'Two Pair (Eights & Fives)' },
+        board: ['Qs', '8d', '5c', '3h', '2d'],
+        winner: 'A',
+        winningCards: ['Qs', 'Qh', '3s', '3h', '8d'],
+        explanation:
+            'When comparing Two Pair vs Two Pair, compare the TOP pair first. Queens and Threes beat Eights and Fives because Queens outrank Eights.',
+    },
+    {
+        id: 'one-pair-kicker',
+        category: 'rankings',
+        tag: 'One Pair Kicker Battle',
+        pot: 50,
+        buttonPlayer: 'B',
+        playerA: { label: 'Player A', seat: 'BB', cards: ['Ah', 'Kd'], handName: 'Pair of Aces, King Kicker' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['Ac', 'Qs'], handName: 'Pair of Aces, Queen Kicker' },
+        board: ['As', '8d', '6c', '3h', '2s'],
+        winner: 'A',
+        winningCards: ['As', 'Ah', 'Kd', '8d', '6c'],
+        explanation:
+            'Both players pair the Ace on the board. The best 5-card hand compares kickers in descending order: A-A-K-8-6 beats A-A-Q-8-6.',
+    },
+    {
+        id: 'shared-kicker-chop',
+        category: 'split',
+        tag: 'Board Kickers Force a Chop!',
+        pot: 25,
+        buttonPlayer: 'A',
+        oddChipWinner: 'B',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['Ah', '7d'], handName: 'Pair of Aces (K-Q-9 Kickers)' },
+        playerB: { label: 'Player B', seat: 'SB', cards: ['Ac', '5s'], handName: 'Pair of Aces (K-Q-9 Kickers)' },
+        board: ['As', 'Kd', 'Qc', '9h', '4s'],
+        winner: 'SPLIT',
+        winningCards: ['As', 'Ah', 'Ac', 'Kd', 'Qc', '9h'],
+        explanation:
+            'Neither Player A\'s 7 nor Player B\'s 5 makes the top 5 cards! Both players have A-A-K-Q-9 using the three high board kickers, resulting in an exact Split Pot.',
+        oddChipExplanation:
+            'Under the Odd-Chip Rule, any indivisible extra chip goes to the player closest to the LEFT of the Dealer Button (the Small Blind, Player B). Player B receives $13 and Player A receives $12.',
+    },
+    {
+        id: 'play-the-board',
+        category: 'split',
+        tag: 'Playing the Board + Odd-Chip Rule',
+        pot: 45,
+        buttonPlayer: 'B',
+        oddChipWinner: 'A',
+        playerA: { label: 'Player A', seat: 'SB', cards: ['7c', '2d'], handName: 'Broadway Straight (Board)' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['8s', '8c'], handName: 'Broadway Straight (Board)' },
+        board: ['As', 'Kd', 'Qc', 'Jh', 'Ts'],
+        winner: 'SPLIT',
+        winningCards: ['As', 'Kd', 'Qc', 'Jh', 'Ts'],
+        explanation:
+            'Both players "play the board" - using zero hole cards because the five community cards form an Ace-high Broadway Straight that neither player can improve.',
+        oddChipExplanation:
+            'With a $45 pot ($22 each + $1 odd chip), Player A sits in the Small Blind (first seat clockwise/left of the Dealer Button) and takes the odd chip: $23 to Player A, $22 to Player B.',
+    },
+    {
+        id: 'suits-never-break-ties',
+        category: 'split',
+        tag: 'Do Suits Break Ties?',
+        pot: 31,
+        buttonPlayer: 'A',
+        oddChipWinner: 'B',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['As', 'Ks'], handName: 'Ace-King High (Spades)' },
+        playerB: { label: 'Player B', seat: 'BB', cards: ['Ac', 'Kd'], handName: 'Ace-King High (Clubs/Diamonds)' },
+        board: ['9s', '7d', '5c', '3h', '2s'],
+        winner: 'SPLIT',
+        winningCards: ['As', 'Ks', 'Ac', 'Kd', '9s', '7d', '5c'],
+        explanation:
+            'Suits NEVER break ties in Texas Hold\'em! Spades do NOT outrank clubs or diamonds. Both players make the exact same Ace-King-9-7-5 High Card hand and split the pot.',
+        oddChipExplanation:
+            'The pot is $31 ($15 each + $1 odd chip). Player B (BB) sits first to the left of the Dealer Button (Player A), so Player B gets $16 and Player A gets $15.',
+    },
+    {
+        id: 'high-card-fifth-kicker',
+        category: 'rankings',
+        tag: 'High Card - 5th Card Decides It',
+        pot: 40,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['Ah', '9c'], handName: 'Ace-High (A-K-J-9-8)' },
+        playerB: { label: 'Player B', seat: 'SB', cards: ['Ad', '7s'], handName: 'Ace-High (A-K-J-8-7)' },
+        board: ['Ks', 'Jd', '8c', '5h', '2s'],
+        winner: 'A',
+        winningCards: ['Ah', 'Ks', 'Jd', '9c', '8c'],
+        explanation:
+            'Nobody made a pair, so all 5 cards count! Comparing from top to bottom: A-K-J tie, then Player A\'s 9 beats Player B\'s 8 as the 4th card (A-K-J-9-8 vs A-K-J-8-7).',
+    },
+    {
+        id: 'board-flush-split',
+        category: 'split',
+        tag: 'Board Flush Chop (Tiny Diamond Trap)',
+        pot: 55,
+        buttonPlayer: 'B',
+        oddChipWinner: 'A',
+        playerA: { label: 'Player A', seat: 'SB', cards: ['2d', 'Qs'], handName: 'Ace-High Flush (Plays Board)' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['Ac', 'Kc'], handName: 'Ace-High Flush (Plays Board)' },
+        board: ['Ad', 'Kd', '9d', '6d', '3d'],
+        winner: 'SPLIT',
+        winningCards: ['Ad', 'Kd', '9d', '6d', '3d'],
+        explanation:
+            'The board holds five diamonds (A-K-9-6-3). Player A\'s 2♦ is LOWER than every diamond on the board, so it cannot improve the 5-card flush! Both players play the board and chop.',
+        oddChipExplanation:
+            'For the $55 pot ($27 each + $1 odd chip), Player A sits in the Small Blind (immediately left of the Button) and receives the extra $1 ($28 vs $27).',
+    },
+    {
+        id: 'board-flush-upgrade',
+        category: 'edge',
+        tag: 'Upgrading a Board Flush',
+        pot: 130,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['As', 'Ah'], handName: 'King-High Flush (Board: K-T-8-5-2)' },
+        playerB: { label: 'Player B', seat: 'BB', cards: ['7c', '3d'], handName: 'King-High Flush (Upgraded: K-T-8-7-5)' },
+        board: ['Kc', 'Tc', '8c', '5c', '2c'],
+        winner: 'B',
+        winningCards: ['Kc', 'Tc', '8c', '7c', '5c'],
+        explanation:
+            'Pocket Aces do not beat a Flush, so Player A plays the King-high board flush (K-T-8-5-2). Player B\'s 7♣ replaces the 2♣ on the board to make K-T-8-7-5 - beating Player A\'s K-T-8-5-2!',
+    },
+    {
+        id: 'fh-board-chop',
+        category: 'split',
+        tag: 'Full House on Board - Does Ace Play?',
+        pot: 37,
+        buttonPlayer: 'A',
+        oddChipWinner: 'B',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['Ad', '4h'], handName: 'Tens full of Sixes (Board)' },
+        playerB: { label: 'Player B', seat: 'SB', cards: ['9c', '8d'], handName: 'Tens full of Sixes (Board)' },
+        board: ['Ts', 'Th', 'Td', '6c', '6s'],
+        winner: 'SPLIT',
+        winningCards: ['Ts', 'Th', 'Td', '6c', '6s'],
+        explanation:
+            'A Full House uses ALL FIVE cards (T-T-T-6-6), leaving ZERO room for a kicker! Player A\'s Ace is completely unused. Only holding a Ten (Quads) or a pair higher than Sixes could beat the board.',
+        oddChipExplanation:
+            'The $37 pot splits $18 each with $1 odd chip. Player B (SB) is first to the left of the Dealer Button (Player A), so Player B wins $19 and Player A wins $18.',
+    },
+];
+
+const parseCardCode = (code) => ({
+    rank: code[0],
+    suit: code[1],
+});
+
+const FILTER_OPTIONS = [
+    { id: 'all', label: 'All 23 Hands' },
+    { id: 'rankings', label: 'Hand Rankings' },
+    { id: 'edge', label: 'Kicker & Traps' },
+    { id: 'split', label: 'Split & Odd-Chip' },
+];
+
+const ROUND_TARGET = 5;
+
+export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
+    const haptic = useHaptics();
+    const [filter, setFilter] = useState('all');
+    const [index, setIndex] = useState(0);
+    const [choice, setChoice] = useState(null);
+    const [oddChipChoice, setOddChipChoice] = useState(null);
+    const [score, setScore] = useState(0);
+    const [answered, setAnswered] = useState(0);
+    const [streak, setStreak] = useState(0);
+    const [bestStreak, setBestStreak] = useState(0);
+    const [localSound, setLocalSound] = useState(soundEnabled);
+    const [roundCompleteBanner, setRoundCompleteBanner] = useState(false);
+    const completedRef = useRef(false);
+
+    useEffect(() => {
+        setLocalSound(soundEnabled);
+    }, [soundEnabled]);
+
+    const filteredPuzzles = useMemo(() => {
+        if (filter === 'all') return PUZZLES;
+        return PUZZLES.filter((p) => p.category === filter);
+    }, [filter]);
+
+    const puzzle = filteredPuzzles[index % filteredPuzzles.length];
+
+    const playSfx = useCallback(
+        (name) => {
+            if (!localSound) return;
+            try {
+                trainingSounds.init();
+                trainingSounds.setEnabled(true);
+                trainingSounds.play(name);
+            } catch (_) {
+                // Ignore audio errors when context is blocked
+            }
+        },
+        [localSound]
+    );
+
+    const handleFilterChange = (nextFilter) => {
+        haptic('light');
+        setFilter(nextFilter);
+        setIndex(0);
+        setChoice(null);
+        setOddChipChoice(null);
+    };
+
+    const handleSelectWinner = (selected) => {
+        if (choice !== null) return;
+        const isCorrect = selected === puzzle.winner;
+        setChoice(selected);
+        const nextAnswered = answered + 1;
+        const nextScore = isCorrect ? score + 1 : score;
+        setAnswered(nextAnswered);
+        setScore(nextScore);
+
+        if (isCorrect) {
+            const nextStreak = streak + 1;
+            setStreak(nextStreak);
+            setBestStreak((prev) => Math.max(prev, nextStreak));
+            haptic('success');
+            playSfx(nextStreak >= 3 ? 'streak' : 'correct');
+        } else {
+            setStreak(0);
+            haptic('medium');
+            playSfx('incorrect');
+        }
+
+        if (nextAnswered >= ROUND_TARGET && !completedRef.current) {
+            completedRef.current = true;
+            setRoundCompleteBanner(true);
+            playSfx('mastery');
+            onComplete?.({ score: nextScore, total: nextAnswered });
+        }
+    };
+
+    const handleOddChipSelect = (playerKey) => {
+        if (oddChipChoice !== null) return;
+        setOddChipChoice(playerKey);
+        const isCorrect = playerKey === puzzle.oddChipWinner;
+        if (isCorrect) {
+            haptic('success');
+            playSfx('correct');
+        } else {
+            haptic('medium');
+            playSfx('incorrect');
+        }
+    };
+
+    const handleNext = () => {
+        haptic('light');
+        playSfx('deal');
+        setChoice(null);
+        setOddChipChoice(null);
+        setIndex((prev) => (prev + 1) % filteredPuzzles.length);
+    };
+
+    const handleReset = () => {
+        haptic('light');
+        setIndex(0);
+        setChoice(null);
+        setOddChipChoice(null);
+        setScore(0);
+        setAnswered(0);
+        setStreak(0);
+        setRoundCompleteBanner(false);
+    };
+
+    const isRevealed = choice !== null;
+    const isCorrectAnswer = choice === puzzle.winner;
+    const needsOddChipFollowUp = isRevealed && puzzle.winner === 'SPLIT' && Boolean(puzzle.oddChipWinner);
+    const winningSet = useMemo(() => new Set(puzzle.winningCards), [puzzle]);
+    const accuracy = answered > 0 ? Math.round((score / answered) * 100) : 0;
+
+    const isCardHighlighted = (code, owner) => {
+        if (!isRevealed) return false;
+        if (puzzle.winner === 'SPLIT') {
+            return winningSet.has(code);
+        }
+        if (owner === 'board') return winningSet.has(code);
+        return owner === puzzle.winner && winningSet.has(code);
+    };
+
+    const isCardDimmed = (code, owner) => {
+        if (!isRevealed) return false;
+        if (puzzle.winner === 'SPLIT') {
+            return !winningSet.has(code);
+        }
+        if (owner !== 'board' && owner !== puzzle.winner) return true;
+        return !winningSet.has(code);
+    };
+
+    return (
+        <section className="sj-lab" aria-label="Showdown Judge Arena">
+            <style dangerouslySetInnerHTML={{ __html: `
+                .sj-lab {
+                    box-sizing: border-box;
+                    width: 100%;
+                    max-width: 100%;
+                    overflow-x: hidden;
+                    background: var(--sp-bg, #0B1220);
+                    color: var(--sp-text-primary, #F1F5F9);
+                    border: 1px solid var(--sp-border, #283654);
+                    border-radius: 16px;
+                    padding: 16px;
+                    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                }
+                .sj-lab *, .sj-lab *::before, .sj-lab *::after {
+                    box-sizing: border-box;
+                }
+                .sj-lab button:focus-visible {
+                    outline: 3px solid var(--sp-accent-cyan, #00D4FF);
+                    outline-offset: 2px;
+                }
+                .sj-header {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                    margin-bottom: 14px;
+                }
+                .sj-title-group {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                }
+                .sj-icon-badge {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 10px;
+                    background: rgba(0, 212, 255, 0.14);
+                    border: 1px solid rgba(0, 212, 255, 0.35);
+                    color: var(--sp-accent-cyan, #00D4FF);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                }
+                .sj-title {
+                    margin: 0;
+                    font-size: 1.05rem;
+                    font-weight: 700;
+                    letter-spacing: -0.01em;
+                }
+                .sj-subtitle {
+                    margin: 2px 0 0;
+                    font-size: 0.8rem;
+                    color: var(--sp-text-tertiary, #94A3B8);
+                }
+                .sj-stats-bar {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .sj-stat-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    padding: 6px 10px;
+                    border-radius: 999px;
+                    background: var(--sp-surface-1, #111A2E);
+                    border: 1px solid var(--sp-border, #283654);
+                    font-size: 0.78rem;
+                    font-weight: 600;
+                    color: var(--sp-text-secondary, #CBD5E1);
+                }
+                .sj-icon-btn {
+                    min-width: 44px;
+                    min-height: 44px;
+                    border-radius: 10px;
+                    background: var(--sp-surface-1, #111A2E);
+                    border: 1px solid var(--sp-border, #283654);
+                    color: var(--sp-text-secondary, #CBD5E1);
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    transition: background 0.15s ease, border-color 0.15s ease;
+                }
+                .sj-icon-btn:hover {
+                    background: var(--sp-surface-2, #18233C);
+                    border-color: var(--sp-accent-cyan, #00D4FF);
+                    color: var(--sp-text-primary, #F1F5F9);
+                }
+                .sj-filters {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 8px;
+                    margin-bottom: 14px;
+                }
+                .sj-filter-btn {
+                    min-height: 44px;
+                    padding: 8px 14px;
+                    border-radius: 10px;
+                    border: 1px solid var(--sp-border, #283654);
+                    background: var(--sp-surface-1, #111A2E);
+                    color: var(--sp-text-secondary, #CBD5E1);
+                    font-size: 0.82rem;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.15s ease;
+                }
+                .sj-filter-btn[aria-pressed="true"] {
+                    background: rgba(0, 212, 255, 0.15);
+                    border-color: var(--sp-accent-cyan, #00D4FF);
+                    color: var(--sp-accent-cyan, #00D4FF);
+                }
+                .sj-progress-wrap {
+                    margin-bottom: 14px;
+                }
+                .sj-progress-meta {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    font-size: 0.78rem;
+                    color: var(--sp-text-tertiary, #94A3B8);
+                    margin-bottom: 6px;
+                }
+                .sj-progress-track {
+                    height: 6px;
+                    border-radius: 999px;
+                    background: var(--sp-surface-2, #18233C);
+                    overflow: hidden;
+                }
+                .sj-progress-fill {
+                    height: 100%;
+                    border-radius: 999px;
+                    background: linear-gradient(90deg, #00D4FF, #4ADE80);
+                    transition: width 0.25s ease;
+                }
+                .sj-complete-banner {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 10px;
+                    padding: 12px 14px;
+                    margin-bottom: 14px;
+                    border-radius: 12px;
+                    background: rgba(74, 222, 128, 0.12);
+                    border: 1px solid rgba(74, 222, 128, 0.4);
+                    color: #4ADE80;
+                    font-size: 0.86rem;
+                    font-weight: 600;
+                }
+                .sj-felt {
+                    background: radial-gradient(ellipse at center, #132A2E 0%, #0D1928 70%, #0A111D 100%);
+                    border: 1px solid rgba(0, 212, 255, 0.24);
+                    border-radius: 16px;
+                    padding: 16px 12px;
+                    margin-bottom: 14px;
+                }
+                .sj-felt-top {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    margin-bottom: 14px;
+                }
+                .sj-tag {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 4px 10px;
+                    border-radius: 999px;
+                    background: rgba(0, 212, 255, 0.14);
+                    border: 1px solid rgba(0, 212, 255, 0.35);
+                    color: var(--sp-accent-cyan, #00D4FF);
+                    font-size: 0.76rem;
+                    font-weight: 700;
+                }
+                .sj-pot-badge {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 4px 12px;
+                    border-radius: 999px;
+                    background: rgba(56, 189, 248, 0.14);
+                    border: 1px solid rgba(56, 189, 248, 0.4);
+                    color: #38BDF8;
+                    font-size: 0.8rem;
+                    font-weight: 700;
+                }
+                .sj-board-section {
+                    text-align: center;
+                    margin-bottom: 18px;
+                }
+                .sj-section-label {
+                    font-size: 0.72rem;
+                    text-transform: uppercase;
+                    letter-spacing: 0.08em;
+                    color: var(--sp-text-tertiary, #94A3B8);
+                    margin-bottom: 8px;
+                    font-weight: 700;
+                }
+                .sj-cards-row {
+                    display: flex;
+                    flex-wrap: wrap;
+                    justify-content: center;
+                    gap: 6px;
+                }
+                .sj-players-grid {
+                    display: grid;
+                    grid-template-columns: 1fr;
+                    gap: 12px;
+                }
+                @media (min-width: 600px) {
+                    .sj-players-grid {
+                        grid-template-columns: 1fr 1fr;
+                    }
+                }
+                .sj-player-box {
+                    background: rgba(17, 26, 46, 0.82);
+                    border: 1px solid var(--sp-border, #283654);
+                    border-radius: 14px;
+                    padding: 12px;
+                    text-align: center;
+                    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+                }
+                .sj-player-box.is-winner {
+                    border-color: #4ADE80;
+                    box-shadow: 0 0 18px rgba(74, 222, 128, 0.2);
+                }
+                .sj-player-box.is-split {
+                    border-color: #38BDF8;
+                    box-shadow: 0 0 16px rgba(56, 189, 248, 0.16);
+                }
+                .sj-player-head {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    margin-bottom: 10px;
+                }
+                .sj-player-name {
+                    font-size: 0.9rem;
+                    font-weight: 700;
+                    color: var(--sp-text-primary, #F1F5F9);
+                }
+                .sj-seat-pills {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .sj-seat-chip {
+                    font-size: 0.72rem;
+                    font-weight: 700;
+                    padding: 2px 8px;
+                    border-radius: 6px;
+                    background: var(--sp-surface-2, #18233C);
+                    border: 1px solid var(--sp-border, #283654);
+                    color: var(--sp-text-secondary, #CBD5E1);
+                }
+                .sj-dealer-puck {
+                    width: 22px;
+                    height: 22px;
+                    border-radius: 50%;
+                    background: #38BDF8;
+                    color: #0B1220;
+                    font-size: 0.72rem;
+                    font-weight: 800;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+                }
+                .sj-hand-name {
+                    margin-top: 10px;
+                    font-size: 0.78rem;
+                    font-weight: 600;
+                    color: var(--sp-accent-cyan, #00D4FF);
+                    min-height: 20px;
+                }
+                .sj-actions {
+                    display: grid;
+                    grid-template-columns: 1fr;
+                    gap: 10px;
+                    margin-bottom: 14px;
+                }
+                @media (min-width: 520px) {
+                    .sj-actions {
+                        grid-template-columns: repeat(3, 1fr);
+                    }
+                }
+                .sj-choice-btn {
+                    min-height: 48px;
+                    padding: 12px 14px;
+                    border-radius: 12px;
+                    border: 1px solid var(--sp-border, #283654);
+                    background: var(--sp-surface-1, #111A2E);
+                    color: var(--sp-text-primary, #F1F5F9);
+                    font-size: 0.9rem;
+                    font-weight: 700;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 8px;
+                    transition: all 0.15s ease;
+                }
+                .sj-choice-btn:hover:not(:disabled) {
+                    border-color: var(--sp-accent-cyan, #00D4FF);
+                    background: var(--sp-surface-2, #18233C);
+                    transform: translateY(-1px);
+                }
+                .sj-choice-btn:disabled {
+                    cursor: default;
+                }
+                .sj-choice-btn.correct {
+                    background: rgba(74, 222, 128, 0.16);
+                    border-color: #4ADE80;
+                    color: #4ADE80;
+                }
+                .sj-choice-btn.wrong {
+                    background: rgba(248, 113, 113, 0.16);
+                    border-color: #F87171;
+                    color: #F87171;
+                }
+                .sj-feedback {
+                    background: var(--sp-surface-1, #111A2E);
+                    border: 1px solid var(--sp-border, #283654);
+                    border-radius: 14px;
+                    padding: 14px;
+                }
+                .sj-feedback.ok {
+                    border-color: rgba(74, 222, 128, 0.5);
+                }
+                .sj-feedback.bad {
+                    border-color: rgba(248, 113, 113, 0.5);
+                }
+                .sj-feedback-head {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    font-size: 0.95rem;
+                    font-weight: 700;
+                    margin-bottom: 8px;
+                }
+                .sj-feedback-body {
+                    margin: 0;
+                    font-size: 0.86rem;
+                    line-height: 1.55;
+                    color: var(--sp-text-secondary, #CBD5E1);
+                }
+                .sj-oddchip-box {
+                    margin-top: 12px;
+                    padding: 12px;
+                    border-radius: 12px;
+                    background: rgba(56, 189, 248, 0.08);
+                    border: 1px solid rgba(56, 189, 248, 0.35);
+                }
+                .sj-oddchip-title {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                    font-size: 0.84rem;
+                    font-weight: 700;
+                    color: #38BDF8;
+                    margin: 0 0 8px;
+                }
+                .sj-oddchip-btns {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    gap: 8px;
+                    margin-top: 8px;
+                }
+                .sj-footer-row {
+                    display: flex;
+                    justify-content: flex-end;
+                    margin-top: 14px;
+                }
+                .sj-next-btn {
+                    min-height: 46px;
+                    padding: 10px 18px;
+                    border-radius: 12px;
+                    border: none;
+                    background: linear-gradient(135deg, #00D4FF 0%, #0EA5E9 100%);
+                    color: #07101D;
+                    font-size: 0.9rem;
+                    font-weight: 800;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .sj-next-btn:hover {
+                    filter: brightness(1.08);
+                }
+            ` }} />
+
+            <div className="sj-header">
+                <div className="sj-title-group">
+                    <div className="sj-icon-badge" aria-hidden="true">
+                        <Scale size={20} />
+                    </div>
+                    <div>
+                        <h3 className="sj-title">Showdown Judge Arena</h3>
+                        <p className="sj-subtitle">
+                            Read The Best 5-Card Texas Hold&apos;Em Hand And Call The Winner.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="sj-stats-bar">
+                    <span className="sj-stat-pill">
+                        <Trophy size={14} color="#38BDF8" />
+                        {score}/{answered} ({accuracy}%)
+                    </span>
+                    <span className="sj-stat-pill">
+                        <Flame size={14} color="#60A5FA" />
+                        Streak {streak}
+                    </span>
+                    <button
+                        type="button"
+                        className="sj-icon-btn"
+                        onClick={() => setLocalSound((s) => !s)}
+                        aria-label={localSound ? 'Mute sound effects' : 'Enable sound effects'}
+                        title={localSound ? 'Sound On' : 'Sound Off'}
+                    >
+                        {localSound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+                    </button>
+                    <button
+                        type="button"
+                        className="sj-icon-btn"
+                        onClick={handleReset}
+                        aria-label="Reset session"
+                        title="Reset session"
+                    >
+                        <RotateCcw size={18} />
+                    </button>
+                </div>
+            </div>
+
+            <div className="sj-filters" role="group" aria-label="Puzzle category filter">
+                {FILTER_OPTIONS.map((opt) => (
+                    <button
+                        key={opt.id}
+                        type="button"
+                        className="sj-filter-btn"
+                        aria-pressed={filter === opt.id}
+                        onClick={() => handleFilterChange(opt.id)}
+                    >
+                        {opt.label}
+                    </button>
+                ))}
+            </div>
+
+            <div className="sj-progress-wrap">
+                <div className="sj-progress-meta">
+                    <span>
+                        Hand {(index % filteredPuzzles.length) + 1} Of {filteredPuzzles.length}
+                    </span>
+                    <span>
+                        Round Goal: {Math.min(answered, ROUND_TARGET)}/{countLabel(ROUND_TARGET, 'Hand')}
+                        {bestStreak > 1 ? ` · Best streak: ${bestStreak}` : ''}
+                    </span>
+                </div>
+                <div className="sj-progress-track">
+                    <div
+                        className="sj-progress-fill"
+                        style={{ width: `${Math.min(100, (answered / ROUND_TARGET) * 100)}%` }}
+                    />
+                </div>
+            </div>
+
+            {roundCompleteBanner && (
+                <div className="sj-complete-banner" role="status">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <Award size={18} />
+                        5-Hand Showdown Round Complete! Keep Judging All {countLabel(PUZZLES.length, 'Hand')} To Sharpen Your Eye.
+                    </span>
+                </div>
+            )}
+
+            <div className="sj-felt">
+                <div className="sj-felt-top">
+                    <span className="sj-tag">
+                        <Layers size={13} />
+                        {isRevealed ? puzzle.tag : 'Evaluate Best 5-Card Hand'}
+                    </span>
+                    <span className="sj-pot-badge">Pot: ${puzzle.pot}</span>
+                </div>
+
+                <div className="sj-board-section">
+                    <div className="sj-section-label">Community Board (5 Cards)</div>
+                    <div className="sj-cards-row">
+                        {puzzle.board.map((code) => {
+                            const { rank, suit } = parseCardCode(code);
+                            return (
+                                <Card
+                                    key={code}
+                                    rank={rank}
+                                    suit={suit}
+                                    size="small"
+                                    animate="none"
+                                    highlighted={isCardHighlighted(code, 'board')}
+                                    dimmed={isCardDimmed(code, 'board')}
+                                />
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <div className="sj-players-grid">
+                    {(['A', 'B']).map((key) => {
+                        const player = key === 'A' ? puzzle.playerA : puzzle.playerB;
+                        const isBtn = puzzle.buttonPlayer === key;
+                        const isWin = isRevealed && puzzle.winner === key;
+                        const isSplit = isRevealed && puzzle.winner === 'SPLIT';
+
+                        return (
+                            <div
+                                key={key}
+                                className={`sj-player-box ${isWin ? 'is-winner' : ''} ${isSplit ? 'is-split' : ''}`}
+                            >
+                                <div className="sj-player-head">
+                                    <span className="sj-player-name">{player.label}</span>
+                                    <div className="sj-seat-pills">
+                                        <span className="sj-seat-chip">{player.seat}</span>
+                                        {isBtn && (
+                                            <span
+                                                className="sj-dealer-puck"
+                                                title="Dealer Button"
+                                                aria-label="Dealer Button"
+                                            >
+                                                D
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="sj-cards-row">
+                                    {player.cards.map((code) => {
+                                        const { rank, suit } = parseCardCode(code);
+                                        return (
+                                            <Card
+                                                key={code}
+                                                rank={rank}
+                                                suit={suit}
+                                                size="medium"
+                                                animate="none"
+                                                highlighted={isCardHighlighted(code, key)}
+                                                dimmed={isCardDimmed(code, key)}
+                                            />
+                                        );
+                                    })}
+                                </div>
+
+                                <div className="sj-hand-name">
+                                    {isRevealed ? player.handName : 'Compare with the 5 board cards'}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+
+            <div className="sj-actions" role="group" aria-label="Choose showdown winner">
+                {[
+                    { id: 'A', label: 'Player A Wins' },
+                    { id: 'SPLIT', label: 'Split Pot' },
+                    { id: 'B', label: 'Player B Wins' },
+                ].map((opt) => {
+                    let statusClass = '';
+                    if (isRevealed) {
+                        if (opt.id === puzzle.winner) statusClass = 'correct';
+                        else if (opt.id === choice) statusClass = 'wrong';
+                    }
+                    return (
+                        <button
+                            key={opt.id}
+                            type="button"
+                            className={`sj-choice-btn ${statusClass}`}
+                            disabled={isRevealed}
+                            onClick={() => handleSelectWinner(opt.id)}
+                        >
+                            {isRevealed && opt.id === puzzle.winner && <CheckCircle2 size={17} />}
+                            {isRevealed && opt.id === choice && opt.id !== puzzle.winner && (
+                                <XCircle size={17} />
+                            )}
+                            {opt.label}
+                        </button>
+                    );
+                })}
+            </div>
+
+            {isRevealed && (
+                <div className={`sj-feedback ${isCorrectAnswer ? 'ok' : 'bad'}`} role="status">
+                    <div
+                        className="sj-feedback-head"
+                        style={{ color: isCorrectAnswer ? '#4ADE80' : '#F87171' }}
+                    >
+                        {isCorrectAnswer ? <CheckCircle2 size={19} /> : <XCircle size={19} />}
+                        <span>
+                            {isCorrectAnswer
+                                ? 'Correct Ruling!'
+                                : `Official Ruling: ${
+                                      puzzle.winner === 'SPLIT'
+                                          ? 'Split Pot (Chop)'
+                                          : `Player ${puzzle.winner} Wins`
+                                  }`}
+                        </span>
+                    </div>
+                    <p className="sj-feedback-body">{puzzle.explanation}</p>
+
+                    {needsOddChipFollowUp && (
+                        <div className="sj-oddchip-box">
+                            <p className="sj-oddchip-title">
+                                <Sparkles size={15} />
+                                Odd-Chip Bonus! The Pot Is ${puzzle.pot} - Who Gets The Extra $1 Chip?
+                            </p>
+                            <p className="sj-feedback-body" style={{ fontSize: '0.8rem' }}>
+                                Rule: First Active Seat Clockwise (To The Left) Of The Dealer Button (D).
+                            </p>
+                            <div className="sj-oddchip-btns">
+                                {(['A', 'B']).map((key) => {
+                                    const p = key === 'A' ? puzzle.playerA : puzzle.playerB;
+                                    const chosen = oddChipChoice === key;
+                                    const correct = key === puzzle.oddChipWinner;
+                                    let cls = '';
+                                    if (oddChipChoice !== null) {
+                                        if (correct) cls = 'correct';
+                                        else if (chosen) cls = 'wrong';
+                                    }
+                                    return (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            className={`sj-choice-btn ${cls}`}
+                                            disabled={oddChipChoice !== null}
+                                            onClick={() => handleOddChipSelect(key)}
+                                        >
+                                            {p.label} ({p.seat})
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            {oddChipChoice !== null && (
+                                <p
+                                    className="sj-feedback-body"
+                                    style={{
+                                        marginTop: 10,
+                                        color: oddChipChoice === puzzle.oddChipWinner ? '#4ADE80' : '#38BDF8',
+                                    }}
+                                >
+                                    <Info size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                                    {puzzle.oddChipExplanation}
+                                </p>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="sj-footer-row">
+                        <button type="button" className="sj-next-btn" onClick={handleNext}>
+                            Next Showdown
+                            <ChevronRight size={18} />
+                        </button>
+                    </div>
+                </div>
+            )}
+        </section>
+    );
+}
+
+export default ShowdownJudgeLab;

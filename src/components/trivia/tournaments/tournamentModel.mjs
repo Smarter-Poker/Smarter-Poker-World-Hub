@@ -115,6 +115,7 @@ const ERROR_COPY = Object.freeze({
     session_closed: 'This Round Session Is Closed.',
     session_expired: 'This Round Session Has Expired.',
     tournaments_temporarily_unavailable: 'Nightly Tournaments Are Not Available Yet.',
+    first_nightly_free_not_eligible: 'Your Free First Nightly Was Already Used. Refresh To See Your Entry Price.',
     rate_limited: 'Too Many Requests Reached The Tournament Desk. Try Again Shortly.',
     offline: 'Your Device Is Offline. Reconnect To Resume From The Server.',
     internal_error: 'The Tournament Desk Could Not Complete That Request.',
@@ -302,7 +303,11 @@ export function registrationAction(tournament, myRun, nowMs) {
     if (['entered', 'play', 'playing', 'waiting', 'advance', 'countdown', 'settling', 'champion', 'eliminated', 'paid', 'refunded'].includes(state)) {
         return null;
     }
-    if (state === 'open') return { kind: 'enter', label: `Enter For ${exactDiamonds(tournament.entryFee)} Diamonds` };
+    if (state === 'open') {
+        return tournament?.viewer?.firstNightlyFree === true
+            ? { kind: 'enter', free: true, label: 'Enter Free: Your First Nightly Is Free' }
+            : { kind: 'enter', label: `Enter For ${exactDiamonds(tournament.entryFee)} Diamonds` };
+    }
     if (state === 'full') return { kind: 'none', label: 'Human Field Full' };
     if (state === 'not-open') return { kind: 'none', label: 'Registration Not Open' };
     return { kind: 'none', label: 'Registration Closed' };
@@ -797,4 +802,50 @@ export function formatTournamentHorseCount(tournament) {
         return `${exactDiamonds(entered)} / ${exactDiamonds(target)}`;
     }
     return exactDiamonds(entered);
+}
+
+/**
+ * Prize pool rows for the Event Ledger. The server owns both numbers
+ * (trivia_tournament_instance_dto): projectedPrizePool is the field the engine
+ * fills at registration close (every seat up to capacity while Smarter Horses
+ * are on) times the entry less rake; estimatedPrizePool is the money actually
+ * held now. Before the field locks the projection leads, labelled as such, and
+ * the real amount is shown beside it once anyone has entered. After the field
+ * locks only the real pool is shown. Nothing here is computed from the format.
+ */
+export function prizePoolRows(tournament) {
+    if (!tournament) return [];
+    const estimated = Number(tournament.estimatedPrizePool);
+    const projected = Number(tournament.projectedPrizePool);
+    const hasEstimate = Number.isFinite(estimated);
+    const hasProjection = Number.isFinite(projected) && projected > 0;
+    if (tournament.prizePoolBasis === 'projected' && hasProjection) {
+        const rows = [{ key: 'projected', label: 'Projected Prize Pool', value: `${exactDiamonds(projected)} Diamonds`, ink: 'blue' }];
+        if (hasEstimate && estimated > 0) {
+            rows.push({ key: 'so-far', label: 'Prize Pool So Far', value: `${exactDiamonds(estimated)} Diamonds` });
+        }
+        return rows;
+    }
+    const label = tournament.prizePoolBasis === 'actual' ? 'Prize Pool' : 'Estimated Prize Pool';
+    return [{ key: 'actual', label, value: `${exactDiamonds(hasEstimate ? estimated : 0)} Diamonds`, ink: 'blue' }];
+}
+
+/** Daily results call to action for tonight's Nightly (null when nothing is open). */
+export function nightlyInviteFromSchedule(schedule, nowMs = Date.now()) {
+    const list = Array.isArray(schedule?.instances) ? schedule.instances : [];
+    const next = list
+        .filter(item => item && item.scheduleKind === 'public_nightly'
+            && ['scheduled', 'registration'].includes(item.state)
+            && Date.parse(item.registrationClosesAt || '') > nowMs)
+        .sort((a, b) => Date.parse(a.startsAt || '') - Date.parse(b.startsAt || ''))[0];
+    if (!next) return null;
+    const projected = Number(next.projectedPrizePool);
+    return {
+        tournamentId: next.tournamentId,
+        href: `/hub/trivia/tournaments?tournamentId=${encodeURIComponent(next.tournamentId)}`,
+        entered: next.viewer?.entered === true,
+        firstNightlyFree: next.viewer?.firstNightlyFree === true,
+        projectedLine: Number.isFinite(projected) && projected > 0
+            ? `Projected Prize Pool ${exactDiamonds(projected)} Diamonds` : null,
+    };
 }

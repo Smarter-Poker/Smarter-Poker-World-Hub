@@ -81,6 +81,7 @@ import TrainingLobbyHeader from '../../src/components/training/lobby/TrainingLob
 import TrainingLobbyControls from '../../src/components/training/lobby/TrainingLobbyControls';
 import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
 import TrainingLobbyResults from '../../src/components/training/lobby/TrainingLobbyResults';
+import AcademyHubBanner from '../../src/components/training/academy/AcademyHubBanner';
 const TrainingFiltersSheet = dynamic(
   () => import('../../src/components/training/lobby/TrainingFiltersSheet'),
   { ssr: false }
@@ -609,6 +610,8 @@ export default function TrainingPage() {
               fiveMinuteLeakFix={fiveMinuteLeakFix}
               onPlayGame={playGame}
             />
+
+            <AcademyHubBanner authUser={authUser} />
 
             <section id="training-library" className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="lib-h" data-tutorial="library">
               <TrainingLobbyControls

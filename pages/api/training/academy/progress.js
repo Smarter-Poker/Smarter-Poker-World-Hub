@@ -1,0 +1,238 @@
+/**
+ * GET / PATCH /api/training/academy/progress
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Authoritative reader & preference updater for the Zero-to-Hero Poker Academy.
+ * - GET: Lazily initializes academy_enrollments if absent, reads lesson progress,
+ *   best server-graded assessment scores, Mistake Vault due count, milestones,
+ *   5-Pillar Readiness scores, and next recommended lesson.
+ * - PATCH: Updates goal_track ('live_cash'|'home_game'|'online_cash'|'mtt').
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
+import { createClient } from '../../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { withTiming } from '../../../../src/utils/trainingApiUtils';
+import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import {
+  ACADEMY_PHASES,
+  ACADEMY_PROVENANCE,
+  ALL_LESSONS,
+  CAPSTONE_EXAM,
+  GOAL_TRACKS,
+} from '../../../../src/content/academy/curriculum';
+import {
+  computeFivePillarReadiness,
+  computeNextRecommendedLesson,
+} from '../../../../src/lib/academy/academyEngine.server';
+
+let _supabase = null;
+function getSupabase() {
+  if (!_supabase) {
+    _supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
+  }
+  return _supabase;
+}
+
+const VALID_TRACKS = new Set(GOAL_TRACKS.map((t) => t.id));
+
+function isTableMissing(err) {
+  const msg = String(err?.message || '');
+  return err?.code === '42P01' || /academy_enrollments|does not exist/i.test(msg);
+}
+
+export async function loadAcademyProgressSnapshot(supabase, userId) {
+  let { data: enrollment, error: enrollErr } = await supabase
+    .from('academy_enrollments')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (enrollErr) throw enrollErr;
+
+  if (!enrollment) {
+    const { data: inserted, error: insertErr } = await supabase
+      .from('academy_enrollments')
+      .upsert(
+        {
+          user_id: userId,
+          current_phase: 1,
+          current_day: 1,
+          highest_unlocked_phase: 1,
+          goal_track: 'live_cash',
+          streak_shields: 1,
+        },
+        { onConflict: 'user_id' }
+      )
+      .select('*')
+      .maybeSingle();
+    if (insertErr) throw insertErr;
+    enrollment = inserted;
+  }
+
+  const [lessonsRes, attemptsRes, milestonesRes, dueReviewRes] = await Promise.all([
+    supabase
+      .from('academy_lesson_progress')
+      .select('phase_id, course_id, lesson_id, status, lab_completed, completed_at')
+      .eq('user_id', userId),
+    supabase
+      .from('academy_assessment_attempts')
+      .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
+      .eq('user_id', userId)
+      .order('graded_at', { ascending: false })
+      .limit(200),
+    supabase
+      .from('academy_milestones')
+      .select('milestone_key, badge_slug, diamonds_awarded, awarded_at')
+      .eq('user_id', userId)
+      .order('awarded_at', { ascending: true }),
+    supabase
+      .from('academy_review_queue')
+      .select('id, question_id, concept_tag, review_lesson_id, leitner_box, next_review_at')
+      .eq('user_id', userId)
+      .is('mastered_at', null)
+      .lte('next_review_at', new Date().toISOString())
+      .order('next_review_at', { ascending: true })
+      .limit(25),
+  ]);
+
+  if (lessonsRes.error) throw lessonsRes.error;
+  if (attemptsRes.error) throw attemptsRes.error;
+  if (milestonesRes.error) throw milestonesRes.error;
+  if (dueReviewRes.error) throw dueReviewRes.error;
+
+  const lessonRows = lessonsRes.data || [];
+  const completedLessonIds = new Set(
+    lessonRows.filter((r) => r.status === 'completed').map((r) => r.lesson_id)
+  );
+  const completedLabCourseIds = new Set(
+    lessonRows.filter((r) => r.lab_completed).map((r) => r.course_id)
+  );
+
+  const bestScoresByTarget = {};
+  for (const row of attemptsRes.data || []) {
+    const prev = bestScoresByTarget[row.target_id];
+    if (!prev || row.score_pct > prev.scorePct || (row.passed && !prev.passed)) {
+      bestScoresByTarget[row.target_id] = {
+        assessmentType: row.assessment_type,
+        targetId: row.target_id,
+        scorePct: row.score_pct,
+        correctCount: row.correct_count,
+        totalCount: row.total_count,
+        passed: Boolean(row.passed),
+        gradedAt: row.graded_at,
+      };
+    }
+  }
+
+  const pillars = computeFivePillarReadiness({ completedLessonIds, bestScoresByTarget });
+  const nextLesson = computeNextRecommendedLesson({
+    completedLessonIds,
+    highestUnlockedPhase: enrollment.highest_unlocked_phase || 1,
+  });
+
+  const totalLessons = ALL_LESSONS.length;
+  const completedCount = completedLessonIds.size;
+  const overallPct = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
+
+  return {
+    authority: ACADEMY_PROVENANCE.authority,
+    enrollment: {
+      currentPhase: enrollment.current_phase,
+      currentDay: enrollment.current_day,
+      highestUnlockedPhase: enrollment.highest_unlocked_phase,
+      goalTrack: enrollment.goal_track,
+      placementCompleted: Boolean(enrollment.placement_completed),
+      placementScorePct: enrollment.placement_score_pct,
+      streakDays: enrollment.streak_days,
+      bestStreakDays: enrollment.best_streak_days,
+      streakShields: enrollment.streak_shields,
+      lastActivityDate: enrollment.last_activity_date,
+      startedAt: enrollment.started_at,
+      graduatedAt: enrollment.graduated_at,
+      certificateCode: enrollment.certificate_code,
+    },
+    summary: {
+      completedLessonsCount: completedCount,
+      totalLessonsCount: totalLessons,
+      overallCompletionPct: overallPct,
+      phasesUnlocked: enrollment.highest_unlocked_phase,
+      totalPhases: ACADEMY_PHASES.length,
+      capstonePassed: Boolean(bestScoresByTarget[CAPSTONE_EXAM.id]?.passed),
+      dueWarmupCount: (dueReviewRes.data || []).length,
+    },
+    completedLessonIds: [...completedLessonIds],
+    completedLabCourseIds: [...completedLabCourseIds],
+    bestScoresByTarget,
+    pillars,
+    milestones: milestonesRes.data || [],
+    dueReviews: dueReviewRes.data || [],
+    nextLesson,
+  };
+}
+
+export default async function handler(req, res) {
+  try {
+    withTiming(res);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
+
+    if (req.method !== 'GET' && req.method !== 'PATCH') {
+      res.setHeader('Allow', 'GET, PATCH');
+      return res.status(405).json({ success: false, error: 'Method not allowed' });
+    }
+
+    if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
+
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+    if (!token) {
+      return res.status(401).json({ success: false, error: 'Authentication required' });
+    }
+
+    const supabase = getSupabase();
+    const { user, error: authError } = await getServerUserWithFallback(req, supabase);
+    if (authError || !user?.id) {
+      return res.status(401).json({ success: false, error: 'Invalid token' });
+    }
+
+    if (req.method === 'PATCH') {
+      const { goalTrack } = req.body || {};
+      if (!VALID_TRACKS.has(goalTrack)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Valid goalTrack required (live_cash, home_game, online_cash, mtt)',
+        });
+      }
+      const { error: upsertErr } = await supabase
+        .from('academy_enrollments')
+        .upsert(
+          {
+            user_id: user.id,
+            goal_track: goalTrack,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
+      if (upsertErr) throw upsertErr;
+    }
+
+    const snapshot = await loadAcademyProgressSnapshot(supabase, user.id);
+    return res.status(200).json({ success: true, ...snapshot });
+  } catch (error) {
+    if (isTableMissing(error)) {
+      return res.status(503).json({
+        success: false,
+        code: 'ACADEMY_MIGRATION_PENDING',
+        error: 'Academy progress storage is initializing. Please try again shortly.',
+      });
+    }
+    try {
+      reportApiError(error, req);
+    } catch (_) {}
+    console.warn('[AcademyProgress] Error:', error?.message || error);
+    return res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+}
