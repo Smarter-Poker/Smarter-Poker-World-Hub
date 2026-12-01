@@ -479,6 +479,27 @@ def normalize_time(raw: str) -> str:
     return t
 
 
+_CANONICAL_TIME_RE = re.compile(
+    r"^\s*(1[0-2]|0?[1-9])(?::([0-5][0-9]))?\s*([AaPp])\.?\s*[Mm]\.?\s*$")
+
+
+def canonical_start_time(raw):
+    """One spelling of a clock time: H:MMAM / H:MMPM (2026-12-01).
+
+    start_time is part of the upsert key, so "4PM", "4:00PM" and "6:00 PM"
+    from two sources were two rows for one event. Mirrors the database's
+    public.pnm_canonical_start_time, which the table's BEFORE trigger applies
+    to every write; this copy makes a batch collapse its own duplicates.
+    Anything without a meridiem is returned as is (no guessing).
+    """
+    if raw is None:
+        return raw
+    m = _CANONICAL_TIME_RE.match(str(raw))
+    if not m:
+        return raw
+    return f"{int(m.group(1))}:{m.group(2) or '00'}{m.group(3).upper()}M"
+
+
 SCRAPED_TIME_FLOOR_MINUTES = 10 * 60
 VERIFIED_MORNING_FLOOR_MINUTES = 8 * 60
 POKERATLAS_SCHEDULE_URL_RE = re.compile(
@@ -3974,6 +3995,7 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
                 if row.get("event_date") in (None, ""):
                     # sentinel — a NULL here makes the unique key match nothing
                     row["event_date"] = "1970-01-01"
+                row["start_time"] = canonical_start_time(row.get("start_time"))
                 row["scrape_completeness_score"] = completeness_score(row)
                 all_recs.append(row)
 
