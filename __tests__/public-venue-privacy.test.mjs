@@ -30,7 +30,7 @@ test('an unverified self-registration hides street address, ZIP, phone and coord
 });
 
 test('the checked-in public venue files carry no operator PII and no unverified self-registration contact data', () => {
-  for (const f of ['public/data/all-venues.json', 'data/all-venues.json', 'public/data/poker-venue-directory-snapshot.json', 'data/poker-venue-directory-snapshot.json']) {
+  for (const f of ['public/data/poker-venue-directory-snapshot.json', 'data/poker-venue-directory-snapshot.json']) {
     const rows = JSON.parse(read(f)).venues;
     for (const r of rows) {
       for (const k of ['email', 'claimed_by', 'primary_contact_id']) assert.equal(r[k] == null, true, `${f} venue ${r.id} carries ${k}`);
@@ -51,5 +51,4 @@ test('every public venue boundary applies the redaction', () => {
   assert.match(dir, /return redactPublicVenue\(projected\);/);
   assert.match(dir, /data: page\.map\(redactPublicVenue\)/);
   assert.match(read('pages/hub/venues/[id].js'), /redactPublicVenue\(\{ \.\.\.out, source: row\.source, data_quality: row\.data_quality \}\)/);
-  assert.match(read('scripts/sync_supabase_to_json.js'), /venues: redactPublicVenues\(integrity\.venues\)/);
 });

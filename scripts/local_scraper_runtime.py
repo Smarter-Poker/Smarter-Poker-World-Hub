@@ -92,6 +92,19 @@ RUNTIME_LOG_BOUNDARY = b'[runtime] older output discarded at size bound\n'
 # so a later failure is a new incident instead of a repeat the inbox drops.
 HEALTHY_SECONDS = 15 * 60
 RESOLVE_RETRY_SECONDS = 5 * 60
+# A STOP FINISHES INSIDE THE RUNNER (2026-12-01, incident 4cdcc541). On a stop
+# the runner forwards the signal to the collector's own process group and
+# SIGKILLs that group after STOP_GRACE_SECONDS, so no collector outlives it.
+# That only holds while launchd lets the runner live that long: launchd's
+# default ExitTimeOut is 5 seconds, so a release restart SIGKILLed the runner
+# at 06:51:32 Chicago while its collector (a separate session) went on writing
+# for 96 more seconds; the replacement collector found the writer lock held,
+# exited 0, and raised LocalScraperRuntimeFailure daemon_exited_0. Every
+# LaunchAgent that runs this runner therefore sets ExitTimeOut to at least
+# LAUNCHD_EXIT_TIMEOUT_SECONDS, and test_local_scraper_runtime.py fails the
+# build when a maintained plist does not.
+STOP_GRACE_SECONDS = 10
+LAUNCHD_EXIT_TIMEOUT_SECONDS = 30
 
 
 class RuntimeFault(RuntimeError):
@@ -443,7 +456,7 @@ def install(repository, revision, root, state, inputs, python,
     return manifest
 
 
-def supervise(argv, cwd, env, grace_seconds=10, log_maintenance=None,
+def supervise(argv, cwd, env, grace_seconds=STOP_GRACE_SECONDS, log_maintenance=None,
               on_healthy=None, healthy_seconds=HEALTHY_SECONDS,
               retry_seconds=RESOLVE_RETRY_SECONDS):
     """Own one process group, including a stop arriving during child startup.

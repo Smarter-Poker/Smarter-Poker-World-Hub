@@ -293,13 +293,14 @@ export default function SmarterAccountUnlockGate({
       <div className={styles.unlockActions}>
         <a
           href={signupHref}
+          rel="nofollow"
           onClick={handleOpenQuickSheet}
           className={styles.ctaPrimary}
           data-testid={`unlock-gate-cta-${context}`}
         >
           <span>{resolvedCta}</span>
         </a>
-        <Link href={loginHref} className={styles.ctaSecondary}>
+        <Link href={loginHref} rel="nofollow" prefetch={false} className={styles.ctaSecondary}>
           <span>Sign In To Existing Account</span>
         </Link>
       </div>

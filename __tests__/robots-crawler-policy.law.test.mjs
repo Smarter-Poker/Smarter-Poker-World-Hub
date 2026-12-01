@@ -70,7 +70,7 @@ const TRAINING_CRAWLERS = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'meta-exter
 test('the wildcard group exists and keeps the private surfaces out', () => {
   const star = groups.get('*');
   assert.ok(star, 'robots.txt has no `User-agent: *` group');
-  assert.deepEqual(star.allow, ['/']);
+  assert.deepEqual(star.allow, ['/', '/api/og/']);
   for (const p of ['/api/', '/admin/', '/auth/']) {
     assert.ok(star.disallow.includes(p), `\`*\` must disallow ${p}`);
   }
@@ -80,7 +80,7 @@ test('every named crawler group carries exactly the wildcard Disallow list', () 
   const star = groups.get('*');
   for (const [agent, rules] of groups) {
     if (agent === '*') continue;
-    assert.deepEqual(rules.allow, ['/'], `${agent} must Allow: /`);
+    assert.deepEqual(rules.allow, ['/', '/api/og/'], `${agent} must Allow: / and /api/og/`);
     assert.deepEqual(
       rules.disallow,
       star.disallow,

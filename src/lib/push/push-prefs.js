@@ -63,8 +63,13 @@ export const PUSH_TYPES = [
     { key: 'table_invite', group: 'Poker and Clubs', label: 'Table Invites', desc: 'You are invited to a table' },
     { key: 'seat_open', group: 'Poker and Clubs', label: 'Seat Available', desc: 'A seat opens on a waitlist you joined' },
     { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for begins' },
+    // Nightly Trivia invites (registered 2026-12-01): the noon invite and the
+    // 30-minute call, sent only to players who have not entered tonight. Its own
+    // default-on toggle so muting invites never mutes the start reminders of an
+    // event a player DID enter (those stay on tournament_starting).
+    { key: 'nightly_invites', group: 'Poker and Clubs', label: 'Nightly Invites', desc: 'Tonight\'s Nightly Trivia invite at noon and 30 minutes before it starts' },
     { key: 'late_reg_closing', group: 'Poker and Clubs', label: 'Late Reg Closing', desc: 'Last call to register' },
-    { key: 'venue_alert', group: 'Poker and Clubs', label: 'Venue Alerts', desc: 'Games running near you' },
+    { key: 'venue_alert', group: 'Poker and Clubs', label: 'Venue Alerts', desc: 'Games near you and rooms you follow' },
     // Personal Assistant (registered 2026-11-25). Both are explicit keys so the
     // push gate can name them: an unregistered type resolves to null, which
     // means "unknown, allow it", and the toggle would silently do nothing.
@@ -145,6 +150,10 @@ const EVENT_ALIASES = {
     late_reg: 'late_reg_closing',
     game_threshold: 'venue_alert',
     geofence_alert: 'venue_alert',
+    // Poker Near Me follow alerts (20261201152725_pnm_follow_alerts.sql): a
+    // followed room posted a schedule or added a big tournament, or a followed
+    // series posted events. Same switch as every other venue alert.
+    pnm_follow_update: 'venue_alert',
 
     // THE ONE THAT WAS MISSING (added 2026-08-28).
     //
@@ -294,6 +303,16 @@ const EVENT_ALIASES = {
     // player has five minutes before the server records a no-show, so this is
     // as time-critical as the pre-start reminder and maps to the same key.
     trivia_round_open: 'tournament_starting',
+
+    // ── TRIVIA NIGHTLY INVITE (added 2026-12-01) ────────────────────────────
+    //
+    // Emitted by trivia_dispatch_nightly_invites_v1 at noon and 7:30 PM CT to
+    // recent Trivia players who have not entered tonight. A marketing invite,
+    // not a time-critical warning: it maps to its own `nightly_invites` key,
+    // which is not urgent, so quiet hours and the daily cap apply. The
+    // dispatcher also skips anyone whose push_type_prefs.nightly_invites is
+    // false before it enqueues.
+    trivia_nightly_invite: 'nightly_invites',
 };
 
 // Test pushes are never gated by per-type preferences -- if a user clicks

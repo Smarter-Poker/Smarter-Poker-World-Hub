@@ -178,6 +178,10 @@ _pnm_directory_health_state = {
     'consec_fail': 0,
     'alert_sent': False,
     'latencies_ms': deque(maxlen=96),
+    # Venue IDs that differed between live and snapshot at the previous
+    # completed comparison. A drift failure only continues a failure streak
+    # when the budget is still exceeded by IDs that were ALREADY drifted then.
+    'drift_ids': frozenset(),
 }
 _CONFIG_WARNINGS = []
 
@@ -1263,6 +1267,62 @@ def _trivia_nightly_reminder_dispatch(now_utc=None):
         return payload
     except Exception as exc:
         log.warning(f'[trivia-nightly-reminders] non-fatal dispatch error ({type(exc).__name__}): {exc}')
+        return None
+
+
+# ─── Nightly acquisition invites (2026-12-01, owner-authorized product feature) ─
+# Two invites a night for the 8:00 PM CT Nightly Trivia, written by
+# trivia_dispatch_nightly_invites_v1 to the same push_outbox route as the
+# 3-minute reminder: noon (12:00-12:29 CT) and 30 minutes before (19:30-19:44 CT).
+# The database owns the window, the recipients and exactly-once delivery
+# (unique index push_outbox_trivia_nightly_invite_once); this only calls it on
+# the existing every-minute nightly tick inside those windows. Non-fatal: it
+# never blocks or interferes with tournament lifecycle advancement.
+TRIVIA_NIGHTLY_INVITE_WINDOWS_CT = ((12, 0, 29), (19, 30, 44))
+
+
+def is_trivia_nightly_invite_window(now_utc=None):
+    """Return True during the noon or 7:30 PM America/Chicago invite windows."""
+    local_dt = _chicago_local_now(now_utc)
+    return any(
+        local_dt.hour == hour and first <= local_dt.minute <= last
+        for hour, first, last in TRIVIA_NIGHTLY_INVITE_WINDOWS_CT
+    )
+
+
+def _trivia_nightly_invite_dispatch(now_utc=None):
+    """Invoke idempotent trivia_dispatch_nightly_invites_v1 inside the invite windows."""
+    if not is_trivia_nightly_invite_window(now_utc):
+        return None
+    sb_url = os.environ.get('NEXT_PUBLIC_SUPABASE_URL', '').rstrip('/')
+    sb_key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+    if not sb_url or not sb_key:
+        log.warning('[trivia-nightly-invites] skipped: Supabase config unavailable')
+        return None
+    headers = {
+        'apikey': sb_key,
+        'Authorization': f'Bearer {sb_key}',
+        'Content-Type': 'application/json',
+    }
+    try:
+        resp = requests.post(
+            f'{sb_url}/rest/v1/rpc/trivia_dispatch_nightly_invites_v1',
+            headers=headers,
+            json={},
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            log.warning('[trivia-nightly-invites] RPC returned HTTP %s', resp.status_code)
+            return None
+        payload = resp.json() if hasattr(resp, 'json') else {}
+        log.info(
+            '[trivia-nightly-invites] kind=%s enqueued=%s candidates=%s already_sent=%s tournament_id=%s skipped_reason=%s',
+            (payload or {}).get('kind'), (payload or {}).get('enqueued'), (payload or {}).get('candidates'),
+            (payload or {}).get('already_sent'), (payload or {}).get('tournament_id'), (payload or {}).get('skipped_reason'),
+        )
+        return payload
+    except Exception as exc:
+        log.warning(f'[trivia-nightly-invites] non-fatal dispatch error ({type(exc).__name__}): {exc}')
         return None
 
 
@@ -2599,6 +2659,7 @@ def _pnm_directory_health_job():
     warnings = []
     snapshot_url = f'{BASE_URL}/data/poker-venue-directory-snapshot.json'
     started = time.monotonic()
+    drift_failure_is_new = False
 
     try:
         live_rows, candidate_count, data_revision = _fetch_complete_pnm_directory()
@@ -2629,12 +2690,30 @@ def _pnm_directory_health_job():
         if not manifest_material_hash or snapshot_material_hash != manifest_material_hash:
             failures.append('snapshot material hash does not match its manifest')
         material_changed = live_material_hash != snapshot_material_hash
-        drift_count = len(live_ids.symmetric_difference(snapshot_ids))
+        drift_ids = frozenset(live_ids.symmetric_difference(snapshot_ids))
+        drift_count = len(drift_ids)
         denominator = max(len(live_ids), len(snapshot_ids), 1)
         drift_percent = round((drift_count / denominator) * 100, 2)
+        # The snapshot is generated from the live directory AFTER a listing
+        # migration is applied, then ships with the next Vercel deploy, so
+        # every listing change opens a short release window of drift. Two
+        # back-to-back listing releases each straddling one hourly sample are
+        # two separate conditions, not one that persisted (incident 997045a4,
+        # 2026-12-01: 64 ids at 12:35 UTC, a disjoint 17 at 13:35 UTC, both
+        # cleared by their own deploys). Only IDs still drifted from the
+        # previous sample prove the published snapshot stayed behind.
+        persistent_drift_count = len(drift_ids & state['drift_ids'])
+        persistent_drift_percent = round((persistent_drift_count / denominator) * 100, 2)
+        state['drift_ids'] = drift_ids
+        drift_persisted = (
+            persistent_drift_count > PNM_MAX_DRIFT_COUNT
+            or persistent_drift_percent > PNM_MAX_DRIFT_PERCENT
+        )
 
         if drift_count > PNM_MAX_DRIFT_COUNT or drift_percent > PNM_MAX_DRIFT_PERCENT:
             failures.append(f'live/snapshot ID drift {drift_count} ({drift_percent}%) exceeds budget')
+            if not drift_persisted:
+                drift_failure_is_new = True
         elif drift_count:
             warnings.append(f'live/snapshot ID drift is {drift_count} ({drift_percent}%)')
 
@@ -2669,6 +2748,7 @@ def _pnm_directory_health_job():
             'data_revision': data_revision[:120],
             'drift_count': drift_count,
             'drift_percent': drift_percent,
+            'persistent_drift_count': persistent_drift_count,
             'failures': failures,
             'latency_ms': latency_ms,
             'latency_p50_ms': _percentile(samples, 50),
@@ -2708,7 +2788,12 @@ def _pnm_directory_health_job():
         _alert_flush(state)
         return
 
-    state['consec_fail'] += 1
+    if drift_failure_is_new and len(failures) == 1:
+        # A drift that no earlier sample saw starts a new streak; any other
+        # failure in the same run keeps counting as before.
+        state['consec_fail'] = 1
+    else:
+        state['consec_fail'] += 1
     if state['consec_fail'] >= 2 and not state['alert_sent']:
         state['alert_sent'] = _alert(
             state,
@@ -2794,6 +2879,10 @@ def make_job(path):
                     _trivia_nightly_reminder_dispatch()
                 except Exception as exc:
                     log.warning(f'[trivia-nightly-reminders] non-fatal wrapper error: {type(exc).__name__}: {exc}')
+                try:
+                    _trivia_nightly_invite_dispatch()
+                except Exception as exc:
+                    log.warning(f'[trivia-nightly-invites] non-fatal wrapper error: {type(exc).__name__}: {exc}')
             fire_cron(path)   # fire_cron auto-routes to workers via _workers_dispatch
     elif path in SCRIPT_JOBS:
         extra_args = SCRIPT_JOBS[path]

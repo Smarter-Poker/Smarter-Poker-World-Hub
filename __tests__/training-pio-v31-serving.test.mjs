@@ -290,7 +290,7 @@ test('a catalog game serves only catalog solver rows; other games never serve th
   const catalogConfig = pioQueryService.getGameConfig('cash-025');
   assert.equal(catalogConfig.validatedPioCatalog, true);
   assert.deepEqual(filterCachedRowsForGame([v31Row, legacyRow], catalogConfig), [v31Row]);
-  const otherConfig = pioQueryService.getGameConfig('cash-004');
+  const otherConfig = pioQueryService.getGameConfig('cash-007');
   assert.equal(otherConfig.validatedPioCatalog, undefined);
   assert.deepEqual(filterCachedRowsForGame([v31Row], otherConfig), []);
 });
@@ -421,4 +421,144 @@ test('every difficulty serves and grades the same solver actions', async () => {
     const fold = gradeTrainingAnswer({ canonicalQuestion: question, selectedAnswer: 'fold', difficultyMode: mode });
     assert.equal(fold.grade.isCorrect, false, 'folding a hand the solver never folds is wrong');
   }
+});
+
+test('route: a catalog game still deals its solver spots for an nlh variant, a default hero seat and close-decision rounds', async () => {
+  const { createHash } = await import('node:crypto');
+  const { buildTrainingCacheRow } = await import('../src/lib/training/cacheTruthPersistence.mjs');
+  const { stablePolicyJson } = await import('../src/lib/training/solverPolicyContract.js');
+  const { createInMemorySupabase, invokeBatchPreload } = await import('../tests/helpers/trainingBatchPreloadHarness.mjs');
+  const turns = ['5s', '2c', '4d', '6c', '7d', '8s', '9c', '2d', '4c', '6d', '7s', '8c', '3c', '3d', '3s', '5c', '5d', '6s', '7c', '9d'];
+  const rows = [];
+  turns.forEach((turn, spot) => {
+    const row = turnFacingBetRow((source, node) => {
+      source.id = `b24c0a21-0010-5de9-b85e-${String(spot).padStart(12, '0')}`;
+      source.scenario_hash = `v31:${R8}:close${spot}:close${spot}.target:3a0ba3efc51735c9`;
+      node.node = `r:0:c:c:${turn}:b340`;
+      node.node_context.board = `3hTdTc${turn}`;
+      node.complete_public_state.board = `3hTdTc${turn}`;
+      node.complete_public_state.node = node.node;
+    });
+    // AcJd plays a close mix (50/40/10): the kind of hand a "close" round asks.
+    const built = buildPioV31Question(row, MIXED, { gameId: 'cash-025' });
+    const cacheRow = buildTrainingCacheRow({
+      question: enforceTrainingQuestionContract(built.question), questionId: built.question.id,
+      gameId: 'cash-025', questionKind: 'PIO', gameType: 'cash', level: 10,
+    });
+    rows.push({ ...cacheRow, quality_status: 'active', policy_checksum: createHash('sha256').update(stablePolicyJson(cacheRow.canonical_policy)).digest('hex') });
+  });
+  // The arena's default preset also names the button as hero seat; these
+  // spots are the under-the-gun player's, and the round is still all solver.
+  for (const query of [{ level: '10', variant: 'nlh' }, { level: '1', handSelection: 'close' }, { level: '10', variant: 'nlh', targetPositions: 'BTN' }]) {
+    const db = createInMemorySupabase({ tables: { training_question_cache: rows } });
+    const { response } = await invokeBatchPreload({
+      db,
+      authUserId: '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e',
+      query: { gameId: 'cash-025', count: '20', gameMode: 'full', handSelection: 'all', difficulty: 'standard', sessionId: `pio-v31-${JSON.stringify(query)}`, ...query },
+    });
+    assert.equal(response.statusCode, 200, `${JSON.stringify(query)}: ${JSON.stringify(response.body).slice(0, 300)}`);
+    assert.equal(response.body.questions.length, 20);
+    for (const question of response.body.questions) assert.match(String(question.id), /^pio31:cash-025:/, JSON.stringify(query));
+  }
+});
+
+// ── Spin and tournament chip-EV solves, and exact hand strength ───────────
+/** r7 spin: 3-handed, Button raised 2.25, small blind folded, Big Blind called; 20 BB behind. */
+function spinRow(mutate = () => {}) {
+  return flopFacingJamRow((row, node) => {
+    row.game_type = 'gto_v31_spin';
+    node.node_context.objective = 'chip_ev';
+    node.node_context.table_size = 3;
+    const state = node.complete_public_state;
+    state.utility.objective = 'chip_ev';
+    state.utility.utility_context = 'chip_ev';
+    state.table_size = 3;
+    state.root_behind_chips = [2000, 2000];
+    state.remaining_chips = [0, 2000];
+    state.pot_chips = 2500;
+    state.to_call_chips = 2000;
+    state.total_spent_chips = [2000, 0];
+    state.contributions_chips = [2000, 0];
+    state.public_history = [{ family: 'bet', street: 'flop', position: 'BB', target_chips: 2000, solver_player: 0 }];
+    node.action_specs = { c: { family: 'call', all_in: false }, f: { family: 'fold', all_in: false } };
+    mutate(row, node);
+  });
+}
+
+test('a spin chip-EV solve is a 3-handed question with no ante, and the felt draws none', async () => {
+  const built = buildPioV31Question(spinRow(), ['Kd', 'Tc'], { gameId: 'spins-010' });
+  assert.equal(built.ok, true, built.reason);
+  const question = enforceTrainingQuestionContract(built.question);
+  assert.equal(question.questionContract.valid, true, question.questionContract.issues.join('; '));
+  assert.match(question.question, /^3-Handed Spin, 22\.25 BB stacks, chip EV \(no ICM\), no ante\. Preflop: You raise to 2\.25 BB from the Button, everyone else folds, and the Big Blind calls\./);
+  assert.equal(question.scenario.tableSize, 3);
+  assert.equal(question.scenario.ante, 0);
+  assert.equal(question.scenario.format, 'spins');
+  assert.equal(trainingQuestionCampaignEligibility(question).eligible, true);
+  const { resolveTournamentAnte } = await import('../src/components/training/games/potMath.js');
+  assert.equal(resolveTournamentAnte({ isTournament: true, bbAnte: 1, scenario: question.scenario }), 0);
+  assert.equal(resolveTournamentAnte({ isTournament: true, scenario: {} }), 1, 'other tournament hands keep the ante');
+  const games = pioV31GamesForSpot(pioV31SpotMeta(spinRow()));
+  // A spin spot goes only to spin lessons.
+  assert.deepEqual(games.sort(), ['spins-005', 'spins-010']);
+});
+
+test('a tournament solve counted in tenth-of-a-big-blind chips is proved and sized the same way', () => {
+  const row = turnFacingBetRow((source, node) => {
+    source.game_type = 'gto_v31_tourney_ev';
+    source.scenario_hash = `v31:${R7}:t.x:t.x.target:abc`;
+    node.node_context.objective = 'chip_ev';
+    node.node_context.table_size = 6;
+    const state = node.complete_public_state;
+    state.utility.objective = 'chip_ev';
+    state.chips_per_bb = 10;
+    state.positions = ['BB', 'BTN'];
+    node.node_context.hero_position = 'BTN';
+    state.public_history = state.public_history.map((entry) => ({ ...entry, position: entry.position === 'UTG' ? 'BTN' : entry.position, target_chips: entry.target_chips / 10 }));
+    state.root_pot_chips = 55;
+    state.pot_chips = 89;
+    state.to_call_chips = 34;
+    state.root_behind_chips = [400, 400];
+    state.remaining_chips = [366, 400];
+    state.total_spent_chips = [34, 0];
+    state.contributions_chips = [34, 0];
+    node.action_specs = { c: { family: 'call', all_in: false }, f: { family: 'fold', all_in: false }, b102: { family: 'raise', all_in: false } };
+    for (const field of ['frequencies', 'action_evs_bb']) {
+      node[field].b102 = node[field].b1020;
+      delete node[field].b1020;
+    }
+  });
+  const built = buildPioV31Question(row, HERO, { gameId: 'mtt-025' });
+  assert.equal(built.ok, true, built.reason);
+  assert.match(built.question.question, /^6-Handed Tournament, 42\.5 BB stacks, chip EV \(no ICM\), no ante\. Preflop: You raise to 2\.5 BB from the Button/);
+  assert.deepEqual(built.question.options.map((option) => option.text), ['Call 3.4 BB', 'Fold', 'Raise To 10.2 BB']);
+  assert.equal(built.policy.key.blinds.bigBlind, 10);
+  assert.equal(validateSolverPolicyAnswer(built.policy).valid, true);
+});
+
+test("hand strength is exact showdown equity against the opponent's solved range", async () => {
+  const { handValue, pioV31HoldingEquity } = await import('../src/lib/training/pioV31Equity.mjs');
+  // All 2,598,960 five-card hands fall in the textbook category counts.
+  const counts = new Array(9).fill(0);
+  for (let a = 0; a < 52; a += 1) for (let b = a + 1; b < 52; b += 1) for (let c = b + 1; c < 52; c += 1) {
+    for (let d = c + 1; d < 52; d += 1) for (let e = d + 1; e < 52; e += 1) counts[Math.floor(handValue([a, b, c, d, e]) / 16 ** 5)] += 1;
+  }
+  assert.deepEqual(counts, [1302540, 1098240, 123552, 54912, 10200, 5108, 3744, 624, 40]);
+
+  // River: hero AhAs on 2c7d9hJsKc against a range of KdQd (beaten) and 7h7s (wins).
+  const river = turnFacingBetRow((row, node) => {
+    const state = node.complete_public_state;
+    for (const holder of [state, node.node_context]) holder.board = '2c7d9hJsKc';
+    state.root_board = '2c7d9h';
+    state.street = 'river'; node.node_context.street = 'river'; row.street = 'river';
+    node.solver_ranges.OOP = vector(0, { [pioV31ComboIndex(['Kd', 'Qd'])]: 1, [pioV31ComboIndex(['7h', '7s'])]: 1 });
+    node.solver_ranges.IP = vector(0, { [pioV31ComboIndex(['Ah', 'As'])]: 1 });
+    for (const field of ['frequencies', 'action_evs_bb']) for (const code of Object.keys(node[field])) node[field][code][pioV31ComboIndex(['Ah', 'As'])] = field === 'frequencies' ? (code === 'c' ? 1 : 0) : 1;
+    node.policy_evs_bb[pioV31ComboIndex(['Ah', 'As'])] = 1;
+  });
+  const read = readPioV31Spot(river);
+  assert.equal(read.ok, true, read.reason);
+  const strength = pioV31HoldingEquity(read, ['Ah', 'As']);
+  assert.equal(strength.equity, 0.5, 'beats KQ, loses to the set of sevens');
+  assert.equal(strength.opponentCombos, 2);
 });

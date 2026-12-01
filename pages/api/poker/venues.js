@@ -14,10 +14,11 @@
  *   limit      - max results (default: all, no cap)
  *   featured   - if 'true', only featured venues
  */
+import { venueDisplayName } from '../../../src/lib/poker-near-me/venueDisplayName.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isPublicCanonicalVenue } from '../../../src/lib/poker-near-me/venueIntegrity';
-import allVenuesData from '../../../data/all-venues.json';
+import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
 import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 // Home-group coordinate privacy. See src/lib/home-games/geoPrivacy.js —
@@ -177,13 +178,6 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
     return R * c;
 }
 
-// Ensure Title Case formatting for venue names
-function toTitleCase(str) {
-    if (!str) return str;
-    return str.replace(/\w\S*/g, (txt) => {
-        return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
-    });
-}
 
 const DAYS_ORDER = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
@@ -1736,7 +1730,7 @@ export default async function handler(req, res) {
                                               ? `/hub/home-games/${encodeURIComponent(sp.slug)}`
                                               : `/hub/social-pages/${encodeURIComponent(sp.id)}`)
                                           : undefined,
-                                      name: toTitleCase(sp.name),
+                                      name: venueDisplayName(sp.name),
                                       city: sp.location_city,
                                       state: sp.location_state,
                                       venue_type: sp.page_type === 'club' ? 'poker_club' : sp.page_type,
@@ -2375,7 +2369,7 @@ export default async function handler(req, res) {
               // allow-list (publicVenueFields.mjs); merged entries are built
               // field by field above and pass through.
               const row = v && v._merged_social === true ? v : projectPublicVenueRow(v);
-              if (row.name) row.name = toTitleCase(row.name);
+              if (row.name) row.name = venueDisplayName(row.name);
               // Internal capVenues marker — never part of the public shape.
               if (row._merged_social !== undefined) delete row._merged_social;
               return row;

@@ -17,6 +17,8 @@
  * and the API (which the page revalidates against) say the same thing.
  */
 
+import { formatLastChecked, LAST_CHECKED_PREFIX } from './venueLastChecked.mjs';
+
 export const SCHEDULE_STALE_AFTER_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -55,30 +57,22 @@ export function describeVenueScheduleFreshness(venue, qualifiedRows, nowMs = Dat
   return { ...base, status: 'not_current' };
 }
 
-function formatVerifiedDate(iso) {
-  if (!iso) return null;
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return null;
-  // A fixed zone keeps the server and browser renders identical.
-  return new Date(ms).toLocaleDateString('en-US', {
-    timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric',
-  });
-}
-
 /**
  * Title Case copy for the badge and the empty state. `badge` is null when
  * there is no verified read to cite.
  */
-export function venueScheduleFreshnessCopy(freshness, { readError = false } = {}) {
+export function venueScheduleFreshnessCopy(freshness, { readError = false, timeZone = 'America/New_York', nowMs = Date.now() } = {}) {
   const status = freshness?.status || 'unknown';
-  const date = formatVerifiedDate(freshness?.verified_at);
+  // One stamp for every venue page block (venueLastChecked.mjs), in the
+  // venue's own zone. Server and browser renders produce the same text.
+  const date = formatLastChecked(freshness?.verified_at, { timeZone, nowMs });
   const isStale = status === 'stale' || status === 'stale_empty' || status === 'not_current';
 
   let badge = null;
   if (date) {
     badge = isStale
-      ? `Schedule Last Verified ${date} · May Be Out Of Date`
-      : `Schedule Last Verified ${date}`;
+      ? `${LAST_CHECKED_PREFIX} ${date} · May Be Out Of Date`
+      : `${LAST_CHECKED_PREFIX} ${date}`;
   }
 
   let emptyMessage;

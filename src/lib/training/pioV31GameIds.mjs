@@ -8,6 +8,8 @@
 export const PIO_V31_CATALOG_GAME_IDS = Object.freeze([
   'cash-002', 'cash-003', 'cash-006', 'cash-010', 'cash-011', 'cash-012', 'cash-013',
   'cash-014', 'cash-017', 'cash-018', 'cash-021', 'cash-022', 'cash-025',
+  'cash-004', 'cash-023', 'cash-024', 'bluff-catcher', 'adv-012', 'adv-001', 'hand-lab',
+  'mixed-strategy-lab', 'adv-007', 'spins-005', 'spins-010', 'mtt-025',
 ]);
 
 export function isPioV31CatalogGame(gameId) {

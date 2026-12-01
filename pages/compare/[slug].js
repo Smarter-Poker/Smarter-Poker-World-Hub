@@ -25,6 +25,7 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterHandPasteTeaser from '../../src/components/seo/SmarterHandPasteTeaser';
 import { resolveCompareLinkMesh } from '../../src/lib/seo/internalLinkMesh.mjs';
+import { resolveCompareEditorialDesk } from '../../src/lib/seo/authorityLinkGraph.mjs';
 import { COMPARE_CSS } from '../../src/components/compare/CompareStyles';
 import {
   CHECKED_LABEL,
@@ -73,6 +74,7 @@ function ComparePage({ slug }) {
   const sources = pageSources(page);
   const related = page.related.map((relatedSlug) => getComparePage(relatedSlug)).filter(Boolean);
   const linkMesh = resolveCompareLinkMesh(page.slug);
+  const editorialDesk = resolveCompareEditorialDesk(page.slug);
 
   return (
     <>
@@ -80,6 +82,7 @@ function ComparePage({ slug }) {
         title={page.title}
         description={page.description}
         canonical={comparePath(page.slug)}
+        ogImage={`/api/og/tool-card?tool=compare&title=${encodeURIComponent(page.title.slice(0, 72))}&subtitle=${encodeURIComponent(page.description.slice(0, 110))}&statLabel=2026+AUDIT&statValue=VERIFIED`}
         ogType="article"
         jsonLd={[schemas.organization, ...compareJsonLd(page)]}
       />
@@ -324,6 +327,39 @@ function ComparePage({ slug }) {
               </ul>
             </>
           )}
+
+          <section
+            data-testid="compare-editorial-authority-strip"
+            aria-label="Editorial Verification Desk And Decision Matrix"
+            style={{
+              boxSizing: 'border-box',
+              width: '100%',
+              margin: '20px 0 24px',
+              padding: 18,
+              background: '#060c18',
+              border: '1px solid #1e3a5f',
+              borderLeft: '3px solid #38bdf8',
+              borderRadius: 0,
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#38bdf8', marginBottom: 6 }}>
+              Verified Audit Ownership
+            </div>
+            <p style={{ margin: '0 0 12px', fontSize: 14, lineHeight: 1.55, color: '#bdd0e2' }}>
+              Reviewed And Maintained By The Smarter.Poker <strong style={{ color: '#f2f7ff' }}>{editorialDesk.name}</strong>. {editorialDesk.summary}
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 13 }}>
+              <Link href={editorialDesk.href} style={{ color: '#86daff', fontWeight: 700, textDecoration: 'none' }}>
+                {editorialDesk.name} Methodology
+              </Link>
+              <Link href="/compare/decision-matrix" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+                20-Scenario Poker Decision Matrix
+              </Link>
+              <Link href="/authors" style={{ color: '#cbd5e1', fontWeight: 600, textDecoration: 'none' }}>
+                All 4 Smarter.Poker Audit Desks
+              </Link>
+            </div>
+          </section>
 
           <h2 className="cmp-h2">Related Comparisons</h2>
           <ul className="cmp-related">

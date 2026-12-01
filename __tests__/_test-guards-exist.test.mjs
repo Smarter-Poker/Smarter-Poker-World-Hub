@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
+import './pnm-event-and-room-schema.law.test.mjs';
+import './pnm-intent-landing-pages.law.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
 import './training-counts-agree-with-their-number.test.mjs';
 import './training-components-smarterdesign-palette.law.test.mjs';
@@ -489,6 +491,9 @@ import './phase7-content-dispatch.test.mjs';
 import './fleet-weekly-digest-dispatch.test.mjs';
 // Required CHECK 8 also enforces the recovered Video worker publication boundary.
 import './openclaw-video-library-routing.test.mjs';
+// 2026-12-01 (incident 997045a4): pnm-directory-health pages only when the same
+// venue ids stay drifted across samples, not on two separate listing releases.
+import './openclaw-pnm-directory-drift-pages-only-when-it-persists.test.mjs';
 import './video-source-registry-phase3.test.mjs';
 import './video-enrichment-editorial-phase4.test.mjs';
 import './video-reel-candidate-phase5.test.mjs';
@@ -674,6 +679,7 @@ import './venue-art-comes-from-the-mirror.test.mjs';
 // in onError. 405 of 478 venues have no such file. This pins the manifest
 // that replaced the guess, and the card that must consult it.
 import './a-venue-mark-is-only-asked-for-when-it-exists.test.mjs';
+import './every-listed-room-has-a-logo-plate.test.mjs';
 
 // The guard was half-applied: four map readers used it and the tour pin did
 // not, and the tournaments API put an unmirrored URL in a field called
@@ -957,6 +963,9 @@ import './gsc-series5-phase8.test.mjs';
 import './pnm-series-tours-venue-pages-20261130.test.mjs';
 import './pnm-links-skip-the-entry-redirect.law.test.mjs';
 import './pnm-collectors-follow-the-directory.law.test.mjs';
+import './pnm-venue-names-keep-their-casing.test.mjs';
+import './pnm-snapshot-refreshes-at-build.test.mjs';
+import './pnm-all-venues-json-is-retired.law.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
@@ -981,6 +990,9 @@ import './fleet-content-cleanup-migration.test.mjs';
 import './promo-campaigns.test.mjs';
 import './weekly-wire-newsletter.test.mjs';
 import './weekly-wire-v3-suite.test.mjs';
+// 2026-12-01: a test whose fixture is dated pins the clock it is judged at, so
+// the calendar reaching the fixture cannot flip its verdict.
+import './a-dated-fixture-pins-its-clock.law.test.mjs';
 import './aeo-discovery-hardening.law.test.mjs';
 import './geo-generative-engine-optimization.law.test.mjs';
 import './gsc-audit-remediation-20261126.law.test.mjs';
@@ -1157,18 +1169,35 @@ import './trivia-two-option-questions.test.mjs';
 // legacy write paths, nightly@2 rules and live treasury parity, never-repeat
 // roster mirror, servable pool depth, dead workers generator, retired tick row.
 import './trivia-server-hardening-20261130.test.mjs';
+// 2026-12-01: Nightly acquisition - projected prize pool, noon and 7:30 PM
+// invites, first Nightly free, Daily to Nightly links.
+import './trivia-nightly-acquisition.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';
 import './pio-v31-spot-reader.test.mjs';
 import './training-pio-v31-serving.test.mjs';
 import './training-folded-cards-guard.test.mjs';
+// 2026-12-01: gto_scenarios is filled only from pure cells of solved push/fold
+// charts (source chart-solved-spot-v1), checked by an independent text-reading verifier.
+import './trivia-gto-scenarios-solved-spots.test.mjs';
 import './verification-console-layout.law.test.mjs';
 // 2026-11-29: Poker Near Me reads "today" from the viewer's date or each
 // venue's own zone, serves only listed rooms and current dates, asks for each
 // weekend date exactly, and collapses cross-collector duplicate tournaments.
 import './pnm-dates-and-tournament-feeds.test.mjs';
 import './pnm-dates-client-surfaces.test.mjs';
+// 2026-12-01: Poker Near Me discovery: game/stakes/buy-in/date search, follow
+// alerts from the collectors' own inserts (never a poller, never twice),
+// zero-result searches with a coarse place only, the city trip planner and
+// next steps on every dead end (existing pages, never a redirect).
+import './pnm-discovery-search-alerts-planner.test.mjs';
+import './pnm-venue-page-reports-live-notes.test.mjs';
+import './gsc-video-and-page-indexing-fortress-20261201.law.test.mjs';
+import './gsc-next-phase-indexing-authority-fortress-20261201.law.test.mjs';
+// 2026-12-01: every workflow behind a required check runs on merge_group, so
+// main can take a merge queue without it stalling or passing on a skipped job.
+import './required-checks-run-in-the-merge-queue.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

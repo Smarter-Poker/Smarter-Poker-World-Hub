@@ -35,6 +35,7 @@ import ResponsiveModeArt from '../../../src/components/trivia/console/Responsive
 import { TRIVIA_INTRO_ART_ARCADE, TRIVIA_INTRO_ART_DAILY, TRIVIA_INTRO_ART_HISTORY, TRIVIA_INTRO_ART_PRO, TRIVIA_INTRO_ART_RULES } from '../../../src/config/triviaIntroArt.mjs';
 import TriviaConsoleDialog from '../../../src/components/trivia/console/TriviaConsoleDialog';
 import DailyTriviaBroadcast, { DailyLeaderboard, DailySettlementReceipt } from '../../../src/components/trivia/daily/DailyTriviaBroadcast';
+import NightlyInviteCard from '../../../src/components/trivia/daily/NightlyInviteCard';
 import { projectDailyResume } from '../../../src/components/trivia/daily/dailyTriviaModel.mjs';
 import KnowledgeModeBrief from '../../../src/components/trivia/phase9/KnowledgeModeBrief';
 import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
@@ -2046,6 +2047,7 @@ export default function TriviaModePage() {
                             {/* Daily Trivia Bonus + Leaderboard */}
                             {mode === 'daily' && (
                                 <div className="daily-results-section">
+                                    <NightlyInviteCard />
                                     {/* The daily-completion bonus is now a row in
                                         TriviaResult's reward breakdown
                                         (showDailyBonusRow) - rendering it here too

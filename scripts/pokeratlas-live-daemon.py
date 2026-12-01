@@ -2669,18 +2669,36 @@ def daemon_cycle_control(cycle_result):
     }
 
 
-def _acquire_daemon_lock():
+# A restart hands over (2026-12-01): launchd starts the new runner while the
+# outgoing collector is still finishing its graceful stop (a fetch, a session
+# close). Exiting at once on a held lock sent the job into the plist's 300 s
+# ThrottleInterval, a five-minute gap after every restart. The newcomer now
+# waits this long for the lock before giving up; a lock held by a live writer
+# for longer (a genuine second daemon) still refuses as before.
+LOCK_HANDOVER_SECONDS = 90
+LOCK_HANDOVER_POLL_SECONDS = 2
+
+
+def _acquire_daemon_lock(handover_seconds=None, sleep=None, clock=None):
     """Hold a process-lifetime lock so two writers cannot run concurrently."""
+    handover_seconds = LOCK_HANDOVER_SECONDS if handover_seconds is None else handover_seconds
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
     DAEMON_LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
     handle = open(DAEMON_LOCK_FILE, 'a+')
-    try:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        handle.close()
-        return None
-    except Exception:
-        handle.close()
-        raise
+    deadline = clock() + handover_seconds
+    while True:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if clock() >= deadline:
+                handle.close()
+                return None
+            sleep(LOCK_HANDOVER_POLL_SECONDS)
+        except Exception:
+            handle.close()
+            raise
     handle.seek(0)
     handle.truncate()
     handle.write(f'{os.getpid()}\n')

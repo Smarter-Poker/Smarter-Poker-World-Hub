@@ -297,7 +297,13 @@ test('venue logo plates: the card prefers the built plate, and every listed plat
     assert.equal(bytes.subarray(0, 4).toString('latin1'), 'RIFF', `${id}.webp is a WebP`);
     assert.equal(bytes.subarray(8, 12).toString('latin1'), 'WEBP', `${id}.webp is a WebP`);
   }
+  // These ids once mirrored a file that was not the venue's logo. A plate is
+  // allowed again only from a source reviewed by eye and recorded in
+  // data/venue-logo-sources.json (2026-12-01: Lucky Chances and Golden West).
+  const reviewed = JSON.parse(read('data/venue-logo-sources.json'));
   for (const wrong of ['1930', '2286', '2746', '2722', '2873', '3091']) {
-    assert.ok(!ids.includes(wrong), `${wrong} carried a logo that is not the venue's own`);
+    if (ids.includes(wrong)) {
+      assert.ok(Object.hasOwn(reviewed, wrong), `${wrong} carried a logo that is not the venue's own`);
+    }
   }
 });

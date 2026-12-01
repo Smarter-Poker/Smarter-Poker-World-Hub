@@ -1095,6 +1095,45 @@ class DirectoryDecidesCollectedRoomsTests(unittest.TestCase):
         self.assertIn("LISTED_ROOM_SLUG_VIEW = 'pnm_listed_room_pokeratlas_slugs'", source)
 
 
+class WriterLockHandoverTests(unittest.TestCase):
+    """2026-12-01: every restart left a five-minute gap because the newcomer
+    exited at once while the outgoing collector still held the lock."""
+
+    def _lock_path(self, tmp):
+        return Path(tmp) / "pokeratlas-logs" / "daemon.lock"
+
+    def test_the_newcomer_waits_for_an_outgoing_writer(self):
+        import fcntl
+        with TemporaryDirectory() as tmp, mock.patch.object(daemon, "DAEMON_LOCK_FILE", self._lock_path(tmp)):
+            self._lock_path(tmp).parent.mkdir(parents=True)
+            holder = open(self._lock_path(tmp), "a+")
+            fcntl.flock(holder.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            waits = []
+            def sleep(seconds):
+                waits.append(seconds)
+                if len(waits) == 3:      # the outgoing writer finishes its stop
+                    holder.close()
+            handle = daemon._acquire_daemon_lock(handover_seconds=60, sleep=sleep)
+            self.assertIsNotNone(handle)
+            self.assertEqual(len(waits), 3)
+            handle.close()
+
+    def test_a_writer_that_never_lets_go_is_still_refused(self):
+        import fcntl
+        with TemporaryDirectory() as tmp, mock.patch.object(daemon, "DAEMON_LOCK_FILE", self._lock_path(tmp)):
+            self._lock_path(tmp).parent.mkdir(parents=True)
+            holder = open(self._lock_path(tmp), "a+")
+            fcntl.flock(holder.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            now = [0.0]
+            def sleep(seconds):
+                now[0] += seconds
+            try:
+                self.assertIsNone(daemon._acquire_daemon_lock(handover_seconds=10, sleep=sleep, clock=lambda: now[0]))
+                self.assertGreaterEqual(now[0], 10)
+            finally:
+                holder.close()
+
+
 class FetchDeadlineTests(unittest.TestCase):
     """2026-10-15: a fetch on a dead driver never returned for 46 hours."""
 
