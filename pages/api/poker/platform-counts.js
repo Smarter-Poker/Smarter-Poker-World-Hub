@@ -4,6 +4,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.json';
 import { applyVenueIntegrity } from '../../../src/lib/poker-near-me/venueIntegrityServer';
 import { buildSnapshotVenueDirectory } from '../../../src/lib/poker-near-me/venueDirectoryServer';
+import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import {
   PNM_CATALOG_RETENTION_MAX_AGE_MS,
   PNM_CURRENT_ACTIVITY_MAX_AGE_MS,
@@ -64,14 +65,11 @@ async function liveDirectoryContract(supabase) {
     'location_integrity_revision', 'last_verified_at', 'last_scraped_at', 'last_scraped',
   ].join(',');
 
-  const buildPublicQuery = ({ head = false } = {}) => supabase
+  // The one listed-room condition (src/lib/poker-near-me/listedRooms.mjs),
+  // shared with the directory and the room counts, never retyped here.
+  const buildPublicQuery = ({ head = false } = {}) => applyListedRoomFilter(supabase
     .from('poker_venues')
-    .select(head ? 'id' : fields, head ? { count: 'exact', head: true } : undefined)
-    .eq('is_active', true)
-    .eq('is_suppressed', false)
-    .neq('id', 3109)
-    .is('canonical_venue_id', null)
-    .not('venue_type', 'in', '(series,tour,home_game)');
+    .select(head ? 'id' : fields, head ? { count: 'exact', head: true } : undefined));
 
   const [activeResult, publicCountResult, publicRowsResult] = await Promise.all([
     supabase

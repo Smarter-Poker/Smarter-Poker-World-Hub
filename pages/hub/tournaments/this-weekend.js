@@ -27,6 +27,7 @@ import PokerIdentityMark from '../../../src/components/poker-near-me/PokerIdenti
 import { homeGameUrl } from '../../../src/lib/home-games/urls';
 import { buildDailyTournamentSchema, serializePokerJsonLd } from '../../../src/lib/poker-near-me/structuredData';
 import { getWeekendDates } from '../../../src/lib/poker-near-me/weekendSchedule.mjs';
+import { isoDateInTimeZone, viewerTimeZone, viewerTodayIso } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../../src/lib/seo/hubPageSchema';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
@@ -288,15 +289,40 @@ export function filterTonightWeekendTournaments(
     });
   }
 
-  // Default: 'weekend'
+  // Default: 'weekend'. A row that carries a date is on the weekend only when
+  // that DATE is one of this weekend's three dates. The weekday name is a
+  // fallback for undated rows alone: on Saturday and Sunday the API used to
+  // hand back NEXT Friday's rows for "Friday", and accepting any row whose
+  // weekday was Fri/Sat/Sun stamped them as this weekend.
   return tournaments.filter((t) => {
     if (!t || typeof t !== 'object') return false;
     const rowDate = String(t.event_date || t.weekendDate || '').trim().slice(0, 10);
     const rowDay = String(t.weekendDay || t.day_of_week || '').trim().toLowerCase();
-    if (weekendDateSet.size > 0 && rowDate && weekendDateSet.has(rowDate)) return true;
-    if (rowDay && weekendDaySet.has(rowDay)) return true;
+    if (rowDate && weekendDateSet.size > 0) return weekendDateSet.has(rowDate);
+    if (!rowDate && rowDay && weekendDaySet.has(rowDay)) return true;
     return false;
   });
+}
+
+/**
+ * The API request for one weekend date. Each day is asked for by its exact
+ * date, never by weekday name: a weekday name means the NEXT such day, so on
+ * Saturday "Friday" was next week's Friday.
+ */
+export function weekendDayRequestPath(isoDate) {
+  const clean = String(isoDate || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+  return `/api/poker/daily-tournaments?exact_date=${encodeURIComponent(clean)}`;
+}
+
+/** Schedules fail loudly: an error body must never render as zero events. */
+export async function fetchWeekendSchedule(url) {
+  const response = await fetch(url);
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body || body.success === false) {
+    throw new Error(body?.error || `Schedule returned ${response.status}`);
+  }
+  return body;
 }
 
 /**
@@ -347,16 +373,6 @@ export function buildWeekendReminderSpot(tournament, { savedAt = '' } = {}) {
   };
 }
 
-function getEasternTodayIso(referenceTime = new Date()) {
-  const dateObj = referenceTime instanceof Date ? referenceTime : new Date(referenceTime);
-  const localStr = dateObj.toLocaleString('en-US', { timeZone: 'America/New_York' });
-  const d = new Date(localStr);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
 export function pickSsrWeekendTournament(row, dayName, dayDate) {
   if (!row || typeof row !== 'object') return null;
   const venueName = String(row.venue_name || '').trim();
@@ -387,9 +403,12 @@ export async function getServerSideProps({ req, res } = {}) {
   if (res && typeof setPublicSeoHtmlCache === 'function') {
     setPublicSeoHtmlCache(res);
   }
+  // The server cannot know the viewer's zone, and this HTML is edge-cached, so
+  // it is rendered in the platform zone and the browser re-reads both dates
+  // from its own clock after hydration (see the effect in the page).
   const now = new Date();
   const weekendInfo = getWeekendDates(now);
-  const initialTodayIso = getEasternTodayIso(now);
+  const initialTodayIso = isoDateInTimeZone(now);
 
   let initialTournaments = [];
   try {
@@ -410,7 +429,7 @@ export async function getServerSideProps({ req, res } = {}) {
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
         try {
-          const url = new URL(`/api/poker/daily-tournaments?day=${encodeURIComponent(day)}`, origin).href;
+          const url = new URL(weekendDayRequestPath(date), origin).href;
           const resp = await fetch(url, {
             headers: { Accept: 'application/json' },
             ...(controller ? { signal: controller.signal } : {}),
@@ -469,15 +488,31 @@ function TournamentsThisWeekendPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [remindedIds, setRemindedIds] = useState({});
 
-  const weekendInfo = useMemo(() => initialWeekendInfo || getWeekendDates(), [initialWeekendInfo]);
+  // The first render uses the server's dates so hydration matches. The
+  // browser then re-reads "today" and "this weekend" from the viewer's own
+  // clock: the HTML is edge-cached for up to a day and was rendered in the
+  // platform zone, so its dates can belong to another day or another zone.
+  const [viewerDates, setViewerDates] = useState(null);
+  useEffect(() => {
+    const at = new Date();
+    setViewerDates({
+      weekendInfo: getWeekendDates(at, viewerTimeZone() || undefined),
+      todayIso: viewerTodayIso(at),
+    });
+  }, []);
+  const weekendInfo = useMemo(
+    () => viewerDates?.weekendInfo || initialWeekendInfo || getWeekendDates(),
+    [viewerDates, initialWeekendInfo]
+  );
   const todayDayName = weekendInfo?.referenceDay || 'Friday';
   const todayIso = useMemo(() => {
+    if (viewerDates?.todayIso) return viewerDates.todayIso;
     if (initialTodayIso) return initialTodayIso;
     if (todayDayName === 'Friday') return weekendInfo.friday;
     if (todayDayName === 'Saturday') return weekendInfo.saturday;
     if (todayDayName === 'Sunday') return weekendInfo.sunday;
     return weekendInfo.friday;
-  }, [initialTodayIso, todayDayName, weekendInfo]);
+  }, [viewerDates, initialTodayIso, todayDayName, weekendInfo]);
 
   useEffect(() => {
     const qFilter = String(router?.query?.filter || '').toLowerCase();
@@ -487,15 +522,15 @@ function TournamentsThisWeekendPage({
   }, [router?.query?.filter]);
 
   // Multi-day SWR fetch for Friday, Saturday, Sunday (+ today when weekday)
-  const fetcher = (url) => fetch(url).then((r) => r.json());
+  const fetcher = fetchWeekendSchedule;
   const needsSeparateTodayFetch = !['Friday', 'Saturday', 'Sunday'].includes(todayDayName);
   const { data: todayData, isLoading: todayLoading } = useSWR(
-    needsSeparateTodayFetch ? `/api/poker/daily-tournaments?day=${encodeURIComponent(todayDayName)}` : null,
+    needsSeparateTodayFetch ? weekendDayRequestPath(todayIso) : null,
     fetcher
   );
-  const { data: friData, isLoading: friLoading } = useSWR('/api/poker/daily-tournaments?day=Friday', fetcher);
-  const { data: satData, isLoading: satLoading } = useSWR('/api/poker/daily-tournaments?day=Saturday', fetcher);
-  const { data: sunData, isLoading: sunLoading } = useSWR('/api/poker/daily-tournaments?day=Sunday', fetcher);
+  const { data: friData, isLoading: friLoading } = useSWR(weekendDayRequestPath(weekendInfo.friday), fetcher);
+  const { data: satData, isLoading: satLoading } = useSWR(weekendDayRequestPath(weekendInfo.saturday), fetcher);
+  const { data: sunData, isLoading: sunLoading } = useSWR(weekendDayRequestPath(weekendInfo.sunday), fetcher);
 
   const isLoading =
     (friLoading || satLoading || sunLoading || (needsSeparateTodayFetch && todayLoading)) &&

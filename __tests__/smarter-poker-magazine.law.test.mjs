@@ -821,7 +821,9 @@ test('MAG LAW 12: vaultHarvester.mjs enforces redactPublicVenue & isUnverifiedSe
     assert.match(harvesterSrc, /redactPublicVenue/);
     assert.match(harvesterSrc, /isUnverifiedSelfRegistration/);
     assert.match(harvesterSrc, /publicVenuePrivacy\.mjs/);
-    assert.match(harvesterSrc, /3109/);
+    // The directory's exclusion list, read from listedRooms.mjs, never a typed id.
+    assert.match(harvesterSrc, /isExcludedVenueId/);
+    assert.doesNotMatch(harvesterSrc, /=== 3109/);
     assert.match(harvesterSrc, /canonical_venue_id/);
     assert.match(harvesterSrc, /vaulted_storage_path/);
     assert.match(harvesterSrc, /wireEditionNumber/);
@@ -927,7 +929,9 @@ test('MAG LAW 12: vaultHarvester.mjs enforces redactPublicVenue & isUnverifiedSe
                                     data_quality: 'user_submitted',
                                     canonical_venue_id: null,
                                 },
-                                // Suppressed internal ID 3109 -> MUST BE EXCLUDED
+                                // A retired duplicate (an alias of another room) -> MUST BE EXCLUDED.
+                                // This was id 3109 until 2026-11-30; 3109 is the real Grand
+                                // Victoria now and the exclusion list is empty.
                                 {
                                     id: 3109,
                                     name: 'Internal Placeholder Venue',
@@ -939,7 +943,7 @@ test('MAG LAW 12: vaultHarvester.mjs enforces redactPublicVenue & isUnverifiedSe
                                     venue_type: 'card_room',
                                     source: 'manual_research',
                                     data_quality: 'manual_research',
-                                    canonical_venue_id: null,
+                                    canonical_venue_id: 4242,
                                 },
                             ],
                             error: null,
@@ -980,7 +984,7 @@ test('MAG LAW 12: vaultHarvester.mjs enforces redactPublicVenue & isUnverifiedSe
 
     const venueUpserts = upsertedBatches.filter((r) => r.section === 'featured_venue');
     assert.equal(venueUpserts.some((r) => String(r.source_id) === '202'), false, 'Unverified self_registration venue must never enter vault');
-    assert.equal(venueUpserts.some((r) => String(r.source_id) === '3109'), false, 'Suppressed venue 3109 must never enter vault');
+    assert.equal(venueUpserts.some((r) => String(r.source_id) === '3109'), false, 'A retired alias must never enter vault');
 
     const bellagioRow = venueUpserts.find((r) => String(r.source_id) === '101');
     assert.ok(bellagioRow, 'Verified Bellagio cardroom must be harvested');
@@ -2296,6 +2300,8 @@ test('MAG LAW 23: appendMagazineQrUtm tags all 44 QR URLs without mutating ctaUr
     const verifiedMatch = await resolveMatchingPokerVenueId(
         mockVenuesSb([
             {
+                // A retired alias of 4242: never auto-linked (was id 3109 as
+                // the excluded id until 2026-11-30).
                 id: 3109,
                 name: 'The Lodge Card Club',
                 slug: 'suppressed-3109',
@@ -2303,7 +2309,7 @@ test('MAG LAW 23: appendMagazineQrUtm tags all 44 QR URLs without mutating ctaUr
                 state: 'TX',
                 is_active: true,
                 is_suppressed: false,
-                canonical_venue_id: null,
+                canonical_venue_id: 4242,
                 source: 'pokeratlas',
                 data_quality: 'scraped_verified',
                 venue_type: 'card_room',

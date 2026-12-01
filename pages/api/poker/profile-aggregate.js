@@ -2,6 +2,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { computeCheckinBadges } from '../../../src/lib/poker-near-me/checkinBadges.mjs';
 const { applyCors } = require('../../../src/lib/cors');
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -203,42 +204,10 @@ export default async function handler(req, res) {
             avgPerWeek = Math.round((total / weeksSinceFirst) * 10) / 10;
         }
 
-        // Compute Badges
-        const badges = [];
-        if (total >= 1) badges.push({ id: 'first_timer', name: 'First Timer', icon: '📍', desc: 'Made your first check-in', tier: 'bronze' });
-        if (total >= 10) badges.push({ id: 'regular', name: 'Regular', icon: '⭐', desc: '10 total check-ins', tier: 'silver' });
-        if (total >= 50) badges.push({ id: 'veteran', name: 'Veteran', icon: '🏅', desc: '50 total check-ins', tier: 'gold' });
-        if (total >= 100) badges.push({ id: 'legend', name: 'Legend', icon: '👑', desc: '100 total check-ins', tier: 'platinum' });
-        if (maxAtOneVenue >= 10) badges.push({ id: 'loyal', name: 'Loyal Regular', icon: '🏠', desc: '10+ check-ins at one venue', tier: 'silver' });
-        if (maxAtOneVenue >= 25) badges.push({ id: 'vip', name: 'VIP Status', icon: '💎', desc: '25+ check-ins at one venue', tier: 'gold' });
-        if (uniqueVenues >= 5) badges.push({ id: 'explorer', name: 'Explorer', icon: '🧭', desc: 'Checked in at 5+ venues', tier: 'silver' });
-        if (uniqueVenues >= 20) badges.push({ id: 'globetrotter', name: 'Globetrotter', icon: '🌍', desc: 'Checked in at 20+ venues', tier: 'gold' });
-        if (uniqueStates >= 3) badges.push({ id: 'road_warrior', name: 'Road Warrior', icon: '🚗', desc: 'Checked in across 3+ states', tier: 'silver' });
-        if (uniqueStates >= 10) badges.push({ id: 'national', name: 'National Circuit', icon: '🇺🇸', desc: 'Checked in across 10+ states', tier: 'gold' });
-        if (longestStreak >= 7) badges.push({ id: 'streak_master', name: 'Streak Master', icon: '🔥', desc: '7-day check-in streak', tier: 'silver' });
-        if (longestStreak >= 30) badges.push({ id: 'iron_will', name: 'Iron Will', icon: '⚡', desc: '30-day check-in streak', tier: 'gold' });
-
-        const thresholds = [
-            { id: 'regular', name: 'Regular', threshold: 10, metric: 'total', current: total },
-            { id: 'veteran', name: 'Veteran', threshold: 50, metric: 'total', current: total },
-            { id: 'legend', name: 'Legend', threshold: 100, metric: 'total', current: total },
-            { id: 'explorer', name: 'Explorer', threshold: 5, metric: 'venues', current: uniqueVenues },
-            { id: 'globetrotter', name: 'Globetrotter', threshold: 20, metric: 'venues', current: uniqueVenues },
-            { id: 'road_warrior', name: 'Road Warrior', threshold: 3, metric: 'states', current: uniqueStates },
-            { id: 'streak_master', name: 'Streak Master', threshold: 7, metric: 'streak', current: longestStreak },
-        ];
-        const earnedIds = new Set(badges.map(b => b.id));
-        const nextBadge = thresholds.find(t => !earnedIds.has(t.id));
-        if (nextBadge) {
-            badges._nextBadge = {
-                id: nextBadge.id,
-                name: nextBadge.name,
-                threshold: nextBadge.threshold,
-                current: nextBadge.current,
-                metric: nextBadge.metric,
-                progress: Math.min(1, nextBadge.current / nextBadge.threshold),
-            };
-        }
+        // Compute Badges (one definition, shared with /api/poker/checkins/badges:
+        // src/lib/poker-near-me/checkinBadges.mjs)
+        const { badges, nextBadge } = computeCheckinBadges({ total, maxAtOneVenue, uniqueVenues, uniqueStates, longestStreak });
+        if (nextBadge) badges._nextBadge = nextBadge;
 
         // Compute Heatmap
         const grid = Array.from({ length: 7 }, () => Array(24).fill(0));

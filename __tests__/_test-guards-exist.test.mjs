@@ -58,6 +58,8 @@ import './freeroll-schedule-is-canonical.test.mjs';
 import './first-touch-attribution.test.mjs';
 import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
+import './pnm-listing-privacy-and-seo.test.mjs';
+import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
 import './the-required-browser-gates-always-report.law.test.mjs';
@@ -1157,6 +1159,11 @@ import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-folded-cards-guard.test.mjs';
 import './verification-console-layout.law.test.mjs';
+// 2026-11-29: Poker Near Me reads "today" from the viewer's date or each
+// venue's own zone, serves only listed rooms and current dates, asks for each
+// weekend date exactly, and collapses cross-collector duplicate tournaments.
+import './pnm-dates-and-tournament-feeds.test.mjs';
+import './pnm-dates-client-surfaces.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

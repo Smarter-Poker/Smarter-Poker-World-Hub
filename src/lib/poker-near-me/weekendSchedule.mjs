@@ -1,11 +1,27 @@
 /**
  * Intent-Based Weekend Schedule Utilities
- * 
- * Provides deterministic calculation of upcoming/current weekend dates (Friday, Saturday, Sunday)
- * in US Eastern Time (the canonical schedule anchor for Smarter.Poker tournament schedules).
+ *
+ * The Friday, Saturday and Sunday dates of the current or upcoming weekend,
+ * read in one time zone. A browser passes the VIEWER's zone; the server
+ * renders with the platform zone (PNM_DEFAULT_TIME_ZONE, pnmToday.mjs) and
+ * the page corrects to the viewer's clock after hydration. All arithmetic is
+ * on calendar-date strings, so neither the server's zone nor DST can move a
+ * date.
  */
+import {
+  PNM_DEFAULT_TIME_ZONE,
+  WEEKDAY_NAMES,
+  addDaysToIsoDate,
+  isoDateInTimeZone,
+  weekdayOfIsoDate,
+} from './pnmToday.mjs';
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function parts(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return { year: y, month: MONTH_NAMES[m - 1], day: d };
+}
 
 /**
  * Get the Friday, Saturday, and Sunday dates for the upcoming/active weekend.
@@ -13,7 +29,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
  * If today is Monday through Thursday, it returns the upcoming weekend starting this Friday.
  *
  * @param {Date|string|number} [referenceTime]
- * @param {string} [timeZone='America/New_York']
+ * @param {string} [timeZone=PNM_DEFAULT_TIME_ZONE]
  * @returns {{
  *   friday: string,
  *   saturday: string,
@@ -24,55 +40,24 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
  *   weekendRangeLabel: string
  * }}
  */
-export function getWeekendDates(referenceTime = new Date(), timeZone = 'America/New_York') {
+export function getWeekendDates(referenceTime = new Date(), timeZone = PNM_DEFAULT_TIME_ZONE) {
   const dateObj = referenceTime instanceof Date ? referenceTime : new Date(referenceTime);
-  const localStr = dateObj.toLocaleString('en-US', { timeZone });
-  const localDate = new Date(localStr);
+  const today = isoDateInTimeZone(dateObj, timeZone) || isoDateInTimeZone(dateObj, PNM_DEFAULT_TIME_ZONE);
+  const dayName = weekdayOfIsoDate(today);
+  const dayOfWeek = WEEKDAY_NAMES.indexOf(dayName); // 0 = Sun ... 5 = Fri, 6 = Sat
 
-  const dayOfWeek = localDate.getDay(); // 0 = Sun, 1 = Mon, ..., 5 = Fri, 6 = Sat
-  const dayName = DAYS[dayOfWeek];
+  // Sun -> back 2, Sat -> back 1, Fri -> 0, Mon-Thu -> forward to Friday.
+  const diffToFriday = dayOfWeek === 0 ? -2 : dayOfWeek === 6 ? -1 : 5 - dayOfWeek;
 
-  let diffToFriday = 0;
-  if (dayOfWeek === 5) {
-    diffToFriday = 0; // It's Friday
-  } else if (dayOfWeek === 6) {
-    diffToFriday = -1; // It's Saturday, Friday was yesterday
-  } else if (dayOfWeek === 0) {
-    diffToFriday = -2; // It's Sunday, Friday was 2 days ago
-  } else {
-    diffToFriday = 5 - dayOfWeek; // Mon(1)->4, Tue(2)->3, Wed(3)->2, Thu(4)->1
-  }
+  const friYMD = addDaysToIsoDate(today, diffToFriday);
+  const satYMD = addDaysToIsoDate(friYMD, 1);
+  const sunYMD = addDaysToIsoDate(friYMD, 2);
 
-  const fri = new Date(localDate);
-  fri.setDate(localDate.getDate() + diffToFriday);
-
-  const sat = new Date(fri);
-  sat.setDate(fri.getDate() + 1);
-
-  const sun = new Date(fri);
-  sun.setDate(fri.getDate() + 2);
-
-  const toYMD = (d) => {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  };
-
-  const friYMD = toYMD(fri);
-  const satYMD = toYMD(sat);
-  const sunYMD = toYMD(sun);
-
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const friMonth = monthNames[fri.getMonth()];
-  const sunMonth = monthNames[sun.getMonth()];
-  const friDay = fri.getDate();
-  const sunDay = sun.getDate();
-  const year = sun.getFullYear();
-
-  const weekendRangeLabel = friMonth === sunMonth
-    ? `${friMonth} ${friDay} – ${sunDay}, ${year}`
-    : `${friMonth} ${friDay} – ${sunMonth} ${sunDay}, ${year}`;
+  const fri = parts(friYMD);
+  const sun = parts(sunYMD);
+  const weekendRangeLabel = fri.month === sun.month
+    ? `${fri.month} ${fri.day} – ${sun.day}, ${sun.year}`
+    : `${fri.month} ${fri.day} – ${sun.month} ${sun.day}, ${sun.year}`;
 
   return {
     friday: friYMD,

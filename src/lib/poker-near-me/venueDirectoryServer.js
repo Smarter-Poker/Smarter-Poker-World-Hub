@@ -2,6 +2,28 @@ import { applyVenueIntegrity } from './venueIntegrityServer.js';
 import { redactPublicVenue } from './publicVenuePrivacy.mjs';
 import { parsePokerMapBounds, isVenueWithinPokerMapBounds } from './mapBounds.js';
 import { applyListedRoomFilter, isListedRoom } from './listedRooms.mjs';
+import { withholdBorrowedContacts } from './sharedContactGuard.mjs';
+
+/**
+ * The listing check: location integrity (venueIntegrityServer.js), then the
+ * shared-contact guard (sharedContactGuard.mjs), which withholds an address
+ * or phone that also sits on an unrelated venue in another city.
+ *
+ * `contactReference` is the whole listed set. A page of 24 rooms or a single
+ * venue cannot see the other rows sharing its phone, so callers serving a
+ * slice pass it (loadListedContactReference below). Without it the served
+ * rows are compared with each other only.
+ */
+export function applyVenueListingIntegrity(venues = [], { contactReference } = {}) {
+  const integrity = applyVenueIntegrity(venues);
+  const guarded = withholdBorrowedContacts(integrity.venues, {
+    reference: Array.isArray(contactReference) ? contactReference : undefined,
+  });
+  return {
+    venues: guarded.venues,
+    summary: { ...integrity.summary, borrowed_contact_count: guarded.withheld },
+  };
+}
 
 export const VENUE_DIRECTORY_FIELD_LIST = [
   'id', 'name', 'slug', 'pokeratlas_slug', 'venue_type', 'address', 'city', 'state', 'country', 'zip',
@@ -71,6 +93,7 @@ function projectDirectoryVenue(venue) {
     if (venue?.[field] !== undefined) projected[field] = venue[field];
   });
   if (venue?.location_quality) projected.location_quality = venue.location_quality;
+  if (venue?.contact_quality) projected.contact_quality = venue.contact_quality;
   return redactPublicVenue(projected);
 }
 
@@ -117,7 +140,11 @@ export function buildSnapshotVenueDirectory({ params = {}, venues = [], metadata
     .filter((venue) => snapshotMatchesSearch(venue, search))
     .sort(compareDirectoryVenues);
 
-  const integrity = applyVenueIntegrity(candidates);
+  // Contact details are compared with every listed room in the snapshot, not
+  // only the filtered page, so a borrowed phone is caught on any filter.
+  const integrity = applyVenueListingIntegrity(candidates, {
+    contactReference: (Array.isArray(venues) ? venues : []).filter(isListedRoom),
+  });
   // A location conflict is a map hold, not a search deletion. National/list
   // discovery must retain the identity and its review status; only a viewport
   // request is allowed to remove records that cannot be placed truthfully.
@@ -169,6 +196,38 @@ function directoryQuery(supabase, params, { count = 'exact' } = {}) {
   return query;
 }
 
+export const CONTACT_REFERENCE_FIELDS = 'id,name,city,state,address,phone';
+const CONTACT_REFERENCE_TTL_MS = 5 * 60 * 1000;
+let contactReferenceCache = null;
+
+/**
+ * Every listed room's name, place, address and phone: the reference the
+ * shared-contact guard compares a page or a single venue against
+ * (src/lib/poker-near-me/sharedContactGuard.mjs). Around 470 short rows,
+ * cached per server instance for five minutes. A failed read returns null
+ * and the guard falls back to comparing the served rows with each other.
+ */
+export async function loadListedContactReference(supabase, { now = Date.now(), force = false } = {}) {
+  if (!supabase || typeof supabase.from !== 'function') return null;
+  if (!force && contactReferenceCache && contactReferenceCache.expiresAt > now) {
+    return contactReferenceCache.rows;
+  }
+  try {
+    const { data, error } = await applyListedRoomFilter(
+      supabase.from('poker_venues').select(CONTACT_REFERENCE_FIELDS),
+    ).order('id', { ascending: true }).range(0, 1999);
+    if (error || !Array.isArray(data)) return contactReferenceCache?.rows || null;
+    contactReferenceCache = { rows: data, expiresAt: now + CONTACT_REFERENCE_TTL_MS };
+    return data;
+  } catch {
+    return contactReferenceCache?.rows || null;
+  }
+}
+
+export function resetListedContactReferenceCache() {
+  contactReferenceCache = null;
+}
+
 /**
  * Lightweight, projection-only venue directory query. The rich venue endpoint
  * still owns detail enrichment; location landing pages and first paint should
@@ -194,10 +253,13 @@ export async function fetchVenueDirectory({ supabase, params = {} }) {
     .order('trust_score', { ascending: false, nullsFirst: false })
     .order('name', { ascending: true })
     .range(rangeStart, rangeEnd);
-  const { data, error, count } = await query;
+  const [{ data, error, count }, contactReference] = await Promise.all([
+    query,
+    loadListedContactReference(supabase),
+  ]);
   if (error) throw error;
 
-  const integrity = applyVenueIntegrity(data || []);
+  const integrity = applyVenueListingIntegrity(data || [], { contactReference });
   const filtered = bounds
     ? integrity.venues.filter((venue) => (
       venue?.location_quality?.mappable !== false

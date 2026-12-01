@@ -15,6 +15,7 @@ import { getAccessToken } from '../../../../src/lib/authUtils';
 import { createClient } from '@supabase/supabase-js';
 import { createHardenedSupabaseClient } from '../../../../src/lib/realtimeTransportGuard';
 import { safeImageUrl } from '../../../../src/lib/security/imageHosts.js';
+import { isoDateToLocalDate } from '../../../../src/lib/poker-near-me/pnmToday.mjs';
 
 let _sb = null;
 let _sbToken = null;
@@ -76,6 +77,13 @@ async function apiFetch(path, token, opts = {}) {
 }
 
 // ── Onboarding Checklist ──────────────────────────────────────────────────
+/** Month and day of a scheduled calendar date, read in the viewer's zone. */
+export function eventDateBadge(scheduledDate) {
+  const local = isoDateToLocalDate(scheduledDate);
+  if (!local) return { month: '-', day: '-' };
+  return { month: local.toLocaleDateString('en-US', { month: 'short' }), day: local.getDate() };
+}
+
 function OnboardingChecklist({ group }) {
   const checks = [
     { done: !!group?.name, label: 'Group Created' },
@@ -177,8 +185,11 @@ function OverviewTab({ group, token, slug }) {
           events.map(ev => (
             <div key={ev.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: `1px solid ${C.border}` }}>
               <div style={{ width: 44, height: 44, borderRadius: 3, background: C.tealDim, border: `1px solid ${C.tealBorder}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: C.teal }}>{ev.scheduled_date ? new Date(ev.scheduled_date).toLocaleDateString('en-US', { month: 'short' }) : '-'}</div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: C.text, lineHeight: 1 }}>{ev.scheduled_date ? new Date(ev.scheduled_date).getDate() : '-'}</div>
+                {/* scheduled_date is a calendar date: read it at local midnight.
+                    new Date('2026-12-05') is UTC midnight and printed Dec 4 in
+                    every US zone, so every game showed a day early. */}
+                <div style={{ fontSize: 12, fontWeight: 700, color: C.teal }}>{eventDateBadge(ev.scheduled_date).month}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: C.text, lineHeight: 1 }}>{eventDateBadge(ev.scheduled_date).day}</div>
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.title || 'Game Night'}</div>
