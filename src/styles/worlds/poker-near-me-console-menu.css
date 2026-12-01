@@ -645,45 +645,6 @@ body.world-poker-near-me .sp-drawer[data-pnm-console='painted-command-drawer-v1'
   }
 }
 
-/*
- * Poker Near Me global header: touch targets.
- *
- * The header icons are baked into the approved artwork and the buttons are
- * transparent regions over it. On a phone the artwork is only about 40px tall,
- * so the regions are 24 to 50 by 27 to 29px. Each button that can take one
- * gets a transparent extension, painted nowhere: it reaches from the top of the
- * header row to at least 44px, and never over an earlier neighbour (a later
- * button already sits on top of it). Profile and VIP clip their own content
- * (paint containment and overflow), so they cannot take an extension without
- * changing the artwork they carry. The header stops clipping here so the last
- * few pixels of an extension can be touched; nothing it contains paints
- * outside it.
- */
-body.world-poker-near-me .approved-global-header {
-  overflow: visible;
-}
-
-body.world-poker-near-me .approved-global-header :is(
-  .approved-global-header__menu,
-  .approved-global-header__back,
-  .approved-global-header__hub,
-  .approved-global-header__wallet,
-  .approved-global-header__messenger,
-  .approved-global-header__notifications
-)::before {
-  content: '';
-  position: absolute;
-  top: calc(-13% / 0.74);
-  right: 0;
-  left: 0;
-  height: max(44px, calc(100% / 0.74));
-  pointer-events: auto;
-}
-
-body.world-poker-near-me .approved-global-header .approved-global-header__menu::before {
-  left: -12px;
-}
-
-body.world-poker-near-me .approved-global-header .approved-global-header__notifications::before {
-  right: -12px;
-}
+/* The shared native global header now provides real 44px touch targets.
+   It owns its two-row phone geometry. Do not re-add transparent extensions
+   from the retired baked strip: they overlap the new adjacent controls. */

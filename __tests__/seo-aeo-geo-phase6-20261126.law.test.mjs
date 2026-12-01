@@ -107,7 +107,11 @@ test('2. Zero broken /learn/* or /research/* internal links in SEO surfaces and 
 
 test('3. Core Web Vitals explicit width/height and valid lowercase fetchpriority on global header, tours, banners, venues, and odds cards', () => {
   const headerSrc = read('src/components/ui/UniversalHeader.js');
-  assert.match(headerSrc, /width="48"[\s\S]{0,120}height="48"[\s\S]{0,200}approved-global-header__avatar/);
+  const headerSurface = read('src/components/ui/ApprovedHeaderSurface.jsx');
+  assert.match(headerSrc, /<ApprovedHeaderSurface\b/);
+  assert.match(headerSurface, /width="64"[\s\S]{0,120}height="64"[\s\S]{0,200}sp-header-avatar/);
+  assert.match(headerSurface, /<link[^>]*rel="preload"[^>]*fetchpriority="high"/);
+  assert.doesNotMatch(headerSurface, /fetchPriority=/);
 
   const tourCardSrc = read('src/components/poker-series/TourCard.js');
   assert.match(tourCardSrc, /width="44"[\s\S]{0,120}height="44"[\s\S]{0,240}tour-logo-img/);
