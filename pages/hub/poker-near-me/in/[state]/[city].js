@@ -6,6 +6,7 @@ import { cityTitleToSlug, citySlugToTitle } from '../../../../../src/lib/home-ga
 import { fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
+import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
 // longest live combination, "Poker Rooms in Multiple Locations, North
 // Carolina", rendered at 65 characters once SEOHead appends the brand, so
@@ -52,7 +53,13 @@ export async function getServerSideProps({ params, req, res, query }) {
       return { props: {} };
     }
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
-    return { props: { ...result, state, city: canonicalCity } };
+    const searchLinks = await intentRelatedLinks({
+      origin: requestOrigin(req),
+      state,
+      city: canonicalCity,
+      excludePath: canonicalPath,
+    }).catch(() => []);
+    return { props: { ...result, state, city: canonicalCity, searchLinks } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');

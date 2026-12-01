@@ -10,6 +10,7 @@ import {
   deriveEventEndDate,
   deriveOfferValidFrom,
 } from './eventSchemaHelpers.mjs';
+import { tournamentStartDate, venueEventLocation, venuePageUrl } from '../poker-near-me/eventSchema.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
 const PLACEHOLDER_RE = /^(unknown|various|unnamed|n\/?a|tbd|tba|none|null|undefined|-+)$/i;
@@ -129,7 +130,14 @@ export function buildSeriesSubEventSchema(
     return [];
   }
 
-  const location = resolveSeriesLocation(series);
+  // A listed room the series names (series.venueFacts, set by the page's
+  // server props) supplies the full address, the organizer and the time
+  // zone for every event's startDate (poker-near-me/eventSchema.mjs).
+  const facts = series.venueFacts && typeof series.venueFacts === 'object' ? series.venueFacts : null;
+  const seriesLocation = resolveSeriesLocation(series);
+  const location = facts && seriesLocation
+    ? (venueEventLocation(facts, { name: seriesLocation.name }) || seriesLocation)
+    : seriesLocation;
   if (!location) {
     return [];
   }
@@ -141,11 +149,13 @@ export function buildSeriesSubEventSchema(
 
   const cleanSite = String(siteUrl || SITE_ORIGIN).replace(/\/+$/, '');
   const canonicalUrl = resolveCanonicalSeriesUrl(series, cleanSite);
-  const organizer = {
-    '@type': 'Organization',
-    name: 'Smarter.Poker',
-    url: cleanSite,
-  };
+  const organizer = facts
+    ? { '@type': 'Organization', name: location.name, url: venuePageUrl(facts.id) }
+    : {
+        '@type': 'Organization',
+        name: 'Smarter.Poker',
+        url: cleanSite,
+      };
 
   const out = [];
   for (const item of events) {
@@ -163,7 +173,9 @@ export function buildSeriesSubEventSchema(
     const dateOnly = dateMatch[1];
     const rawTime = String(item.startTime ?? item.start_time ?? '').trim();
     const timeMatch = HHMM_RE.exec(rawTime);
-    const startDate = timeMatch ? `${dateOnly}T${timeMatch[1]}` : dateOnly;
+    const startDate = timeMatch
+      ? tournamentStartDate({ date: dateOnly, time: timeMatch[1], timeZone: facts?.timezone })
+      : dateOnly;
 
     const buyIn = parsePositiveNumber(item.buy_in ?? item.buyin);
     const seriesName = typeof series.name === 'string' ? series.name.trim() : '';

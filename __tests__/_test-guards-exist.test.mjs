@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
+import './pnm-event-and-room-schema.law.test.mjs';
+import './pnm-intent-landing-pages.law.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
 import './training-counts-agree-with-their-number.test.mjs';
 import './training-components-smarterdesign-palette.law.test.mjs';

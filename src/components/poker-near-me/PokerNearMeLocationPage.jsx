@@ -230,6 +230,7 @@ export default function PokerNearMeLocationPage({
   snapshot,
   fetchedAt,
   conversionCta = null,
+  searchLinks = [],
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [liveCashIndex, setLiveCashIndex] = useState({});
@@ -518,6 +519,14 @@ export default function PokerNearMeLocationPage({
           </section>
         )}
 
+
+        {/* Search-intent pages for this place that exist right now
+            (intentPages.mjs): games by state, cheap and weekend tournaments. */}
+        <DirectoryIndex
+          headingId="pnm-location-searches-heading"
+          heading={`Popular Poker Searches In ${placeLabel}`}
+          items={searchLinks}
+        />
 
         {conversionCta && (
           <div style={{ margin: '20px 0' }}>
