@@ -780,6 +780,42 @@ class PokerSeriesDiscoveryTests(unittest.TestCase):
         self.assertEqual(patch["events_count"], 1)
 
 
+class SeriesVenueMatchingFollowsTheDirectory(unittest.TestCase):
+    """2026-12-01: Source 4 matched series to rooms through a checked-in
+    catalog that still held retired rooms and their dead websites."""
+
+    def setUp(self):
+        scraper._LISTED_ROOMS_CACHE = None
+
+    def tearDown(self):
+        scraper._LISTED_ROOMS_CACHE = None
+
+    def test_listed_rooms_come_from_the_database_with_the_listed_room_rule(self):
+        rows = [{"id": 1, "name": "Graton Resort & Casino", "state": "CA", "venue_type": "casino"}]
+        with mock.patch.object(scraper, "sb_get_paged", return_value=rows) as get:
+            self.assertEqual(scraper.listed_directory_rooms(), rows)
+            self.assertEqual(scraper.listed_directory_rooms(), rows)
+        get.assert_called_once()
+        table, params = get.call_args.args
+        self.assertEqual(table, "poker_venues")
+        for rule in ("is_active=eq.true", "is_suppressed=eq.false", "canonical_venue_id=is.null",
+                     "venue_type=not.in.(series,tour,home_game)",
+                     "or=(source.is.null,source.neq.self_registration,data_quality.in.(scraped_verified,canonical))"):
+            self.assertIn(rule, params)
+
+    def test_a_failed_read_is_not_cached_and_source_4_skips(self):
+        with mock.patch.object(scraper, "sb_get_paged", return_value=None):
+            self.assertEqual(scraper.listed_directory_rooms(), [])
+            self.assertIsNone(scraper._LISTED_ROOMS_CACHE)
+            with mock.patch.object(scraper, "scrapling_fetch") as fetch:
+                self.assertEqual(scraper._try_bravo_venue("pa_x", "Graton Poker Series", "b", None, "CA"), [])
+                fetch.assert_not_called()
+
+    def test_source_4_never_reads_the_checked_in_catalog(self):
+        source = (SCRIPT_DIR / "poker_series_scraper.py").read_text()
+        self.assertNotIn("PROJECT_ROOT / 'data' / 'all-venues.json'", source)
+
+
 class LiveListingAndCardPlayerCoverage(unittest.TestCase):
     """2026-11-29: the series collector read only page 1 of the PokerAtlas
     listing, stored whole cards as series names, failed every run on series

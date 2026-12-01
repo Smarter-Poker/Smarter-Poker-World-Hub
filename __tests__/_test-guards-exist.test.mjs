@@ -956,6 +956,7 @@ import './gsc-series5-phase8.test.mjs';
 // 2026-11-30: series, tours and venue pages tell the truth about time.
 import './pnm-series-tours-venue-pages-20261130.test.mjs';
 import './pnm-links-skip-the-entry-redirect.law.test.mjs';
+import './pnm-collectors-follow-the-directory.law.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
@@ -1073,6 +1074,7 @@ import './trivia-verified-math-questions.test.mjs';
 import './trivia-verified-math-refill.test.mjs';
 import './trivia-no-repeat-policy.test.mjs';
 import './trivia-followups-20261130.test.mjs';
+import './trivia-horse-gates-mint-first.test.mjs';
 import './trivia-client-wiring-20261130.test.mjs';
 import './trivia-integrity-guards-2026-11-30.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
@@ -1158,6 +1160,8 @@ import './trivia-server-hardening-20261130.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';
+import './pio-v31-spot-reader.test.mjs';
+import './training-pio-v31-serving.test.mjs';
 import './training-folded-cards-guard.test.mjs';
 import './verification-console-layout.law.test.mjs';
 // 2026-11-29: Poker Near Me reads "today" from the viewer's date or each

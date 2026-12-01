@@ -351,14 +351,11 @@ def main():
             patch_data = {"schedule_scrape_url": found_source["url"]}
             if found_source.get("slug"):
                 patch_data["pokeratlas_slug"] = found_source["slug"]
-            try:
-                sb_patch("poker_venues", f"?id=eq.{vid}", patch_data)
-            except Exception as e:
-                # Column might not exist — try just website
-                try:
-                    sb_patch("poker_venues", f"?id=eq.{vid}", {"website": found_source["url"]})
-                except:
-                    pass
+            # A schedule source is never the venue's website. The fallback that
+            # wrote it into poker_venues.website stored PokerAtlas pages as 40
+            # rooms' own sites (removed 2026-12-01; the
+            # poker_venues_website_is_not_a_directory_page constraint refuses it).
+            sb_patch("poker_venues", f"?id=eq.{vid}", patch_data)
         else:
             unmatched += 1
             status = "❌"

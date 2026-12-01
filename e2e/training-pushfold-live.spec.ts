@@ -430,3 +430,94 @@ for (const game of PUSHFOLD_GAMES) {
     }
   });
 }
+
+// ── Postflop cash games served from the validated V31 Pio catalog ─────────
+// One question each: the answers are the solved node's own actions (two or
+// three), the table is drawn at the table size the spot was solved at, the
+// prompt states the whole line, and the graded result explains the solver's
+// strategy for the hand. Answering writes ordinary training progress only.
+const SOLVER_GAMES = [
+  { gameId: 'cash-025', tableSizes: [2, 6] },
+  { gameId: 'cash-010', tableSizes: [9] },
+];
+const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no)\b/i;
+
+for (const game of SOLVER_GAMES) {
+  test(`${game.gameId}: a validated Pio spot is dealt with its own solver actions and graded with the solver's strategy`, async ({ page }, testInfo) => {
+    const guard = await guardPage(page);
+    const arenaPath = `/hub/training/arena/${game.gameId}`;
+    const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
+    try {
+      await page.goto(arenaPath, { waitUntil: 'domcontentloaded' });
+      await assertSignedIn(page, arenaPath);
+      const start = page.locator('.sp-arena-lobby__start');
+      const table = page.locator('[data-training-ui="club-arena-table"]');
+      await expect(start.or(table).first(), `neither the arena intro nor a question appeared. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 90_000 });
+      const introShown = !(await table.isVisible().catch(() => false)) && await start.isVisible().catch(() => false);
+      receipt.introShown = introShown;
+      if (introShown) {
+        const answerSource = page.locator('.sp-arena-lobby__heading [data-training-answer-source]').first();
+        await expect(answerSource, `the arena intro shows no question-type label. On screen: ${await describePage(page)}`)
+          .toHaveAttribute('data-training-answer-source', 'solver_spots', { timeout: 30_000 });
+        await expect(answerSource).toHaveText('Solver Spots');
+        await expect(start, `the start button never became ready. On screen: ${await describePage(page)}`).toBeEnabled({ timeout: 90_000 });
+        const startText = ((await start.textContent()) || '').replace(/\s+/g, ' ').trim();
+        receipt.startButton = startText;
+        expect(startText, `the game failed to load its questions: the start button reads "${startText}". ${context(guard)}`).not.toMatch(/retry|try again/i);
+        await start.click();
+      }
+      await expect(table, `the table did not appear after starting. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 90_000 });
+      const answers = page.locator('.sp-club-gto-actions [data-action]');
+      await expect(answers.first(), `the table shows no answer buttons. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 60_000 });
+      await expect(table, `the table is not waiting for an answer. On screen: ${await describePage(page)}`).toHaveAttribute('data-training-visual-state', 'action', { timeout: 30_000 });
+      await page.waitForTimeout(1_500);
+
+      const question = await readQuestion(page);
+      receipt.question = question;
+      receipt.questionScreenshot = await saveViewport(page, testInfo, `${game.gameId}-question`);
+      expect(question.viewportWidth, 'the suite must run at a 375px-wide phone viewport').toBe(375);
+      expect(question.gameId, `the table is for ${question.gameId}, not ${game.gameId}`).toBe(game.gameId);
+      const shown = question.actions.filter((action) => action.visible);
+      const problems: string[] = [];
+      if (shown.length < 2 || shown.length > 3) problems.push(`${shown.length} answers shown; a solved node here has two or three`);
+      for (const action of shown) {
+        if (!SOLVER_ANSWER_LABEL.test(action.label)) problems.push(`answer "${action.label}" is not a solver action`);
+      }
+      if (!game.tableSizes.includes(question.playerCount)) problems.push(`table drawn ${question.playerCount}-handed, solved at ${game.tableSizes.join(' or ')}`);
+      if (!['flop', 'turn', 'river'].includes(String(question.street || '').toLowerCase())) problems.push(`street "${question.street}" is not postflop`);
+      if (!/Preflop:/.test(question.prompt) || !/You hold/.test(question.prompt)) problems.push(`the prompt does not state the line and the hand: "${question.prompt.slice(0, 200)}"`);
+      if (question.rangeInputs !== 0) problems.push('a sizing slider is on the table');
+      if (question.sizingPresets.length) problems.push(`sizing presets are on the table: ${question.sizingPresets.join(', ')}`);
+      expect(problems, `${game.gameId} question. Found: ${JSON.stringify(question)}`).toEqual([]);
+
+      const first = answers.nth(question.actions.findIndex((action) => action.visible));
+      await expect(first).toBeEnabled({ timeout: 15_000 });
+      await first.click();
+      const result = page.locator('[data-training-result-popup][data-training-feedback="verdict"]').first();
+      const saveError = page.locator('[data-testid="training-answer-save-error"], [data-testid="training-transition-error"]').first();
+      await expect(result.or(saveError).first(), `no result appeared after answering. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 90_000 });
+      if (await saveError.isVisible().catch(() => false)) {
+        const errorText = ((await saveError.textContent()) || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+        receipt.saveError = errorText;
+        throw new Error(`${game.gameId}: the answer was not graded, the page shows "${errorText}". Requests: ${context(guard)}`);
+      }
+      await expect.poll(async () => (await readResult(page)).explanation.length, {
+        timeout: 30_000,
+        message: `${game.gameId}: the result shows no explanation text`,
+      }).toBeGreaterThanOrEqual(20).catch(() => {});
+      await page.waitForTimeout(800);
+      const graded = await readResult(page);
+      receipt.result = graded;
+      receipt.resultScreenshot = await saveViewport(page, testInfo, `${game.gameId}-result`);
+      expect(graded.verdict, `${game.gameId}: no Correct or Incorrect verdict. Found: ${JSON.stringify(graded)}`).toMatch(/^(?:Correct|Incorrect)$/i);
+      expect(graded.explanation, `${game.gameId}: the explanation is not the solver's strategy for the hand. Found: ${JSON.stringify(graded)}`).toMatch(/PioSOLVER strategy for/);
+
+      expect(guard.pageErrors, `uncaught page errors in ${game.gameId}. ${context(guard)}`).toEqual([]);
+      expect(guard.spend, `${game.gameId} attempted a diamond spend or claim (blocked). ${context(guard)}`).toEqual([]);
+      expect(guard.outsideWrites, `${game.gameId} attempted a write outside training play (blocked). ${context(guard)}`).toEqual([]);
+      receipt.passed = true;
+    } finally {
+      writeReceipt(game.gameId, { ...receipt, requests: JSON.parse(context(guard)), telemetryBlocked: guard.telemetry, sessionRefreshes: guard.sessionRefreshes });
+    }
+  });
+}
