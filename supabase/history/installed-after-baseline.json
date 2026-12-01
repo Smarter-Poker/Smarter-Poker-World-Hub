@@ -793,6 +793,24 @@
       "installedVersion": "20261201153750",
       "path": "supabase/migrations/20261201153750_pnm_listed_rooms_carry_their_pokeratlas_slugs.sql",
       "sha256": "2866eba95b63563b1cc98f359df5543ffc61237314e8c587ab24593690202cf8"
+    },
+    {
+      "path": "supabase/migrations/20261201152625_pnm_search_gaps.sql",
+      "sha256": "dd52c89dce414a563d83ef7b2378d0e3dc733f2d7907ffe3dc9bd0e072bc7592",
+      "installedVersion": "20261201152625",
+      "installedName": "pnm_search_gaps"
+    },
+    {
+      "path": "supabase/migrations/20261201152725_pnm_follow_alerts.sql",
+      "sha256": "01ed21fb22e3c66e3e438142b7261fc162bca235c25c7aac051378f0d294b979",
+      "installedVersion": "20261201152725",
+      "installedName": "pnm_follow_alerts"
+    },
+    {
+      "installedName": "pnm_follow_alerts_per_recipient",
+      "installedVersion": "20261201160557",
+      "path": "supabase/migrations/20261201160557_pnm_follow_alerts_per_recipient.sql",
+      "sha256": "192c3819b199a3336f233aae52ac2cee5d97bd47cacde8069ac6a4088e6cf03f"
     }
   ]
 }

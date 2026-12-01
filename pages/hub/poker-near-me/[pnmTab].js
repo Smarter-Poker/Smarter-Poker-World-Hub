@@ -3680,6 +3680,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           openVenueModal={openVenueModal}
           authToken={user?.access_token || sessionToken || undefined}
           requireOnline={requireOnline}
+          favorites={favorites}
         />
       </TabErrorBoundary>
     </section>
@@ -3942,6 +3943,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             allSeries={series || []}
             searchHistory={searchHistory}
             cachedFetch={cachedFetch}
+            locationLabel={gpsLocationLabel || ''}
           />
         )}
 
