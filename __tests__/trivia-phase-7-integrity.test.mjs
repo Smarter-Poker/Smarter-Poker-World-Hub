@@ -58,9 +58,10 @@ test('verified settlement atomically owns analytics and immutable result events'
 });
 
 test('tournament analytics and prize wheel are server-owned', () => {
-    assert.match(tournamentSubmit, /fn_trivia_round_submit_verified_v3/);
-    assert.match(tournamentSubmit, /legacy_answer_shape_rejected/);
-    assert.doesNotMatch(tournamentSubmit, /usedLegacyShape|STRICT_GRADING|addEntryTotals/);
+    // The legacy round grader is a database-free 410 tombstone (2026-11-30);
+    // it can no longer grade or write anything, verified or not.
+    assert.match(tournamentSubmit, /error: 'legacy_tournament_submit_round_retired'/);
+    assert.doesNotMatch(tournamentSubmit, /usedLegacyShape|STRICT_GRADING|addEntryTotals|\.rpc\(|\.from\(/);
     assert.match(migration, /record_trivia_tournament_question_results_v3/);
     assert.match(migration, /fn_trivia_round_submit_verified_v3/);
     assert.match(atomicTournamentTotals, /UPDATE public\.trivia_tournament_entries AS e/);
@@ -84,11 +85,11 @@ test('pool and economy audits match live contracts', () => {
     assert.match(generationCron, /final depth refresh failed/);
 });
 
-test('daily stats expose the verified daily high score, not the streak length', () => {
-    assert.match(dailyRoute, /const \[[\s\S]*?\{ data: bestScoreRow \}/);
-    assert.match(dailyRoute, /\.eq\('server_verified', true\)/);
-    assert.match(dailyRoute, /bestScore: bestScoreRow\?\.score \|\| 0/);
-    assert.doesNotMatch(dailyRoute, /bestScore: streak\.best_streak/);
+test('the uncalled legacy /api/trivia/daily route is retired and cannot report stats or questions', () => {
+    // Retired 2026-11-30 (it had no caller); the Daily runs on the v3 engine
+    // through /api/trivia/session-start.
+    assert.match(dailyRoute, /error: 'legacy_daily_route_retired'/);
+    assert.doesNotMatch(dailyRoute, /bestScore|best_streak|\.from\(|\.rpc\(/);
 });
 
 test('factual generation and verification fail closed on malformed or duplicate rows', () => {

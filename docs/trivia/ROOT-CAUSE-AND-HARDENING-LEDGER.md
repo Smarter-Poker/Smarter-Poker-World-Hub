@@ -1,0 +1,57 @@
+# Trivia: Root Cause and Hardening Ledger
+
+Every Trivia defect fixed from 2026-11-29 to 2026-12-01, why and how it broke, and the
+gate that now stops it coming back. Read this before changing the Nightly tournament,
+1v1, the question pool, the treasury or the reminders. Details and evidence live in
+`.agent/audits/2026-11-30-trivia-integrity-sweep.md` and `...-part-2.md`.
+
+## The method (every agent, every fix set)
+
+Owner standing rule. After finishing a set of fixes:
+
+1. **Sweep.** Check the changed area and its callers for bugs, gaps, stubs, errors,
+   regressions and wiring issues (trigger, wiring, authorization, persistence, consumer,
+   observable result).
+2. **Prove each fix is a source fix.** It lives in the owning code, schema, constraint
+   or configuration. No cron, watcher, reconciler, repair loop or one-time data edit
+   presented as the fix.
+3. **Root-cause each one.** Write down why it broke and how (the design assumption that
+   failed, not only the symptom).
+4. **Harden each one.** Add the gate that fails if it regresses: a constraint, a migration
+   assertion, or a test that runs in a required check. A test file that no required check
+   runs is not a gate (`__tests__/_test-guards-exist.test.mjs` imports every test).
+5. **Record it here** (one row per fix) and include this method in every handoff prompt.
+
+## Ledger
+
+| # | Defect | Why and how it broke | Source fix | Regression gate |
+|---|--------|----------------------|------------|-----------------|
+| 1 | Nightly never played out for a human (2026-11-28) | The page auto-called `view` (resume) for a seat that had never opened, got `no_session`, and its Retry repeated the same call; `open` was never sent, so the seat became a no-show | Page auto-opens a live round with the server `open` action; one working Play Round Now button (PR #3420) | `__tests__/trivia-nightly-autoplay.test.mjs` |
+| 2 | 1v1 against horses silently kept searching since Nov 24 | The pvp horse gate needs 25,000 in the treasury; the 10% horse rake left the treasury every night, so it drained to 24,160 | Mint top-up inside `trivia_ledger_treasury_guard` (below 60,000 → 100,000) before any subsidy or payout; rake recycled after settlement (`20261129211629`, `20261129211833`) | `__tests__/trivia-nightly-entry-push-mint.test.mjs`; `trivia_ledger_health_v1` treasury findings |
+| 3 | Entry was 10 Diamonds | Rules version still priced at 10 | New rules version at 100 through the audited reprice door (`20261129211629`) | `trivia-nightly-entry-push-mint.test.mjs` |
+| 4 | No 3-minute reminder, only for Remind Me tappers | Reminder lead was 20 minutes and only for subscribers; the contract function still said 15 after the dispatcher changed | Every entrant at T-3; round-live push per round (`20261129211629`, `20261130041730`) | `trivia-nightly-entry-push-mint.test.mjs`, `trivia-integrity-guards-2026-11-30.test.mjs` |
+| 5 | Nov 28 entrant lost 10 Diamonds | Consequence of #1 | One-time make-whole (`20261129214340`); not a fix, the fix is #1 | n/a |
+| 6 | 4,654 wrong, unprovable, duplicate, ambiguous or give-away questions | The model writer checked its own questions; two agreeing model answers made a question servable | Full audit, quarantine with reason, 5,233 verified replacements; servable only with a verified full review of the served revision (`20261130040706`) | `trivia-integrity-guards-2026-11-30.test.mjs`; migration aborts if anything servable lacks a full review |
+| 7 | Questions could repeat inside 60 days | Exclusion lived in per-player selection only; Daily's shared roster never checked history | Hard 60-day exclusion in the selector and in Daily, Daily questions reserved (`20261129232817`, `20261130040904`) | `trivia-no-repeat-policy.test.mjs`; health alarms on any repeat (`repeat_rate_7d`) |
+| 8 | Questions printed their own answer | No check compared answer text to question text | Eligibility rejects answer-in-question (`20261130040706`) | `trivia-integrity-guards-2026-11-30.test.mjs` |
+| 9 | Horses earned nothing and were left out of the monthly championship | An `is_horse` branch written to exclude horses from one thing excluded them from everything | Finalization and championship treat horses as players (`20261130040904`) | `trivia-integrity-guards-2026-11-30.test.mjs` |
+| 10 | Four ICM questions marked a wrong answer | Generator and test solver shared the same rounding, so the "independent" check agreed with the bug | Quarantined; independent solver with its own arithmetic (`20261130042451`, `src/lib/trivia/verifiedMathSolver.mjs`) | `trivia-verified-math-questions.test.mjs`, `trivia-verified-math-refill.test.mjs` |
+| 11 | Solo ICM games could not be built at their difficulty mix | The only ICM generator labeled everything hard; nothing refilled easy and medium | Verified backfills (`20261130050334`, `20261130051253`) and the daily verified-math refill (PR #3454) | health `thin_profiles` and per-difficulty supply; refill tests |
+| 12 | An operator's approval no longer put a question in play | #6 made a full review mandatory; Approve only set `audit_verified` | Approve records the full review (`20261130052617`, PR #3463) | `trivia-followups-20261130.test.mjs` |
+| 13 | Paid Skip refused 167 questions; policy modules refused real ids | A UUID shape check stricter than the ids the database issues | One shared `uuidShape.mjs` (PR #3452) | `trivia-client-wiring-20261130.test.mjs` |
+| 14 | Fake Resume when a mode ran out of fresh questions | The refused start left a resume pointer behind | Refused starts retire the pointer; the page says the pool is exhausted (PR #3452) | `trivia-client-wiring-20261130.test.mjs` |
+| 15 | Server routes reported success shapes on failure; dead write paths | Legacy routes kept after the v3 engine | Honest statuses, retired routes return 410 (PR #3453) | `trivia-server-hardening-20261130.test.mjs` |
+| 16 | Pool guard measured raw rows and a retired Daily tag | Written before the eligibility view and the v3 Daily roster | Guard reads the servable view and today's roster (PR #3453) | `trivia-server-hardening-20261130.test.mjs` |
+| 17 | Economy break-even showed a tenth of real amounts | Simulation still assumed the 10-Diamond entry | Reads the live rules version (PR #3453) | economy simulation tests pin both prices |
+| 18 | Every PR failed Pre-Deploy on the room-count snapshot | The directory shrank as duplicates were retired; the snapshot is a hand-kept lower bound | Snapshot lowered to live (#3464); stale #3456 closed | CHECK 25 in `scripts/ci/check-live-contracts.mjs` |
+
+## Known limits (not defects, recorded so nobody rediscovers them)
+
+- The review queue holds about 3,300 model-written questions. None reaches players
+  without a full review; the health check reports the backlog as a warning.
+- `gto_scenarios` is listed in roster profiles but has no servable questions; rosters
+  draw from the other categories and the health check names it in
+  `empty_profile_categories`.
+- The pvp horse gate (`trivia_competitive_release_required_v1`) still refuses below
+  25,000 rather than minting. It is unreachable while every treasury debit goes through
+  `trivia_ledger_treasury_guard`; any new treasury debit must call that guard.

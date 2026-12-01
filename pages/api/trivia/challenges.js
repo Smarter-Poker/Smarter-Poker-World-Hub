@@ -76,7 +76,11 @@ function errorStatus(code) {
         case 'too_many_open_challenges': return 409;
         case 'pvp_joins_paused':
         case 'rules_unavailable':
-        case 'pvp_configuration_unavailable': return 503;
+        case 'pvp_configuration_unavailable':
+        // trivia_friend_challenge_accept_v1 returns match_create_failed when the
+        // paired match could not be opened. It is a server-side refusal the
+        // accepter can retry, exactly as pvpErrorStatus treats it for matchmaking.
+        case 'match_create_failed': return 503;
         default: return 500;
     }
 }

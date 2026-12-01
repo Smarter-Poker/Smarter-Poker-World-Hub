@@ -73,11 +73,13 @@ test('disabled tournament APIs are non-cacheable and direct navigation redirects
 });
 
 test('every tournament entry or play surface uses the fail-closed server gate', () => {
+    // The pre-Phase 6 entry alias, round server and round grader are retired:
+    // database-free 410 tombstones (src/lib/trivia/retiredRoute.mjs), so there
+    // is no gate left to bypass. Live entry and play run through
+    // /api/trivia/nightly/[action], which checks the gate in its factory.
     for (const source of [entryRoute, questionsRoute, submitRoute]) {
-        assert.match(
-            source,
-            /if \(!areTriviaTournamentsReleased\(process\.env\)\)[\s\S]{0,180}rejectUnavailableTriviaTournament\(res\)/,
-        );
+        assert.match(source, /sendRetiredTriviaRoute\(req, res, \{/);
+        assert.doesNotMatch(source, /serviceClient|createClient|\.rpc\(|\.from\(/);
     }
     assert.match(
         tournamentPage,

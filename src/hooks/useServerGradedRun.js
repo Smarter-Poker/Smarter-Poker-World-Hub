@@ -43,8 +43,10 @@ import { acquireActiveTriviaRun } from '../lib/trivia/activeRunSignal.mjs';
 import { isTerminalEndlessHighScoreProjection } from '../lib/trivia/highScoreProjectionPolicy.mjs';
 import {
     isAuthoritativeRetirementCode,
+    retiresRecoveryAfterStartFailure,
     triviaRunErrorCode,
 } from '../lib/trivia/runRecoveryPolicy.mjs';
+import { isUuidShape } from '../lib/trivia/uuidShape.mjs';
 import useTriviaIntegrityTelemetry from './useTriviaIntegrityTelemetry';
 
 /**
@@ -71,7 +73,6 @@ export const SERVER_GRADING_ENABLED = true;
  */
 const SELF_SETTLING_MODES = new Set(['tournaments']);
 const DURABLE_TIMEOUT_MODES = new Set(['endless', 'survival']);
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function createStartNonce() {
     if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -293,7 +294,7 @@ export default function useServerGradedRun(mode, opts = {}) {
 
     const persistPendingTimeout = useCallback((questionId, expectedSessionId = sessionRef.current) => {
         if (!DURABLE_TIMEOUT_MODES.has(mode)) return null;
-        if (!accountId || !UUID_RE.test(String(questionId || '')) || !expectedSessionId) {
+        if (!accountId || !isUuidShape(String(questionId || '')) || !expectedSessionId) {
             throw recoveryCustodyError();
         }
         const recovery = recoveryRef.current
@@ -437,6 +438,10 @@ export default function useServerGradedRun(mode, opts = {}) {
         startingOperationRef.current = operation;
         setIsStarting(true);
         setError(null);
+        // Phase of the durable pointer this request carries, held until the
+        // server answers. A refusal that proves the nonce never became a
+        // session retires a 'starting' pointer (runRecoveryPolicy.mjs).
+        let startRequestPhase = null;
         try {
             if (mode !== 'pvp' && !accountId) throw recoveryCustodyError();
             let recovery = recoveryRef.current;
@@ -469,6 +474,7 @@ export default function useServerGradedRun(mode, opts = {}) {
                     }));
                     if (!custody) throw recoveryCustodyError();
                     recovery = custody;
+                    startRequestPhase = custody.phase;
                 }
             }
             // matchId is pvp-only: it binds the session to a match row, makes
@@ -487,6 +493,7 @@ export default function useServerGradedRun(mode, opts = {}) {
                 },
                 resolveAccessToken
             );
+            startRequestPhase = null;
             requireCurrentOperation(operationScope);
             pendingStartNonceRef.current = null;
             sessionRef.current = json.sessionId;
@@ -551,7 +558,11 @@ export default function useServerGradedRun(mode, opts = {}) {
                 throw staleAccountOperationError();
             }
             const code = triviaRunErrorCode(e);
-            if (mode !== 'pvp' && isAuthoritativeRetirementCode(code)) {
+            // A start refused with no_questions_available (or another refusal
+            // that proves no session was created) leaves nothing to resume.
+            // Keeping the 'starting' pointer offered a Resume Run that failed
+            // the same way for up to 24 hours.
+            if (mode !== 'pvp' && retiresRecoveryAfterStartFailure(code, startRequestPhase)) {
                 pendingStartNonceRef.current = null;
                 retireRecovery();
             }
@@ -643,7 +654,7 @@ export default function useServerGradedRun(mode, opts = {}) {
             const code = triviaRunErrorCode(e);
             if (DURABLE_TIMEOUT_MODES.has(mode)
                 && code === 'position_out_of_order'
-                && UUID_RE.test(String(e?.payload?.priorQuestionId || ''))) {
+                && isUuidShape(String(e?.payload?.priorQuestionId || ''))) {
                 try {
                     persistPendingTimeout(e.payload.priorQuestionId, id);
                 } catch (custodyError) {
@@ -710,7 +721,7 @@ export default function useServerGradedRun(mode, opts = {}) {
             const code = triviaRunErrorCode(e);
             if (DURABLE_TIMEOUT_MODES.has(mode)
                 && code === 'position_out_of_order'
-                && UUID_RE.test(String(e?.payload?.priorQuestionId || ''))) {
+                && isUuidShape(String(e?.payload?.priorQuestionId || ''))) {
                 try {
                     persistPendingTimeout(e.payload.priorQuestionId, id);
                 } catch (custodyError) {

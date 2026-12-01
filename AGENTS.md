@@ -93,3 +93,7 @@ Outstanding inputs, all owned by Dan:
 - the current rules pages of each Reddit community, before any Reddit draft moves forward.
 
 Product facts follow the reddit-agent skill's "Verified Product Facts". Chips are never written with a currency symbol, and freeroll copy uses the schedule in `src/lib/freerolls/freeBuySchedule.mjs`.
+
+## Trivia
+
+Before changing Nightly, 1v1, the question pool, the treasury or reminders, read `docs/trivia/ROOT-CAUSE-AND-HARDENING-LEDGER.md`. It also holds the fix, root-cause and harden method every fix set follows; include it in handoffs.

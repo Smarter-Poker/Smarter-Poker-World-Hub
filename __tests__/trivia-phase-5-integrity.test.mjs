@@ -51,8 +51,10 @@ test('public question surfaces cannot return answer keys', () => {
     assert.match(answerLock, /p\.proname = 'get_unseen_questions'/);
     assert.match(answerLock, /'REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC, anon, authenticated'/);
     assert.match(answerLock, /has_function_privilege\('authenticated', p\.oid, 'EXECUTE'\)/);
-    assert.equal(/PUBLIC_QUESTION_COLUMNS\s*=\s*[^\n]*correct_index/.test(daily), false);
-    assert.match(daily, /\.map\(toPublicQuestion\)/);
+    // The legacy anonymous /api/trivia/daily route is retired (410); it can
+    // return no question at all, so it cannot return an answer key.
+    assert.doesNotMatch(daily, /correct_index|\.from\(|\.rpc\(/);
+    assert.match(daily, /error: 'legacy_daily_route_retired'/);
 });
 
 test('session start owns canonical run sizes and atomic entry charging', () => {

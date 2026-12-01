@@ -110,7 +110,6 @@
   "pages/api/trivia/session-start.js": 2,
   "pages/api/trivia/session-submit.js": 3,
   "pages/api/trivia/tournament-lifecycle.js": 1,
-  "pages/api/trivia/tournament-submit-round.js": 1,
   "pages/api/user/get-header-stats.js": 1,
   "pages/api/video-library/catalog.js": 4,
   "pages/api/video-library/discovery.js": 1,

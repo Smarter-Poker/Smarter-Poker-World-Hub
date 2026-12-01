@@ -262,6 +262,17 @@ const TOURNAMENT_NIGHTLY_V1 = {
     references: { settlement: 'trivia_tourn_settlement_<tournament>' },
 };
 
+// Owner direction 2026-11-29: the Nightly entry is 100 Diamonds. Installed by
+// supabase/migrations/20261129211629_trivia_nightly_100_entry_mint_and_3_minute_push.sql,
+// which builds @2 from the @1 canonical text by replacing exactly the fee and
+// the provisional note. Every other term is unchanged from @1, so the canonical
+// JSON (and its SHA-256) of this object is the row the database stores.
+const TOURNAMENT_NIGHTLY_V2 = {
+    ...TOURNAMENT_NIGHTLY_V1,
+    provisional_note: 'Owner direction 2026-11-29: entry fee 100 Diamonds; every other term is unchanged from tournament.nightly@1.',
+    entry: { ...TOURNAMENT_NIGHTLY_V1.entry, fee: 100 },
+};
+
 const APPROVED_TODAY = 'Behavior as deployed on 2026-09-29 (Phase 2 registry seed of live behavior)';
 
 function version(rulesKey, versionNo, family, mode, provisional, approvalSource, rules) {
@@ -279,6 +290,9 @@ export const TRIVIA_RULE_VERSIONS = Object.freeze([
         'Owner direction 2026-11-27: 1v1 Smarter Horse matches within 15 to 30 seconds', PVP_V2),
     version('tournament.nightly', 1, 'tournament', 'tournaments', true,
         'PROVISIONAL - chosen by Phase 2 (conservative); pending product-owner approval', TOURNAMENT_NIGHTLY_V1),
+    // Later versions of a key come after earlier ones: CURRENT_RULES keeps the last.
+    version('tournament.nightly', 2, 'tournament', 'tournaments', false,
+        'Owner direction 2026-11-29 (Dan): Nightly Trivia entry is 100 Diamonds', TOURNAMENT_NIGHTLY_V2),
 ]);
 
 export const CURRENT_RULES = Object.freeze(Object.fromEntries(TRIVIA_RULE_VERSIONS.map(v => [v.rulesKey, v.id])));

@@ -10,13 +10,29 @@ import {
 } from './rules/index.mjs';
 import { simulateTriviaEconomy } from './economySimulation.mjs';
 
+// The treasury limits public.trivia_ledger_config holds in production.
+// floor: Phase 2 seed (20260930043221_trivia_p2_ledger_foundation.sql).
+// dailyCeiling / exposureCeiling / warningLevel: owner direction 2026-11-29,
+// set by 20261129211629_trivia_nightly_100_entry_mint_and_3_minute_push.sql
+// (trivia_ledger_set_config 150000 / 150000 / 35000) for the 100-Diamond
+// Nightly entry. __tests__/trivia-server-hardening-20261130.test.mjs replays
+// every trivia_ledger_set_config in the migrations and fails if these drift.
+// openingBalance is a forecast assumption, not a config row: the Mint target
+// the same migration minted treasury:trivia up to at install (read back
+// 99,990 on 2026-11-30).
 export const LIVE_TREASURY_CONFIG = Object.freeze({
-    openingBalance: 25000,
+    openingBalance: 100000,
     floor: 0,
-    dailyCeiling: 3000,
-    exposureCeiling: 3000,
-    warningLevel: 6000,
+    dailyCeiling: 150000,
+    exposureCeiling: 150000,
+    warningLevel: 35000,
+    // The Mint (same migration): trivia_ledger_treasury_guard calls
+    // trivia_treasury_mint_to_reserve_v1 before a Smarter Horse seat would take
+    // treasury:trivia under 60,000 and tops it up to 100,000 (plus that seat).
+    mint: Object.freeze({ lowWater: 60000, target: 100000 }),
 });
+
+const fmt = (n) => Number(n).toLocaleString('en-US');
 
 export const DEFAULT_REGIMES = Object.freeze([
     {
@@ -210,6 +226,7 @@ export function runMonteCarloRegime(
     const totalTournamentRakes = [];
     const totalPvpRakes = [];
     const totalPlatformNets = [];
+    const totalMinted = [];
     const blockedEventsArr = [];
     const dailyCapDaysArr = [];
     let warningBreaches = 0;
@@ -235,6 +252,15 @@ export function runMonteCarloRegime(
         let humanNetSum = 0;
         let blockedEvents = 0;
         let dailyCapDays = 0;
+        let mintedSum = 0;
+        // Mirrors trivia_ledger_treasury_guard: mint before a seat subsidy
+        // would take the treasury under the low-water mark.
+        const mintBefore = (amount) => {
+            if (!config.mint || balance - amount >= config.mint.lowWater) return;
+            const minted = config.mint.target + amount - balance;
+            balance += minted;
+            mintedSum += minted;
+        };
 
         for (let day = 1; day <= days; day += 1) {
             let dailyDebit = 0;
@@ -251,6 +277,7 @@ export function runMonteCarloRegime(
             const subsidy = horseTarget * fee;
             const humanHold = humanEntrants * fee;
 
+            mintBefore(subsidy);
             if (
                 balance - subsidy < config.floor ||
                 dailyDebit + subsidy > config.dailyCeiling ||
@@ -325,6 +352,7 @@ export function runMonteCarloRegime(
                     pvpRakeSum += rake;
                     humanNetSum -= rake;
                 } else {
+                    mintBefore(stake);
                     if (
                         balance - stake < config.floor ||
                         dailyDebit + stake > config.dailyCeiling ||
@@ -381,7 +409,8 @@ export function runMonteCarloRegime(
             maxTerminalEscrow = Math.max(maxTerminalEscrow, Math.abs(exposure));
         }
 
-        const treasuryDelta = balance - config.openingBalance;
+        // Minted diamonds are platform issuance, not platform earnings.
+        const treasuryDelta = balance - config.openingBalance - mintedSum;
         const platformNet = treasuryDelta + tournRakeSum + pvpRakeSum;
         if (platformNet + humanNetSum !== 0) {
             throw new Error(`Global conservation violation: platform=${platformNet} human=${humanNetSum}`);
@@ -394,6 +423,7 @@ export function runMonteCarloRegime(
         totalTournamentRakes.push(tournRakeSum);
         totalPvpRakes.push(pvpRakeSum);
         totalPlatformNets.push(platformNet);
+        totalMinted.push(mintedSum);
         blockedEventsArr.push(blockedEvents);
         dailyCapDaysArr.push(dailyCapDays);
         if (breachedWarning) {
@@ -417,7 +447,8 @@ export function runMonteCarloRegime(
         dailyAvg: {
             grossSubsidy: round2(avg(totalSubsidies) / days),
             horseReturn: round2(avg(totalHorseReturns) / days),
-            treasuryNetDraw: round2((config.openingBalance - avg(endingBalances)) / days),
+            treasuryNetDraw: round2((config.openingBalance + avg(totalMinted) - avg(endingBalances)) / days),
+            minted: round2(avg(totalMinted) / days),
             tournamentRake: round2(avg(totalTournamentRakes) / days),
             pvpRake: round2(avg(totalPvpRakes) / days),
             totalRake: round2((avg(totalTournamentRakes) + avg(totalPvpRakes)) / days),
@@ -426,7 +457,8 @@ export function runMonteCarloRegime(
         horizonTotals: {
             meanGrossSubsidy: round2(avg(totalSubsidies)),
             meanHorseReturn: round2(avg(totalHorseReturns)),
-            meanTreasuryNetDraw: round2(config.openingBalance - avg(endingBalances)),
+            meanTreasuryNetDraw: round2(config.openingBalance + avg(totalMinted) - avg(endingBalances)),
+            meanMinted: round2(avg(totalMinted)),
             meanTotalRake: round2(avg(totalTournamentRakes) + avg(totalPvpRakes)),
             meanPlatformNet: round2(avg(totalPlatformNets)),
             p5PlatformNet: percentile(totalPlatformNets, 5),
@@ -462,19 +494,48 @@ export function runMonteCarloRegime(
     };
 }
 
-export function computeAnalyticalBreakEven() {
-    const meanHorseTarget = 105;
+/**
+ * Closed-form break-even points for the CURRENT rules (or the rules passed in).
+ *
+ * Tournament: F is the entry fee, D the rake one settled entry pays
+ * (tournamentEntryRake), P = F - D what each entry adds to the prize pool.
+ * H horses (treasury-funded seats) and U humans enter; humans are alpha times
+ * as likely as a horse to cash, so the horses' share of the pool is
+ * H / (H + alpha U). Treasury draw = F H - P (H + U) H / (H + alpha U);
+ * platform net = rake D (H + U) - draw.
+ *   treasury break-even: U >= D H / (P - F alpha)      (when P > F alpha)
+ *   platform break-even: U >= (P alpha - F) H / (D alpha) (0 when P alpha <= F)
+ * PvP: W = winner payout / stake (pvpMoney). Against a horse the treasury
+ * gains W - 1 when the horse wins and loses 1 when the human wins.
+ *   treasury delta = W - 1 - W w; platform delta = 1 - W w (adds the rake 2 - W).
+ *
+ * The first version fixed F = 10, P = 9 and W = 1.8 by hand. The break-even
+ * head-counts are scale-free, so they stayed right when the Nightly entry
+ * became 100 Diamonds (nightly@2), but every Diamond amount was a tenth of
+ * the real one. Everything now comes from the rules registry.
+ */
+export function computeAnalyticalBreakEven({
+    tournamentRules = currentRules('tournament.nightly'),
+    pvpRules = currentRules('pvp.standard'),
+    meanHorseTarget = 105,
+} = {}) {
+    const F = tournamentRules.rules.entry.fee;
+    const D = tournamentEntryRake(tournamentRules.rules, F);
+    const P = F - D;
+    const H = meanHorseTarget;
+    const stake = Math.max(...pvpRules.rules.stakes);
+    const W = pvpMoney(pvpRules.rules, stake).winnerPayout / stake;
+
     const tournament = [0.75, 1.0, 1.25, 1.5, 2.0].map((alpha) => {
         const platformBreakEvenHumans =
-            9 * alpha <= 10 ? 0 : Math.ceil(((9 * alpha - 10) / alpha) * meanHorseTarget);
+            P * alpha <= F ? 0 : Math.ceil(((P * alpha - F) / (D * alpha)) * H);
         const treasuryOnlyBreakEvenHumans =
-            9 - 10 * alpha > 0 ? Math.ceil(meanHorseTarget / (9 - 10 * alpha)) : null;
-        const drawAt = (U) =>
-            round2(10 * meanHorseTarget - (9 * (meanHorseTarget + U) * meanHorseTarget) / (meanHorseTarget + alpha * U));
-        const platAt = (U) => round2(-drawAt(U) + (meanHorseTarget + U));
+            P - F * alpha > 0 ? Math.ceil((D * H) / (P - F * alpha)) : null;
+        const drawAt = (U) => round2(F * H - (P * (H + U) * H) / (H + alpha * U));
+        const platAt = (U) => round2(-drawAt(U) + D * (H + U));
         return {
             humanSkillRatioAlpha: alpha,
-            meanHorseTarget,
+            meanHorseTarget: H,
             treasuryOnlyBreakEvenHumans,
             platformConsolidatedBreakEvenHumans: platformBreakEvenHumans,
             expectedDailyTreasuryDrawAt20Humans: drawAt(20),
@@ -486,19 +547,27 @@ export function computeAnalyticalBreakEven() {
 
     const pvp = [0.4, 0.4444, 0.5, 0.5556, 0.6, 0.65, 0.7].map((humanWinRate) => ({
         humanWinRate,
-        treasuryDeltaPer100Stake: round2((0.8 - 1.8 * humanWinRate) * 100),
-        platformDeltaPer100Stake: round2((1.0 - 1.8 * humanWinRate) * 100),
+        treasuryDeltaPer100Stake: round2((W - 1 - W * humanWinRate) * 100),
+        platformDeltaPer100Stake: round2((1 - W * humanWinRate) * 100),
         requiredHumanVsHumanShareForPlatformBreakEven:
-            humanWinRate <= 5 / 9
+            humanWinRate <= 1 / W
                 ? 0
-                : round2(((1.8 * humanWinRate - 1.0) / (1.8 * humanWinRate - 0.8)) * 100),
+                : round2(((W * humanWinRate - 1) / (W * humanWinRate - (W - 1))) * 100),
     }));
 
     return {
+        basis: {
+            tournamentRules: tournamentRules.id,
+            entryFee: F,
+            rakePerEntry: D,
+            poolPerEntry: P,
+            pvpRules: pvpRules.id,
+            pvpWinnerPayoutPerStake: W,
+        },
         tournament,
         pvp,
-        pvpTreasuryBreakEvenHumanWinRate: round2((4 / 9) * 100),
-        pvpPlatformBreakEvenHumanWinRate: round2((5 / 9) * 100),
+        pvpTreasuryBreakEvenHumanWinRate: round2(((W - 1) / W) * 100),
+        pvpPlatformBreakEvenHumanWinRate: round2((1 / W) * 100),
     };
 }
 
@@ -520,6 +589,7 @@ export function runFullEconomySimulation({
                         floor: config.floor,
                         dailyCeiling: config.dailyCeiling,
                         exposureCeiling: config.exposureCeiling,
+                        ...(config.mint ? { mintLowWater: config.mint.lowWater, mintTarget: config.mint.target } : {}),
                         days,
                         horseTarget,
                         humanEntrants: scenario === 'horse-prizes' ? 0 : 8,
@@ -545,7 +615,7 @@ export function runFullEconomySimulation({
     return {
         contract: 'trivia-economy-forecast/2',
         assumptions:
-            'Live production rules and treasury limits (25,000 opening, 0 floor, 3,000 daily/exposure ceilings, 6,000 warning level). Includes deterministic 24-scenario baseline, seeded 30/90-day Monte Carlo regimes, and analytical break-even thresholds. Forecasts only; no database execution or elapsed-event certification.',
+            `Live production rules (${tournamentRules.id}, ${pvpRules.id}) and treasury limits (${fmt(config.openingBalance)} opening, ${fmt(config.floor)} floor, ${fmt(config.dailyCeiling)} daily / ${fmt(config.exposureCeiling)} exposure ceilings, ${fmt(config.warningLevel)} warning level${config.mint ? `, the Mint tops the treasury up to ${fmt(config.mint.target)} below ${fmt(config.mint.lowWater)}` : ''}). Includes deterministic 24-scenario baseline, seeded 30/90-day Monte Carlo regimes, and analytical break-even thresholds. Forecasts only; no database execution or elapsed-event certification.`,
         seed,
         trialsPerRegime: trials,
         configuration: config,

@@ -684,14 +684,11 @@ ALL_CRONS = [
     # tables and touches only rows with a live queue, so a per-minute tick on
     # an empty waitlist is one cheap RPC.
     ('/api/cron/waitlist-sweep',            dict(minute='*')),
-    # ── Phase 49 (2026-05-05) — two-track trivia refill ───────────────────
-    # Track A (deterministic engine, $0 cost): generates strategy-category
-    # questions from solved_spots_gold + memory_charts_gold via the same
-    # engine training games use. Track B (Grok-3-mini + 5-layer validator):
-    # generates fact-category questions with reasoning_effort=low. Each run
-    # picks the most-undertarget category. Target: 1,500/cat × 10 = 15,000.
-    # Frequency bumped from daily → every 4 hours so refill keeps up.
-    ('/api/cron/generate-trivia-questions', dict(hour='*/4', minute=30)),
+    # ── Phase 49 (2026-05-05) — two-track trivia refill: RETIRED 2026-11-30 ─
+    # '/api/cron/generate-trivia-questions' (the workers port, every 4 hours)
+    # had inserted nothing for months. The one question generator is
+    # pages/api/cron/generate-trivia.js on Vercel, whose output goes through
+    # verification before it can be served. Do not re-add the workers job.
     # Pool health watchdog — reports counts vs 1500 target, raises alerts
     # if any category drops below 60-day floor (1,200) or any difficulty
     # bucket below 60% of target.
@@ -702,9 +699,7 @@ ALL_CRONS = [
     # verified-correct (→ 9), soft-excludes incorrect (→ 2, below the
     # minQualityScore=6 gameplay floor), surfaces uncertain (→ 5) for
     # human review via /admin/trivia-pool. Cost ~$0.50/day. Schedule:
-    # daily 09:00 UTC — runs after 4 ticks of generate-trivia-questions
-    # (00:30, 04:30, 08:30) so the freshly-inserted batch is reviewed
-    # before peak user hours.
+    # daily 09:00 UTC, before peak user hours.
     ('/api/cron/trivia-quality-audit',      dict(hour=9, minute=0)),
     # ── Phase 54 (2026-05-05) — quality-hardening cron set ──────────────
     # Embedding backfill: every 2 hours, embed up to 100 un-embedded
@@ -1839,12 +1834,9 @@ WORKERS_PREFERRED = {
     '/api/cron/phase7-content':                '/cron/phase7-content',
     '/api/cron/phase9-content':                '/cron/phase9-content',
     '/api/cron/fleet-weekly-digest':           '/cron/fleet-weekly-digest',
-    # ─── 2B.3 Option B — generate-trivia-questions (handler 53) ─────────────
-    # Workers repo has src/routes/generate-trivia-questions.ts (TS port of the
-    # 560 LOC monolith handler) + src/lib/triviaValidator.ts (218 LOC port of
-    # 5-layer QA gate). Scheduled daily at 04:30 UTC. Closes the last monolith
-    # cron exception — pages/api/cron/ is now empty.
-    '/api/cron/generate-trivia-questions':     '/cron/generate-trivia-questions',
+    # ─── 2B.3 Option B — trivia workers routes ─────────────────────────────
+    # The generate-trivia-questions port was retired 2026-11-30 (no schedule,
+    # no route here): the canonical generator is pages/api/cron/generate-trivia.js.
     '/api/cron/trivia-pool-monitor':           '/cron/trivia-pool-monitor',
     '/api/cron/trivia-quality-audit':          '/cron/trivia-quality-audit',
     '/api/cron/trivia-embed-backfill':         '/cron/trivia-embed-backfill',

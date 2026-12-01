@@ -552,7 +552,17 @@ export function filterAndShuffle(questions, excludeIds, minFallback = 10, opts =
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
+ * The servable pool: one row per question the v3 engine may offer
+ * (trivia_p3_candidates_v1 reads exactly this view). A raw trivia_questions
+ * row with quality_score >= 6 is not servable unless it passed verification
+ * and curation; on 2026-11-30 the raw count was 11,848 against 7,367 servable.
+ */
+export const SERVABLE_POOL_SOURCE = 'trivia_eligible_question_pool_v1';
+
+/**
  * Report how deep the servable pool is versus what the 60-day guarantee costs.
+ * `total` counts every raw trivia_questions row in the slice; `usable` counts
+ * the servable pool (SERVABLE_POOL_SOURCE), which is what the guarantee spends.
  *
  * @param {object} supabase
  * @param {object} [opts]
@@ -560,7 +570,9 @@ export function filterAndShuffle(questions, excludeIds, minFallback = 10, opts =
  *        has already burned inside the window
  * @param {string|string[]} [opts.category]
  * @param {string|string[]} [opts.difficulty]
- * @param {number} [opts.minQuality=6]
+ * @param {number} [opts.minQuality=6] - extra floor on the servable pool (the
+ *        view already enforces its own, higher, floor)
+ * @param {string} [opts.mode] - count only questions eligible for this mode
  * @param {number} [opts.questionsPerDay=20] - this mode's consumption rate
  * @param {number} [opts.windowDays=60]
  * @returns {Promise<{total:number,usable:number,seenByUser:number,unseenForUser:number,
@@ -573,6 +585,7 @@ export async function getPoolDepthReport(supabase, opts = {}) {
         category,
         difficulty,
         minQuality = DEFAULT_QUALITY_FLOOR,
+        mode,
         questionsPerDay = 20,
         windowDays = NO_REPEAT_WINDOW_DAYS,
     } = opts;
@@ -594,14 +607,17 @@ export async function getPoolDepthReport(supabase, opts = {}) {
         let totalQ = supabase.from('trivia_questions').select('id', { count: 'exact', head: true });
         totalQ = applyPoolFilters(totalQ, { category, difficulty });
 
-        let usableQ = supabase.from('trivia_questions').select('id', { count: 'exact', head: true });
-        usableQ = applyPoolFilters(usableQ, { category, difficulty, minQuality });
+        let usableQ = supabase.from(SERVABLE_POOL_SOURCE).select('question_id', { count: 'exact', head: true });
+        usableQ = applyPoolFilters(usableQ, { category, difficulty, minQuality, mode });
 
-        const [{ count: total }, { count: usable }] = await Promise.all([totalQ, usableQ]);
+        const [{ count: total, error: totalErr }, { count: usable, error: usableErr }] = await Promise.all([totalQ, usableQ]);
+        // A failed count is not an empty pool: say so instead of reporting zero.
+        if (totalErr || usableErr) throw new Error((usableErr || totalErr).message || 'pool depth count failed');
         report.total = total || 0;
         report.usable = usable || 0;
     } catch (e) {
         console.warn('[triviaQuestionLoader] pool depth query failed:', e?.message || e);
+        report.error = 'pool_depth_query_failed';
         return report;
     }
 
