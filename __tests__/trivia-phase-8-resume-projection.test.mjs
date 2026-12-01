@@ -48,9 +48,6 @@ function routeSurface() {
             },
             '../../../src/lib/trivia/phase3Engine.mjs': {
                 ELIGIBLE_SERVING_SOURCE: '',
-                FREE_FALLBACK_SOURCE: '',
-                FREE_MODES: new Set(),
-                isFreeLegacyFallbackEnabled: () => false,
                 isShadowSelectorEnabled: () => false,
                 isSoloEngineV3Enabled: () => true,
                 toSoloStartResponse: value => value,

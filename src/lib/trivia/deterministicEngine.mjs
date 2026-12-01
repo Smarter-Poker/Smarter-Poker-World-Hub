@@ -49,9 +49,32 @@ export function difficultyCounts(n, mix) {
     return out;
 }
 
+/** Tier a candidate the player (or anyone in the match) saw inside the exposure window. */
+export const SEEN_TIER = 2;
+
+/**
+ * The database refuses a roster it cannot fill without a repeat
+ * (trivia_build_roster_v1 -> insufficient_eligible_pool).
+ */
+export class InsufficientEligiblePoolError extends Error {
+    constructor(required, available) {
+        super('insufficient_eligible_pool');
+        this.name = 'InsufficientEligiblePoolError';
+        this.code = 'insufficient_eligible_pool';
+        this.required = required;
+        this.available = available;
+    }
+}
+
 /**
  * candidates: [{ id, category, difficulty, tier }] already filtered to the profile
  * (mode, categories, timer) exactly as the SQL candidate query does.
+ * Tier 0 = fresh, tier 1 = inside the global cooldown (soft: still offered,
+ * ranked after fresh), tier 2 = seen by the player inside the exposure window.
+ * Since 20261129232817_trivia_questions_never_repeat_within_60_days.sql,
+ * trivia_p3_candidates_v1 never offers a tier-2 question, so this mirror drops
+ * them too, and refuses (InsufficientEligiblePoolError) instead of filling a
+ * short roster with repeats.
  * profile: { questionCount, categories, difficultyMix, orderPolicy }
  */
 export function selectRoster({ secret, label, profile, candidates, count }) {
@@ -68,7 +91,9 @@ export function selectRoster({ secret, label, profile, candidates, count }) {
     tokens.sort((a, b) => cmp(a.k, b.k));
     const slots = tokens.map((t, slot) => ({ slot, category: cats[slot % cats.length], difficulty: t.diff }));
 
-    const cand = candidates.map(c => ({ ...c, k: hmacHex(secret, `${base}:q:${c.id}`), picked: 0 }));
+    const cand = candidates
+        .filter(c => !(Number(c.tier) >= SEEN_TIER))
+        .map(c => ({ ...c, k: hmacHex(secret, `${base}:q:${c.id}`), picked: 0 }));
     const byRank = (a, b) => (a.tier - b.tier) || cmp(a.k, b.k);
 
     const cellDemand = new Map();
@@ -96,6 +121,7 @@ export function selectRoster({ secret, label, profile, candidates, count }) {
         cand.filter(c => !c.picked).sort(byRank).slice(0, n - picked).forEach(c => { c.picked = 3; });
         picked = cand.filter(c => c.picked).length;
     }
+    if (picked < n) throw new InsufficientEligiblePoolError(n, picked);
     const chosen = cand.filter(c => c.picked).map(c => ({ ...c, o: hmacHex(secret, `${base}:o:${c.id}`) }));
     chosen.sort((a, b) => {
         if (profile.orderPolicy === 'difficulty_ramp') {

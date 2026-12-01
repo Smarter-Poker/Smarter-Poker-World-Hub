@@ -15,7 +15,6 @@ const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 test('operations release controls are exact, server-only and dependency-aware', () => {
     assert.deepEqual(triviaOperationsControls({}), {
         solo_engine_v3: false,
-        free_legacy_fallback: false,
         shadow_selector: true,
         pvp_routes_and_engine: false,
         pvp_horses: false,
@@ -24,7 +23,6 @@ test('operations release controls are exact, server-only and dependency-aware', 
     });
     const controls = triviaOperationsControls({
         TRIVIA_P3_SOLO_ENGINE_V3: 'true',
-        TRIVIA_FREE_LEGACY_FALLBACK_ENABLED: 'true',
         TRIVIA_P3_SHADOW_SELECTOR: 'false',
         TRIVIA_PVP_ENABLED: 'true',
         TRIVIA_PVP_HORSES_ENABLED: 'true',
@@ -32,7 +30,7 @@ test('operations release controls are exact, server-only and dependency-aware', 
         TRIVIA_TOURNAMENT_HORSES_ENABLED: 'true',
     });
     assert.equal(controls.solo_engine_v3, true);
-    assert.equal(controls.free_legacy_fallback, true);
+    assert.equal('free_legacy_fallback' in controls, false, 'the retired relaxed-pool flag is not reported');
     assert.equal(controls.shadow_selector, false);
     assert.equal(controls.pvp_routes_and_engine, true);
     assert.equal(controls.pvp_horses, true);

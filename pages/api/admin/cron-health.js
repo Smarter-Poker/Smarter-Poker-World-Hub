@@ -84,6 +84,24 @@ const CRON_REGISTRY = [
 ];
 
 /**
+ * cron_health_log names of RETIRED jobs. withCronHealth upserts one row per
+ * cron_name and nothing deletes it, so a retired job's last result stays in
+ * the table for good. Leaving a job out of CRON_REGISTRY stops it being
+ * health-checked; listing it here also keeps its frozen row out of the
+ * telemetry signal and names it in the response, so a stale red row reads as
+ * retired instead of failing. A name here must never be in CRON_REGISTRY.
+ */
+export const RETIRED_CRON_HEALTH_JOBS = Object.freeze({
+    'trivia-tournament-tick': Object.freeze({
+        retiredAt: '2026-09-06',
+        replacedBy: '/cron/trivia-nightly-tournament (fenced Phase 6 nightly engine)',
+        reason: 'Legacy tournament lifecycle worker. pages/api/cron/trivia-tournament-tick.js is a '
+            + 'database-free 410 tombstone without withCronHealth, so its last row (2026-09-07, http_503) '
+            + 'can never be replaced.',
+    }),
+});
+
+/**
  * @param hasTelemetry false when cron_health_log holds no rows at all, in
  *        which case a missing entry says nothing about the job — only that
  *        nothing is reporting. Do not surface that as a job failure.
@@ -143,14 +161,16 @@ export default async function handler(req, res) {
             .select('cron_name, last_run_at, last_status, last_duration_ms, error_message')
             .order('last_run_at', { ascending: false });
 
+        // A retired job's frozen row is neither telemetry nor a failure.
+        const liveLogs = (logs || []).filter(log => !RETIRED_CRON_HEALTH_JOBS[log.cron_name]);
         const logMap = {};
-        (logs || []).forEach(log => {
+        liveLogs.forEach(log => {
             if (!logMap[log.cron_name]) logMap[log.cron_name] = log;
         });
 
         // Nothing writes cron_health_log today (see the registry note above),
         // so an empty table means "no telemetry", not "every job is broken".
-        const hasTelemetry = (logs || []).length > 0;
+        const hasTelemetry = liveLogs.length > 0;
 
         const results = CRON_REGISTRY.map(cron => {
             const log = logMap[cron.name];
@@ -198,6 +218,7 @@ export default async function handler(req, res) {
             // everything is "unknown" rather than assuming an outage.
             telemetry: hasTelemetry ? 'reporting' : 'no writer - cron_health_log is empty; jobs do not report completion yet',
             crons: results,
+            retired: Object.entries(RETIRED_CRON_HEALTH_JOBS).map(([name, info]) => ({ name, ...info })),
             checkedAt: new Date().toISOString(),
         });
     } catch (err) {

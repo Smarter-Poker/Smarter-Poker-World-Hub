@@ -1142,6 +1142,10 @@ import './training-solver-spot-types.test.mjs';
 // range the database and serving accept (184 live push/fold questions have 2).
 import './trivia-validators-accept-two-to-six-options.test.mjs';
 import './trivia-two-option-questions.test.mjs';
+// 2026-11-30: Trivia server hardening - Nightly ledger refusal statuses, retired
+// legacy write paths, nightly@2 rules and live treasury parity, never-repeat
+// roster mirror, servable pool depth, dead workers generator, retired tick row.
+import './trivia-server-hardening-20261130.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './verification-console-layout.law.test.mjs';
