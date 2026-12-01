@@ -179,10 +179,19 @@ export const approvedHeaderCss = `
   background: #050708;
   pointer-events: none;
 }
+/* The photo's height comes from its width, never from a percentage of the
+   circle. height: 100% of a circle sized by aspect-ratio resolves against
+   different boxes per engine (WebKit drew 99x101 in a 99px circle), and at
+   768px and below the site-wide responsive image reset in src/index.css
+   (img:not(.sp-avatar):not(...), specificity 0,4,1) replaced it with
+   height: auto and the photo's natural ratio (the 360x378 default avatar
+   drew 34x35.6 in a 34px circle; a landscape photo left bars).
+   aspect-ratio: 1 (not "auto 1") overrides the natural ratio. */
 .sp-header-frame .sp-header-avatar {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  aspect-ratio: 1;
   border: 0;
   border-radius: 50%;
   object-fit: cover;
