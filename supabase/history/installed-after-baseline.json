@@ -829,6 +829,12 @@
       "sha256": "cdecb31b53863a0b9823b239b7e95399131a037bb3fa12c7ec53d5a04e1ef1b4",
       "installedVersion": "20261201191340",
       "installedName": "trivia_retire_same_fact_duplicates_and_wrong_details_20261201"
+    },
+    {
+      "path": "supabase/migrations/20261201191651_trivia_answer_stats_explicit_service_role_grants.sql",
+      "sha256": "8384afb7908c57ed1acc4ec03305608076874439edc905fdf6b96e52690b0f98",
+      "installedVersion": "20261201191651",
+      "installedName": "trivia_answer_stats_explicit_service_role_grants"
     }
   ]
 }
