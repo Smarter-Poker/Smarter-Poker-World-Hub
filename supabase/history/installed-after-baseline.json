@@ -835,6 +835,36 @@
       "sha256": "58d74b6972074cdc5a543f13d5821a64c434dc686879c733ef74c20a8e407c4f",
       "installedVersion": "20261201190642",
       "installedName": "trivia_nightly_acquisition_invites"
+    },
+    {
+      "path": "supabase/migrations/20261201152646_trivia_one_valid_report_pulls_a_question.sql",
+      "sha256": "f308184574a2c9f369cf5c7469d72a399c4240ad6083c8cbbe43647bdf751536",
+      "installedVersion": "20261201152646",
+      "installedName": "trivia_one_valid_report_pulls_a_question"
+    },
+    {
+      "path": "supabase/migrations/20261201191122_trivia_difficulty_from_player_answers.sql",
+      "sha256": "db7fe9ef638bd1e3bdd93ebd6f0576dcf4e38bbad02b4837a382454da0a50fee",
+      "installedVersion": "20261201191122",
+      "installedName": "trivia_difficulty_from_player_answers"
+    },
+    {
+      "path": "supabase/migrations/20261201191336_trivia_question_bank_sourced_verified_20261201.sql",
+      "sha256": "d43abf325488fd97b5331c4cff9f8e9245bf2a3ea620050b24e1775888bb987a",
+      "installedVersion": "20261201191336",
+      "installedName": "trivia_question_bank_sourced_verified_20261201"
+    },
+    {
+      "path": "supabase/migrations/20261201191340_trivia_retire_same_fact_duplicates_and_wrong_details_20261201.sql",
+      "sha256": "cdecb31b53863a0b9823b239b7e95399131a037bb3fa12c7ec53d5a04e1ef1b4",
+      "installedVersion": "20261201191340",
+      "installedName": "trivia_retire_same_fact_duplicates_and_wrong_details_20261201"
+    },
+    {
+      "path": "supabase/migrations/20261201191651_trivia_answer_stats_explicit_service_role_grants.sql",
+      "sha256": "8384afb7908c57ed1acc4ec03305608076874439edc905fdf6b96e52690b0f98",
+      "installedVersion": "20261201191651",
+      "installedName": "trivia_answer_stats_explicit_service_role_grants"
     }
   ]
 }
