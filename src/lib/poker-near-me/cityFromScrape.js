@@ -79,5 +79,16 @@ export function cleanScrapedCity(city, index) {
   }
   if (best) return text.slice(text.length - best.length).trim();
 
+  // A room named after its city, run together with the city: "Ameristar
+  // Casino East Chicago East Chicago". The repeated tail is the city even when
+  // the room has left the directory, so the directory does not need to know it.
+  const words = text.split(/\s+/);
+  for (let k = Math.min(4, Math.floor(words.length / 2)); k >= 1; k -= 1) {
+    const tail = words.slice(-k).join(' ');
+    if (words.length > 2 * k && words.slice(-2 * k, -k).join(' ').toLowerCase() === tail.toLowerCase()) {
+      return tail;
+    }
+  }
+
   return prefixRest ?? text;
 }
