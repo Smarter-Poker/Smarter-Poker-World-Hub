@@ -81,6 +81,12 @@ test('an answer button is read by its label: Fold, an all-in, or Yes and No', ()
   // "Should you call?" answers carry a generic data-action; the label decides.
   assert.equal(pushfoldAnswerKind('bet', '1Yes'), 'call');
   assert.equal(pushfoldAnswerKind('bet', '2No'), 'fold');
+  // What the arena actually renders: the shortcut digit after the label.
+  assert.equal(pushfoldAnswerKind('bet', 'Yes1'), 'call');
+  assert.equal(pushfoldAnswerKind('bet', 'No2'), 'fold');
+  assert.equal(pushfoldAnswerKind('allin', 'All-In1'), 'allin');
+  assert.equal(pushfoldAnswerKind('fold', 'Fold2'), 'fold');
+  assert.equal(pushfoldAnswerKind('bet', 'Not Sure1'), 'other');
   assert.equal(pushfoldAnswerKind('bet', 'Bet 33% Pot'), 'other');
   assert.equal(pushfoldAnswerKind('raise', '1Raise 2.5 BB'), 'other');
   assert.equal(pushfoldAnswerKind('fold', ''), 'fold');
@@ -105,6 +111,7 @@ test('a push/fold question is two answers, no sizing controls and a short stack'
   assert.deepEqual([spins.gameId, spins.minStackBb, spins.maxStackBb, spins.playerCount, spins.tableChip], ['spins-004', 6, 12, 3, '3-Max']);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion(), mtt), []);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'bet', label: '1Yes' }, { action: 'bet', label: '2No' }] }), mtt), []);
+  assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'bet', label: 'Yes1' }, { action: 'bet', label: 'No2' }] }), mtt), []);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ playerCount: 3, heroStackBb: 6 }), spins), []);
   // A hidden button is not an answer the player can see.
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion({
