@@ -42,6 +42,15 @@ export async function getStaticPaths() {
 }
 
 export async function getStaticProps({ params }) {
+  const rawState = String(params?.state || '').trim().toLowerCase();
+  if (rawState === '[state]' || rawState === '%5bstate%5d') {
+    return {
+      redirect: {
+        destination: STATES_BASE_PATH,
+        permanent: true,
+      },
+    };
+  }
   const stateGuide = getStateGuideBySlug(params?.state);
   if (!stateGuide) return { notFound: true };
   if (params?.state && String(params.state).trim().toLowerCase() !== stateGuide.slug) {

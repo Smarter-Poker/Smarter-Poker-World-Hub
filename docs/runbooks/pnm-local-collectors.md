@@ -23,8 +23,9 @@ store internally, validates project and permissions, and never copies secrets.
 Do not source environment files or print credential contents.
 
 For the series collector use component/directory `series`. Its maintained
-catalog inputs are `master_poker_series_list.json` and `all-venues.json`;
-the runner preserves `--daemon` and the existing six-hour business loop.
+catalog input is `master_poker_series_list.json` (the venue catalog is the live
+directory, read at runtime; `all-venues.json` is retired); the runner preserves
+`--daemon` and the existing six-hour business loop.
 
 Create each component's `tmp` and existing log directory on the SSD before
 loading its maintained plist. Install the checked-in
@@ -60,3 +61,76 @@ Install the PDF adapters with
 using an SSD TMPDIR and cache.
 Remove only the delivery worktree, dependencies and task-owned scratch after
 publication, not these registered production roots or their credential store.
+
+## How the collectors decide what to read (2026-12-01)
+
+- **The directory is the roster.** Every collector reads the listed rooms from
+  the database view `pnm_listed_room_pokeratlas_slugs` (service role only).
+  A room is collected only if it is listed and carries a PokerAtlas slug. A
+  listed room without a slug is never read, so attach the slug (verified on
+  its PokerAtlas page: same name, same city, same street address) in a `pnm_`
+  migration. The live-games collector refuses to run when the view returns
+  fewer than 300 slugs (a truncated or failed read), rather than shrinking
+  coverage. Laws: `pnm-collectors-follow-the-directory.law`,
+  `pnm-all-venues-json-is-retired.law`.
+- **One event is one row.** `venue_daily_tournaments.start_time` is part of
+  the upsert key, so a BEFORE trigger (`trg_pnm_vdt_canonical_start_time`)
+  writes every time as `H:MMAM`/`H:MMPM`, and the tournament daemon applies the
+  same rule before its batch dedup. A time without AM/PM is never guessed.
+- **Failed cycles page only for our faults.** Third-party site errors (dead
+  hosts, blocks, timeouts) are counted in `status_reason`, never a failed cycle
+  on their own (`classify_tournament_cycle`).
+
+## Process lifecycle
+
+- **A collector stops when its runner is gone.** The runner exports
+  `SMARTER_RUNTIME_SUPERVISOR_PID`; `scripts/supervised_runtime.py` makes the
+  collector exit once its parent changes, so a killed runner cannot leave an
+  orphan holding the writer lock.
+- **A restart hands over the lock.** The PokerAtlas collector waits up to 90 s
+  for an outgoing writer to release `daemon.lock` (its plist has a 300 s
+  ThrottleInterval, so exiting at once cost five minutes per restart). A writer
+  that never lets go is still refused.
+- **Stop only your own PIDs.** To restart one collector use
+  `launchctl kickstart -k gui/$(id -u)/com.smarter-poker.<job>`; never kill by
+  name pattern.
+
+## When the drives drop (2026-12-01, 09:25-09:30 Chicago)
+
+SSD1 disconnected, so SSD2-Archives (nested inside SmarterArchives) could not
+mount, and the tournament and series collectors crash-looped (exit 2) until
+both drives re-enumerated five minutes later; the mount-tree LaunchAgent put
+every volume back and launchd restarted the collectors on its own. Do not move
+runtimes to the internal disk (owner storage policy) and do not create
+`/Volumes/SmarterArchives` by hand (that is the skeleton-folder failure the
+mount-tree script exists to repair). Check `diskutil list external`, wait for
+the re-enumeration, then verify each job's PID and the next cycle's writes.
+The PokerAtlas collector runs from `~/.local/share` and is unaffected.
+
+## Changing what the directory lists
+
+Removing listed rooms lowers the live counts, and CI's live-contracts check
+fails every open pull request whose `src/lib/venueCount.mjs` claims more than
+live (2026-12-01: retiring two duplicates failed four PRs at once). Order it:
+1. Lower the constants first (a figure below live is only a warning): run
+   `node scripts/check-venue-count-snapshot.mjs --print` with the live change
+   in mind, update `venueCount.mjs` and `public/.well-known/ai-facts.json`.
+2. Apply the migration; commit it under its installed version with its lineage
+   entry (`check-shared-schema-lineage.py --propose`).
+3. Refresh the snapshot pair after the newest `pnm_` migration
+   (`node scripts/refresh-pnm-directory-snapshot.mjs`).
+Production builds refresh the snapshot pair from the live directory on their
+own (`refresh-pnm-directory-snapshot-at-build.mjs`); the committed copy must
+still be no older than the newest `pnm_` migration.
+
+## The hardening method (every fix)
+
+1. Find why it broke, from evidence (rows, logs, the code path), not a guess.
+2. Fix the source in code or schema, never a watcher, cron or repair loop.
+3. Make the regression impossible or loud: a constraint, a trigger, a gate, or
+   a test that fails CI, named after the rule it keeps (`*.law.test.mjs`),
+   registered in `__tests__/_test-guards-exist.test.mjs`. A test that loops
+   over files asserts the count first.
+4. Verify the live result (database read-back, the public API, the next
+   collector cycle), then record the reasoning in the commit, the migration
+   header and this runbook.
