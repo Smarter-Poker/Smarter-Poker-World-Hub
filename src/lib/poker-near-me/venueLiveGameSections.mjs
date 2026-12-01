@@ -1,0 +1,82 @@
+/**
+ * WHAT THE VENUE PAGE MAY SAY ABOUT A ROOM'S GAMES RIGHT NOW (2026-12-01).
+ *
+ * /api/poker/live-tables returns one entry per room (venue_live_tables keyed
+ * by bravo_slug, 'pa-' + the PokerAtlas slug for catalog rows). Each game says
+ * what kind of evidence it is:
+ *
+ *   observation_kind 'observed'  a live table count read from the room's feed
+ *   observation_kind 'estimated' a modeled count, never a live reading
+ *   observation_kind 'catalog'   PokerAtlas lists the game; no table count
+ *
+ * and live_count_known / is_stale say whether a count is current. The page
+ * used to show only one kind at a time: a room with one observed game hid
+ * every catalog game, and a catalog-only room was headed "Cash Games
+ * Offered" beside a hero that could read "Live Tables Reported". The page now
+ * shows each kind in its own block with its own words and its own clock:
+ *
+ *   Running Now      observed, current, at least one table
+ *   Waiting List     observed, current, no table yet but players waiting
+ *   Estimated        modeled, current, at least one table (labelled modeled)
+ *   Games Spread     catalog rows (and any game with no current count) that
+ *                    are not already in a block above; never a table count
+ *
+ * Pure: no imports.
+ */
+
+function current(game) {
+  return game && game.live_count_known !== false && game.is_stale !== true;
+}
+
+function key(game) {
+  return String(game?.game || '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function newest(games, pick = (g) => g.scraped_at) {
+  let best = null;
+  for (const game of games) {
+    const ms = Date.parse(String(pick(game) || ''));
+    if (Number.isFinite(ms) && (best === null || ms > best)) best = ms;
+  }
+  return best === null ? null : new Date(best).toISOString();
+}
+
+export function venueLiveGameSections(entry) {
+  const games = Array.isArray(entry?.games) ? entry.games.filter((g) => g && typeof g.game === 'string' && g.game.trim()) : [];
+  const observed = games.filter((g) => g.observation_kind === 'observed' && !g.is_simulated && current(g));
+  const estimated = games.filter((g) => (g.observation_kind === 'estimated' || g.is_simulated) && current(g));
+
+  const running = observed
+    .filter((g) => (Number(g.tables_running) || 0) > 0)
+    .map((g) => ({ game: g.game.trim(), tables: Number(g.tables_running) || 0, waiting: Number(g.players_waiting) || 0 }));
+  const waitlist = observed
+    .filter((g) => !(Number(g.tables_running) > 0) && (Number(g.players_waiting) || 0) > 0)
+    .map((g) => ({ game: g.game.trim(), waiting: Number(g.players_waiting) || 0 }));
+  const modeled = estimated
+    .filter((g) => (Number(g.tables_running) || 0) > 0)
+    .map((g) => ({ game: g.game.trim(), tables: Number(g.tables_running) || 0 }));
+
+  const shown = new Set([...running, ...waitlist, ...modeled].map(key));
+  const spreadSeen = new Set();
+  const spread = [];
+  for (const g of games) {
+    if (g.observation_kind !== 'catalog') continue;
+    const k = key(g);
+    if (!k || shown.has(k) || spreadSeen.has(k)) continue;
+    spreadSeen.add(k);
+    spread.push({ game: g.game.trim(), buyin: g.buyin || null, runs: g.runs || null });
+  }
+
+  const catalogGames = games.filter((g) => g.observation_kind === 'catalog');
+  return {
+    running,
+    waitlist,
+    tablesRunning: running.reduce((sum, g) => sum + g.tables, 0),
+    observedCheckedAt: newest(observed),
+    estimated: modeled,
+    estimatedCheckedAt: newest(estimated),
+    spread,
+    spreadCheckedAt: entry?.last_catalog_updated || newest(catalogGames),
+    isEmpty: running.length === 0 && waitlist.length === 0 && modeled.length === 0 && spread.length === 0,
+  };
+}
