@@ -6,6 +6,8 @@
  * Generates Schema.org FAQPage and SpeakableSpecification JSON-LD for AI search engines.
  */
 
+import { seriesHeadlineFigures } from './seriesHeadline.mjs';
+
 function clean(text) {
   return String(text || '').replace(/\s+/g, ' ').trim();
 }
@@ -197,12 +199,28 @@ export function buildSeriesFactKernel(series, venueName, dateRange) {
   const name = clean(series.name);
   const vName = venueName ? clean(venueName) : 'verified host venues';
   const dates = dateRange ? clean(dateRange) : 'scheduled dates';
-  const buyinRaw = series.main_event_buyin ?? series.mainEventBuyin;
-  const gtdRaw = series.total_guaranteed ?? series.main_event_guaranteed ?? series.mainEventGuaranteed;
-  const mainBuyin = Number(buyinRaw) > 0 ? `$${Number(buyinRaw).toLocaleString('en-US')}` : 'TBD';
-  const totalGtd = Number(gtdRaw) > 0 ? `$${Number(gtdRaw).toLocaleString('en-US')}` : 'competitive prize pools';
+  // The parent row first, then the events it publishes. Never a placeholder:
+  // "a TBD Main Event buy-in with competitive prize pools" printed on 55 of
+  // 57 upcoming series whose events carry real buy-ins and guarantees.
+  const figures = seriesHeadlineFigures(series);
+  const money = (value) => `$${Number(value).toLocaleString('en-US')}`;
+  const withTotal = figures.totalGuaranteed
+    ? ` with ${money(figures.totalGuaranteed)} in total guarantees across scheduled events.`
+    : '.';
+  let schedule;
+  if (figures.mainEventBuyin) {
+    schedule = `The schedule features a ${money(figures.mainEventBuyin)} Main Event buy-in${withTotal}`;
+  } else if (figures.buyinMin) {
+    schedule = figures.buyinMin === figures.buyinMax
+      ? `Event buy-ins are ${money(figures.buyinMin)}${withTotal}`
+      : `Event buy-ins run from ${money(figures.buyinMin)} to ${money(figures.buyinMax)}${withTotal}`;
+  } else if (figures.totalGuaranteed) {
+    schedule = `The schedule carries ${money(figures.totalGuaranteed)} in total guarantees across scheduled events.`;
+  } else {
+    schedule = 'Buy-ins and guarantees are listed event by event as the schedule is published.';
+  }
 
-  return `${name} is an official poker tournament series running at ${vName} during ${dates}. The schedule features a ${mainBuyin} Main Event buy-in with ${totalGtd} in total guarantees across scheduled events. Explore complete event dates, blind structures, and tournament results on Smarter.Poker.`;
+  return `${name} is an official poker tournament series running at ${vName} during ${dates}. ${schedule} Explore complete event dates, blind structures, and tournament results on Smarter.Poker.`;
 }
 
 /**
@@ -214,10 +232,21 @@ export function buildSeriesPaaQuestions(series, venueName, dateRange) {
   const name = clean(series.name);
   const vName = venueName ? clean(venueName) : 'the host card room';
   const dates = dateRange ? clean(dateRange) : 'the published series window';
-  const buyinRaw = series.main_event_buyin ?? series.mainEventBuyin;
-  const gtdRaw = series.total_guaranteed ?? series.main_event_guaranteed ?? series.mainEventGuaranteed;
-  const mainBuyin = Number(buyinRaw) > 0 ? `$${Number(buyinRaw).toLocaleString('en-US')}` : 'to be announced';
-  const totalGtd = Number(gtdRaw) > 0 ? `$${Number(gtdRaw).toLocaleString('en-US')}` : 'announced per event';
+  const figures = seriesHeadlineFigures(series);
+  const money = (value) => `$${Number(value).toLocaleString('en-US')}`;
+  const buyinRange = figures.buyinMin
+    ? (figures.buyinMin === figures.buyinMax
+      ? money(figures.buyinMin)
+      : `${money(figures.buyinMin)} to ${money(figures.buyinMax)}`)
+    : null;
+  const mainBuyinAnswer = figures.mainEventBuyin
+    ? `The Main Event buy-in for ${name} is ${money(figures.mainEventBuyin)}. Satellite qualifiers and multi-flight starting days are detailed on the event schedule.`
+    : buyinRange
+      ? `${name} has not named a Main Event on its published schedule. Event buy-ins run ${buyinRange}, listed event by event on the schedule.`
+      : `${name} has not published its Main Event buy-in yet. Buy-ins are listed event by event as the schedule is released.`;
+  const guaranteeAnswer = figures.totalGuaranteed
+    ? `${name} features ${money(figures.totalGuaranteed)} in prize pool guarantees across its championship schedule.`
+    : `${name} has not published guaranteed prize pools yet. Guarantees are listed event by event as they are announced.`;
 
   return [
     {
@@ -226,7 +255,7 @@ export function buildSeriesPaaQuestions(series, venueName, dateRange) {
     },
     {
       question: `What Is The Main Event Buy-In For ${name}?`,
-      answer: `The Main Event buy-in for ${name} is ${mainBuyin}. Satellite qualifiers and multi-flight starting days are detailed on the event schedule.`,
+      answer: mainBuyinAnswer,
     },
     {
       question: `Where Is ${name} Being Hosted?`,
@@ -234,7 +263,7 @@ export function buildSeriesPaaQuestions(series, venueName, dateRange) {
     },
     {
       question: `What Are The Guaranteed Prize Pools For ${name}?`,
-      answer: `${name} features ${totalGtd} in prize pool guarantees across its championship schedule.`,
+      answer: guaranteeAnswer,
     },
   ];
 }
