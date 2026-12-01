@@ -12,7 +12,7 @@
  * game configs that tell the serving routes to read them, and the tests.
  */
 
-import { pioV31DatasetOf } from './pioV31Question.mjs';
+import { pioV31DatasetOf, pioV31ServableFamily } from './pioV31Question.mjs';
 
 export { PIO_V31_CATALOG_GAME_IDS } from './pioV31GameIds.mjs';
 
@@ -37,6 +37,7 @@ export function pioV31SpotMeta(liteRow) {
   return {
     id: liteRow.id,
     dataset: pioV31DatasetOf(liteRow.scenario_hash),
+    format: pioV31ServableFamily(liteRow.scenario_hash, liteRow.game_type)?.format || null,
     street: state.street,
     tableSize: Number(state.table_size),
     heroSeat,
@@ -58,7 +59,10 @@ const blinds = new Set(['SB', 'BB']);
 
 /**
  * Game id -> which nodes it serves. `acceptsSpot` reads node facts;
- * `acceptsAnswer` (optional) reads the solver answer for the dealt holding.
+ * `acceptsAnswer` (optional) reads the solver answer for the dealt holding;
+ * `acceptsStrength` (optional) reads the holding's exact showdown equity
+ * against the opponent's solved range at the node (pioV31Equity.mjs).
+ * `formats` is the kind of game the spot is from (cash unless stated).
  */
 export const PIO_V31_GAME_CATALOG = Object.freeze({
   'cash-002': Object.freeze({
@@ -120,12 +124,75 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     title: 'Cash King',
     acceptsSpot: (spot) => spot.dataset === R8,
   }),
+  'cash-004': Object.freeze({
+    title: 'Value Extractor',
+    // A strong river hand deciding whether, and how big, to bet.
+    acceptsSpot: (spot) => spot.street === 'river' && !spot.facing,
+    acceptsStrength: (strength) => strength.equity >= 0.7,
+  }),
+  'cash-023': Object.freeze({
+    title: 'Equity Denial',
+    // Ahead on the turn as the hand stands, but the opponent's range has
+    // real outs: the river costs the hand at least 8 points of equity.
+    acceptsSpot: (spot) => spot.street === 'turn' && !spot.facing,
+    acceptsStrength: (strength) => strength.nowEquity >= 0.6 && strength.nowEquity - strength.equity >= 0.08,
+  }),
+  'cash-024': Object.freeze({
+    title: 'Pot Control',
+    // A middling hand on the turn or river with the choice to bet or check.
+    acceptsSpot: (spot) => ['turn', 'river'].includes(spot.street) && !spot.facing,
+    acceptsStrength: (strength) => strength.equity >= 0.4 && strength.equity <= 0.65,
+  }),
+  'bluff-catcher': Object.freeze({
+    title: 'Bluff Catcher',
+    // Facing a river bet with a hand that beats only part of the betting range.
+    acceptsSpot: (spot) => spot.street === 'river' && spot.facing,
+    acceptsStrength: (strength) => strength.equity >= 0.2 && strength.equity <= 0.65,
+  }),
+  'adv-012': Object.freeze({
+    title: 'MDF Defender',
+    acceptsSpot: (spot) => spot.facing,
+  }),
+  'adv-001': Object.freeze({
+    title: 'Solver Mimicry',
+    acceptsSpot: (spot) => spot.dataset === R8,
+  }),
+  'hand-lab': Object.freeze({
+    title: 'Hand Lab V2',
+    acceptsSpot: () => true,
+  }),
+  'mixed-strategy-lab': Object.freeze({
+    title: 'Mixed Strategy Lab',
+    acceptsSpot: () => true,
+    acceptsAnswer: (difficulty) => difficulty.bestFrequency <= 0.8 && difficulty.secondFrequency >= 0.2,
+  }),
+  'adv-007': Object.freeze({
+    title: 'Indifference Theory',
+    // Near-indifferent: the two most-played actions within 0.1 BB of EV.
+    acceptsSpot: () => true,
+    acceptsAnswer: (difficulty) => difficulty.secondFrequency >= 0.2 && difficulty.evGapBb <= 0.1,
+  }),
+  'spins-005': Object.freeze({
+    title: 'Phase Shifting',
+    formats: Object.freeze(['spins']),
+    acceptsSpot: () => true,
+  }),
+  'spins-010': Object.freeze({
+    title: 'Level 10: Spin Master',
+    formats: Object.freeze(['spins']),
+    acceptsSpot: () => true,
+  }),
+  'mtt-025': Object.freeze({
+    title: 'Level 10: MTT Champion',
+    formats: Object.freeze(['mtt']),
+    acceptsSpot: () => true,
+  }),
 });
 
 export function pioV31GamesForSpot(spot) {
-  if (!spot || spot.potType !== 'srp' || spot.objective !== 'cash_ev') return [];
+  if (!spot || spot.potType !== 'srp' || !spot.format) return [];
   return Object.entries(PIO_V31_GAME_CATALOG)
-    .filter(([, game]) => game.acceptsSpot(spot))
+    .filter(([, game]) => (game.formats || ['cash']).includes(spot.format) && game.acceptsSpot(spot))
     .map(([gameId]) => gameId);
 }
 

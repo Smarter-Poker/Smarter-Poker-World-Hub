@@ -7,11 +7,15 @@
 // .agent/audits/2026-08-31-training-phase-2-inventory.json one test short, so
 // training-surface-inventory.test.mjs failed for every later pull request.
 //
-// main ("main: no rewinds", ruleset 21184888) now has a merge queue: GitHub
-// builds main + the queued PRs on gh-readonly-queue/main/... and re-runs the
-// required checks there before anything lands. That only works if every
-// workflow behind a required check triggers on `merge_group` and its job
-// actually runs on that event:
+// A merge queue fixes that: GitHub builds main + the queued PRs on
+// gh-readonly-queue/main/... and re-runs the required checks there before
+// anything lands. The workflows are ready for one, but it is NOT on for main
+// ("main: no rewinds", ruleset 21184888): GitHub offers merge queues only to
+// organization-owned repositories, and this one belongs to a user account
+// (adding the merge_queue rule answered 422 "Invalid rule 'merge_queue'").
+// If the repository moves to an organization, add the rule; this guard keeps
+// the workflows ready. A queue only works if every workflow behind a required
+// check triggers on `merge_group` and its job actually runs on that event:
 //   - no `merge_group` trigger  -> the check never reports and the queue stalls
 //     until its timeout, blocking every merge;
 //   - a job `if` that only admits `pull_request` -> the job is SKIPPED, and a

@@ -102,11 +102,9 @@ test('every library game is classified and the classes add up', async () => {
   // The postflop cash games declared on the validated V31 Pio catalog serve
   // those solver spots at every level (600 per game): they are solver games.
   assert.deepEqual(byClass.solver_spots.sort(), [...PIO_V31_CATALOG_GAME_IDS].sort());
-  // The two hu_cash 100 BB catalog spots are a flop continuation-bet decision
-  // and a turn barrel decision for the button against the big blind. Of the
-  // games that reach them only Value Extraction is not a V31 catalog game; two
-  // spots cannot fill a round, so it stays mixed.
-  assert.deepEqual(byClass.solver_mixed.sort(), ['cash-004']);
+  // Every game that reaches the two hu_cash 100 BB catalog spots is now a V31
+  // catalog game, so no game is left mixed.
+  assert.deepEqual(byClass.solver_mixed, []);
   const reached = (id) => reachableVerifiedSolverSpots(pioQueryService.getGameConfig(id), {
     scenarioConfig: scenarioMap.get(id),
   }).map((spot) => spot.scenarioHash);
@@ -116,7 +114,7 @@ test('every library game is classified and the classes add up', async () => {
   assert.deepEqual(reached('cash-013'), ['turn_hu_cash_BTN_100bb_2c4c7c2d']);
   // Same family and stack, but a subject the two spots are not, and not on
   // the V31 catalog: still concepts.
-  for (const id of ['cash-007', 'cash-009', 'cash-019', 'cash-023', 'cash-024']) {
+  for (const id of ['cash-007', 'cash-009', 'cash-016', 'cash-019']) {
     assert.equal(resolve(id).id, ANSWER_SOURCE.CONCEPTS_ONLY, id);
     assert.deepEqual(reached(id), [], id);
   }
