@@ -75,6 +75,7 @@ async function readNotes(req, res, db) {
     const namedIds = [...new Set((rows || []).map((r) => r.user_id).filter((id) => visibleIds.has(id)))];
     const profiles = {};
     if (namedIds.length) {
+        // in-list: bounded by NOTE_LIST_MAX (12) authors on one page of notes
         const { data: found } = await db.from('profiles').select('id, username, display_name').in('id', namedIds);
         for (const p of found || []) profiles[p.id] = p;
     }
