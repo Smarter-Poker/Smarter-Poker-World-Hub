@@ -44,6 +44,8 @@ function seriesHydrationFixture() {
     '../../src/components/seo/SEOHead': { __esModule: true, default: empty, normalizeJsonLdGraph: (graph) => graph },
     '../../src/components/seo/FaqSection': empty,
     '../../src/components/seo/SmarterAccountUnlockGate': empty,
+    // The real status, order and filter rules (2026-11-30), not a stand-in.
+    '../../src/lib/poker-near-me/seriesDirectory.mjs': require('../src/lib/poker-near-me/seriesDirectory.mjs'),
   };
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
@@ -108,15 +110,19 @@ test('actual Series restores favorites after mount and refreshes every status at
       assert.equal(tree.root.findByProps({ 'aria-label': 'Favorite series' }).props['aria-pressed'], 'true');
       assert.match(JSON.stringify(tree.toJSON()), /"Live Now"/);
       assert.match(JSON.stringify(tree.toJSON()), /Boundary Event/);
+      await renderer.act(async () => listeners.get('storage')({ key: 'pnm_series_favorites', newValue: '{}' }));
+      assert.equal(tree.root.findByProps({ 'aria-label': 'Favorite series' }).props['aria-pressed'], 'false');
       const midnight = [...timers].find(([, timer]) => timer.ms === 60000); assert.ok(midnight, 'existing local-midnight refresh remains scheduled');
       clock('2026-10-12T00:00:01Z'); timers.delete(midnight[0]);
       await renderer.act(async () => midnight[1].fn());
       assert.doesNotMatch(JSON.stringify(tree.toJSON()), /"Live Now"/);
       assert.doesNotMatch(JSON.stringify(tree.toJSON()), /Boundary Event/, 'expired event preview advances with the same clock');
+      // 2026-11-30: a series that has finished leaves the default
+      // live-and-upcoming view at the reader's midnight, rather than staying
+      // on the page relabelled.
+      assert.equal(tree.root.findAllByProps({ 'aria-label': 'Favorite series' }).length, 0, 'the finished series leaves the default view');
       const subtitle = tree.root.findByProps({ className: 'pnm-subtitle' });
       assert.match(subtitle.children.join(''), /0 Live Now/, 'memoized count changes with the same midnight clock');
-      await renderer.act(async () => listeners.get('storage')({ key: 'pnm_series_favorites', newValue: '{}' }));
-      assert.equal(tree.root.findByProps({ 'aria-label': 'Favorite series' }).props['aria-pressed'], 'false');
     } finally { await renderer.act(async () => tree?.unmount()); }
     assert.equal(timers.size, 0, 'unmount removes the midnight timer');
   });

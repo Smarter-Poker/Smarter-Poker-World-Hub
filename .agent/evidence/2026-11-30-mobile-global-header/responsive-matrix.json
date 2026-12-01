@@ -1,0 +1,254 @@
+[
+  {
+    "title": "After | 320px | Standard, Four Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 24,
+    "width": 320
+  },
+  {
+    "title": "After | 320px | VIP, Five Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 24,
+    "width": 320
+  },
+  {
+    "title": "After | 360px | Standard, Four Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 24,
+    "width": 360
+  },
+  {
+    "title": "After | 360px | VIP, Five Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 24,
+    "width": 360
+  },
+  {
+    "title": "After | 375px | Standard, Four Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 24,
+    "width": 375
+  },
+  {
+    "title": "After | 375px | VIP, Five Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 24,
+    "width": 375
+  },
+  {
+    "title": "After | 390px | Standard, Four Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 24.421875,
+    "width": 390
+  },
+  {
+    "title": "After | 390px | VIP, Five Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 24.421875,
+    "width": 390
+  },
+  {
+    "title": "After | 430px | Standard, Four Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 27.0625,
+    "width": 430
+  },
+  {
+    "title": "After | 430px | VIP, Five Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 27.0625,
+    "width": 430
+  },
+  {
+    "title": "After | 498px | Standard, Four Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 31.546875,
+    "width": 498
+  },
+  {
+    "title": "After | 498px | VIP, Five Actions",
+    "clearance": 58,
+    "height": 58,
+    "issues": [],
+    "minHeight": 44,
+    "minWidth": 31.546875,
+    "width": 498
+  },
+  {
+    "title": "After | 599px | Standard, Four Actions",
+    "clearance": 61.09375,
+    "height": 61.09375,
+    "issues": [],
+    "minHeight": 47.09375,
+    "minWidth": 38.21875,
+    "width": 599
+  },
+  {
+    "title": "After | 599px | VIP, Five Actions",
+    "clearance": 61.09375,
+    "height": 61.09375,
+    "issues": [],
+    "minHeight": 47.09375,
+    "minWidth": 38.21875,
+    "width": 599
+  },
+  {
+    "title": "After | 600px | Standard, Four Actions",
+    "clearance": 61.1875,
+    "height": 61.1875,
+    "issues": [],
+    "minHeight": 47.1875,
+    "minWidth": 44,
+    "width": 600
+  },
+  {
+    "title": "After | 600px | VIP, Five Actions",
+    "clearance": 61.1875,
+    "height": 61.1875,
+    "issues": [],
+    "minHeight": 47.1875,
+    "minWidth": 44,
+    "width": 600
+  },
+  {
+    "title": "After | 768px | Standard, Four Actions",
+    "clearance": 78.328125,
+    "height": 78.328125,
+    "issues": [],
+    "minHeight": 64.328125,
+    "minWidth": 48.390625,
+    "width": 768
+  },
+  {
+    "title": "After | 768px | VIP, Five Actions",
+    "clearance": 78.328125,
+    "height": 78.328125,
+    "issues": [],
+    "minHeight": 64.328125,
+    "minWidth": 48.390625,
+    "width": 768
+  },
+  {
+    "title": "After | 840px | Standard, Four Actions",
+    "clearance": 85.671875,
+    "height": 85.671875,
+    "issues": [],
+    "minHeight": 71.671875,
+    "minWidth": 52.96875,
+    "width": 840
+  },
+  {
+    "title": "After | 840px | VIP, Five Actions",
+    "clearance": 85.671875,
+    "height": 85.671875,
+    "issues": [],
+    "minHeight": 71.671875,
+    "minWidth": 52.96875,
+    "width": 840
+  },
+  {
+    "title": "After | 841px | Standard, Four Actions",
+    "clearance": 85.78125,
+    "height": 85.78125,
+    "issues": [],
+    "minHeight": 71.78125,
+    "minWidth": 53.03125,
+    "width": 841
+  },
+  {
+    "title": "After | 841px | VIP, Five Actions",
+    "clearance": 85.78125,
+    "height": 85.78125,
+    "issues": [],
+    "minHeight": 71.78125,
+    "minWidth": 53.03125,
+    "width": 841
+  },
+  {
+    "title": "After | 896px | Standard, Four Actions",
+    "clearance": 91.390625,
+    "height": 91.390625,
+    "issues": [],
+    "minHeight": 77.390625,
+    "minWidth": 56.53125,
+    "width": 896
+  },
+  {
+    "title": "After | 896px | VIP, Five Actions",
+    "clearance": 91.390625,
+    "height": 91.390625,
+    "issues": [],
+    "minHeight": 77.390625,
+    "minWidth": 56.53125,
+    "width": 896
+  },
+  {
+    "title": "After | 1280px | Standard, Four Actions",
+    "clearance": 130.546875,
+    "height": 130.546875,
+    "issues": [],
+    "minHeight": 116.546875,
+    "minWidth": 80.921875,
+    "width": 1280
+  },
+  {
+    "title": "After | 1280px | VIP, Five Actions",
+    "clearance": 130.546875,
+    "height": 130.546875,
+    "issues": [],
+    "minHeight": 116.546875,
+    "minWidth": 80.921875,
+    "width": 1280
+  },
+  {
+    "title": "After | 1440px | Standard, Four Actions",
+    "clearance": 146.875,
+    "height": 146.875,
+    "issues": [],
+    "minHeight": 132.875,
+    "minWidth": 91.078125,
+    "width": 1440
+  },
+  {
+    "title": "After | 1440px | VIP, Five Actions",
+    "clearance": 146.875,
+    "height": 146.875,
+    "issues": [],
+    "minHeight": 132.875,
+    "minWidth": 91.078125,
+    "width": 1440
+  }
+]
