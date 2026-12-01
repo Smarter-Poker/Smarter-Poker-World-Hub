@@ -30,7 +30,7 @@ const CORE_COMPARE_DESTINATIONS = Object.freeze({
     description: 'Inspect Free 169-Hand Button Open, 3-Bet, And Defense Frequencies Across Stack Depths.',
   }),
   nearMe: Object.freeze({
-    href: '/hub/poker-near-me',
+    href: '/hub/poker-near-me/lobby',
     eyebrow: 'Matched Live Directory',
     label: 'Live Poker Near Me Room Finder',
     description: 'Browse Live Cash Games, Daily Tournaments, And Poker Rooms Nationwide Free.',
@@ -88,7 +88,7 @@ export const VERIFIED_MESH_STATIC_ROUTES = Object.freeze([
   '/tools/poker-odds-calculator',
   '/tools/preflop-ranges/btn',
   '/tools/preflop-ranges/co',
-  '/hub/poker-near-me',
+  '/hub/poker-near-me/lobby',
   '/tools/bankroll-calculator',
   '/tools/gto-leak-finder',
   '/hub/training',
@@ -345,7 +345,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
         description: 'Measure True BB/100 Rake Drag Across Low And Mid Stakes.',
       }),
       Object.freeze({
-        href: '/hub/poker-near-me',
+        href: '/hub/poker-near-me/lobby',
         eyebrow: 'Live Room Directory',
         label: 'Find Live Cash Games Near You',
         description: 'Browse Live Poker Rooms, Daily Stakes, And Schedules Nationwide.',
@@ -623,7 +623,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
         description: 'Jump Into Free Multi-Table Tournaments Directly In Your Browser.',
       }),
       Object.freeze({
-        href: '/hub/poker-near-me',
+        href: '/hub/poker-near-me/lobby',
         eyebrow: 'Live Room Directory',
         label: 'Find Live Poker Games Near You',
         description: 'Locate Listed Poker Rooms Running Your Preferred Variant Nationwide.',

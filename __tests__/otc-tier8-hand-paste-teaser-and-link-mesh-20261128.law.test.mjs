@@ -277,9 +277,9 @@ test('OTC TIER 8 LAW 3: resolveCompareLinkMesh returns 3 verified on-disk intern
     ['smarter-poker-vs-gto-wizard', '/tools/preflop-ranges/btn'],
     ['smarter-poker-vs-piosolver', '/tools/preflop-ranges/btn'],
     ['smarter-poker-vs-pokercode', '/tools/preflop-ranges/btn'],
-    ['smarter-poker-vs-pokeratlas', '/hub/poker-near-me'],
-    ['smarter-poker-vs-bravo-poker-live', '/hub/poker-near-me'],
-    ['smarter-poker-vs-hendon-mob', '/hub/poker-near-me'],
+    ['smarter-poker-vs-pokeratlas', '/hub/poker-near-me/lobby'],
+    ['smarter-poker-vs-bravo-poker-live', '/hub/poker-near-me/lobby'],
+    ['smarter-poker-vs-hendon-mob', '/hub/poker-near-me/lobby'],
     ['smarter-poker-vs-poker-bankroll-tracker', '/tools/bankroll-calculator'],
   ];
 

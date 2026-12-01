@@ -418,7 +418,7 @@ test('OTC-T8 LAW 3: Day0IntentRouter (3 tiles + localStorage + F1 tracking) & Ti
 
     const expectedTiles = [
       { id: 'crush-gto', label: 'Crush Cash & MTTs (GTO)', href: '/hub/training' },
-      { id: 'play-live-rooms', label: 'Play Live Poker Rooms', href: '/hub/poker-near-me' },
+      { id: 'play-live-rooms', label: 'Play Live Poker Rooms', href: '/hub/poker-near-me/lobby' },
       { id: 'track-bankroll', label: 'Track My Bankroll', href: '/hub/bankroll-manager' },
     ];
 
