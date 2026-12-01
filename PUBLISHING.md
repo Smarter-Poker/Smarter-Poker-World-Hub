@@ -21,6 +21,8 @@ Use an owned worktree and branch. Recover the existing PR, unmerged work, applie
 5. Fix actual blockers with the smallest correct change, using the last successful equivalent as the baseline. Reuse successful evidence for unchanged source and inputs; do not add duplicate suites or run unrelated checks. Applicable required checks must actually pass.
 6. Complete the protected squash merge with the reviewed current PR head. Let GitHub enforce branch protection. The agent owns this action once its assigned release is authorized; an additional restoration-owner handoff is not required.
 
+Merge queue (December 1, 2026): every workflow behind a required check also runs on `merge_group`, guarded by `__tests__/required-checks-run-in-the-merge-queue.law.test.mjs`. The queue itself is not on. GitHub offers merge queues only to organization-owned repositories, and this repository belongs to a user account, so adding the `merge_queue` rule to the `main: no rewinds` ruleset is refused with HTTP 422. Do not retry it unless the repository has moved to an organization. Until then, required checks run on each pull request against the main of that moment, so two pull requests that each pass can still break main together; check main after a merge.
+
 ## World Hub
 
 The protected main merge triggers the existing Vercel Git integration for **hub-vanguard**, project **prj_op66GkZyZcygXQKm76iyycfVFAQx**. Vercel builds from source and publishes production. Keep that integration enabled and use that existing project.
