@@ -33,6 +33,7 @@ import {
 import venueDirectorySnapshot from '../../../data/poker-venue-directory-snapshot.json';
 import { VENUE_COUNT_LABEL, listedVenueLabel } from '../../../src/lib/venueCount.mjs';
 import { getStateRooms, VENUE_STATS_REVALIDATE_S } from '../../../src/lib/server/venueStats.mjs';
+import { EDITORIAL_DESKS, resolveStateCompareLinks } from '../../../src/lib/seo/authorityLinkGraph.mjs';
 
 export async function getStaticPaths() {
   return {
@@ -541,6 +542,85 @@ export default function USStatePokerDetailPage({
             redirectPath={canonicalPath}
           />
         </div>
+
+        <section
+          aria-label="Regional Poker Room Comparisons And Editorial Verification"
+          data-testid="state-compare-authority-mesh"
+          style={{
+            marginTop: 24,
+            marginBottom: 24,
+            padding: 20,
+            background: '#0b1120',
+            border: '1px solid #1e3a5f',
+            borderRadius: 0,
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#38bdf8', marginBottom: 6 }}>
+            Verified Room Comparisons &amp; Audit Desks
+          </div>
+          <h2 style={{ margin: '0 0 12px', fontSize: 19, fontWeight: 800, color: '#f2f7ff' }}>
+            Compare {stateGuide.name} Poker Rooms &amp; Verification Standards
+          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {resolveStateCompareLinks(stateGuide.code).map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  background: '#060c18',
+                  border: '1px solid #2b4663',
+                  borderRadius: 0,
+                  color: '#86daff',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                {item.label}
+              </Link>
+            ))}
+            <Link
+              href={EDITORIAL_DESKS.venues.href}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '8px 14px',
+                background: '#060c18',
+                border: '1px solid #1e3a5f',
+                borderRadius: 0,
+                color: '#cbd5e1',
+                fontSize: 13,
+                fontWeight: 600,
+                textDecoration: 'none',
+              }}
+            >
+              Audited By {EDITORIAL_DESKS.venues.name}
+            </Link>
+            <Link
+              href={EDITORIAL_DESKS.ai.href}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '8px 14px',
+                background: '#060c18',
+                border: '1px solid #1e3a5f',
+                borderRadius: 0,
+                color: '#cbd5e1',
+                fontSize: 13,
+                fontWeight: 600,
+                textDecoration: 'none',
+              }}
+            >
+              Data Feed By {EDITORIAL_DESKS.ai.name}
+            </Link>
+          </div>
+        </section>
 
         <CitationBacklinkBox
           title={stateGuide.title}
