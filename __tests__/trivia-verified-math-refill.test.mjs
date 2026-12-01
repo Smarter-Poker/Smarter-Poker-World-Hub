@@ -367,3 +367,15 @@ test('the new code keeps the platform rules', () => {
     assert.match(cron, /from '\.\.\/\.\.\/\.\.\/src\/lib\/supabaseServerClient'/);
     assert.doesNotMatch(cron, /@supabase\/supabase-js/);
 });
+
+test('a scheduled run writes no model questions; only an explicit operator batch does', () => {
+    // The scheduled cron calls the bare path. Model questions need a person's full review
+    // to be served, so writing them on a schedule only grew an unreviewed backlog (3,302 by
+    // 2026-12-01). Generation must stay opt-in through ?generate=N.
+    assert.match(cron, /const modelGenerationRequested = typeof req\.query\.generate === 'string'/);
+    assert.match(cron, /const skipGeneration = !modelGenerationRequested\s*\n?\s*\|\|/);
+    const vercel = JSON.parse(read('vercel.json'));
+    const job = (vercel.crons || []).find(c => c.path.startsWith('/api/cron/generate-trivia'));
+    assert.ok(job, 'the generate-trivia cron is scheduled');
+    assert.ok(!/[?&]generate=/.test(job.path), 'the scheduled path must not request model generation');
+});
