@@ -721,6 +721,24 @@
       "sha256": "b84d626984aabc32567b27bbfb6800ab043e73eb7b7f768985889901d0eca361",
       "installedVersion": "20261201102212",
       "installedName": "training_nash_charts_early_seats_short_stacks"
+    },
+    {
+      "path": "supabase/migrations/20261201114836_pnm_listed_room_pokeratlas_slugs.sql",
+      "sha256": "3ba8e83d0d564a2042774120f367f8dcff1547653219840cb37d59fe692bd8ec",
+      "installedVersion": "20261201114836",
+      "installedName": "pnm_listed_room_pokeratlas_slugs"
+    },
+    {
+      "path": "supabase/migrations/20261201115029_pnm_directory_lists_every_pokeratlas_room.sql",
+      "sha256": "cd142921f626e7e3ff1fdeb5010cafb7e21924a5e9ed748a636f570d01abd2ec",
+      "installedVersion": "20261201115029",
+      "installedName": "pnm_directory_lists_every_pokeratlas_room"
+    },
+    {
+      "path": "supabase/migrations/20261201115824_pnm_listed_room_pokeratlas_slugs_explicit_grants.sql",
+      "sha256": "7ce4166c07f403f60ad71b45570577b9745bda733cb2042b1f0819f9733f72e5",
+      "installedVersion": "20261201115824",
+      "installedName": "pnm_listed_room_pokeratlas_slugs_explicit_grants"
     }
   ]
 }
