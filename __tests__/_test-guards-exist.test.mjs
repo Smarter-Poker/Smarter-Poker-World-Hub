@@ -1158,6 +1158,9 @@ import './trivia-two-option-questions.test.mjs';
 // legacy write paths, nightly@2 rules and live treasury parity, never-repeat
 // roster mirror, servable pool depth, dead workers generator, retired tick row.
 import './trivia-server-hardening-20261130.test.mjs';
+// 2026-12-01: Nightly acquisition - projected prize pool, noon and 7:30 PM
+// invites, first Nightly free, Daily to Nightly links.
+import './trivia-nightly-acquisition.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';
