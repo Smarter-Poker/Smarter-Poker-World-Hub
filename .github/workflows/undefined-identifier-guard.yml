@@ -28,10 +28,12 @@ on:
     paths-ignore:
   pull_request:
     branches: [main]
-  # MERGE QUEUE (2026-12-01): main is guarded by a merge queue, so every
-  # required check here must also run on the queue's combined commit
-  # (gh-readonly-queue/main/...). A required check that never reports on
-  # merge_group stalls the queue. Guarded by
+  # MERGE QUEUE READY (2026-12-01): every required check here also runs on
+  # merge_group, the queue's combined commit (gh-readonly-queue/main/...), so
+  # main can take a merge queue without stalling it. The queue is NOT on:
+  # GitHub offers merge queues only to organization-owned repositories, and
+  # this repository belongs to a user account (the ruleset update answered
+  # 422 "Invalid rule 'merge_queue'"). Guarded by
   # __tests__/required-checks-run-in-the-merge-queue.law.test.mjs.
   merge_group:
     types: [checks_requested]

@@ -1185,8 +1185,8 @@ import './pnm-dates-and-tournament-feeds.test.mjs';
 import './pnm-dates-client-surfaces.test.mjs';
 import './pnm-venue-page-reports-live-notes.test.mjs';
 import './gsc-video-and-page-indexing-fortress-20261201.law.test.mjs';
-// 2026-12-01: main has a merge queue; every workflow behind a required check
-// must run on merge_group, or the queue stalls or passes on a skipped job.
+// 2026-12-01: every workflow behind a required check runs on merge_group, so
+// main can take a merge queue without it stalling or passing on a skipped job.
 import './required-checks-run-in-the-merge-queue.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
