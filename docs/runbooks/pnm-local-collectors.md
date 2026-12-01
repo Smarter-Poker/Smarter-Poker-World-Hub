@@ -36,6 +36,31 @@ LaunchAgent registrations only after protected integration. Preserve the tour
 three-day interval and the daily collector's existing daemon behavior.
 Do not start a second writer or alter another scraper's registration.
 
+PokerAtlas keeps its existing root and logs under
+`/Users/smarter.poker/.local/share`; its LaunchAgent is now maintained as
+`scripts/com.smarter-poker.pokeratlas-daemon.plist`.
+
+Every LaunchAgent that runs `runner.py` sets `ExitTimeOut` to 30 seconds
+(`LAUNCHD_EXIT_TIMEOUT_SECONDS`). On a stop the runner forwards the signal to
+its collector's process group and SIGKILLs that group after
+`STOP_GRACE_SECONDS` (10), so no collector outlives its runner. Without
+`ExitTimeOut` launchd SIGKILLs the runner 5 seconds after SIGTERM, before it
+can do that. On 2026-12-01 at 06:51 and 07:35 Chicago (incident
+`4cdcc541-f030-48c0-bc0e-78368c8e942f`) a release restart
+(`launchctl kickstart -k`) killed the PokerAtlas runner that way; the orphaned
+collector kept the writer lock for another 96 seconds, the replacement
+collector exited 0 on the held lock, and the runner raised
+`LocalScraperRuntimeFailure` `daemon_exited_0`. Nothing caught it earlier
+because the PokerAtlas plist was not in the repository and the other plists
+had no test of their stop budget. `test_launchd_lets_every_runner_finish_its_own_stop`
+in `scripts/test_local_scraper_runtime.py` now fails the build when a
+maintained runner plist omits or lowers `ExitTimeOut`.
+
+To install a changed plist, `launchctl bootout` the job, wait until its old
+collector PID has exited (the loaded copy still has the old timeout), copy the
+plist into `~/Library/LaunchAgents`, then `launchctl bootstrap` it and confirm
+`launchctl print gui/$(id -u)/<label>` reports `exit timeout = 30`.
+
 Run the installed runner's `check --root <component-root>`, verify launchd's
 actual command and PID, then require collector persistence/readback and affected
 public API behavior. A running process or current heartbeat alone is not proof
