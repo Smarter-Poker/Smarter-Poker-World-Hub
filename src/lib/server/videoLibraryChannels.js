@@ -26,7 +26,15 @@ export async function loadVideoLibraryChannels({ channelId = null, offset = 0, l
     ]);
     if (sources.error || aliasResult.error) throw sources.error || aliasResult.error;
     const channels = (sources.data || []).map(row => publicVideoChannel(row, (aliasResult.data || []).filter(alias => alias.source_id === row.id).map(alias => alias.source_key), VIDEO_LIBRARY_SOURCES));
-    const channel = key ? channels.find(item => item.id.toLowerCase() === key.toLowerCase() || item.aliases.some(alias => alias.toUpperCase() === key.toUpperCase())) || null : null;
+    const upperKey = key.toUpperCase();
+    const baseUpperKey = upperKey.endsWith('_SHORTS') ? upperKey.slice(0, -'_SHORTS'.length) : null;
+    const channel = key
+        ? channels.find(item => item.id.toLowerCase() === key.toLowerCase()
+            || item.aliases.some(alias => {
+                const norm = String(alias || '').toUpperCase();
+                return norm === upperKey || Boolean(baseUpperKey && norm === baseUpperKey);
+            })) || null
+        : null;
     if (!key || !channel) return { channels, channel, data: [], pagination: { limit, offset, total: 0, nextOffset: offset, hasMore: false } };
     const safeLimit = Math.max(1, Math.min(60, Number.parseInt(limit, 10) || 30));
     const safeOffset = Math.max(0, Math.min(100000, Number.parseInt(offset, 10) || 0));

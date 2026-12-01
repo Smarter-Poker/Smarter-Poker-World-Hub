@@ -1538,7 +1538,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'get_us_state_poker_guide',
-    description: 'Returns legal real-money live and online poker status, minimum casino age, state tax withholding rate, typical cardroom rake model, and top poker cities for top US states, linking to /poker-rooms/states/[state].',
+    description: 'Returns legal real-money live and online poker status, minimum casino age, state tax withholding rate, typical cardroom rake model, and top poker cities for top US states, linking to /poker-rooms/states.',
     annotations: {
       title: 'Get US State Poker Legal Status, Rake & Tax Guide',
       readOnlyHint: true,
