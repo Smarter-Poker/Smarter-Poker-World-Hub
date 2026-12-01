@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
+import './pnm-event-and-room-schema.law.test.mjs';
+import './pnm-intent-landing-pages.law.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
 import './training-counts-agree-with-their-number.test.mjs';
 import './training-components-smarterdesign-palette.law.test.mjs';
@@ -489,6 +491,9 @@ import './phase7-content-dispatch.test.mjs';
 import './fleet-weekly-digest-dispatch.test.mjs';
 // Required CHECK 8 also enforces the recovered Video worker publication boundary.
 import './openclaw-video-library-routing.test.mjs';
+// 2026-12-01 (incident 997045a4): pnm-directory-health pages only when the same
+// venue ids stay drifted across samples, not on two separate listing releases.
+import './openclaw-pnm-directory-drift-pages-only-when-it-persists.test.mjs';
 import './video-source-registry-phase3.test.mjs';
 import './video-enrichment-editorial-phase4.test.mjs';
 import './video-reel-candidate-phase5.test.mjs';
@@ -959,6 +964,7 @@ import './pnm-links-skip-the-entry-redirect.law.test.mjs';
 import './pnm-collectors-follow-the-directory.law.test.mjs';
 import './pnm-venue-names-keep-their-casing.test.mjs';
 import './pnm-snapshot-refreshes-at-build.test.mjs';
+import './pnm-all-venues-json-is-retired.law.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
@@ -1184,6 +1190,9 @@ import './pnm-dates-client-surfaces.test.mjs';
 import './pnm-discovery-search-alerts-planner.test.mjs';
 import './pnm-venue-page-reports-live-notes.test.mjs';
 import './gsc-video-and-page-indexing-fortress-20261201.law.test.mjs';
+// 2026-12-01: main has a merge queue; every workflow behind a required check
+// must run on merge_group, or the queue stalls or passes on a skipped job.
+import './required-checks-run-in-the-merge-queue.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

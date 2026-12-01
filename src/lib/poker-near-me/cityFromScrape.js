@@ -54,12 +54,18 @@ export function cleanScrapedCity(city, index) {
   // Already a city the directory knows. Nothing to do, and nothing risked.
   if (index.cities.has(lower)) return text;
 
-  // A venue name on the front: "Wynn Las Vegas" + "Las Vegas".
+  // A venue name on the front: "Wynn Las Vegas" + "Las Vegas". The rest is
+  // taken at once only when it is a city the directory knows; otherwise the
+  // city-on-the-end rule below gets the first say. (A shorter directory name,
+  // "Wynn", must not turn "Wynn Las Vegas Las Vegas" into "Las Vegas Las Vegas".)
+  let prefixRest = null;
   for (const name of index.names) {
     const prefix = name.toLowerCase();
     if (lower.length > prefix.length + 1 && lower.startsWith(`${prefix} `)) {
       const rest = text.slice(name.length).replace(/^[\s,–-]+/, '').trim();
-      if (rest) return rest;
+      if (!rest) continue;
+      if (index.cities.has(rest.toLowerCase())) return rest;
+      if (prefixRest == null) prefixRest = rest;
     }
   }
 
@@ -73,5 +79,5 @@ export function cleanScrapedCity(city, index) {
   }
   if (best) return text.slice(text.length - best.length).trim();
 
-  return text;
+  return prefixRest ?? text;
 }

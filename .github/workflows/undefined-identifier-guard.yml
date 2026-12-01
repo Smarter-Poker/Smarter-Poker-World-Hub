@@ -28,6 +28,13 @@ on:
     paths-ignore:
   pull_request:
     branches: [main]
+  # MERGE QUEUE (2026-12-01): main is guarded by a merge queue, so every
+  # required check here must also run on the queue's combined commit
+  # (gh-readonly-queue/main/...). A required check that never reports on
+  # merge_group stalls the queue. Guarded by
+  # __tests__/required-checks-run-in-the-merge-queue.law.test.mjs.
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
   group: undefined-identifier-${{ github.ref }}
@@ -45,7 +52,7 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
