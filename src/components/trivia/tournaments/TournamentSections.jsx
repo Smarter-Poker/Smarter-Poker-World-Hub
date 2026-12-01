@@ -11,6 +11,7 @@ import {
     formatCountdown,
     formatTournamentHorseCount,
     participantLabel,
+    prizePoolRows,
     registrationAction,
     secondsUntil,
     sessionProgress,
@@ -150,7 +151,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     startsIn !== null && startsIn > 0 ? { label: 'Starts In', value: formatCountdown(startsIn), ink: 'blue' } : null,
                     { label: 'Entry', value: `${exactDiamonds(tournament.entryFee)} Diamonds` },
                     { label: 'Rake', value: `${exactDiamonds(tournament.rakePerEntry)} Diamond${Number(tournament.rakePerEntry) === 1 ? '' : 's'}` },
-                    { label: 'Estimated Prize Pool', value: `${exactDiamonds(tournament.estimatedPrizePool)} Diamonds`, ink: 'blue' },
+                    ...prizePoolRows(tournament),
                     { label: 'Human Field', value: exactDiamonds(tournament.humansEntered) },
                     { label: 'Smarter Horses', value: formatTournamentHorseCount(tournament), ink: 'blue' },
                     { label: 'Capacity', value: exactDiamonds(tournament.bracketCapacity) },
@@ -162,6 +163,9 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     summary?.field ? { label: 'Byes', value: exactDiamonds(summary.field.byes) } : null,
                 ]}
             />
+            <p className="tt-warmup">
+                <a className="tc-word" href="/hub/trivia/daily" data-testid="nightly-warmup-daily">Warm Up With The Daily</a>
+            </p>
             {(onReminder || reminderSlot) ? (
                 <div className="tt-actions">
                     {reminderSlot}
@@ -212,7 +216,11 @@ export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowM
                 <>
                     <TournamentStateBanner
                         title={stateLabel(viewState)}
-                        message={viewState === 'open' ? 'One Server Entry Hold Covers This Event. Repeating The Same Entry Request Never Charges Again.' : 'Your Account Has No Entry In This Event.'}
+                        message={viewState === 'open'
+                            ? (action?.free
+                                ? 'Your First Nightly Is Free. The Trivia Treasury Pays Your Entry, And Any Prize You Win Is Yours.'
+                                : 'One Server Entry Hold Covers This Event. Repeating The Same Entry Request Never Charges Again.')
+                            : 'Your Account Has No Entry In This Event.'}
                         tone={valueInk(viewState)}
                     />
                     {action?.kind === 'enter' ? <TriviaGlassAction label={pending === 'enter' ? 'Entering' : action.label} disabled={Boolean(pending)} onClick={onEnter} /> : action ? <p className="tt-run__action-state tc-ink--muted">{action.label}</p> : null}
@@ -411,7 +419,7 @@ export function TournamentReceipt({ receipt, loading, error, signedIn, onSignIn,
                 <TournamentRows label="Tournament Transaction References" rows={[
                     { label: 'Entry', value: `${exactDiamonds(receipt.entry?.amount)} Diamonds`, ink: 'blue' },
                     { label: 'Entry Reference', value: receipt.entry?.reference, wrap: true, preserveCase: true },
-                    { label: 'Funding Source', value: toTitleCase(String(receipt.entry?.fundingSource || '').replace(/_/g, ' ')), wrap: true },
+                    { label: 'Funding Source', value: receipt.entry?.fundingSource === 'promo_treasury' ? 'First Nightly Free, Paid By The Trivia Treasury' : toTitleCase(String(receipt.entry?.fundingSource || '').replace(/_/g, ' ')), wrap: true },
                     { label: 'Journal', value: receipt.entry?.journalId, wrap: true, preserveCase: true },
                     receipt.refund ? { label: 'Refund', value: `${exactDiamonds(receipt.refund.amount)} Diamonds`, ink: 'green' } : null,
                     receipt.refund ? { label: 'Refund Reference', value: receipt.refund.reference, wrap: true, preserveCase: true } : null,

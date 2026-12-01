@@ -1270,6 +1270,62 @@ def _trivia_nightly_reminder_dispatch(now_utc=None):
         return None
 
 
+# ─── Nightly acquisition invites (2026-12-01, owner-authorized product feature) ─
+# Two invites a night for the 8:00 PM CT Nightly Trivia, written by
+# trivia_dispatch_nightly_invites_v1 to the same push_outbox route as the
+# 3-minute reminder: noon (12:00-12:29 CT) and 30 minutes before (19:30-19:44 CT).
+# The database owns the window, the recipients and exactly-once delivery
+# (unique index push_outbox_trivia_nightly_invite_once); this only calls it on
+# the existing every-minute nightly tick inside those windows. Non-fatal: it
+# never blocks or interferes with tournament lifecycle advancement.
+TRIVIA_NIGHTLY_INVITE_WINDOWS_CT = ((12, 0, 29), (19, 30, 44))
+
+
+def is_trivia_nightly_invite_window(now_utc=None):
+    """Return True during the noon or 7:30 PM America/Chicago invite windows."""
+    local_dt = _chicago_local_now(now_utc)
+    return any(
+        local_dt.hour == hour and first <= local_dt.minute <= last
+        for hour, first, last in TRIVIA_NIGHTLY_INVITE_WINDOWS_CT
+    )
+
+
+def _trivia_nightly_invite_dispatch(now_utc=None):
+    """Invoke idempotent trivia_dispatch_nightly_invites_v1 inside the invite windows."""
+    if not is_trivia_nightly_invite_window(now_utc):
+        return None
+    sb_url = os.environ.get('NEXT_PUBLIC_SUPABASE_URL', '').rstrip('/')
+    sb_key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+    if not sb_url or not sb_key:
+        log.warning('[trivia-nightly-invites] skipped: Supabase config unavailable')
+        return None
+    headers = {
+        'apikey': sb_key,
+        'Authorization': f'Bearer {sb_key}',
+        'Content-Type': 'application/json',
+    }
+    try:
+        resp = requests.post(
+            f'{sb_url}/rest/v1/rpc/trivia_dispatch_nightly_invites_v1',
+            headers=headers,
+            json={},
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            log.warning('[trivia-nightly-invites] RPC returned HTTP %s', resp.status_code)
+            return None
+        payload = resp.json() if hasattr(resp, 'json') else {}
+        log.info(
+            '[trivia-nightly-invites] kind=%s enqueued=%s candidates=%s already_sent=%s tournament_id=%s skipped_reason=%s',
+            (payload or {}).get('kind'), (payload or {}).get('enqueued'), (payload or {}).get('candidates'),
+            (payload or {}).get('already_sent'), (payload or {}).get('tournament_id'), (payload or {}).get('skipped_reason'),
+        )
+        return payload
+    except Exception as exc:
+        log.warning(f'[trivia-nightly-invites] non-fatal dispatch error ({type(exc).__name__}): {exc}')
+        return None
+
+
 # ─── Wave 3 Track 1 (2026-11-25): Sanitized Realtime Broadcasts on Nightly ───
 # Emits strictly sanitized, answer-free state-change broadcasts to Supabase
 # Realtime (`POST ${SUPABASE_URL}/realtime/v1/api/broadcast`) on channel
@@ -2823,6 +2879,10 @@ def make_job(path):
                     _trivia_nightly_reminder_dispatch()
                 except Exception as exc:
                     log.warning(f'[trivia-nightly-reminders] non-fatal wrapper error: {type(exc).__name__}: {exc}')
+                try:
+                    _trivia_nightly_invite_dispatch()
+                except Exception as exc:
+                    log.warning(f'[trivia-nightly-invites] non-fatal wrapper error: {type(exc).__name__}: {exc}')
             fire_cron(path)   # fire_cron auto-routes to workers via _workers_dispatch
     elif path in SCRIPT_JOBS:
         extra_args = SCRIPT_JOBS[path]

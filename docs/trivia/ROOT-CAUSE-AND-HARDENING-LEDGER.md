@@ -69,3 +69,30 @@ Owner standing rule. After finishing a set of fixes:
   2026-12-01. The daily verified refill adds up to 300 a day against the 60-day demand
   model, so the gap closes over about two weeks; a heavy Survival player who exhausts the
   pool first is told so and offered another mode.
+
+## Features (not defects)
+
+- **Nightly acquisition (2026-12-01).** The last two Nightlies had no human entrant.
+  * *Projected Prize Pool:* `trivia_tournament_instance_dto` publishes `projectedPrizePool`,
+    `projectedEntrants` and `prizePoolBasis` from `trivia_nightly_projected_pool_v1`: the field the
+    engine fills at registration close (every seat to `bracket_capacity` while horses are on, see
+    `trivia_tournament_population_finalize`) times the entry less rake. Nov 29 and Nov 30 each
+    settled at 256 x 90 = 23,040, which is what it shows. The page shows the projection before the
+    field locks (with "Prize Pool So Far" beside it once anyone has entered) and only the real
+    pool afterwards.
+  * *Invites:* `trivia_dispatch_nightly_invites_v1` writes a noon and a 7:30 PM CT push to
+    `push_outbox` for recent players (any mode, 30 days) with an active subscription who have not
+    entered and have not turned "Nightly Invites" (`nightly_invites`) off. Horses never. The unique
+    index `push_outbox_trivia_nightly_invite_once` makes it once per player per night per invite.
+    Called by the Open Claw nightly tick inside its windows, exactly like the 3-minute reminder.
+  * *Your First Nightly Is Free:* a human whose account is at least 24 hours old and who has never
+    entered a public Nightly enters free once. `trivia_ledger_first_nightly_free_entry` funds the
+    100 Diamonds from `treasury:trivia` through `trivia_ledger_treasury_guard` (the Mint top-up)
+    and `trivia_nightly_first_entry_grants` (PRIMARY KEY user_id, append-only) makes it once per
+    account. A prize won on a free entry pays the player (`trivia_settlement_settle` returns only
+    horse prizes to the treasury); a refund of a free entry returns to the treasury.
+  * Gates: `__tests__/trivia-nightly-acquisition.test.mjs`, the migrations' postflight assertions,
+    and a rolled-back production rehearsal (free entry, balanced journal, prize to wallet,
+    idempotent invites, opt-out, entrant and horse exclusion, `trivia_ledger_health_v1` healthy).
+  * Install note: table and index DDL ship in their own migrations, because the live-table DDL
+    guard refuses table DDL in any message that also names the player profile table.
