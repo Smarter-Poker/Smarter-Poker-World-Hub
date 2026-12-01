@@ -14,8 +14,11 @@ import {
   describeRequest,
   normaliseSha,
   pushfoldAnswerKind,
+  promptDepthBb,
+  promptOpenerSeat,
   pushfoldQuestionProblems,
   pushfoldResultProblems,
+  pushfoldTableProblems,
 } from '../e2e/fixtures/trainingPushfoldLiveGuard.mjs';
 
 const SUPABASE = 'https://kuklfnapbkmacvwxktbh.supabase.co';
@@ -98,8 +101,8 @@ const goodQuestion = (overrides = {}) => ({
 
 test('a push/fold question is two answers, no sizing controls and a short stack', () => {
   const [mtt, spins] = PUSHFOLD_GAMES;
-  assert.deepEqual([mtt.gameId, mtt.minStackBb, mtt.maxStackBb], ['mtt-001', 8, 13]);
-  assert.deepEqual([spins.gameId, spins.minStackBb, spins.maxStackBb, spins.playerCount], ['spins-004', 6, 12, 3]);
+  assert.deepEqual([mtt.gameId, mtt.minStackBb, mtt.maxStackBb, mtt.playerCount, mtt.tableChip], ['mtt-001', 8, 13, 9, '9-Max']);
+  assert.deepEqual([spins.gameId, spins.minStackBb, spins.maxStackBb, spins.playerCount, spins.tableChip], ['spins-004', 6, 12, 3, '3-Max']);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion(), mtt), []);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'bet', label: '1Yes' }, { action: 'bet', label: '2No' }] }), mtt), []);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ playerCount: 3, heroStackBb: 6 }), spins), []);
@@ -119,6 +122,7 @@ test('a push/fold question is two answers, no sizing controls and a short stack'
   assert.match(problem({ heroStackBb: 7.5 }), /found 7\.5 BB/);
   assert.match(problem({ heroStackBb: NaN, heroStackAttribute: null, heroStackText: null }), /could not read the hero stack/);
   assert.match(problem({ playerCount: 9, heroStackBb: 8 }, spins), /3-handed table, found 9 players/);
+  assert.match(problem({ playerCount: 2 }), /9-handed table, found 2 players/);
   assert.match(problem({ heroStackBb: 13 }, spins), /6 to 12 BB, found 13 BB/);
   assert.match(problem({ street: 'flop' }), /preflop decision, found street "flop"/);
   assert.ok(pushfoldQuestionProblems(null, mtt).length >= 3);
@@ -223,5 +227,111 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
   // One answer per game, and nothing that moves on, buys or claims.
   assert.equal((spec.match(/await fold\.click\(\)/g) || []).length, 1);
   assert.equal((spec.match(/\.click\(\)/g) || []).length, 5, 'filters, option, show games, start, fold');
+  // The intro is optional: the arena may go straight to the first question.
+  assert.match(spec, /await expect\(start\.or\(table\)\.first\(\)/);
+  assert.match(spec, /if \(introShown\) \{/);
+  assert.match(spec, /\.\.\.pushfoldTableProblems\(question, game\)/);
+  for (const hook of ['data-training-seat-position', 'data-training-seat-folded', 'data-training-seat-action', 'data-preset-active-summary', 'data-training-question-text', 'data-training-question-context', 'data-training-chart-depth', 'data-training-chart-opener', 'data-club-arena-street-pot-pill']) {
+    assert.ok(spec.includes(hook), `spec no longer reads ${hook}`);
+    assert.ok(table.includes(hook), `${hook} is no longer on the table`);
+  }
   assert.doesNotMatch(spec, /TEST_USER_PASSWORD|console\.log|data-training-next-decision|fullPage: true/);
+});
+
+// What the two live screens of 2026-11-30 showed, as the spec reads them.
+const nineHandedSeats = (stack = 12) => ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO'].map((position) => ({
+  position, hero: position === 'SB', folded: !['SB', 'BB', 'UTG'].includes(position), stackBb: stack,
+  actionText: position === 'UTG' ? 'ALL-IN 12 BB' : '',
+}));
+const goodJamTable = (overrides = {}) => ({
+  tableChip: 'NLH · 9-Max · 12 BB',
+  prompt: '9-Handed, 1 BB Ante, 12 BB Stacks. Under The Gun Moves All-In First To Act. Everyone Folds To You In The Small Blind; The Big Blind Is Still To Act. You Have AKs. Should You Call?',
+  subtitle: 'SMALL BLIND • VS UNDER THE GUN ALL-IN • 12 BB • PREFLOP',
+  seats: nineHandedSeats(),
+  actions: [{ action: 'bet', label: '1Yes' }, { action: 'bet', label: '2No' }],
+  pot: '14.5',
+  chartDepth: 12,
+  chartOpener: 'UTG',
+  tableText: '1 BB ANTE',
+  ...overrides,
+});
+
+test('the prompt is read for who moved all-in and how deep the stacks are', () => {
+  assert.equal(promptOpenerSeat('9-handed, 1 BB ante, 12 BB stacks. Under The Gun moves all-in first to act. Everyone folds to you in the Small Blind; the Big Blind is still to act.'), 'UTG');
+  assert.equal(promptOpenerSeat('3-Handed, 1 BB Ante, 9 BB Stacks. Folds To The Small Blind, Who Moves All-In. You Are In The Big Blind And Close The Action.'), 'SB');
+  assert.equal(promptOpenerSeat('Folds to MP+1, who moves all-in. Everyone folds to you in the Big Blind.'), 'MP+1');
+  assert.equal(promptOpenerSeat('Folds to the Button, who moves all-in. The Small Blind folds. You are in the Big Blind.'), 'BTN');
+  assert.equal(promptOpenerSeat('Action Folds To The Small Blind, Who Raises All-In. You Have 62s. Should You Call?'), 'SB');
+  assert.equal(promptOpenerSeat('Action folds to you in CO at 12 BB effective. Push or Fold?'), '');
+  assert.deepEqual(promptDepthBb('9-Handed, 1 BB Ante, 12 BB Stacks. Under The Gun...'), { depth: 12, source: 'prompt' });
+  assert.deepEqual(promptDepthBb('Action folds to you in CO at 9.5 BB effective.'), { depth: 9.5, source: 'prompt' });
+  assert.deepEqual(promptDepthBb('Every Stack Started The Hand With 12 BB. Under The Gun...'), { depth: 12, source: 'prompt' });
+  assert.deepEqual(promptDepthBb('Action Folds To The Small Blind, Who Raises All-In.', 'BIG BLIND • VS SMALL BLIND ALL-IN • 9 BB • PREFLOP'), { depth: 9, source: 'subtitle' });
+  assert.equal(promptDepthBb('Should you call?', 'PREFLOP').source, 'none');
+});
+
+test('the table must be the chart: size chip, equal stacks, the named all-in seat, a pot with the all-in in it', () => {
+  const [mtt, spins] = PUSHFOLD_GAMES;
+  assert.deepEqual(pushfoldTableProblems(goodJamTable(), mtt), []);
+  const problem = (overrides, game = mtt) => pushfoldTableProblems(goodJamTable(overrides), game).join(' | ');
+
+  // The live nine-handed screen: made-up stacks, "ALL-IN 9 BB", a 2.5 BB pot, SPR and ICM REF.
+  const live = nineHandedSeats().map((seat, index) => ({ ...seat, stackBb: seat.hero ? 12 : [50, 0, 23, 45, 59, 26, 21, 24, 50][index], actionText: seat.position === 'UTG' ? 'ALL-IN 9 BB' : '' }));
+  const seen = problem({
+    seats: live, pot: '2.5', tableText: '1 BB ANTE SPR: 4.8 ICM',
+    prompt: '9-Handed Table, 1 BB Big-Blind Ante, Every Stack Started The Hand With 12 BB. Under The Gun Is First To Act And Moves All-In. Everyone Between Folds. You Are In The Small Blind, With The Big Blind Still To Act Behind You. You Have AKs. Should You Call?',
+    subtitle: 'SMALL BLIND • VS UNDER THE GUN • 9-HANDED TABLE, 1 BB BIG-BLIND ANTE, EVERY STACK STARTED THE HAND WITH 12 BB. UNDER THE GUN IS FIRST TO ACT AND MOVES ALL-IN. • PREFLOP',
+  });
+  assert.match(seen, /every seat must show 12 BB, found: .*UTG 45 BB/);
+  assert.match(seen, /all-in badge must read ALL-IN 12 BB, found "ALL-IN 9 BB"/);
+  assert.match(seen, /pot must be at least 14 BB, found 2\.5/);
+  assert.match(seen, /ICM tag/);
+  assert.match(seen, /SPR number/);
+  assert.match(seen, /subtitle repeats the prompt/);
+
+  // The live three-handed screen: "Heads-Up", two seats, the jammer called the button.
+  const twoSeats = [
+    { position: 'BTN/SB', hero: false, folded: false, stackBb: 31, actionText: 'ALL-IN' },
+    { position: 'BB', hero: true, folded: false, stackBb: 9, actionText: '' },
+  ];
+  const spinsSeen = pushfoldTableProblems(goodJamTable({
+    tableChip: 'NLH · Heads-Up · 9 BB', seats: twoSeats, pot: '2.5', chartDepth: 9, chartOpener: null, tableText: '1 BB ANTE SPR: 3.6',
+    prompt: 'Action Folds To The Small Blind, Who Raises All-In. You Have 62s. Should You Call?',
+    subtitle: 'BIG BLIND • VS BUTTON • ACTION FOLDS TO THE SMALL BLIND, WHO RAISES ALL-IN • PREFLOP',
+  }), spins).join(' | ');
+  assert.match(spinsSeen, /table chip to say 3-Max, found "NLH · Heads-Up · 9 BB"/);
+  assert.match(spinsSeen, /says heads-up for a 3-handed game/);
+  assert.match(spinsSeen, /expected 3 seats on the felt, found 2/);
+  assert.match(spinsSeen, /neither the prompt nor the subtitle states the stack depth/);
+
+  // The fixed three-handed table passes.
+  assert.deepEqual(pushfoldTableProblems(goodJamTable({
+    tableChip: 'NLH · 3-Max · 9 BB', chartDepth: 9, chartOpener: 'SB', pot: '11',
+    prompt: '3-Handed, 1 BB Ante, 9 BB Stacks. Folds To The Small Blind, Who Moves All-In. You Are In The Big Blind And Close The Action. You Have 62s. Should You Call?',
+    subtitle: 'BIG BLIND • VS SMALL BLIND ALL-IN • 9 BB • PREFLOP',
+    seats: [
+      { position: 'BTN', hero: false, folded: true, stackBb: 9, actionText: '' },
+      { position: 'SB', hero: false, folded: false, stackBb: 9, actionText: 'ALL-IN 9 BB' },
+      { position: 'BB', hero: true, folded: false, stackBb: 9, actionText: '' },
+    ],
+  }), spins), []);
+
+  // One fault at a time.
+  assert.match(problem({ seats: nineHandedSeats().map((seat) => (seat.position === 'UTG' ? { ...seat, actionText: '' } : seat.position === 'CO' ? { ...seat, actionText: 'ALL-IN 12 BB' } : seat)) }), /prompt says UTG moved all-in but the felt shows CO all-in/);
+  assert.match(problem({ chartOpener: 'BTN' }), /table names BTN as the all-in seat, the prompt names UTG/);
+  assert.match(problem({ chartDepth: 10 }), /drawn for 10 BB but the prompt says 12 BB/);
+  assert.match(problem({ pot: '13.9' }), /at least 14 BB, found 13\.9/);
+  assert.match(problem({ seats: nineHandedSeats().map((seat) => (seat.position === 'UTG' ? { ...seat, folded: true } : seat)) }), /all-in seat UTG is drawn folded/);
+  assert.match(problem({ seats: nineHandedSeats().slice(0, 6) }), /expected 9 seats on the felt, found 6/);
+
+  // First in: nobody is all-in and the pot is the blinds plus the ante.
+  const firstIn = goodJamTable({
+    prompt: 'Action Folds To You In The Cutoff At 12 BB Effective. You Have A5s. Push Or Fold?',
+    subtitle: 'CUTOFF • FIRST IN • 12 BB • PREFLOP',
+    actions: [{ action: 'allin', label: '1Push All-In' }, { action: 'fold', label: '2Fold' }],
+    seats: nineHandedSeats().map((seat) => ({ ...seat, hero: seat.position === 'CO', actionText: '' })),
+    pot: '2.5', chartOpener: null,
+  });
+  assert.deepEqual(pushfoldTableProblems(firstIn, mtt), []);
+  assert.match(pushfoldTableProblems({ ...firstIn, pot: '14.5' }, mtt).join(' | '), /first in, the pot is the blinds plus the 1 BB ante \(2\.5 BB\), found 14\.5/);
 });

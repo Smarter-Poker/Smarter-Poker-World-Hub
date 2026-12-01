@@ -38,6 +38,7 @@ import { heroActsFirstPostflop as actsFirstPostflop, heroIsInPosition } from './
 import { generateCuratedPokerConceptBatch } from '../lib/training/curatedPokerConcepts';
 import { selectTrustedSolverMatrix } from '../lib/training/solverMatrixTrust';
 import { selectUniqueTrainingContinuationCandidate } from '../lib/training/continuationSizingContract.mjs';
+import { chartScenarioFields, deriveChartTable } from '../lib/training/chartTableView.mjs';
 import {
     MAX_HANDS_PER_SOLVED_SPOT_PER_BATCH,
     filterSolverRowsBySpotTypes,
@@ -2316,7 +2317,10 @@ export class DeterministicGTOEngine {
         // seen before: skipped while the chart has anything else to ask.
         const excludedHands = new Set(Array.isArray(chartOptions.excludeHands) ? chartOptions.excludeHands : []);
         const avoidedHands = new Set(Array.isArray(chartOptions.avoidHands) ? chartOptions.avoidHands : []);
-        const isPureFrequency = (f) => f >= 0.9 || f <= 0.1;
+        // A graded two-answer drill asks a hand only when the chart plays it
+        // one way every time. The exact blind-versus-blind solve stores real
+        // mixes (a hand jammed 93% or 8% of the time); those are not pure.
+        const isPureFrequency = (f) => f >= 0.999 || f <= 0.001;
         const withoutAvoided = (hands) => {
             const kept = hands.filter((h) => !avoidedHands.has(h));
             return kept.length > 0 ? kept : hands;
@@ -2421,20 +2425,47 @@ export class DeterministicGTOEngine {
             const openerName = SEAT_NAMES[jamOpener];
             const openerIsFirstSeat = jamOpener === (jamTableSize === 3 ? 'BTN' : 'UTG');
             const opening = openerIsFirstSeat
-                ? `${openerName.replace(/^the /, 'The ')} is first to act and moves all-in`
-                : `Action folds to ${openerName}, who moves all-in`;
-            const between = jamHero === 'SB'
-                ? (jamOpener === 'BTN' ? '' : ' Everyone between folds.')
-                : (jamOpener === 'BTN' ? ' The Small Blind folds.' : ' Everyone else folds, including the Small Blind.');
+                ? `${openerName.replace(/^the /, 'The ')} moves all-in first to act`
+                : `Folds to ${openerName}, who moves all-in`;
             const heroLine = jamHero === 'SB'
-                ? 'You are in the Small Blind, with the Big Blind still to act behind you'
-                : 'You are in the Big Blind and your decision closes the action';
+                ? (jamOpener === 'BTN'
+                    ? 'You are in the Small Blind; the Big Blind is still to act'
+                    : 'Everyone folds to you in the Small Blind; the Big Blind is still to act')
+                : (jamOpener === 'BTN'
+                    ? 'The Small Blind folds. You are in the Big Blind and close the action'
+                    : 'Everyone folds to you in the Big Blind, and you close the action');
             // The delivery contract rebuilds a call question from this line,
             // so it carries the whole spot: table, ante, stacks, who jammed
-            // from where, who folded, and the hero's seat.
-            villainActionText = `${jamTableSize}-handed table, 1 BB big-blind ante, every stack started the hand at ${chart.stack_depth} BB. `
-                + `${opening}.${between} ${heroLine}`;
+            // from where, who folded, and the hero's seat. Kept short: it is
+            // read on a 375px phone.
+            villainActionText = `${jamTableSize}-handed, 1 BB ante, ${chart.stack_depth} BB stacks. `
+                + `${opening}. ${heroLine}`;
+        } else if (isCallNode && isTournamentChart && [2, 3, 6, 9].includes(Number(chartOptions.tableSize))) {
+            // Blind against blind. The same rule: the line the question is
+            // rebuilt from names the table, the ante and the depth, which the
+            // short "folds to the Small Blind" sentence alone left out.
+            const seats = Number(chartOptions.tableSize);
+            villainActionText = `${seats === 2 ? 'Heads-up' : `${seats}-handed`}, 1 BB ante, ${chart.stack_depth} BB stacks. `
+                + `${seats === 2 ? 'The Small Blind moves all-in' : 'Folds to the Small Blind, who moves all-in'}. `
+                + 'You are in the Big Blind and close the action';
         }
+
+        // The table this chart is: size, the one depth every seat started
+        // with, who is all-in, who has folded and the pot with the all-in in
+        // it (src/lib/training/chartTableView.mjs). The felt draws from
+        // these, not from invented stacks or numbers found in the prompt.
+        const chartScenarioBase = {
+            chartGameType: chart.game_type,
+            tableSize: Number(chartOptions.tableSize) || 6,
+            stackDepth: chart.stack_depth,
+            heroPosition,
+            villainPosition: jamOpener || (isCallNode ? 'SB' : 'BB'),
+            ante: tournamentAnte,
+            anteIncluded: isTournamentChart,
+            chartNode: isCallNode || jamOpener ? 'facing_jam' : 'first_in',
+        };
+        const chartTable = deriveChartTable(chartScenarioBase, { optionIds: [isCallNode ? 'call' : 'all_in'] });
+        const chartPromptLead = villainActionText.includes('BB stacks.') ? villainActionText : null;
 
         const gtoFrequencies = {
             [yesId]: Math.round(yesFreq * 100),
@@ -2458,17 +2489,19 @@ export class DeterministicGTOEngine {
                 heroStack: chart.stack_depth || 15,
                 villainPosition: jamOpener || (isCallNode ? 'SB' : 'BB'),
                 villainStack: chart.stack_depth || 15,
-                pot: isTournamentChart ? 2.5 : 1.5,
+                // Blinds, the ante and, facing a jam, the all-in itself.
+                pot: chartTable ? chartTable.potBb : (isTournamentChart ? 2.5 : 1.5),
                 ante: tournamentAnte,
                 anteIncluded: isTournamentChart,
+                ...chartScenarioFields(chartTable),
                 action: villainActionText,
                 heroHand,
                 isMixedStrategy: yesFreq > 0.1 && yesFreq < 0.9,
             },
             heroCards: parseHandToCards(heroHand),
             boardCards: [],  // Push/fold games are preflop — no board
-            question: jamOpener
-                ? `${villainActionText}. You hold ${heroHand}. Should you call?`
+            question: chartPromptLead
+                ? `${chartPromptLead}. You hold ${heroHand}. Should you call?`
                 : isCallNode
                 ? `Action folds to the Small Blind, who raises all-in. You are in the Big Blind with ${heroHand} at ${chart.stack_depth} BB effective. Should you call?`
                 : isUtgFirstToAct

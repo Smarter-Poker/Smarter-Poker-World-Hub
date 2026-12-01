@@ -724,7 +724,7 @@ test('anti-regression Phase 6: 1:1 Club Arena semantic action button colors, Her
   assert.match(udt, /title=\{seatLabel\}[\s\S]{0,600}overflow:\s*'hidden'[\s\S]{0,120}textOverflow:\s*'ellipsis'/, 'Seat nameplate label must truncate long usernames with ellipsis so Hero name never collides with Hero hole cards');
   assert.match(udt, /data-seat-stack-display="true"[\s\S]{0,120}data-training-raw-control="true"/, 'Seat stack display role="button" must opt out of 44px chrome slab inflation');
   assert.match(udt, /data-club-arena-pot-pill="true"[\s\S]{0,120}data-training-raw-control="true"/, 'Center pot pill role="button" must opt out of chrome slab inflation so it never covers flop board cards');
-  assert.match(udt, /if\s*\(visibleBoard\.length > 0\)\s*\{[\s\S]{0,160}belowBoard:\s*true/, 'Postflop pot pill must anchor below community board cards so flop/turn/river cards are never covered');
+  assert.match(udt, /if\s*\(visibleBoard\.length > 0(?: \|\| chartTable)?\)\s*\{[\s\S]{0,160}belowBoard:\s*true/, 'Postflop pot pill must anchor below community board cards so flop/turn/river cards are never covered');
   assert.match(udt, /maxWidth:\s*Math\.max\(108,\s*plateW/, 'Villain action bubble must allow at least 108px width so "RAISE 2.5 BB" / "ALL-IN 15 BB" never truncate');
   assert.ok(rule1Match[0].includes('.sp-club-gto-table *'), 'training.css Rule 1 must exclude .sp-club-gto-table * so in-felt elements never get bloated into chrome boxes');
 
