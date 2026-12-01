@@ -7,6 +7,7 @@ import { normalizeGameName } from './normalize-game';
 import { PAGE_SIZE_LIVE, INITIAL_VISIBLE_LIVE } from './discoveryController';
 import { busEmit } from '../../engine/EventBus';
 import ReportGameModal from './ReportGameModal';
+import DiscoveryNextSteps from './DiscoveryNextSteps';
 import {
     buildLiveCashGameEntry,
     buildVenueDirectoryIdentityIndex,
@@ -1524,6 +1525,9 @@ function LiveGamesFeed({
                                 </div>
                                 <p style={{ fontSize: 16, fontWeight: 700, color: '#e0e8f0', margin: '0 0 4px' }}>No Games In This Area</p>
                                 <p style={{ fontSize: 13, color: '#9fbacc', marginBottom: 16 }}>Try Expanding Your Filters Or Search Radius.</p>
+                                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+                                    <DiscoveryNextSteps kind="cash" context="empty" title="No Live Game Nearby? Sit At A Table Now" />
+                                </div>
                                 <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                                     <button onClick={handleResetFilters} style={{ padding: '8px 16px', borderRadius: 8, background: 'rgba(110,231,239,0.1)', border: '1px solid rgba(110,231,239,0.3)', color: '#6ee7ef', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                                         Reset Filters

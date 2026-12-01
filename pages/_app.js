@@ -301,6 +301,7 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/admin',
   '/hub/admin/autofix',
   '/hub/admin/daily-content',
+  '/hub/admin/pnm-search-gaps',
   '/hub/admin/diamond-liability',
   '/hub/email-preferences',
   '/hub/godmode',
