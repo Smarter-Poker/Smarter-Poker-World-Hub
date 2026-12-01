@@ -344,6 +344,7 @@ export default function PokerDecisionMatrixPage() {
         title="Poker Decision And Recommendation Matrix"
         description="20 Quantitative Best-X-For-Y Poker Recommendations Covering ICM Calculators, GTO Trainers, Zero-Tax Live Poker Markets, Bankroll Trackers, Club Platforms, And AI MCP Servers."
         canonical={canonicalPath}
+        ogImage="/api/og/tool-card?tool=compare&title=Poker+Decision+And+Recommendation+Matrix&subtitle=20+Quantitative+Best-X-For-Y+Poker+Recommendations&statLabel=SCENARIOS&statValue=20+AUDITED"
         jsonLd={jsonLd}
       />
 
