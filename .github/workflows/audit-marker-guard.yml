@@ -27,6 +27,15 @@ on:
     paths-ignore:
   pull_request:
     branches: [main]
+  # MERGE QUEUE READY (2026-12-01): every required check here also runs on
+  # merge_group, the queue's combined commit (gh-readonly-queue/main/...), so
+  # main can take a merge queue without stalling it. The queue is NOT on:
+  # GitHub offers merge queues only to organization-owned repositories, and
+  # this repository belongs to a user account (the ruleset update answered
+  # 422 "Invalid rule 'merge_queue'"). Guarded by
+  # __tests__/required-checks-run-in-the-merge-queue.law.test.mjs.
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
   group: audit-marker-guard-${{ github.ref }}
@@ -45,7 +54,7 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     steps:

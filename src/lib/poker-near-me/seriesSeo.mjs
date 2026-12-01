@@ -19,6 +19,7 @@
  */
 import { firstThatFits } from '../seo/titleFit.js';
 import { deriveEventEndDate, deriveOfferValidFrom } from '../seo/eventSchemaHelpers.mjs';
+import { venueEventLocation, venuePageUrl } from './eventSchema.mjs';
 import {
   buildSeriesFaqJsonLd,
   buildSeriesSpeakableJsonLd,
@@ -103,6 +104,10 @@ export function toSeoSeries(raw) {
     // poker_series only supplies fresher metadata; this is what lets a
     // duplicate route point at the primary one (AEO phase 3, 2026-09-18).
     seriesUid: s(raw.series_uid),
+    // The room the series row names. Only an id: the page's server props
+    // resolve it to the listed room's facts (venueSchemaFactsServer.mjs)
+    // and leave venueFacts unset when the room is not listed.
+    sourceVenueId: Number.isSafeInteger(raw.venue_id) && raw.venue_id > 0 ? raw.venue_id : null,
     canonicalId: null,
     // THE SCHEDULE (AEO phase 3, 2026-09-19). Measured on production, every
     // one of the 225 series pages served about 139 words and the sentence
@@ -437,11 +442,19 @@ export function seriesSchema(v) {
   // both, the page is described honestly as a page and no Event is claimed.
   const place = venue || city || realPlace(v.location);
   if (v.startDate && place) {
-    const organizer = {
-      '@type': 'Organization',
-      name: 'Smarter.Poker',
-      url: site,
-    };
+    // The room runs the series: when the series names a listed room, that
+    // room is the organizer and its full address is the location
+    // (eventSchema.mjs, 2026-12-01). Smarter.Poker lists the series; it
+    // does not organize it, so it is named only when no room is known.
+    const facts = v.venueFacts && typeof v.venueFacts === 'object' ? v.venueFacts : null;
+    const organizer = facts
+      ? { '@type': 'Organization', name: venue || facts.name, url: venuePageUrl(facts.id) }
+      : {
+          '@type': 'Organization',
+          name: 'Smarter.Poker',
+          url: site,
+        };
+    const factLocation = facts ? venueEventLocation(facts, { name: place }) : null;
 
     const event = {
       '@type': 'EventSeries',
@@ -458,7 +471,7 @@ export function seriesSchema(v) {
         name: place || name || 'Smarter.Poker',
         url,
       },
-      location: {
+      location: factLocation || {
         '@type': 'Place',
         name: place,
         ...((city || state) ? {

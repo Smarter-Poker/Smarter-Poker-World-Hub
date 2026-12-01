@@ -1,0 +1,70 @@
+/**
+ * GET /api/admin/pnm-search-gaps?days=30&limit=100
+ *
+ * Staff report of the Poker Near Me searches that found nothing, most
+ * searched first (discovery item 3). Same admin posture as
+ * /api/admin/daily-content: an x-admin-secret header matching
+ * ADMIN_ROUTE_SECRET, or a Bearer token whose profile has is_admin = true.
+ * pnm_search_gaps is service-role only, so nothing here is readable with the
+ * anon key. Rows hold a query, filters and a coarse city/state, never a user.
+ */
+import { createClient } from '@supabase/supabase-js';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { reportApiError } from '../../../src/lib/apiErrorHandler';
+
+async function authorize(req, res, url, anonKey, srKey) {
+  const envSecret = process.env.ADMIN_ROUTE_SECRET;
+  if (envSecret && req.headers['x-admin-secret'] === envSecret) return true;
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith('Bearer ')) {
+    res.status(401).json({ success: false, error: 'Auth token required' });
+    return false;
+  }
+  const sb = createClient(url, anonKey, { auth: { persistSession: false } });
+  const { data: userData, error: userError } = await sb.auth.getUser(auth.slice(7));
+  if (userError || !userData?.user) {
+    res.status(401).json({ success: false, error: 'Invalid or expired token' });
+    return false;
+  }
+  const gate = createClient(url, srKey, { auth: { persistSession: false } });
+  const { data: profile, error: profileError } = await gate
+    .from('profiles').select('is_admin').eq('id', userData.user.id).maybeSingle();
+  if (profileError) throw profileError;
+  if (profile?.is_admin !== true) {
+    res.status(403).json({ success: false, error: 'Forbidden - admin only' });
+    return false;
+  }
+  return true;
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const srKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !anonKey || !srKey) return res.status(503).json({ success: false, error: 'Report unavailable' });
+  try {
+    if (!(await authorize(req, res, url, anonKey, srKey))) return;
+    const days = Math.min(Math.max(parseInt(String(req.query.days || '30'), 10) || 30, 1), 365);
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit || '100'), 10) || 100, 1), 500);
+    const since = new Date(Date.now() - days * 86400000).toISOString();
+    const adm = createClient(url, srKey, { auth: { persistSession: false } });
+    const { data, error } = await adm
+      .from('pnm_search_gaps')
+      .select('surface, query_norm, filters, city, state, search_count, first_seen_at, last_seen_at')
+      .gte('last_seen_at', since)
+      .order('search_count', { ascending: false })
+      .order('last_seen_at', { ascending: false })
+      .limit(limit);
+    if (error) throw error;
+    return res.status(200).json({ success: true, days, generatedAt: new Date().toISOString(), gaps: data || [] });
+  } catch (error) {
+    try { reportApiError(error, req); } catch (_) { /* reporting is best effort */ }
+    return res.status(500).json({ success: false, error: 'Report unavailable' });
+  }
+}

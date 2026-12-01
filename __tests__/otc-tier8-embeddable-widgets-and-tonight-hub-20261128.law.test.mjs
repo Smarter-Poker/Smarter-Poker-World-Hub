@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import * as venueClaims from '../src/lib/venueClaims.mjs';
 import * as venueStatsContext from '../src/lib/venueStatsContext.mjs';
 import * as eventSchemaHelpers from '../src/lib/seo/eventSchemaHelpers.mjs';
+import * as pnmEventSchema from '../src/lib/poker-near-me/eventSchema.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -113,6 +114,7 @@ const EMBEDS_STUBS = {
 
 const WEEKEND_STUBS = {
   '../../../src/lib/seo/eventSchemaHelpers.mjs': eventSchemaHelpers,
+  '../../../src/lib/poker-near-me/eventSchema.mjs': pnmEventSchema,
   '../../../src/components/seo/SEOHead': {
     __esModule: true,
     default: ({ children }) => React.createElement(React.Fragment, null, children),

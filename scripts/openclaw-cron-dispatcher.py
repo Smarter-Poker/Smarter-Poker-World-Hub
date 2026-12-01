@@ -178,6 +178,10 @@ _pnm_directory_health_state = {
     'consec_fail': 0,
     'alert_sent': False,
     'latencies_ms': deque(maxlen=96),
+    # Venue IDs that differed between live and snapshot at the previous
+    # completed comparison. A drift failure only continues a failure streak
+    # when the budget is still exceeded by IDs that were ALREADY drifted then.
+    'drift_ids': frozenset(),
 }
 _CONFIG_WARNINGS = []
 
@@ -2655,6 +2659,7 @@ def _pnm_directory_health_job():
     warnings = []
     snapshot_url = f'{BASE_URL}/data/poker-venue-directory-snapshot.json'
     started = time.monotonic()
+    drift_failure_is_new = False
 
     try:
         live_rows, candidate_count, data_revision = _fetch_complete_pnm_directory()
@@ -2685,12 +2690,30 @@ def _pnm_directory_health_job():
         if not manifest_material_hash or snapshot_material_hash != manifest_material_hash:
             failures.append('snapshot material hash does not match its manifest')
         material_changed = live_material_hash != snapshot_material_hash
-        drift_count = len(live_ids.symmetric_difference(snapshot_ids))
+        drift_ids = frozenset(live_ids.symmetric_difference(snapshot_ids))
+        drift_count = len(drift_ids)
         denominator = max(len(live_ids), len(snapshot_ids), 1)
         drift_percent = round((drift_count / denominator) * 100, 2)
+        # The snapshot is generated from the live directory AFTER a listing
+        # migration is applied, then ships with the next Vercel deploy, so
+        # every listing change opens a short release window of drift. Two
+        # back-to-back listing releases each straddling one hourly sample are
+        # two separate conditions, not one that persisted (incident 997045a4,
+        # 2026-12-01: 64 ids at 12:35 UTC, a disjoint 17 at 13:35 UTC, both
+        # cleared by their own deploys). Only IDs still drifted from the
+        # previous sample prove the published snapshot stayed behind.
+        persistent_drift_count = len(drift_ids & state['drift_ids'])
+        persistent_drift_percent = round((persistent_drift_count / denominator) * 100, 2)
+        state['drift_ids'] = drift_ids
+        drift_persisted = (
+            persistent_drift_count > PNM_MAX_DRIFT_COUNT
+            or persistent_drift_percent > PNM_MAX_DRIFT_PERCENT
+        )
 
         if drift_count > PNM_MAX_DRIFT_COUNT or drift_percent > PNM_MAX_DRIFT_PERCENT:
             failures.append(f'live/snapshot ID drift {drift_count} ({drift_percent}%) exceeds budget')
+            if not drift_persisted:
+                drift_failure_is_new = True
         elif drift_count:
             warnings.append(f'live/snapshot ID drift is {drift_count} ({drift_percent}%)')
 
@@ -2725,6 +2748,7 @@ def _pnm_directory_health_job():
             'data_revision': data_revision[:120],
             'drift_count': drift_count,
             'drift_percent': drift_percent,
+            'persistent_drift_count': persistent_drift_count,
             'failures': failures,
             'latency_ms': latency_ms,
             'latency_p50_ms': _percentile(samples, 50),
@@ -2764,7 +2788,12 @@ def _pnm_directory_health_job():
         _alert_flush(state)
         return
 
-    state['consec_fail'] += 1
+    if drift_failure_is_new and len(failures) == 1:
+        # A drift that no earlier sample saw starts a new streak; any other
+        # failure in the same run keeps counting as before.
+        state['consec_fail'] = 1
+    else:
+        state['consec_fail'] += 1
     if state['consec_fail'] >= 2 and not state['alert_sent']:
         state['alert_sent'] = _alert(
             state,

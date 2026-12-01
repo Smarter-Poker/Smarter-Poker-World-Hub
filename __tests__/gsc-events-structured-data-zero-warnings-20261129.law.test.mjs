@@ -165,8 +165,13 @@ test('GSC EVENTS LAW 5: Weekend Hub, Venue Detail, Home Games, Poker Tours, and 
   const toursSrc = read('pages/hub/poker-tours.js');
   const seoHeadSrc = read('src/components/seo/SEOHead.js');
 
+  // The weekend page builds its events with the shared builder
+  // (src/lib/poker-near-me/eventSchema.mjs, 2026-12-01), so the field rules
+  // are read there and the page is held to calling it.
+  assert.match(weekendSrc, /tournamentEventNode\(/, 'this-weekend.js must build events with the shared tournamentEventNode');
+  const sharedEventSrc = read('src/lib/poker-near-me/eventSchema.mjs');
   for (const [label, src] of [
-    ['this-weekend.js', weekendSrc],
+    ['eventSchema.mjs', sharedEventSrc],
     ['venues/[id].js', venueSrc],
     ['home-games/[slug].js', homeSrc],
   ]) {

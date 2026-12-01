@@ -403,6 +403,10 @@ export async function getServerSideProps({ params, req, res }) {
     const primary = await primarySeriesRouteId(seoSeries);
     if (primary && primary !== String(seoSeries.id)) seoSeries.canonicalId = primary;
     seoSeries.stateDirectoryPath = await stateDirectoryPathFor(seoSeries.state);
+    // The listed room's address and time zone for the event markup
+    // (venueSchemaFactsServer.mjs); null keeps the city-only markup.
+    const { fetchVenueSchemaFacts } = await import('../../../src/lib/poker-near-me/venueSchemaFactsServer.mjs');
+    seoSeries.venueFacts = await fetchVenueSchemaFacts(seoSeries.sourceVenueId);
   }
   if (status === 'unavailable') {
     // The API did not answer: the browser still fetches as before, but a

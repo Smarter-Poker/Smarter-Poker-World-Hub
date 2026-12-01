@@ -10,37 +10,23 @@ import { applyVenueIntegrity } from '../src/lib/poker-near-me/venueIntegrityServ
 import { buildSnapshotVenueDirectory } from '../src/lib/poker-near-me/venueDirectoryServer.js';
 import { materialSha, sha } from './lib/pnm-directory-snapshot.mjs';
 
+// all-venues.json is retired (2026-12-01): a 658-row April export that still
+// listed 277 rooms the directory had retired (a closed room among them) and
+// carried internal account fields in a public download. The directory
+// snapshot pair is the only checked-in venue data, and it is refreshed from
+// the live directory at every production build.
 const paths = [
-  { path: 'data/all-venues.json', directory: false },
-  { path: 'public/data/all-venues.json', directory: false },
   { path: 'data/poker-venue-directory-snapshot.json', directory: true },
   { path: 'public/data/poker-venue-directory-snapshot.json', directory: true },
 ];
 const checkOnly = process.argv.includes('--check');
 let failed = false;
-const canonicalVenueSource = JSON.parse(await readFile(
-  resolve(process.cwd(), 'data/all-venues.json'),
-  'utf8',
-));
-const pokerAtlasSlugById = new Map(
-  (canonicalVenueSource.venues || [])
-    .filter((venue) => venue?.id != null && venue?.pokeratlas_slug)
-    .map((venue) => [String(venue.id), venue.pokeratlas_slug]),
-);
-
 for (const target of paths) {
   const relativePath = target.path;
   const absolutePath = resolve(process.cwd(), relativePath);
   const source = JSON.parse(await readFile(absolutePath, 'utf8'));
-  // Directory snapshots are an intentionally narrow public projection. Carry
-  // the safe PokerAtlas identity key over from the canonical local export so
-  // offline/fallback cards can join the same saved live-game rows as the live
-  // Supabase directory response.
-  const sourceVenues = (source.venues || []).map((venue) => {
-    if (!target.directory || venue?.pokeratlas_slug || venue?.id == null) return venue;
-    const pokerAtlasSlug = pokerAtlasSlugById.get(String(venue.id));
-    return pokerAtlasSlug ? { ...venue, pokeratlas_slug: pokerAtlasSlug } : venue;
-  });
+  // A snapshot carries its own PokerAtlas identity from the live directory.
+  const sourceVenues = source.venues || [];
   const integrity = applyVenueIntegrity(sourceVenues);
   let output;
   if (target.directory) {
