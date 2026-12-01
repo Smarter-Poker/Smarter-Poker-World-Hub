@@ -78,7 +78,10 @@ function parentTest(name, fn) {
 function runZoneChild(zone) {
   const env = { ...process.env, TZ: zone, PNM_DATES_ZONE_CHILD: zone };
   delete env.NODE_TEST_CONTEXT;
-  const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env, encoding: 'utf8', timeout: 120000 });
+  // The parent reads the child's TAP summary, so the child is told to print TAP.
+  // Node's default reporter differs by version and terminal (Node 24 in CI prints
+  // the spec summary), and an unpinned reporter made this check fail on CI only.
+  const child = spawnSync(process.execPath, ['--test-reporter=tap', fileURLToPath(import.meta.url)], { env, encoding: 'utf8', timeout: 120000 });
   assert.equal(child.status, 0, `viewer-zone cases failed in ${zone}:\n${child.stdout}\n${child.stderr}`);
   assert.match(child.stdout, /# pass [1-9]/, `the ${zone} child ran its cases`);
   assert.match(child.stdout, /# fail 0/);
