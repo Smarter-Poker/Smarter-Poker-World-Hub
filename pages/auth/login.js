@@ -521,6 +521,7 @@ export default function LoginPage() {
       <Head>
         <title>Sign In | Smarter.Poker</title>
         <meta name="description" content="Sign In To Continue To Smarter.Poker." />
+        <meta name="robots" content="noindex, nofollow" />
       </Head>
       <div
       style={{
