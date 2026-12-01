@@ -139,7 +139,7 @@ export function deriveChartTable(scenario, { optionIds = [], fallbackTableSize =
   // The blinds are always in. A jammer's whole stack is in (a raiser's raise),
   // and the blind he posted is part of it.
   const openerChips = facingRaise ? raiseToBb : depth;
-  const potBb = Math.round((1.5 + anteBb + (openerSeat ? openerChips - posted(openerSeat) : 0)) * 100) / 100;
+  const potBb = round1(1.5 + anteBb + (openerSeat ? openerChips - posted(openerSeat) : 0));
 
   const actionHistory = [
     ...foldedSeats

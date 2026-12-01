@@ -531,7 +531,10 @@ test('anti-regression 107-game 1:1 Poker Arena parity, #SMARTERDESIGN coverage, 
     if (fmt.includes('heads-up') && mappedType !== 'heads-up') routingMismatches.push(`${game.id}: expected heads-up, got ${mappedType}`);
     if (fmt.includes('3-max') && mappedType !== 'spins') routingMismatches.push(`${game.id}: expected spins (3-Max), got ${mappedType}`);
     if (fmt.includes('9-max') && mappedType !== 'mtt') routingMismatches.push(`${game.id}: expected mtt (9-Max), got ${mappedType}`);
-    if (fmt.includes('6-max') && mappedType !== '6max') routingMismatches.push(`${game.id}: expected 6max, got ${mappedType}`);
+    // A six-handed TOURNAMENT (mtt-009 Resteal Wars) keeps the tournament
+    // table (ante, tournament chrome); its seat count comes from the question.
+    const sixHandedTournament = cfg.gameType === 'tournament' && mappedType === 'mtt';
+    if (fmt.includes('6-max') && mappedType !== '6max' && !sixHandedTournament) routingMismatches.push(`${game.id}: expected 6max, got ${mappedType}`);
   }
   assert.deepEqual(
     routingMismatches,
