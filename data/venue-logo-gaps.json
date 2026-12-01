@@ -1,0 +1,12 @@
+{
+  "_about": "Listed Poker Near Me rooms that have no logo plate, and why. A room here shows its monogram, which is better than a wrong mark. Remove an entry when a reviewed logo for the room is added to data/venue-logo-sources.json. Checked by __tests__/every-listed-room-has-a-logo-plate.test.mjs.",
+  "rooms": {
+    "2286": "Corpus Christi Poker: no website; its PokerAtlas image is a college athletics mascot, not the room's mark (checked 2026-11-29 and 2026-12-01).",
+    "3091": "Krazy Kopz @ The Ivory Room: its website carries no logo (only a GoDaddy site-builder icon) and it has no PokerAtlas image (2026-12-01).",
+    "3424": "Resorts Casino Atlantic City: no PokerAtlas page at its recorded slug and its website refuses automated image requests (403) (2026-12-01).",
+    "3650": "Rialto, Helena MT: no website and no PokerAtlas image (2026-12-01).",
+    "3651": "Rimrock Lodge Poker Room: the only image is a stock photo of chips and cards with a caption, not a logo (2026-12-01).",
+    "3666": "Tropicana Casino Atlantic City: the only logo found is 140x88 (PokerAtlas); the official site blocks automated requests (2026-12-01).",
+    "3697": "Garth's Place, Casper WY: its PokerAtlas image is the mark of a different business (Mac's Smokehouse Grill and Sports Bar) (2026-12-01)."
+  }
+}
