@@ -170,8 +170,13 @@ test('every corpus renderer that states a count states the scoped read, and none
     assert.ok(names.includes(k), `${k} must state the scoped read`);
   }
   const snapLabel = new RegExp(`(?<![\\d.])${SNAP.label.replace('+', '\\+')}`);
+  // A per-game page states that game's live figure, not the room total. With
+  // the fixture's three NLH-only UT rooms the PLO figure is one floor below the
+  // total, so requiring the total alone only passed while the two happened to
+  // round to the same label (2026-11-30, snapshot 465 -> 454).
+  const liveFigures = [LIVE.label, ...Object.values(LIVE.gameLabels)];
   for (const r of bearing) {
-    assert.ok(r.liveText.includes(LIVE.label) || /Listed Room/.test(r.liveText), `${r.name}: the live read is stated`);
+    assert.ok(liveFigures.some((f) => r.liveText.includes(f)) || /Listed Room/.test(r.liveText), `${r.name}: the live read is stated`);
   }
   // No renderer, count-bearing or not, keeps the snapshot label inside a live scope.
   for (const r of RENDERERS) {

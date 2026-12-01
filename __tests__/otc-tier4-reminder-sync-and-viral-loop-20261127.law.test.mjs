@@ -206,6 +206,9 @@ test('OTC-T4 LAW 1: pages/hub/series/[id].js persists clicked event reminders in
     if (name.endsWith('venueAeo.mjs')) {
       return { buildSeriesFactKernel: () => '', buildSeriesPaaQuestions: () => [] };
     }
+    if (name.endsWith('seriesHeadline.mjs')) {
+      return { seriesHeadlineFigures: () => ({}) };
+    }
     if (name.endsWith('seriesEventSchema.mjs')) {
       return { buildSeriesMetaDescription: () => '', buildSeriesSubEventSchema: () => [] };
     }
