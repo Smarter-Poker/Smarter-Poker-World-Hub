@@ -957,6 +957,7 @@ import './gsc-series5-phase8.test.mjs';
 import './pnm-series-tours-venue-pages-20261130.test.mjs';
 import './pnm-links-skip-the-entry-redirect.law.test.mjs';
 import './pnm-collectors-follow-the-directory.law.test.mjs';
+import './pnm-venue-names-keep-their-casing.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
