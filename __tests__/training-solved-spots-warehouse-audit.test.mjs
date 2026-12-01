@@ -13,9 +13,9 @@ const {
   validateV2Matrix,
 } = require('../scripts/audit-solved-spots-warehouse.js');
 
-test('warehouse audit reads exactly 22 Training Pio family/stack contracts', () => {
+test('warehouse audit reads exactly 21 Training Pio family/stack contracts', () => {
   const contracts = parseTrainingContracts();
-  assert.equal(contracts.length, 22);
+  assert.equal(contracts.length, 21); // 2026-12-01: mtt-009 left mtt_6max_chipev@20 for the re-jam charts
   assert.ok(contracts.some(({ family, stack }) => family === 'postflop_complete' && stack === 100));
   assert.ok(contracts.some(({ family, stack }) => family === 'spin_3max_icm' && stack === 20));
   const hu100 = contracts.find(({ family, stack }) => family === 'hu_cash' && stack === 100);
