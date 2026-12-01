@@ -1,0 +1,681 @@
+/**
+ * ONE VALIDATED PIO V31 NODE, ONE HOLDING: ONE SOLVER-EXACT TRAINING QUESTION
+ * -----------------------------------------------------------------------------
+ * `pioV31Spot.mjs` reads a horse V31 PioSOLVER row exactly. This module turns
+ * that read, plus one two-card holding the solver reaches the node with, into
+ * the same canonical question and sealed `smarter-poker.solver-policy.v1`
+ * policy every other SOLVER_EXACT Training question uses, so every existing
+ * gate (question contract, delivery eligibility, cache truth trigger, server
+ * grading) applies to it unchanged.
+ *
+ * What a V31 row does not write down, and how this module proves it instead:
+ *
+ *  - The preflop line. Only single-raised cash pots are served. In a
+ *    single-raised pot the two players are the opener and the caller, every
+ *    other seat folded, and the root pot is twice the raise plus whichever
+ *    blinds folded. So the raise size is (root pot - dead blinds) / 2, the
+ *    opener is the earlier of the two seats in preflop order, and the row's
+ *    own `line_proof.preflop_aggressor_solver_player` must name that same
+ *    seat. A row where any of this does not hold is refused.
+ *  - The stacks. Every seat starts with the root stack behind plus the raise
+ *    (the solver's own `root_behind_chips`), the equal-stack table every cash
+ *    solve of this dataset assumes. Seats that folded preflop do not affect
+ *    the decision; their stacks are stated so the decision key is complete.
+ *  - Convergence. The V31 worker refuses to export a cash solve whose
+ *    exploitability is above `solve_accuracy`, which the V31 contract caps at
+ *    1% of the pot. The disclosure says exactly that, no more.
+ *
+ * ICM rows, limped and 3-bet pots and every dataset not listed in
+ * PIO_V31_SERVABLE_DATASETS are refused. Pure: no database, no network.
+ */
+
+import {
+  pioV31AnswerForHolding,
+  pioV31ComboIndex,
+  readPioV31Spot,
+} from './pioV31Spot.mjs';
+import {
+  NODE_SEMANTICS,
+  POLICY_KIND,
+  QUALITY_SEAL,
+  createSolverPolicyAnswer,
+  createSolverPolicyKey,
+  normalizeHolding,
+} from './solverPolicyContract.js';
+
+export const PIO_V31_SOURCE_SYSTEM = 'solved_spots_gold_v31';
+export const PIO_V31_POLICY_VERSION = 'pio-v31-question.1';
+export const PIO_V31_GENERATOR_VERSION = 'training-pio-v31-question.1';
+export const PIO_V31_EXACT_DISCLOSURE = 'Provenance-sealed PioSOLVER export; frequencies and per-action EV are exact for this recorded node, solved to within 1% of the pot.';
+
+/**
+ * The datasets whose solves Training may serve. Both are cash chip-EV solves
+ * on PioSOLVER 3.8.0 with zero rake. The r8 dataset was rejected at the
+ * horse-model stage (held-out policy EV error of the fitted model), with zero
+ * invalid source rows; the raw solves it holds are what is served here, and
+ * every holding is re-reconciled (frequencies sum to one, policy EV equals
+ * the frequency-weighted action EV) before it becomes a question.
+ */
+export const PIO_V31_SERVABLE_DATASETS = Object.freeze({
+  'horse-v31-public215-cash-r8-20261107': Object.freeze({ label: 'R8 Cash', tableSizes: Object.freeze([2, 6]) }),
+  'horse-v31-public215-independent-20261030-r7-corrected-r1': Object.freeze({ label: 'R7 Cash', tableSizes: Object.freeze([9]) }),
+});
+
+const PREFLOP_ORDER = Object.freeze({
+  2: Object.freeze(['SB', 'BB']),
+  6: Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
+  9: Object.freeze(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
+});
+
+const SEAT_WORDS = Object.freeze({
+  UTG: 'Under The Gun', 'UTG+1': 'UTG+1', MP: 'Middle Position', 'MP+1': 'MP+1',
+  HJ: 'Hijack', CO: 'Cutoff', BTN: 'Button', SB: 'Small Blind', BB: 'Big Blind',
+});
+
+const STREET_WORDS = Object.freeze({ flop: 'Flop', turn: 'Turn', river: 'River' });
+const SMALL_BLIND_CHIPS = 50;
+
+function fail(reason) {
+  return { ok: false, reason };
+}
+
+/** Best action EV minus the second best, in big blinds. */
+function evGap(actions) {
+  const evs = actions.map((action) => action.chipEvBb).sort((a, b) => b - a);
+  return evs.length > 1 ? evs[0] - evs[1] : 0;
+}
+
+/** Two decimals at most, no trailing zeros: 3.15, 6.8, 80. */
+export function formatBb(value) {
+  return String(Math.round(Number(value) * 100) / 100);
+}
+
+export function seatWords(seat) {
+  return SEAT_WORDS[seat] || String(seat || '');
+}
+
+/** The name the felt's seat ring uses for a seat at this table size. */
+function feltSeat(seat, tableSize) {
+  return tableSize === 2 && seat === 'SB' ? 'BTN/SB' : seat;
+}
+
+export function pioV31DatasetOf(scenarioHash) {
+  const parts = String(scenarioHash || '').split(':');
+  return parts[0] === 'v31' ? parts[1] || null : null;
+}
+
+/** 'AKs', 'QJo', 'TT' for a two-card holding. */
+export function handNotation(cards) {
+  const ranks = '23456789TJQKA';
+  const [a, b] = [...cards].sort((x, y) => ranks.indexOf(y[0]) - ranks.indexOf(x[0]));
+  if (a[0] === b[0]) return `${a[0]}${b[0]}`;
+  return `${a[0]}${b[0]}${a[1] === b[1] ? 's' : 'o'}`;
+}
+
+/**
+ * The preflop line of a single-raised pot, proved from the row. Returns the
+ * opener, caller, raise size, starting stacks and every preflop action.
+ */
+export function reconstructPioV31Preflop(read) {
+  if (!read?.ok) return fail('spot_unreadable');
+  const { spot, node } = read;
+  const state = node.complete_public_state;
+  if (spot.potType !== 'srp') return fail('pot_type_not_single_raised');
+  if (spot.objective !== 'cash_ev') return fail('objective_not_cash_ev');
+  const tableSize = Number(state.table_size);
+  const order = PREFLOP_ORDER[tableSize];
+  if (!order) return fail('table_size_unsupported');
+  const heroIndex = order.indexOf(spot.heroPosition);
+  const villainIndex = order.indexOf(spot.villainPosition);
+  if (heroIndex < 0 || villainIndex < 0) return fail('position_not_at_table');
+
+  const chipsPerBb = state.chips_per_bb;
+  if (chipsPerBb !== 100) return fail('chips_per_bb_unsupported');
+  const openerSeat = heroIndex < villainIndex ? spot.heroPosition : spot.villainPosition;
+  const callerSeat = openerSeat === spot.heroPosition ? spot.villainPosition : spot.heroPosition;
+  const positions = state.positions;
+  const aggressor = node.line_proof?.preflop_aggressor_solver_player;
+  if (aggressor !== 0 && aggressor !== 1) return fail('preflop_aggressor_missing');
+  if (positions[aggressor] !== openerSeat) return fail('preflop_aggressor_is_not_the_opener');
+
+  const inHand = new Set([openerSeat, callerSeat]);
+  const deadChips = (tableSize > 2 && !inHand.has('SB') ? SMALL_BLIND_CHIPS : 0)
+    + (!inHand.has('BB') ? chipsPerBb : 0);
+  const twiceRaise = state.root_pot_chips - deadChips;
+  if (!Number.isSafeInteger(twiceRaise) || twiceRaise <= 0 || twiceRaise % 2 !== 0) {
+    return fail('root_pot_is_not_a_single_raised_pot');
+  }
+  const raiseChips = twiceRaise / 2;
+  // An open raise is more than the big blind and well short of a 3-bet.
+  if (raiseChips <= chipsPerBb || raiseChips > 6 * chipsPerBb) return fail('raise_size_implausible');
+
+  const rootBehind = state.root_behind_chips;
+  if (!Array.isArray(rootBehind) || rootBehind.length !== 2
+    || rootBehind.some((value) => !Number.isSafeInteger(value) || value <= 0)) {
+    return fail('root_stacks_missing');
+  }
+  const startChipsBySolverPlayer = rootBehind.map((behind) => behind + raiseChips);
+  const startChipsBySeat = Object.fromEntries(order.map((seat) => [seat, Math.max(...startChipsBySolverPlayer)]));
+  startChipsBySeat[positions[0]] = startChipsBySolverPlayer[0];
+  startChipsBySeat[positions[1]] = startChipsBySolverPlayer[1];
+
+  const posted = (seat) => (seat === 'SB' ? SMALL_BLIND_CHIPS : seat === 'BB' ? chipsPerBb : 0);
+  const actions = [];
+  // Heads-up the small blind is the button and acts first preflop; at a
+  // full table the order above is already the preflop order.
+  for (const seat of order) {
+    if (seat === openerSeat) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: raiseChips });
+    else if (seat === callerSeat) actions.push({ street: 'preflop', actor: seat, action: 'call', amountChips: raiseChips });
+    else actions.push({ street: 'preflop', actor: seat, action: 'fold', amountChips: null });
+  }
+  return {
+    ok: true,
+    tableSize,
+    order,
+    openerSeat,
+    callerSeat,
+    raiseChips,
+    raiseBb: raiseChips / chipsPerBb,
+    deadChips,
+    startChipsBySeat,
+    postedChipsBySeat: Object.fromEntries(order.map((seat) => [seat, posted(seat)])),
+    actions,
+  };
+}
+
+function actionId(family, chips) {
+  if (family === 'fold' || family === 'check' || family === 'call') return family;
+  return `${family === 'all_in' ? 'allin' : family}_${chips}`;
+}
+
+function policyFamily(spec) {
+  if (spec?.all_in === true && ['bet', 'raise', 'all_in'].includes(spec?.family)) return 'all_in';
+  return spec?.family;
+}
+
+/**
+ * Every action at the node, with the exact chips it puts in (Pio's bNNN is
+ * the acting player's total for the street) and the label a player sees.
+ */
+function nodeActions(read, startPotBb) {
+  const { spot, node } = read;
+  const actions = [];
+  for (const action of spot.actions) {
+    const spec = node.action_specs[action.code];
+    const family = policyFamily(spec);
+    if (!['fold', 'check', 'call', 'bet', 'raise', 'all_in'].includes(family)) return null;
+    const target = /^b(\d+)$/.exec(action.code);
+    const chips = target ? Number(target[1]) : null;
+    if (['bet', 'raise', 'all_in'].includes(family) && !(chips > 0)) return null;
+    if (['fold', 'check', 'call'].includes(family) && chips !== null) return null;
+    const bigBlinds = chips === null ? null : chips / 100;
+    let label;
+    if (family === 'fold') label = 'Fold';
+    else if (family === 'check') label = 'Check';
+    else if (family === 'call') label = `Call ${formatBb(spot.toCallBb)} BB`;
+    else if (family === 'all_in') label = `All-In ${formatBb(bigBlinds)} BB`;
+    else if (family === 'raise') label = `Raise To ${formatBb(bigBlinds)} BB`;
+    else label = `Bet ${formatBb(bigBlinds)} BB (${Math.round((bigBlinds / startPotBb) * 100)}% Pot)`;
+    actions.push({ code: action.code, id: actionId(family, chips), family, chips, bigBlinds, label });
+  }
+  return actions;
+}
+
+/** Everyone's chips in front this street, keyed by solver player. */
+function streetTotals(state) {
+  const contributions = state.contributions_chips;
+  if (!Array.isArray(contributions) || contributions.length !== 2
+    || contributions.some((value) => !Number.isSafeInteger(value) || value < 0)) return null;
+  return contributions;
+}
+
+function presentTense(family) {
+  return { check: 'check', bet: 'bet', raise: 'raise to', call: 'call', fold: 'fold', all_in: 'move all-in for' }[family] || family;
+}
+
+function pastTense(family) {
+  return { check: 'checks', bet: 'bets', raise: 'raises to', call: 'calls', fold: 'folds', all_in: 'moves all-in for' }[family] || family;
+}
+
+/**
+ * The postflop line in words, street by street, plus the structured felt
+ * entries for the current street.
+ */
+function describePostflop(read, { heroSeat, startPotBySolverStreet }) {
+  const { spot, node } = read;
+  const state = node.complete_public_state;
+  const board = spot.board;
+  const streetCards = { flop: board.slice(0, 3), turn: board.slice(3, 4), river: board.slice(4, 5) };
+  const lines = [];
+  const felt = [];
+  const tableSize = Number(state.table_size);
+  for (const street of ['flop', 'turn', 'river']) {
+    if (!streetCards[street]?.length) break;
+    const entries = state.public_history.filter((entry) => entry.street === street);
+    const isCurrent = street === spot.street;
+    const words = entries.map((entry) => {
+      const who = entry.position === heroSeat ? 'you' : `the ${seatWords(entry.position)}`;
+      // Both players matched every earlier street, so each has put in half
+      // of what the pot grew by since the flop.
+      const behindAtStreetStart = state.root_behind_chips?.[entry.solver_player]
+        - Math.round((startPotBySolverStreet[street] * 100 - state.root_pot_chips) / 2);
+      const family = entry.all_in === true
+        || (['bet', 'raise'].includes(entry.family) && entry.target_chips > 0 && entry.target_chips === behindAtStreetStart)
+        ? 'all_in'
+        : entry.family;
+      const amount = ['bet', 'raise', 'all_in'].includes(family) ? ` ${formatBb(entry.target_chips / 100)} BB` : '';
+      if (isCurrent) {
+        felt.push({
+          position: feltSeat(entry.position, tableSize),
+          action: family === 'check' ? 'Check' : family === 'bet' ? 'Bet' : family === 'raise' ? 'Raise' : family === 'call' ? 'Call' : family === 'all_in' ? 'All-In' : 'Fold',
+          ...(entry.target_chips > 0 ? { amount: entry.target_chips / 100 } : {}),
+        });
+      }
+      return `${who} ${entry.position === heroSeat ? presentTense(family) : pastTense(family)}${amount}`;
+    });
+    const cardsText = streetCards[street].join(' ');
+    const potText = `${formatBb(startPotBySolverStreet[street])} BB pot`;
+    const body = words.length ? `: ${words.join(', ')}` : '';
+    lines.push(`${STREET_WORDS[street]} ${cardsText} (${potText})${body}.`);
+  }
+  return { lines, felt };
+}
+
+/**
+ * The pot at the start of each street: the root pot on the flop, then every
+ * matched wager from the streets before.
+ */
+function startPotsByStreet(state) {
+  const pots = { flop: state.root_pot_chips / 100 };
+  let pot = state.root_pot_chips;
+  for (const [street, next] of [['flop', 'turn'], ['turn', 'river']]) {
+    const entries = state.public_history.filter((entry) => entry.street === street);
+    const byPlayer = new Map();
+    for (const entry of entries) {
+      byPlayer.set(entry.solver_player ?? entry.position, Math.max(byPlayer.get(entry.solver_player ?? entry.position) || 0, entry.target_chips || 0));
+    }
+    const totals = [...byPlayer.values()];
+    // A street that ended with a matched wager adds it from both players.
+    const matched = totals.length === 2 ? Math.min(...totals) : 0;
+    pot += matched * 2;
+    pots[next] = pot / 100;
+  }
+  return pots;
+}
+
+/**
+ * Build the canonical SOLVER_EXACT question for one row and one holding.
+ * `row` is a full `solved_spots_gold` row (provenance columns included).
+ */
+export function buildPioV31Question(row, holding, { gameId = null, questionId = null } = {}) {
+  const dataset = pioV31DatasetOf(row?.scenario_hash);
+  if (!dataset || !PIO_V31_SERVABLE_DATASETS[dataset]) return fail('dataset_not_servable');
+  const read = readPioV31Spot(row);
+  if (!read.ok) return fail(`spot_${read.reason}`);
+  const { spot, node } = read;
+  const state = node.complete_public_state;
+  if (spot.servingBlockers.length > 0) return fail(`blocked_${spot.servingBlockers[0]}`);
+  if (!PIO_V31_SERVABLE_DATASETS[dataset].tableSizes.includes(Number(state.table_size))) {
+    return fail('table_size_not_servable_for_dataset');
+  }
+  if (!Array.isArray(state.utility?.rake) || state.utility.rake.some((value) => Number(value) !== 0)) {
+    return fail('rake_not_zero');
+  }
+  const preflop = reconstructPioV31Preflop(read);
+  if (!preflop.ok) return preflop;
+  const answer = pioV31AnswerForHolding(read, holding);
+  if (!answer.ok) return fail(`holding_${answer.reason}`);
+
+  const actor = state.acting_solver_player;
+  const villain = 1 - actor;
+  const contributions = streetTotals(state);
+  if (!contributions) return fail('street_contributions_missing');
+  const startPotChips = state.pot_chips - contributions[0] - contributions[1];
+  if (!(startPotChips > 0)) return fail('pot_inconsistent');
+  const startPotBb = startPotChips / 100;
+  const actions = nodeActions(read, startPotBb);
+  if (!actions) return fail('action_unsupported');
+  if (new Set(actions.map((action) => action.id)).size !== actions.length) return fail('action_ids_collide');
+  const facing = state.to_call_chips > 0;
+  if (facing !== actions.some((action) => action.family === 'call')) return fail('node_semantics_inconsistent');
+
+  const heroSeat = spot.heroPosition;
+  const villainSeat = spot.villainPosition;
+  const tableSize = preflop.tableSize;
+  const startStreetBehind = (player) => state.remaining_chips[player] + contributions[player];
+
+  // ---- the complete decision key ------------------------------------------
+  const order = preflop.order;
+  const spentByPlayer = state.total_spent_chips;
+  const stackVector = order.map((seat, index) => {
+    const startChips = preflop.startChipsBySeat[seat];
+    let committed = preflop.postedChipsBySeat[seat];
+    if (seat === positions(state)[actor] || seat === positions(state)[villain]) {
+      const player = positions(state).indexOf(seat);
+      committed = preflop.raiseChips + (Array.isArray(spentByPlayer) ? Number(spentByPlayer[player]) || 0 : 0);
+    }
+    return {
+      seat: index,
+      position: seat,
+      stackChips: startChips,
+      stackBb: startChips / 100,
+      committedChips: committed,
+      active: seat === heroSeat || seat === villainSeat,
+      allIn: false,
+    };
+  });
+  const postflopActions = state.public_history.map((entry) => ({
+    street: entry.street,
+    actor: entry.position,
+    action: entry.family === 'bet' && entry.all_in === true ? 'all_in' : entry.family,
+    amountChips: entry.target_chips > 0 ? entry.target_chips : null,
+    amountBb: entry.target_chips > 0 ? entry.target_chips / 100 : null,
+    allIn: entry.all_in === true,
+  }));
+  const key = createSolverPolicyKey({
+    variant: 'nlh',
+    bettingStructure: 'no_limit',
+    tableSize,
+    positions: {
+      hero: heroSeat,
+      villains: [villainSeat],
+      button: tableSize === 2 ? 'SB' : 'BTN',
+      smallBlind: 'SB',
+      bigBlind: 'BB',
+    },
+    stackVector,
+    blinds: { smallBlind: SMALL_BLIND_CHIPS, bigBlind: 100, ante: 0, bigBlindAnte: 0, complete: true },
+    rake: { percent: 0, capChips: 0, capBb: 0, noFlopNoDrop: false, complete: true },
+    tournamentUtility: { mode: 'cash', model: 'chip_ev', complete: true },
+    payouts: [],
+    bounties: [],
+    street: spot.street,
+    board: spot.board,
+    holding,
+    publicActionHistory: {
+      complete: true,
+      actions: [
+        ...preflop.actions.map((entry) => ({ ...entry, amountBb: entry.amountChips === null ? null : entry.amountChips / 100 })),
+        ...postflopActions,
+      ],
+    },
+    legalActions: actions.map((action) => ({
+      action: action.family,
+      exactChips: action.chips,
+      allIn: action.family === 'all_in',
+    })),
+    sidePotEligibility: { complete: true, pots: [] },
+  });
+
+  // ---- the sealed policy ---------------------------------------------------
+  const byCode = new Map(answer.actions.map((entry) => [entry.code, entry]));
+  const policy = createSolverPolicyAnswer({
+    kind: POLICY_KIND.EXACT,
+    qualitySeal: QUALITY_SEAL.SOLVER_EXACT,
+    policyVersion: PIO_V31_POLICY_VERSION,
+    key,
+    node: {
+      semantics: facing ? NODE_SEMANTICS.FACING_WAGER : NODE_SEMANTICS.CHECK_OR_BET,
+      sourceNode: state.node,
+      actor: heroSeat,
+      potBb: startPotBb,
+      facingBetBb: state.to_call_chips / 100,
+    },
+    actions: actions.map((action) => ({
+      id: action.id,
+      sourceCode: action.code,
+      family: action.family,
+      label: action.label,
+      frequency: byCode.get(action.code).frequency,
+      legal: true,
+      size: action.chips === null
+        ? { unit: 'none', chips: null, bigBlinds: null, potFraction: null, exact: false }
+        : {
+          unit: action.family === 'all_in' ? 'all_in' : 'chips',
+          chips: action.chips,
+          bigBlinds: action.bigBlinds,
+          potFraction: action.bigBlinds / startPotBb,
+          exact: true,
+        },
+      chipEvBb: byCode.get(action.code).evBb,
+    })),
+    chipEv: { measuredByAction: true, policy: answer.policyEvBb },
+    tournamentUtilityEv: { measuredByAction: false },
+    sourceArtifact: {
+      system: PIO_V31_SOURCE_SYSTEM,
+      artifactId: row.id,
+      scenarioHash: row.scenario_hash,
+      solverVersion: row.solver_version,
+      solverBinaryChecksum: row.solver_binary_checksum,
+      machineId: row.machine_id,
+      pipelineCommit: row.pipeline_commit,
+      manifestVersion: row.manifest_version,
+      manifestChecksum: row.manifest_checksum,
+      sourceArtifactChecksum: row.source_artifact_checksum,
+      qualityStatus: row.quality_status,
+      auditedAt: new Date(row.audited_at).toISOString(),
+      provenanceComplete: true,
+    },
+    validDomain: { exactMatchDimensions: ['all'], approximatedDimensions: [], exclusions: [] },
+    confidence: { score: 1 },
+    fallbackReason: null,
+  });
+
+  // ---- the player-facing question -----------------------------------------
+  const ranked = [...policy.actions].sort((a, b) => b.frequency - a.frequency || a.id.localeCompare(b.id));
+  const best = ranked[0];
+  const startPots = startPotsByStreet(state);
+  const postflop = describePostflop(read, { heroSeat, startPotBySolverStreet: startPots });
+  const heroCards = [...holding];
+  const heroHand = handNotation(heroCards);
+  const startBb = preflop.startChipsBySeat[heroSeat] / 100;
+  const tableWords = tableSize === 2 ? 'Heads-Up Cash' : `${tableSize}-Handed Cash`;
+  const openerWords = preflop.openerSeat === heroSeat
+    ? `You raise to ${formatBb(preflop.raiseBb)} BB from the ${seatWords(heroSeat)}`
+    : `The ${seatWords(preflop.openerSeat)} raises to ${formatBb(preflop.raiseBb)} BB`;
+  const callerWords = preflop.callerSeat === heroSeat
+    ? `you call from the ${seatWords(heroSeat)}`
+    : `the ${seatWords(preflop.callerSeat)} calls`;
+  const foldedWords = tableSize === 2 ? '' : ', everyone else folds';
+  const preflopLine = `Preflop: ${openerWords}${foldedWords}, and ${callerWords}.`;
+  const facingAllIn = facing && actions.length === 2
+    && state.remaining_chips[villain] === 0;
+  const actionLine = [
+    `${tableWords}, ${formatBb(startBb)} BB stacks, no rake.`,
+    preflopLine,
+    ...postflop.lines,
+    `You hold ${heroCards.join(' ')} (${heroHand}).`,
+  ].join(' ');
+  const prompt = facingAllIn
+    ? `${actionLine} Should you call?`
+    : `${actionLine} What is your best action?`;
+
+  // Facing an all-in the decision is Call or Fold, which the question
+  // contract presents as Yes/No; it is not a bet node with raise choices.
+  const nodeType = facingAllIn
+    ? 'hero_faces_all_in'
+    : facing
+    ? 'hero_faces_bet'
+    : (state.public_history.some((entry) => entry.street === spot.street && entry.family === 'check')
+      ? 'checked_to_hero'
+      : 'first_to_act');
+  const percent = (value) => +(value * 100).toFixed(6);
+  const gtoFrequencies = Object.fromEntries(policy.actions.map((action) => [action.id, percent(action.frequency)]));
+  const frequencies = Object.fromEntries(policy.actions.map((action) => [action.id, action.frequency]));
+  const actionEVs = Object.fromEntries(policy.actions.map((action) => [action.id, +action.chipEvBb.toFixed(4)]));
+  const evText = ranked
+    .map((action) => `${action.label} ${Math.round(action.frequency * 100)}% (EV ${action.chipEvBb >= 0 ? '+' : ''}${action.chipEvBb.toFixed(2)} BB)`)
+    .join(', ');
+  const bestEv = Math.max(...policy.actions.map((action) => action.chipEvBb));
+  const mixed = ranked.filter((action) => action.frequency >= 0.05).length > 1;
+  const explanation = [
+    `PioSOLVER strategy for ${heroCards.join(' ')} at this exact node: ${evText}.`,
+    mixed
+      ? `The solver mixes here; ${best.label} is its most frequent action, and any action it takes at least 20% of the time is graded as best.`
+      : `${best.label} is the solver's play with this hand.`,
+    `EV is in big blinds, measured for every action against the solved ranges; the best action here is worth ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB.`,
+  ].join(' ');
+
+  const scenarioHash = row.scenario_hash;
+  // Deterministic: the same game, artifact and holding is the same question.
+  const canonicalId = questionId
+    || `pio31:${gameId || 'any'}:${row.id}:${normalizeHolding(heroCards).join('')}`;
+  const options = policy.actions.map((action) => ({
+    id: action.id,
+    text: action.label,
+    frequency: percent(action.frequency),
+    sourceCode: action.sourceCode,
+  }));
+  const villainStreetTotal = contributions[villain] / 100;
+  const heroStreetTotal = contributions[actor] / 100;
+
+  const question = {
+    id: canonicalId,
+    type: 'PIO',
+    source: 'DETERMINISTIC_SOLVER',
+    generatorVersion: PIO_V31_GENERATOR_VERSION,
+    question: prompt,
+    heroHand,
+    heroCards,
+    boardCards: [...spot.board],
+    options,
+    correctAnswer: best.id,
+    correctAnswerText: best.label,
+    frequencies,
+    gtoFrequencies,
+    actionEVs,
+    evData: {
+      heroHand,
+      actionEVs,
+      policyEV: +answer.policyEvBb.toFixed(4),
+      actionEVsMeasured: true,
+      quality: 'SOLVER_EXACT_ACTION_EV',
+      unit: 'big_blinds',
+    },
+    explanation,
+    evidenceDisclosure: PIO_V31_EXACT_DISCLOSURE,
+    solverPolicy: policy,
+    solverProvenance: {
+      source: 'PioSOLVER',
+      verified: true,
+      system: PIO_V31_SOURCE_SYSTEM,
+      artifactId: row.id,
+      scenarioHash,
+      solverVersion: row.solver_version,
+      solverBinaryChecksum: row.solver_binary_checksum,
+      machineId: row.machine_id,
+      pipelineCommit: row.pipeline_commit,
+      manifestVersion: row.manifest_version,
+      manifestChecksum: row.manifest_checksum,
+      sourceArtifactChecksum: row.source_artifact_checksum,
+      qualityStatus: row.quality_status,
+      auditedAt: policy.sourceArtifact.auditedAt,
+      dataset,
+      convergence: 'exploitability_at_most_1pct_pot',
+    },
+    sourceClassification: 'SOLVER_EXACT',
+    dataQuality: 'SOLVER_EXACT',
+    scenario: {
+      board: spot.board.join(' '),
+      boardCards: [...spot.board],
+      street: spot.street,
+      format: 'cash',
+      gameType: 'cash',
+      tableSize,
+      solverTableExplicit: true,
+      stackDepth: startBb,
+      equalStackBb: null,
+      heroHand,
+      heroPosition: heroSeat,
+      villainPosition: villainSeat,
+      heroStack: startStreetBehind(actor) / 100,
+      villainStack: startStreetBehind(villain) / 100,
+      pot: startPotBb,
+      toCall: state.to_call_chips / 100,
+      villainBet: state.to_call_chips / 100,
+      villainCommittedTotal: villainStreetTotal,
+      heroCommittedTotal: heroStreetTotal,
+      nodeType,
+      solverNode: state.node,
+      solverActionUnits: 'chips',
+      scenarioHash,
+      actionHistory: postflop.felt,
+      preflopLine: {
+        opener: preflop.openerSeat,
+        caller: preflop.callerSeat,
+        raiseToBb: preflop.raiseBb,
+        potType: 'SRP',
+      },
+      action: actionLine,
+      context: {
+        potType: 'SRP',
+        // Labels only: verbs here would read as the current street's action.
+        line: `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.callerSeat)} Call`,
+        nodeRole: node.node_context?.node_role || null,
+        texture: node.node_context?.texture_class || null,
+      },
+      isMixedStrategy: mixed,
+    },
+  };
+  return {
+    ok: true,
+    question,
+    policy,
+    dataset,
+    difficulty: {
+      bestFrequency: best.frequency,
+      secondFrequency: ranked[1]?.frequency ?? 0,
+      evGapBb: evGap(policy.actions),
+      rootPotBb: spot.rootPotBb,
+    },
+    spot: {
+      street: spot.street,
+      tableSize,
+      heroSeat,
+      villainSeat,
+      heroIsInPosition: spot.heroIsInPosition,
+      nodeRole: node.node_context?.node_role || null,
+      facing,
+      hasRaise: actions.some((action) => action.family === 'raise' || (facing && action.family === 'all_in')),
+      heroCheckedThisStreet: state.public_history.some((entry) => entry.street === spot.street && entry.position === heroSeat && entry.family === 'check'),
+      dataset,
+    },
+  };
+
+  function positions(publicState) {
+    return publicState.positions;
+  }
+}
+
+/** Every holding the acting player reaches this node with, with its weight. */
+export function pioV31ReachedHoldings(read, { minReach = 0.01 } = {}) {
+  if (!read?.ok) return [];
+  const ranks = '23456789TJQKA';
+  const suits = 'cdhs';
+  const cards = [];
+  for (const rank of ranks) for (const suit of suits) cards.push(`${rank}${suit}`);
+  const board = new Set(read.spot.board);
+  const result = [];
+  for (let high = 1; high < cards.length; high += 1) {
+    for (let low = 0; low < high; low += 1) {
+      const holding = [cards[high], cards[low]];
+      if (board.has(holding[0]) || board.has(holding[1])) continue;
+      const reach = read.heroRange[pioV31ComboIndex(holding)];
+      if (Number.isFinite(reach) && reach >= minReach) result.push({ holding, reach });
+    }
+  }
+  return result;
+}
+
+/**
+ * How easy a graded decision is, from 0 (a coin flip between near-equal
+ * actions) to 1 (one action, by a wide EV margin). Levels are deciles of it.
+ */
+export function pioV31Easiness(difficulty) {
+  const freqMargin = Math.max(0, difficulty.bestFrequency - difficulty.secondFrequency);
+  const evScale = Math.max(0.25, 0.1 * difficulty.rootPotBb);
+  const evMargin = Math.min(1, Math.max(0, difficulty.evGapBb) / evScale);
+  return 0.6 * freqMargin + 0.4 * evMargin;
+}
+
+

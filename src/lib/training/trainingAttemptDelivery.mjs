@@ -39,6 +39,10 @@ const CHART_DISCLOSURES = new Set([
   'Audited local push/fold chart frequencies; no per-action EV is claimed.',
 ]);
 const EXACT_SOLVER_DISCLOSURE = 'Provenance-sealed PioSOLVER export; frequencies are exact for this recorded node. Per-action EV is not available.';
+// The validated horse V31 Pio exports carry exact per-action EV and are served
+// only with the disclosure their builder writes (pioV31Question.mjs).
+const V31_SOLVER_SYSTEM = 'solved_spots_gold_v31';
+const V31_EXACT_SOLVER_DISCLOSURE = 'Provenance-sealed PioSOLVER export; frequencies and per-action EV are exact for this recorded node, solved to within 1% of the pot.';
 const DERIVED_SOLVER_DISCLOSURE = 'Audited PioSOLVER artifact; this displayed response is derived from the recorded node and is not labeled solver-exact because the source lacks a complete canonical decision key.';
 
 export class TrainingAttemptDeliveryError extends Error {
@@ -224,7 +228,7 @@ function canonicalSolverPolicyMatchesQuestion(question) {
   const scenario = question?.scenario || {};
   const board = normalizeBoard(question?.boardCards || []);
   const holding = normalizeHolding(question?.heroCards || []);
-  return policy?.sourceArtifact?.system === 'solved_spots_gold_v2'
+  return ['solved_spots_gold_v2', V31_SOLVER_SYSTEM].includes(policy?.sourceArtifact?.system)
     && policy?.sourceArtifact?.provenanceComplete === true
     && canonicalPolicyMatchesSolverProvenance(question)
     && String(policy?.sourceArtifact?.scenarioHash || '') === String(scenario.scenarioHash || '')
@@ -238,6 +242,20 @@ function canonicalSolverPolicyMatchesQuestion(question) {
     && String(key?.positions?.hero || '') === String(scenario.heroPosition || '').toUpperCase()
     && Array.isArray(key?.positions?.villains)
     && key.positions.villains.includes(String(scenario.villainPosition || '').toUpperCase());
+}
+
+/**
+ * The one disclosure an exact solver question may carry. A V31 export claims
+ * measured per-action EV, so it must say so; it may only say so when its
+ * sealed policy really carries a measured EV for every action.
+ */
+function exactSolverDisclosureFor(question) {
+  const policy = question?.solverPolicy;
+  if (policy?.sourceArtifact?.system !== V31_SOLVER_SYSTEM) return EXACT_SOLVER_DISCLOSURE;
+  const byAction = policy?.chipEv?.byAction || {};
+  const measured = policy?.chipEv?.measuredByAction === true
+    && (policy.actions || []).every((action) => Number.isFinite(byAction[action?.id]));
+  return measured ? V31_EXACT_SOLVER_DISCLOSURE : null;
 }
 
 function canonicalCuratedPolicyMatchesQuestion(question) {
@@ -366,7 +384,7 @@ export function trainingQuestionCampaignEligibility(question) {
         || question.solverPolicy?.fallbackReason !== 'decision_key_incomplete'
         || (question.solverPolicy?.validDomain?.approximatedDimensions || []).length !== 0))
     || (sourceClassification === 'SOLVER_EXACT'
-      ? String(question.evidenceDisclosure || '') !== EXACT_SOLVER_DISCLOSURE
+      ? String(question.evidenceDisclosure || '') !== exactSolverDisclosureFor(question)
       : String(question.evidenceDisclosure || '') !== DERIVED_SOLVER_DISCLOSURE)) {
     return eligibility(false, 'solver_provenance_missing');
   }

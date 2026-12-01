@@ -1,0 +1,87 @@
+# Validated V31 Pio Spots In The Postflop Cash Games
+
+The horse V31 PioSOLVER exports in `solved_spots_gold` are one decision node on
+one concrete board, with every holding's strategy and every action's EV. This
+directory turns them into SOLVER_EXACT Training questions.
+
+## What Is Served
+
+| Dataset | Rows | Table | Stacks |
+|---|---|---|---|
+| `horse-v31-public215-cash-r8-20261107` | 6,500 | heads-up and 6-handed | 80 BB behind at the flop |
+| `horse-v31-public215-independent-20261030-r7-corrected-r1` (cash, 9-handed) | 780 | 9-handed | 40 BB behind at the flop |
+
+Only single-raised, zero-rake, chip-EV cash nodes are served. ICM, limped and
+3-bet pots, other datasets and other table sizes are refused by
+`src/lib/training/pioV31Question.mjs`.
+
+The r8 dataset was rejected at the horse-model stage: the fitted horse
+policy's held-out policy EV error was 0.098 BB against a 0.05 BB gate. That
+rejection is about the model, not the solves (zero invalid source rows). Every
+holding is still re-reconciled before it becomes a question: its frequencies
+must sum to one and the exported policy EV must equal the frequency-weighted
+action EV.
+
+## How A Row Becomes A Question
+
+1. `readPioV31Spot` (pioV31Spot.mjs) validates the row and the exact node.
+2. `reconstructPioV31Preflop` proves the preflop line. In a single-raised pot
+   the raise is (root pot - dead blinds) / 2, the opener is the earlier seat
+   in preflop order, and `line_proof.preflop_aggressor_solver_player` must
+   name that seat. Anything else is refused.
+3. `buildPioV31Question` builds the complete decision key (every seat, stacks,
+   blinds, zero rake, the whole action line, exact legal actions in chips),
+   the sealed `smarter-poker.solver-policy.v1` policy with measured per-action
+   EV, and the player-facing question. The node's own actions are the answer
+   choices: two or three in these trees, never padded with an action the
+   solver did not evaluate (question contract `solver-node`). Facing an
+   all-in, the choice is the usual Yes/No call question.
+4. `pioV31Catalog.mjs` decides which games deal a node by what the node is
+   (street, node role, position, raise available, seats, dataset).
+5. `materialize.mjs` deals holdings weighted by how often the solver holds
+   them, splits each game into ten levels by how clear the decision is, and
+   writes 60 questions per level per game. The database trigger re-derives and
+   checks every row and refuses anything it does not seal SOLVER_EXACT.
+
+## Games
+
+C-Bet Clinic (cash-002), Barrel Strategy (cash-003), Position Power
+(cash-006), 40BB Short Stack (cash-010), Donk Defense (cash-011), River
+Decisions (cash-012), Check-Raise (cash-013), Check-Raise Art (cash-014),
+Probe Bets (cash-017), Blind vs Blind (cash-018), Mixed Strategies (cash-021),
+Texture Reading (cash-022), Cash King (cash-025). Their configs carry
+`validatedPioCatalog: true`; batch-preload and get-question read only their
+`pio31:` SOLVER_EXACT rows, and the engine tops a round up only when the
+catalog cannot fill it. "Train This Hand" opens the catalog game for the
+hand's street and deals solved spots like the hand from that game.
+
+## Running It
+
+```
+SUPABASE_ACCESS_TOKEN=... node scripts/training-pio-v31/materialize.mjs --dry-run
+SUPABASE_ACCESS_TOKEN=... node scripts/training-pio-v31/materialize.mjs --write
+```
+
+Question ids are `pio31:<game>:<artifact>:<holding>`, so a rerun rewrites the
+same rows and prunes only this generator's rows the new build no longer deals.
+
+## Checks
+
+- `__tests__/pio-v31-spot-reader.test.mjs`: the reader.
+- `__tests__/training-pio-v31-serving.test.mjs`: preflop proof, refusals, the
+  sealed question through the question contract, delivery eligibility,
+  grading, the cache filter, the registry, and the real batch route over a
+  seeded cache.
+- In production, every written row is sealed by the database itself:
+  `SELECT game_id, quality_status, count(*) FROM training_question_cache WHERE question_id LIKE 'pio31:%' GROUP BY 1, 2;`
+
+## Why It Was Not Served Before, And What Keeps It Right
+
+The reader marked every row unservable because the preflop line and the
+convergence were not written in the row. Both are provable: the line from the
+single-raised-pot arithmetic checked against `line_proof`, convergence from
+the V31 worker's refusal to export a cash solve above `solve_accuracy` (at
+most 1% of the pot). The question contract required four choices, which a two
+or three action Pio node cannot honestly fill; it now accepts the complete
+sealed node and nothing less. Each of these is pinned by a test that fails the
+build if it regresses.

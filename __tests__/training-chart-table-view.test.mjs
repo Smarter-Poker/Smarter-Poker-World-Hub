@@ -196,7 +196,9 @@ test('the felt draws a chart question from that table and nothing else changes',
   const table = read('src/components/training/games/UniversalDynamicTable.jsx');
   assert.match(table, /const chartTable = useMemo\(\(\) => deriveChartTable\(question\?\.scenario, \{\s*optionIds: [^\n]+\n\s*fallbackTableSize: getPlayerCount\(gameId\),/);
   // Table size, seats and stacks.
-  assert.match(table, /if \(chartTable\) return chartTable\.tableSize;\s*if \(activeGameFormat === 'hu'\) return 2;/);
+  // A chart's own table comes first; only a solver question that states its
+  // solved table size may sit between it and the game-format defaults.
+  assert.match(table, /if \(chartTable\) return chartTable\.tableSize;\s*(?:\/\/[^\n]*\n\s*)*const solvedTableSize = Number\(question\?\.scenario\?\.tableSize\);\s*if \(question\?\.scenario\?\.solverTableExplicit === true && SEAT_CONFIGS\[solvedTableSize\]\) \{\s*return solvedTableSize;\s*\}\s*if \(activeGameFormat === 'hu'\) return 2;/);
   assert.match(table, /const heroPosition = chartTable\s*\? chartFeltPosition\(chartTable\.heroSeat\)/);
   assert.match(table, /const villainPosition = chartTable\s*\? \(chartTable\.openerSeat \? chartFeltPosition\(chartTable\.openerSeat\) : 'BB'\)/);
   assert.match(table, /const heroStack = chartTable\s*\? chartTable\.equalStackBb/);
