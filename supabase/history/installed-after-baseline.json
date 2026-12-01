@@ -715,6 +715,12 @@
       "sha256": "10b8e8ed168812f67ecfe8d165104aceb6ecc4c0615d894342e21dcec6ef0daa",
       "installedVersion": "20261130052617",
       "installedName": "trivia_operator_approval_is_a_full_review"
+    },
+    {
+      "path": "supabase/migrations/20261201102212_training_nash_charts_early_seats_short_stacks.sql",
+      "sha256": "b84d626984aabc32567b27bbfb6800ab043e73eb7b7f768985889901d0eca361",
+      "installedVersion": "20261201102212",
+      "installedName": "training_nash_charts_early_seats_short_stacks"
     }
   ]
 }

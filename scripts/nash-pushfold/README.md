@@ -66,7 +66,7 @@ button jam (2 to 7 BB nine-handed, 2 to 5 BB three-handed, from
 `fourway_charts.json`); `--check` decodes it back, `--fixture` rewrites
 `tests/fixtures/training-chip-chair-chart-rows.json`.
 
-Not solved: the hijack and earlier at 8 BB and under (four or more players
+Solved later by solver_nway.py (below): the hijack and earlier at 8 BB and under (four or more players
 behind, five-way all-ins).
 
 ## The folded-cards guard for installed rows (2026-11-30)
@@ -89,3 +89,44 @@ UPDATE migration that stores those cells as 0.89, never asked; `--stats`,
 `--fixture`. Blind-versus-blind rows serve every table size and take the
 largest guard. Not covered: the cutoff rows at 2 to 8 BB (solver_fourway.py,
 guarded with the older, cruder figures when built).
+
+## Every early seat at very short stacks: n-way all-ins (2026-12-01)
+`solver_nway.py` solves a first-in opener with ANY number of players behind,
+every all-in up to nine-way settled by a real showdown (side pot from the big
+blind's ante included). Each player behind acts on exactly who has called.
+The seats in front of the opener are dealt real cards and every deal is
+weighted by the chance they folded them (their own solved jams at that
+depth), so the card removal of folded hands is real and this family needs
+no folded-cards guard.
+
+* `deals <pool> <seed> <n>`: pools of real deals (nine hands and a board,
+  hand classes and eval7 values). 4,000,000 deals per seed were written.
+* `solve <pool> nway_charts.json`: UTG to HJ at 2 to 8 BB, nine-handed.
+  Two seeds, 1,000,000 training deals each (CFR+, then damped best response,
+  stopping at 0.0001 BB or when the gain stalls), each solution evaluated on
+  the other seed's first 2,000,000 deals.
+
+With up to nine players neither method is guaranteed to converge. The spots
+that are published converge (gain at the opener's jam and at each blind's
+first call is at most 0.0005 BB per decision; largest measured 0.00043); the
+rarely reached multiway spots elsewhere keep a residual (about 0.004 to 0.008
+BB per decision). So a hand is published pure only if, in both seeds, its
+held-out margin is more than 3 standard errors from zero AND keeps that sign
+when every other spot plays its pure best response instead (the swing
+profile). Everything else is stored 0.11 to 0.89 and never asked.
+
+Checks done before publishing (2026-12-01):
+* `sweep()` matches a brute-force showdown calculation exactly (difference
+  0.0) for a fixed profile, caller and opener.
+* Pots balance at every final set of callers (net sum zero).
+* With the early seats' cards treated as random (as the older solvers do),
+  the cutoff solve gives no pure answer opposite to `fourway_charts.json` at
+  2, 4, 6 or 8 BB. With folded hands dealt for real, ranges are 2 to 6
+  points tighter: against the same cutoff range the big blind's best-response
+  call is 61.4% with real folded hands and 65.0% with random ones; against
+  the four-way cutoff range with random folds it is 68.6% (four-way: 67.4%).
+
+`build_early_seats_migration.py` writes the migration (`--check` decodes it,
+`--fixture` rewrites `tests/fixtures/training-early-seat-chart-rows.json`).
+Run with a Python that has numpy and eval7 (eval7 does not build on 3.14;
+3.12 works). The UTG solves take about 18 minutes per depth on 24 workers.
