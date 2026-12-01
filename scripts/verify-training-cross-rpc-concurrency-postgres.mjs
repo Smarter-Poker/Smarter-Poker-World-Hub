@@ -427,14 +427,25 @@ try {
   run(tool('initdb'), [
     '-D', dataDir, '-A', 'trust', '--locale=en_US.UTF-8', '--encoding=UTF8',
   ], { quiet: true });
+  // The award caps count Chicago days and months, and this harness ages rows
+  // with "now() - N months", which Postgres computes in the session time zone.
+  // Under a UTC runner that landed inside the current Chicago month during the
+  // first hours of each UTC month (2026-12-01 05:36 UTC - 1 month is after the
+  // 2026-11-01 05:00 UTC Chicago month start) and capped the replays. Pin the
+  // server to the product's zone so every relative date means a Chicago date.
   run(tool('pg_ctl'), [
     '-D', dataDir,
-    '-o', `-p ${port} -k ${tempRoot}`,
+    '-o', `-p ${port} -k ${tempRoot} -c TimeZone=America/Chicago`,
     '-l', path.join(tempRoot, 'postgres.log'),
     '-w', 'start',
   ], { quiet: true });
   started = true;
+  // A PGTZ in the runner's environment would override the server zone per session.
+  process.env.PGTZ = 'America/Chicago';
   run(tool('createdb'), ['-h', tempRoot, '-p', String(port), 'phase6'], { quiet: true });
+  if (sql('SHOW TimeZone;') !== 'America/Chicago') {
+    throw new Error('The harness must run in America/Chicago: award caps count Chicago days and months.');
+  }
   const environment = run(tool('psql'), ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', ...connection], {
     input: String.raw`SELECT current_setting('server_version_num'),
       current_setting('server_encoding'),

@@ -23,6 +23,7 @@ import {
   isGroupPubliclyVisible,
 } from '../../../../../src/lib/home-games/locationUtils';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
+import { isHomeGameStatePageIndexable } from '../../../../../src/lib/seo/homeGameIndexing.mjs';
 import PokerNearMeFamilyNav from '../../../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
 import { safeImageUrl } from '../../../../../src/lib/security/imageHosts.js';
@@ -429,7 +430,12 @@ export default function HomeGamesByState({
 
   return (
     <>
-      <SEOHead title={pageTitle} description={pageDescription} canonical={canonical} />
+      <SEOHead
+        title={pageTitle}
+        description={pageDescription}
+        canonical={canonical}
+        noindex={!isHomeGameStatePageIndexable({ games, directoryUnavailable })}
+      />
       <Head>
         <script
           type="application/ld+json"

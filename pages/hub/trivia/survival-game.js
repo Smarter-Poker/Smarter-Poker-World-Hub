@@ -46,6 +46,7 @@ import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { DAILY_DIAMOND_CAPS, calculateDiamonds } from '../../../src/lib/trivia/triviaEngine';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { isRetiredTriviaRunError } from '../../../src/lib/trivia/runRecoveryPolicy.mjs';
+import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { isCardOnlyHandOption } from '../../../src/lib/trivia/pokerCardText.mjs';
@@ -756,7 +757,7 @@ export default function SurvivalGamePage() {
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(error)) return;
             console.warn('[Survival] Resume failed:', error?.message || error);
-            setLevelLoadError('Could Not Resume This Account-Scoped Level. Check Your Connection And Try Again.');
+            setLevelLoadError(startErrorMessage(error, 'Could Not Resume This Account-Scoped Level. Check Your Connection And Try Again.'));
             setGameState('lobby');
         } finally {
             if (startOperationRef.current === startOperation) {
@@ -827,7 +828,7 @@ export default function SurvivalGamePage() {
                 setGameState('lobby');
                 return;
             }
-            setLevelLoadError('We Could Not Load This Level. Please Check Your Connection And Try Again.');
+            setLevelLoadError(startErrorMessage(e, 'We Could Not Load This Level. Please Check Your Connection And Try Again.'));
             setGameState('lobby');
             return;
         } finally {

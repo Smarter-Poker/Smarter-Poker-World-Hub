@@ -140,6 +140,10 @@ export function classifyGameAnswerSource(gameConfig, options = {}) {
   const source = clean(gameConfig.sourceOfTruth);
   if (source === 'ICMIZER') return ANSWER_SOURCE.COMPUTED_CHARTS;
   if (source === 'SCENARIO' || clean(gameConfig.engine) === 'SCENARIO') return ANSWER_SOURCE.SCENARIO_QUIZ;
+  // A game declared on the validated V31 Pio catalog reads only that
+  // catalog's SOLVER_EXACT questions, written for every one of its levels
+  // (scripts/training-pio-v31/materialize.mjs).
+  if (gameConfig.validatedPioCatalog === true) return ANSWER_SOURCE.SOLVER_SPOTS;
   const reachable = reachableVerifiedSolverSpots(gameConfig, options).length;
   if (reachable === 0) return ANSWER_SOURCE.CONCEPTS_ONLY;
   // The serving path deals at most a few hands per solved spot and tops a

@@ -1,4 +1,6 @@
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { UUID_SHAPE_RE } from './uuidShape.mjs';
+// Any 8-4-4-4-12 hex id: see uuidShape.mjs for why the strict RFC-4122 shape is wrong here.
+const UUID_RE = UUID_SHAPE_RE;
 
 const isNonNegativeInteger = value => Number.isInteger(value) && value >= 0;
 const ENTRY_STATES = new Set(['free', 'vip', 'charged', 'continuation', 'ticket']);

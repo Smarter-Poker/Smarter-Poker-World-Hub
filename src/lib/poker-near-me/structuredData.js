@@ -1,5 +1,6 @@
 const SITE_ORIGIN = 'https://smarter.poker';
 import { resolveTournamentWikidataLinks } from '../seo/wikidataRegistry.mjs';
+import { hostedVenueImageUrl } from './hostedVenueImage.mjs';
 import {
   DEFAULT_EVENT_IMAGE,
   deriveEventEndDate,
@@ -113,7 +114,9 @@ export function buildLocationDirectorySchema({
           '@type': 'SportsActivityLocation',
           name: venue.name,
           url,
-          image: venue.cover_photo_url || venue.profile_photo_url || undefined,
+          // Only an image we serve (hostedVenueImage.mjs): 163 third-party
+          // URLs, 19 of them broken, were published here until 2026-11-30.
+          image: hostedVenueImageUrl(venue) || undefined,
           address: venue.city || venue.state ? {
             '@type': 'PostalAddress',
             addressLocality: venue.city || undefined,

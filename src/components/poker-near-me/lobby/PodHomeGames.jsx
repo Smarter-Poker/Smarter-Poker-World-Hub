@@ -18,6 +18,7 @@ import dynamic from 'next/dynamic';
 import VenueCard from '../VenueCard';
 import { cachedFetch } from './PnmApiCache';
 import { homeGameUrl } from '../../../lib/home-games/urls';
+import { daysBetweenIsoDates, viewerTodayIso } from '../../../lib/poker-near-me/pnmToday.mjs';
 import LobbyPodConsole, {
   LobbyPodAction,
   LobbyPodCardList,
@@ -73,14 +74,18 @@ function buildGamesOffered(g) {
 // Build a synthetic daily_tournaments array from the group's next game
 // so VenueCard's right column ("Today's Tournaments") shows the upcoming
 // game — exactly the same pattern charity cards use.
-function buildNextGameTournaments(g) {
+//
+// "Today" is the VIEWER's calendar date. This used the UTC date, which is
+// already tomorrow from about 6 PM Central, so the pod dropped tonight's game
+// as "yesterday" exactly when players were looking for it (discover.js keeps
+// tonight's game on purpose). Both sides are calendar-date strings, so no
+// zone or DST shift can move the count of days.
+export function buildNextGameTournaments(g, now = new Date()) {
   if (!g.next_game_date) return [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = viewerTodayIso(now);
   // Show if scheduled within the next 7 days (not just today)
-  const diffDays = Math.round(
-    (new Date(g.next_game_date) - new Date(today)) / 86400000
-  );
-  if (diffDays < 0 || diffDays > 7) return [];
+  const diffDays = daysBetweenIsoDates(today, String(g.next_game_date).slice(0, 10));
+  if (diffDays === null || diffDays < 0 || diffDays > 7) return [];
   return [{
     id: `hg-next-${g.id}`,
     tournament_name: g.next_game_title || `${(g.default_game_type || 'Poker').toUpperCase()} Game`,

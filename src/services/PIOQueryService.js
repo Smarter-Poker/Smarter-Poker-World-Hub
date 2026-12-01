@@ -9,6 +9,8 @@
  * generators share its per-game family and stack declarations.
  */
 
+import { isPioV31CatalogGame } from '../lib/training/pioV31GameIds.mjs';
+
 export class PIOQueryService {
     /**
      * Compatibility boundary for callers from before server-authoritative
@@ -191,6 +193,12 @@ export class PIOQueryService {
             'study-group': { id: 'study-group', sourceOfTruth: 'PioSOLVER', pioGameType: 'postflop_complete', pioStackDepth: 100 }, // Collaborative Hand Review
         };
 
+        // These games serve only the validated V31 Pio spots written to the
+        // question cache (scripts/training-pio-v31/materialize.mjs); the
+        // serving routes read their SOLVER_EXACT rows and nothing else.
+        if (configs[gameId] && isPioV31CatalogGame(gameId)) {
+            configs[gameId] = { ...configs[gameId], validatedPioCatalog: true };
+        }
         return configs[gameId] || null;
     }
 }

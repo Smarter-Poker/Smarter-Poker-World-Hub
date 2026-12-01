@@ -588,13 +588,20 @@ export default async function handler(req, res) {
           : Promise.resolve({ data: [] });
 
         const cachePromise = runTrainingPersistenceQuery(
-          () => getSupabase()
-            .from('training_question_cache')
-            .select('id, question_data, question_id, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at')
-            .eq('game_id', gameId)
-            .eq('level', level)
-            .in('quality_status', ['active', 'active_fallback'])
-            .limit(50),
+          () => {
+            let query = getSupabase()
+              .from('training_question_cache')
+              .select('id, question_data, question_id, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at')
+              .eq('game_id', gameId)
+              .eq('level', level)
+              .in('quality_status', ['active', 'active_fallback']);
+            // Same rule as batch-preload: a validated Pio catalog game reads
+            // its solver spots, not the older rows that share its game id.
+            if (pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true) {
+              query = query.eq('source_classification', 'SOLVER_EXACT').like('question_id', 'pio31:%');
+            }
+            return query.limit(50);
+          },
           { label: 'GetQuestion:cache-read' },
         ).then((cachedResult) => ({ data: cachedResult?.data, error: null }))
           .catch((cacheError) => ({ data: null, error: cacheError }));

@@ -93,7 +93,14 @@ test('the photo fills its own borderless circle, independent of the button touch
     assert.equal(declarations.get('border'), '0');
     assert.equal(declarations.get('border-radius'), '50%');
     assert.equal(declarations.get('width'), '100%');
-    assert.equal(declarations.get('height'), '100%');
+    // Filling the circle means the circle's width and a square ratio, not
+    // height: 100% (2026-12-01). That percentage of an aspect-ratio circle
+    // resolved against the border box in WebKit (99x101 in a 99px circle),
+    // and at phone widths the site-wide image reset in src/index.css
+    // outranked it with height: auto and the photo's natural ratio (the
+    // 360x378 default avatar drew 34x35.6 in a 34px circle).
+    assert.equal(declarations.get('height'), 'auto');
+    assert.equal(declarations.get('aspect-ratio'), '1');
     assert.equal(declarations.get('object-fit'), 'cover');
     assert.equal(declarations.get('object-position'), 'center');
     for (const forbidden of ['box-shadow', 'outline', 'filter', 'transform']) assert.ok(!declarations.has(forbidden));

@@ -1,0 +1,411 @@
+// Poker Near Me dates and tournament feeds (2026-11-29).
+//
+// The daily-tournaments API read "today" from New York's clock for every
+// viewer and venue, served a closed room's schedule, served dated rows whose
+// day was over, and listed one tournament twice when two collectors wrote it
+// ("12:00PM" and "12:00 PM"). These tests run the real handlers against a
+// fake database on fixed clocks; each scenario fails on the code before the
+// fix. Clocks used:
+//   SUNDAY_NIGHT  2026-11-30T05:30Z = Sun 9:30 PM Pacific, Sun 11:30 PM
+//                 Central, Mon 12:30 AM Eastern.
+//   SATURDAY_NIGHT 2026-11-29T03:30Z = Sat 9:30 PM Central (UTC is Sunday).
+import assert from 'node:assert/strict';
+import test, { mock } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+
+import * as dailyTournamentData from '../src/lib/poker-near-me/dailyTournamentData.mjs';
+import * as listedRooms from '../src/lib/poker-near-me/listedRooms.mjs';
+import * as pnmToday from '../src/lib/poker-near-me/pnmToday.mjs';
+import * as serving from '../src/lib/poker-near-me/dailyTournamentServing.mjs';
+import * as seriesRouteIdentity from '../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+
+const SUNDAY_NIGHT = '2026-11-30T05:30:00Z';
+const SATURDAY_NIGHT = '2026-11-29T03:30:00Z';
+const RECENT = '2026-11-28T12:00:00Z';
+
+/* ------------------------------------------------------------------ *
+ * Harness
+ * ------------------------------------------------------------------ */
+
+async function compiled(path, dependencies, sourceText) {
+  const text = sourceText ?? await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  const code = ts.transpileModule(text, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const mod = { exports: {} };
+  new Function('require', 'module', 'exports', code)((name) => {
+    if (Object.hasOwn(dependencies, name)) return dependencies[name];
+    throw new Error(`Unexpected import ${name} in ${path}`);
+  }, mod, mod.exports);
+  return mod.exports;
+}
+
+function get(row, path) {
+  return String(path).split('.').reduce((value, key) => (value == null ? undefined : value[key]), row);
+}
+
+function matchesOrClause(row, clause) {
+  return clause.split(',').some((part) => {
+    const [col, op, ...rest] = part.split('.');
+    const value = rest.join('.');
+    const cell = get(row, col);
+    if (op === 'is') return value === 'null' ? cell == null : String(cell) === value;
+    if (op === 'eq') return String(cell) === value;
+    if (op === 'ilike') return new RegExp(`^${value.replace(/%/g, '.*')}$`, 'i').test(String(cell ?? ''));
+    throw new Error(`unsupported or-op ${op}`);
+  });
+}
+
+/** Just enough PostgREST for these handlers, applied to in-memory tables. */
+function fakeDb(tables) {
+  const reads = [];
+  const from = (table) => {
+    const filters = [];
+    const q = {
+      table,
+      select() { return q; },
+      eq(col, val) { filters.push((r) => String(get(r, col)) === String(val)); return q; },
+      neq(col, val) { filters.push((r) => String(get(r, col)) !== String(val)); return q; },
+      is(col, val) { filters.push((r) => (val === null ? get(r, col) == null : get(r, col) === val)); return q; },
+      not(col, op, val) {
+        if (op === 'in') {
+          const list = String(val).replace(/^\(|\)$/g, '').split(',');
+          filters.push((r) => !list.includes(String(get(r, col))));
+        } else if (op === 'is') {
+          filters.push((r) => (val === null ? get(r, col) != null : get(r, col) !== val));
+        } else throw new Error(`unsupported not-op ${op}`);
+        return q;
+      },
+      in(col, vals) { const list = vals.map(String); filters.push((r) => list.includes(String(get(r, col)))); return q; },
+      ilike(col, pattern) {
+        const re = new RegExp(`^${String(pattern).replace(/%/g, '.*')}$`, 'i');
+        filters.push((r) => re.test(String(get(r, col) ?? '')));
+        return q;
+      },
+      gte(col, val) { filters.push((r) => get(r, col) >= val); return q; },
+      lte(col, val) { filters.push((r) => get(r, col) <= val); return q; },
+      or(clause) { filters.push((r) => matchesOrClause(r, clause)); return q; },
+      order() { return q; },
+      limit(n) { q._limit = n; return q; },
+      rows() {
+        reads.push(table);
+        let rows = (tables[table] || []).filter((r) => filters.every((f) => f(r)));
+        if (q._limit) rows = rows.slice(0, q._limit);
+        return rows;
+      },
+      range(a, b) { return Promise.resolve({ data: q.rows().slice(a, b + 1), error: null }); },
+      maybeSingle() { return Promise.resolve({ data: q.rows()[0] ?? null, error: null }); },
+      then(resolve, reject) { return Promise.resolve({ data: q.rows(), error: null }).then(resolve, reject); },
+    };
+    return q;
+  };
+  return { from, reads };
+}
+
+function fakeRes() {
+  return {
+    statusCode: 200,
+    headers: {},
+    body: null,
+    headersSent: false,
+    setHeader(k, v) { this.headers[k] = v; },
+    getHeader(k) { return this.headers[k]; },
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; this.headersSent = true; return this; },
+    end() { this.headersSent = true; return this; },
+  };
+}
+
+async function withClock(instant, run) {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse(instant) });
+  try { return await run(); } finally { mock.timers.reset(); }
+}
+
+const listed = (v) => ({ is_active: true, is_suppressed: false, canonical_venue_id: null, venue_type: 'casino', ...v });
+
+const VENUES = [
+  listed({ id: 10, name: 'Strip Room', state: 'NV', city: 'Las Vegas', timezone: 'America/Los_Angeles' }),
+  listed({ id: 20, name: 'Shore Room', state: 'NJ', city: 'Atlantic City', timezone: 'America/New_York' }),
+  listed({ id: 40, name: 'Prairie Room', state: 'IL', city: 'Joliet', timezone: null }),
+  { id: 30, name: 'Closed Room', state: 'MI', city: 'Detroit', timezone: 'America/Detroit', is_active: false, is_suppressed: true, canonical_venue_id: null, venue_type: 'casino' },
+];
+
+function row(id, venueId, fields) {
+  const venue = VENUES.find((v) => v.id === venueId);
+  return {
+    id, venue_id: venueId, venue_name: venue.name, day_of_week: null, event_date: null,
+    start_time: '7:00PM', buy_in: 100, game_type: 'NLH', tournament_name: 'NLH Tournament',
+    data_quality: 'scraped_verified', scrape_source: 'pokeratlas', is_active: true, is_suppressed: false,
+    is_recurring: false, flags: [], last_scraped: RECENT, scrape_timestamp: RECENT, ...fields,
+  };
+}
+
+const SCHEDULE = [
+  row('strip-sun-now', 10, { event_date: '2026-11-29', tournament_name: 'Sunday Deepstack' }),
+  row('strip-sun-next', 10, { event_date: '2026-12-06', tournament_name: 'Sunday Deepstack' }),
+  row('shore-sun-now', 20, { event_date: '2026-11-29', tournament_name: 'Shore Sunday' }),
+  row('shore-sun-next', 20, { event_date: '2026-12-06', tournament_name: 'Shore Sunday' }),
+  row('strip-sat-past', 10, { event_date: '2026-11-28', tournament_name: 'Saturday Special' }),
+  row('closed-mon', 30, { event_date: '2026-11-30', tournament_name: 'Closed Room Monday' }),
+  // One tournament, two collectors (Players Casino, 2026-11-29 audit).
+  row('shore-dup-pa', 20, { event_date: '2026-12-02', start_time: '12:00PM', buy_in: 60, tournament_name: "No Limit Hold'em 12:00PM $60 Buy In", data_quality: 'scraped_verified', scrape_source: 'pokeratlas' }),
+  row('shore-dup-site', 20, { event_date: '2026-12-02', start_time: '12:00 PM', buy_in: 60, tournament_name: "No Limit Hold'em 12:00 PM $60 Buy In", data_quality: 'scraped_inferred', scrape_source: 'website' }),
+  // Weekly templates at the Strip Room, read on Las Vegas's clock.
+  row('strip-tpl-late', 10, { day_of_week: 'Sunday', is_recurring: true, start_time: '10:00PM', tournament_name: 'Late Turbo' }),
+  row('strip-tpl-noon', 10, { day_of_week: 'sunday', is_recurring: true, start_time: '11:00AM', tournament_name: 'Noon Starter' }),
+];
+
+function dailyDeps(db) {
+  return {
+    '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    '../../../src/lib/supabaseServerClient': { createClient: () => db },
+    '../../../data/tournament-venues.json': { venues: [] },
+    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+    '../../../src/lib/security/imageHosts.js': { safeImageUrl: () => null },
+    '../../../src/lib/poker-near-me/dailyTournamentData.mjs': dailyTournamentData,
+    '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
+    '../../../src/lib/poker-near-me/dailyTournamentServing.mjs': serving,
+    '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+  };
+}
+
+async function callDaily(query, { schedule = SCHEDULE, instant = SUNDAY_NIGHT } = {}) {
+  const db = fakeDb({ poker_venues: VENUES, venue_daily_tournaments: schedule, commander_home_games: [], social_pages: [] });
+  const api = await compiled('pages/api/poker/daily-tournaments.js', dailyDeps(db));
+  const res = fakeRes();
+  await withClock(instant, () => api.default({ method: 'GET', query, headers: {} }, res));
+  return { res, ids: (res.body?.tournaments || []).map((t) => t.id).sort(), db };
+}
+
+/* ------------------------------------------------------------------ *
+ * 1. One shared "today"
+ * ------------------------------------------------------------------ */
+
+test('the shared today helper reads calendar dates in a zone, never from the UTC date', () => {
+  const at = new Date(SATURDAY_NIGHT);
+  assert.equal(at.toISOString().slice(0, 10), '2026-11-29', 'UTC already says Sunday');
+  assert.equal(pnmToday.isoDateInTimeZone(at, 'America/Chicago'), '2026-11-28');
+  assert.equal(pnmToday.isoDateInTimeZone(at), '2026-11-28', 'the platform default is Central');
+  assert.equal(pnmToday.isoDateInTimeZone(at, 'Not/AZone'), null, 'a bad zone never throws');
+  assert.equal(pnmToday.minutesInTimeZone(at, 'America/Chicago'), 21 * 60 + 30);
+  assert.deepEqual(pnmToday.usTodayIsoDates(new Date(SUNDAY_NIGHT)), ['2026-11-29', '2026-11-30']);
+  assert.equal(pnmToday.nextIsoDateForWeekday('friday', '2026-11-29'), '2026-12-04');
+  assert.equal(pnmToday.nextIsoDateForWeekday('Sunday', '2026-11-29'), '2026-11-29', 'today counts');
+  assert.equal(pnmToday.daysBetweenIsoDates('2026-11-28', '2026-11-28'), 0);
+  assert.equal(pnmToday.daysBetweenIsoDates('2026-03-07', '2026-03-09'), 2, 'a DST change is still two days');
+  assert.equal(pnmToday.addDaysToIsoDate('2026-12-31', 1), '2027-01-01');
+  assert.equal(pnmToday.isIsoCalendarDate('2026-02-30'), false);
+  assert.equal(pnmToday.venueTimeZone({ state: 'tx' }), 'America/Chicago', 'state fallback');
+  assert.equal(pnmToday.venueTimeZone({ timezone: 'America/Denver', state: 'TX' }), 'America/Denver', 'own zone wins');
+  assert.equal(pnmToday.scheduleTimeZoneForVenue({}), pnmToday.PNM_DEFAULT_TIME_ZONE);
+});
+
+test('a date-only string renders on its own day in whatever zone the viewer is in', () => {
+  // Zone-independent: local midnight of the date, read back with local getters.
+  // (The Central-viewer proof runs in a TZ child in pnm-dates-client-surfaces.)
+  const local = pnmToday.isoDateToLocalDate('2026-12-05');
+  assert.equal(local.getDate(), 5);
+  assert.equal(local.getMonth(), 11);
+  assert.equal(local.toLocaleDateString('en-US', { month: 'short' }), 'Dec');
+  assert.equal(pnmToday.isoDateToLocalDate('2026-12-01').getDate(), 1, 'the 1st stays in its month');
+  assert.equal(pnmToday.isoDateToLocalDate('2026-02-30'), null);
+  const at = new Date(SATURDAY_NIGHT);
+  const localIso = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+  assert.equal(pnmToday.viewerTodayIso(at), localIso, 'the viewer date is the local calendar date, not toISOString');
+});
+
+test('evening timestamps count on the local day, and the last bucket is today there', () => {
+  const tally = pnmToday.countByLocalDay(
+    ['2026-11-29T02:00:00Z', '2026-11-28T18:00:00Z', '2026-11-20T18:00:00Z'],
+    { timeZone: 'America/Chicago', now: new Date(SATURDAY_NIGHT), days: 7 },
+  );
+  assert.equal(tally.days.at(-1).date, '2026-11-28');
+  assert.equal(tally.days.at(-1).dayName, 'Sat');
+  assert.equal(tally.days.at(-1).count, 2, '8 PM Saturday Central is Saturday, not Sunday');
+  assert.equal(tally.days[0].date, '2026-11-22');
+  assert.equal(tally.counted, 2, 'outside the seven days is not counted');
+});
+
+/* ------------------------------------------------------------------ *
+ * 2. The serving rules on their own
+ * ------------------------------------------------------------------ */
+
+test('a request anchor is a viewer date, a weekday, today or all, and bad input is refused', () => {
+  assert.deepEqual(serving.resolveDailyTournamentAnchor({ exactDate: '2026-11-29' }), { kind: 'date', date: '2026-11-29' });
+  assert.deepEqual(serving.resolveDailyTournamentAnchor({ day: 'friday' }), { kind: 'weekday', weekday: 'Friday' });
+  assert.deepEqual(serving.resolveDailyTournamentAnchor({}), { kind: 'today' });
+  assert.deepEqual(serving.resolveDailyTournamentAnchor({ day: 'all' }), { kind: 'all' });
+  assert.ok(serving.resolveDailyTournamentAnchor({ day: 'Funday' }).error);
+  assert.ok(serving.resolveDailyTournamentAnchor({ exactDate: '2026-02-30' }).error);
+  assert.ok(serving.resolveDailyTournamentAnchor({ exactDate: '2026-11-29', window: { after: 0, before: 60 } }).error);
+  assert.deepEqual(serving.parseStartWindow('-30', '360'), { window: { after: -30, before: 360 } });
+  assert.ok(serving.parseStartWindow('400', '10').error);
+  assert.deepEqual(serving.parseStartWindow(undefined, undefined), { window: null });
+  const sunday = serving.resolveDailyTournamentAnchor({ day: 'Sunday' });
+  assert.deepEqual(serving.candidateAnchorDates(sunday, new Date(SUNDAY_NIGHT)), ['2026-11-29', '2026-12-06']);
+});
+
+test('the same tournament from two collectors is listed once, keeping the verified row', () => {
+  const pa = SCHEDULE.find((r) => r.id === 'shore-dup-pa');
+  const site = SCHEDULE.find((r) => r.id === 'shore-dup-site');
+  assert.deepEqual(serving.collapseDuplicateDailyTournaments([site, pa]).rows.map((r) => r.id), ['shore-dup-pa']);
+  // Different names, same slot, different collectors: one event (Players Casino 6 PM $150 Bounty).
+  const bountySite = { ...site, id: 'b-site', tournament_name: "Bounty No Limit Hold'em 6:00 PM $150 Buy In", start_time: '6:00 PM', buy_in: 150 };
+  const bountyPa = { ...pa, id: 'b-pa', tournament_name: 'NLH Bounty', start_time: '6:00PM', buy_in: 150 };
+  assert.deepEqual(serving.collapseDuplicateDailyTournaments([bountySite, bountyPa]).rows.map((r) => r.id), ['b-pa']);
+  // One collector, two different events in one slot: both stay.
+  const other = { ...pa, id: 'pa-2', tournament_name: 'Ladies Event' };
+  assert.equal(serving.collapseDuplicateDailyTournaments([pa, other]).rows.length, 2);
+  // Same slot, different game from another collector: not a duplicate (Champions Poker).
+  const plo = { ...site, id: 'plo', tournament_name: 'Turbo Pot Limit Omaha', game_type: 'PLO' };
+  assert.equal(serving.collapseDuplicateDailyTournaments([pa, plo]).rows.length, 2);
+  // A template and a one-off on another date never erase each other.
+  const tpl = { ...pa, id: 'tpl', event_date: null, day_of_week: 'Wednesday', is_recurring: true };
+  assert.equal(serving.collapseDuplicateDailyTournaments([pa, tpl]).rows.length, 2);
+});
+
+/* ------------------------------------------------------------------ *
+ * 3. The daily-tournaments API
+ * ------------------------------------------------------------------ */
+
+test('a weekday is read on each venue clock: Sunday 9:30 PM Pacific is still Sunday in Las Vegas', async () => {
+  const { res, ids } = await callDaily({ day: 'Sunday' });
+  assert.equal(res.statusCode, 200);
+  assert.ok(ids.includes('strip-sun-now'), 'Las Vegas Sunday is tonight');
+  assert.ok(!ids.includes('strip-sun-next'), 'not next Sunday in Las Vegas');
+  assert.ok(ids.includes('shore-sun-next'), 'Atlantic City Sunday is over, so it is next Sunday there');
+  assert.ok(!ids.includes('shore-sun-now'));
+  assert.equal(res.body.dateBasis, 'venue_local');
+});
+
+test('the viewer date binds every venue, and a date already over at a venue is not served', async () => {
+  const { res, ids } = await callDaily({ exact_date: '2026-11-29' });
+  assert.equal(res.statusCode, 200);
+  assert.ok(ids.includes('strip-sun-now'));
+  assert.ok(ids.includes('strip-tpl-late'), 'the Sunday template is projected onto the date');
+  assert.ok(!ids.includes('shore-sun-now'), 'Atlantic City is already on Monday');
+  assert.ok(res.body.tournaments.every((t) => t.event_date === '2026-11-29'));
+  assert.equal(res.body.dateBasis, 'viewer_date');
+});
+
+test('day=all serves no closed room, no past date and one row per tournament', async () => {
+  const { res, ids } = await callDaily({ day: 'all' });
+  assert.equal(res.statusCode, 200);
+  assert.ok(!ids.includes('closed-mon'), 'a retired room serves nothing');
+  assert.ok(!ids.includes('strip-sat-past'), 'yesterday is not served');
+  assert.ok(ids.includes('shore-dup-pa') && !ids.includes('shore-dup-site'), 'the verified copy is kept');
+  assert.ok(ids.includes('strip-sun-now') && ids.includes('shore-sun-next'));
+  assert.ok(!ids.includes('shore-sun-now'), 'Atlantic City Sunday is over');
+  assert.equal(res.body.stats.dedup.unlisted_venue_suppressed, 1);
+  assert.equal(res.body.stats.dedup.duplicates_removed, 1);
+});
+
+test('a state filter only resolves listed rooms', async () => {
+  const { res, ids } = await callDaily({ day: 'all', state: 'MI' });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(ids, []);
+});
+
+test('Near Me Now: nearby venue ids and a start window on the venue clock, no row cap', async () => {
+  const { res, ids } = await callDaily({ venue_ids: '10', starts_after_min: '-30', starts_before_min: '360' });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(ids, ['strip-tpl-late'], 'only the 10 PM start is ahead of 9:30 PM in Las Vegas');
+  const bad = await callDaily({ venue_ids: '10,abc' });
+  assert.equal(bad.res.statusCode, 400);
+  const mixed = await callDaily({ exact_date: '2026-11-29', starts_after_min: '0', starts_before_min: '60' });
+  assert.equal(mixed.res.statusCode, 400);
+});
+
+test('a failed listed-venue read serves nothing rather than unverified rooms', async () => {
+  const db = fakeDb({ poker_venues: VENUES, venue_daily_tournaments: SCHEDULE, commander_home_games: [], social_pages: [] });
+  const from = db.from;
+  db.from = (table) => {
+    const q = from(table);
+    if (table === 'poker_venues') q.then = (resolve) => Promise.resolve({ data: null, error: { message: 'down' } }).then(resolve);
+    return q;
+  };
+  const api = await compiled('pages/api/poker/daily-tournaments.js', dailyDeps(db));
+  const res = fakeRes();
+  await withClock(SUNDAY_NIGHT, () => api.default({ method: 'GET', query: { day: 'all' }, headers: {} }, res));
+  assert.equal(res.statusCode, 503);
+  assert.deepEqual(res.body.tournaments, []);
+});
+
+/* ------------------------------------------------------------------ *
+ * 4. Calendar and alert readers
+ * ------------------------------------------------------------------ */
+
+test('the events calendar serves no closed room and no date already over at its venue', async () => {
+  const db = fakeDb({
+    poker_venues: VENUES, venue_daily_tournaments: SCHEDULE, poker_series: [], tour_stop_events: [],
+    commander_home_games: [], social_pages: [], poker_events: [],
+  });
+  const api = await compiled('pages/api/poker/events-calendar.js', {
+    '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    '../../../src/lib/supabaseServerClient': { createClient: () => db },
+    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
+    '../../../src/lib/poker-near-me/dailyTournamentData.mjs': dailyTournamentData,
+    '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs': seriesRouteIdentity,
+    '../../../src/lib/home-games/geoPrivacy': { publicDistanceToGroup: () => null },
+    '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
+    '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+  });
+  const res = fakeRes();
+  await withClock(SUNDAY_NIGHT, () => api.default({ method: 'GET', query: { dateRange: 'week', type: 'daily', limit: '500' }, headers: {} }, res));
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body)?.slice(0, 300));
+  const events = res.body.events || [];
+  const ids = events.map((e) => e.daily_tournament_id);
+  assert.equal(res.body.dateRange.start, '2026-11-29', 'the range starts on the Central date, not New York');
+  assert.ok(!ids.includes('closed-mon'), 'a retired room is never on the calendar');
+  assert.ok(ids.includes('strip-sun-now'), 'Las Vegas Sunday night is still on');
+  assert.ok(!ids.includes('shore-sun-now'), 'Atlantic City Sunday is over');
+  assert.ok(events.every((e) => !(e.venue_id === 20 && e.event_date < '2026-11-30')));
+});
+
+test('a venue calendar starts on the venue date and refuses an unlisted room', async () => {
+  const db = fakeDb({ poker_venues: VENUES, venue_daily_tournaments: SCHEDULE });
+  const deps = {
+    '../../../src/lib/supabaseServerClient': { createClient: () => db },
+    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
+    '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
+    '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+  };
+  const api = await compiled('pages/api/poker/venue-tournament-calendar.js', deps);
+  const res = fakeRes();
+  await withClock(SUNDAY_NIGHT, () => api.default({ method: 'GET', query: { venue_id: '10', days: '7' }, headers: {} }, res));
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.calendar_dates[0], '2026-11-29', 'Las Vegas is on Sunday; UTC said Monday');
+  assert.ok(!res.body.dated_events.some((e) => e.id === 'strip-sat-past'), 'yesterday is not a dated event');
+  const closed = fakeRes();
+  const api2 = await compiled('pages/api/poker/venue-tournament-calendar.js', deps);
+  await withClock(SUNDAY_NIGHT, () => api2.default({ method: 'GET', query: { venue_id: '30' }, headers: {} }, closed));
+  assert.equal(closed.statusCode, 404);
+});
+
+test('tournament alerts only match listed rooms on dates that are not over', async () => {
+  const db = fakeDb({
+    poker_venues: VENUES,
+    venue_daily_tournaments: SCHEDULE,
+    tournament_alert_preferences: [{ id: 'p', user_id: 'u1', min_buyin: null, max_buyin: null, preferred_formats: [] }],
+  });
+  const api = await compiled('pages/api/poker/tournament-alerts.js', {
+    '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id: 'u1' }, error: null }) },
+    '../../../src/lib/supabaseServerClient': { createClient: () => db },
+    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+    '../../../src/lib/cors': { applyCors: () => true },
+    '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
+    '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+  });
+  const res = fakeRes();
+  await withClock(SUNDAY_NIGHT, () => api.default({ method: 'GET', query: { match: 'true' }, headers: { authorization: 'Bearer t' } }, res));
+  assert.equal(res.statusCode, 200);
+  const ids = res.body.matches.map((m) => m.id);
+  assert.ok(ids.length > 0);
+  assert.ok(!ids.includes('closed-mon'), 'a retired room never triggers an alert');
+  assert.ok(!ids.includes('strip-sat-past') && !ids.includes('shore-sun-now'), 'no date that is over');
+});

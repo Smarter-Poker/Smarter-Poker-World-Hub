@@ -58,6 +58,8 @@ import './freeroll-schedule-is-canonical.test.mjs';
 import './first-touch-attribution.test.mjs';
 import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
+import './pnm-listing-privacy-and-seo.test.mjs';
+import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
 import './the-required-browser-gates-always-report.law.test.mjs';
@@ -181,6 +183,9 @@ import './toke-tracker-pages.test.mjs';
 import './bankroll-live-suite.test.mjs';
 // 2026-11-29: the signed-in production check of the push/fold training games.
 import './training-pushfold-live-suite.test.mjs';
+// 2026-11-30: a push/fold chart question draws the table its chart was solved
+// for (size, equal stacks, the all-in seat, a pot with the all-in in it).
+import './training-chart-table-view.test.mjs';
 import './bankroll-write-live-suite.test.mjs';
 import './bankroll-phone-speed.test.mjs';
 import './bankroll-shell-wiring.test.mjs';
@@ -242,6 +247,7 @@ import './global-header-profile-frame-law.test.mjs';
 import './hamburger-signout-contract.test.mjs';
 import './menu-query-params-are-real.test.mjs';
 import './next-google-font-loader-patch.test.mjs';
+import './one-google-fonts-answer-per-build.law.test.mjs';
 // 2026-10-05: update_page_preferences REPLACES the whole jsonb column, so every
 // service that calls it must merge the caller's patch over the stored value,
 // and a failed read or save must throw rather than look saved.
@@ -949,6 +955,8 @@ import './gsc-series5-phase7.test.mjs';
 import './gsc-series5-phase8.test.mjs';
 // 2026-11-30: series, tours and venue pages tell the truth about time.
 import './pnm-series-tours-venue-pages-20261130.test.mjs';
+import './pnm-links-skip-the-entry-redirect.law.test.mjs';
+import './pnm-collectors-follow-the-directory.law.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
@@ -1063,7 +1071,11 @@ import './trivia-phase7-master-enhancements.test.mjs';
 import './trivia-nightly-autoplay.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
 import './trivia-verified-math-questions.test.mjs';
+import './trivia-verified-math-refill.test.mjs';
 import './trivia-no-repeat-policy.test.mjs';
+import './trivia-followups-20261130.test.mjs';
+import './trivia-horse-gates-mint-first.test.mjs';
+import './trivia-client-wiring-20261130.test.mjs';
 import './trivia-integrity-guards-2026-11-30.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
@@ -1141,9 +1153,22 @@ import './training-solver-spot-types.test.mjs';
 // range the database and serving accept (184 live push/fold questions have 2).
 import './trivia-validators-accept-two-to-six-options.test.mjs';
 import './trivia-two-option-questions.test.mjs';
+// 2026-11-30: Trivia server hardening - Nightly ledger refusal statuses, retired
+// legacy write paths, nightly@2 rules and live treasury parity, never-repeat
+// roster mirror, servable pool depth, dead workers generator, retired tick row.
+import './trivia-server-hardening-20261130.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
+import './training-early-seat-short-stack-charts.test.mjs';
+import './pio-v31-spot-reader.test.mjs';
+import './training-pio-v31-serving.test.mjs';
+import './training-folded-cards-guard.test.mjs';
 import './verification-console-layout.law.test.mjs';
+// 2026-11-29: Poker Near Me reads "today" from the viewer's date or each
+// venue's own zone, serves only listed rooms and current dates, asks for each
+// weekend date exactly, and collapses cross-collector duplicate tournaments.
+import './pnm-dates-and-tournament-feeds.test.mjs';
+import './pnm-dates-client-surfaces.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

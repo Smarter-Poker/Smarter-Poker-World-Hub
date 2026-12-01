@@ -106,19 +106,20 @@ test.describe('Club Arena — Engine Mutation Endpoints Fail Closed', () => {
 });
 
 test.describe('Club Arena — Tournament Registration Auth Wall', () => {
-  test('POST /api/trivia/tournament-enter fails closed while tournaments are contained', async ({ request }) => {
-    // Phase 1 checks the private release control before allocating a database
-    // client or evaluating a player. With the default-off deployment, even an
-    // unauthenticated caller receives the same non-cacheable maintenance wall.
+  test('POST /api/trivia/tournament-enter is a retired 410 tombstone', async ({ request }) => {
+    // The legacy alias was retired (2026-11-30): the lobby enters through
+    // /api/trivia/nightly/enter. The tombstone is database-free and answers
+    // every caller the same, non-cacheable Gone.
     const response = await request.post('/api/trivia/tournament-enter', {
       data: { tournament_id: '00000000-0000-0000-0000-000000000000' },
       failOnStatusCode: false
     });
-    expect(response.status(), 'default-off tournament entry should be unavailable').toBe(503);
+    expect(response.status(), 'retired tournament entry alias should be Gone').toBe(410);
     const body = await response.json();
     expect(body).toMatchObject({
       success: false,
-      error: 'tournaments_temporarily_unavailable'
+      error: 'legacy_tournament_entry_retired',
+      replacement: '/api/trivia/nightly/enter'
     });
     expect(response.headers()['cache-control']).toContain('no-store');
   });

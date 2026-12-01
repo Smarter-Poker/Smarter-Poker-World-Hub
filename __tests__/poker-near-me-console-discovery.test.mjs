@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import * as venueCount from '../src/lib/venueCount.mjs';
+import * as locationUtils from '../src/lib/home-games/locationUtils.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -26,6 +27,7 @@ function dailyHydrationFixture() {
     'lucide-react': { Calendar: chrome, X: chrome, ChevronLeft: chrome, ChevronRight: chrome },
     '../../src/lib/poker-near-me/scheduleTemporal.mjs': { sourceVerificationTime: () => null },
     '../../src/lib/venueCount.mjs': venueCount,
+    '../../src/lib/home-games/locationUtils': locationUtils,
     '../../src/hooks/useVenueRealtime': () => {},
     '../../src/config/hamburgerMenus': { getMenuConfig: () => ({}) },
     '../../src/lib/home-games/urls': { homeGameUrl: () => '#' },
@@ -386,7 +388,8 @@ test('tour section controls and stop cards keep complete keyboard semantics', ()
  * ------------------------------------------------------------------ */
 
 test('every legacy discovery slug still redirects and keeps its query string', () => {
-  assert.match(pnmTab, /const canonicalSlug = normalizeRouteSlug\(requestedSlug\) \|\| 'venues'/);
+  // An unknown slug is a 404 (2026-11-30), not a permanent redirect to /venues.
+  assert.match(pnmTab, /const canonicalSlug = normalizeRouteSlug\(requestedSlug\);\s*if \(!canonicalSlug\) return \{ notFound: true \};/);
   assert.match(pnmTab, /if \(requestedSlug !== canonicalSlug\)/);
   assert.match(pnmTab, /const search = new URLSearchParams\(\)/);
   assert.match(pnmTab, /permanent: true/);

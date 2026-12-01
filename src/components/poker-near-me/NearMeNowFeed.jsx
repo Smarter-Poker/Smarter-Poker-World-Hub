@@ -62,6 +62,41 @@ export function nearMeFeedKey(venues, isWithinRadius, computeDistance) {
         .join(',');
 }
 
+// How far back a start still counts as "underway" for this feed.
+const TOURNAMENT_UNDERWAY_MIN = 30;
+// The daily-tournaments API accepts at most this many venue ids per request.
+const MAX_FEED_VENUE_IDS = 300;
+
+/**
+ * The tournament request for this feed. It used to be
+ * `/api/poker/daily-tournaments?limit=100`: the first 100 starts in the whole
+ * country, sorted by start time, so by early afternoon every row was a
+ * morning start and the "next 6 hours near you" filter had nothing left.
+ * The server now does the scoping: the nearby rooms' ids (catalog venues
+ * only, nearest first, sent sorted so equal sets share one cached URL) and a
+ * start window read on each venue's own clock. With no GPS fix every room is
+ * "nearby", so the ids are omitted and only the window applies.
+ */
+export function nearMeTournamentRequestPath(venues, isWithinRadius, computeDistance, hasUserFix) {
+    const params = new URLSearchParams({
+        starts_after_min: String(-TOURNAMENT_UNDERWAY_MIN),
+        starts_before_min: String(TOURNAMENT_LOOKAHEAD_MIN),
+    });
+    if (hasUserFix) {
+        const ids = (venues || [])
+            .filter(v => v && /^\d+$/.test(String(v.id)) && isWithinRadius(v))
+            .map(v => ({ id: Number(v.id), d: computeDistance(v) }))
+            .sort((a, b) => (a.d === null ? Infinity : a.d) - (b.d === null ? Infinity : b.d))
+            .slice(0, MAX_FEED_VENUE_IDS)
+            .map(entry => entry.id)
+            .sort((a, b) => a - b);
+        // Nothing nearby is a real answer: ask for nothing rather than the nation.
+        if (ids.length === 0) return null;
+        params.set('venue_ids', ids.join(','));
+    }
+    return `/api/poker/daily-tournaments?${params.toString()}`;
+}
+
 // Skeleton placeholder for loading state
 function FeedSkeleton({ count = 3 }) {
     return (
@@ -232,8 +267,12 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                 // GAP FIX: TYPE_COLORS/FEED_ICONS have always defined a 'tournament' type
                 // with its own filter chip, but nothing ever fetched tournaments — selecting
                 // the chip showed the empty state and the tournament click-through branch
-                // below was dead code. /api/poker/daily-tournaments defaults to today.
-                const tourneyRes = await fetch('/api/poker/daily-tournaments?limit=100', { signal });
+                // below was dead code. The request is scoped server-side to the
+                // nearby rooms and to starts in this feed's window (see
+                // nearMeTournamentRequestPath); no arbitrary row cap.
+                const tourneyPath = nearMeTournamentRequestPath(venues, isWithinRadius, computeDistance, hasUserFix);
+                if (!tourneyPath) return;
+                const tourneyRes = await fetch(tourneyPath, { signal });
                 if (!tourneyRes.ok) throw new Error(`Daily tournaments: HTTP ${tourneyRes.status}`);
                 const tourneyData = await tourneyRes.json();
                 const nowDate = new Date();
@@ -260,7 +299,7 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                     const nowMinutes = zoned.minutes;
                     const minsAway = startMinutes - nowMinutes;
                     // Only surface starts still ahead of us (or just underway) today.
-                    if (minsAway < -30 || minsAway > TOURNAMENT_LOOKAHEAD_MIN) return;
+                    if (minsAway < -TOURNAMENT_UNDERWAY_MIN || minsAway > TOURNAMENT_LOOKAHEAD_MIN) return;
                     const buyIn = Number(t.buy_in) || 0;
                     // Absolute instant of the start, derived from the venue-local offset
                     // (setHours would re-anchor it to the viewer's clock and undo the fix).
@@ -341,7 +380,7 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
     // feedKey stands in for `venues`: the fetch reads the latest list through
     // venuesRef and re-runs only when the nearby venue set really changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [feedKey, isWithinRadius, computeDistance]);
+    }, [feedKey, isWithinRadius, computeDistance, hasUserFix]);
 
     useEffect(() => {
         fetchFeed();

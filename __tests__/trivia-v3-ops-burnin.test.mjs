@@ -68,13 +68,13 @@ test('V3 API alignment passes Survival difficulty and resolves canonical V3 Dail
     assert.match(start, /\.\.\.\(mode === 'survival' \? \{ p_difficulty: survivalDifficulty \} : \{\}\)/);
     assert.match(start, /startOrResumeSoloV3\(res, sb, userId, mode, startNonce, parentSessionId, false, survivalDifficulty\)/);
 
+    // The v3 Daily roster is built inside trivia_start_solo_session_v3 (scope
+    // 'daily'), reached through session-start. The old anonymous
+    // /api/trivia/daily mirror had no caller and is a 410 tombstone.
+    assert.match(start, /trivia_start_solo_session_v3/);
     const daily = read('pages/api/trivia/daily.js');
-    assert.match(daily, /import \{ isSoloEngineV3Enabled \} from '\.\.\/\.\.\/\.\.\/src\/lib\/trivia\/phase3Engine\.mjs'/);
-    assert.match(daily, /supabase\.rpc\('trivia_build_roster_v1'/);
-    assert.match(daily, /p_scope_kind:\s*'daily'/);
-    assert.match(daily, /p_profile_id:\s*V3_DAILY_PROFILE_ID/);
-    assert.match(daily, /rosterSource = 'v3_roster'/);
-    assert.match(daily, /toPublicQuestion\(\{/);
+    assert.match(daily, /error: 'legacy_daily_route_retired'/);
+    assert.doesNotMatch(daily, /trivia_build_roster_v1|daily_date|\.rpc\(|\.from\(/);
 });
 
 test('operationsSnapshot enforces supervisor treasury_replenish_from_rake validation and exposes DB switch, fill monitor, and economics', () => {

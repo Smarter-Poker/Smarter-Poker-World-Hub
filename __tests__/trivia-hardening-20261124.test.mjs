@@ -296,11 +296,11 @@ test('trivia API routes enforce constant-time admin secret, sanitized errors, ra
     assert.match(gtoPanel, /error:\s*'render_failed'/);
     assert.doesNotMatch(gtoPanel, /error:\s*error\.message/);
 
+    // daily.js is a database-free 410 tombstone (2026-11-30): nothing to rate
+    // limit or authenticate, and no database work for a caller to trigger.
     const daily = read('pages/api/trivia/daily.js');
-    assert.match(daily, /import \{ applyRateLimit, LIMITS \} from '\.\.\/\.\.\/\.\.\/src\/lib\/apiRateLimit';/);
-    assert.match(daily, /if \(!applyRateLimit\(req, res, LIMITS\.read\)\) return;/);
-    assert.match(daily, /const hasCookie = Boolean\(req\.headers\.cookie\);/);
-    assert.match(daily, /if \(authHeader\?\.startsWith\('Bearer '\) \|\| hasCookie\)/);
+    assert.match(daily, /sendRetiredTriviaRoute\(req, res, \{/);
+    assert.doesNotMatch(daily, /createClient|\.rpc\(|\.from\(/);
 
     const report = read('pages/api/trivia/report-question.js');
     assert.match(report, /import \{ getServerUserWithFallback \} from '\.\.\/\.\.\/\.\.\/src\/lib\/serverAuth';/);

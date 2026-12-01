@@ -39,8 +39,9 @@ test('hamburger shortcuts resolve to real routes and the hub uses one preference
     assert.match(menus, /Daily Challenge', '\/hub\/trivia\/daily'/);
     assert.match(menus, /Quick Play', '\/hub\/trivia\/arcade'/);
     assert.match(menus, /Practice Mode', '\/hub\/trivia\?filter=knowledge'/);
-    assert.match(hub, /hintsEnabled: false/);
-    assert.doesNotMatch(hub, /showHints:/);
+    // Hints were retired 2026-11-30: every mode is server-graded and no reader of the
+    // preference exists, so the hub neither stores nor offers it (trivia-followups-20261130).
+    assert.doesNotMatch(hub, /hintsEnabled|showHints|setShowHints/);
     assert.match(hub, /triviaAudio\.setMuted/);
     assert.match(hub, /<main className=\{styles\.content\}>/);
 });
@@ -50,8 +51,10 @@ test('public question surfaces cannot return answer keys', () => {
     assert.match(answerLock, /p\.proname = 'get_unseen_questions'/);
     assert.match(answerLock, /'REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC, anon, authenticated'/);
     assert.match(answerLock, /has_function_privilege\('authenticated', p\.oid, 'EXECUTE'\)/);
-    assert.equal(/PUBLIC_QUESTION_COLUMNS\s*=\s*[^\n]*correct_index/.test(daily), false);
-    assert.match(daily, /\.map\(toPublicQuestion\)/);
+    // The legacy anonymous /api/trivia/daily route is retired (410); it can
+    // return no question at all, so it cannot return an answer key.
+    assert.doesNotMatch(daily, /correct_index|\.from\(|\.rpc\(/);
+    assert.match(daily, /error: 'legacy_daily_route_retired'/);
 });
 
 test('session start owns canonical run sizes and atomic entry charging', () => {

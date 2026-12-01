@@ -65,6 +65,7 @@ function mockClient(rows, { error = null, calls = [] } = {}) {
         neq: (...a) => { calls.push(['neq', ...a]); return b; },
         is: (...a) => { calls.push(['is', ...a]); return b; },
         not: (...a) => { calls.push(['not', ...a]); return b; },
+        or: (...a) => { calls.push(['or', ...a]); return b; },
         order: (...a) => { calls.push(['order', ...a]); return b; },
         range: (from, to) => { calls.push(['range', from, to]); range = [from, to]; return b; },
         then: (resolve, reject) => Promise.resolve(
@@ -130,6 +131,8 @@ test('getVenueStats reads the listed set through the directory filter, paging pa
   for (const id of EXCLUDED_VENUE_IDS) assert.ok(c.some((x) => x[0] === 'neq' && x[1] === 'id' && x[2] === id));
   assert.ok(c.some((x) => x[0] === 'is' && x[1] === 'canonical_venue_id' && x[2] === null));
   assert.ok(c.some((x) => x[0] === 'not' && x[1] === 'venue_type' && x[2] === 'in' && /series/.test(x[3]) && /tour/.test(x[3])));
+  // An unverified self-registration is not a listed room (2026-11-30).
+  assert.ok(c.some((x) => x[0] === 'or' && x[1] === 'source.is.null,source.neq.self_registration,data_quality.in.(scraped_verified,canonical)'));
   assert.deepEqual(c.filter((x) => x[0] === 'range').map((x) => [x[1], x[2]]), [[0, 999], [1000, 1999]]);
 });
 
@@ -208,7 +211,13 @@ test('the directory and the counts share one listed-room condition', () => {
   assert.equal(isListedRoom({ id: 1, is_active: true, is_suppressed: false, venue_type: 'series' }), false);
   assert.equal(isListedRoom({ id: 1, is_active: true, is_suppressed: false, venue_type: 'tour' }), false);
   assert.equal(isListedRoom({ id: 1, is_active: true, is_suppressed: false, venue_type: 'casino', canonical_venue_id: 2 }), false);
-  assert.equal(isListedRoom({ id: 3109, is_active: true, is_suppressed: false, venue_type: 'casino' }), false);
+  // 3109 (Grand Victoria, Elgin) is the real casino since its duplicate 3377
+  // was retired onto it on 2026-11-28; the exclusion list is empty.
+  assert.deepEqual([...EXCLUDED_VENUE_IDS], []);
+  assert.equal(isListedRoom({ id: 3109, is_active: true, is_suppressed: false, venue_type: 'casino' }), true);
+  // A self-registration is listed only once verified.
+  assert.equal(isListedRoom({ id: 2, is_active: true, is_suppressed: false, venue_type: 'poker_room', source: 'self_registration', data_quality: 'unverified' }), false);
+  assert.equal(isListedRoom({ id: 2, is_active: true, is_suppressed: false, venue_type: 'poker_club', source: 'self_registration', data_quality: 'scraped_verified' }), true);
   assert.equal(isListedRoom({ id: 1, is_active: true, is_suppressed: false, venue_type: 'casino' }), true);
   assert.equal(typeof applyListedRoomFilter, 'function');
   assert.equal(NON_ROOM_VENUE_TYPES_SQL, `(${NON_ROOM_VENUE_TYPES.join(',')})`);

@@ -100,7 +100,13 @@ const ERROR_COPY = Object.freeze({
     no_live_seat: 'Your Next Tournament Seat Is Not Open Yet.',
     registration_closed: 'Registration Has Closed For This Tournament.',
     registration_not_open: 'Registration Is Not Open Yet.',
-    tournament_full: 'The Human Field Is Full.',
+    tournament_full: 'The Field Is Full For This Tournament.',
+    retryable_conflict: 'The Tournament Desk Was Busy. Try Again In A Moment.',
+    settlement_not_open: 'Entry Is Not Open For This Tournament Right Now.',
+    participant_already_entered: 'You Are Already Entered In This Tournament.',
+    wallet_refused: 'Your Diamond Wallet Could Not Pay This Entry.',
+    wallet_not_found: 'Your Diamond Wallet Could Not Be Found.',
+    reference_already_used_outside_ledger: 'This Entry Request Was Already Used. Refresh And Try Again.',
     round_not_open: 'Your Round Is Not Open Yet.',
     round_deadline_passed: 'The Server Round Deadline Has Passed.',
     position_out_of_order: 'The Previous Question Must Close Before The Next One Opens.',
@@ -140,6 +146,7 @@ export function tournamentErrorMessage(code) {
 
 const RETRYABLE_ENTRY_ERRORS = new Set([
     'internal_error',
+    'retryable_conflict',
     'rate_limited',
     'offline',
     'ledger_refused',

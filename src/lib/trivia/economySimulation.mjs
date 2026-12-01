@@ -1,17 +1,29 @@
 // Deterministic forecasts, not production settlement or elapsed-event evidence.
-import { currentRules, tournamentEntryRake, tournamentPrizes, pvpMoney } from './rules/index.mjs';
+import { currentRules, getRulesVersion, tournamentEntryRake, tournamentPrizes, pvpMoney } from './rules/index.mjs';
 import { createHash } from 'node:crypto';
 import { canonicalJson } from './rules/index.mjs';
 
 export function simulateTriviaEconomy({ days, openingBalance, floor, dailyCeiling, exposureCeiling,
     horseTarget, humanEntrants = 0, humanWinners = false, pvpPerDay = 0, pvpStake = 100,
-    humanPvpWinner = true, refundEvery = 0 }) {
+    humanPvpWinner = true, refundEvery = 0,
+    // Optional: the Mint (trivia_treasury_mint_to_reserve_v1). Before a seat
+    // subsidy would take the treasury under mintLowWater, platform issuance
+    // tops it up to mintTarget plus that subsidy, as trivia_ledger_treasury_guard does.
+    mintLowWater = null, mintTarget = null,
+    // Optional: forecast a specific tournament rules version (default: current).
+    tournamentRulesId = null }) {
     for (const value of [days, openingBalance, floor, dailyCeiling, exposureCeiling, horseTarget,
         humanEntrants, pvpPerDay, pvpStake, refundEvery]) {
         if (!Number.isSafeInteger(value) || value < 0) throw new Error('invalid integer simulation input');
     }
     if (![30, 90].includes(days) || openingBalance < floor) throw new Error('invalid forecast horizon or floor');
-    const tournament = currentRules('tournament.nightly');
+    const minting = mintLowWater !== null || mintTarget !== null;
+    if (minting && (!Number.isSafeInteger(mintLowWater) || !Number.isSafeInteger(mintTarget)
+        || mintLowWater < floor || mintTarget < mintLowWater)) {
+        throw new Error('invalid mint reserve');
+    }
+    const tournament = tournamentRulesId ? getRulesVersion(tournamentRulesId) : currentRules('tournament.nightly');
+    if (!tournament || tournament.rulesKey !== 'tournament.nightly') throw new Error('invalid tournament rules version');
     const pvp = currentRules('pvp.standard');
     const tr = tournament.rules;
     if (horseTarget < tr.field.horse_target.min || horseTarget > tr.field.horse_target.max
@@ -22,7 +34,7 @@ export function simulateTriviaEconomy({ days, openingBalance, floor, dailyCeilin
     if (!pm) throw new Error('invalid PvP stake');
     const fee = tr.entry.fee;
     let balance = openingBalance, minBalance = balance, exposure = 0, dailyDebit = 0;
-    let admitted = 0, blocked = 0, rake = 0, humanPayout = 0, refunds = 0, variance = 0;
+    let admitted = 0, blocked = 0, rake = 0, humanPayout = 0, refunds = 0, variance = 0, minted = 0;
     const journals = new Map();
     function journal(key, legs) {
         if (journals.has(key)) return false;
@@ -31,6 +43,11 @@ export function simulateTriviaEconomy({ days, openingBalance, floor, dailyCeilin
         variance += sum; journals.set(key, legs); return true;
     }
     function event(key, subsidy, playerHold, houseRake, horseReturn, playerReturn, refund) {
+        if (minting && subsidy > 0 && balance - subsidy < mintLowWater) {
+            const amount = mintTarget + subsidy - balance;
+            journal(key + ':mint', [amount, -amount]);
+            balance += amount; minted += amount;
+        }
         if (balance - subsidy < floor || dailyDebit + subsidy > dailyCeiling
             || exposure + subsidy > exposureCeiling) { blocked++; return; }
         admitted++; balance -= subsidy; dailyDebit += subsidy; exposure += subsidy;
@@ -67,7 +84,7 @@ export function simulateTriviaEconomy({ days, openingBalance, floor, dailyCeilin
         }
     }
     return { days, openingBalance, endingBalance: balance, minBalance, admitted, blocked,
-        sustainableAtRequestedVolume: blocked === 0, rake, humanPayout, refunds,
+        sustainableAtRequestedVolume: blocked === 0, rake, humanPayout, refunds, minted,
         terminalEscrow: exposure, variance, journalCount: journals.size,
         ruleHashes: [tournament, pvp].map(v => ({ id: v.id,
             sha256: createHash('sha256').update(canonicalJson(v.rules)).digest('hex') })) };

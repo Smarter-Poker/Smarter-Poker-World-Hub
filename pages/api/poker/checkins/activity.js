@@ -1,5 +1,8 @@
 import { createClient } from '../../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { fetchAllRows } from '../../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { countByLocalDay, scheduleTimeZoneForVenue } from '../../../../src/lib/poker-near-me/pnmToday.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -14,14 +17,25 @@ function getSupabase() {
     return _supabase;
 }
 
+const ACTIVITY_DAYS = 7;
+
 /**
  * GET /api/poker/checkins/activity?venue_id=X
- * Returns daily check-in counts for the last 7 days at a venue.
+ * Returns daily check-in counts for the last 7 days at a venue, by the
+ * VENUE's own calendar day (2026-11-29).
+ *
+ * This grouped by the UTC date, so every check-in after about 6 PM Central
+ * (peak poker hours) counted toward the next day, and during US evenings the
+ * chart's last bar was tomorrow. Popular Hours had the same defect and reads
+ * the venue's zone; this reads the same zone the same way (its own
+ * poker_venues.timezone, else its state's).
  */
 export default async function handler(req, res) {
     if (req.method !== 'GET') {
         return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
+
+    if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
     const venue_id = safeQ(req.query.venue_id);
@@ -35,47 +49,50 @@ export default async function handler(req, res) {
     }
 
     try {
-        const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+        const now = new Date();
 
-        const { data: checkins, error } = await getSupabase()
+        // Resolve the venue's zone so the chart reads in venue-local days.
+        let venueRow = null;
+        try {
+            const { data } = await getSupabase()
+                .from('poker_venues')
+                .select('state, timezone')
+                .eq('id', venueIdNum)
+                .maybeSingle();
+            venueRow = data || null;
+        } catch (_tzErr) { /* fall back to the platform zone */ }
+        const timeZone = scheduleTimeZoneForVenue(venueRow);
+
+        // Eight UTC days always cover the venue's seven local days; anything
+        // outside them is dropped by the bucketing below.
+        const since = new Date(now.getTime() - (ACTIVITY_DAYS + 1) * 86400000).toISOString();
+        const result = await fetchAllRows(() => getSupabase()
             .from('venue_checkins')
-            .select('created_at')
+            .select('id, created_at')
             .eq('venue_id', String(venueIdNum))
-            .gte('created_at', sevenDaysAgo)
-            .limit(2000);
+            .gte('created_at', since)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false }), { maxRows: 10000 });
 
-        if (error) {
-            console.warn('Activity query error:', error);
+        if (result.error) {
+            console.warn('Activity query error:', result.error);
             return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
-        // Build 7-day map
-        const days = [];
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date(Date.now() - i * 86400000);
-            days.push({
-                date: d.toISOString().substring(0, 10),
-                dayName: d.toLocaleDateString('en-US', { weekday: 'short' }),
-                count: 0,
-            });
-        }
-
-        // Tally check-ins by day
-        if (checkins) {
-            for (const c of checkins) {
-                const day = c.created_at.substring(0, 10);
-                const entry = days.find(d => d.date === day);
-                if (entry) entry.count++;
-            }
-        }
-
-        const maxCount = Math.max(...days.map(d => d.count), 1);
+        const tally = countByLocalDay(result.rows.map(c => c.created_at), {
+            timeZone,
+            now,
+            days: ACTIVITY_DAYS,
+        });
+        const maxCount = Math.max(...tally.days.map(d => d.count), 1);
 
         return res.status(200).json({
             success: true,
-            days,
+            days: tally.days,
             maxCount,
-            totalWeek: checkins ? checkins.length : 0,
+            totalWeek: tally.counted,
+            timezone: tally.timeZone,
+            truncated: result.truncated,
         });
 
     } catch (err) {

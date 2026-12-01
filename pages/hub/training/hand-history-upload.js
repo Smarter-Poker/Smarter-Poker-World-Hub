@@ -10,6 +10,7 @@
 // TRAIN-CSS-TOKENS-BATCH4-4 — hex sweep batch 4: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-18 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { trainThisHandHref } from '../../../src/lib/training/pioV31GameIds.mjs';
 import { motion, AnimatePresence } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -777,7 +778,7 @@ function AnalyzedHandRow({ hand, index }) {
                   data-hand-id={hand.id}
                   href={
                     hand?._solverAudit?.drillHref ||
-                    `/hub/training/arena/${/mtt|tournament/i.test(String(hand.gameType || '')) ? 'mtt-002' : 'cash-002'}?level=1&source=hand-history-upload&syncedHandId=${encodeURIComponent(hand.id)}`
+                    trainThisHandHref(hand, { source: 'hand-history-upload' })
                   }
                   className="sd-button sd-primary"
                 >

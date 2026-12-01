@@ -78,7 +78,26 @@ function isSanitizedLegacyArchive(question) {
     && String(question?.evidenceDisclosure || '') === 'Legacy strategy archive; writer provenance is unavailable.';
 }
 
+const PIO_V31_SOURCE_SYSTEM = 'solved_spots_gold_v31';
+
+/**
+ * A game that serves the validated V31 Pio catalog accepts exactly the
+ * SOLVER_EXACT questions built from that catalog, and nothing else: no legacy
+ * archive row, no hu_cash 100 bb row, no curated concept. The catalog rows are
+ * 80 bb and 40 bb cash solves, so the family/stack match below does not apply.
+ */
+function pioV31CatalogMatches(row) {
+  const question = row?.question_data || {};
+  const policy = question.solverPolicy || row?.canonical_policy;
+  return normalize(row?.engine_type) === 'PIO'
+    && normalize(row?.source_classification || question.sourceClassification) === 'SOLVER_EXACT'
+    && policy?.kind === 'exact'
+    && policy?.sourceArtifact?.system === PIO_V31_SOURCE_SYSTEM
+    && isVerifiedSolverQuestion(question);
+}
+
 function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = false } = {}) {
+  if (gameConfig?.validatedPioCatalog === true) return pioV31CatalogMatches(row);
   const question = row?.question_data || {};
   const scenario = question.scenario || {};
   const engineType = normalize(row?.engine_type);

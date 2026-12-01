@@ -192,6 +192,12 @@ export function createInMemorySupabase({
       select() { if (state.write) state.returning = true; return query; },
       eq(column, value) { state.filters.push((row) => row[column] === value); return query; },
       in(column, values) { state.filters.push((row) => values.includes(row[column])); return query; },
+      like(column, pattern) {
+        const source = String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.');
+        const regex = new RegExp(`^${source}$`, 's');
+        state.filters.push((row) => regex.test(String(row[column] ?? '')));
+        return query;
+      },
       gte(column, value) { state.filters.push((row) => row[column] >= value); return query; },
       lte(column, value) { state.filters.push((row) => row[column] <= value); return query; },
       order(column, { ascending = true } = {}) { state.order = { column, ascending }; return query; },

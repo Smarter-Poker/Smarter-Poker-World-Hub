@@ -91,6 +91,11 @@ export default async function handler(req, res) {
     if (!result || result.success !== true) {
       const code = result?.error || 'report_rejected';
       if (code === 'question_not_found') return res.status(404).json({ error: 'Question not found' });
+      // trivia_submit_question_report_v2 refuses a supplied session that
+      // belongs to someone else, or that does not exist. Those are an
+      // authorization refusal and a missing resource, not a malformed body.
+      if (code === 'not_your_session') return res.status(403).json({ error: code, code });
+      if (code === 'session_not_found') return res.status(404).json({ error: code, code });
       if (code === 'daily_report_limit' || code === 'open_report_limit') {
         return res.status(429).json({ error: `Report limit reached (${code}). Try again tomorrow.`, code });
       }
@@ -108,7 +113,7 @@ export default async function handler(req, res) {
     });
 
   } catch (err) {
-    try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
+    try { reportApiError(err, { route: '/api/trivia/report-question', method: req?.method }); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });
   }
